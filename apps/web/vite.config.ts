@@ -8,4 +8,11 @@ export default defineConfig({
     babel({ presets: [], plugins: ["babel-plugin-react-compiler"] }),
     react(),
   ],
+  optimizeDeps: {
+    include: ["react/compiler-runtime"],
+  },
+  server: {
+    host: true,
+    port: 5173,
+  },
 });
