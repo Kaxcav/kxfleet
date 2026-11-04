@@ -1,0 +1,232 @@
+{
+  "description": "Vetores de hash canônico do checklist (shape de SyncBatchRequest.checklists[0] da Parte 3.4). Go (gowebpki/jcs) e TS (canonicalize) precisam produzir os mesmos bytes JCS e o mesmo sha256. Regenerar: KXFLEET_UPDATE_VECTORS=1 go test ./internal/checklist (em apps/api).",
+  "algorithm": "sha256(JCS(checklist sem o campo payload_hash)) — RFC 8785 + SHA-256, hex lowercase (Parte 8.3)",
+  "vectors": [
+    {
+      "name": "completo_dois_veiculos",
+      "payload": {
+        "client_id": "019a3c2e-7f1b-7c8e-9a2d-4b5c6d7e8f90",
+        "completed_at": "2026-11-04T08:17:40Z",
+        "geo_end": {
+          "lat": -15.79,
+          "lng": -47.88
+        },
+        "geo_start": {
+          "lat": -15.79,
+          "lng": -47.88
+        },
+        "items": [
+          {
+            "answer": "nok",
+            "item_code": "freio_servico",
+            "section_code": "cabine",
+            "value_number": null,
+            "value_text": "pedal baixo"
+          },
+          {
+            "answer": "ok",
+            "item_code": "painel",
+            "section_code": "cabine",
+            "value_number": null,
+            "value_text": null
+          }
+        ],
+        "odometer_km": 412880,
+        "photos": [
+          {
+            "bytes": 143201,
+            "client_photo_id": "019a3c2e-0000-7000-8000-0000000000cc",
+            "content_type": "image/jpeg",
+            "item_code": "freio_servico",
+            "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+            "taken_at": "2026-11-04T08:15:10Z"
+          }
+        ],
+        "signature": {
+          "bytes": 20311,
+          "content_type": "image/png",
+          "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        },
+        "started_at": "2026-11-04T08:12:03Z",
+        "template_version_id": "019a3c2e-0000-7000-8000-000000000001",
+        "vehicles": [
+          {
+            "role": "primary",
+            "vehicle_id": "019a3c2e-0000-7000-8000-0000000000aa"
+          },
+          {
+            "role": "trailer",
+            "vehicle_id": "019a3c2e-0000-7000-8000-0000000000bb"
+          }
+        ]
+      },
+      "jcs": "{\"client_id\":\"019a3c2e-7f1b-7c8e-9a2d-4b5c6d7e8f90\",\"completed_at\":\"2026-11-04T08:17:40Z\",\"geo_end\":{\"lat\":-15.79,\"lng\":-47.88},\"geo_start\":{\"lat\":-15.79,\"lng\":-47.88},\"items\":[{\"answer\":\"nok\",\"item_code\":\"freio_servico\",\"section_code\":\"cabine\",\"value_number\":null,\"value_text\":\"pedal baixo\"},{\"answer\":\"ok\",\"item_code\":\"painel\",\"section_code\":\"cabine\",\"value_number\":null,\"value_text\":null}],\"odometer_km\":412880,\"photos\":[{\"bytes\":143201,\"client_photo_id\":\"019a3c2e-0000-7000-8000-0000000000cc\",\"content_type\":\"image/jpeg\",\"item_code\":\"freio_servico\",\"sha256\":\"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08\",\"taken_at\":\"2026-11-04T08:15:10Z\"}],\"signature\":{\"bytes\":20311,\"content_type\":\"image/png\",\"sha256\":\"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\"},\"started_at\":\"2026-11-04T08:12:03Z\",\"template_version_id\":\"019a3c2e-0000-7000-8000-000000000001\",\"vehicles\":[{\"role\":\"primary\",\"vehicle_id\":\"019a3c2e-0000-7000-8000-0000000000aa\"},{\"role\":\"trailer\",\"vehicle_id\":\"019a3c2e-0000-7000-8000-0000000000bb\"}]}",
+      "sha256": "c55771745db2cfe512160597e0a9f52208593ce212763bf8f4f9b90a80785c0f"
+    },
+    {
+      "name": "minimo_sem_opcionais",
+      "payload": {
+        "client_id": "019a3c2e-8a2b-7d9f-8b3c-5c6d7e8f9a01",
+        "completed_at": "2026-11-04T11:00:00Z",
+        "items": [
+          {
+            "answer": "ok",
+            "item_code": "freio_servico",
+            "section_code": "cabine",
+            "value_number": null,
+            "value_text": null
+          }
+        ],
+        "started_at": "2026-11-04T10:58:00Z",
+        "template_version_id": "019a3c2e-0000-7000-8000-000000000001",
+        "vehicles": [
+          {
+            "role": "primary",
+            "vehicle_id": "019a3c2e-0000-7000-8000-0000000000aa"
+          }
+        ]
+      },
+      "jcs": "{\"client_id\":\"019a3c2e-8a2b-7d9f-8b3c-5c6d7e8f9a01\",\"completed_at\":\"2026-11-04T11:00:00Z\",\"items\":[{\"answer\":\"ok\",\"item_code\":\"freio_servico\",\"section_code\":\"cabine\",\"value_number\":null,\"value_text\":null}],\"started_at\":\"2026-11-04T10:58:00Z\",\"template_version_id\":\"019a3c2e-0000-7000-8000-000000000001\",\"vehicles\":[{\"role\":\"primary\",\"vehicle_id\":\"019a3c2e-0000-7000-8000-0000000000aa\"}]}",
+      "sha256": "c23c9f010050a410d5bfe43c16a3c9266bcc58467ba795eec1525bfc277bba3e"
+    },
+    {
+      "name": "itens_number_e_text_com_acentos",
+      "payload": {
+        "client_id": "019a3c2e-9b3c-7e0a-9c4d-6d7e8f9a0b12",
+        "completed_at": "2026-11-03T07:04:30Z",
+        "items": [
+          {
+            "answer": "ok",
+            "item_code": "hodometro",
+            "section_code": "documentacao",
+            "value_number": 412880.5,
+            "value_text": null
+          },
+          {
+            "answer": "ok",
+            "item_code": "observacao",
+            "section_code": "carroceria",
+            "value_number": null,
+            "value_text": "Furação no borrachão \u0026 vedação — vistoria à noite"
+          },
+          {
+            "answer": "ok",
+            "item_code": "freio_estacionario",
+            "section_code": "cabine",
+            "value_number": 3,
+            "value_text": null
+          }
+        ],
+        "odometer_km": 412881,
+        "photos": [],
+        "started_at": "2026-11-03T07:00:00Z",
+        "template_version_id": "019a3c2e-0000-7000-8000-000000000001",
+        "vehicles": [
+          {
+            "role": "primary",
+            "vehicle_id": "019a3c2e-0000-7000-8000-0000000000aa"
+          }
+        ]
+      },
+      "jcs": "{\"client_id\":\"019a3c2e-9b3c-7e0a-9c4d-6d7e8f9a0b12\",\"completed_at\":\"2026-11-03T07:04:30Z\",\"items\":[{\"answer\":\"ok\",\"item_code\":\"hodometro\",\"section_code\":\"documentacao\",\"value_number\":412880.5,\"value_text\":null},{\"answer\":\"ok\",\"item_code\":\"observacao\",\"section_code\":\"carroceria\",\"value_number\":null,\"value_text\":\"Furação no borrachão \u0026 vedação — vistoria à noite\"},{\"answer\":\"ok\",\"item_code\":\"freio_estacionario\",\"section_code\":\"cabine\",\"value_number\":3,\"value_text\":null}],\"odometer_km\":412881,\"photos\":[],\"started_at\":\"2026-11-03T07:00:00Z\",\"template_version_id\":\"019a3c2e-0000-7000-8000-000000000001\",\"vehicles\":[{\"role\":\"primary\",\"vehicle_id\":\"019a3c2e-0000-7000-8000-0000000000aa\"}]}",
+      "sha256": "2740b0484ea21b4957bbcbd6716cf03041b5e38d653825077bc8601ed9482454"
+    },
+    {
+      "name": "respostas_na_e_fotos_vazias",
+      "payload": {
+        "client_id": "019a3c2e-ac4d-7f1b-8d5e-7e8f9a0b1c23",
+        "completed_at": "2026-11-02T14:21:05Z",
+        "geo_start": {
+          "lat": -23.5505,
+          "lng": -46.6333
+        },
+        "items": [
+          {
+            "answer": "na",
+            "item_code": "laudo_opacidade",
+            "section_code": "eixos",
+            "value_number": null,
+            "value_text": null
+          },
+          {
+            "answer": "na",
+            "item_code": "selo_vistoria",
+            "section_code": "eixos",
+            "value_number": null,
+            "value_text": null
+          }
+        ],
+        "odometer_km": 0,
+        "photos": [],
+        "started_at": "2026-11-02T14:20:00Z",
+        "template_version_id": "019a3c2e-0000-7000-8000-000000000002",
+        "vehicles": [
+          {
+            "role": "primary",
+            "vehicle_id": "019a3c2e-0000-7000-8000-0000000000dd"
+          }
+        ]
+      },
+      "jcs": "{\"client_id\":\"019a3c2e-ac4d-7f1b-8d5e-7e8f9a0b1c23\",\"completed_at\":\"2026-11-02T14:21:05Z\",\"geo_start\":{\"lat\":-23.5505,\"lng\":-46.6333},\"items\":[{\"answer\":\"na\",\"item_code\":\"laudo_opacidade\",\"section_code\":\"eixos\",\"value_number\":null,\"value_text\":null},{\"answer\":\"na\",\"item_code\":\"selo_vistoria\",\"section_code\":\"eixos\",\"value_number\":null,\"value_text\":null}],\"odometer_km\":0,\"photos\":[],\"started_at\":\"2026-11-02T14:20:00Z\",\"template_version_id\":\"019a3c2e-0000-7000-8000-000000000002\",\"vehicles\":[{\"role\":\"primary\",\"vehicle_id\":\"019a3c2e-0000-7000-8000-0000000000dd\"}]}",
+      "sha256": "e8f8f71aeea353c8454bc8e4b241dae3300a0c0c52b9013d9d17452de7e37c15"
+    },
+    {
+      "name": "ponto_flutuante_serializacao_es",
+      "payload": {
+        "client_id": "019a3c2e-bd5e-702c-9e6f-8f9a0b1c2d34",
+        "completed_at": "2026-11-01T09:03:15Z",
+        "geo_end": {
+          "lat": 0.30000000000000004,
+          "lng": -46.6333
+        },
+        "geo_start": {
+          "lat": 0.5,
+          "lng": -0.25
+        },
+        "items": [
+          {
+            "answer": "ok",
+            "item_code": "pressao_pneu",
+            "section_code": "medidas",
+            "value_number": 0.30000000000000004,
+            "value_text": null
+          },
+          {
+            "answer": "ok",
+            "item_code": "temperatura_motor",
+            "section_code": "medidas",
+            "value_number": 100,
+            "value_text": null
+          },
+          {
+            "answer": "ok",
+            "item_code": "nivel_oleo",
+            "section_code": "medidas",
+            "value_number": -1.5,
+            "value_text": null
+          }
+        ],
+        "photos": [],
+        "signature": {
+          "bytes": 1,
+          "content_type": "image/png",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "started_at": "2026-11-01T09:00:00Z",
+        "template_version_id": "019a3c2e-0000-7000-8000-000000000002",
+        "vehicles": [
+          {
+            "role": "primary",
+            "vehicle_id": "019a3c2e-0000-7000-8000-0000000000dd"
+          },
+          {
+            "role": "trailer",
+            "vehicle_id": "019a3c2e-0000-7000-8000-0000000000ee"
+          }
+        ]
+      },
+      "jcs": "{\"client_id\":\"019a3c2e-bd5e-702c-9e6f-8f9a0b1c2d34\",\"completed_at\":\"2026-11-01T09:03:15Z\",\"geo_end\":{\"lat\":0.30000000000000004,\"lng\":-46.6333},\"geo_start\":{\"lat\":0.5,\"lng\":-0.25},\"items\":[{\"answer\":\"ok\",\"item_code\":\"pressao_pneu\",\"section_code\":\"medidas\",\"value_number\":0.30000000000000004,\"value_text\":null},{\"answer\":\"ok\",\"item_code\":\"temperatura_motor\",\"section_code\":\"medidas\",\"value_number\":100,\"value_text\":null},{\"answer\":\"ok\",\"item_code\":\"nivel_oleo\",\"section_code\":\"medidas\",\"value_number\":-1.5,\"value_text\":null}],\"photos\":[],\"signature\":{\"bytes\":1,\"content_type\":\"image/png\",\"sha256\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"started_at\":\"2026-11-01T09:00:00Z\",\"template_version_id\":\"019a3c2e-0000-7000-8000-000000000002\",\"vehicles\":[{\"role\":\"primary\",\"vehicle_id\":\"019a3c2e-0000-7000-8000-0000000000dd\"},{\"role\":\"trailer\",\"vehicle_id\":\"019a3c2e-0000-7000-8000-0000000000ee\"}]}",
+      "sha256": "65a3aadaba3e256175fd5117a6af25e1ded3a954321a72f8f2feaae618aaa7c5"
+    }
+  ]
+}
