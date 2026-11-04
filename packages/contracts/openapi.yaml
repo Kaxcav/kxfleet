@@ -1,11 +1,3876 @@
 openapi: 3.0.3
 info:
   title: kxfleet API
-  version: 0.0.0
+  version: 1.0.0
   description: >-
-    Contrato da API kxfleet. Mínimo válido da Etapa 1 —
-    todos os endpoints de negócio são declarados na Etapa 2 (Parte 9).
+    Contrato da API kxfleet (fonte da verdade — Parte 3.4 e Parte 8 da spec).
+    Rotas em inglês com prefixo /v1. Erros sempre como Problem (RFC 9457,
+    Parte 8.5). Paginação de listas por keyset (`cursor` opaco + `limit`).
+    Autenticação: cookie de sessão `kx_session` (web) ou bearer JWT Ed25519
+    (mobile). `GET /stream` é declarado como `text/event-stream` e implementado
+    fora do strict handler.
+  contact:
+    name: kxfleet
+    url: https://github.com/Kaxcav/kxfleet
 servers:
-  - url: http://localhost:8080
+  - url: http://localhost:8080/v1
     description: local
-paths: {}
+  - url: https://api.kxfleet.example.com/v1
+    description: produção (domínio custom, Parte 6.1)
+tags:
+  - name: auth
+    description: Autenticação e sessão (Parte 6.1)
+  - name: identity
+    description: Bootstrap, devices, export, auditoria
+  - name: catalog
+    description: Tenants, unidades, veículos, usuários, templates, categorias de NC
+  - name: checklist
+    description: Sync, fotos, checklists, não conformidades, ordens de serviço
+  - name: metrics
+    description: Hoje, dashboards, stream, alertas, health, timeline
+  - name: notifications
+    description: Notificações in-app/push/e-mail
+  - name: ops
+    description: Saúde, RUM, export, demo
+security:
+  - cookie: []
+  - bearer: []
+paths:
+  /healthz:
+    get:
+      operationId: healthz
+      tags: [ops]
+      summary: Liveness probe
+      security: []
+      responses:
+        "200":
+          description: Serviço saudável
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login por e-mail e senha (web = cookie + csrf_token; mobile = tokens)
+      security: []
+      parameters:
+        - name: client
+          in: query
+          schema:
+            $ref: "#/components/schemas/AuthClient"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Autenticado (web recebe cookie kx_session via Set-Cookie)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /auth/refresh:
+    post:
+      operationId: refresh
+      tags: [auth]
+      summary: Rotação de refresh token (mobile)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshRequest"
+      responses:
+        "200":
+          description: Novo par de tokens
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenPair"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Encerra sessão (web) ou família de refresh (mobile)
+      responses:
+        "204":
+          description: Sessão encerrada
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /auth/forgot:
+    post:
+      operationId: forgotPassword
+      tags: [auth]
+      summary: Solicita e-mail de recuperação (resposta sempre 202)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotRequest"
+      responses:
+        "202":
+          description: Sempre aceito, mesmo para e-mail inexistente
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /auth/reset:
+    post:
+      operationId: resetPassword
+      tags: [auth]
+      summary: Redefine a senha com token de uso único (1 h)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetRequest"
+      responses:
+        "204":
+          description: Senha redefinida
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "410":
+          description: Token expirado ou já usado
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /auth/invite/{token}:
+    get:
+      operationId: getInvite
+      tags: [auth]
+      summary: Lê os dados de um convite (sem consumir o token)
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/TokenPath"
+      responses:
+        "200":
+          description: Dados do convite
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteInfo"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "410":
+          description: Token expirado ou já usado
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: acceptInvite
+      tags: [auth]
+      summary: Aceita o convite, define nome/senha e inicia sessão web
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/TokenPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AcceptInviteRequest"
+      responses:
+        "200":
+          description: Conta criada e autenticada (cookie kx_session via Set-Cookie)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "410":
+          description: Token expirado ou já usado
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /auth/entra/start:
+    get:
+      operationId: entraStart
+      tags: [auth]
+      summary: Início do fluxo OIDC Entra ID (fase 2 — responde 501 na fase A)
+      security: []
+      responses:
+        "302":
+          description: Redirect para o autorizador do Entra ID
+        "501":
+          description: Não implementado na fase A
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /auth/entra/callback:
+    get:
+      operationId: entraCallback
+      tags: [auth]
+      summary: Callback OIDC Entra ID (fase 2 — responde 501 na fase A)
+      security: []
+      parameters:
+        - name: code
+          in: query
+          schema:
+            type: string
+        - name: state
+          in: query
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect para o app com sessão iniciada
+        "501":
+          description: Não implementado na fase A
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /bootstrap:
+    get:
+      operationId: bootstrap
+      tags: [identity]
+      summary: Dados iniciais do shell (tenants, marca, unidades, permissões, csrf_token)
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+      responses:
+        "200":
+          description: Bootstrap do usuário autenticado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Bootstrap"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /devices:
+    post:
+      operationId: registerDevice
+      tags: [identity]
+      summary: Cria/atualiza o device do usuário (push token, app version)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceInput"
+      responses:
+        "200":
+          description: Device registrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /me/export:
+    get:
+      operationId: exportMe
+      tags: [identity]
+      summary: Export self-service do titular (LGPD) — conta, memberships e checklists próprios
+      responses:
+        "200":
+          description: Dados do titular
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeExport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /audit-log:
+    get:
+      operationId: listAuditLog
+      tags: [identity]
+      summary: Trilha de auditoria do tenant (tenant_admin/partner_admin)
+      parameters:
+        - name: actor_user_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Página de entradas de auditoria
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /tenants:
+    post:
+      operationId: createTenant
+      tags: [catalog]
+      summary: Cria tenant (partner_admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantInput"
+      responses:
+        "201":
+          description: Tenant criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /tenant:
+    get:
+      operationId: getTenant
+      tags: [catalog]
+      summary: Tenant ativo (marca, settings)
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+      responses:
+        "200":
+          description: Tenant ativo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateTenant
+      tags: [catalog]
+      summary: Atualiza tenant ativo (marca com validação de contraste 4.5:1)
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantPatch"
+      responses:
+        "200":
+          description: Tenant atualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Tenant"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /tenant/logo/presign:
+    post:
+      operationId: presignTenantLogo
+      tags: [catalog]
+      summary: URL assinada de PUT para o logo do tenant (chave t/{tenant}/brand/{sha256}.{ext})
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotoRequest"
+      responses:
+        "200":
+          description: URL assinada (15 min, Content-Type/Length exatos)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PresignedUpload"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /units:
+    get:
+      operationId: listUnits
+      tags: [catalog]
+      summary: Lista unidades do tenant ativo
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Página de unidades
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UnitPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createUnit
+      tags: [catalog]
+      summary: Cria unidade
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitInput"
+      responses:
+        "201":
+          description: Unidade criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /units/{id}:
+    patch:
+      operationId: updateUnit
+      tags: [catalog]
+      summary: Atualiza unidade
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnitPatch"
+      responses:
+        "200":
+          description: Unidade atualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Unit"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /vehicles:
+    get:
+      operationId: listVehicles
+      tags: [catalog]
+      summary: Lista veículos com filtros
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+        - name: unit_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/VehicleStatus"
+        - name: q
+          in: query
+          description: Busca por placa ou número de frota
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Página de veículos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehiclePage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createVehicle
+      tags: [catalog]
+      summary: Cria veículo (placa Mercosul validada e normalizada)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleInput"
+      responses:
+        "201":
+          description: Veículo criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /vehicles/{id}:
+    get:
+      operationId: getVehicle
+      tags: [catalog]
+      summary: Detalhe do veículo
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Veículo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateVehicle
+      tags: [catalog]
+      summary: Atualiza veículo
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehiclePatch"
+      responses:
+        "200":
+          description: Veículo atualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /vehicles/{id}/block:
+    post:
+      operationId: blockVehicle
+      tags: [catalog]
+      summary: Bloqueia veículo (manager/admin; emite vehicle.blocked)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleBlockRequest"
+      responses:
+        "200":
+          description: Veículo bloqueado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /vehicles/{id}/unblock:
+    post:
+      operationId: unblockVehicle
+      tags: [catalog]
+      summary: Desbloqueia veículo (emite vehicle.unblocked)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Veículo desbloqueado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /vehicles/{id}/health:
+    get:
+      operationId: getVehicleHealth
+      tags: [metrics]
+      summary: Health score do veículo com componentes explicados
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Health atual
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleHealth"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /vehicles/{id}/timeline:
+    get:
+      operationId: getVehicleTimeline
+      tags: [metrics]
+      summary: Linha do tempo do veículo (checklists, NCs, bloqueios)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Página de eventos da timeline
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleTimelinePage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /vehicles/qr/{code}:
+    get:
+      operationId: getVehicleByQR
+      tags: [catalog]
+      summary: Resolve veículo pelo código QR (respeita tenant, ignora unidade)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Veículo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /users:
+    get:
+      operationId: listUsers
+      tags: [catalog]
+      summary: Lista usuários do tenant (via memberships)
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+        - name: q
+          in: query
+          description: Busca por nome ou e-mail
+          schema:
+            type: string
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Página de usuários
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: inviteUser
+      tags: [catalog]
+      summary: Convida usuário por e-mail (existente = só cria memberships)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteUserRequest"
+      responses:
+        "202":
+          description: Convite criado/enviado ou memberships adicionadas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteUserResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /users/{id}/memberships:
+    put:
+      operationId: setMemberships
+      tags: [catalog]
+      summary: Substitui as memberships do usuário (invalida sessões)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetMembershipsRequest"
+      responses:
+        "200":
+          description: Memberships atualizadas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserWithMemberships"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /users/{id}/driver-profile:
+    put:
+      operationId: setDriverProfile
+      tags: [catalog]
+      summary: Perfil de motorista (CNH/documento encriptados AES-256-GCM)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DriverProfileInput"
+      responses:
+        "204":
+          description: Perfil gravado
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /users/{id}/suspend:
+    post:
+      operationId: suspendUserInTenant
+      tags: [catalog]
+      summary: Suspende o usuário no tenant (remove memberships do tenant; users é global)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "204":
+          description: Suspenso no tenant
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /templates:
+    get:
+      operationId: listTemplates
+      tags: [catalog]
+      summary: Lista templates de checklist do tenant
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/TemplateStatus"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Página de templates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplatePage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createTemplate
+      tags: [catalog]
+      summary: Cria template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateInput"
+      responses:
+        "201":
+          description: Template criado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Template"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /templates/{id}/versions:
+    post:
+      operationId: createTemplateVersion
+      tags: [catalog]
+      summary: Cria a única versão draft (copiando a published, se houver)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "201":
+          description: Versão draft criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Já existe uma versão draft
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /templates/{id}/versions/{v}/publish:
+    post:
+      operationId: publishTemplateVersion
+      tags: [catalog]
+      summary: Publica a versão (valida schema; anterior vira superseded; emite template.published)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+        - name: v
+          in: path
+          required: true
+          description: Número da versão
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Versão publicada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Versão não está em draft
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /templates/{id}/archive:
+    post:
+      operationId: archiveTemplate
+      tags: [catalog]
+      summary: Arquiva o template (nunca apaga versões)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Template arquivado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Template"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /nc-categories:
+    get:
+      operationId: listNCCategories
+      tags: [catalog]
+      summary: Lista categorias de não conformidade do tenant
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+      responses:
+        "200":
+          description: Categorias
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NCCategoryList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /sync/reference:
+    get:
+      operationId: syncReference
+      tags: [checklist]
+      summary: Delta de referência para o app (units, vehicles, templates publicados, categorias)
+      parameters:
+        - name: since
+          in: query
+          description: Cursor opaco da sincronização anterior; ausente = carga inicial completa
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Delta com novo cursor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReferenceDelta"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /sync/batches:
+    post:
+      operationId: ingestSyncBatch
+      tags: [checklist]
+      summary: Lote de checklists do device (uma transação por checklist; idempotente por client_batch_id)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncBatchRequest"
+      responses:
+        "200":
+          description: Resultado do lote (aceite parcial; rejeitados não são persistidos)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncBatchResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /photos/presign:
+    post:
+      operationId: presignPhotos
+      tags: [checklist]
+      summary: URLs assinadas de PUT (bytes/content_type exatos; recusa > 2 MiB)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotoPresignRequest"
+      responses:
+        "200":
+          description: URLs assinadas (15 min)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotoPresignResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /photos/confirm:
+    post:
+      operationId: confirmPhotos
+      tags: [checklist]
+      summary: Confirma upload das fotos (marca uploaded; emite photo.uploaded)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PhotoConfirmRequest"
+      responses:
+        "204":
+          description: Fotos confirmadas
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /checklists:
+    get:
+      operationId: listChecklists
+      tags: [checklist]
+      summary: Lista checklists aceitos (keyset)
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+        - name: unit_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: vehicle_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: inspector_user_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: result
+          in: query
+          schema:
+            $ref: "#/components/schemas/ChecklistResult"
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Página de checklists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChecklistPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /checklists/{id}:
+    get:
+      operationId: getChecklist
+      tags: [checklist]
+      summary: Detalhe do checklist com itens, fotos assinadas e NCs
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Detalhe do checklist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChecklistDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /checklists/{id}/pdf:
+    get:
+      operationId: getChecklistPDF
+      tags: [checklist]
+      summary: PDF de evidência do checklist (marca, hash, fotos, assinatura)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: PDF gerado
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /nonconformities:
+    get:
+      operationId: listNonconformities
+      tags: [checklist]
+      summary: Lista NCs com filtros
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/NCStatus"
+        - name: severity
+          in: query
+          schema:
+            $ref: "#/components/schemas/Severity"
+        - name: vehicle_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: unit_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: nc_category_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Página de NCs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NonconformityPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /nonconformities/{id}:
+    get:
+      operationId: getNonconformity
+      tags: [checklist]
+      summary: Detalhe da NC
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: NC
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Nonconformity"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateNonconformity
+      tags: [checklist]
+      summary: Resolve ou descarta a NC (emite nonconformity.resolved|dismissed)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NCPatch"
+      responses:
+        "200":
+          description: NC atualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Nonconformity"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Transição de estado inválida
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /nonconformities/{id}/work-order:
+    post:
+      operationId: createWorkOrderFromNC
+      tags: [checklist]
+      summary: Cria OS a partir da NC em um clique (NC → in_progress; emite work_order.created)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkOrderInput"
+      responses:
+        "201":
+          description: OS criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkOrder"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: NC já possui OS ou não está aberta
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /today:
+    get:
+      operationId: getToday
+      tags: [metrics]
+      summary: Tela Hoje — gestão por exceção (shape da Parte 3.4)
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+        - name: unit
+          in: query
+          description: Filtra por unidade
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Resumo, atenção, feed e alertas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodayResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /dashboards/{id}/query:
+    post:
+      operationId: queryDashboard
+      tags: [metrics]
+      summary: Consulta em lote dos widgets de um dashboard (1 request por dashboard)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DashboardQueryRequest"
+      responses:
+        "200":
+          description: Resultados por widget (falha de um widget não derruba os demais)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardQueryResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /stream:
+    get:
+      operationId: stream
+      tags: [metrics]
+      summary: "SSE de eventos do tenant (heartbeat 20 s; id: = seq; Last-Event-ID para replay)"
+      description: >-
+        Declarado como text/event-stream; implementado fora do strict handler.
+        Eventos: metrics.updated, checklist.accepted, alert.triggered, vehicle.state.
+      parameters:
+        - name: tenant
+          in: query
+          description: Tenant ativo (obrigatório aqui, pois EventSource não envia headers)
+          schema:
+            type: string
+            format: uuid
+        - name: Last-Event-ID
+          in: header
+          description: Último seq recebido; servidor reenvia eventos perdidos (≤ 5 min)
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Fluxo SSE
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /alert-rules:
+    get:
+      operationId: listAlertRules
+      tags: [metrics]
+      summary: Lista regras de alerta do tenant
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Página de regras
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRulePage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAlertRule
+      tags: [metrics]
+      summary: Cria regra de alerta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertRuleInput"
+      responses:
+        "201":
+          description: Regra criada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /alert-rules/{id}:
+    get:
+      operationId: getAlertRule
+      tags: [metrics]
+      summary: Detalhe da regra
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Regra
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRule"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateAlertRule
+      tags: [metrics]
+      summary: Atualiza regra (tipo, parâmetros, canais, unidades, enabled)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AlertRulePatch"
+      responses:
+        "200":
+          description: Regra atualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertRule"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteAlertRule
+      tags: [metrics]
+      summary: Remove regra de alerta
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "204":
+          description: Regra removida
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /alerts:
+    get:
+      operationId: listAlerts
+      tags: [metrics]
+      summary: Lista alertas do tenant
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/AlertStatus"
+        - name: severity
+          in: query
+          schema:
+            $ref: "#/components/schemas/Severity"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Página de alertas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /alerts/{id}/ack:
+    post:
+      operationId: ackAlert
+      tags: [metrics]
+      summary: Reconhece alerta (triggered → acknowledged; emite alert.acknowledged)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Alerta reconhecido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Transição de estado inválida
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /alerts/{id}/resolve:
+    post:
+      operationId: resolveAlert
+      tags: [metrics]
+      summary: Resolve alerta (emite alert.resolved)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Alerta resolvido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Transição de estado inválida
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: Notificações do usuário autenticado
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/NotificationStatus"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Página de notificações
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      tags: [notifications]
+      summary: Marca notificação como lida
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "204":
+          description: Marcada como lida
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /export/checklists.xlsx:
+    get:
+      operationId: exportChecklistsXLSX
+      tags: [ops]
+      summary: Export Excel de checklists (mesmos filtros da lista)
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+        - name: unit_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: vehicle_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: result
+          in: query
+          schema:
+            $ref: "#/components/schemas/ChecklistResult"
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Planilha Excel
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /rum:
+    post:
+      operationId: ingestRUM
+      tags: [ops]
+      summary: Amostras de Web Vitals do shell (prova de performance)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RUMSample"
+      responses:
+        "202":
+          description: Amostra aceita
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /demo/seed:
+    post:
+      operationId: demoSeed
+      tags: [ops]
+      summary: Semeia os dados de demo (só DEMO_MODE=true + partner_admin)
+      responses:
+        "202":
+          description: Seed iniciado
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /demo/live:
+    post:
+      operationId: demoLive
+      tags: [ops]
+      summary: Injetor ao vivo de checklists (só DEMO_MODE=true + partner_admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DemoLiveRequest"
+      responses:
+        "202":
+          description: Injetor iniciado
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
+components:
+  securitySchemes:
+    cookie:
+      type: apiKey
+      in: cookie
+      name: kx_session
+      description: Sessão web (HttpOnly; Secure; SameSite=Lax; host-only). Métodos não-GET exigem X-CSRF-Token.
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token Ed25519 (15 min) do mobile.
+
+  parameters:
+    IdPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    TokenPath:
+      name: token
+      in: path
+      required: true
+      schema:
+        type: string
+    TenantSelector:
+      name: tenant
+      in: query
+      description: Tenant ativo (alternativa ao header X-Tenant-Id; validado contra memberships)
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      description: Cursor opaco da página anterior (paginação keyset)
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+
+  responses:
+    Problem:
+      description: Erro (RFC 9457)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    BadRequest:
+      description: Entrada inválida (validation_failed)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Unauthorized:
+      description: Não autenticado
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Forbidden:
+      description: Sem permissão para o recurso/escopo
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: Recurso inexistente ou fora do escopo do tenant
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Conflict:
+      description: Conflito de estado ou unicidade
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    TooManyRequests:
+      description: Rate limit excedido (headers RateLimit-* e Retry-After)
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+        RateLimit-Limit:
+          schema:
+            type: integer
+        RateLimit-Remaining:
+          schema:
+            type: integer
+        RateLimit-Reset:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+
+  schemas:
+    # ---- Erros (Parte 8.5) ----
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          description: "urn:kxfleet:<code> — code em snake_case estável"
+          example: urn:kxfleet:validation_failed
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldError"
+    FieldError:
+      type: object
+      required: [field, message]
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+
+    # ---- Enumerações (Parte 8.3) ----
+    Severity:
+      type: string
+      enum: [low, medium, high, critical]
+    ItemType:
+      type: string
+      enum: [ok_nok, ok_nok_na, number, text, photo, signature]
+    Answer:
+      type: string
+      enum: [ok, nok, na]
+    VehicleKind:
+      type: string
+      enum: [tractor, trailer, truck, van, utility, other]
+    VehicleStatus:
+      type: string
+      enum: [active, blocked, maintenance, inactive]
+    ChecklistResult:
+      type: string
+      enum: [approved, approved_with_restrictions, rejected]
+    MembershipRole:
+      type: string
+      enum: [partner_admin, tenant_admin, manager, inspector, driver, viewer]
+    ScopeType:
+      type: string
+      enum: [partner, tenant, unit]
+    TemplateKind:
+      type: string
+      enum: [pre_trip, post_trip, periodic, custom]
+    TemplateStatus:
+      type: string
+      enum: [active, archived]
+    TemplateVersionStatus:
+      type: string
+      enum: [draft, published, superseded]
+    NCStatus:
+      type: string
+      enum: [open, in_progress, resolved, dismissed]
+    WorkOrderStatus:
+      type: string
+      enum: [open, in_progress, done, cancelled]
+    AlertRuleType:
+      type: string
+      enum: [no_checklist_days, nc_rate_above_baseline, category_spike, critical_nc, vehicle_blocked]
+    AlertStatus:
+      type: string
+      enum: [triggered, acknowledged, resolved]
+    AlertSubjectType:
+      type: string
+      enum: [vehicle, unit, category]
+    NotificationChannel:
+      type: string
+      enum: [push, email, whatsapp, inapp, teams]
+    NotificationStatus:
+      type: string
+      enum: [queued, sent, failed, read]
+    PhotoContentType:
+      type: string
+      description: image/png só para assinatura
+      enum: [image/jpeg, image/webp, image/png]
+    PhotoStatus:
+      type: string
+      enum: [pending, uploaded]
+    VehicleRole:
+      type: string
+      enum: [primary, trailer]
+    AuthClient:
+      type: string
+      enum: [web, mobile]
+      default: web
+    DashboardGroupBy:
+      type: string
+      enum: [unit, inspector, category, vehicle, day]
+    WidgetId:
+      type: string
+      description: Ids de widget (paridade Power BI, Parte 3.4)
+      enum:
+        - kpi_total
+        - kpi_approved
+        - kpi_rejected
+        - kpi_nc
+        - kpi_nc_month
+        - kpi_days_between
+        - kpi_nc_index
+        - by_unit
+        - nc_by_type
+        - nc_by_period
+        - result_breakdown
+        - nc_index_by_vehicle
+        - by_inspector
+    TodayAction:
+      type: string
+      enum: [open_checklist, create_work_order, block, unblock]
+
+    # ---- Tipos auxiliares ----
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+    GeoPoint:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+    Branding:
+      type: object
+      description: Marca white-label (cores oklch; contraste ≥ 4.5:1 validado no PATCH)
+      properties:
+        primary_oklch:
+          type: string
+        primary_dark_oklch:
+          type: string
+        logo_url:
+          type: string
+        name:
+          type: string
+    TenantSettings:
+      type: object
+      properties:
+        timezone:
+          type: string
+          example: America/Sao_Paulo
+        locale:
+          type: string
+          example: pt-BR
+        retention_days:
+          type: integer
+          default: 730
+        checklist_cadence_days:
+          type: integer
+          default: 1
+
+    # ---- Auth ----
+    DeviceInput:
+      type: object
+      required: [platform, app_version]
+      properties:
+        platform:
+          type: string
+          example: android
+        app_version:
+          type: string
+        push_token:
+          type: string
+    Device:
+      type: object
+      required: [id, user_id, platform, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Nullable — device é criado no login, antes do tenant ativo
+        platform:
+          type: string
+        push_token:
+          type: string
+          nullable: true
+        app_version:
+          type: string
+        last_seen_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+        device:
+          $ref: "#/components/schemas/DeviceInput"
+    LoginResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        csrf_token:
+          type: string
+          description: Presente no login web; enviado em X-CSRF-Token nos não-GET
+        access_token:
+          type: string
+          description: Presente no login mobile (JWT Ed25519, 15 min)
+        expires_in:
+          type: integer
+          description: Segundos até expirar o access token
+        refresh_token:
+          type: string
+          description: Presente no login mobile (opaco, 30 d, rotativo)
+    TokenPair:
+      type: object
+      required: [access_token, expires_in, refresh_token]
+      properties:
+        access_token:
+          type: string
+        expires_in:
+          type: integer
+        refresh_token:
+          type: string
+    RefreshRequest:
+      type: object
+      required: [refresh_token, device_id]
+      properties:
+        refresh_token:
+          type: string
+        device_id:
+          type: string
+          format: uuid
+    ForgotRequest:
+      type: object
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+    ResetRequest:
+      type: object
+      required: [token, password]
+      properties:
+        token:
+          type: string
+        password:
+          type: string
+          format: password
+    InviteInfo:
+      type: object
+      required: [email, memberships]
+      properties:
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        tenant_name:
+          type: string
+        memberships:
+          type: array
+          items:
+            $ref: "#/components/schemas/MembershipInput"
+        expires_at:
+          type: string
+          format: date-time
+    AcceptInviteRequest:
+      type: object
+      required: [name, password]
+      properties:
+        name:
+          type: string
+        password:
+          type: string
+          format: password
+
+    # ---- Identity / catálogo base ----
+    User:
+      type: object
+      required: [id, email, name, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        phone:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [active, suspended]
+        last_login_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    Membership:
+      type: object
+      required: [id, scope_type, scope_id, role]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        scope_type:
+          $ref: "#/components/schemas/ScopeType"
+        scope_id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+          nullable: true
+        role:
+          $ref: "#/components/schemas/MembershipRole"
+    MembershipInput:
+      type: object
+      required: [scope_type, scope_id, role]
+      properties:
+        scope_type:
+          $ref: "#/components/schemas/ScopeType"
+        scope_id:
+          type: string
+          format: uuid
+        role:
+          $ref: "#/components/schemas/MembershipRole"
+    UserWithMemberships:
+      type: object
+      required: [user, memberships]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        memberships:
+          type: array
+          items:
+            $ref: "#/components/schemas/Membership"
+    UserPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/UserWithMemberships"
+        next_cursor:
+          type: string
+          nullable: true
+    InviteUserRequest:
+      type: object
+      required: [email, memberships]
+      properties:
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        memberships:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/MembershipInput"
+    InviteUserResult:
+      type: object
+      required: [email, invited, existing_user]
+      properties:
+        email:
+          type: string
+          format: email
+        invited:
+          type: boolean
+          description: true = auth_token(invite) criado e e-mail enviado
+        existing_user:
+          type: boolean
+          description: true = e-mail já existia; só memberships foram criadas
+        user:
+          $ref: "#/components/schemas/User"
+    SetMembershipsRequest:
+      type: object
+      required: [memberships]
+      properties:
+        memberships:
+          type: array
+          items:
+            $ref: "#/components/schemas/MembershipInput"
+    DriverProfileInput:
+      type: object
+      properties:
+        cnh_number:
+          type: string
+          description: Encriptado em AES-256-GCM antes de gravar (key_version k1)
+        cnh_category:
+          type: string
+        cnh_expiry:
+          type: string
+          format: date
+        document_base64:
+          type: string
+          description: Documento em base64; encriptado antes de gravar
+    Bootstrap:
+      type: object
+      required: [user, csrf_token, tenants, active_tenant, units, permissions, data_version]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        csrf_token:
+          type: string
+        tenants:
+          type: array
+          items:
+            $ref: "#/components/schemas/TenantSummary"
+        active_tenant:
+          $ref: "#/components/schemas/Tenant"
+        units:
+          type: array
+          items:
+            $ref: "#/components/schemas/Unit"
+        memberships:
+          type: array
+          items:
+            $ref: "#/components/schemas/Membership"
+        permissions:
+          type: array
+          items:
+            type: string
+          description: Permissões derivadas de memberships (Parte 6.2)
+        data_version:
+          type: integer
+          format: int64
+    MeExport:
+      type: object
+      required: [user, memberships]
+      properties:
+        user:
+          $ref: "#/components/schemas/User"
+        memberships:
+          type: array
+          items:
+            $ref: "#/components/schemas/Membership"
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Device"
+        checklists:
+          type: array
+          description: Checklists do titular (acrescentados na Etapa 5)
+          items:
+            $ref: "#/components/schemas/ChecklistSummary"
+    AuditEntry:
+      type: object
+      required: [id, action, target_type, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        action:
+          type: string
+        target_type:
+          type: string
+        target_id:
+          type: string
+          format: uuid
+          nullable: true
+        diff:
+          type: object
+        ip:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    AuditLogPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntry"
+        next_cursor:
+          type: string
+          nullable: true
+
+    # ---- Catálogo ----
+    TenantSummary:
+      type: object
+      required: [id, slug, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        branding:
+          $ref: "#/components/schemas/Branding"
+    Tenant:
+      type: object
+      required: [id, partner_id, slug, name, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        partner_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        cnpj:
+          type: string
+          nullable: true
+        branding:
+          $ref: "#/components/schemas/Branding"
+        settings:
+          $ref: "#/components/schemas/TenantSettings"
+        features:
+          type: object
+        status:
+          type: string
+          enum: [active, suspended]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    TenantInput:
+      type: object
+      required: [slug, name]
+      properties:
+        slug:
+          type: string
+        name:
+          type: string
+        cnpj:
+          type: string
+        branding:
+          $ref: "#/components/schemas/Branding"
+        settings:
+          $ref: "#/components/schemas/TenantSettings"
+    TenantPatch:
+      type: object
+      properties:
+        name:
+          type: string
+        cnpj:
+          type: string
+        branding:
+          $ref: "#/components/schemas/Branding"
+        settings:
+          $ref: "#/components/schemas/TenantSettings"
+    Unit:
+      type: object
+      required: [id, tenant_id, code, name, timezone, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+          nullable: true
+        lat:
+          type: number
+          format: double
+          nullable: true
+        lng:
+          type: number
+          format: double
+          nullable: true
+        timezone:
+          type: string
+          description: Fuso IANA da unidade (default no banco — Parte 8.3 — é America/Sao_Paulo)
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    UnitInput:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        timezone:
+          type: string
+    UnitPatch:
+      type: object
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        lat:
+          type: number
+          format: double
+        lng:
+          type: number
+          format: double
+        timezone:
+          type: string
+    UnitPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Unit"
+        next_cursor:
+          type: string
+          nullable: true
+    Vehicle:
+      type: object
+      required: [id, tenant_id, plate, kind, status, qr_code, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        unit_id:
+          type: string
+          format: uuid
+          nullable: true
+        plate:
+          type: string
+          description: Placa Mercosul ^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$
+        kind:
+          $ref: "#/components/schemas/VehicleKind"
+        brand:
+          type: string
+          nullable: true
+        model:
+          type: string
+          nullable: true
+        year:
+          type: integer
+          nullable: true
+        fleet_number:
+          type: string
+          nullable: true
+        status:
+          $ref: "#/components/schemas/VehicleStatus"
+        odometer_km:
+          type: integer
+          nullable: true
+        qr_code:
+          type: string
+        metadata:
+          type: object
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    VehicleInput:
+      type: object
+      required: [plate, kind]
+      properties:
+        plate:
+          type: string
+        kind:
+          $ref: "#/components/schemas/VehicleKind"
+        unit_id:
+          type: string
+          format: uuid
+        brand:
+          type: string
+        model:
+          type: string
+        year:
+          type: integer
+        fleet_number:
+          type: string
+        metadata:
+          type: object
+    VehiclePatch:
+      type: object
+      properties:
+        plate:
+          type: string
+        kind:
+          $ref: "#/components/schemas/VehicleKind"
+        unit_id:
+          type: string
+          format: uuid
+          nullable: true
+        brand:
+          type: string
+        model:
+          type: string
+        year:
+          type: integer
+        fleet_number:
+          type: string
+        status:
+          $ref: "#/components/schemas/VehicleStatus"
+        odometer_km:
+          type: integer
+        metadata:
+          type: object
+    VehicleBlockRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    VehiclePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vehicle"
+        next_cursor:
+          type: string
+          nullable: true
+
+    # ---- Templates ----
+    TemplateItemDef:
+      type: object
+      required: [code, label, type]
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        type:
+          $ref: "#/components/schemas/ItemType"
+        required:
+          type: boolean
+          default: true
+        severity:
+          $ref: "#/components/schemas/Severity"
+        nc_category_code:
+          type: string
+        photo_required_on_nok:
+          type: boolean
+          default: false
+        blocks_vehicle_on_nok:
+          type: boolean
+          default: false
+    TemplateSectionDef:
+      type: object
+      required: [code, label, items]
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateItemDef"
+    TemplateSchema:
+      type: object
+      required: [sections]
+      properties:
+        sections:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/TemplateSectionDef"
+    Template:
+      type: object
+      required: [id, tenant_id, name, kind, status, current_version, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/TemplateKind"
+        status:
+          $ref: "#/components/schemas/TemplateStatus"
+        current_version:
+          type: integer
+          description: Última versão published; 0 = nenhuma
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    TemplateInput:
+      type: object
+      required: [name, kind]
+      properties:
+        name:
+          type: string
+        kind:
+          $ref: "#/components/schemas/TemplateKind"
+    TemplateVersion:
+      type: object
+      required: [id, template_id, version, status, schema, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        template_id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+        status:
+          $ref: "#/components/schemas/TemplateVersionStatus"
+        schema:
+          $ref: "#/components/schemas/TemplateSchema"
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        published_by:
+          type: string
+          format: uuid
+          nullable: true
+        superseded_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    TemplatePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Template"
+        next_cursor:
+          type: string
+          nullable: true
+    NCCategory:
+      type: object
+      required: [id, tenant_id, code, label]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        label:
+          type: string
+        group:
+          type: string
+          nullable: true
+    NCCategoryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NCCategory"
+
+    # ---- Sync / ingestão (Parte 3.4) ----
+    ReferenceDelta:
+      type: object
+      required: [cursor, units, vehicles, templates, nc_categories]
+      properties:
+        cursor:
+          type: string
+          description: max(updated_at) do delta; usar em ?since= na próxima sincronização
+        units:
+          type: array
+          items:
+            $ref: "#/components/schemas/Unit"
+        vehicles:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vehicle"
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReferenceTemplate"
+        nc_categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/NCCategory"
+    ReferenceTemplate:
+      type: object
+      required: [template, versions]
+      properties:
+        template:
+          $ref: "#/components/schemas/Template"
+        versions:
+          type: array
+          description: Versões published e superseded há < 30 dias
+          items:
+            $ref: "#/components/schemas/TemplateVersion"
+    SyncVehicle:
+      type: object
+      required: [vehicle_id, role]
+      properties:
+        vehicle_id:
+          type: string
+          format: uuid
+        role:
+          $ref: "#/components/schemas/VehicleRole"
+    SyncItem:
+      type: object
+      required: [section_code, item_code, answer]
+      properties:
+        section_code:
+          type: string
+        item_code:
+          type: string
+        answer:
+          $ref: "#/components/schemas/Answer"
+        value_number:
+          type: number
+          nullable: true
+          description: Itens number respondem ok + value_number
+        value_text:
+          type: string
+          nullable: true
+          description: Itens text respondem ok + value_text
+    SyncPhoto:
+      type: object
+      required: [client_photo_id, sha256, bytes, content_type]
+      properties:
+        client_photo_id:
+          type: string
+          format: uuid
+        item_code:
+          type: string
+          nullable: true
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        bytes:
+          type: integer
+          maximum: 2097152
+        content_type:
+          $ref: "#/components/schemas/PhotoContentType"
+        taken_at:
+          type: string
+          format: date-time
+    SyncSignature:
+      type: object
+      required: [sha256, bytes, content_type]
+      properties:
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        bytes:
+          type: integer
+          maximum: 2097152
+        content_type:
+          type: string
+          enum: [image/png]
+    SyncChecklist:
+      type: object
+      required:
+        - client_id
+        - template_version_id
+        - vehicles
+        - started_at
+        - completed_at
+        - items
+        - payload_hash
+      properties:
+        client_id:
+          type: string
+          format: uuid
+          description: uuid v7 gerado no device
+        template_version_id:
+          type: string
+          format: uuid
+        vehicles:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/SyncVehicle"
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        geo_start:
+          $ref: "#/components/schemas/GeoPoint"
+        geo_end:
+          $ref: "#/components/schemas/GeoPoint"
+        odometer_km:
+          type: integer
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncItem"
+        photos:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncPhoto"
+        signature:
+          $ref: "#/components/schemas/SyncSignature"
+        payload_hash:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: hex sha256 de JCS(checklist sem o campo payload_hash)
+    SyncBatchRequest:
+      type: object
+      required: [client_batch_id, device_id, checklists]
+      properties:
+        client_batch_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        checklists:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/SyncChecklist"
+    SyncAccepted:
+      type: object
+      required: [client_id, id, result]
+      properties:
+        client_id:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        result:
+          $ref: "#/components/schemas/ChecklistResult"
+    SyncRejected:
+      type: object
+      required: [client_id, code, message]
+      properties:
+        client_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: "code estável em snake_case (ex.: template_version_not_published)"
+        message:
+          type: string
+    SyncBatchResult:
+      type: object
+      required: [accepted, rejected]
+      properties:
+        accepted:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncAccepted"
+        rejected:
+          type: array
+          items:
+            $ref: "#/components/schemas/SyncRejected"
+
+    # ---- Fotos ----
+    PhotoRequest:
+      type: object
+      required: [sha256, bytes, content_type]
+      properties:
+        sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+        bytes:
+          type: integer
+          maximum: 2097152
+        content_type:
+          $ref: "#/components/schemas/PhotoContentType"
+    PresignedUpload:
+      type: object
+      required: [upload_url, object_key, expires_at]
+      properties:
+        upload_url:
+          type: string
+          format: uri
+          description: PUT com Content-Type e Content-Length exatos (15 min)
+        object_key:
+          type: string
+          description: t/{tenant}/c/{checklist}/{sha256}.{ext} ou t/{tenant}/brand/{sha256}.{ext}
+        headers:
+          type: object
+          additionalProperties:
+            type: string
+        expires_at:
+          type: string
+          format: date-time
+        client_photo_id:
+          type: string
+          format: uuid
+    PhotoPresignItem:
+      allOf:
+        - $ref: "#/components/schemas/PhotoRequest"
+        - type: object
+          properties:
+            client_photo_id:
+              type: string
+              format: uuid
+    PhotoPresignRequest:
+      type: object
+      required: [photos]
+      properties:
+        photos:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/PhotoPresignItem"
+    PhotoPresignResponse:
+      type: object
+      required: [uploads]
+      properties:
+        uploads:
+          type: array
+          items:
+            $ref: "#/components/schemas/PresignedUpload"
+    PhotoConfirmRequest:
+      type: object
+      required: [object_keys]
+      properties:
+        object_keys:
+          type: array
+          minItems: 1
+          items:
+            type: string
+    ChecklistPhoto:
+      type: object
+      required: [id, checklist_id, object_key, sha256, bytes, content_type, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        checklist_id:
+          type: string
+          format: uuid
+        item_code:
+          type: string
+          nullable: true
+        object_key:
+          type: string
+        sha256:
+          type: string
+        bytes:
+          type: integer
+        content_type:
+          $ref: "#/components/schemas/PhotoContentType"
+        status:
+          $ref: "#/components/schemas/PhotoStatus"
+        taken_at:
+          type: string
+          format: date-time
+          nullable: true
+        lat:
+          type: number
+          format: double
+          nullable: true
+        lng:
+          type: number
+          format: double
+          nullable: true
+        url:
+          type: string
+          format: uri
+          description: URL assinada de leitura (15 min), presente no detalhe
+
+    # ---- Checklists / NCs / OS ----
+    ChecklistVehicle:
+      type: object
+      required: [vehicle_id, role]
+      properties:
+        vehicle_id:
+          type: string
+          format: uuid
+        role:
+          $ref: "#/components/schemas/VehicleRole"
+        plate:
+          type: string
+        fleet_number:
+          type: string
+          nullable: true
+    ChecklistItem:
+      type: object
+      required: [section_code, item_code, answer]
+      properties:
+        section_code:
+          type: string
+        item_code:
+          type: string
+        answer:
+          $ref: "#/components/schemas/Answer"
+        value_number:
+          type: number
+          nullable: true
+        value_text:
+          type: string
+          nullable: true
+        severity:
+          $ref: "#/components/schemas/Severity"
+        photos:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistPhoto"
+    ChecklistSummary:
+      type: object
+      required: [id, result, started_at, completed_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        unit_id:
+          type: string
+          format: uuid
+          nullable: true
+        template_version_id:
+          type: string
+          format: uuid
+        inspector_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        result:
+          $ref: "#/components/schemas/ChecklistResult"
+        started_at:
+          type: string
+          format: date-time
+        completed_at:
+          type: string
+          format: date-time
+        submitted_at:
+          type: string
+          format: date-time
+        odometer_km:
+          type: integer
+          nullable: true
+        vehicle_plate:
+          type: string
+          description: Placa do veículo primário
+        unit_name:
+          type: string
+        inspector_name:
+          type: string
+          nullable: true
+    ChecklistDetail:
+      type: object
+      required: [checklist, vehicles, items, photos, nonconformities]
+      properties:
+        checklist:
+          allOf:
+            - $ref: "#/components/schemas/ChecklistSummary"
+            - type: object
+              properties:
+                geo_start:
+                  $ref: "#/components/schemas/GeoPoint"
+                geo_end:
+                  $ref: "#/components/schemas/GeoPoint"
+                days_since_prev:
+                  type: integer
+                  nullable: true
+                payload_hash:
+                  type: string
+                  description: hex sha256 do payload canônico (prova de integridade)
+                signature_url:
+                  type: string
+                  format: uri
+                  description: URL assinada da assinatura (15 min)
+        vehicles:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistVehicle"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistItem"
+        photos:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistPhoto"
+        nonconformities:
+          type: array
+          items:
+            $ref: "#/components/schemas/Nonconformity"
+    ChecklistPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistSummary"
+        next_cursor:
+          type: string
+          nullable: true
+    Nonconformity:
+      type: object
+      required: [id, tenant_id, checklist_id, vehicle_id, item_code, severity, status, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        unit_id:
+          type: string
+          format: uuid
+          nullable: true
+        checklist_id:
+          type: string
+          format: uuid
+        vehicle_id:
+          type: string
+          format: uuid
+        item_code:
+          type: string
+        nc_category_id:
+          type: string
+          format: uuid
+          nullable: true
+        nc_category_code:
+          type: string
+        severity:
+          $ref: "#/components/schemas/Severity"
+        status:
+          $ref: "#/components/schemas/NCStatus"
+        work_order_id:
+          type: string
+          format: uuid
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolved_by:
+          type: string
+          format: uuid
+          nullable: true
+        note:
+          type: string
+          nullable: true
+        vehicle_plate:
+          type: string
+        unit_name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    NCPatch:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [resolved, dismissed]
+        note:
+          type: string
+          description: Obrigatória ao descartar (dismissed)
+    NonconformityPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Nonconformity"
+        next_cursor:
+          type: string
+          nullable: true
+    WorkOrder:
+      type: object
+      required: [id, tenant_id, vehicle_id, status, title, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        unit_id:
+          type: string
+          format: uuid
+          nullable: true
+        vehicle_id:
+          type: string
+          format: uuid
+        source_nc_id:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          $ref: "#/components/schemas/WorkOrderStatus"
+        title:
+          type: string
+        note:
+          type: string
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+        done_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    WorkOrderInput:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        note:
+          type: string
+
+    # ---- Métricas: Hoje, dashboards, health, timeline ----
+    TodaySummary:
+      type: object
+      required:
+        - checklists_today
+        - expected
+        - rejected_today
+        - critical_nc_open
+        - vehicles_blocked
+        - vehicles_overdue
+      properties:
+        checklists_today:
+          type: integer
+          description: Checklists aceitos hoje (dia no fuso da unidade)
+        expected:
+          type: integer
+          description: Veículos active com cadência vencendo hoje
+        rejected_today:
+          type: integer
+        critical_nc_open:
+          type: integer
+        vehicles_blocked:
+          type: integer
+        vehicles_overdue:
+          type: integer
+          description: Veículos sem checklist há > checklist_cadence_days + 1
+    AttentionItem:
+      type: object
+      required: [vehicle, health_score, reason, actions]
+      properties:
+        vehicle:
+          $ref: "#/components/schemas/Vehicle"
+        health_score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        reason:
+          type: string
+          description: Texto do maior health_component
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TodayAction"
+    RecentChecklist:
+      type: object
+      required: [id, vehicle_plate, unit_name, result, completed_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        vehicle_plate:
+          type: string
+        unit_name:
+          type: string
+        inspector_name:
+          type: string
+          nullable: true
+        result:
+          $ref: "#/components/schemas/ChecklistResult"
+        completed_at:
+          type: string
+          format: date-time
+    TodayResponse:
+      type: object
+      required: [summary, attention, recent_checklists, alerts_open, generated_at, data_version, freshness_s]
+      properties:
+        summary:
+          $ref: "#/components/schemas/TodaySummary"
+        attention:
+          type: array
+          description: health_score < 60 ou blocked, ordenado por health asc
+          items:
+            $ref: "#/components/schemas/AttentionItem"
+        recent_checklists:
+          type: array
+          description: Últimos 20 aceitos
+          items:
+            $ref: "#/components/schemas/RecentChecklist"
+        alerts_open:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alert"
+        generated_at:
+          type: string
+          format: date-time
+        data_version:
+          type: integer
+          format: int64
+        freshness_s:
+          type: number
+          description: Idade do dado em segundos (real, nunca fixo)
+    DashboardQueryRequest:
+      type: object
+      required: [from, to, widgets]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        unit_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        group_by:
+          $ref: "#/components/schemas/DashboardGroupBy"
+        widgets:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/WidgetId"
+    WidgetResult:
+      type: object
+      description: Sucesso = type + data; falha do widget = error (sem derrubar os demais)
+      properties:
+        type:
+          type: string
+          enum: [kpi, series, table]
+        data:
+          description: Forma depende de type (kpi = número/objeto; series/table = linhas)
+          type: object
+        error:
+          $ref: "#/components/schemas/Problem"
+    DashboardQueryResponse:
+      type: object
+      required: [results, generated_at, data_version, freshness_s]
+      properties:
+        results:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/WidgetResult"
+        generated_at:
+          type: string
+          format: date-time
+        data_version:
+          type: integer
+          format: int64
+        freshness_s:
+          type: number
+    HealthComponent:
+      type: object
+      required: [kind, label, delta]
+      properties:
+        kind:
+          type: string
+          description: ex. nc_open_critical, days_without_checklist, last_result_rejected
+        label:
+          type: string
+          description: Explicação em pt-BR
+        delta:
+          type: integer
+          description: Pontos subtraídos (≤ 0)
+    VehicleHealth:
+      type: object
+      required: [vehicle_id, health_score, components, blocked, data_version]
+      properties:
+        vehicle_id:
+          type: string
+          format: uuid
+        health_score:
+          type: integer
+          minimum: 0
+          maximum: 100
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/HealthComponent"
+        open_nc:
+          type: integer
+        open_nc_critical:
+          type: integer
+        last_checklist_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_result:
+          $ref: "#/components/schemas/ChecklistResult"
+        blocked:
+          type: boolean
+        data_version:
+          type: integer
+          format: int64
+    TimelineEvent:
+      type: object
+      required: [type, occurred_at]
+      properties:
+        type:
+          type: string
+          description: Tipo do catálogo de eventos (Parte 3.4)
+        occurred_at:
+          type: string
+          format: date-time
+        checklist_id:
+          type: string
+          format: uuid
+        nonconformity_id:
+          type: string
+          format: uuid
+        work_order_id:
+          type: string
+          format: uuid
+        result:
+          $ref: "#/components/schemas/ChecklistResult"
+        severity:
+          $ref: "#/components/schemas/Severity"
+        description:
+          type: string
+    VehicleTimelinePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimelineEvent"
+        next_cursor:
+          type: string
+          nullable: true
+
+    # ---- Alertas ----
+    AlertRule:
+      type: object
+      required: [id, tenant_id, name, type, channels, unit_ids, enabled, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/AlertRuleType"
+        params:
+          type: object
+          description: Parâmetros por tipo (days, window_days, factor, baseline_days…)
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationChannel"
+        unit_ids:
+          type: array
+          description: Vazio = todas as unidades
+          items:
+            type: string
+            format: uuid
+        enabled:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AlertRuleInput:
+      type: object
+      required: [name, type]
+      properties:
+        name:
+          type: string
+        type:
+          $ref: "#/components/schemas/AlertRuleType"
+        params:
+          type: object
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationChannel"
+        unit_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        enabled:
+          type: boolean
+          default: true
+    AlertRulePatch:
+      type: object
+      properties:
+        name:
+          type: string
+        params:
+          type: object
+        channels:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationChannel"
+        unit_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        enabled:
+          type: boolean
+    AlertRulePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AlertRule"
+        next_cursor:
+          type: string
+          nullable: true
+    AlertExplanation:
+      type: object
+      description: Explicabilidade do alerta (observado vs baseline)
+      properties:
+        observed:
+          type: number
+        baseline:
+          type: number
+        window:
+          type: string
+        threshold:
+          type: number
+    Alert:
+      type: object
+      required: [id, tenant_id, subject_type, subject_id, severity, status, explanation, triggered_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        rule_id:
+          type: string
+          format: uuid
+          nullable: true
+        rule_name:
+          type: string
+        unit_id:
+          type: string
+          format: uuid
+          nullable: true
+        subject_type:
+          $ref: "#/components/schemas/AlertSubjectType"
+        subject_id:
+          type: string
+          format: uuid
+        subject_label:
+          type: string
+          description: Placa/nome legível do sujeito
+        severity:
+          $ref: "#/components/schemas/Severity"
+        status:
+          $ref: "#/components/schemas/AlertStatus"
+        explanation:
+          $ref: "#/components/schemas/AlertExplanation"
+        triggered_at:
+          type: string
+          format: date-time
+        acknowledged_by:
+          type: string
+          format: uuid
+          nullable: true
+        acknowledged_at:
+          type: string
+          format: date-time
+          nullable: true
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+    AlertPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alert"
+        next_cursor:
+          type: string
+          nullable: true
+
+    # ---- Notificações / ops ----
+    Notification:
+      type: object
+      required: [id, channel, status, payload, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        channel:
+          $ref: "#/components/schemas/NotificationChannel"
+        alert_id:
+          type: string
+          format: uuid
+          nullable: true
+        payload:
+          type: object
+        status:
+          $ref: "#/components/schemas/NotificationStatus"
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+        read_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    NotificationPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notification"
+        next_cursor:
+          type: string
+          nullable: true
+    RUMSample:
+      type: object
+      required: [route]
+      properties:
+        route:
+          type: string
+        lcp_ms:
+          type: integer
+        inp_ms:
+          type: integer
+        cls:
+          type: number
+        ua:
+          type: string
+    DemoLiveRequest:
+      type: object
+      required: [rate_per_min, duration_min]
+      properties:
+        rate_per_min:
+          type: integer
+          minimum: 1
+          maximum: 120
+        duration_min:
+          type: integer
+          minimum: 1
+          maximum: 60

@@ -1,0 +1,5 @@
+extends: ["spectral:oas"]
+rules:
+  # Toda operação já tem `summary` descritivo; exigir também `description`
+  # duplicaria o texto sem ganho. Os demais checks do ruleset oas ficam ativos.
+  operation-description: off
