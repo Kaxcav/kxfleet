@@ -17,8 +17,8 @@
 |---|---|---|---|
 | — | 0 (contas/chaves) | você | 🟡 em andamento (ver `docs/SETUP-KAXCAV.md`) |
 | — | 1 (monorepo) | — | ✅ feita neste chat (commit `19af7f7`) |
-| F2 | 2 (contratos, schema, RLS) | Railway Postgres + Redis criados | ⬜ pronta para abrir |
-| F3 | 3 (identity) | F2 | ⬜ |
+| F2 | 2 (contratos, schema, RLS) | Railway Postgres + Redis criados | ✅ mergeada em main (`ff65ad0`) — falta só rodar migrations no Postgres do Railway |
+| F3 | 3 (identity) | F2 | 🟡 em execução |
 | F4 | 4 (catálogo) | F3 | ⬜ |
 | F5 | 5 (ingestão checklist) | F4 | ⬜ |
 | F6 | 6 (métricas/tempo real) | F5 | ⬜ |
