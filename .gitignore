@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+.expo/
+coverage/
+*.log
+.DS_Store
+
+# env real nunca entra
+.env
+.env.local
+.env.*.local
+
+# gerados (gen/ é commitado por regra da spec, não ignorar)
+.turbo/

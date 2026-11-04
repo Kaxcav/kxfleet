@@ -1,0 +1,19 @@
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - depguard
+
+linters-settings:
+  depguard:
+    rules:
+      main:
+        deny:
+          - pkg: "gorm.io"
+            desc: "ORM proibido — SQL só via sqlc (Parte 8.1)"
+          - pkg: "entgo.io"
+            desc: "ORM proibido — SQL só via sqlc (Parte 8.1)"

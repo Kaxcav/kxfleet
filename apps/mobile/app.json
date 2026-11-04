@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "kxfleet",
+    "slug": "kxfleet",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "scheme": "kxfleet",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "co.kxfleet.app"
+    },
+    "android": {
+      "package": "co.kxfleet.app"
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

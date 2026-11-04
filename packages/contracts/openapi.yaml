@@ -1,0 +1,11 @@
+openapi: 3.0.3
+info:
+  title: kxfleet API
+  version: 0.0.0
+  description: >-
+    Contrato da API kxfleet. Mínimo válido da Etapa 1 —
+    todos os endpoints de negócio são declarados na Etapa 2 (Parte 9).
+servers:
+  - url: http://localhost:8080
+    description: local
+paths: {}

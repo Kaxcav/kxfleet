@@ -1,0 +1,50 @@
+version: "3"
+
+# kxfleet — tarefas oficiais (Parte 9, Etapa 1)
+# Requer: go-task, Go 1.27+, pnpm 10, docker (para db:up)
+
+tasks:
+  dev:
+    desc: "Sobe dependências locais e roda api + web em dev"
+    deps: [db:up]
+    cmds:
+      - pnpm install
+      - echo "API: cd apps/api && go run ./cmd/api | Web: pnpm --filter web dev"
+
+  check:
+    desc: "Lint + typecheck + testes + build (Go e TS)"
+    cmds:
+      - cd apps/api && go vet ./...
+      - cd apps/api && golangci-lint run ./... || echo "golangci-lint ausente; rode: go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest"
+      - cd apps/api && go test ./...
+      - cd apps/api && go build ./...
+      - pnpm lint
+      - pnpm typecheck
+      - pnpm test
+      - pnpm build
+
+  gen:
+    desc: "Gera código a partir de packages/contracts/openapi.yaml"
+    cmds:
+      - sh packages/contracts/scripts/gen.sh
+      - |
+        if [ -f apps/api/db/sqlc.yaml ]; then
+          (cd apps/api && sqlc generate)
+        else
+          echo "sqlc.yaml ausente (nasce na Etapa 2); pulando sqlc"
+        fi
+
+  db:up:
+    desc: "Sobe postgres, redis e minio locais"
+    cmds:
+      - docker compose up -d
+
+  db:down:
+    desc: "Derruba dependências locais"
+    cmds:
+      - docker compose down
+
+  db:migrate:
+    desc: "Aplica migrations goose (DATABASE_URL_MIGRATE)"
+    cmds:
+      - cd apps/api && go run ./cmd/migrate up

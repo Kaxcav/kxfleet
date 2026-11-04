@@ -1,0 +1,13 @@
+{
+  "name": "contracts",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "gen": "sh scripts/gen.sh",
+    "lint": "pnpm dlx @stoplight/spectral-cli lint openapi.yaml",
+    "typecheck": "echo \"sem TS próprio até a Etapa 2\" && exit 0",
+    "test": "echo \"hash-vectors chegam na Etapa 2\" && exit 0",
+    "build": "exit 0"
+  }
+}
