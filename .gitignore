@@ -13,3 +13,6 @@ coverage/
 
 # gerados (gen/ é commitado por regra da spec, não ignorar)
 .turbo/
+
+# artefatos locais de agentes
+.playwright-mcp/
