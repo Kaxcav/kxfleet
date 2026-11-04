@@ -1,0 +1,12 @@
+{
+  "url": "https://dc.services.visualstudio.com/v2/track",
+  "method": "POST",
+  "status": 200,
+  "responseBytes": 96,
+  "sample": {
+    "itemsReceived": 2,
+    "itemsAccepted": 2,
+    "appId": "<uuid>",
+    "errors": []
+  }
+}

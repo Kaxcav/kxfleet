@@ -1,0 +1,104 @@
+{
+  "url": "https://api-v3.rabbot.co/v1/user/:uuid",
+  "method": "GET",
+  "status": 200,
+  "responseBytes": 4597,
+  "sample": {
+    "id": "<redacted-id>",
+    "active": true,
+    "enable": true,
+    "userName": "<email>",
+    "avatar": "",
+    "name": "<redacted-person>",
+    "email": "<redacted>",
+    "phoneNumber": null,
+    "description": null,
+    "lastAccessSaas": "2026-11-04T12:44:20.443Z",
+    "lastAccessMobile": null,
+    "profile": "Member",
+    "accessKind": [
+      "Saas"
+    ],
+    "driverLicense": null,
+    "singleSignOn": {
+      "active": false,
+      "accessKey": "<redacted>"
+    },
+    "permission": {
+      "menus": [
+        "OperationData",
+        "Dashboard",
+        "Stock",
+        "ExternalMaintenance",
+        "Preventive"
+      ],
+      "settings": [
+        "Users",
+        "DataExport",
+        "AcquisitionSetup",
+        "Distributors",
+        "PartsList"
+      ],
+      "assets": "Related",
+      "boards": [],
+      "boardAccessKind": "All",
+      "formAccess": {
+        "kind": "All",
+        "tenant": [
+          {
+            "id": "<redacted-id>",
+            "form": [
+              "6840c3c9394a1d3ed60b1d3e",
+              "6840c3c9394a1d3ed60b1d79",
+              "6840c3cb394a1d3ed60b1e34",
+              "6840c3cb394a1d3ed60b1e6f",
+              "6840c3cd394a1d3ed60b1f22"
+            ]
+          }
+        ]
+      },
+      "sequencingAccess": {
+        "tenant": [
+          {
+            "id": "<redacted-id>",
+            "sequencing": null
+          }
+        ]
+      },
+      "supportAccessDays": null,
+      "supportAccessDueDate": null,
+      "supportAccessKind": "None",
+      "reportEditPermited": false
+    },
+    "auditInfo": {
+      "created": {
+        "at": "2026-11-04T12:20:26.994Z",
+        "by": "<redacted-person> <<email>>",
+        "userName": "<email>"
+      },
+      "updated": null,
+      "deleted": null
+    },
+    "address": {
+      "formatted": null,
+      "street": null,
+      "number": null,
+      "complement": null,
+      "district": null,
+      "city": null,
+      "state": null,
+      "country": null,
+      "zipCode": null,
+      "geolocation": []
+    },
+    "currentTenantId": null,
+    "tenant": {
+      "name": "SADA Carga Geral",
+      "id": "<redacted-id>"
+    },
+    "searchFields": [],
+    "emailNotification": "<redacted>",
+    "firebaseTokens": "<redacted>",
+    "disabledAt": null
+  }
+}

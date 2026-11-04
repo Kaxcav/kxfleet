@@ -1,0 +1,123 @@
+{
+  "url": "https://wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/querydata?synchronous=%3Credacted%3E",
+  "method": "POST",
+  "status": 200,
+  "responseBytes": 7287,
+  "sample": {
+    "jobIds": [
+      "<uuid>"
+    ],
+    "results": [
+      {
+        "jobId": "<uuid>",
+        "result": {
+          "data": {
+            "timestamp": "2026-11-04T12:52:11.355Z",
+            "rootActivityId": "<uuid>",
+            "descriptor": {
+              "Select": [
+                {
+                  "Kind": 1,
+                  "Depth": 0,
+                  "Value": "G0",
+                  "GroupKeys": [
+                    {
+                      "Source": "<max-depth>",
+                      "Calc": "<max-depth>",
+                      "IsSameAsSelect": "<max-depth>"
+                    }
+                  ],
+                  "Name": "<redacted-person-or-name>"
+                },
+                {
+                  "Kind": 2,
+                  "Value": "M0",
+                  "Name": "<redacted-person-or-name>"
+                },
+                {
+                  "Kind": 2,
+                  "Value": "M1",
+                  "Format": "#,0",
+                  "Name": "<redacted-person-or-name>"
+                },
+                {
+                  "Kind": 2,
+                  "Value": "M2",
+                  "Format": "#,0",
+                  "Name": "<redacted-person-or-name>"
+                }
+              ],
+              "Expressions": {
+                "Primary": {
+                  "Groupings": [
+                    {
+                      "Keys": "<max-depth>",
+                      "Member": "<max-depth>"
+                    }
+                  ]
+                }
+              },
+              "Version": 2
+            },
+            "metrics": {
+              "Version": "1.0.0",
+              "Events": [
+                {
+                  "Id": "<redacted-id>",
+                  "Name": "<redacted-person-or-name>",
+                  "Component": "DSE",
+                  "Start": "2026-11-04T12:52:11.3550955Z",
+                  "End": "2026-11-04T12:52:11.4658253Z"
+                },
+                {
+                  "Id": "<redacted-id>",
+                  "ParentId": "<uuid>",
+                  "Name": "<redacted-person-or-name>",
+                  "Component": "DSE",
+                  "Start": "2026-11-04T12:52:11.3712914Z",
+                  "End": "2026-11-04T12:52:11.4658253Z",
+                  "Metrics": {
+                    "RowCount": 136
+                  }
+                },
+                {
+                  "Id": "<redacted-id>",
+                  "ParentId": "<uuid>",
+                  "Name": "<redacted-person-or-name>",
+                  "Component": "AS",
+                  "Start": "2026-11-04T12:52:11.4Z",
+                  "End": "2026-11-04T12:52:11.46Z"
+                },
+                {
+                  "Id": "<redacted-id>",
+                  "ParentId": "<uuid>",
+                  "Name": "<redacted-person-or-name>",
+                  "Component": "AS",
+                  "Start": "2026-11-04T12:52:11.46Z",
+                  "End": "2026-11-04T12:52:11.46Z"
+                }
+              ]
+            },
+            "fromCache": false,
+            "dsr": {
+              "Version": 2,
+              "MinorVersion": 1,
+              "DS": [
+                {
+                  "N": "DS0",
+                  "PH": [
+                    {
+                      "DM0": "<max-depth>"
+                    }
+                  ],
+                  "IC": true,
+                  "HAD": true
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+}

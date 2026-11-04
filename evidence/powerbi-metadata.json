@@ -1,0 +1,566 @@
+{
+  "models": [
+    {
+      "models": [
+        {
+          "displayName": "Sada Carreteiros - Vistorias",
+          "directQueryMode": false,
+          "storageMode": 1,
+          "sizeInMBs": 52,
+          "cachedModelEnabled": true,
+          "refreshSchedule": {
+            "importAndRefreshBehavior": 0,
+            "executionTime": null,
+            "localTimeZoneId": "UTC",
+            "refreshEnabled": false,
+            "isDaily": false,
+            "isRefreshable": false,
+            "numberOfTimeIntervals": 4,
+            "refreshNotificationEnabled": true,
+            "forceQueryRefreshEnabled": false,
+            "forceModelRefreshEnabled": false,
+            "refreshDisabledReason": 0
+          },
+          "lastRefreshTime": "/Date(1793791032897)/",
+          "LastRefreshTime": "2026-11-04T11:17:12.897",
+          "nextRefreshTime": "/Date(1793782800000)/",
+          "isInEnterpriseCapacity": true,
+          "sharedFromEnterpriseCapacitySku": "PP3"
+        }
+      ],
+      "sections": [
+        {
+          "displayName": "TesteDatas",
+          "visualCount": 17
+        },
+        {
+          "displayName": "Capa",
+          "visualCount": 8
+        },
+        {
+          "displayName": "Vistorias",
+          "visualCount": 32
+        }
+      ]
+    }
+  ],
+  "schemas": [
+    {
+      "entities": [
+        {
+          "name": "fChecklistsResumo",
+          "edmName": "Sandbox.fChecklistsResumo",
+          "private": false,
+          "properties": [
+            {
+              "name": "DtCadastro",
+              "dataType": 7,
+              "format": "dd/MM/yyyy",
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "DescPlaca",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "IdChecklist",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "BlCarroAtivo",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "DescUsuario",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "DtCalendario",
+              "dataType": 7,
+              "format": "D",
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "DescEmpresa",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "DtDispositivo",
+              "dataType": 7,
+              "format": "G",
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "Cavalo",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "Carreta",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "Status",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "DescLocal",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "DescNumeroFrota",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            }
+          ],
+          "relationships": [
+            {
+              "target": "LocalDateTable_bfaa4b7b-a9af-41ab-accd-58590206d013",
+              "sourceMultiplicity": 2,
+              "targetMultiplicity": 0,
+              "active": true
+            },
+            {
+              "target": "LocalDateTable_edc6dcfe-fd50-49be-89c2-df97adfd6b8d",
+              "sourceMultiplicity": 2,
+              "targetMultiplicity": 0,
+              "active": true
+            },
+            {
+              "target": "dEmpresas",
+              "sourceMultiplicity": 2,
+              "targetMultiplicity": 0,
+              "active": true
+            },
+            {
+              "target": "dCalendario",
+              "sourceMultiplicity": 2,
+              "targetMultiplicity": 0,
+              "active": true
+            }
+          ]
+        },
+        {
+          "name": "DateTableTemplate_777befce-b732-4fd5-a698-f8c45256821e",
+          "edmName": "Sandbox.DateTableTemplate_777befce_b732_4fd5_a698_f8c45256821e",
+          "private": true,
+          "properties": [
+            {
+              "name": "Date",
+              "dataType": 7,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "Ano",
+              "dataType": 4,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "MonthNo",
+              "dataType": 4,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "Mês",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "QuarterNo",
+              "dataType": 4,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "Trimestre",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "Dia",
+              "dataType": 4,
+              "kind": "column",
+              "hidden": true
+            }
+          ]
+        },
+        {
+          "name": "Medidas",
+          "edmName": "Sandbox.Medidas",
+          "private": false,
+          "properties": [
+            {
+              "name": "ChecklistsResumo_Contagem",
+              "dataType": 4,
+              "format": "#,0",
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "@UltimoChecklist",
+              "dataType": 1,
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "ChecklistsAvarias_FalhaSim",
+              "dataType": 4,
+              "format": "#,0",
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "ChecklistsAvarias_MediaFalhaMes",
+              "dataType": 3,
+              "format": "#,0",
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "ChecklistResumo_TempoEntre",
+              "dataType": 3,
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "ChecklistsAvarias_FalhaTotal",
+              "dataType": 4,
+              "format": "#,0",
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "ChecklistsAvarias_FalhaIndice",
+              "dataType": 3,
+              "format": "0.00%;-0.00%;0.00%",
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "ChecklistsAvarias_FalhaNão",
+              "dataType": 4,
+              "format": "#,0",
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "Contagem IdChecklist",
+              "dataType": 4,
+              "format": "#,0",
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "PeriodoMinMax",
+              "dataType": 1,
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "_IsCalendarioFiltrado",
+              "dataType": 4,
+              "format": "0",
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "_IsAnoMesFiltrado",
+              "dataType": 4,
+              "format": "0",
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "_TituloAnoMesFiltrado",
+              "dataType": 1,
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "_IsDataSlicerFiltrado",
+              "dataType": 4,
+              "format": "0",
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "_IsMesAtualFiltrado",
+              "dataType": 4,
+              "format": "0",
+              "kind": "measure",
+              "hidden": false
+            },
+            {
+              "name": "_TituloSelecionePeriodo",
+              "dataType": 1,
+              "kind": "measure",
+              "hidden": false
+            }
+          ]
+        },
+        {
+          "name": "dFalhas",
+          "edmName": "Sandbox.dFalhas",
+          "private": false,
+          "properties": [
+            {
+              "name": "Match",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "DescFalha",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            }
+          ]
+        },
+        {
+          "name": "fChecklistsAvarias",
+          "edmName": "Sandbox.fChecklistsAvarias",
+          "private": false,
+          "properties": [
+            {
+              "name": "DescFalha",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "BlFalha",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "IdChecklist",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            }
+          ],
+          "relationships": [
+            {
+              "target": "dFalhas",
+              "sourceMultiplicity": 2,
+              "targetMultiplicity": 0,
+              "active": true
+            },
+            {
+              "target": "fChecklistsResumo",
+              "sourceMultiplicity": 2,
+              "targetMultiplicity": 0,
+              "active": true
+            }
+          ]
+        },
+        {
+          "name": "dCalendario",
+          "edmName": "Sandbox.dCalendario",
+          "private": false,
+          "properties": [
+            {
+              "name": "Período",
+              "dataType": 7,
+              "format": "d",
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "cd_mesano",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "Ano",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "Mês",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "MêsNum",
+              "dataType": 4,
+              "format": "0",
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "DataSlicer",
+              "dataType": 7,
+              "format": "d",
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "IsMesAtual",
+              "dataType": 4,
+              "format": "0",
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "IsMesAtualTexto",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            }
+          ]
+        },
+        {
+          "name": "LocalDateTable_bfaa4b7b-a9af-41ab-accd-58590206d013",
+          "edmName": "Sandbox.LocalDateTable_bfaa4b7b_a9af_41ab_accd_58590206d013",
+          "private": false,
+          "properties": [
+            {
+              "name": "Date",
+              "dataType": 7,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "Ano",
+              "dataType": 4,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "MonthNo",
+              "dataType": 4,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "Mês",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "QuarterNo",
+              "dataType": 4,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "Trimestre",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "Dia",
+              "dataType": 4,
+              "kind": "column",
+              "hidden": true
+            }
+          ]
+        },
+        {
+          "name": "dEmpresas",
+          "edmName": "Sandbox.dEmpresas",
+          "private": false,
+          "properties": [
+            {
+              "name": "DescPlaca",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            },
+            {
+              "name": "DescEmpresa",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": false
+            }
+          ]
+        },
+        {
+          "name": "LocalDateTable_edc6dcfe-fd50-49be-89c2-df97adfd6b8d",
+          "edmName": "Sandbox.LocalDateTable_edc6dcfe_fd50_49be_89c2_df97adfd6b8d",
+          "private": false,
+          "properties": [
+            {
+              "name": "Date",
+              "dataType": 7,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "Ano",
+              "dataType": 4,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "MonthNo",
+              "dataType": 4,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "Mês",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "QuarterNo",
+              "dataType": 4,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "Trimestre",
+              "dataType": 1,
+              "kind": "column",
+              "hidden": true
+            },
+            {
+              "name": "Dia",
+              "dataType": 4,
+              "kind": "column",
+              "hidden": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "queryCount": 14,
+  "errors": []
+}

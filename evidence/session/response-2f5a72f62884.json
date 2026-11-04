@@ -1,0 +1,21 @@
+{
+  "url": "https://api-v3.rabbot.co/v1/tenant/<redacted-id>",
+  "method": "GET",
+  "status": 200,
+  "responseBytes": 752,
+  "sample": {
+    "id": "<redacted-id>",
+    "cnpj": "<redacted>",
+    "name": "SADA Carga Geral",
+    "email": "<redacted>",
+    "phone": "<redacted>",
+    "subdomain": "sadacarreteiros",
+    "logo": "https://pdi.sada.com.br/static/media/adminLogo.c9097910ac2e1fe5a75f40d06acca743.svg",
+    "legacyId": 73,
+    "category": 0,
+    "profiles": [],
+    "parents": [],
+    "powerBiUrl": "<redacted-power-bi-urls>",
+    "csHome": ""
+  }
+}

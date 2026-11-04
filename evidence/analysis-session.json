@@ -1,0 +1,3774 @@
+{
+  "networkByHost": {
+    "app-v3.rabbot.co": {
+      "count": 237,
+      "responseBytesCaptured": 4597
+    },
+    "content.powerapps.com": {
+      "count": 10,
+      "responseBytesCaptured": 0
+    },
+    "api-v3.rabbot.co": {
+      "count": 5,
+      "responseBytesCaptured": 7468
+    },
+    "web-sdk.aptrinsic.com": {
+      "count": 2,
+      "responseBytesCaptured": 0
+    },
+    "widget.intercom.io": {
+      "count": 2,
+      "responseBytesCaptured": 0
+    },
+    "esp.aptrinsic.com": {
+      "count": 2,
+      "responseBytesCaptured": 0
+    },
+    "fonts.gstatic.com": {
+      "count": 1,
+      "responseBytesCaptured": 0
+    },
+    "imagedelivery.net": {
+      "count": 1,
+      "responseBytesCaptured": 0
+    },
+    "app.powerbi.com": {
+      "count": 1,
+      "responseBytesCaptured": 0
+    }
+  },
+  "networkByType": {
+    "script": {
+      "count": 237
+    },
+    "xhr": {
+      "count": 8
+    },
+    "stylesheet": {
+      "count": 4
+    },
+    "image": {
+      "count": 4
+    },
+    "document": {
+      "count": 3
+    },
+    "other": {
+      "count": 3
+    },
+    "font": {
+      "count": 2
+    }
+  },
+  "networkByStatus": {
+    "200": {
+      "count": 260
+    },
+    "201": {
+      "count": 1
+    }
+  },
+  "resourcesByHost": {
+    "app-v3.rabbot.co": {
+      "count": 3,
+      "transferSize": 0,
+      "encodedBodySize": 769958,
+      "decodedBodySize": 769958,
+      "durationMs": 0
+    },
+    "web-sdk.aptrinsic.com": {
+      "count": 1,
+      "transferSize": 0,
+      "encodedBodySize": 0,
+      "decodedBodySize": 0,
+      "durationMs": 0
+    },
+    "widget.intercom.io": {
+      "count": 1,
+      "transferSize": 0,
+      "encodedBodySize": 0,
+      "decodedBodySize": 0,
+      "durationMs": 0
+    }
+  },
+  "resourcesByType": {
+    "script": {
+      "count": 4,
+      "transferSize": 0,
+      "encodedBodySize": 119989,
+      "decodedBodySize": 119989,
+      "durationMs": 0
+    },
+    "link": {
+      "count": 1,
+      "transferSize": 0,
+      "encodedBodySize": 649969,
+      "decodedBodySize": 649969,
+      "durationMs": 0
+    }
+  },
+  "totals": {
+    "resources": 5,
+    "transferSize": 0,
+    "encodedBodySize": 769958,
+    "decodedBodySize": 769958,
+    "lastResourceEndMs": 61.8,
+    "longTasks": 3,
+    "longTaskTotalMs": 293,
+    "tbtMs": 143,
+    "lcpMs": 320,
+    "cls": 0,
+    "maxEventDurationMs": 40
+  },
+  "largestResources": [
+    {
+      "name": "https://app-v3.rabbot.co/styles.4df5fdb4c4fed90d.css",
+      "type": "link",
+      "startTime": 61.8,
+      "duration": 0,
+      "responseEnd": 61.8,
+      "transferSize": 0,
+      "encodedBodySize": 649969,
+      "decodedBodySize": 649969,
+      "protocol": "h2",
+      "renderBlockingStatus": "non-blocking"
+    },
+    {
+      "name": "https://app-v3.rabbot.co/polyfills.71f6c4c471430232.js",
+      "type": "script",
+      "startTime": 54.9,
+      "duration": 0,
+      "responseEnd": 54.9,
+      "transferSize": 0,
+      "encodedBodySize": 75452,
+      "decodedBodySize": 75452,
+      "protocol": "h2",
+      "renderBlockingStatus": "non-blocking"
+    },
+    {
+      "name": "https://app-v3.rabbot.co/main.e4daa394e6b6f1fb.js",
+      "type": "script",
+      "startTime": 55.2,
+      "duration": 0,
+      "responseEnd": 55.2,
+      "transferSize": 0,
+      "encodedBodySize": 44537,
+      "decodedBodySize": 44537,
+      "protocol": "h2",
+      "renderBlockingStatus": "non-blocking"
+    },
+    {
+      "name": "https://web-sdk.aptrinsic.com/api/aptrinsic.js?a=AP-WGYAWQ2NZ76E-2",
+      "type": "script",
+      "startTime": 60.9,
+      "duration": 0,
+      "responseEnd": 60.9,
+      "transferSize": 0,
+      "encodedBodySize": 0,
+      "decodedBodySize": 0,
+      "protocol": "",
+      "renderBlockingStatus": "non-blocking"
+    },
+    {
+      "name": "https://widget.intercom.io/widget/uaf6hw7n",
+      "type": "script",
+      "startTime": 61.4,
+      "duration": 0,
+      "responseEnd": 61.4,
+      "transferSize": 0,
+      "encodedBodySize": 0,
+      "decodedBodySize": 0,
+      "protocol": "",
+      "renderBlockingStatus": "non-blocking"
+    }
+  ],
+  "slowestResources": [
+    {
+      "name": "https://app-v3.rabbot.co/polyfills.71f6c4c471430232.js",
+      "type": "script",
+      "startTime": 54.9,
+      "duration": 0,
+      "responseEnd": 54.9,
+      "transferSize": 0,
+      "encodedBodySize": 75452,
+      "decodedBodySize": 75452,
+      "protocol": "h2"
+    },
+    {
+      "name": "https://app-v3.rabbot.co/main.e4daa394e6b6f1fb.js",
+      "type": "script",
+      "startTime": 55.2,
+      "duration": 0,
+      "responseEnd": 55.2,
+      "transferSize": 0,
+      "encodedBodySize": 44537,
+      "decodedBodySize": 44537,
+      "protocol": "h2"
+    },
+    {
+      "name": "https://web-sdk.aptrinsic.com/api/aptrinsic.js?a=AP-WGYAWQ2NZ76E-2",
+      "type": "script",
+      "startTime": 60.9,
+      "duration": 0,
+      "responseEnd": 60.9,
+      "transferSize": 0,
+      "encodedBodySize": 0,
+      "decodedBodySize": 0,
+      "protocol": ""
+    },
+    {
+      "name": "https://widget.intercom.io/widget/uaf6hw7n",
+      "type": "script",
+      "startTime": 61.4,
+      "duration": 0,
+      "responseEnd": 61.4,
+      "transferSize": 0,
+      "encodedBodySize": 0,
+      "decodedBodySize": 0,
+      "protocol": ""
+    },
+    {
+      "name": "https://app-v3.rabbot.co/styles.4df5fdb4c4fed90d.css",
+      "type": "link",
+      "startTime": 61.8,
+      "duration": 0,
+      "responseEnd": 61.8,
+      "transferSize": 0,
+      "encodedBodySize": 649969,
+      "decodedBodySize": 649969,
+      "protocol": "h2"
+    }
+  ],
+  "apiAndDataCalls": [
+    {
+      "method": "GET",
+      "url": "https://esp.aptrinsic.com/rte/v3/configuration?p=%3Cvalue%3E",
+      "status": 200,
+      "type": "xhr",
+      "responseBytes": 0,
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app-v3.rabbot.co/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "via": "1.1 google",
+        "access-control-allow-origin": "*",
+        "alt-svc": "h3=\":443\"; ma=2592000",
+        "content-length": "0",
+        "date": "Wed, 04 Nov 2026 12:44:14 GMT",
+        "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+        "server": "nginx"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796254332.411,
+        "domainLookupStart": 0.129,
+        "domainLookupEnd": 21.226,
+        "connectStart": 21.345,
+        "secureConnectionStart": 66.183,
+        "connectEnd": 110.31,
+        "requestStart": 110.514,
+        "responseStart": 285.343,
+        "responseEnd": 286.576
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://app-v3.rabbot.co/assets/i18n/pt.json",
+      "status": 200,
+      "type": "xhr",
+      "responseBytes": 4597,
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app-v3.rabbot.co/auth/login",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "accept": "application/json, text/plain, */*",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "content-security-policy": "default-src 'self' https://rabbot.co https://*.rabbot.co; script-src 'self' 'unsafe-inline' https://*.intercomcdn.com https://*.intercom.io https://*.googleapis.com https://*.aptrinsic.com https://*.pendo.io; worker-src 'self' blob: https://*.intercomcdn.com https://*.intercom.io https://*.googleapis.com https://*.aptrinsic.com https://*.pendo.io; style-src 'self' 'unsafe-inline' https://*.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://*.gstatic.com; connect-src 'self' https://*.rabbot.co wss://*.rabbot.co https://*.googleapis.com https://*.intercom.io wss://*.intercom.io https://*.aptrinsic.com https://*.pendo.io https://*.amazonaws.com https://api-catalogos-app-c4ttzmunoq-rj.a.run.app https://api-catalogos-app-512185385647.southamerica-east1.run.app; frame-src https://rabbot.co https://*.rabbot.co https://*.intercom.io https://app.powerbi.com https://*.vercel.app; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+        "etag": "\"6ae114b6-11f5\"",
+        "x-content-type-options": "nosniff",
+        "accept-ranges": "bytes",
+        "content-length": "4597",
+        "date": "Wed, 04 Nov 2026 12:44:16 GMT",
+        "content-type": "application/json",
+        "last-modified": "Tue, 27 Oct 2026 21:16:38 GMT",
+        "server": "nginx/1.31.8"
+      },
+      "postDataShape": null,
+      "responseShape": {
+        "TITLE_LOGIN": "string",
+        "TITLE_LOGIN_SSO": "string",
+        "LOGIN": "string",
+        "LOGIN_SSO": "string",
+        "PLACEHOLDER_LOGIN": "string",
+        "PASSWORD": "string",
+        "PLACEHOLDER_PASSWORD": "string",
+        "FORGOT_PASSWORD": "string",
+        "BUTTON_LOGIN": "string",
+        "BUTTON_AUTHENTICATING": "string",
+        "TEXT_SSO": "string",
+        "SEARCH_ID": "string",
+        "STRATEGIC_VISION": "string",
+        "INDICATORS": "string",
+        "DAILY_MANAGEMENT": "string",
+        "ACQUISITION": "string",
+        "STOCK": "string",
+        "OPERATION_DATA": "string",
+        "HISTORICAL_VIEW": "string",
+        "ORCHESTRATOR": "string",
+        "SERVICES": "string",
+        "FINANCIAL": "string",
+        "REPORTS": "string",
+        "SETTINGS": "string",
+        "CUSTOMER_ADMIN": "string",
+        "HELP": "string",
+        "DISTRIBUTOR_PORTAL": "string",
+        "TOP_SEARCH": "string",
+        "SEARCH_FIELDS": "string",
+        "EDIT_PROFILE": "string",
+        "EXIT": "string",
+        "ALL_COLUMNS": "string",
+        "CONFIGURE_COLUMNS": "string",
+        "ADD_ASSET": "string",
+        "SELECTED": "string",
+        "DISPLAYING_OF": "string",
+        "DISPLAYING_ROWS": "string",
+        "SELECT_ALL_RECORDS": "string",
+        "CLEAR_SELECTION": "string",
+        "ADD_TO_FLOW": "string",
+        "MOVE": "string",
+        "ARCHIVE": "string",
+        "DELETE_FROM_DATABASE": "string",
+        "DESCRIPTION": "string",
+        "TO_SEARCH": "string",
+        "FULL_HISTORY": "string",
+        "VIEW_HISTORY": "string",
+        "TO_LINK": "string",
+        "FLOW_NAME": "string",
+        "WORKFLOW_COLUMN": "string",
+        "DELIVERY": "string",
+        "OTHER_PROCESSES": "string",
+        "CONFIG_COLUMN": "string",
+        "ADD_ASSETS": "string",
+        "SELECT_FLOW": "string",
+        "ASSETS_TYPE": "string",
+        "ARCHIVED_ASSETS": "string",
+        "EXPORT_ASSETS": "string",
+        "ADD_TYPE": "string",
+        "TYPE_NAME": "string",
+        "DATE_CREATED": "string",
+        "CREATE_AT": "string",
+        "CANCEL": "string",
+        "GO_BACK": "string",
+        "SAVE": "string",
+        "LAST_TRANSATION": "string",
+        "REQUIRED_FIELDS": "string",
+        "ENTER_HERE": "string",
+        "FORM_ASSETS_ID_PLATE": "string",
+        "FORM_ASSETS_DESCRIPTION": "string",
+        "HEAD": "string",
+        "SUGGESTED_FIELDS": "string",
+        "FORMS": "string",
+        "NEW_FORM": "string",
+        "SELECT_PROCESS": "string",
+        "SHORT_TEXT": "string",
+        "LONG_TEXT": "string",
+        "YES_NO": "string",
+        "LIST": "string",
+        "MULTIPLE_CHOICE": "string",
+        "NUMERIC": "string",
+        "CURRENCY": "string",
+        "DECIMAL_VALUES": "string",
+        "HOUR_METER": "string",
+        "DATE": "string",
+        "DATE_TIME": "string",
+        "PHOTO": "string",
+        "EMAIL": "string",
+        "READ_LABEL": "string",
+        "FILE": "string",
+        "SIGNATURE": "string",
+        "INTRODUCTION": "string",
+        "CONCLUSION": "string",
+        "PREVIEW": "string",
+        "EVALUATION": "string",
+        "QUESTIONS": "string",
+        "DESIGN": "string",
+        "DETAILS": "string",
+        "ADD_QUESTION": "string",
+        "QUESTION_TITLE": "string",
+        "ADVANCED_CONFIG": "string",
+        "MIN": "string",
+        "MAX": "string",
+        "CHAR_LIMIT": "string",
+        "ATTENTION": "string",
+        "ABOUT_TO_DELETE": "string",
+        "CANNOT_BE_UNDONE": "string",
+        "TYPE_TO_CONFIRM": "string",
+        "TITLE_FORM": "string",
+        "NEXT": "string",
+        "REMOVE": "string",
+        "DELETE_FORM": "string",
+        "ATTACH_IMAGE": "string",
+        "READ_LABEL_ATTENTION": "string",
+        "FILE_COUNT": "string",
+        "UNLIMITED": "string",
+        "FILE_ATTENTION": "string",
+        "SHOW_MORE": "string",
+        "SHOW_LESS": "string",
+        "FORM_NAME": "string",
+        "DELETE": "string",
+        "RESPONSIBLE": "string",
+        "OPERATIONAL_DATA": "string",
+        "LINES": "string",
+        "FILTER_QUESTION": "string",
+        "FILTER_QUESTION2": "string",
+        "CONFIRM": "string"
+      },
+      "timing": {
+        "startTime": 1793796255969.7039,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.268,
+        "responseStart": 30.755,
+        "responseEnd": 34.369
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://esp.aptrinsic.com/rte/v3/configuration?p=%3Cvalue%3E",
+      "status": 200,
+      "type": "xhr",
+      "responseBytes": 0,
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app-v3.rabbot.co/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "via": "1.1 google",
+        "access-control-allow-origin": "*",
+        "alt-svc": "h3=\":443\"; ma=2592000",
+        "content-length": "0",
+        "date": "Wed, 04 Nov 2026 12:44:16 GMT",
+        "vary": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+        "server": "nginx"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796256065.206,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 1.559,
+        "responseStart": 178.16,
+        "responseEnd": 179.942
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://api-v3.rabbot.co/v1/auth/token",
+      "status": 200,
+      "type": "xhr",
+      "responseBytes": 1269,
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app-v3.rabbot.co/",
+        "accept-language": "pt-BR",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "sec-ch-ua-mobile": "?0",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "accept": "application/json, text/plain, */*",
+        "content-type": "application/json"
+      },
+      "responseHeaders": {
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "content-security-policy": "default-src 'self' https://rabbot.co https://*.rabbot.co; script-src 'self' 'unsafe-inline' https://*.intercomcdn.com https://*.intercom.io https://*.googleapis.com https://*.aptrinsic.com https://*.pendo.io; worker-src 'self' blob: https://*.intercomcdn.com https://*.intercom.io https://*.googleapis.com https://*.aptrinsic.com https://*.pendo.io; style-src 'self' 'unsafe-inline' https://*.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://*.gstatic.com; connect-src 'self' https://*.rabbot.co wss://*.rabbot.co https://*.googleapis.com https://*.intercom.io wss://*.intercom.io https://*.aptrinsic.com https://*.pendo.io https://*.amazonaws.com https://api-catalogos-app-c4ttzmunoq-rj.a.run.app https://api-catalogos-app-512185385647.southamerica-east1.run.app; frame-src https://rabbot.co https://*.rabbot.co https://*.intercom.io https://app.powerbi.com https://*.vercel.app; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+        "x-content-type-options": "nosniff",
+        "access-control-allow-origin": "https://app-v3.rabbot.co",
+        "date": "Wed, 04 Nov 2026 12:44:27 GMT",
+        "content-type": "application/json; charset=utf-8",
+        "vary": "Origin",
+        "server": "Kestrel"
+      },
+      "postDataShape": {
+        "email": "string",
+        "password": "string",
+        "origin": "string"
+      },
+      "responseShape": {
+        "tokenType": "string",
+        "expiresIn": "number",
+        "accessToken": "string",
+        "tenantId": "string",
+        "userId": "string",
+        "currentTenantId": "null",
+        "avatar": "string",
+        "tenantPath": "string",
+        "tenantLogo": "string",
+        "tenantName": "string",
+        "tenantAddAsset": "boolean",
+        "tenantIdLegacy": "number",
+        "listOfCharacterLimits": {
+          "type": "array",
+          "length": 0,
+          "items": "unknown"
+        }
+      },
+      "timing": {
+        "startTime": 1793796259879.124,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.434,
+        "responseStart": 7512.062,
+        "responseEnd": 7666.961
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://api-v3.rabbot.co/v1/user/:uuid",
+      "status": 200,
+      "type": "xhr",
+      "responseBytes": 4597,
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "authorization": "<redacted>",
+        "referer": "https://app-v3.rabbot.co/",
+        "accept-language": "pt-BR",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "sec-ch-ua-mobile": "?0",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "accept": "application/json, text/plain, */*",
+        "tenant-id": "<redacted-id>"
+      },
+      "responseHeaders": {
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "content-security-policy": "default-src 'self' https://rabbot.co https://*.rabbot.co; script-src 'self' 'unsafe-inline' https://*.intercomcdn.com https://*.intercom.io https://*.googleapis.com https://*.aptrinsic.com https://*.pendo.io; worker-src 'self' blob: https://*.intercomcdn.com https://*.intercom.io https://*.googleapis.com https://*.aptrinsic.com https://*.pendo.io; style-src 'self' 'unsafe-inline' https://*.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://*.gstatic.com; connect-src 'self' https://*.rabbot.co wss://*.rabbot.co https://*.googleapis.com https://*.intercom.io wss://*.intercom.io https://*.aptrinsic.com https://*.pendo.io https://*.amazonaws.com https://api-catalogos-app-c4ttzmunoq-rj.a.run.app https://api-catalogos-app-512185385647.southamerica-east1.run.app; frame-src https://rabbot.co https://*.rabbot.co https://*.intercom.io https://app.powerbi.com https://*.vercel.app; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+        "x-content-type-options": "nosniff",
+        "access-control-allow-origin": "https://app-v3.rabbot.co",
+        "date": "Wed, 04 Nov 2026 12:44:27 GMT",
+        "content-type": "application/json; charset=utf-8",
+        "vary": "Origin",
+        "server": "Kestrel"
+      },
+      "postDataShape": null,
+      "responseShape": {
+        "id": "string",
+        "active": "boolean",
+        "enable": "boolean",
+        "userName": "string",
+        "avatar": "string",
+        "name": "string",
+        "email": "string",
+        "phoneNumber": "null",
+        "description": "null",
+        "lastAccessSaas": "string",
+        "lastAccessMobile": "null",
+        "profile": "string",
+        "accessKind": {
+          "type": "array",
+          "length": 1,
+          "items": "string"
+        },
+        "driverLicense": "null",
+        "singleSignOn": {
+          "active": "boolean",
+          "accessKey": "string"
+        },
+        "permission": {
+          "menus": {
+            "type": "array",
+            "length": 9,
+            "items": "string"
+          },
+          "settings": {
+            "type": "array",
+            "length": 14,
+            "items": "string"
+          },
+          "assets": "string",
+          "boards": {
+            "type": "array",
+            "length": 0,
+            "items": "unknown"
+          },
+          "boardAccessKind": "string",
+          "formAccess": {
+            "kind": "string",
+            "tenant": {
+              "type": "array",
+              "length": 1,
+              "items": {
+                "id": "string",
+                "form": {
+                  "type": "array",
+                  "length": 109,
+                  "items": "string"
+                }
+              }
+            }
+          },
+          "sequencingAccess": {
+            "tenant": {
+              "type": "array",
+              "length": 1,
+              "items": {
+                "id": "string",
+                "sequencing": "null"
+              }
+            }
+          },
+          "supportAccessDays": "null",
+          "supportAccessDueDate": "null",
+          "supportAccessKind": "string",
+          "reportEditPermited": "boolean"
+        },
+        "auditInfo": {
+          "created": {
+            "at": "string",
+            "by": "string",
+            "userName": "string"
+          },
+          "updated": "null",
+          "deleted": "null"
+        },
+        "address": {
+          "formatted": "null",
+          "street": "null",
+          "number": "null",
+          "complement": "null",
+          "district": "null",
+          "city": "null",
+          "state": "null",
+          "country": "null",
+          "zipCode": "null",
+          "geolocation": {
+            "type": "array",
+            "length": 0,
+            "items": "unknown"
+          }
+        },
+        "currentTenantId": "null",
+        "tenant": {
+          "name": "string",
+          "id": "string"
+        },
+        "searchFields": {
+          "type": "array",
+          "length": 0,
+          "items": "unknown"
+        },
+        "emailNotification": "boolean",
+        "firebaseTokens": {
+          "type": "array",
+          "length": 0,
+          "items": "unknown"
+        },
+        "disabledAt": "null"
+      },
+      "timing": {
+        "startTime": 1793796267449.198,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.46,
+        "responseStart": 44.405,
+        "responseEnd": 85.767
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://api-v3.rabbot.co/v1/tenant/<redacted-id>",
+      "status": 200,
+      "type": "xhr",
+      "responseBytes": 752,
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "authorization": "<redacted>",
+        "referer": "https://app-v3.rabbot.co/",
+        "accept-language": "pt-BR",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "sec-ch-ua-mobile": "?0",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "accept": "application/json, text/plain, */*",
+        "tenant-id": "<redacted-id>"
+      },
+      "responseHeaders": {
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "content-security-policy": "default-src 'self' https://rabbot.co https://*.rabbot.co; script-src 'self' 'unsafe-inline' https://*.intercomcdn.com https://*.intercom.io https://*.googleapis.com https://*.aptrinsic.com https://*.pendo.io; worker-src 'self' blob: https://*.intercomcdn.com https://*.intercom.io https://*.googleapis.com https://*.aptrinsic.com https://*.pendo.io; style-src 'self' 'unsafe-inline' https://*.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://*.gstatic.com; connect-src 'self' https://*.rabbot.co wss://*.rabbot.co https://*.googleapis.com https://*.intercom.io wss://*.intercom.io https://*.aptrinsic.com https://*.pendo.io https://*.amazonaws.com https://api-catalogos-app-c4ttzmunoq-rj.a.run.app https://api-catalogos-app-512185385647.southamerica-east1.run.app; frame-src https://rabbot.co https://*.rabbot.co https://*.intercom.io https://app.powerbi.com https://*.vercel.app; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+        "x-content-type-options": "nosniff",
+        "access-control-allow-origin": "https://app-v3.rabbot.co",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "content-type": "application/json; charset=utf-8",
+        "vary": "Origin",
+        "server": "Kestrel"
+      },
+      "postDataShape": null,
+      "responseShape": {
+        "id": "string",
+        "cnpj": "string",
+        "name": "string",
+        "email": "string",
+        "phone": "string",
+        "subdomain": "string",
+        "logo": "string",
+        "legacyId": "number",
+        "category": "number",
+        "profiles": {
+          "type": "array",
+          "length": 0,
+          "items": "unknown"
+        },
+        "parents": {
+          "type": "array",
+          "length": 0,
+          "items": "unknown"
+        },
+        "powerBiUrl": "<redacted-power-bi-urls>",
+        "csHome": "string"
+      },
+      "timing": {
+        "startTime": 1793796267537.352,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.471,
+        "responseStart": 41.854,
+        "responseEnd": 81.728
+      }
+    },
+    {
+      "method": "POST",
+      "url": "https://api-v3.rabbot.co/v1/saas/communication/Search",
+      "status": 201,
+      "type": "xhr",
+      "responseBytes": 98,
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "authorization": "<redacted>",
+        "referer": "https://app-v3.rabbot.co/",
+        "accept-language": "pt-BR",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "sec-ch-ua-mobile": "?0",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "accept": "application/json, text/plain, */*",
+        "content-type": "application/json",
+        "tenant-id": "<redacted-id>"
+      },
+      "responseHeaders": {
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "content-security-policy": "default-src 'self' https://rabbot.co https://*.rabbot.co; script-src 'self' 'unsafe-inline' https://*.intercomcdn.com https://*.intercom.io https://*.googleapis.com https://*.aptrinsic.com https://*.pendo.io; worker-src 'self' blob: https://*.intercomcdn.com https://*.intercom.io https://*.googleapis.com https://*.aptrinsic.com https://*.pendo.io; style-src 'self' 'unsafe-inline' https://*.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://*.gstatic.com; connect-src 'self' https://*.rabbot.co wss://*.rabbot.co https://*.googleapis.com https://*.intercom.io wss://*.intercom.io https://*.aptrinsic.com https://*.pendo.io https://*.amazonaws.com https://api-catalogos-app-c4ttzmunoq-rj.a.run.app https://api-catalogos-app-512185385647.southamerica-east1.run.app; frame-src https://rabbot.co https://*.rabbot.co https://*.intercom.io https://app.powerbi.com https://*.vercel.app; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+        "x-correlation-id": "28cba50d1f477151a3710b61b80f5691a74b28c89080dd7ca36e29a25bc9c5d2",
+        "etag": "W/\"62-w18arLbqTS1jsAtaZO0vfCx4l6E\"",
+        "access-control-allow-credentials": "true",
+        "x-content-type-options": "nosniff",
+        "access-control-allow-origin": "*",
+        "content-length": "98",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "content-type": "application/json; charset=utf-8",
+        "x-powered-by": "Express"
+      },
+      "postDataShape": {
+        "query": {
+          "type": "array",
+          "length": 1,
+          "items": {
+            "fieldName": "string",
+            "operator": "string",
+            "values": {
+              "type": "array",
+              "length": 1,
+              "items": "string"
+            }
+          }
+        },
+        "sorting": {
+          "type": "array",
+          "length": 1,
+          "items": {
+            "fieldName": "string",
+            "order": "string"
+          }
+        },
+        "pagination": {
+          "pageNumber": "number",
+          "pageSize": "number"
+        }
+      },
+      "responseShape": {
+        "metadata": {
+          "page": "number",
+          "pageSize": "number",
+          "pageCount": "number",
+          "pageItemsCount": "number",
+          "itemsCount": "number"
+        },
+        "items": {
+          "type": "array",
+          "length": 0,
+          "items": "unknown"
+        }
+      },
+      "timing": {
+        "startTime": 1793796267681.776,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.457,
+        "responseStart": 46.206,
+        "responseEnd": 93.744
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://api-v3.rabbot.co/v1/tenant/<redacted-id>",
+      "status": 200,
+      "type": "xhr",
+      "responseBytes": 752,
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "authorization": "<redacted>",
+        "referer": "https://app-v3.rabbot.co/",
+        "accept-language": "pt-BR",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "sec-ch-ua-mobile": "?0",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "accept": "application/json, text/plain, */*",
+        "tenant-id": "<redacted-id>"
+      },
+      "responseHeaders": {
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "content-security-policy": "default-src 'self' https://rabbot.co https://*.rabbot.co; script-src 'self' 'unsafe-inline' https://*.intercomcdn.com https://*.intercom.io https://*.googleapis.com https://*.aptrinsic.com https://*.pendo.io; worker-src 'self' blob: https://*.intercomcdn.com https://*.intercom.io https://*.googleapis.com https://*.aptrinsic.com https://*.pendo.io; style-src 'self' 'unsafe-inline' https://*.googleapis.com; img-src 'self' data: blob: https:; font-src 'self' data: https://*.gstatic.com; connect-src 'self' https://*.rabbot.co wss://*.rabbot.co https://*.googleapis.com https://*.intercom.io wss://*.intercom.io https://*.aptrinsic.com https://*.pendo.io https://*.amazonaws.com https://api-catalogos-app-c4ttzmunoq-rj.a.run.app https://api-catalogos-app-512185385647.southamerica-east1.run.app; frame-src https://rabbot.co https://*.rabbot.co https://*.intercom.io https://app.powerbi.com https://*.vercel.app; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+        "x-content-type-options": "nosniff",
+        "access-control-allow-origin": "https://app-v3.rabbot.co",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "content-type": "application/json; charset=utf-8",
+        "vary": "Origin",
+        "server": "Kestrel"
+      },
+      "postDataShape": null,
+      "responseShape": {
+        "id": "string",
+        "cnpj": "string",
+        "name": "string",
+        "email": "string",
+        "phone": "string",
+        "subdomain": "string",
+        "logo": "string",
+        "legacyId": "number",
+        "category": "number",
+        "profiles": {
+          "type": "array",
+          "length": 0,
+          "items": "unknown"
+        },
+        "parents": {
+          "type": "array",
+          "length": 0,
+          "items": "unknown"
+        },
+        "powerBiUrl": "<redacted-power-bi-urls>",
+        "csHome": "string"
+      },
+      "timing": {
+        "startTime": 1793796267683.203,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.363,
+        "responseStart": 47.262,
+        "responseEnd": 55.278
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://app.powerbi.com/view?r=<redacted>",
+      "status": 200,
+      "type": "document",
+      "requestHeaders": {
+        "accept-language": "pt-BR",
+        "referer": "https://app-v3.rabbot.co/",
+        "upgrade-insecure-requests": "1",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "sec-ch-ua-mobile": "?0",
+        "sec-ch-ua-platform": "\"Windows\""
+      },
+      "responseHeaders": {
+        "cache-control": "no-cache, no-store, must-revalidate, max-age=0",
+        "content-encoding": "gzip",
+        "content-type": "text/html; charset=utf-8",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "expires": "Wed, 11 Nov 2026 12:44:28 GMT",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "vary": "Accept-Encoding",
+        "x-content-type-options": "nosniff",
+        "x-xss-protection": "1; mode=block"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796267827.416,
+        "domainLookupStart": 0,
+        "domainLookupEnd": 13.16,
+        "connectStart": 13.337,
+        "secureConnectionStart": 47.583,
+        "connectEnd": 90.602,
+        "requestStart": 90.909,
+        "responseStart": 143.209,
+        "responseEnd": 542.529
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/styles/reportembed.bundle.min.7e571a63e6dd7b4ff05e.css",
+      "status": 200,
+      "type": "stylesheet",
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app.powerbi.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "content-encoding": "br",
+        "x-fd-int-roxy-purgeid": "0",
+        "x-content-type-options": "nosniff",
+        "x-csc-cache": "MISS",
+        "x-servicefabric": "NoRetry",
+        "x-ms-activity-vector": "00.00.00",
+        "server-timing": "x-ms-igw-upstream-headers;dur=56.8,x-ms-igw-req-overhead;dur=0.1",
+        "x-ms-islandgateway": "_prdil107eusgb0_2",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "x-ms-correlation-id": "59e58332-5db4-4b7a-af3f-c617f5873a35",
+        "content-type": "text/css",
+        "vary": "Accept-Encoding",
+        "x-cache": "TCP_HIT",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "x-ms-igw-tracking-id": "5e0a061b-ed34-4f1c-b988-12b7adcc620620261029112056_prdil107eusgb0_2",
+        "x-ms-service-request-id": "5e0a061b-ed34-4f1c-b988-12b7adcc6206",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "30615",
+        "x-azure-ref": "20261104T124428Z-16fb9b8ff575zhgxhC1RIOq83s0000000wf00000000061cg",
+        "x-ms-static-content": "zb000000D"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796268009.902,
+        "domainLookupStart": 0,
+        "domainLookupEnd": 21.563,
+        "connectStart": 21.782,
+        "secureConnectionStart": 48.809,
+        "connectEnd": 87.019,
+        "requestStart": 87.977,
+        "responseStart": 136.697,
+        "responseEnd": 156.36
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/styles/reportembed.external.bundle.min.aa6da05debedb1eb858f.css",
+      "status": 200,
+      "type": "stylesheet",
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app.powerbi.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "content-encoding": "br",
+        "x-fd-int-roxy-purgeid": "0",
+        "x-content-type-options": "nosniff",
+        "x-csc-cache": "MISS",
+        "x-servicefabric": "NoRetry",
+        "x-ms-activity-vector": "00.00.00",
+        "server-timing": "x-ms-igw-upstream-headers;dur=34.0,x-ms-igw-req-overhead;dur=0.1",
+        "x-ms-islandgateway": "_prdil107eusgb0_1",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "x-ms-correlation-id": "ad2fb354-e083-412b-ad2a-d847a6a7a814",
+        "content-type": "text/css",
+        "vary": "Accept-Encoding",
+        "x-cache": "TCP_HIT",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "x-ms-igw-tracking-id": "86ba46d5-46e1-4edd-93e9-cc4509a6efbb20261028205209_prdil107eusgb0_1",
+        "x-ms-service-request-id": "86ba46d5-46e1-4edd-93e9-cc4509a6efbb",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "55072",
+        "x-azure-ref": "20261104T124428Z-16fb9b8ff575zhgxhC1RIOq83s0000000wf00000000061ch",
+        "x-ms-static-content": "zb000002E"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796268006.7698,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 92.203,
+        "responseStart": 170.017,
+        "responseEnd": 192.96
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/spinner-PBI-logo.150b66cb3782a15fdd41.svg",
+      "status": 200,
+      "type": "image",
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app.powerbi.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "content-encoding": "br",
+        "x-fd-int-roxy-purgeid": "0",
+        "x-content-type-options": "nosniff",
+        "x-csc-cache": "MISS",
+        "x-servicefabric": "NoRetry",
+        "x-ms-activity-vector": "00.00.00",
+        "server-timing": "x-ms-igw-upstream-headers;dur=33.8,x-ms-igw-req-overhead;dur=0.1",
+        "x-ms-islandgateway": "_prdil102eusgb0_6",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "x-ms-correlation-id": "a10f722b-51a9-4385-9475-938a417aa744",
+        "content-type": "image/svg+xml",
+        "vary": "Accept-Encoding",
+        "x-cache": "TCP_HIT",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "x-ms-igw-tracking-id": "62cf19ab-be04-49af-bcf0-f0895e61df7020261029174557_prdil102eusgb0_6",
+        "x-ms-service-request-id": "62cf19ab-be04-49af-bcf0-f0895e61df70",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "939",
+        "x-azure-ref": "20261104T124428Z-16fb9b8ff575zhgxhC1RIOq83s0000000wf00000000061cm",
+        "x-ms-static-content": "zt0000005"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796268112.2458,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.529,
+        "responseStart": 84.262,
+        "responseEnd": 193.588
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery.globalize/globalize.culture.pt-BR.f17535e4f0c84ec61180.js",
+      "status": 200,
+      "type": "script",
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app.powerbi.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "content-encoding": "br",
+        "x-fd-int-roxy-purgeid": "0",
+        "x-content-type-options": "nosniff",
+        "x-csc-cache": "MISS",
+        "x-servicefabric": "NoRetry",
+        "x-ms-activity-vector": "00.00.00",
+        "server-timing": "x-ms-igw-upstream-headers;dur=48.0,x-ms-igw-req-overhead;dur=0.1",
+        "x-ms-islandgateway": "_prdil108eusgb0_4",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "x-ms-correlation-id": "40130cc4-74a9-45dc-89e7-da2a8f0db708",
+        "content-type": "application/x-javascript",
+        "vary": "Accept-Encoding",
+        "x-cache": "TCP_HIT",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "x-ms-igw-tracking-id": "76d24869-fea8-427c-bded-0d008ac12f3720261029201945_prdil108eusgb0_4",
+        "x-ms-service-request-id": "76d24869-fea8-427c-bded-0d008ac12f37",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "894",
+        "x-azure-ref": "20261104T124428Z-16fb9b8ff575zhgxhC1RIOq83s0000000wf00000000061cp",
+        "x-ms-static-content": "zb0000015"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796268113.811,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.349,
+        "responseStart": 84.737,
+        "responseEnd": 195.481
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery.globalize/globalize.min.c64f544570ca82c93ed3.js",
+      "status": 200,
+      "type": "script",
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app.powerbi.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "content-encoding": "br",
+        "x-fd-int-roxy-purgeid": "0",
+        "x-content-type-options": "nosniff",
+        "x-csc-cache": "MISS",
+        "x-servicefabric": "NoRetry",
+        "x-ms-activity-vector": "00.00.00",
+        "server-timing": "x-ms-igw-upstream-headers;dur=40.0,x-ms-igw-req-overhead;dur=0.1",
+        "x-ms-islandgateway": "_prdil105eusgb0_3",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "x-ms-correlation-id": "67a30500-4403-49bd-b304-ace20a90dbbb",
+        "content-type": "application/x-javascript",
+        "vary": "Accept-Encoding",
+        "x-cache": "TCP_HIT",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "x-ms-igw-tracking-id": "6f138c86-582b-4860-b289-a8907b7ba64920261029174557_prdil105eusgb0_3",
+        "x-ms-service-request-id": "6f138c86-582b-4860-b289-a8907b7ba649",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "6127",
+        "x-azure-ref": "20261104T124428Z-16fb9b8ff575zhgxhC1RIOq83s0000000wf00000000061cn",
+        "x-ms-static-content": "ze00000IZ"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796268113.472,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.653,
+        "responseStart": 84.361,
+        "responseEnd": 195.212
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/stylelibrary.min.748208100c936777c5b6.js",
+      "status": 200,
+      "type": "script",
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app.powerbi.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "content-encoding": "br",
+        "x-fd-int-roxy-purgeid": "0",
+        "x-content-type-options": "nosniff",
+        "x-csc-cache": "MISS",
+        "x-servicefabric": "NoRetry",
+        "x-ms-activity-vector": "00.00.00",
+        "server-timing": "x-ms-igw-upstream-headers;dur=39.5,x-ms-igw-req-overhead;dur=0.1",
+        "x-ms-islandgateway": "_prdil104eusgb0_5",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "x-ms-correlation-id": "6a0fe1d1-63f3-42f7-b11b-ec857d9c33e6",
+        "content-type": "application/x-javascript",
+        "vary": "Accept-Encoding",
+        "x-cache": "TCP_HIT",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "x-ms-igw-tracking-id": "4248946c-2058-46f7-b9bc-7488c02c944c20261029174557_prdil104eusgb0_5",
+        "x-ms-service-request-id": "4248946c-2058-46f7-b9bc-7488c02c944c",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "940",
+        "x-azure-ref": "20261104T124428Z-16fb9b8ff575zhgxhC1RIOq83s0000000wf00000000061dq",
+        "x-ms-static-content": "zb000000Z"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796268484.076,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.768,
+        "responseStart": 32.831,
+        "responseEnd": 37.822
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery-ui.min.54471b21b524931a54a1.js",
+      "status": 200,
+      "type": "script",
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app.powerbi.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "content-encoding": "br",
+        "x-fd-int-roxy-purgeid": "0",
+        "x-content-type-options": "nosniff",
+        "x-csc-cache": "MISS",
+        "x-servicefabric": "NoRetry",
+        "x-ms-activity-vector": "00.00.00",
+        "server-timing": "x-ms-igw-upstream-headers;dur=176.4,x-ms-igw-req-overhead;dur=0.1",
+        "x-ms-islandgateway": "_prdil108eusgb0_7",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "x-ms-correlation-id": "59e58332-5db4-4b7a-af3f-c617f5873a35",
+        "content-type": "application/x-javascript",
+        "vary": "Accept-Encoding",
+        "x-cache": "TCP_HIT",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "x-ms-igw-tracking-id": "68140856-ae0b-47b8-9814-8a066911a71220261029112056_prdil108eusgb0_7",
+        "x-ms-service-request-id": "68140856-ae0b-47b8-9814-8a066911a712",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "28724",
+        "x-azure-ref": "20261104T124428Z-16fb9b8ff575zhgxhC1RIOq83s0000000wf00000000061dr",
+        "x-ms-static-content": "zb000000R"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796268484.541,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.404,
+        "responseStart": 32.794,
+        "responseEnd": 42.817
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportembed.externals.bundle.min.631d459672677674b917.js",
+      "status": 200,
+      "type": "script",
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app.powerbi.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "content-encoding": "br",
+        "x-fd-int-roxy-purgeid": "0",
+        "x-content-type-options": "nosniff",
+        "x-csc-cache": "MISS",
+        "x-servicefabric": "NoRetry",
+        "x-ms-activity-vector": "00.00.00",
+        "server-timing": "x-ms-igw-upstream-headers;dur=37.7,x-ms-igw-req-overhead;dur=0.1",
+        "x-ms-islandgateway": "_prdil108eusgb0_198",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "x-ms-correlation-id": "9b056549-bdf1-4b96-8d15-59a4a15a6504",
+        "content-type": "application/x-javascript",
+        "vary": "Accept-Encoding",
+        "x-cache": "TCP_HIT",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "x-ms-igw-tracking-id": "5b83ca0e-7a8d-4144-96ad-15ffcc00456920261029191309_prdil108eusgb0_198",
+        "x-ms-service-request-id": "5b83ca0e-7a8d-4144-96ad-15ffcc004569",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "217228",
+        "x-azure-ref": "20261104T124428Z-16fb9b8ff575zhgxhC1RIOq83s0000000wf00000000061dp",
+        "x-ms-static-content": "zb0000015"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796268482.899,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.595,
+        "responseStart": 33.332,
+        "responseEnd": 108.834
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.vendors.min.473b82fb7e9d1f24d1c1.js",
+      "status": 200,
+      "type": "script",
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app.powerbi.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "content-encoding": "br",
+        "x-fd-int-roxy-purgeid": "0",
+        "x-content-type-options": "nosniff",
+        "x-csc-cache": "MISS",
+        "x-servicefabric": "NoRetry",
+        "x-ms-activity-vector": "00.00.00",
+        "server-timing": "x-ms-igw-upstream-headers;dur=164.5,x-ms-igw-req-overhead;dur=0.1",
+        "x-ms-islandgateway": "_prdil104eusgb0_34",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "x-ms-correlation-id": "bd007f1b-dfba-4d42-8a95-919d04d2b664",
+        "content-type": "application/x-javascript",
+        "vary": "Accept-Encoding",
+        "x-cache": "TCP_HIT",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "x-ms-igw-tracking-id": "418395d1-4f6d-4027-8a7d-9f95581ac14120261029174557_prdil104eusgb0_34",
+        "x-ms-service-request-id": "418395d1-4f6d-4027-8a7d-9f95581ac141",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "1713064",
+        "x-azure-ref": "20261104T124428Z-16fb9b8ff575zhgxhC1RIOq83s0000000wf00000000061ds",
+        "x-ms-static-content": "nr000005P"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796268485.491,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.548,
+        "responseStart": 47.346,
+        "responseEnd": 304.33
+      }
+    },
+    {
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.min.e3258ff19416ab305fb7.js",
+      "status": 200,
+      "type": "script",
+      "requestHeaders": {
+        "sec-ch-ua-platform": "\"Windows\"",
+        "referer": "https://app.powerbi.com/",
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+        "sec-ch-ua": "\"Not:A-Brand\";v=\"8\", \"Chromium\";v=\"156\", \"Google Chrome\";v=\"156\"",
+        "accept-language": "pt-BR",
+        "sec-ch-ua-mobile": "?0"
+      },
+      "responseHeaders": {
+        "content-encoding": "br",
+        "x-fd-int-roxy-purgeid": "0",
+        "x-content-type-options": "nosniff",
+        "x-csc-cache": "MISS",
+        "x-servicefabric": "NoRetry",
+        "x-ms-activity-vector": "00.00.00",
+        "server-timing": "x-ms-igw-upstream-headers;dur=140.3,x-ms-igw-req-overhead;dur=0.1",
+        "x-ms-islandgateway": "_prdil107eusgb0_4",
+        "date": "Wed, 04 Nov 2026 12:44:28 GMT",
+        "x-ms-correlation-id": "0a6e8f7e-abfe-4542-90a9-3a5ff0791a59",
+        "content-type": "application/x-javascript",
+        "vary": "Accept-Encoding",
+        "x-cache": "TCP_HIT",
+        "strict-transport-security": "max-age=31536000; includeSubDomains",
+        "x-ms-igw-tracking-id": "e0531300-7f9b-46c2-bb0a-9a552b79a53020261029174557_prdil107eusgb0_4",
+        "x-ms-service-request-id": "e0531300-7f9b-46c2-bb0a-9a552b79a530",
+        "cache-control": "public, max-age=31536000",
+        "timing-allow-origin": "*",
+        "accept-ranges": "bytes",
+        "access-control-allow-origin": "*",
+        "content-length": "2981401",
+        "x-azure-ref": "20261104T124428Z-16fb9b8ff575zhgxhC1RIOq83s0000000wf00000000061dt",
+        "x-ms-static-content": "zb000000G"
+      },
+      "postDataShape": null,
+      "timing": {
+        "startTime": 1793796268485.796,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.354,
+        "responseStart": 47.76,
+        "responseEnd": 566.326
+      }
+    }
+  ],
+  "appCacheHeaders": [
+    {
+      "url": "https://app-v3.rabbot.co/indicators",
+      "status": 200,
+      "type": "document",
+      "etag": "\"6ae114b7-1870\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:39 GMT",
+      "contentLength": "6256",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/polyfills.71f6c4c471430232.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-126bc\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "75452",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/styles.4df5fdb4c4fed90d.css",
+      "status": 200,
+      "type": "stylesheet",
+      "etag": "\"6ae114b4-9eaf1\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "649969",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/main.e4daa394e6b6f1fb.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-adf9\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "44537",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7037.f74b2e62e5b93993.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-e2bc\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "58044",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/3488.52d60f0612324e42.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-160d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "5645",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4087.ef73a0e74970677c.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-107ab\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "67499",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1626.2eed7eb5966be913.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-736f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "29551",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9114.7f282bfa5d9f22c1.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-eef\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3823",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4420.4c007168decef75f.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1114\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "4372",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/345.9c3a510c7d501edc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-58ee\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "22766",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9969.a4ee75c4bf236bfc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1bbf\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "7103",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2837.1aacf48c7deddc43.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-266\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "614",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1400.8633878b604d8b40.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c5d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3165",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/461.a58668e04692f455.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-451\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1105",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5779.547a68d0b81561dd.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-5e3b\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "24123",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/563.38b0109ffc6a5ef6.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c31\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3121",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8148.20bc9bd6b6ac7776.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-670\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1648",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1512.dec3921644b79d75.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-7ee\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2030",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4282.7e9cc8432effa8b7.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c1d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3101",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8807.ea6599925c95319f.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-671\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1649",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2816.4c25882d9562aaa9.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-d6f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3439",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8757.d0eb56dcd155b700.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-a8f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2703",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1880.f2f381d519cbac48.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-556\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1366",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6466.de05ef4078520773.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-30e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "782",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5434.b7f0f4a2e35b3664.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-58f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1423",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9335.18c5d40c0e762f43.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-3fbd\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "16317",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8542.4c6a71e2a3135e29.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-39cc\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "14796",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/3306.2135fe701834ce32.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-732\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1842",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9214.d2f93108363f1b48.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-ea2\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3746",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2502.6394fadc058c50ed.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c4f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3151",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8472.ea570fbbb040bad7.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-eff\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3839",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9071.ae41c76deb67e406.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-67bb\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "26555",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5998.831697db0fa6dee0.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-b12\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2834",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7336.8bd3521e96fddeb9.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-a34\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2612",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1455.2cb4007c25333a0f.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-407b\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "16507",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1142.40aba55d924e602a.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1e3f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "7743",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2423.d65406cb2e9e5811.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-672\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1650",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2014.137617f7223f7464.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-e5d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3677",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/494.07909f58e02d5bf5.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1bee\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "7150",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6860.752e708dcffc5b87.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-f4d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3917",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1141.18c705e16066762e.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-337f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "13183",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4635.ef4a738a8ec64222.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-3e0a\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "15882",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2016.137e4477fe6ec671.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-62c\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1580",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8439.0753262014f5175b.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-666\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1638",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9327.ba451b1f9bc23ecf.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-e9f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3743",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5043.d089f6167f456dfc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c65\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3173",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2080.95bd532934c0466a.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-66d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1645",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5024.ffe15ff22718b141.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1378\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "4984",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8866.83f0547646c4ca82.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-43e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1086",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2318.f5b5e26c728d0b1d.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-e76\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3702",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5478.cc381acbc7b7f275.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-6622\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "26146",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4544.dddb55385a4fcd31.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-aab\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2731",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7515.592f43640c0fd080.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-aa0\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2720",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2242.34d9c6d0a563831c.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-5c7\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1479",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6872.6e3ba6ed79bacffe.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-385\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "901",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8203.b30c71e6ed5f67bc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-7bf\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1983",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/3335.70845dc0e29bfe6e.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-7c7\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1991",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/931.980bac90d6fc936e.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-88e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2190",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9789.ca9dc1701b530ee7.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-a71\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2673",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2121.bf3163aa52b7eb58.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-6150\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "24912",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8196.6e0cb90a3dba29a1.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-61e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1566",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8263.8fdd3e977fc7b512.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-656\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1622",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9417.9c4df4231f6c97d2.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-eaaa\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "60074",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9329.cb49780c1bbca612.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-b9f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2975",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7617.4354fab5f920623d.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-4504\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "17668",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7734.fe698bf724679419.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-8c8\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2248",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/3854.0a0fd6e20830659d.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-5965\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "22885",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7269.9cca3397ec3a34ed.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-83f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2111",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9719.e314ecbf337a57f9.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-6c86\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "27782",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1962.74c1550015a1f145.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c7d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3197",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6004.8a201e1c2f28e7fc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-e7a\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3706",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6018.2159ebeb486c6275.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-878\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2168",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4012.9b56895c4ba7a7ed.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-119f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "4511",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4783.22824c9941012968.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c67\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3175",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2191.0d7a53e543118488.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-972\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2418",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/3049.c6fadcb96f4a3d32.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-2556\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "9558",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7326.1d32863f0ea3395a.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-5faa\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "24490",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2763.f3724976b76157d0.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-6bbd\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "27581",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2886.f4aabfca9e09fe24.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-93f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2367",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6439.954c8304a0580b1a.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-a3c\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2620",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2950.ac3ec56bf3ac5b5b.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-b2d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2861",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1470.d8739c52732d3196.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-b02\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2818",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7127.fd3cf30db8bbb0ea.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c6e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3182",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/672.31f638355bfddb11.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-24ed\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "9453",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5171.da9e9f554a10b3d5.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1288\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "4744",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5637.29766c778fedf48c.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-3d73\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "15731",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4249.3e4cad79001cf7f8.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-921\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2337",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9148.e47515bd5814bbdc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1026\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "4134",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/308.c5aa60c25359f55c.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-8b6\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2230",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8746.96b834ab3e67d8f6.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-d34e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "54094",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8150.87a5a82cae5a8522.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-ea3e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "59966",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9162.70f9fa9f5f30fdcf.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-7932\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "31026",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7480.b96273e3f2e92f40.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-9333\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "37683",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1391.632c59b24b571a12.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-d9c7\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "55751",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5901.2cbd504392abeefc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-2a9e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "10910",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/177.d9ed76d3b1560f22.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-10424\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "66596",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8617.5c4a2392da9270c7.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-82f9\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "33529",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/918.8d0004e67f47a3df.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c4cb\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "50379",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7705.b1ddbbf18938ea8e.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-3a3cb\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "238539",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/3350.d6cd6e94efb29d5c.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-d920\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "55584",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2410.ca13564ebf6ee018.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-b02d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "45101",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4064.432556705acd61d6.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-8fab\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "36779",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6296.4985a13770227c20.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-12608\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "75272",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/146.78cbdd8673ac0242.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1149f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "70815",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8008.31a6884d960773ae.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-ffb4\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "65460",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7901.2fc62b8ccf83c384.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1492e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "84270",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1003.bacbb04a081c2819.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-18905\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "100613",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8152.c7e3bfa6066dbe98.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-317a1\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "202657",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2472.c83a16dd5600d0c5.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-2a285\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "172677",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7614.e6ed36601118a3d4.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-3711e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "225566",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6424.8c98bf233bdf23fc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-2d626d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2974317",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/mf-indicators/remoteEntry.js",
+      "status": 200,
+      "type": "script",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "etag": "\"69165c0a-3e36\"",
+      "lastModified": "Thu, 13 Nov 2025 22:30:34 GMT",
+      "contentLength": "15926",
+      "server": "nginx/1.29.3"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/assets/rabbot_favicon.png",
+      "status": 200,
+      "type": "other",
+      "etag": "\"6ae114b6-41b\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:38 GMT",
+      "contentLength": "1051",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/mf-indicators/9416.2b26690096b93e5c.js",
+      "status": 200,
+      "type": "script",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "etag": "\"69165c0a-3e62\"",
+      "lastModified": "Thu, 13 Nov 2025 22:30:34 GMT",
+      "contentLength": "15970",
+      "server": "nginx/1.29.3"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/mf-indicators/635.c5d3bbe5366f7088.js",
+      "status": 200,
+      "type": "script",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "etag": "\"69165c0a-11935\"",
+      "lastModified": "Thu, 13 Nov 2025 22:30:34 GMT",
+      "contentLength": "71989",
+      "server": "nginx/1.29.3"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/auth/login",
+      "status": 200,
+      "type": "document",
+      "etag": "\"6ae114b7-1870\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:39 GMT",
+      "contentLength": "6256",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/polyfills.71f6c4c471430232.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-126bc\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "75452",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/main.e4daa394e6b6f1fb.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-adf9\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "44537",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/styles.4df5fdb4c4fed90d.css",
+      "status": 200,
+      "type": "stylesheet",
+      "etag": "\"6ae114b4-9eaf1\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "649969",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4087.ef73a0e74970677c.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-107ab\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "67499",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7037.f74b2e62e5b93993.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-e2bc\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "58044",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/3488.52d60f0612324e42.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-160d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "5645",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7705.b1ddbbf18938ea8e.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-3a3cb\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "238539",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/177.d9ed76d3b1560f22.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-10424\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "66596",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1626.2eed7eb5966be913.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-736f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "29551",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2837.1aacf48c7deddc43.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-266\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "614",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/345.9c3a510c7d501edc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-58ee\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "22766",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4420.4c007168decef75f.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1114\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "4372",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5779.547a68d0b81561dd.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-5e3b\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "24123",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8152.c7e3bfa6066dbe98.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-317a1\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "202657",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9969.a4ee75c4bf236bfc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1bbf\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "7103",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9114.7f282bfa5d9f22c1.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-eef\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3823",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/461.a58668e04692f455.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-451\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1105",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1400.8633878b604d8b40.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c5d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3165",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9417.9c4df4231f6c97d2.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-eaaa\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "60074",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8148.20bc9bd6b6ac7776.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-670\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1648",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1455.2cb4007c25333a0f.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-407b\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "16507",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/563.38b0109ffc6a5ef6.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c31\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3121",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9214.d2f93108363f1b48.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-ea2\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3746",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1512.dec3921644b79d75.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-7ee\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2030",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8807.ea6599925c95319f.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-671\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1649",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4282.7e9cc8432effa8b7.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c1d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3101",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8472.ea570fbbb040bad7.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-eff\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3839",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8746.96b834ab3e67d8f6.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-d34e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "54094",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2816.4c25882d9562aaa9.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-d6f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3439",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2423.d65406cb2e9e5811.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-672\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1650",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8757.d0eb56dcd155b700.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-a8f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2703",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9071.ae41c76deb67e406.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-67bb\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "26555",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/3306.2135fe701834ce32.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-732\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1842",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8542.4c6a71e2a3135e29.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-39cc\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "14796",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5434.b7f0f4a2e35b3664.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-58f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1423",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1880.f2f381d519cbac48.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-556\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1366",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5998.831697db0fa6dee0.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-b12\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2834",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9335.18c5d40c0e762f43.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-3fbd\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "16317",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6296.4985a13770227c20.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-12608\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "75272",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/146.78cbdd8673ac0242.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1149f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "70815",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7336.8bd3521e96fddeb9.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-a34\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2612",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6466.de05ef4078520773.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-30e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "782",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6860.752e708dcffc5b87.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-f4d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3917",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9327.ba451b1f9bc23ecf.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-e9f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3743",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2318.f5b5e26c728d0b1d.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-e76\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3702",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8617.5c4a2392da9270c7.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-82f9\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "33529",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8203.b30c71e6ed5f67bc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-7bf\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1983",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5024.ffe15ff22718b141.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1378\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "4984",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5478.cc381acbc7b7f275.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-6622\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "26146",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1391.632c59b24b571a12.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-d9c7\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "55751",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7515.592f43640c0fd080.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-aa0\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2720",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2242.34d9c6d0a563831c.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-5c7\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1479",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6872.6e3ba6ed79bacffe.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-385\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "901",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8150.87a5a82cae5a8522.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-ea3e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "59966",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8866.83f0547646c4ca82.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-43e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1086",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1142.40aba55d924e602a.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1e3f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "7743",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2502.6394fadc058c50ed.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c4f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3151",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2014.137617f7223f7464.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-e5d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3677",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1141.18c705e16066762e.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-337f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "13183",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4635.ef4a738a8ec64222.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-3e0a\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "15882",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/494.07909f58e02d5bf5.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1bee\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "7150",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2016.137e4477fe6ec671.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-62c\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1580",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4544.dddb55385a4fcd31.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-aab\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2731",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1003.bacbb04a081c2819.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-18905\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "100613",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5043.d089f6167f456dfc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c65\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3173",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8439.0753262014f5175b.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-666\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1638",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2080.95bd532934c0466a.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-66d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1645",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7480.b96273e3f2e92f40.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-9333\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "37683",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7614.e6ed36601118a3d4.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-3711e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "225566",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8008.31a6884d960773ae.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-ffb4\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "65460",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7269.9cca3397ec3a34ed.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-83f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2111",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8263.8fdd3e977fc7b512.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-656\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1622",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7901.2fc62b8ccf83c384.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1492e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "84270",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4064.432556705acd61d6.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-8fab\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "36779",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2191.0d7a53e543118488.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-972\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2418",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/918.8d0004e67f47a3df.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c4cb\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "50379",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2410.ca13564ebf6ee018.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-b02d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "45101",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4783.22824c9941012968.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c67\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3175",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4012.9b56895c4ba7a7ed.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-119f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "4511",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7326.1d32863f0ea3395a.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-5faa\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "24490",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/3350.d6cd6e94efb29d5c.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-d920\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "55584",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/3049.c6fadcb96f4a3d32.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-2556\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "9558",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/3335.70845dc0e29bfe6e.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-7c7\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1991",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/8196.6e0cb90a3dba29a1.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-61e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "1566",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7734.fe698bf724679419.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-8c8\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2248",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/931.980bac90d6fc936e.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-88e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2190",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/3854.0a0fd6e20830659d.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-5965\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "22885",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9789.ca9dc1701b530ee7.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-a71\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2673",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6004.8a201e1c2f28e7fc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-e7a\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3706",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2121.bf3163aa52b7eb58.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-6150\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "24912",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1962.74c1550015a1f145.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c7d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3197",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9329.cb49780c1bbca612.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-b9f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2975",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7617.4354fab5f920623d.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-4504\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "17668",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9719.e314ecbf337a57f9.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-6c86\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "27782",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6018.2159ebeb486c6275.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-878\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2168",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/672.31f638355bfddb11.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-24ed\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "9453",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/4249.3e4cad79001cf7f8.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-921\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2337",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6439.954c8304a0580b1a.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-a3c\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2620",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2886.f4aabfca9e09fe24.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-93f\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2367",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2950.ac3ec56bf3ac5b5b.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-b2d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2861",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9148.e47515bd5814bbdc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1026\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "4134",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/7127.fd3cf30db8bbb0ea.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-c6e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "3182",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/1470.d8739c52732d3196.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-b02\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2818",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/308.c5aa60c25359f55c.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-8b6\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2230",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5901.2cbd504392abeefc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-2a9e\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "10910",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2472.c83a16dd5600d0c5.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-2a285\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "172677",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5171.da9e9f554a10b3d5.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-1288\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "4744",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/9162.70f9fa9f5f30fdcf.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-7932\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "31026",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/5637.29766c778fedf48c.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-3d73\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "15731",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/2763.f3724976b76157d0.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-6bbd\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "27581",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/6424.8c98bf233bdf23fc.js",
+      "status": 200,
+      "type": "script",
+      "etag": "\"6ae114b4-2d626d\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "2974317",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/assets/i18n/pt.json",
+      "status": 200,
+      "type": "xhr",
+      "etag": "\"6ae114b6-11f5\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:38 GMT",
+      "contentLength": "4597",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/assets/rabbot_favicon.png",
+      "status": 200,
+      "type": "other",
+      "etag": "\"6ae114b6-41b\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:38 GMT",
+      "contentLength": "1051",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/mf-indicators/remoteEntry.js",
+      "status": 200,
+      "type": "script",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "etag": "\"69165c0a-3e36\"",
+      "lastModified": "Thu, 13 Nov 2025 22:30:34 GMT",
+      "contentLength": "15926",
+      "server": "nginx/1.29.3"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/mf-indicators/9416.2b26690096b93e5c.js",
+      "status": 200,
+      "type": "script",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "etag": "\"69165c0a-3e62\"",
+      "lastModified": "Thu, 13 Nov 2025 22:30:34 GMT",
+      "contentLength": "15970",
+      "server": "nginx/1.29.3"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/mf-indicators/635.c5d3bbe5366f7088.js",
+      "status": 200,
+      "type": "script",
+      "cacheControl": "public, max-age=31536000, immutable",
+      "etag": "\"69165c0a-11935\"",
+      "lastModified": "Thu, 13 Nov 2025 22:30:34 GMT",
+      "contentLength": "71989",
+      "server": "nginx/1.29.3"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/assets/icons/notifications/notifications.svg",
+      "status": 200,
+      "type": "image",
+      "etag": "\"6ae114b6-5a4\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:38 GMT",
+      "contentLength": "1444",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/assets/icons/notifications/notifications-blue.svg",
+      "status": 200,
+      "type": "image",
+      "etag": "\"6ae114b6-5d1\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:38 GMT",
+      "contentLength": "1489",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/primeicons.ba3f916dfb64be8c.woff2",
+      "status": 200,
+      "type": "font",
+      "etag": "\"6ae114b4-75e4\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:36 GMT",
+      "contentLength": "30180",
+      "server": "nginx/1.31.8"
+    },
+    {
+      "url": "https://app-v3.rabbot.co/assets/rabbot_favicon.png",
+      "status": 200,
+      "type": "other",
+      "etag": "\"6ae114b6-41b\"",
+      "lastModified": "Tue, 27 Oct 2026 21:16:38 GMT",
+      "contentLength": "1051",
+      "server": "nginx/1.31.8"
+    }
+  ],
+  "navigation": [
+    {
+      "name": "https://app-v3.rabbot.co/auth/login",
+      "entryType": "navigation",
+      "startTime": 0,
+      "duration": 385.39999997615814,
+      "navigationId": 8021,
+      "initiatorType": "navigation",
+      "deliveryType": "",
+      "nextHopProtocol": "h2",
+      "renderBlockingStatus": "non-blocking",
+      "contentType": "text/html",
+      "contentEncoding": "",
+      "workerStart": 0,
+      "workerRouterEvaluationStart": 0,
+      "workerCacheLookupStart": 0,
+      "workerMatchedSourceType": "",
+      "workerFinalSourceType": "",
+      "redirectStart": 0,
+      "redirectEnd": 0,
+      "fetchStart": 11.5,
+      "domainLookupStart": 11.5,
+      "domainLookupEnd": 11.5,
+      "connectStart": 11.5,
+      "secureConnectionStart": 11.5,
+      "connectEnd": 11.5,
+      "requestStart": 13.299999952316284,
+      "responseStart": 43.89999997615814,
+      "firstInterimResponseStart": 0,
+      "finalResponseHeadersStart": 43.89999997615814,
+      "responseEnd": 44.799999952316284,
+      "transferSize": 6556,
+      "encodedBodySize": 6256,
+      "decodedBodySize": 6256,
+      "responseStatus": 200,
+      "serverTiming": [],
+      "unloadEventStart": 50.09999996423721,
+      "unloadEventEnd": 50.09999996423721,
+      "domInteractive": 62.799999952316284,
+      "domContentLoadedEventStart": 116.59999996423721,
+      "domContentLoadedEventEnd": 124.79999995231628,
+      "domComplete": 385,
+      "loadEventStart": 385.0999999642372,
+      "loadEventEnd": 385.39999997615814,
+      "type": "navigate",
+      "redirectCount": 0,
+      "activationStart": 0,
+      "criticalCHRestart": 0,
+      "notRestoredReasons": null,
+      "confidence": {
+        "randomizedTriggerRate": 0.4994798,
+        "value": "low"
+      }
+    }
+  ],
+  "paints": [
+    {
+      "name": "first-paint",
+      "entryType": "paint",
+      "startTime": 256,
+      "duration": 0,
+      "navigationId": 8021,
+      "paintTime": 233.29999995231628,
+      "presentationTime": 256
+    },
+    {
+      "name": "first-contentful-paint",
+      "entryType": "paint",
+      "startTime": 256,
+      "duration": 0,
+      "navigationId": 8021,
+      "paintTime": 233.29999995231628,
+      "presentationTime": 256
+    }
+  ],
+  "probe": {
+    "longtasks": [
+      {
+        "startTime": 141.39999997615814,
+        "duration": 83,
+        "name": "self"
+      },
+      {
+        "startTime": 11848.5,
+        "duration": 158,
+        "name": "self"
+      },
+      {
+        "startTime": 12392.5,
+        "duration": 52,
+        "name": "self"
+      }
+    ],
+    "lcp": [
+      {
+        "startTime": 256,
+        "renderTime": 256,
+        "loadTime": 0,
+        "size": 527,
+        "url": "",
+        "tagName": "BUTTON",
+        "text": "SSO"
+      },
+      {
+        "startTime": 320,
+        "renderTime": 320,
+        "loadTime": 0,
+        "size": 3340,
+        "url": "",
+        "tagName": "DIV",
+        "text": " Acesse a plataforma "
+      }
+    ],
+    "cls": [
+      {
+        "startTime": 300.19999998807907,
+        "value": 0.0033595181613498264
+      },
+      {
+        "startTime": 391.69999998807907,
+        "value": 0.00003099101502218364
+      },
+      {
+        "startTime": 12105.099999964237,
+        "value": 6.226205825805664e-7
+      },
+      {
+        "startTime": 12902.799999952316,
+        "value": 0.0008402777777777779
+      }
+    ],
+    "events": [
+      {
+        "name": "beforeinput",
+        "startTime": 3841.099999964237,
+        "duration": 24,
+        "processingStart": 3841.199999988079,
+        "processingEnd": 3841.199999988079,
+        "interactionId": 0
+      },
+      {
+        "name": "input",
+        "startTime": 3843.699999988079,
+        "duration": 24,
+        "processingStart": 3845.099999964237,
+        "processingEnd": 3847.399999976158,
+        "interactionId": 0
+      },
+      {
+        "name": "beforeinput",
+        "startTime": 3877.399999976158,
+        "duration": 24,
+        "processingStart": 3877.399999976158,
+        "processingEnd": 3877.399999976158,
+        "interactionId": 0
+      },
+      {
+        "name": "input",
+        "startTime": 3878.699999988079,
+        "duration": 24,
+        "processingStart": 3879.2999999523163,
+        "processingEnd": 3880.699999988079,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerover",
+        "startTime": 3960.099999964237,
+        "duration": 40,
+        "processingStart": 3962.2999999523163,
+        "processingEnd": 3962.399999976158,
+        "interactionId": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,57 @@
+[
+  {
+    "url": "wss://api-v3.rabbot.co/hubs/notification?access_token=%3Credacted%3E",
+    "openedAt": 1793796267784,
+    "framesSent": [
+      {
+        "at": 1793796267870,
+        "bytes": 32,
+        "data": "{\"protocol\":\"json\",\"version\":1}\u001e"
+      },
+      {
+        "at": 1793796267870,
+        "bytes": 11,
+        "data": "{\"type\":6}\u001e"
+      },
+      {
+        "at": 1793796267870,
+        "bytes": 134,
+        "data": "{\"invocationId\":\"0\",\"target\":\"AddUser\",\"arguments\":[\"<redacted-id>\",\"<redacted-id>\",null],\"type\":1}\u001e"
+      },
+      {
+        "at": 1793796283669,
+        "bytes": 11,
+        "data": "{\"type\":6}\u001e"
+      },
+      {
+        "at": 1793796298409,
+        "bytes": 11,
+        "data": "{\"type\":6}\u001e"
+      }
+    ],
+    "framesReceived": [
+      {
+        "at": 1793796267909,
+        "bytes": 3,
+        "data": "{}\u001e"
+      },
+      {
+        "at": 1793796268016,
+        "bytes": 44,
+        "data": "{\"type\":3,\"invocationId\":\"0\",\"result\":null}\u001e"
+      },
+      {
+        "at": 1793796283669,
+        "bytes": 11,
+        "data": "{\"type\":6}\u001e"
+      },
+      {
+        "at": 1793796298409,
+        "bytes": 11,
+        "data": "{\"type\":6}\u001e"
+      }
+    ],
+    "errors": [],
+    "closedAt": null
+  }
+]

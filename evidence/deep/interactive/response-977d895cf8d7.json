@@ -1,0 +1,2149 @@
+{
+  "url": "https://pbivisuals.powerbi.com/approvedResources.json",
+  "method": "GET",
+  "status": 200,
+  "responseBytes": 724756,
+  "sample": {
+    "scvationGanttBasicC5993D93B1E74FF0B5EDB3ECF70154DF": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "268b3bf8dbfebe0a752d6016e93b1acdf3aae5740d093edfa02ae4f87f35b2e5",
+          "version": "01.01.01.01",
+          "apiVersion": "4.2.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "2999c032e75ebd9a48db50ac6a4db8c78c4210d0ed172993e84b3c408fc0bb91",
+          "version": "01.01.01.05",
+          "apiVersion": "4.7.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "89367e155b88bb1df9fae222097a32850544f73cadab0c9a65d37f5e01f597cf",
+          "version": "01.01.003.11",
+          "apiVersion": "5.1.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "406e847b11a6ea026dd2d042b08eeef683cc541d1298beba0c395645122b0566",
+          "version": "01.01.003.14",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "scvationgmbh1592573334878.scvation-gantt-basic"
+    },
+    "canvasBarChart2F492679705746F580D0CD21FBDA6C07": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "694e9042aa248c0a53e010efcbe0bc456507582354d564be2670aafb3b8b470e",
+          "version": "1.0.2.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "datafactzllc1667572906448.dfz-canvas-bar"
+    },
+    "epjSmartWaterfall": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "4b04be81703e518a09f40b33af760550adc6e3e288f821b31c6104042a246015",
+          "version": "1.3.2.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "e-projectsrl1678264437743.epj-smart-waterfall"
+    },
+    "briqlabFlowSankeyA451A47C31D642F48BE889E1B061C82B": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "7c661f4a020991600c1b692f5c5b3462ac4f5775380d449ef36baa3e5e8ecf07",
+          "version": "1.0.0.3",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "briqbianalyticsprivatelimited1776423580325.briqlab-flow-sankey"
+    },
+    "procalendar9B8E7F6A5D4C438A91B2C3D4E5F60718": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "5232da3558d2247ec5fbfe56462c93b7f930c55c60862e5507e465b5aa6890ad",
+          "version": "1.0.0.2",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "tmall-tech.procalendarheatmap"
+    },
+    "PBI_CV_EB3A4088_75C5_4746_9D8B_255A7B7ECD6D": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "be75ecf4deceaa1cc8f4c9584fb8847ac37d905a28d2b1fb9333f234500cb97f",
+          "version": "1.6.0.1",
+          "apiVersion": "4.0.0"
+        }
+      ],
+      "assetId": "olgaltatokorlatoltfelelossegutarsasag1643647545884.mapbox_pbi_custom_visual"
+    },
+    "beeswarm50DB3783432B40A69C0B91926CE74CD9": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "d1d8824435350b2940fc295a78aeb379ddc75238087634ab4ca505c1771272ca",
+          "version": "1.0.15.6",
+          "apiVersion": "5.1.0"
+        },
+        {
+          "hash": "02aef44e059a4a5d82c10ce934ba00f9e1635dc822f675a218551af7625c6a06",
+          "version": "1.0.15.7",
+          "apiVersion": "5.9.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "7df76d97da914d7e68c983367af0b1c8c41324aac0a550cbc461d582b278d49c",
+          "version": "1.0.15.10",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "excelnaccesscom1597493022219.beeswarm_id"
+    },
+    "HierarchicalKPICardsCA7C3BAD43E74F74A328F87C569AA469": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "f4b30b6b21b33d6cce6432884ba39f2806ab5a76bba96ac521e1146dc8fa5869",
+          "version": "1.0.0.2",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "convergentbusinesstechnologies1681574339335.cbt_hierarchical_kpi_cards_tree_basic"
+    },
+    "totalRewardsStatement5E88D165529D4208A73E3EFCF9953B57": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "8f1039de74443fcc7cc712ba7b6dc26aabc38995dd445d35a53a0900576ea0f1",
+          "version": "1.0.0.0",
+          "apiVersion": "5.7.0"
+        }
+      ],
+      "assetId": "engagypsa1704718425965.engagypsa-pbvisual-totalrewardsstatement"
+    },
+    "CalendarVisualA45056645E4E428B9D26EF971839A6B5": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "0b335c8b8ad04ebf124c65ebc9150c09384bf243a8b9be0613b4f1c0495c23c3",
+          "version": "2.0.2",
+          "apiVersion": "2.3.0"
+        }
+      ],
+      "assetId": "WA104381146"
+    },
+    "flowmap30CFDD5B92F848C88242B1E81C8C33C7": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "0a29bf38bd651450860c3ab25d5fa41e8f8f53097ce5c2b1314a8f3b4f3cf2b3",
+          "version": "1.4.4",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "WA104380901"
+    },
+    "forecastNew535758C0179D46D1A88F273A4DA05B89": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "a381ab96627ae2fcaa1d51a0db073adbc280dc44e73a8ab443bdaa2f4429a9ee",
+          "version": "1.0.0",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "WA200002233"
+    },
+    "waterfall2B5BF088815E42539E2C8CDAD646DB43": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "dc028665975e9255ede1a77c499736445b79985b7e1f965e1137d05832e788e5",
+          "version": "3.3.1.6",
+          "apiVersion": "5.1.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "574c3d64d783e168be9240cb49b5fc1e8e920f66e8165c9e0e57d98440926ad5",
+          "version": "3.5.1.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "auxilmanagementgmbh1673370804317.auxilpartner_waterfall_extended"
+    },
+    "linedotC27A4F84C550544CB6802975DB779B1E": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "362fd614b5f448214ba33e3f1f489a82f98bed107334e870f704ee7b38a9977d",
+          "version": "3.0.0",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "yavdaanalyticspvtltd1628223732998.linedotchart"
+    },
+    "hexabinscatterplot1791f109b69f481bb766e9a2e760932c": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "788ccfd1c899b9551a77c35cd0bf7a19265e33a362967b95a935fca3737f4b6a",
+          "version": "1.0.0.2",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "ifourtechnolabprivatelimited1715753920355.ifourtechnolab_hexbinscatterplot"
+    },
+    "Process_and_Task_Mining": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "85df90ef1e81b10fda5d784e878d6e5fcc4a1743d1c7a8eb84f96ac1ee24c5f8",
+          "version": "1.1.0",
+          "apiVersion": "2.6.0"
+        },
+        {
+          "hash": "fe8130865f6bcd9f5b815af99d5533fb37eb1d9cdcd0b695d1306cb5c9756705",
+          "version": "1.1.2",
+          "apiVersion": "3.8.0"
+        },
+        {
+          "hash": "3d220f600f0892bf6714c92a4170f47c2e839d2c42a0a65eccdcc34c64e04db7",
+          "version": "2.0.0.2",
+          "apiVersion": "5.4.0"
+        }
+      ],
+      "assetId": "WA200002565"
+    },
+    "LorenzCurveByOfficeSolution": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "1126e635a886705f848d4eaf912722822ed0b975581d8bd4db47b5a995c42aef",
+          "version": "1.0.0.4",
+          "apiVersion": "5.3.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "21d4b7fa197c198866545c3e376ac2e80090682e48939440df2a800b3cb3f11e",
+          "version": "1.2.0.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "officesolution1640276900203.lorenz-curve-by-office-solution"
+    },
+    "aPDimEditor3160F611456D4E0AB3292CE5CB7EA3B8": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "canRefreshHostData": true,
+          "hash": "4de30497a282dc9c3e2903ef6801ee217ad7fa8c5a28b0f65d8fc9734a5ebd81",
+          "version": "1.3.5",
+          "apiVersion": "2.6.0"
+        },
+        {
+          "canRefreshHostData": true,
+          "hash": "535972fce0110382323a50f2e1fa06478661d8c340acafa6943840f11bbd7e0c",
+          "version": "1.6.5",
+          "apiVersion": "3.5.0"
+        },
+        {
+          "canRefreshHostData": true,
+          "hash": "56a9223eb03b6b67d0f0f10907a76409c155630b2c2e4fc7b3f9238ebc3b5730",
+          "version": "2.0.5",
+          "apiVersion": "3.6.0"
+        },
+        {
+          "canRefreshHostData": true,
+          "hash": "add44ea2218dd5caa882a8cbeec1e9e47049b3ae0b6123124643da3e492805de",
+          "version": "2.1.8",
+          "apiVersion": "5.4.0"
+        }
+      ],
+      "assetId": "WA200001457"
+    },
+    "Category_Dynamic_table": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "5da20accbfa365ea1939804f82f5f8672a10c6d597a0ddd2b094ca1b6e6e23e3",
+          "version": "1.0.0.6",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "eustaquio01.category-dynamic-table"
+    },
+    "line577E3B2D78653E47B8D5C9F89A5236BD": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "fda2c01c03635d253adcd9fff3c9438d3f3d0f51d4b743bb9a152e3689a3b129",
+          "version": "3.0.0",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "yavdaanalyticspvtltd1628223732998.linegraphwithtextaxislabels"
+    },
+    "daterangeslicer421246611570": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "c7ff61e1006379de2873b07d0b7941e75a98601e32e590b99301ec487cb8ab79",
+          "version": "1.0.0.7",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "damonsoul.daterangeslicer421246611570"
+    },
+    "ClusteringUsingOPTICSCAD9384DAA1042E78771F55A0BD811D8": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "7f5299ff14be823effbf9a4fb2da7f1391e966bea6aaf28880d56f6c6e618c66",
+          "version": "3.0.5",
+          "apiVersion": "2.1.0"
+        }
+      ],
+      "assetId": "WA104381463"
+    },
+    "BulletChart1443347686880": {
+      "isMsVisual": true,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "4bc01ce83086f0299016a093dc3ee2ca419d4976fb6342f59dca4fe2fcd715d1",
+          "version": "2.0.1",
+          "apiVersion": "2.6.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "7b2787bd4d5f5819023db73adb0adff873b8c12d16e35adb74b3ba4d1e0e8fb0",
+          "version": "2.2.0",
+          "apiVersion": "3.2.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "0e764ad9ac2f05208078c0d68c9df9b4e29db2c30d829c57446861a70559e7d2",
+          "version": "2.4.2.0",
+          "apiVersion": "5.9.0"
+        }
+      ],
+      "assetId": "WA104380755"
+    },
+    "basicMap39C8299B0A0C482899994F9D5E807155": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "9234f57c28a72af6d0972151e76f447a71aab89553d9e0569cf0cfb9d3132fae",
+          "version": "1.2.0.1",
+          "apiVersion": "5.1.0"
+        }
+      ],
+      "assetId": "sharewinfo.basicmap"
+    },
+    "briqlabMekkoChart95B2CDD747234362A50E87984DE448E1": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "2cbd80159c36713f890f3500ccd9dd91f68ffa6dd9235ba17128378f3a961e61",
+          "version": "1.0.0.1",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "briqbianalyticsprivatelimited1776423580325.briqlab-mekko-chart"
+    },
+    "LineBubbleChart": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "6441e26ea3e98058178717c8ed329205abf59b2618d18557dee2d7194bc605de",
+          "version": "1.0.0.3",
+          "apiVersion": "3.2.0"
+        },
+        {
+          "hash": "6b77945ebe7cd9c7513548d8ef0f48cace779ed2d17035585e5cc781ac35bbb5",
+          "version": "1.0.0.5",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "officesolution1640276900203.line-bubble-chart-by-office-solution"
+    },
+    "xbar42E8DF98F1244DB799B2A8A65DBCB226": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "d04eac0711e005bd1336390c37dc7c7f95077c85ff0cf1d8673bb0b162bcf308",
+          "version": "1.1.0303.1",
+          "apiVersion": "2.5.0"
+        }
+      ],
+      "assetId": "WA200001023"
+    },
+    "scatterline12AEA190B466306EAF2818E6613139FF": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "9f432affc92c9eb5f343bcbb98828df7c5baf90b16eac2f89482511e363ab0b2",
+          "version": "3.0.0",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "yavdaanalyticspvtltd1628223732998.scatterplotswithlinesinsteadofdots"
+    },
+    "boxandwhiskerwithpoints6C29D629F202A5FF5B6B023486584FCA": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "41b8359acfce85df5ed772be9bc6b5bf83dca8967089cdc3a63eb206234beb18",
+          "version": "5.2.0.0",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "yavdaanalyticspvtltd1628223732998.boxandwhiskerstd"
+    },
+    "powerslider": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "callsRenderingCompleted": true,
+          "hash": "d1aeec0f3edebd12f940e74e067ff7a7c4bf47fbb28c3f452a154ef1523f9cff",
+          "version": "1.0.0.0",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "WA200002880"
+    },
+    "speedometerKpiProA1B2C3D4E5F6": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "021161f5161652e98c4f0e984e3a90b4364dc27f1e9b01776aeaacb196a5bd97",
+          "version": "1.0.0.1",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "abdalla_dabes.speedometer-kpi"
+    },
+    "Informaxyz3DBIConnected69f2181a7e5a44a9a709014959414bf0": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "efe512f6ee4b08e73ab8290c1dc75867f7616d15ec81709177b2d10fa5566a7c",
+          "version": "3.1.2489.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "kg-devbv1609405875162.3dbi-connected"
+    },
+    "gauge3D180560FFB16B987402EA456B1F81DF1929D": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "70be8d987b8ae100d3b94d9dad0d0755136c066cc5d175dc49976577f56eb4a0",
+          "version": "1.0.7.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "iran_lima.gauge_3d_180"
+    },
+    "uniaxialScatterPlot94A5341DD7B15B09DEFAA3D3D91F91C7": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "callsRenderingCompleted": true,
+          "approvedForServerRender": true,
+          "hash": "e6daab98018c52ae9eff37df70bec88f40a24880bacb2286dc3322359bfa9228",
+          "version": "1.0.1.0",
+          "apiVersion": "3.8.0"
+        }
+      ],
+      "assetId": "sharewinfo.swuniaxialscatterplot"
+    },
+    "dumbbellbarchart42FB6F346CBCCA437DA2E705B288BA74": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "3fc00308ea3f2ecd170ed4cefbf747bb1ffee8183c623e05617ec498c3e721b8",
+          "version": "5.2.1.0",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "yavdaanalyticspvtltd1628223732998.dumbbellbarchartstd"
+    },
+    "pbiTestProj91CBFE34ABC5432DAEB0F73D84935B3E": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "427666b495f5eb49731bedc069a3b09bc6981582dd12f1253098c871c0196e81",
+          "version": "4.0.0.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "isletgroup.islet_mass_filter"
+    },
+    "waffle_chart_visiochart_8c1a6a012eec472d899f79bf867dr059": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "d8ab6ebdf31938acfb596f5ac0bc68e820df5c5679c4728c5daa906f20f3d819",
+          "version": "1.0.0.2",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "visio-chart.waffle_chart_visiochart"
+    },
+    "radarProA89593EF182945199AAB78F4B6981FE5": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "8249315da7acc3ce4a9b0122b90576d6970422eaea4cc795fdf040f75a06631e",
+          "version": "1.0.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "venkatshyamsgurla1786386215452.radar-polar-pro"
+    },
+    "playAxisATLYN6D2F8A4B1E9C3075": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "551e70ab092c0a322af13c0ed857e49ade3527a1d609df74980c43d1159904a1",
+          "version": "1.0.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "atlyn.atlyn-play-axis"
+    },
+    "dualAxisGroupedBarChartA43F3B337D4A4F3FB81D2968E0B1F2C1": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "03104f0b89dceab3345ab0e8f4a0cfbf04abf4bc7c58542a0adfeb9a76dd866f",
+          "version": "1.2.0.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "srraveltech14.dual-axis-grouped-bar-chart"
+    },
+    "PBI_3AGSystems_0B9C9FBA_15A2_4A94_8AE4_8F778869B999": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "2e4ccf43c4835b989e67e8f1a72238328a8e816f954643945bbfe4042e0f498d",
+          "version": "1.0.1",
+          "apiVersion": "2.1.0"
+        }
+      ],
+      "assetId": "WA104381988"
+    },
+    "milestonetrend323179F2B09B4FF0BD58BC9DD2276055": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "8d35a29683aa181d64174fc003200f33e4066556d1493d7feb7b75fa5cf6f5a1",
+          "version": "1.1.3.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "ecs.ecs-milestone-trend"
+    },
+    "keBaselinef570307325b442b0b52b6190b2a98393": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "a4d374acedbb3e2f78cbc9f61caf0278c73aa594d11488e7a578baab79d51d38",
+          "version": "1.0.5.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "kevisuals.ke-baseline"
+    },
+    "enhancedVideoViewerF1A2B3C4D5E6F7G8H9I0J1K2": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "0f267b59e515f6abf021e390af6e2e9ff184f7ebb02d8e35f6380d9dd48d7520",
+          "version": "1.0.0.1",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "abdalla_dabes.video-player-pro"
+    },
+    "ColumnChartWithUpperandLowerBoundsBF61B285CAD84241BA581341AF4D3CB9": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "a7117eac2e5a5231116c163d42ab12d1a0e04d7633962f24ccf88641957b43d5",
+          "version": "1.0.0",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "WA200001465"
+    },
+    "msdynxPnAReportingDev_c95947939075419987e99768a4090001": {
+      "isMsVisual": true,
+      "allVersions": [
+        {
+          "hash": "68390404feccfbac6c10b1029c27c42b96f8badda1f6d530bb7b7eb71ed71217",
+          "version": "1.2.02553.1",
+          "apiVersion": "5.6.0"
+        },
+        {
+          "canRefreshHostData": true,
+          "hash": "2bc0ef708003eb493ff71fda3d9b835b7abfdb345c0e326e538be5a0e6dad3a7",
+          "version": "1.3.02622.3",
+          "apiVersion": "5.7.0"
+        },
+        {
+          "canRefreshHostData": true,
+          "hash": "12c8739931cc05861581e87b03213b0244ccd3fb578164d87b31c5ab45d255e9",
+          "version": "1.10.02909.2",
+          "apiVersion": "5.8.0"
+        },
+        {
+          "canRefreshHostData": true,
+          "hash": "6558929090cf2f4322421e425911fd6399afecf4a45e83de6a98122fa967cea4",
+          "version": "1.18.3575.2",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "mscrm.d365_business_performance_planning_reporting"
+    },
+    "APSmartXLBeta": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "canRefreshHostData": true,
+          "hash": "cd1969c2c458b8c776d32609d6ddbab0c06e3744e501abb42c7a915b8cd27834",
+          "version": "1.0.1.0",
+          "apiVersion": "5.8.0"
+        },
+        {
+          "canRefreshHostData": true,
+          "hash": "89434db5a4ca2834db972810cbd244b86714c6f27102a749a0c8fc8a708cc40c",
+          "version": "1.0.3.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "managility.acteryssmartxlpreview"
+    },
+    "clusteredstackedbarchartCB4C0B9065D84A15A18D71C876798677": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "87dd2d1a8d58b9840dfebbd7297794a7b35db05677bb734ce7657315ad594973",
+          "version": "5.0.3.0",
+          "apiVersion": "4.7.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "c403178445d096b2abaad63f5dc5fc08240a456ebdd3532598eb829ef2c3e4c4",
+          "version": "5.2.1.2",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "yavdaanalyticspvtltd1628223732998.clusteredstackedbarpro"
+    },
+    "ganttVisual": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "7402a485c86ae278418cdde0bcb2e84bf604fe106eb9670651c3c6e1be902d73",
+          "version": "1.0.0.1",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "actinvision.microsoft_powerbi_visual_improved_gantt"
+    },
+    "valqAppPremiumVE46830E3931A4F4B9D3BBBCDAD02EFD1": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "0ddd2a780a610b4f36936e1c39ed9cd274d8dc53fc9dca996eb26cf6892b3252",
+          "version": "3.4.2.0",
+          "apiVersion": "5.4.0"
+        }
+      ],
+      "assetId": "valq.valqplan"
+    },
+    "eventtableviewer97B8605495D14130ABA471214A4B58BE": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "185f9663cd44950c3a43709d3829cf882bfc06ca3c96d77e52456bf1b5f25f27",
+          "version": "1.0.0.0",
+          "apiVersion": "5.9.0"
+        }
+      ],
+      "assetId": "pro2futuregmbh1670847158359.event_table_viewer"
+    },
+    "wFPlotly93968360BC8A478B8194D49B9BAD9237": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "aa1018d812b408740a3df75f3bdb73496c4b7b26e46afda52b30e85380d8eff7",
+          "version": "1.0.0.0",
+          "apiVersion": "3.8.0"
+        }
+      ],
+      "assetId": "communicatieinbedrijf1662282648129.plotly_waterfall_chart"
+    },
+    "doctor_viz_timeline_events": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "bba7fa276257d03c7ed0112a74386123b27b7039a2e8210ec1b80b259dd039b5",
+          "version": "1.0.0.4",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "voidanalytics.doctor_viz_timeline_events"
+    },
+    "gauge3D360560FFB16B987402EA456B1F81DF1929D": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "7081bcc6eadfb07b040979a9978e5e2177419d7622a65e43cb911eb3e77ab0bd",
+          "version": "1.0.8.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "iran_lima.gauge_3d_360"
+    },
+    "hourglassByMAQSoftware726F8878F79F4EF39D5005F1D06A8F1F": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "81a0807bf1f4421bbbc8ded9e742e6bc531d98eaffed5cd9dd2589cd1511d985",
+          "version": "3.1.2",
+          "apiVersion": "2.5.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "4723efba85ea0381fdde3803294822f57dc899e4bcc9751328fc4317b3ba03f9",
+          "version": "4.0.0",
+          "apiVersion": "3.5.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "87bd1faa9d593b4fd57ccb78c6be712693359296e5a1993900488bc3b46b5f2e",
+          "version": "4.1.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "WA104381843"
+    },
+    "sankyCDF055826A7445B69EA680115F2C1B2F": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "df5d024354e5adbd1a27c642cff6ad9f2871281a8cafe5827e166e5847d12d91",
+          "version": "1.0.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "arxscan_info.arx_sankey"
+    },
+    "dateSel4A1A0033E6F54D1B809B6E51058D54E3": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "8b70ce8c5c111f432cff7754b652ec6b615cd90049757170f67f813ec4eeca18",
+          "version": "3.2026.9.9",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "tamblalimited1689730323249.date_range_selector"
+    },
+    "ImageCarouselByMAQSoftware1448688110701": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "a76a188b2b623f0fc158f2ab7bfc65f6799de37a4dd9ea06c81c452357c0b1cc",
+          "version": "3.0.0.0",
+          "apiVersion": "3.8.0"
+        },
+        {
+          "hash": "a7e58c172baf37af373ab2b8145f299bc3e6676cf9c4374943b2c3d8719340cd",
+          "version": "4.0.2.0",
+          "apiVersion": "5.8.0"
+        },
+        {
+          "hash": "6c5d7172229062200e093956627298a8c61852e82e12f3d163a8644b9d7e2855",
+          "version": "4.2.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "maqsoftware1587623472284.imagecarouselbymaqsoftware"
+    },
+    "FinancialRiskOpportunityByOfficeSolution": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "93a73f939079238e9bb8ba02e9b1f6cb69a6f00eb3a9f7718c61cf5cd7afee50",
+          "version": "1.0.0.0",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "officesolution1640276900203.financial_risk_liquidity_flow_matrix"
+    },
+    "timeLineE4A86F3675B84D178C45F7E034E25D6A": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "c4be93dadb3e4c722bdb66ee91575333e71b6a0bcb567f2602900b4a80376731",
+          "version": "1.3.0.512",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "r42-communication.time-line"
+    },
+    "BoxandWhiskerByMAQ1823AD39DT234AB532063E128AX": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "3d649828c6ba508668ba6c3aceb5a9e3aa52b3d849ba164702eb682f2440eeae",
+          "version": "3.2.1",
+          "apiVersion": "2.5.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "0d6d251bb6cd5071a5b078d23e1868c302d42b4fead0b077f016ef018f260943",
+          "version": "4.0.0",
+          "apiVersion": "3.5.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "9ce661e9819eeccc4c875e66f29f86d33d57204051ac2cc7701bf55dd3e4169a",
+          "version": "4.1.0.1",
+          "apiVersion": "5.8.0"
+        }
+      ],
+      "assetId": "WA104381351"
+    },
+    "AtlynResourceCapacityC72F07AC931A4BD196369E890FA879E2": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "48f3d629a0836d2b83fb69b2caf6d819f6388ee54a634f0543c4a9b78c41eca8",
+          "version": "1.0.6.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "atlyn.atlyn-resource-capacity"
+    },
+    "TimelineStoryteller1652434605730": {
+      "isMsVisual": true,
+      "allVersions": [
+        {
+          "hash": "a041d9d2403321a297df703d39335bdfe1a2cea251bc767f8ebba7343d75597e",
+          "version": "1.0.8",
+          "apiVersion": "1.6.0"
+        },
+        {
+          "isDeprecated": true,
+          "hash": "b3a18f6f94fb9cca7b415f51370a5b0ee395d4a360ce374893838a3ae8036ee1",
+          "version": "2.0.5",
+          "apiVersion": "3.4.0"
+        }
+      ],
+      "assetId": "WA104381136"
+    },
+    "FlexiPivot68FA63CBAD1547ACBEC544B4B7D4F358": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "df022419ae9dfc9c802170650839c1d435fb22700e1b713d266969ed90840efe",
+          "version": "2.0.0.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "precisionbisolutions.flexipivot"
+    },
+    "keCrewCal73fa6a3e6f3e4a1990ede387c5783ce6": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "037755953c9b2aec7d44863d847dd7135911b8079675bc26d35b9b4aab38438d",
+          "version": "1.0.9.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "kevisuals.ke-crewcal"
+    },
+    "organizationChartDD06406DD55C47CCBB412EFE9A671D14": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "callsRenderingCompleted": true,
+          "hash": "904f6b643fc24437b074de36a11ba0f799a1a4591025005d62e2e1b1a00fa656",
+          "version": "3.0.0.0",
+          "apiVersion": "2.5.0"
+        },
+        {
+          "callsRenderingCompleted": true,
+          "approvedForServerRender": true,
+          "hash": "ad349658b865cca6df7cc1cae268cf534198a4bb5283ea155a83ef65064d4481",
+          "version": "4.3.0.0",
+          "apiVersion": "5.1.0"
+        },
+        {
+          "callsRenderingCompleted": true,
+          "approvedForServerRender": true,
+          "hash": "d346d1e42d740a1326a2b665199a3383de5d7294550c3c78f2db6b54945b9f32",
+          "version": "4.5.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "WA200001120"
+    },
+    "IXMRChartEE3E86DF52C845F5B4CD9F45D6075E7B": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "dcd0a9a544bf1d2065d36714d40f7ac3129d23085bbf5164e5a5f80d3c909e71",
+          "version": "1.2.6",
+          "apiVersion": "3.2.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "56e025d0e5d86b3e17c6ba9835f305e93e583b391c8ba056b4a054bcd4fb0c64",
+          "version": "1.3.0.2",
+          "apiVersion": "3.8.0"
+        }
+      ],
+      "assetId": "WA200002863"
+    },
+    "maps_lite": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "bb051872051d3be01119e1496aa5d0b888ab311007b6a6bbc2d518dc020e6eef",
+          "version": "1.0.1.5",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "pbi-beraterde1699450736408.maps_lite"
+    },
+    "sightit25071014": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "ab7017a700259de68a13c8b70fe9ffb1eae360c335fe3c1a8db698ad920ff4f4",
+          "version": "1.2.0.1",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "qio.sightit"
+    },
+    "nestedTotalBarChartC2D32E67DFF64FDD9564CF2CFCD20141": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "d351b27fb6a7ed9219207b30d17cb26fb5e179a55fa83fb6c4810c2f77c51a05",
+          "version": "1.2.2.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "datellersprivatelimited1651219582015.datellersnestedtotalbarchart"
+    },
+    "artemis3DDAAF4C926E4256ABEE19B4AB7444B0": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "343fa9faa8860613ce9e89fb818d85dcc974924727cefdf8bb509fbdedd9af96",
+          "version": "1.1.0.0",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "universidadautonomadeguadalajara1722117331881.offer_id"
+    },
+    "bluedotRecentNews56C8EEC8933543F8A2C7E2A8B0592DF9": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "cb59651d599039ad13dfe357d8fb642ba8e08b82412d5a6cddf58438e4f7afdc",
+          "version": "1.0.0.2",
+          "apiVersion": "3.8.0"
+        }
+      ],
+      "assetId": "bluedotinc1646861010516.bd-viz-component-1"
+    },
+    "ZoomChartsPieChartPaidE77E4ED357DC402ABA005987437CF500": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "3ca55774c07b9effb24e639568a45393e09d820366f0a47b7fdd23c07dcb3e52",
+          "version": "1.7.17",
+          "apiVersion": "2.6.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "e42ba0818fdef1f6da309fab3c11340eba373763bc6f8e50f7a77ad778ee06a8",
+          "version": "1.7.39",
+          "apiVersion": "3.8.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "64a8d0d7d0ecbc0d16682aa51d8dfc8104107980b215208ed9c8860703404871",
+          "version": "1.9.0",
+          "apiVersion": "4.7.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "b8483ec15c80249f1f1c4d17e951b408c43fd9d477300c1193fb4ca62c84e6ce",
+          "version": "1.11.29.0",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "WA104381941"
+    },
+    "stratadatimelineDB508FD14E2E41D2B5A5522CC05312AESTVF": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "8510e74a70687f15bcf1aabe0bd06007add7bbcaa2d04ff2a274426cb182ba29",
+          "version": "1.0.0.4",
+          "apiVersion": "3.8.0"
+        }
+      ],
+      "assetId": "stratada.stratada-timeline-v3"
+    },
+    "imageD085F8B064414127B7A319584AF3576E": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "884a334b92ef46d39d066c8fb6064c0c4a22634ca04bb04ad0d6d5c109fae612",
+          "version": "3.0.0.1",
+          "apiVersion": "5.7.0"
+        },
+        {
+          "hash": "3e9903b5d2cf3b2f3afde296ac1dea58059dcabd65a1341e3dd9b3d220f7dba6",
+          "version": "3.0.2.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "cloudscopellc1581804531260.image"
+    },
+    "rotatingChart1823AN39DB23210918ADF752ECB2A251": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "b37da4d696fddfd07bc2e31a7f857435a602774a747821bfa3e868f2f1ffd962",
+          "version": "3.2.3",
+          "apiVersion": "2.5.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "6c35fc0c1a238af5f46752a005b4a6251032fd43c2cd08a3183e6392a9699784",
+          "version": "4.0.1",
+          "apiVersion": "3.5.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "6906f2d8ba222905b1d01a8438d8b8a70848fd0cd6c888ca8aeaec9c5e48bdc2",
+          "version": "4.2.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "WA104381007"
+    },
+    "chipSlicerPro": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "c179cc909b0832604828ca0d8040a59af94a7423b23a3d73912a72d7cb6c5148",
+          "version": "1.4.1.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "tino_callarisa.chip-slicer-pro"
+    },
+    "calendarProByOKVIZ359F68153F3C4C1B84994D4D62ED4EAC": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "66472e84f48cecca18d2c92ed8367469aed0ce964d62dad2d70f51cd35c68efb",
+          "version": "1.0.0.0",
+          "apiVersion": "4.4.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "33db3054bc7a98ec2c86d0b65a5a184cc42c4cd8f82a99611b95404f0ce2fa05",
+          "version": "1.0.3.0",
+          "apiVersion": "4.7.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "ac13484cf24c0fcf380f7e3aa190df68cb37265ca7e70ccfff2bc6ae42df3fdd",
+          "version": "1.0.4.0",
+          "apiVersion": "5.1.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "a350e7f42802c4bc6f46f350034b0310881bd1d7e19d9ac09e827ea87edd3d86",
+          "version": "1.0.5.5",
+          "apiVersion": "5.4.0"
+        }
+      ],
+      "assetId": "okvizcorp1634637213047.calendarprobyokviz"
+    },
+    "stackedColumnChartByAkvelonCC88FD95630A41AC8562F09033A48946": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "53c76107f3c362893a7f7db26d159b06eba5e6677e6a1105a9548fc5f29f3887",
+          "version": "1.2.3",
+          "apiVersion": "1.13.0"
+        },
+        {
+          "hash": "9631f24aefff7ce002db3bee6d3ce17887b6c5378effe24f8997ea9f63fda742",
+          "version": "2.0.2",
+          "apiVersion": "4.7.0"
+        }
+      ],
+      "assetId": "WA104381825"
+    },
+    "slicerbar3CFEC581C7714376BAAD037A86A563B6": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "b7f3c55b4c15a120080ba76c5c70accf3d8cfb43943ff3f55d899e9bd10b8584",
+          "version": "1.3.1.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "highcoordinationgmbh1639561148320.slicerbar"
+    },
+    "PBI_CV_FC22EF20_6A7C_4F30_B29B_144CD82E5279": {
+      "isMsVisual": true,
+      "allVersions": [
+        {
+          "hash": "6ae2c9de699bf8a552b5f88265c2c11c6145efa9b652fbf36577562da7ff5337",
+          "version": "1.0.1",
+          "apiVersion": "1.2.0"
+        }
+      ],
+      "assetId": "WA104380814"
+    },
+    "linearSchedule27A2A081AE854B10B4C365613DA434C5": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "0071f1e94c803921bf2c240532aa284e8b5d7f76cce47dff8503e084bd74d946",
+          "version": "1.1.9.0",
+          "apiVersion": "5.3.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "ceaafa235aae36efb0b633821442098885c246b44a03c2ef6752367b733e99a0",
+          "version": "1.1.14.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "apexpm1682473027105.apex-linear-schedule"
+    },
+    "bulletChartATLYN4E8B2C7A9F1D6053": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "d37e7b07f7a46eaed488f49f1697b932fab7527405d9aaba376adfc7ea14a240",
+          "version": "1.0.0.9",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "atlyn.atlyn-bullet-chart"
+    },
+    "ParetoChartPro1A2B3C4D5E6F7A8B9C0D": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "1f119ebe0e1228b5db4fcd55387d93bde8b53bb7c9ef67c65a927bdae068badb",
+          "version": "1.5.0.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "tino_callarisa.pareto-chart-pro-tcviz"
+    },
+    "AnimImageChart5E0D9DE3474D954378960E4FBF598986": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "callsRenderingCompleted": true,
+          "hash": "66f393dd4a4f21bfb5b1c678b5d572834df84082b2f7e5a3a137eb5763f165c2",
+          "version": "1.0.2",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "WA200002448"
+    },
+    "pivotSlicer41E30F8C22FE4E32A8D40848A54322CF": {
+      "isMsVisual": true,
+      "allVersions": [
+        {
+          "isDeprecated": true,
+          "hash": "8a87924f847b8204a411a220add248ea02ea1b12f921a1beedfaedd0f6fe29ae",
+          "version": "1.0.0",
+          "apiVersion": "1.11.0"
+        }
+      ],
+      "assetId": "WA104381719"
+    },
+    "awpbi_reality_capture_FFEC406EE61A4B94ADE43134966DBEDD": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "cf21266efecff87c5c0f2168ebd2d14ad190ef080b0e2d26e9890e7dfe94397b",
+          "version": "2026.07.01.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "awpbi.reality_capture"
+    },
+    "clusteredstackedbarchartD7E8EB32AA6123328E6B1A41203575BE": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "ac1ca2b06ec9237d0f232fbb48a6a04bdc2e6ab52c95ea5aeabd50c24d8cdc6c",
+          "version": "1.0.0",
+          "apiVersion": "3.8.0"
+        },
+        {
+          "hash": "2ae9bb5afdef0fede8a76b3d5f89ed044c0e53eed8655c060ea2dcddd9253e3b",
+          "version": "5.2.1",
+          "apiVersion": "4.7.0"
+        },
+        {
+          "hash": "76e14d179506a1e5a2adf0a0ee67856f91b66f7e1000b2d15ca36bb4cd283ee1",
+          "version": "5.3.0.0",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "yavdaanalyticspvtltd1628223732998.clusteredstackedbar"
+    },
+    "scattertransparency7E5D721F0F1522778B48190EC837A87D": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "02a536b5b1c9193d880ff8ae9d4d12c12efefa33e7a19710facc8b98b98845fc",
+          "version": "3.0.0",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "yavdaanalyticspvtltd1628223732998.scattertransperancy"
+    },
+    "ZoomChartsDrillDownTimelinePro7F6C01BA1C534E9AB4A6BCCB44F591D6": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "eea6a70fa85f5081505367114187548603308cc926e8581ee06eef46fc4b2149",
+          "version": "1.8.82",
+          "apiVersion": "3.8.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "a5d77684eea2afe230f72b406e45c8b7dfb78d68491fa1daad1607f48485da5b",
+          "version": "1.8.137",
+          "apiVersion": "4.7.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "910a9a7cbeb7c8df3358086e99c90f8acc2db1c6e47c196e5339e6306e3d4f59",
+          "version": "1.11.34.0",
+          "apiVersion": "5.3.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "9cc266d3d7be2d47d84c89d1c90ca289938415952dcb52d805744b2e2cb0eb19",
+          "version": "1.12.150.0",
+          "apiVersion": "5.9.0"
+        }
+      ],
+      "assetId": "32204330.drilldowntimelineprobyzoomcharts"
+    },
+    "stepFilter37ED63A0147043948E45A0646DF3214F": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "1f15e6c2a31ecbd9cb80bff6270fa21f15b7ebeb87a0ec247cc56edf8e3ec269",
+          "version": "1.1.0.1",
+          "apiVersion": "5.1.0"
+        }
+      ],
+      "assetId": "andreasrothmannundhanneslhrmanngbr1652128243021.step-filter"
+    },
+    "DataMaExtension": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "96bff8e337b11f2b1893600ade3744ed9334ed7a56791cffad42d9828f0758d0",
+          "version": "1.3.10.0",
+          "apiVersion": "5.1.0"
+        }
+      ],
+      "assetId": "datama1591255760056.datama-compare"
+    },
+    "AdvancedTableAE185AE3152B4E76A50FFF8FB50FB766": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "e737f2e305107b40c0ea9b746b983f2bfa4ade2130a294bd8d95de8745d3bf26",
+          "version": "1.0.0.6",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "elwaha.advanced_filtered_table"
+    },
+    "planogramviewer_v2": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "5486ecd5cef740099e311e3b3cf06a2017c093da33b080c3578325fc03910046",
+          "version": "1.0.0.2",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "<uuid>.planogram_viewer"
+    },
+    "calendar0140B4EA6F32774BA1AFDC6E3E005A3168": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "7203b80cf42aee5847c610b518094bc6005fcaddd5d923452f8312bf77db5374",
+          "version": "1.0.0.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "infortime.infotime_calendar1"
+    },
+    "dlpbicolviz9DB36676E8424E35AC5F57458A84BACBX": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "callsRenderingCompleted": true,
+          "hash": "d3e23cd36b938080690333c95273889d18b5257f8d0539703a6a23eebce9ff20",
+          "version": "1.3.1",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "WA200001785"
+    },
+    "eventHorizonTimelineChartC4B94A58DE9945C6945335166AC2553E": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "4c7a6cf02d1a5b60bf8e4cc369029346f2660be71cf5355ec743e47a1714d5ad",
+          "version": "1.0.0.1",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "softcial1741389388075.event-horizon-timeline-chart"
+    },
+    "lollipopbar3906E14BA17BC92E464868265E6264D9": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "95fe58d2555551254c323af5c1a0e7da60bf2683959d3d3325bda5fe0c2862fa",
+          "version": "5.0.1",
+          "apiVersion": "3.8.0"
+        },
+        {
+          "hash": "452c8231f502e67ac5f3014e9797aef8577f6c725f5d992ca5bedd1751dd5960",
+          "version": "5.2.0",
+          "apiVersion": "4.7.0"
+        },
+        {
+          "hash": "6df600cbf1ce54b4bd6f51010edd0981b6ab0fe0f75c1121d81db07630e4f442",
+          "version": "5.3.0.0",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "yavdaanalyticspvtltd1628223732998.lollipopbarchartstd"
+    },
+    "BarChartWithTopN": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "d4c7780ad77d72b6643e1a46258dc025bb3e1b5b1f19cc961d4fb70c26d953dc",
+          "version": "1.0.0.2",
+          "apiVersion": "3.2.0"
+        },
+        {
+          "hash": "23d7bd035ee26e9528f7f1d19b3bc08b5ace0adc88e6e9122afbf709ff34dbd6",
+          "version": "1.2.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "officesolution1640276900203.bar-chart-with-top-n-selection-by-office-solution"
+    },
+    "MekkoChart1449744733038_old_1_11_0api_wp": {
+      "isMsVisual": true,
+      "allVersions": [
+        {
+          "hash": "b68c043d9afd0a42621956b5a1b6abdad09f107657a99132180ca5732fe50bde",
+          "version": "2.1.0",
+          "apiVersion": "1.11.0"
+        }
+      ]
+    },
+    "ZoomChartsFacetChartPaidE77E4ED357DC402ABA005987437CF500": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "f4d885b38a3991a3071c8261702f3498f24856117c5445412f7ddf513fef03f0",
+          "version": "1.7.9",
+          "apiVersion": "2.6.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "a29f7075e046aab5b2646e5f491f68f96519dfbc86cbfba2e1e262c3c5870a8c",
+          "version": "1.8.54",
+          "apiVersion": "3.8.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "9910c8b192d2d2f9adc74263abe8573dac67c60e1428f2df142e14f64f55873c",
+          "version": "1.8.80",
+          "apiVersion": "4.7.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "0a9e33b407cce2bcd11a418716a36bef91afb4f120f95fa72382139b5f54fff1",
+          "version": "1.11.32.0",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "WA104381944"
+    },
+    "PBI_CV_5A618254_2118_4618_8D38_64C70BBFB183": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "8a20dd913cf6bf0b5dee1307ed4f43f5dc460b315f83dec25f3768798d4b27e4",
+          "version": "2.4.80",
+          "apiVersion": "2.5.0"
+        }
+      ]
+    },
+    "plumeBarChart3A7E15C29B4D4F6A8E21D0C5B9F3A7E4": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "b6f8660cae6b0748de67e488ca2e6fd0e11e3eda0cfd1a8335dcff4d78113f3f",
+          "version": "1.3.1.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "plume-studio.bar-chart"
+    },
+    "markdownViewer7897821586924C6F9CD657CB549A6967": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "bea36a50a041d6bfee6ddfa8bd1f9cb49ba27bdaa5d283cb22418a59818b0227",
+          "version": "1.0.5.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "atlyn.atlyn-markdown-viewer"
+    },
+    "BFVZPowerGantt": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "4b1d680cde6d82065e599d88eb5e302e161ff578671b0ebcf315a1b03210eb75",
+          "version": "6.2.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "bfvz.bfvzpowergantt"
+    },
+    "ZoomChartsDrillDownMapPinEAA0DBE2B88D406C8E580DB09E61EAF2": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "f5ad14a92c27a7f7acc48bc16fcd5e3e610f0980646c6d6aabf4305bd9f6f2be",
+          "version": "1.10.43.0",
+          "apiVersion": "5.3.0"
+        },
+        {
+          "hash": "3b9eaf13897b844931684ba6d547310ae14836022062f1f2df9208c033f3d594",
+          "version": "1.11.76.0",
+          "apiVersion": "5.9.0"
+        }
+      ],
+      "assetId": "32204330.drilldownmappinbyzoomcharts"
+    },
+    "flowFE43D2D02D3D4329995B15E94EDC9279": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "1d9bba36e9bc7d5c165f562f1ee3168ab73b0f2f8ae643465e1823ebcc764f83",
+          "version": "1.1.0",
+          "apiVersion": "1.10.0"
+        }
+      ],
+      "assetId": "WA104381964"
+    },
+    "orgChartTCVizB36215279C0F4E9B93D25094C04F6842": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "827f60be9a6b3d7b1c88399323f588bc6c2965a0e694e67ef8107596bf4404a0",
+          "version": "1.0.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "tino_callarisa.org-chart-tcviz"
+    },
+    "f7a3c2e184b64d09a5312e8f0b1c9d47": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "7f28faed4e9b3048bd58c9a1180cf191b35177ccb513be44e2c9d4efdc8af4c0",
+          "version": "1.0.1.3",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "chartura.chartura_wave_significance_table"
+    },
+    "outliersDetection7FCA": {
+      "isMsVisual": true,
+      "allVersions": [
+        {
+          "hash": "c03fca8aaa278a592e41bc52a29674158e79a11bc3b987be9676aee086842965",
+          "version": "1.0.2",
+          "apiVersion": "1.11.0"
+        }
+      ],
+      "assetId": "WA104381449"
+    },
+    "Visio_PBI_CV_D7C10B1A_506B_4123_878E_39E8698FD30A": {
+      "isMsVisual": true,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "canGetWACToken": "<redacted>",
+          "usesExternalResources": true,
+          "hash": "9caa594c2a366cab203355359bb3d37e08827af4a886e527e2885a0ca1086fda",
+          "version": "3.2.6",
+          "apiVersion": "2.3.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "canGetWACToken": "<redacted>",
+          "usesExternalResources": true,
+          "callsRenderingCompleted": true,
+          "hash": "75797e304449ef130db5e5864996757bbf2e7321466a8407e2521b13757ed438",
+          "version": "3.3.14",
+          "apiVersion": "2.6.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "canGetWACToken": "<redacted>",
+          "usesExternalResources": true,
+          "callsRenderingCompleted": true,
+          "hash": "c192bcf14619d6a053217e0dc0262e36ada25614358730bca63972c7f355c250",
+          "version": "3.3.16.1",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "WA104381132"
+    },
+    "vcadpbiviewer8F4E28F3DE2F4242B26119AEE011E1F5": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "d5a5adf30c4c903893fbe76d5d71baf8b410a400e04f4941c2f7f1cbeed04d44",
+          "version": "2.0.8.1",
+          "apiVersion": "5.10.0"
+        },
+        {
+          "hash": "5e4c49bd5b19c1d3b6e290ad9f145739a8b2f690d2ff6ecb43d6a6c0790617fc",
+          "version": "3.0.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "blogic.vcad"
+    },
+    "kanbanChartPROC738808C8ACE47DFA00C7E41C69AFE77": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "7c7bd59ec729d4a17b9d98009275f5d837ccc5372ea6d715fdf8ddd739840d95",
+          "version": "1.0.0.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "softcial1741389388075.kanban-tasks-viewer-pro-chart"
+    },
+    "vistogram934AC2195C17486FB145607519F883B4": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "e86f04b45b5791abd3a6bdfadd3014ff47657858b67be45fcd2e16518937c261",
+          "version": "1.0.0.31",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "<uuid>.vistogram_29"
+    },
+    "financialreportingmatrixD8A502553641450F8EAEB9BA40B2166E": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "a644284a4947735b7fc7198c91ebf4d9e221e3e39c1d096cbabc3ece65842bbb",
+          "version": "1.0.5",
+          "apiVersion": "2.6.0"
+        },
+        {
+          "hash": "a056796ec0a8a156e71cad9473f7e5789f59f7b1b446a43e915e306d12ad1728",
+          "version": "3.0.4",
+          "apiVersion": "3.2.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "8cfbe54932cc43cc99f80a6da075af3e2fab6572399a3c1dbf96096320557880",
+          "version": "4.0.2",
+          "apiVersion": "3.5.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "f2cb7f29813be9552f3a4ebb5d6081785b062aa065555a01136f74f57e73b91f",
+          "version": "5.1.1",
+          "apiVersion": "3.8.0"
+        }
+      ],
+      "assetId": "WA200000642"
+    },
+    "dateSlicer42980DDE81084DD78C41F87CD03E5C0C": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "9c0a811a18d8de77d4c5c422110c8d980b28145a67f0b2d3eaa90aa64a5e59f4",
+          "version": "1.0.4.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "sharewinfohk1741745150257.dateslicer"
+    },
+    "taskboard7A11309AC21042A28A78716F6638A2B0": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "3ff44fe51001922318e407e1dbff4e8dea7458094ccfc329d74e5c72a0fce703",
+          "version": "1.0.0",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "WA200002834"
+    },
+    "briqlabBulletPro0B44EA7B9435423B9DD70A678639F531": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "ed3e94a3e9b91c70fe7184581aab30677f04f770d5d1289272fd4b7f7aa5444c",
+          "version": "1.0.0.3",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "briqbianalyticsprivatelimited1776423580325.briqlab-bullet-pro"
+    },
+    "APMatrixCloudBeta": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "canRefreshHostData": true,
+          "hash": "2e303dae8e171d62fc3bf51ec244897c60688147b57fc909cf47dee1567e153e",
+          "version": "1.0.1.0",
+          "apiVersion": "5.6.0"
+        },
+        {
+          "canRefreshHostData": true,
+          "hash": "e5a5ca31fc991bbed07584f41c1521a3e669125e8ece47bc5947e8b76f52735e",
+          "version": "1.0.4.13",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "managility.acterysmatrix-beta"
+    },
+    "PBIMessageBars7AD84BE9472948BCBC7B860DEEE51D16": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "64ddc76fd024b8af9293eb8a94c7e8935cf37deb9ad49edb339e3d6159edcf06",
+          "version": "1.0.0.5",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "doccrsanalyticsltd1765535964345.contextual_message_bars"
+    },
+    "SmartFilterProByOKViz00000000000000000000000000000000": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "63f5de5e41844c9beb7d19396a6c532856ac23991ac86d3b526862d3155ade3d",
+          "version": "2.4.0.0",
+          "apiVersion": "1.13.0"
+        }
+      ],
+      "assetId": "WA200001464"
+    },
+    "PBI_CV_658497A5_7E34_4F94_A51F_4E2213BB9051": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "30b542d5b66ecb4512c376dbef10fb1515a391a112ede170abf0546243d31e86",
+          "version": "1.0.0",
+          "apiVersion": "1.3.0"
+        }
+      ]
+    },
+    "dateSlicer5B31A308CE89423F868B26BA14DFA05F": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "230f8ac294348b5ca24bffad145db66fd349676d0587f4c2052abec8141733f8",
+          "version": "1.0.1.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "smartvisuals.smartvisuals-date-slicer"
+    },
+    "kpiCardProTCViz": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "7974c886c8eaa97dccd2379df1066eed2a3a5ce2967ebd9b7ce357fd9e9a8289",
+          "version": "2.2.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "tino_callarisa.kpicard-pro"
+    },
+    "kPITableAF0DFBAE561448EA9A960BF4A2B0D1C9": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "19bbe2d114c61f397b0bd778a08e753755cae84996a2bf2ad3b9ebcae1260836",
+          "version": "1.0.0",
+          "apiVersion": "1.5.0"
+        }
+      ]
+    },
+    "advanVisSmartWaterfall3A460D722A1442C9AF37F14E93E474DD": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "ab1215a5de54b19efc7af4065e09cee6ff2cae6363c90cffbcca017c8c5dac95",
+          "version": "1.0.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "advanvis.advanvis-smart-waterfall-bridge"
+    },
+    "AuthApiTestVisual": {
+      "isMsVisual": true,
+      "allVersions": [
+        {
+          "hash": "69089d79d2676a40855cb1d7bcf805ed128b1b65c162f960283a29bba5ef9c3d",
+          "version": "1.0.0",
+          "apiVersion": "5.6.0"
+        },
+        {
+          "hash": "093cff19b611782ae47d682321c55cad8bf68d7958f75235030a2a623bfec8ea",
+          "version": "2.0.0.0",
+          "apiVersion": "5.9.0"
+        }
+      ]
+    },
+    "ControlChartEE3E86DF52C845F5B4CD9F45D6075E7B": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "e556a748b86345460defa07ac1c715569169fff587413e0bcb00eb3a29da4a4e",
+          "version": "1.2.4",
+          "apiVersion": "3.2.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "9d6e6ee16026e120a8f8b43f816ea21e92060dd92663b8f6f2957f6430722175",
+          "version": "1.3.0.2",
+          "apiVersion": "3.8.0"
+        }
+      ],
+      "assetId": "WA200002391"
+    },
+    "textMatchSlicer92D6301CCF3147A9A8215D2F0B622771": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "2051cb0080780ec094bbadea5cefa40a4020313dc4eeafab2a4df4de4adb4f3d",
+          "version": "1.0.0.1",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "whippetdev1782828780939.text-match-slicer"
+    },
+    "funnel030B4EA6F32774BA1AFDC6E3E005A3168": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "6404ba2605fb21d46e7719a76c1b369c0e33c25d1d9c500955f0e80d0494e4a9",
+          "version": "1.0.0.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "infortime.infotime_echart-customized_funne"
+    },
+    "stackedbardiagram65644A82C514E21AA5C39603C83AC366": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "9d1f9104e2db53032f3b0e74a3a1b8e90ff2a609fb585f365cce000f1f294296",
+          "version": "1.0.2.0",
+          "apiVersion": "3.8.0"
+        }
+      ],
+      "assetId": "sharewinfo.sw3d_stackedbardiagram"
+    },
+    "data4BusinessDatePicker1D8BF374D9524E668C3BC7CD5696D849": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "6d8a87b9eaeead1d7ae367bf050eabe4a0773b977227dd44d4725c25ab0ab843",
+          "version": "1.3.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "data4business1773653601838.data4business-date-picker"
+    },
+    "easyTerritoryTerritoryVisualB76516E7EB374091BC4E1AF5914B1F41": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "3ed0ccc0357a9db556362523ec5d9053ea9d2853a9467ac93c04e58fcfd5e9bb",
+          "version": "3.2.0",
+          "apiVersion": "2.6.0"
+        },
+        {
+          "hash": "d0cb846050c42d0f885207196dc68b7c5b49719de72066e5121dba5074d0fdfb",
+          "version": "4.6.6",
+          "apiVersion": "3.8.0"
+        },
+        {
+          "hash": "f6b078d3e3e2c5a769410de905c10fd2f2c2cfd3dc388d644a0a08e581d987ff",
+          "version": "4.7.17",
+          "apiVersion": "4.4.0"
+        },
+        {
+          "hash": "eb6a61a8359e6f564e117aa9ee30d294f5f3e8b2fe9bd81037bbdac34e3dc39a",
+          "version": "5.11.23.0",
+          "apiVersion": "5.2.0"
+        }
+      ],
+      "assetId": "WA200001729"
+    },
+    "columnchartwithdualaxis48E93DCC9743226C92704FDBCB98BCFE": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "fac1ec642245c64b1f21037591f41cde5debab37b2b86e56807746862313a22b",
+          "version": "3.0.0",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "yavdaanalyticspvtltd1628223732998.columnchartwithdualy-axis"
+    },
+    "zentrixGanttChart57644A67183443569DF17624897435F6": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "656b29c2f5fed5d774166858ab54abad5abdf337f10f9045f598ea5685c319e6",
+          "version": "1.0.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "zentrixstudio.zentrix-advanced-gantt"
+    },
+    "PBI_CV_73744D90_4DC9_4F18_8BA5_EE8FA5C98035": {
+      "isMsVisual": true,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "cf027596dc9a52c004278693b41df00dae2607100546b469949abd244a7f699f",
+          "version": "1.8.900",
+          "apiVersion": "2.6.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "fc9a6775da5c403b2a1fb48f52c16dfc662f4086cbb8a7516893b17b09c60566",
+          "version": "1.9.700",
+          "apiVersion": "3.2.0"
+        }
+      ],
+      "assetId": "WA104380898"
+    },
+    "dataInsightsEC19A7A1FF1C44B784A13A27E1A145AB": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "bdaef4d8d86cb0e9f736c68b7215ae45893a7ed1dc1ee33f3da2c9811efb1907",
+          "version": "3.2.0",
+          "apiVersion": "2.5.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "callsRenderingCompleted": true,
+          "hash": "8c674f44ff740973999a025be8bfb18d5d2d1a6ff0d314d2c8098c0033e25b1c",
+          "version": "3.3.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "WA104381454"
+    },
+    "colorMapFE43D2D02D3D4329995B15E94EDC9279": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "e98448026f72418bc8dc27ee45f9b275e5bb3c1d634d6a313c2f5b6818b311d0",
+          "version": "1.3.0",
+          "apiVersion": "1.10.0"
+        }
+      ],
+      "assetId": "WA104381543"
+    },
+    "ClusteredStackedChart39ECD6FE5G0": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "2ff9f589056edfff6834720f1be1aa2a856dbb86fc560beb047c41900435bf3f",
+          "version": "1.0.5.3",
+          "apiVersion": "4.7.0"
+        }
+      ],
+      "assetId": "defteamsolutionsprivatelimited1632219059544.stackedclusteredchart"
+    },
+    "spiderMapVisual29f85be4cb544cadb36c2350c123f76b": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "be4da3fd9ce55cc8116f94af7b4decad63a54192ec273c58d3d5f1ed9f9bd760",
+          "version": "1.0.1.3",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "intecs.spider-pbi-visual"
+    },
+    "dualyaxiscolumnchartE8D16826545CC37F7A51C03377889A31": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "4ba63e672fb7795bab9435b790c59abfe775cf273f1c6a34154eaf0b18541eb3",
+          "version": "5.0.2",
+          "apiVersion": "3.8.0"
+        },
+        {
+          "hash": "a98000c35f088a9c049baf2f0724b683c3ec32d35c780f474d33a2809de4bb5b",
+          "version": "5.2.0",
+          "apiVersion": "4.7.0"
+        },
+        {
+          "hash": "a47d739e589e4235ca04ea2866505158ae5637e2e127d5ec7a8291a5ffafb800",
+          "version": "5.3.0.0",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "yavdaanalyticspvtltd1628223732998.dualyaxiscolumnchart"
+    },
+    "warehouse3DHeatmap0624D00AD581492AB36197B949957FF8": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "733c907b4e39cf3cd03c5a02f00d058edcaed94caf6f5ec8f77a64819e352d05",
+          "version": "1.2.0.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "unclockedstudiosllc1780535695675.unclocked-3d-heatmap"
+    },
+    "PowerGraphSankey02300D1BE6F5427989F3DE31CCA9E0F320MS": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "7edb7179b44e2c5e395172d32bd4d922be9f1162b8019aa3f286945def0fed68",
+          "version": "3.1.3.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "stratada.powergraph-sankey"
+    },
+    "overlappingbarchartF825090E7602138A979FA0831BBEBD43": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "9dbf1cf8c89526721370beec34e4000a8e9b4cde7d44114cfe4aae746b1799a9",
+          "version": "3.0.0",
+          "apiVersion": "2.6.0"
+        }
+      ],
+      "assetId": "yavdaanalyticspvtltd1628223732998.overlapped_bar_chart"
+    },
+    "circleBarF6B522FEB5C24FCD8DEF840EED8C8F29": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "740d6515a47dc4fb52c55ea0a0c3e727207ef5b6ecf9bf261e8214387b1e6b1c",
+          "version": "1.0.0.2",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "arxscan_info.arx_circle_bar"
+    },
+    "textFilter25A4896A83E0487089E2B90C9AE57C8A": {
+      "isMsVisual": true,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "66d9c527ea7a627c82edfceddfc31e5f27025801b04e6b5f05effdc166e0b86e",
+          "version": "1.2.2",
+          "apiVersion": "1.11.0"
+        },
+        {
+          "approvedForServerRender": true,
+          "hash": "a3b7a70753c74f92a7c43a04a3e5ada65094768a959ff5d7dc6ce3fb6418a27c",
+          "version": "2.2.9.0",
+          "apiVersion": "5.3.0"
+        }
+      ],
+      "assetId": "WA104381309"
+    },
+    "reactjsDAB084DA029D4811B2F4D1F8DDE49314": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "ad54ed866fc7030947d9a99f69c5035c9573c9f9961d6bcc5c6de726adee7f2a",
+          "version": "1.5.0.0",
+          "apiVersion": "5.10.0"
+        }
+      ],
+      "assetId": "devspearllc1670524393721.flexa-intel"
+    },
+    "asTAccounts09A4D2EB59844E62A389EFF2090C3442": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "hash": "e3c239848b77e493f48a8d047d2ffef8b4eba3bcc73bbcf43b38de29beb6c898",
+          "version": "1.2.0",
+          "apiVersion": "1.11.0"
+        }
+      ]
+    },
+    "accoPLANNINGV2_4DAA52ABFBF441E2A7898A79384CAFD0": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "canRefreshHostData": true,
+          "hash": "1f3053e67df50b6300f65955bfb1a0be3726f6a054f7c3c37af7cb75dee8620b",
+          "version": "2.1.0.1",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "accobat.accoplanningv2_enterprise"
+    },
+    "plumeTable9B3E6C1F4A8D4E2B9C7F05A3D8E1B6C2": {
+      "isMsVisual": false,
+      "allVersions": [
+        {
+          "approvedForServerRender": true,
+          "hash": "3d48e6de49ef25c39492105c41ad29b8b39de60809b23215e72a5e609fefb6d1",
+          "version": "1.5.1.0",
+          "apiVersion": "5.11.0"
+        }
+      ],
+      "assetId": "plume-studio.table"
+    }
+  }
+}

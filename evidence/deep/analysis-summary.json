@@ -1,0 +1,1271 @@
+{
+  "interactive": {
+    "totals": {
+      "requests": 258,
+      "uniqueUrls": 134,
+      "encodedBytes": 6880739,
+      "dataBytes": 14331339,
+      "lastNetworkEndMs": 6765.6,
+      "lastPowerBiNetworkEndMs": 6765.6,
+      "fcpMs": 280,
+      "lcpMs": 348,
+      "cls": 0,
+      "longTasks": 4,
+      "longTaskTotalMs": 272,
+      "tbtMs": 72,
+      "maxInteractionDurationMs": 0
+    },
+    "byHost": {
+      "app-v3.rabbot.co": {
+        "requests": 237,
+        "encodedBytes": 6551825,
+        "decodedBytesObserved": 12808153
+      },
+      "web-sdk.aptrinsic.com": {
+        "requests": 2,
+        "encodedBytes": 243558,
+        "decodedBytesObserved": 1429548
+      },
+      "imagedelivery.net": {
+        "requests": 1,
+        "encodedBytes": 38344,
+        "decodedBytesObserved": 37937
+      },
+      "fonts.gstatic.com": {
+        "requests": 1,
+        "encodedBytes": 32049,
+        "decodedBytesObserved": 32020
+      },
+      "api-v3.rabbot.co": {
+        "requests": 9,
+        "encodedBytes": 12284,
+        "decodedBytesObserved": 7468
+      },
+      "widget.intercom.io": {
+        "requests": 2,
+        "encodedBytes": 2499,
+        "decodedBytesObserved": 8428
+      },
+      "esp.aptrinsic.com": {
+        "requests": 2,
+        "encodedBytes": 180,
+        "decodedBytesObserved": 0
+      },
+      "": {
+        "requests": 2,
+        "encodedBytes": 0,
+        "decodedBytesObserved": 7785
+      },
+      "pdi.sada.com.br": {
+        "requests": 1,
+        "encodedBytes": 0,
+        "decodedBytesObserved": 0
+      },
+      "app.powerbi.com": {
+        "requests": 1,
+        "encodedBytes": 0,
+        "decodedBytesObserved": 0
+      }
+    },
+    "byType": {
+      "Script": {
+        "requests": 230,
+        "encodedBytes": 6088264,
+        "decodedBytesObserved": 12892816
+      },
+      "Stylesheet": {
+        "requests": 2,
+        "encodedBytes": 651635,
+        "decodedBytesObserved": 1299938
+      },
+      "Font": {
+        "requests": 2,
+        "encodedBytes": 63211,
+        "decodedBytesObserved": 62200
+      },
+      "Image": {
+        "requests": 6,
+        "encodedBytes": 43189,
+        "decodedBytesObserved": 48655
+      },
+      "XHR": {
+        "requests": 8,
+        "encodedBytes": 18018,
+        "decodedBytesObserved": 12065
+      },
+      "Document": {
+        "requests": 3,
+        "encodedBytes": 14419,
+        "decodedBytesObserved": 12512
+      },
+      "Other": {
+        "requests": 7,
+        "encodedBytes": 2003,
+        "decodedBytesObserved": 3153
+      }
+    },
+    "apiRows": [
+      {
+        "method": "OPTIONS",
+        "url": "https://api-v3.rabbot.co/v1/auth/token",
+        "type": "Other",
+        "status": 204,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 5439.32,
+        "ttfbMs": 117.72,
+        "endMs": 5558.08,
+        "durationMs": 118.76,
+        "encodedBytes": 0,
+        "dataBytes": 0,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "Kestrel",
+        "mimeType": "",
+        "postDataShape": null
+      },
+      {
+        "method": "POST",
+        "url": "https://api-v3.rabbot.co/v1/auth/token",
+        "type": "XHR",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 5435.26,
+        "ttfbMs": 886.53,
+        "endMs": 6323.7,
+        "durationMs": 888.45,
+        "encodedBytes": 2211,
+        "dataBytes": 1269,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "Kestrel",
+        "mimeType": "application/json",
+        "postDataShape": {
+          "email": "<redacted>",
+          "password": "<redacted>",
+          "origin": "string"
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://api-v3.rabbot.co/v1/user/:uuid",
+        "type": "XHR",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 6328.01,
+        "ttfbMs": 82.48,
+        "endMs": 6411.56,
+        "durationMs": 83.56,
+        "encodedBytes": 5539,
+        "dataBytes": 4597,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "Kestrel",
+        "mimeType": "application/json",
+        "postDataShape": null
+      },
+      {
+        "method": "OPTIONS",
+        "url": "https://api-v3.rabbot.co/v1/user/:uuid",
+        "type": "Other",
+        "status": 204,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 6331.92,
+        "ttfbMs": 29.94,
+        "endMs": 6362.61,
+        "durationMs": 30.7,
+        "encodedBytes": 0,
+        "dataBytes": 0,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "Kestrel",
+        "mimeType": "",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://api-v3.rabbot.co/v1/tenant/:objectId",
+        "type": "XHR",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 6415.01,
+        "ttfbMs": 72.16,
+        "endMs": 6488.5,
+        "durationMs": 73.5,
+        "encodedBytes": 1694,
+        "dataBytes": 752,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "Kestrel",
+        "mimeType": "application/json",
+        "postDataShape": null
+      },
+      {
+        "method": "OPTIONS",
+        "url": "https://api-v3.rabbot.co/v1/tenant/:objectId",
+        "type": "Other",
+        "status": 204,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 6417.93,
+        "ttfbMs": 30.73,
+        "endMs": 6449.67,
+        "durationMs": 31.74,
+        "encodedBytes": 0,
+        "dataBytes": 0,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "Kestrel",
+        "mimeType": "",
+        "postDataShape": null
+      },
+      {
+        "method": "OPTIONS",
+        "url": "https://api-v3.rabbot.co/v1/saas/communication/Search",
+        "type": "Other",
+        "status": 204,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 6528.79,
+        "ttfbMs": 30.68,
+        "endMs": 6560.37,
+        "durationMs": 31.59,
+        "encodedBytes": 0,
+        "dataBytes": 0,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "mimeType": "",
+        "postDataShape": null
+      },
+      {
+        "method": "POST",
+        "url": "https://api-v3.rabbot.co/v1/saas/communication/Search",
+        "type": "XHR",
+        "status": 201,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 6526.34,
+        "ttfbMs": 77.07,
+        "endMs": 6604.44,
+        "durationMs": 78.11,
+        "encodedBytes": 1146,
+        "dataBytes": 98,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "mimeType": "application/json",
+        "postDataShape": {
+          "query": {
+            "type": "array",
+            "length": 1,
+            "items": {
+              "fieldName": "string",
+              "operator": "string",
+              "values": {
+                "type": "array",
+                "length": 1,
+                "items": "string"
+              }
+            }
+          },
+          "sorting": {
+            "type": "array",
+            "length": 1,
+            "items": {
+              "fieldName": "string",
+              "order": "string"
+            }
+          },
+          "pagination": {
+            "pageNumber": "number",
+            "pageSize": "number"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://api-v3.rabbot.co/v1/tenant/:objectId",
+        "type": "XHR",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 6545.02,
+        "ttfbMs": 38.16,
+        "endMs": 6583.87,
+        "durationMs": 38.85,
+        "encodedBytes": 1694,
+        "dataBytes": 752,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "Kestrel",
+        "mimeType": "application/json",
+        "postDataShape": null
+      }
+    ],
+    "frames": [
+      {
+        "url": "https://app-v3.rabbot.co/indicators",
+        "title": "Rabbot",
+        "bodyChildren": 7,
+        "textPreview": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)"
+      },
+      {
+        "url": "https://app.powerbi.com/view?r=<redacted>",
+        "title": "Microsoft Power BI",
+        "bodyChildren": 49,
+        "textPreview": "Mostrar os atalhos de teclado\nMostrar dicas do leitor de tela\nPular para o conteúdo principal\nRelatório do Power BI\nMês Atual\nÚltimo checklist registrado em: 04/11/2026 05:24\n\nSelecione o Período\n\n01/11/2026 – 04/11/2026\nPor Unidade\nPor Operador\nNC por Tipo\nNC por Período\nDias Entre Vistorias\n348\nTotal de Vistorias\nApontamentos por Unidade\n0\n2.000\nGOIANA/PE\nIGARAPÉ/MG\nBETIM PÁTIO VE…\nSBC/SP\nSÃO JOSÉ DOS …\nGRAVATAÍ/ RS\nSÃO JOSÉ CAMP…\nPÁTIO ANCHIET…\nARAQUARI/SC\n113505\n130151\n14536\n152992\n153125\n154148\n154281\n154291\n154292\n154392\n154841\n29960\n29987\nConformes\nNão Conform.\nApont. Não Conform. por Tipo\n0\n50\n100\nCONTRA GOLPE/PRO…\nBORRACHÃO\nLAUDO DE OPACIDADE\nPROTEÇÃO EVA\nSELO DE VISTORIA\nÓLEO/LUBRIFICANTES\nPARA-BRISA\nCABOS DE AÇO\nPNEUS\n117\n45\n31\n8\n8\n4\n4\n1\n1\n348\nAprovado\n0\nReprovado\n219\nApont. Não Conform.\nResultado inspeção\nAPROVADA\nAPROVADA,CARRETA COMRESTRIÇÕES\nAPROVADA, AMBASCOM RESTRIÇÕES\nAPROVADA,CAVALO COMRESTRIÇÕES\n315\n29\n2\n2\nÍndice de Não Conformidade por Veículo da Frota\nRolar para c"
+      }
+    ],
+    "buttons": [
+      {
+        "text": "",
+        "title": "",
+        "ariaLabel": null,
+        "disabled": false,
+        "className": "p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text"
+      },
+      {
+        "text": "",
+        "title": "",
+        "ariaLabel": null,
+        "disabled": false,
+        "className": "p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text"
+      },
+      {
+        "text": "",
+        "title": "",
+        "ariaLabel": null,
+        "disabled": false,
+        "className": "p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text"
+      },
+      {
+        "text": "",
+        "title": "",
+        "ariaLabel": null,
+        "disabled": true,
+        "className": "p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text"
+      }
+    ],
+    "links": [
+      {
+        "text": "Indicadores",
+        "href": "https://app-v3.rabbot.co/indicators",
+        "title": ""
+      },
+      {
+        "text": "Gestão diária",
+        "href": "https://app-v3.rabbot.co/gestao-diaria",
+        "title": ""
+      },
+      {
+        "text": "Aquisição de Peças",
+        "href": "https://app-v3.rabbot.co/acquisition",
+        "title": ""
+      },
+      {
+        "text": "Almoxarifado",
+        "href": "https://app-v3.rabbot.co/stock",
+        "title": ""
+      }
+    ]
+  },
+  "cold": {
+    "totals": {
+      "requests": 133,
+      "uniqueUrls": 131,
+      "encodedBytes": 6864088,
+      "dataBytes": 7219986,
+      "lastNetworkEndMs": 1897.39,
+      "lastPowerBiNetworkEndMs": 1897.39,
+      "fcpMs": 1724,
+      "lcpMs": 1724,
+      "cls": 0,
+      "longTasks": 4,
+      "longTaskTotalMs": 650,
+      "tbtMs": 450,
+      "maxInteractionDurationMs": 0,
+      "wallMsFromGoto": 60671
+    },
+    "byHost": {
+      "app-v3.rabbot.co": {
+        "requests": 120,
+        "encodedBytes": 6544661,
+        "decodedBytesObserved": 6422406
+      },
+      "web-sdk.aptrinsic.com": {
+        "requests": 1,
+        "encodedBytes": 243558,
+        "decodedBytesObserved": 714774
+      },
+      "imagedelivery.net": {
+        "requests": 1,
+        "encodedBytes": 38344,
+        "decodedBytesObserved": 37937
+      },
+      "fonts.gstatic.com": {
+        "requests": 1,
+        "encodedBytes": 32049,
+        "decodedBytesObserved": 32020
+      },
+      "api-v3.rabbot.co": {
+        "requests": 4,
+        "encodedBytes": 2840,
+        "decodedBytesObserved": 850
+      },
+      "widget.intercom.io": {
+        "requests": 1,
+        "encodedBytes": 2499,
+        "decodedBytesObserved": 4214
+      },
+      "esp.aptrinsic.com": {
+        "requests": 1,
+        "encodedBytes": 137,
+        "decodedBytesObserved": 0
+      },
+      "": {
+        "requests": 2,
+        "encodedBytes": 0,
+        "decodedBytesObserved": 7785
+      },
+      "pdi.sada.com.br": {
+        "requests": 1,
+        "encodedBytes": 0,
+        "decodedBytesObserved": 0
+      },
+      "app.powerbi.com": {
+        "requests": 1,
+        "encodedBytes": 0,
+        "decodedBytesObserved": 0
+      }
+    },
+    "byType": {
+      "Script": {
+        "requests": 115,
+        "encodedBytes": 6088300,
+        "decodedBytesObserved": 6446408
+      },
+      "Stylesheet": {
+        "requests": 1,
+        "encodedBytes": 651644,
+        "decodedBytesObserved": 649969
+      },
+      "Font": {
+        "requests": 2,
+        "encodedBytes": 63211,
+        "decodedBytesObserved": 62200
+      },
+      "Image": {
+        "requests": 6,
+        "encodedBytes": 43189,
+        "decodedBytesObserved": 48655
+      },
+      "XHR": {
+        "requests": 4,
+        "encodedBytes": 8531,
+        "decodedBytesObserved": 5447
+      },
+      "Document": {
+        "requests": 2,
+        "encodedBytes": 7210,
+        "decodedBytesObserved": 6256
+      },
+      "Other": {
+        "requests": 3,
+        "encodedBytes": 2003,
+        "decodedBytesObserved": 1051
+      }
+    },
+    "apiRows": [
+      {
+        "method": "OPTIONS",
+        "url": "https://api-v3.rabbot.co/v1/saas/communication/Search",
+        "type": "Other",
+        "status": 204,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 1515.77,
+        "ttfbMs": 119.32,
+        "endMs": 1636.39,
+        "durationMs": 120.63,
+        "encodedBytes": 0,
+        "dataBytes": 0,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "mimeType": "",
+        "postDataShape": null
+      },
+      {
+        "method": "OPTIONS",
+        "url": "https://api-v3.rabbot.co/v1/tenant/:objectId",
+        "type": "Other",
+        "status": 204,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 1570.97,
+        "ttfbMs": 63.51,
+        "endMs": 1635.94,
+        "durationMs": 64.96,
+        "encodedBytes": 0,
+        "dataBytes": 0,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "Kestrel",
+        "mimeType": "",
+        "postDataShape": null
+      },
+      {
+        "method": "POST",
+        "url": "https://api-v3.rabbot.co/v1/saas/communication/Search",
+        "type": "XHR",
+        "status": 201,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 1513.51,
+        "ttfbMs": 167.26,
+        "endMs": 1681.62,
+        "durationMs": 168.11,
+        "encodedBytes": 1146,
+        "dataBytes": 98,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "mimeType": "application/json",
+        "postDataShape": {
+          "query": {
+            "type": "array",
+            "length": 1,
+            "items": {
+              "fieldName": "string",
+              "operator": "string",
+              "values": {
+                "type": "array",
+                "length": 1,
+                "items": "string"
+              }
+            }
+          },
+          "sorting": {
+            "type": "array",
+            "length": 1,
+            "items": {
+              "fieldName": "string",
+              "order": "string"
+            }
+          },
+          "pagination": {
+            "pageNumber": "number",
+            "pageSize": "number"
+          }
+        }
+      },
+      {
+        "method": "GET",
+        "url": "https://api-v3.rabbot.co/v1/tenant/:objectId",
+        "type": "XHR",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "54.232.242.245",
+        "startMs": 1566.38,
+        "ttfbMs": 106.96,
+        "endMs": 1674.37,
+        "durationMs": 108,
+        "encodedBytes": 1694,
+        "dataBytes": 752,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "Kestrel",
+        "mimeType": "application/json",
+        "postDataShape": null
+      }
+    ],
+    "longtasks": [
+      {
+        "startTime": 174.69999998807907,
+        "duration": 52,
+        "attribution": [
+          {
+            "name": "<redacted-person-or-name>",
+            "containerType": "window",
+            "containerSrc": "",
+            "containerName": "",
+            "containerId": ""
+          }
+        ]
+      },
+      {
+        "startTime": 229.5,
+        "duration": 100,
+        "attribution": [
+          {
+            "name": "<redacted-person-or-name>",
+            "containerType": "window",
+            "containerSrc": "",
+            "containerName": "",
+            "containerId": ""
+          }
+        ]
+      },
+      {
+        "startTime": 398.19999998807907,
+        "duration": 73,
+        "attribution": [
+          {
+            "name": "<redacted-person-or-name>",
+            "containerType": "window",
+            "containerSrc": "",
+            "containerName": "",
+            "containerId": ""
+          }
+        ]
+      },
+      {
+        "startTime": 951.8999999761581,
+        "duration": 425,
+        "attribution": [
+          {
+            "name": "<redacted-person-or-name>",
+            "containerType": "window",
+            "containerSrc": "",
+            "containerName": "",
+            "containerId": ""
+          }
+        ]
+      }
+    ],
+    "performanceMetrics": {
+      "Timestamp": 450944.558031,
+      "AudioHandlers": 0,
+      "AudioWorkletProcessors": 0,
+      "Documents": 5,
+      "Frames": 6,
+      "JSEventListeners": 122,
+      "LayoutObjects": 258,
+      "MediaKeySessions": 0,
+      "MediaKeys": 0,
+      "Nodes": 470,
+      "Resources": 135,
+      "ContextLifecycleStateObservers": 19,
+      "V8PerContextDatas": 2,
+      "WorkerGlobalScopes": 0,
+      "UACSSResources": 0,
+      "RTCPeerConnections": 0,
+      "ResourceFetchers": 5,
+      "AdSubframes": 0,
+      "DetachedScriptStates": 0,
+      "ArrayBufferContents": 2,
+      "LayoutCount": 11,
+      "RecalcStyleCount": 17,
+      "LayoutDuration": 0.131503,
+      "RecalcStyleDuration": 0.036798,
+      "DevToolsCommandDuration": 0.032071,
+      "ScriptDuration": 0.306384,
+      "V8CompileDuration": 0.000451,
+      "TaskDuration": 1.366567,
+      "TaskOtherDuration": 0.85936,
+      "ThreadTime": 1.316368,
+      "ProcessTime": 2.485638,
+      "JSHeapUsedSize": 13600112,
+      "JSHeapTotalSize": 16297984,
+      "FirstMeaningfulPaint": 450885.621314,
+      "DomContentLoaded": 450884.223933,
+      "NavigationStart": 450883.899498
+    },
+    "slowest": [
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/7614.e6ed36601118a3d4.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 291.29,
+        "ttfbMs": 175.87,
+        "endMs": 908.73,
+        "durationMs": 617.44,
+        "encodedBytes": 226774,
+        "dataBytes": 225566,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/6424.8c98bf233bdf23fc.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 322.73,
+        "ttfbMs": 194.05,
+        "endMs": 939.77,
+        "durationMs": 617.04,
+        "encodedBytes": 2978559,
+        "dataBytes": 2974317,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/2472.c83a16dd5600d0c5.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 319.4,
+        "ttfbMs": 166.28,
+        "endMs": 906.97,
+        "durationMs": 587.57,
+        "encodedBytes": 173840,
+        "dataBytes": 172677,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://widget.intercom.io/widget/uaf6hw7n",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "3.174.59.73",
+        "startMs": 63.43,
+        "ttfbMs": 501.29,
+        "endMs": 565.7,
+        "durationMs": 502.27,
+        "encodedBytes": 2499,
+        "dataBytes": 4214,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "cacheControl": "max-age=300, s-maxage=300, public",
+        "contentEncoding": "gzip",
+        "server": "AmazonS3",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/1003.bacbb04a081c2819.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 288.03,
+        "ttfbMs": 175.56,
+        "endMs": 714.64,
+        "durationMs": 426.61,
+        "encodedBytes": 101686,
+        "dataBytes": 100613,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/8008.31a6884d960773ae.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 292.21,
+        "ttfbMs": 174.38,
+        "endMs": 646.35,
+        "durationMs": 354.14,
+        "encodedBytes": 66495,
+        "dataBytes": 65460,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/7901.2fc62b8ccf83c384.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 294.79,
+        "ttfbMs": 174.26,
+        "endMs": 647.25,
+        "durationMs": 352.45,
+        "encodedBytes": 85324,
+        "dataBytes": 84270,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/3350.d6cd6e94efb29d5c.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 300.61,
+        "ttfbMs": 175.7,
+        "endMs": 635.82,
+        "durationMs": 335.21,
+        "encodedBytes": 56601,
+        "dataBytes": 55584,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://web-sdk.aptrinsic.com/api/aptrinsic.js?a=%3Credacted%3E",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "34.8.88.25",
+        "startMs": 62.69,
+        "ttfbMs": 161.21,
+        "endMs": 370.22,
+        "durationMs": 307.53,
+        "encodedBytes": 243558,
+        "dataBytes": 714774,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "cacheControl": "max-age=3600,public",
+        "contentEncoding": "gzip",
+        "server": "nginx",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/1391.632c59b24b571a12.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 274.96,
+        "ttfbMs": 182.06,
+        "endMs": 575.37,
+        "durationMs": 300.41,
+        "encodedBytes": 56768,
+        "dataBytes": 55751,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/8150.87a5a82cae5a8522.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 277.81,
+        "ttfbMs": 181.3,
+        "endMs": 575.55,
+        "durationMs": 297.75,
+        "encodedBytes": 60992,
+        "dataBytes": 59966,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://esp.aptrinsic.com/rte/v3/configuration?p=%3Credacted%3E",
+        "type": "XHR",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "34.149.157.119",
+        "startMs": 468.37,
+        "ttfbMs": 293.78,
+        "endMs": 763.17,
+        "durationMs": 294.8,
+        "encodedBytes": 137,
+        "dataBytes": 0,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx",
+        "mimeType": "text/plain",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/4064.432556705acd61d6.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 295.43,
+        "ttfbMs": 174.08,
+        "endMs": 590.08,
+        "durationMs": 294.64,
+        "encodedBytes": 37778,
+        "dataBytes": 36779,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/918.8d0004e67f47a3df.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 297.09,
+        "ttfbMs": 172.98,
+        "endMs": 590.67,
+        "durationMs": 293.58,
+        "encodedBytes": 51396,
+        "dataBytes": 50379,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/2410.ca13564ebf6ee018.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 297.7,
+        "ttfbMs": 174.45,
+        "endMs": 591.12,
+        "durationMs": 293.42,
+        "encodedBytes": 46109,
+        "dataBytes": 45101,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      }
+    ],
+    "largest": [
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/6424.8c98bf233bdf23fc.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 322.73,
+        "ttfbMs": 194.05,
+        "endMs": 939.77,
+        "durationMs": 617.04,
+        "encodedBytes": 2978559,
+        "dataBytes": 2974317,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/styles.4df5fdb4c4fed90d.css",
+        "type": "Stylesheet",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 64.08,
+        "ttfbMs": 105,
+        "endMs": 329.82,
+        "durationMs": 265.74,
+        "encodedBytes": 651644,
+        "dataBytes": 649969,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "text/css",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://web-sdk.aptrinsic.com/api/aptrinsic.js?a=%3Credacted%3E",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "34.8.88.25",
+        "startMs": 62.69,
+        "ttfbMs": 161.21,
+        "endMs": 370.22,
+        "durationMs": 307.53,
+        "encodedBytes": 243558,
+        "dataBytes": 714774,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "cacheControl": "max-age=3600,public",
+        "contentEncoding": "gzip",
+        "server": "nginx",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/7705.b1ddbbf18938ea8e.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 240.98,
+        "ttfbMs": 91.87,
+        "endMs": 345.46,
+        "durationMs": 104.48,
+        "encodedBytes": 239765,
+        "dataBytes": 238539,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/7614.e6ed36601118a3d4.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 291.29,
+        "ttfbMs": 175.87,
+        "endMs": 908.73,
+        "durationMs": 617.44,
+        "encodedBytes": 226774,
+        "dataBytes": 225566,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/8152.c7e3bfa6066dbe98.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 246.59,
+        "ttfbMs": 133.63,
+        "endMs": 391.91,
+        "durationMs": 145.32,
+        "encodedBytes": 203856,
+        "dataBytes": 202657,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/2472.c83a16dd5600d0c5.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 319.4,
+        "ttfbMs": 166.28,
+        "endMs": 906.97,
+        "durationMs": 587.57,
+        "encodedBytes": 173840,
+        "dataBytes": 172677,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/1003.bacbb04a081c2819.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 288.03,
+        "ttfbMs": 175.56,
+        "endMs": 714.64,
+        "durationMs": 426.61,
+        "encodedBytes": 101686,
+        "dataBytes": 100613,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/7901.2fc62b8ccf83c384.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 294.79,
+        "ttfbMs": 174.26,
+        "endMs": 647.25,
+        "durationMs": 352.45,
+        "encodedBytes": 85324,
+        "dataBytes": 84270,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/polyfills.71f6c4c471430232.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 52.18,
+        "ttfbMs": 42.3,
+        "endMs": 166.48,
+        "durationMs": 114.3,
+        "encodedBytes": 76497,
+        "dataBytes": 75452,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/6296.4985a13770227c20.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 265.11,
+        "ttfbMs": 167.81,
+        "endMs": 446.01,
+        "durationMs": 180.9,
+        "encodedBytes": 76317,
+        "dataBytes": 75272,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/mf-indicators/635.c5d3bbe5366f7088.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 1429.92,
+        "ttfbMs": 44.55,
+        "endMs": 1477.68,
+        "durationMs": 47.76,
+        "encodedBytes": 73081,
+        "dataBytes": 71989,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "cacheControl": "public, max-age=31536000, immutable",
+        "server": "nginx/1.29.3",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/146.78cbdd8673ac0242.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 265.99,
+        "ttfbMs": 165,
+        "endMs": 433.29,
+        "durationMs": 167.3,
+        "encodedBytes": 71851,
+        "dataBytes": 70815,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/4087.ef73a0e74970677c.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 236.64,
+        "ttfbMs": 90.44,
+        "endMs": 330.4,
+        "durationMs": 93.75,
+        "encodedBytes": 68535,
+        "dataBytes": 67499,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      },
+      {
+        "method": "GET",
+        "url": "https://app-v3.rabbot.co/177.d9ed76d3b1560f22.js",
+        "type": "Script",
+        "status": 200,
+        "protocol": "h2",
+        "remoteIPAddress": "52.67.94.47",
+        "startMs": 242.27,
+        "ttfbMs": 103.41,
+        "endMs": 369.32,
+        "durationMs": 127.05,
+        "encodedBytes": 67632,
+        "dataBytes": 66596,
+        "fromDiskCache": false,
+        "fromServiceWorker": false,
+        "server": "nginx/1.31.8",
+        "mimeType": "application/javascript",
+        "postDataShape": null
+      }
+    ],
+    "frames": [
+      {
+        "url": "https://app-v3.rabbot.co/indicators",
+        "title": "Rabbot",
+        "bodyChildren": 7,
+        "textPreview": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)"
+      },
+      {
+        "url": "https://app.powerbi.com/view?r=<redacted>",
+        "title": "Microsoft Power BI",
+        "bodyChildren": 49,
+        "textPreview": "Mostrar os atalhos de teclado\nMostrar dicas do leitor de tela\nPular para o conteúdo principal\nRelatório do Power BI\nMês Atual\nÚltimo checklist registrado em: 04/11/2026 05:24\n\nSelecione o Período\n\n01/11/2026 – 04/11/2026\nPor Unidade\nPor Operador\nNC por Tipo\nNC por Período\nDias Entre Vistorias\n348\nTotal de Vistorias\nApontamentos por Unidade\n0\n2.000\nGOIANA/PE\nIGARAPÉ/MG\nBETIM PÁTIO VE…\nSBC/SP\nSÃO JOSÉ DOS …\nGRAVATAÍ/ RS\nSÃO JOSÉ CAMP…\nPÁTIO ANCHIET…\nARAQUARI/SC\n113505\n130151\n14536\n152992\n153125\n154148\n154281\n154291\n154292\n154392\n154841\n29960\n29987\nConformes\nNão Conform.\nApont. Não Conform. por Tipo\n0\n50\n100\nCONTRA GOLPE/PRO…\nBORRACHÃO\nLAUDO DE OPACIDADE\nPROTEÇÃO EVA\nSELO DE VISTORIA\nÓLEO/LUBRIFICANTES\nPARA-BRISA\nCABOS DE AÇO\nPNEUS\n117\n45\n31\n8\n8\n4\n4\n1\n1\n348\nAprovado\n0\nReprovado\n219\nApont. Não Conform.\nResultado inspeção\nAPROVADA\nAPROVADA,CARRETA COMRESTRIÇÕES\nAPROVADA, AMBASCOM RESTRIÇÕES\nAPROVADA,CAVALO COMRESTRIÇÕES\n315\n29\n2\n2\nÍndice de Não Conformidade por Veículo da Frota\nRolar para c"
+      }
+    ]
+  }
+}

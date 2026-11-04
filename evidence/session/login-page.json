@@ -1,0 +1,33 @@
+{
+  "url": "https://app-v3.rabbot.co/auth/login",
+  "title": "Rabbot",
+  "text": "Acesse a plataforma\nEsqueci minha senha\nEntrar\nou acesse usando SSO\nSSO",
+  "inputs": [
+    {
+      "type": "text",
+      "name": "username",
+      "id": "",
+      "placeholder": "E-mail",
+      "autocomplete": ""
+    },
+    {
+      "type": "password",
+      "name": "",
+      "id": "",
+      "placeholder": "Senha",
+      "autocomplete": ""
+    }
+  ],
+  "buttons": [
+    {
+      "type": "submit",
+      "text": "Entrar",
+      "disabled": true
+    },
+    {
+      "type": "button",
+      "text": "SSO",
+      "disabled": false
+    }
+  ]
+}

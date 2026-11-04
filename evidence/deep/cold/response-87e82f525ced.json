@@ -1,0 +1,461 @@
+{
+  "url": "https://appsource.powerbi.com/visuals.json",
+  "method": "GET",
+  "status": 200,
+  "responseBytes": 48261,
+  "sample": {
+    "buildDate": "2024-02-23T16:18:07.682Z",
+    "visualsMP": {
+      "PBI_CV_EB3A4088_75C5_4746_9D8B_255A7B7ECD6D": {
+        "version": "1.6.0.1"
+      },
+      "Multi_target_KPI": {
+        "version": "1.3.1.4"
+      },
+      "lipstickcolumnproAB273B43B8753CDD9BF5F94FAC9CCE10": {
+        "version": "1.2.1.0"
+      },
+      "calendarProByOKVIZ359F68153F3C4C1B84994D4D62ED4EAC": {
+        "version": "1.0.5.3"
+      },
+      "InforiverCharts582F6C55AB6442EF8FA129089285CB47": {
+        "version": "3.5.0.0"
+      },
+      "verticalText7CDBD87C36014D9E9DBFD9FC129DFA25": {
+        "version": "2.0.0.0"
+      },
+      "swPowerSlicer_sharewinfo_612350D75BB94427B2E530403CFB0292_vusial": {
+        "version": "1.5.1.2"
+      },
+      "customGantt3E4C07C6049F43778D09D3DD5677C29C": {
+        "version": "1.2.2.2"
+      },
+      "selectionSlicer75918E1108FD45E0B85F2A29F491BBA8": {
+        "version": "2.4.3.0"
+      },
+      "scvationGanttBasicC5993D93B1E74FF0B5EDB3ECF70154DF": {
+        "version": "1.1.3.11"
+      },
+      "KGdev3DBI69f2181a7e5a44a9a709014959414bf0": {
+        "version": "3.1.1558.0"
+      },
+      "SuperTables_1": {
+        "version": "1.0.1.6"
+      },
+      "CalendarByDatanau": {
+        "version": "1.0.0.1"
+      },
+      "textSearchSlicerF85E2E78BE4A4D7D9F99ED75B5D71C85": {
+        "version": "1.1.0.0"
+      },
+      "lipstickbarpro090809DCB6544EFCA14DF7EC7E6748C2": {
+        "version": "1.1.0.0"
+      },
+      "circleCard89937ABCC5E04C55BCD36C1FA960B10E": {
+        "version": "1.0.0.1"
+      },
+      "ZebraBITablesBAE31B370F254F808553548EFB35BFA5": {
+        "version": "6.7.0.0"
+      },
+      "wFPlotly93968360BC8A478B8194D49B9BAD9237": {
+        "version": "1.0.0.0"
+      },
+      "tppowerbiCFDB7C45166B4A6483AB7646BA6D0029": {
+        "version": "2.0.0.21"
+      },
+      "kpifreeapi51D0292A0438427096AC459B59FEF2DE": {
+        "version": "5.0.3.0"
+      },
+      "clusteredstackedcolumnchartA3BF4C5A66422DC09283C291A3EA7904": {
+        "version": "5.2.0.0"
+      },
+      "clusteredstackedbarchartD7E8EB32AA6123328E6B1A41203575BE": {
+        "version": "5.2.1.0"
+      },
+      "chartexposankeydiagramD70B8BC1836C4420A7BFCE36F48EE4BE": {
+        "version": "1.0.1.0"
+      },
+      "tileGridMap4ADB0BB099364EC1BD025992D6A7BAD5": {
+        "version": "1.0.0.3"
+      },
+      "ImageCarouselByMAQSoftware1448688110701": {
+        "version": "3.0.0.0"
+      },
+      "DjeeniGrowthRateChart_10300020A6CA2A4124B79C0FF6A4D9EE59": {
+        "version": "1.3.0.0"
+      },
+      "ClusteredStackedChart39ECD6FE5G0": {
+        "version": "1.0.5.3"
+      },
+      "inforiverAppEnterprise2B7A5FD2992D434DAE0B149479307B7B": {
+        "version": "2.8.0.0"
+      },
+      "radarChart": {
+        "version": "1.4.3.0"
+      },
+      "powerBIGanttChartCertificationEDB15A648FAA4257A190BB4E1117FD58": {
+        "version": "2.0.0.0"
+      },
+      "planningGridA86B787D407F4AE99B016A8E5AC0A27E": {
+        "version": "23.12.20.0"
+      },
+      "swOrgChart17FBD5343987489AA69DE2FEC21F2AD9": {
+        "version": "1.3.0.0"
+      },
+      "colorMapEB4BA673A8872296B0669A67E5D2ACC5": {
+        "version": "1.0.3.0"
+      },
+      "colorMapA62CDE518BD14121B7B1AEFBD3B996A8": {
+        "version": "1.0.4.0"
+      },
+      "overlappingbarchart2851F5AA9C44C52A62706813427A51D5": {
+        "version": "5.2.0.0"
+      },
+      "horizontalbullechart174B6169C26AD2E17C7ECE5DC5DCDFBB": {
+        "version": "5.2.0.0"
+      },
+      "dualyaxiscombo12906DF13887C2CC660838C5ABDCC630": {
+        "version": "5.2.0.0"
+      },
+      "dualxaxiscombo075079EF706BD74C481B7C113A021BA2": {
+        "version": "5.2.0.0"
+      },
+      "mergedbarchartA4B50B148BA8BEB765A6D146EE4450D5": {
+        "version": "5.3.0.0"
+      },
+      "verticalbulletchartC92E3A05AD53C0B564B0C0333489BCC9": {
+        "version": "5.2.0.0"
+      },
+      "verticallinechart5209E4E7CCEFAE766DB5CE0997A7AA9A": {
+        "version": "5.2.0.0"
+      },
+      "excalibur1F99946CC703412691297B496E25070C": {
+        "version": "1.0.1.0"
+      },
+      "populationpyramidDC1509F6C26AC5E67951F13AEFE20003": {
+        "version": "5.2.0.0"
+      },
+      "lollipopcolumn216FD8C19B9DC0D953B3FAE4C3997742": {
+        "version": "5.2.0.0"
+      },
+      "stackedbardiagram65644A82C514E21AA5C39603C83AC366": {
+        "version": "1.0.2.0"
+      },
+      "lollipopbar3906E14BA17BC92E464868265E6264D9": {
+        "version": "5.2.0.0"
+      },
+      "dualyaxiscolumnchartE8D16826545CC37F7A51C03377889A31": {
+        "version": "5.2.0.0"
+      },
+      "fullclusteredstackedcolumnchartC9F3B2389C01A11245F82B467CAADAB8": {
+        "version": "5.2.0.0"
+      },
+      "linechartE963BF7F5E38A01A5A51F3576A050B47": {
+        "version": "5.3.0.0"
+      },
+      "dualxaxisbarchartD64AF2C12336D4FA6B3D0B2A0766634F": {
+        "version": "5.2.0.0"
+      },
+      "overlappingcolumnchart294CA4C4E467CD956C919E26EF459300": {
+        "version": "5.2.0.0"
+      },
+      "piechartwithcustomlabelsEB3D94A177AFCD63490D3D02285260B5": {
+        "version": "5.1.1.0"
+      },
+      "bubblechartwithcategoricaldataE6E959BDCBA9A68B55064F67F80EFA5E": {
+        "version": "5.2.0.0"
+      },
+      "likertscaleA9F4946DD459C8126FB624C218E13331": {
+        "version": "4.2.0.1"
+      },
+      "fullclusteredstackedbarchart8E3A5B25AB30E330682718E14ABECDEE": {
+        "version": "5.2.1.0"
+      },
+      "APMatrixGen2A2CB25DE561642C29913615B889C57EA": {
+        "version": "5.2.1.9"
+      },
+      "PictureThis": {
+        "version": "1.0.19.0"
+      },
+      "boxPlot1BD4BBC509584BD4D776E276526E7C48": {
+        "version": "1.0.2.0"
+      },
+      "uniaxialScatterPlot94A5341DD7B15B09DEFAA3D3D91F91C7": {
+        "version": "1.0.1.0"
+      },
+      "ZoomChartsDrillDownPiePin44BB3B013FB049ABB7E8DDAA6A478B1B": {
+        "version": "1.11.11.0"
+      },
+      "multipleaxeschart8FA05F3A22F3B6F9461DBF16BCD0D925": {
+        "version": "5.2.0.0"
+      },
+      "stratadatimelineProDB508FD14E2E41D2B5A5522CC05312AELAPIsss": {
+        "version": "3.22.0.0"
+      },
+      "violinPlotE9D8F40178B24B089983CF53D41F6EC7": {
+        "version": "3.0.0.1"
+      },
+      "lollipopbar802A5F771F003EC2AAC6A6C54D799B26": {
+        "version": "5.2.1.2"
+      },
+      "mergedbarchart98372E5F75024E3992B6A6310936AF2A": {
+        "version": "5.3.0.3"
+      },
+      "lollipopcolumnB06D82DDC69D27E084F5921C81B988BD": {
+        "version": "5.2.1.1"
+      },
+      "overlappingcolumnchart3929FB81B55125BDA8C73A31B6536CFF": {
+        "version": "5.2.1.1"
+      },
+      "verticallinechart0178C5C777121F46BC25DA8234205565": {
+        "version": "5.2.1.2"
+      },
+      "doubleYaxis4E8AA8C8152643CA8308FE2A54A98523": {
+        "version": "1.2.0.1"
+      },
+      "basicMap39C8299B0A0C482899994F9D5E807155": {
+        "version": "1.2.0.1"
+      },
+      "beeswarm50DB3783432B40A69C0B91926CE74CD9": {
+        "version": "1.0.1.9"
+      },
+      "bubblechartwithcategoricaldataE827E738ED8C5A16A0737FA72B5905A1": {
+        "version": "5.2.0.3"
+      },
+      "cumulative9EAB132644C740428D91E93D3A4F173E": {
+        "version": "1.0.1.0"
+      },
+      "linechart604A0A20A6222F01A39F80FE43FFF4B8": {
+        "version": "5.3.1.3"
+      },
+      "piechartwithcustomlabels79D5B41810001E15B7E461C3180E9F4A": {
+        "version": "5.1.1.1"
+      },
+      "dualxaxisbarchart14B2B64B924230ED99F2C20A20B99CB0": {
+        "version": "5.2.0.3"
+      },
+      "fullclusteredstackedbarchart1BE6A7DD9A431DC9A1517065523F3211": {
+        "version": "5.0.2.0"
+      },
+      "fullclusteredstackedcolumnchartE356E9FEA9BE32148929D63A6F982547": {
+        "version": "5.0.2.0"
+      },
+      "overlappingbarchart67295BA86F9B3257B8D040976F94AE2A": {
+        "version": "5.2.1.2"
+      },
+      "powerBiVisualsGanttDF45C9AD71594918A1FE8463F5F57380": {
+        "version": "2.0.4.1"
+      },
+      "populationpyramidEF37C50BA50D2BE196C37F91C5FEFFFC": {
+        "version": "5.2.1.2"
+      },
+      "clusteredstackedbarchartCB4C0B9065D84A15A18D71C876798677": {
+        "version": "5.2.1.2"
+      },
+      "likertscaleD4D2A3E96357258C93E92B5DA877CCCE": {
+        "version": "4.2.0.2"
+      },
+      "sankeydiagramD70935A24E3C0300DDB750D5E06D1745": {
+        "version": "1.0.3.0"
+      },
+      "bac49510ab1d3fa4399887df4f629646fbf": {
+        "version": "1.2.2.0"
+      },
+      "banzae_dashboard_6857E8E7D4D24913A06D40CC001EE24B": {
+        "version": "1.0.0.3"
+      },
+      "dualyaxiscombo92D85C43BD0F18E4B5B7D2841A9439CF": {
+        "version": "5.2.0.1"
+      },
+      "taskboard7A11309AC21042A28A78716F6638A2B0ms01x": {
+        "version": "1.0.1.6"
+      },
+      "dualxaxiscombo144EA2D4DEFA15C2A907B86DDE86E45D": {
+        "version": "5.2.0.1"
+      },
+      "WritebackGridCB53C00E8C1446A1B7BFC56530280A14": {
+        "version": "1.0.1.1"
+      },
+      "verticalbulletchartD04B6B542D02418C8D14A17761414336": {
+        "version": "5.2.1.4"
+      },
+      "horizontalbullechartAD848DB2E71C1BBC88C027512FD82044": {
+        "version": "5.2.1.2"
+      },
+      "accoPLANNING_4DAA52ABFBF441E2A7898A79384CAFA0": {
+        "version": "1.0.64.6"
+      },
+      "clusteredstackedcolumnchart12C4F6FB782E5E0DAB5E7D4D600BB13B": {
+        "version": "5.2.1.1"
+      },
+      "dualyaxiscolumnchart8A090877D46925388248A755EC9565CE": {
+        "version": "5.0.3.2"
+      },
+      "multistackedcharts3A8101158FC14988B45B304F265A2202": {
+        "version": "2.1.2.0"
+      },
+      "hierarchyChartDD06406DD55C47CCBB412EFE9A671D14": {
+        "version": "4.0.1.0"
+      },
+      "PBI_CV_9894B302_1DFF_4A96_ABFE_BF858819711436": {
+        "version": "3.1.0.1"
+      },
+      "table0BE43E73ABB3C3DD77B959AD0A3625B0": {
+        "version": "1.0.4.0"
+      },
+      "barOfPieChartEF91E48C78A2807BCA25C2765": {
+        "version": "1.0.0.0"
+      },
+      "esriVisual": {
+        "version": "2023.2.187.0"
+      },
+      "weWriteService1FE7F37473194F838E3D3E5F99AC1808": {
+        "version": "1.0.1.0"
+      },
+      "multiLineChartA7F3AE9EF91E48C78A2807BCA25C2765": {
+        "version": "1.0.0.8"
+      },
+      "floorPlanVisualizationA490C0576F6341F78AFFF9E2E83E7396": {
+        "version": "1.0.2.0"
+      },
+      "SunburstVizA96234ADB8D143D1837FEC426BB34781": {
+        "version": "1.0.0.7"
+      },
+      "gantt66E410741E374A90AF58EE8951297585": {
+        "version": "1.1.4.0"
+      },
+      "AdvancedLinearGaugeDA0D695483C84EDAA6A55149E2DS37": {
+        "version": "4.0.1.0"
+      },
+      "InnofallsDeltaCharts": {
+        "version": "1.1.39.0"
+      },
+      "bubblechartbordersonlyE8051B51DB625145BB3F92C5FB7868BC": {
+        "version": "5.2.0.0"
+      },
+      "LikertScaleChartPowerBI3216FBCE8C764D4E9A921234575A381": {
+        "version": "1.0.0.5"
+      },
+      "stackedcolumnwithpercentandtotalinlabel579C085E89C7586893D6B973CE9B7AF6": {
+        "version": "5.1.0.0"
+      },
+      "categoryBarChartA7F3AE9EF91E48C78A2807BCA25C3412": {
+        "version": "1.0.0.1"
+      },
+      "dualaxisscatter28D7CE5AE21DCB6E52F70233538A93EE": {
+        "version": "6.1.0.0"
+      },
+      "stackcolumnlabelvalue6EB582BBADBBD9847D2A59E6558A8AB9": {
+        "version": "5.1.0.0"
+      },
+      "stackedlipstickcolumnchartC53D807BD349E658661B918C1A24532E": {
+        "version": "5.1.0.0"
+      },
+      "stackedlipstickbarchart066A58E5FCB7578F8A046DB674742696": {
+        "version": "5.1.0.0"
+      },
+      "htmlContent443BE3AD55E043BF878BED274D3A6865": {
+        "version": "1.4.1.0"
+      },
+      "lipstickcolumnchartA0919059F5DBE50C75F3D8D6A166710D": {
+        "version": "5.2.0.0"
+      },
+      "lipstickbarchartDA18F9F8D011E24E65EA8247F1488703": {
+        "version": "5.2.0.0"
+      },
+      "Waterfall2023Pbi552BC2DB21894DA5B40D0FE0FE33D590": {
+        "version": "1.0.5.0"
+      },
+      "scorecard0DF89A0FEDBC47A5B8873BBCB619D35B": {
+        "version": "1.0.0.3"
+      },
+      "reactRadialChartF56816441CDA4609A764E20CE1E2AE56": {
+        "version": "1.0.0.0"
+      },
+      "reactLineAreaComposedChart7A4D7E2D4C0F45CDA735A1DFABC1A283": {
+        "version": "1.0.0.0"
+      },
+      "timeline067F12826E684F83B734273E464AE6A3": {
+        "version": "1.3.0.0"
+      },
+      "GaligeoPowerBI": {
+        "version": "1.0.8.4"
+      },
+      "BusinessFlowF39DAE8D57A743EF89F5C3809DEE2B67": {
+        "version": "1.2.1.0"
+      },
+      "triangleBarChartD61DC3131B7C4F41853BA7BCC511BC96": {
+        "version": "1.1.0.0"
+      },
+      "tableGridA86B787D407F4AE99B016A8E5AC0A27E": {
+        "version": "23.12.14.0"
+      },
+      "boxPloty6C987A9E682A4A859272BFEC966AF372": {
+        "version": "1.0.0.0"
+      },
+      "markdownViewerF1B44923E60343B18373D3DF3EA1E9D4": {
+        "version": "1.0.0.4"
+      },
+      "devBubbleVisualF72A389895DF4554959F8C945072A1D1": {
+        "version": "1.2.0.0"
+      },
+      "PackedBubbleChart": {
+        "version": "1.0.0.6"
+      },
+      "aPDimEditorTestPilot": {
+        "version": "1.0.0.7"
+      },
+      "WordCloud5550983e166911eebe560242ac120002": {
+        "version": "1.0.0.2"
+      },
+      "BarChartwithDynamicRangeCreation": {
+        "version": "1.0.0.2"
+      },
+      "BarChartwithExportDataFeature": {
+        "version": "1.0.0.2"
+      },
+      "Datepicker_1687358625": {
+        "version": "1.0.0.4"
+      },
+      "FunnelChartA96234ADB8D143D1837FEC426BB34781": {
+        "version": "1.0.0.5"
+      },
+      "numberline067F12826E684F83B734273E464AE8FA": {
+        "version": "1.0.3.0"
+      },
+      "bridgerD8CB416F36CC423C89869CE1EED51EFB": {
+        "version": "1.0.3.0"
+      },
+      "ActivityGaugeA96234ADB8D143D1837fdfsFECd426BB34781": {
+        "version": "1.0.0.3"
+      },
+      "dotChart6B967E5FFF8E4679BF7C4102B3F6171F": {
+        "version": "1.0.4.1"
+      },
+      "milestoneTrend49987C6ADF4E454FB460B0464FDB5598": {
+        "version": "1.1.1.0"
+      },
+      "circleCard68ECC0CB90BE47B3962072B48765978B": {
+        "version": "1.0.0.0"
+      },
+      "changeChart63B1E8C33CBE4BC6913014096224EE2C": {
+        "version": "1.0.5.1"
+      },
+      "RidgeLineChartEC035784AF61453AB27C2E272A3BC5FE": {
+        "version": "1.0.0.0"
+      },
+      "storageExplorer07DE7AC324AD4D1FA25A8B0B27524885": {
+        "version": "1.0.0.2"
+      },
+      "stepFilter37ED63A0147043948E45A0646DF3214F": {
+        "version": "1.1.0.1"
+      },
+      "valuefilter067F5282FE684A43B734273E444AE8EB": {
+        "version": "1.7.0.3"
+      },
+      "jvizRoadmapDFB2490D27A84740B9D9C9D2EE484740": {
+        "version": "1.0.0.2"
+      }
+    }
+  }
+}

@@ -1,0 +1,573 @@
+{
+  "url": "https://app-v3.rabbot.co/indicators",
+  "title": "Rabbot",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36",
+  "bodyText": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)\nElevar o nível de segurança da sua conta\nIdentificamos que você ainda está utilizando a senha padrão do sistema.\n\nEstá senha é fornecida no seu cadastro, como procedimento de elevar o nível de segurança da sua conta recomendamos que você realize a troca da sua senha para uma senha personalizada.\n\nMaior proteção da sua conta\nPrevenção de acessos não autorizados\nConformidade com boas práticas de segurança\nLembrar mais tarde\nTrocar senha agora",
+  "scripts": [
+    {
+      "src": "https://widget.intercom.io/widget/uaf6hw7n",
+      "type": "text/javascript",
+      "async": true,
+      "defer": false,
+      "crossOrigin": null
+    },
+    {
+      "src": "https://web-sdk.aptrinsic.com/api/aptrinsic.js?a=AP-WGYAWQ2NZ76E-2",
+      "type": "",
+      "async": true,
+      "defer": false,
+      "crossOrigin": null
+    },
+    {
+      "src": "",
+      "type": "text/javascript",
+      "async": false,
+      "defer": false,
+      "crossOrigin": null
+    },
+    {
+      "src": "",
+      "type": "",
+      "async": false,
+      "defer": false,
+      "crossOrigin": null
+    },
+    {
+      "src": "https://app-v3.rabbot.co/polyfills.71f6c4c471430232.js",
+      "type": "module",
+      "async": false,
+      "defer": false,
+      "crossOrigin": null
+    }
+  ],
+  "links": [
+    {
+      "rel": "preconnect",
+      "href": "https://fonts.googleapis.com/",
+      "as": "",
+      "type": ""
+    },
+    {
+      "rel": "preconnect",
+      "href": "https://fonts.gstatic.com/",
+      "as": "",
+      "type": ""
+    },
+    {
+      "rel": "preconnect",
+      "href": "https://fonts.googleapis.com/",
+      "as": "",
+      "type": ""
+    },
+    {
+      "rel": "preconnect",
+      "href": "https://fonts.gstatic.com/",
+      "as": "",
+      "type": ""
+    },
+    {
+      "rel": "icon",
+      "href": "https://app-v3.rabbot.co/assets/rabbot_favicon.png",
+      "as": "",
+      "type": "image/x-icon"
+    }
+  ],
+  "htmlAttributes": {
+    "lang": "en",
+    "translate": "no",
+    "data-critters-container": ""
+  },
+  "bodyAttributes": {
+    "class": "light p-overflow-hidden"
+  },
+  "frameworkHints": {
+    "reactRoots": 0,
+    "reactRenderers": [],
+    "nextData": false,
+    "nuxt": false,
+    "vueApps": 0,
+    "angularVersion": "17.3.12",
+    "svelteKeys": [],
+    "webpackChunkGlobals": [
+      "webpackChunkrabbot_front_core",
+      "webpackChunkrabbot_front_indicators"
+    ],
+    "globalKeys": [
+      "oncontextrestored",
+      "cookieStore",
+      "queryLocalFonts",
+      "Intercom",
+      "__zone_symbol__ononcontextrestoredpatched"
+    ]
+  },
+  "localStorage": {
+    "current-language": {
+      "length": 2,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "pt"
+    },
+    "user_id": "<redacted-id>",
+    "token_type": "<redacted>",
+    "tenant_logo": {
+      "length": 83,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "https://pdi.sada.com.br/static/media/adminLogo.c9097910ac2e1fe5a75f40d06acca743.svg"
+    },
+    "tenant_phone": "<redacted>",
+    "tenant_cnpj": "<redacted>",
+    "process_id": {
+      "length": 5,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "first"
+    },
+    "tenant_email": "<redacted>",
+    "avatar": {
+      "length": 0,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": ""
+    },
+    "power_bi_url": {
+      "length": 443,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "<redacted-power-bi-urls>"
+    },
+    "email": "<redacted>",
+    "tenant_legacy_id": {
+      "length": 2,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "73"
+    },
+    "emailNotification": "<redacted>",
+    "tenant_id": "<redacted-id>",
+    "tenant_name": {
+      "length": 16,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "SADA Carga Geral"
+    },
+    "tenant_path": {
+      "length": 15,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "sadacarreteiros"
+    },
+    "is_default_password": "<redacted>",
+    "auth_token": "<redacted>",
+    "password_last_shown_<redacted-id>": "<redacted>",
+    "tenant_profiles": {
+      "length": 2,
+      "jwtPayload": null,
+      "jsonKeys": [],
+      "preview": "[]"
+    },
+    "unique_name": {
+      "length": 27,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "<redacted-person>"
+    },
+    "user_name": {
+      "length": 27,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "<redacted-person>"
+    },
+    "tenant_subdomain": {
+      "length": 15,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "sadacarreteiros"
+    }
+  },
+  "sessionStorage": "<redacted>",
+  "indexedDBDatabases": [],
+  "serviceWorkers": [],
+  "caches": [],
+  "navigation": [
+    {
+      "name": "https://app-v3.rabbot.co/auth/login",
+      "entryType": "navigation",
+      "startTime": 0,
+      "duration": 385.39999997615814,
+      "navigationId": 8021,
+      "initiatorType": "navigation",
+      "deliveryType": "",
+      "nextHopProtocol": "h2",
+      "renderBlockingStatus": "non-blocking",
+      "contentType": "text/html",
+      "contentEncoding": "",
+      "workerStart": 0,
+      "workerRouterEvaluationStart": 0,
+      "workerCacheLookupStart": 0,
+      "workerMatchedSourceType": "",
+      "workerFinalSourceType": "",
+      "redirectStart": 0,
+      "redirectEnd": 0,
+      "fetchStart": 11.5,
+      "domainLookupStart": 11.5,
+      "domainLookupEnd": 11.5,
+      "connectStart": 11.5,
+      "secureConnectionStart": 11.5,
+      "connectEnd": 11.5,
+      "requestStart": 13.299999952316284,
+      "responseStart": 43.89999997615814,
+      "firstInterimResponseStart": 0,
+      "finalResponseHeadersStart": 43.89999997615814,
+      "responseEnd": 44.799999952316284,
+      "transferSize": 6556,
+      "encodedBodySize": 6256,
+      "decodedBodySize": 6256,
+      "responseStatus": 200,
+      "serverTiming": [],
+      "unloadEventStart": 50.09999996423721,
+      "unloadEventEnd": 50.09999996423721,
+      "domInteractive": 62.799999952316284,
+      "domContentLoadedEventStart": 116.59999996423721,
+      "domContentLoadedEventEnd": 124.79999995231628,
+      "domComplete": 385,
+      "loadEventStart": 385.0999999642372,
+      "loadEventEnd": 385.39999997615814,
+      "type": "navigate",
+      "redirectCount": 0,
+      "activationStart": 0,
+      "criticalCHRestart": 0,
+      "notRestoredReasons": null,
+      "confidence": {
+        "randomizedTriggerRate": 0.4994798,
+        "value": "low"
+      }
+    }
+  ],
+  "resources": [
+    {
+      "name": "https://app-v3.rabbot.co/polyfills.71f6c4c471430232.js",
+      "entryType": "resource",
+      "startTime": 54.89999997615814,
+      "duration": 0,
+      "navigationId": 8021,
+      "initiatorType": "script",
+      "deliveryType": "cache",
+      "nextHopProtocol": "h2",
+      "renderBlockingStatus": "non-blocking",
+      "contentType": "text/javascript",
+      "contentEncoding": "",
+      "workerStart": 0,
+      "workerRouterEvaluationStart": 0,
+      "workerCacheLookupStart": 0,
+      "workerMatchedSourceType": "",
+      "workerFinalSourceType": "",
+      "redirectStart": 0,
+      "redirectEnd": 0,
+      "fetchStart": 54.89999997615814,
+      "domainLookupStart": 54.89999997615814,
+      "domainLookupEnd": 54.89999997615814,
+      "connectStart": 54.89999997615814,
+      "secureConnectionStart": 54.89999997615814,
+      "connectEnd": 54.89999997615814,
+      "requestStart": 54.89999997615814,
+      "responseStart": 54.89999997615814,
+      "firstInterimResponseStart": 0,
+      "finalResponseHeadersStart": 0,
+      "responseEnd": 54.89999997615814,
+      "transferSize": 0,
+      "encodedBodySize": 75452,
+      "decodedBodySize": 75452,
+      "responseStatus": 200,
+      "serverTiming": []
+    },
+    {
+      "name": "https://app-v3.rabbot.co/main.e4daa394e6b6f1fb.js",
+      "entryType": "resource",
+      "startTime": 55.19999998807907,
+      "duration": 0,
+      "navigationId": 8021,
+      "initiatorType": "script",
+      "deliveryType": "cache",
+      "nextHopProtocol": "h2",
+      "renderBlockingStatus": "non-blocking",
+      "contentType": "text/javascript",
+      "contentEncoding": "",
+      "workerStart": 0,
+      "workerRouterEvaluationStart": 0,
+      "workerCacheLookupStart": 0,
+      "workerMatchedSourceType": "",
+      "workerFinalSourceType": "",
+      "redirectStart": 0,
+      "redirectEnd": 0,
+      "fetchStart": 55.19999998807907,
+      "domainLookupStart": 55.19999998807907,
+      "domainLookupEnd": 55.19999998807907,
+      "connectStart": 55.19999998807907,
+      "secureConnectionStart": 55.19999998807907,
+      "connectEnd": 55.19999998807907,
+      "requestStart": 55.19999998807907,
+      "responseStart": 55.19999998807907,
+      "firstInterimResponseStart": 0,
+      "finalResponseHeadersStart": 0,
+      "responseEnd": 55.19999998807907,
+      "transferSize": 0,
+      "encodedBodySize": 44537,
+      "decodedBodySize": 44537,
+      "responseStatus": 200,
+      "serverTiming": []
+    },
+    {
+      "name": "https://web-sdk.aptrinsic.com/api/aptrinsic.js?a=AP-WGYAWQ2NZ76E-2",
+      "entryType": "resource",
+      "startTime": 60.89999997615814,
+      "duration": 0,
+      "navigationId": 8021,
+      "initiatorType": "script",
+      "deliveryType": "",
+      "nextHopProtocol": "",
+      "renderBlockingStatus": "non-blocking",
+      "contentType": "",
+      "contentEncoding": "",
+      "workerStart": 0,
+      "workerRouterEvaluationStart": 0,
+      "workerCacheLookupStart": 0,
+      "workerMatchedSourceType": "",
+      "workerFinalSourceType": "",
+      "redirectStart": 0,
+      "redirectEnd": 0,
+      "fetchStart": 60.89999997615814,
+      "domainLookupStart": 0,
+      "domainLookupEnd": 0,
+      "connectStart": 0,
+      "secureConnectionStart": 0,
+      "connectEnd": 0,
+      "requestStart": 0,
+      "responseStart": 0,
+      "firstInterimResponseStart": 0,
+      "finalResponseHeadersStart": 0,
+      "responseEnd": 60.89999997615814,
+      "transferSize": 0,
+      "encodedBodySize": 0,
+      "decodedBodySize": 0,
+      "responseStatus": 0,
+      "serverTiming": []
+    },
+    {
+      "name": "https://widget.intercom.io/widget/uaf6hw7n",
+      "entryType": "resource",
+      "startTime": 61.39999997615814,
+      "duration": 0,
+      "navigationId": 8021,
+      "initiatorType": "script",
+      "deliveryType": "",
+      "nextHopProtocol": "",
+      "renderBlockingStatus": "non-blocking",
+      "contentType": "",
+      "contentEncoding": "",
+      "workerStart": 0,
+      "workerRouterEvaluationStart": 0,
+      "workerCacheLookupStart": 0,
+      "workerMatchedSourceType": "",
+      "workerFinalSourceType": "",
+      "redirectStart": 0,
+      "redirectEnd": 0,
+      "fetchStart": 61.39999997615814,
+      "domainLookupStart": 0,
+      "domainLookupEnd": 0,
+      "connectStart": 0,
+      "secureConnectionStart": 0,
+      "connectEnd": 0,
+      "requestStart": 0,
+      "responseStart": 0,
+      "firstInterimResponseStart": 0,
+      "finalResponseHeadersStart": 0,
+      "responseEnd": 61.39999997615814,
+      "transferSize": 0,
+      "encodedBodySize": 0,
+      "decodedBodySize": 0,
+      "responseStatus": 0,
+      "serverTiming": []
+    },
+    {
+      "name": "https://app-v3.rabbot.co/styles.4df5fdb4c4fed90d.css",
+      "entryType": "resource",
+      "startTime": 61.799999952316284,
+      "duration": 0,
+      "navigationId": 8021,
+      "initiatorType": "link",
+      "deliveryType": "cache",
+      "nextHopProtocol": "h2",
+      "renderBlockingStatus": "non-blocking",
+      "contentType": "text/css",
+      "contentEncoding": "",
+      "workerStart": 0,
+      "workerRouterEvaluationStart": 0,
+      "workerCacheLookupStart": 0,
+      "workerMatchedSourceType": "",
+      "workerFinalSourceType": "",
+      "redirectStart": 0,
+      "redirectEnd": 0,
+      "fetchStart": 61.799999952316284,
+      "domainLookupStart": 61.799999952316284,
+      "domainLookupEnd": 61.799999952316284,
+      "connectStart": 61.799999952316284,
+      "secureConnectionStart": 61.799999952316284,
+      "connectEnd": 61.799999952316284,
+      "requestStart": 61.799999952316284,
+      "responseStart": 61.799999952316284,
+      "firstInterimResponseStart": 0,
+      "finalResponseHeadersStart": 0,
+      "responseEnd": 61.799999952316284,
+      "transferSize": 0,
+      "encodedBodySize": 649969,
+      "decodedBodySize": 649969,
+      "responseStatus": 200,
+      "serverTiming": []
+    }
+  ],
+  "paints": [
+    {
+      "name": "first-paint",
+      "entryType": "paint",
+      "startTime": 256,
+      "duration": 0,
+      "navigationId": 8021,
+      "paintTime": 233.29999995231628,
+      "presentationTime": 256
+    },
+    {
+      "name": "first-contentful-paint",
+      "entryType": "paint",
+      "startTime": 256,
+      "duration": 0,
+      "navigationId": 8021,
+      "paintTime": 233.29999995231628,
+      "presentationTime": 256
+    }
+  ],
+  "probe": {
+    "longtasks": [
+      {
+        "startTime": 141.39999997615814,
+        "duration": 83,
+        "name": "self"
+      },
+      {
+        "startTime": 11848.5,
+        "duration": 158,
+        "name": "self"
+      },
+      {
+        "startTime": 12392.5,
+        "duration": 52,
+        "name": "self"
+      }
+    ],
+    "lcp": [
+      {
+        "startTime": 256,
+        "renderTime": 256,
+        "loadTime": 0,
+        "size": 527,
+        "url": "",
+        "tagName": "BUTTON",
+        "text": "SSO"
+      },
+      {
+        "startTime": 320,
+        "renderTime": 320,
+        "loadTime": 0,
+        "size": 3340,
+        "url": "",
+        "tagName": "DIV",
+        "text": " Acesse a plataforma "
+      }
+    ],
+    "cls": [
+      {
+        "startTime": 300.19999998807907,
+        "value": 0.0033595181613498264
+      },
+      {
+        "startTime": 391.69999998807907,
+        "value": 0.00003099101502218364
+      },
+      {
+        "startTime": 12105.099999964237,
+        "value": 6.226205825805664e-7
+      },
+      {
+        "startTime": 12902.799999952316,
+        "value": 0.0008402777777777779
+      }
+    ],
+    "events": [
+      {
+        "name": "beforeinput",
+        "startTime": 3841.099999964237,
+        "duration": 24,
+        "processingStart": 3841.199999988079,
+        "processingEnd": 3841.199999988079,
+        "interactionId": 0
+      },
+      {
+        "name": "input",
+        "startTime": 3843.699999988079,
+        "duration": 24,
+        "processingStart": 3845.099999964237,
+        "processingEnd": 3847.399999976158,
+        "interactionId": 0
+      },
+      {
+        "name": "beforeinput",
+        "startTime": 3877.399999976158,
+        "duration": 24,
+        "processingStart": 3877.399999976158,
+        "processingEnd": 3877.399999976158,
+        "interactionId": 0
+      },
+      {
+        "name": "input",
+        "startTime": 3878.699999988079,
+        "duration": 24,
+        "processingStart": 3879.2999999523163,
+        "processingEnd": 3880.699999988079,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerover",
+        "startTime": 3960.099999964237,
+        "duration": 40,
+        "processingStart": 3962.2999999523163,
+        "processingEnd": 3962.399999976158,
+        "interactionId": 0
+      }
+    ]
+  },
+  "cookies": "<redacted>",
+  "browserVersion": "156.0.8078.80",
+  "loginError": null,
+  "cdpMetrics": [
+    {
+      "name": "Timestamp",
+      "value": 450491.194525
+    },
+    {
+      "name": "AudioHandlers",
+      "value": 0
+    },
+    {
+      "name": "AudioWorkletProcessors",
+      "value": 0
+    },
+    {
+      "name": "Documents",
+      "value": 5
+    },
+    {
+      "name": "Frames",
+      "value": 6
+    }
+  ]
+}

@@ -1,0 +1,585 @@
+{
+  "url": "https://app-v3.rabbot.co/indicators",
+  "title": "Rabbot",
+  "text": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)",
+  "webpackGlobals": [
+    "webpackChunkrabbot_front_core",
+    "webpackChunkrabbot_front_indicators"
+  ],
+  "localStorage": {
+    "current-language": {
+      "length": 2,
+      "isJwt": false,
+      "jwtHeader": null,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "pt"
+    },
+    "user_id": "<redacted-id>",
+    "token_type": "<redacted>",
+    "tenant_logo": {
+      "length": 83,
+      "isJwt": false,
+      "jwtHeader": null,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "https://pdi.sada.com.br/static/media/adminLogo.c9097910ac2e1fe5a75f40d06acca743.svg"
+    },
+    "tenant_phone": "<redacted>",
+    "tenant_cnpj": "<redacted>",
+    "process_id": {
+      "length": 5,
+      "isJwt": false,
+      "jwtHeader": null,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "first"
+    },
+    "tenant_email": "<redacted>",
+    "avatar": {
+      "length": 0,
+      "isJwt": false,
+      "jwtHeader": null,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": ""
+    },
+    "power_bi_url": {
+      "length": 443,
+      "isJwt": false,
+      "jwtHeader": null,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "<redacted-power-bi-urls>"
+    },
+    "email": "<redacted>",
+    "tenant_legacy_id": {
+      "length": 2,
+      "isJwt": false,
+      "jwtHeader": null,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "73"
+    },
+    "emailNotification": "<redacted>",
+    "tenant_id": "<redacted-id>",
+    "tenant_name": {
+      "length": 16,
+      "isJwt": false,
+      "jwtHeader": null,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "<redacted>"
+    },
+    "tenant_path": {
+      "length": 15,
+      "isJwt": false,
+      "jwtHeader": null,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "sadacarreteiros"
+    },
+    "is_default_password": "<redacted>",
+    "auth_token": "<redacted>",
+    "password_last_shown_<redacted-id>": "<redacted>",
+    "tenant_profiles": {
+      "length": 2,
+      "isJwt": false,
+      "jwtHeader": null,
+      "jwtPayload": null,
+      "jsonKeys": [],
+      "preview": "[]"
+    },
+    "unique_name": {
+      "length": 27,
+      "isJwt": false,
+      "jwtHeader": null,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "<redacted>"
+    },
+    "user_name": {
+      "length": 27,
+      "isJwt": false,
+      "jwtHeader": null,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "<redacted>"
+    },
+    "tenant_subdomain": {
+      "length": 15,
+      "isJwt": false,
+      "jwtHeader": null,
+      "jwtPayload": null,
+      "jsonKeys": null,
+      "preview": "sadacarreteiros"
+    }
+  },
+  "sessionStorage": "<redacted>",
+  "serviceWorkers": [],
+  "cacheNames": [],
+  "navigation": [
+    {
+      "name": "<redacted-person-or-name>",
+      "entryType": "navigation",
+      "startTime": 0,
+      "duration": 417.10000002384186,
+      "navigationId": 8140,
+      "initiatorType": "navigation",
+      "deliveryType": "",
+      "nextHopProtocol": "h2",
+      "renderBlockingStatus": "non-blocking",
+      "contentType": "text/html",
+      "contentEncoding": "",
+      "workerStart": 0,
+      "workerRouterEvaluationStart": 0,
+      "workerCacheLookupStart": 0,
+      "workerMatchedSourceType": "",
+      "workerFinalSourceType": "",
+      "redirectStart": 0,
+      "redirectEnd": 0,
+      "fetchStart": 11.100000023841858,
+      "domainLookupStart": 11.100000023841858,
+      "domainLookupEnd": 11.100000023841858,
+      "connectStart": 11.100000023841858,
+      "secureConnectionStart": 11.100000023841858,
+      "connectEnd": 11.100000023841858,
+      "requestStart": 14.899999976158142,
+      "responseStart": 45.60000002384186,
+      "firstInterimResponseStart": 0,
+      "finalResponseHeadersStart": 45.60000002384186,
+      "responseEnd": 49.5,
+      "transferSize": 6556,
+      "encodedBodySize": 6256,
+      "decodedBodySize": 6256,
+      "responseStatus": 200,
+      "serverTiming": [],
+      "unloadEventStart": 56.19999998807907,
+      "unloadEventEnd": 56.19999998807907,
+      "domInteractive": 68.89999997615814,
+      "domContentLoadedEventStart": 130.10000002384186,
+      "domContentLoadedEventEnd": 138.80000001192093,
+      "domComplete": 416.39999997615814,
+      "loadEventStart": 416.60000002384186,
+      "loadEventEnd": 417.10000002384186,
+      "type": "navigate",
+      "redirectCount": 0,
+      "activationStart": 0,
+      "criticalCHRestart": 0,
+      "notRestoredReasons": null,
+      "confidence": {
+        "randomizedTriggerRate": 0.4994798,
+        "value": "high"
+      }
+    }
+  ],
+  "resources": [
+    {
+      "name": "<redacted-person-or-name>",
+      "entryType": "resource",
+      "startTime": 59.80000001192093,
+      "duration": 0,
+      "navigationId": 8140,
+      "initiatorType": "script",
+      "deliveryType": "cache",
+      "nextHopProtocol": "h2",
+      "renderBlockingStatus": "non-blocking",
+      "contentType": "text/javascript",
+      "contentEncoding": "",
+      "workerStart": 0,
+      "workerRouterEvaluationStart": 0,
+      "workerCacheLookupStart": 0,
+      "workerMatchedSourceType": "",
+      "workerFinalSourceType": "",
+      "redirectStart": 0,
+      "redirectEnd": 0,
+      "fetchStart": 59.80000001192093,
+      "domainLookupStart": 59.80000001192093,
+      "domainLookupEnd": 59.80000001192093,
+      "connectStart": 59.80000001192093,
+      "secureConnectionStart": 59.80000001192093,
+      "connectEnd": 59.80000001192093,
+      "requestStart": 59.80000001192093,
+      "responseStart": 59.80000001192093,
+      "firstInterimResponseStart": 0,
+      "finalResponseHeadersStart": 0,
+      "responseEnd": 59.80000001192093,
+      "transferSize": 0,
+      "encodedBodySize": 75452,
+      "decodedBodySize": 75452,
+      "responseStatus": 200,
+      "serverTiming": []
+    },
+    {
+      "name": "<redacted-person-or-name>",
+      "entryType": "resource",
+      "startTime": 59.89999997615814,
+      "duration": 0,
+      "navigationId": 8140,
+      "initiatorType": "script",
+      "deliveryType": "cache",
+      "nextHopProtocol": "h2",
+      "renderBlockingStatus": "non-blocking",
+      "contentType": "text/javascript",
+      "contentEncoding": "",
+      "workerStart": 0,
+      "workerRouterEvaluationStart": 0,
+      "workerCacheLookupStart": 0,
+      "workerMatchedSourceType": "",
+      "workerFinalSourceType": "",
+      "redirectStart": 0,
+      "redirectEnd": 0,
+      "fetchStart": 59.89999997615814,
+      "domainLookupStart": 59.89999997615814,
+      "domainLookupEnd": 59.89999997615814,
+      "connectStart": 59.89999997615814,
+      "secureConnectionStart": 59.89999997615814,
+      "connectEnd": 59.89999997615814,
+      "requestStart": 59.89999997615814,
+      "responseStart": 59.89999997615814,
+      "firstInterimResponseStart": 0,
+      "finalResponseHeadersStart": 0,
+      "responseEnd": 59.89999997615814,
+      "transferSize": 0,
+      "encodedBodySize": 44537,
+      "decodedBodySize": 44537,
+      "responseStatus": 200,
+      "serverTiming": []
+    },
+    {
+      "name": "<redacted-person-or-name>",
+      "entryType": "resource",
+      "startTime": 66.30000001192093,
+      "duration": 0,
+      "navigationId": 8140,
+      "initiatorType": "script",
+      "deliveryType": "",
+      "nextHopProtocol": "",
+      "renderBlockingStatus": "non-blocking",
+      "contentType": "",
+      "contentEncoding": "",
+      "workerStart": 0,
+      "workerRouterEvaluationStart": 0,
+      "workerCacheLookupStart": 0,
+      "workerMatchedSourceType": "",
+      "workerFinalSourceType": "",
+      "redirectStart": 0,
+      "redirectEnd": 0,
+      "fetchStart": 66.30000001192093,
+      "domainLookupStart": 0,
+      "domainLookupEnd": 0,
+      "connectStart": 0,
+      "secureConnectionStart": 0,
+      "connectEnd": 0,
+      "requestStart": 0,
+      "responseStart": 0,
+      "firstInterimResponseStart": 0,
+      "finalResponseHeadersStart": 0,
+      "responseEnd": 66.30000001192093,
+      "transferSize": 0,
+      "encodedBodySize": 0,
+      "decodedBodySize": 0,
+      "responseStatus": 0,
+      "serverTiming": []
+    },
+    {
+      "name": "<redacted-person-or-name>",
+      "entryType": "resource",
+      "startTime": 66.80000001192093,
+      "duration": 0,
+      "navigationId": 8140,
+      "initiatorType": "script",
+      "deliveryType": "",
+      "nextHopProtocol": "",
+      "renderBlockingStatus": "non-blocking",
+      "contentType": "",
+      "contentEncoding": "",
+      "workerStart": 0,
+      "workerRouterEvaluationStart": 0,
+      "workerCacheLookupStart": 0,
+      "workerMatchedSourceType": "",
+      "workerFinalSourceType": "",
+      "redirectStart": 0,
+      "redirectEnd": 0,
+      "fetchStart": 66.80000001192093,
+      "domainLookupStart": 0,
+      "domainLookupEnd": 0,
+      "connectStart": 0,
+      "secureConnectionStart": 0,
+      "connectEnd": 0,
+      "requestStart": 0,
+      "responseStart": 0,
+      "firstInterimResponseStart": 0,
+      "finalResponseHeadersStart": 0,
+      "responseEnd": 66.80000001192093,
+      "transferSize": 0,
+      "encodedBodySize": 0,
+      "decodedBodySize": 0,
+      "responseStatus": 0,
+      "serverTiming": []
+    }
+  ],
+  "paints": [
+    {
+      "name": "<redacted-person-or-name>",
+      "entryType": "paint",
+      "startTime": 280,
+      "duration": 0,
+      "navigationId": 8140,
+      "paintTime": 255.5,
+      "presentationTime": 280
+    },
+    {
+      "name": "<redacted-person-or-name>",
+      "entryType": "paint",
+      "startTime": 280,
+      "duration": 0,
+      "navigationId": 8140,
+      "paintTime": 255.5,
+      "presentationTime": 280
+    }
+  ],
+  "probe": {
+    "longtasks": [
+      {
+        "startTime": 87.89999997615814,
+        "duration": 52,
+        "attribution": [
+          {
+            "name": "<redacted-person-or-name>",
+            "containerType": "window",
+            "containerSrc": "",
+            "containerName": "",
+            "containerId": ""
+          }
+        ]
+      },
+      {
+        "startTime": 160.69999998807907,
+        "duration": 83,
+        "attribution": [
+          {
+            "name": "<redacted-person-or-name>",
+            "containerType": "window",
+            "containerSrc": "",
+            "containerName": "",
+            "containerId": ""
+          }
+        ]
+      },
+      {
+        "startTime": 4712.100000023842,
+        "duration": 86,
+        "attribution": [
+          {
+            "name": "<redacted-person-or-name>",
+            "containerType": "window",
+            "containerSrc": "",
+            "containerName": "",
+            "containerId": ""
+          }
+        ]
+      }
+    ],
+    "lcp": [
+      {
+        "startTime": 280,
+        "renderTime": 280,
+        "loadTime": 0,
+        "size": 527,
+        "url": "",
+        "tagName": "BUTTON",
+        "text": "SSO"
+      },
+      {
+        "startTime": 348,
+        "renderTime": 348,
+        "loadTime": 0,
+        "size": 3340,
+        "url": "",
+        "tagName": "DIV",
+        "text": " Acesse a plataforma "
+      }
+    ],
+    "cls": [
+      {
+        "startTime": 328,
+        "value": 0.0033595181613498264
+      },
+      {
+        "startTime": 422.10000002384186,
+        "value": 0.00003099101502218364
+      },
+      {
+        "startTime": 4894.600000023842,
+        "value": 6.226205825805664e-7
+      },
+      {
+        "startTime": 5743.300000011921,
+        "value": 0.0008402777777777779
+      }
+    ],
+    "events": [
+      {
+        "name": "<redacted-person-or-name>",
+        "startTime": 3570,
+        "duration": 24,
+        "processingStart": 3570,
+        "processingEnd": 3570.100000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "<redacted-person-or-name>",
+        "startTime": 3571.699999988079,
+        "duration": 24,
+        "processingStart": 3572.300000011921,
+        "processingEnd": 3573.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "<redacted-person-or-name>",
+        "startTime": 3590.5,
+        "duration": 24,
+        "processingStart": 3590.600000023842,
+        "processingEnd": 3590.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "<redacted-person-or-name>",
+        "startTime": 3591.199999988079,
+        "duration": 16,
+        "processingStart": 3591.399999976158,
+        "processingEnd": 3592.100000023842,
+        "interactionId": 0
+      }
+    ]
+  },
+  "iframes": [
+    {
+      "src": "https://app.powerbi.com/view?r=<redacted>",
+      "title": "powerBI",
+      "name": "<redacted-person-or-name>",
+      "id": "<redacted-id>",
+      "className": ""
+    }
+  ],
+  "buttons": [
+    {
+      "text": "",
+      "title": "",
+      "ariaLabel": null,
+      "disabled": false,
+      "className": "p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text"
+    },
+    {
+      "text": "",
+      "title": "",
+      "ariaLabel": null,
+      "disabled": false,
+      "className": "p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text"
+    },
+    {
+      "text": "",
+      "title": "",
+      "ariaLabel": null,
+      "disabled": false,
+      "className": "p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text"
+    },
+    {
+      "text": "",
+      "title": "",
+      "ariaLabel": null,
+      "disabled": true,
+      "className": "p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text"
+    }
+  ],
+  "links": [
+    {
+      "text": "Indicadores",
+      "href": "https://app-v3.rabbot.co/indicators",
+      "title": ""
+    },
+    {
+      "text": "Gestão diária",
+      "href": "https://app-v3.rabbot.co/gestao-diaria",
+      "title": ""
+    },
+    {
+      "text": "Aquisição de Peças",
+      "href": "https://app-v3.rabbot.co/acquisition",
+      "title": ""
+    },
+    {
+      "text": "Almoxarifado",
+      "href": "https://app-v3.rabbot.co/stock",
+      "title": ""
+    }
+  ],
+  "frames": [
+    {
+      "url": "https://app-v3.rabbot.co/indicators",
+      "title": "Rabbot",
+      "text": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)",
+      "buttons": [
+        {
+          "text": "",
+          "title": "",
+          "ariaLabel": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "title": "",
+          "ariaLabel": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "title": "",
+          "ariaLabel": null,
+          "disabled": false
+        },
+        {
+          "text": "",
+          "title": "",
+          "ariaLabel": null,
+          "disabled": true
+        }
+      ],
+      "bodyChildren": 7
+    },
+    {
+      "url": "https://app.powerbi.com/view?r=<redacted>",
+      "title": "Microsoft Power BI",
+      "text": "Mostrar os atalhos de teclado\nMostrar dicas do leitor de tela\nPular para o conteúdo principal\nRelatório do Power BI\nMês Atual\nÚltimo checklist registrado em: 04/11/2026 05:24\n\nSelecione o Período\n\n01/11/2026 – 04/11/2026\nPor Unidade\nPor Operador\nNC por Tipo\nNC por Período\nDias Entre Vistorias\n348\nTotal de Vistorias\nApontamentos por Unidade\n0\n2.000\nGOIANA/PE\nIGARAPÉ/MG\nBETIM PÁTIO VE…\nSBC/SP\nSÃO JOSÉ DOS …\nGRAVATAÍ/ RS\nSÃO JOSÉ CAMP…\nPÁTIO ANCHIET…\nARAQUARI/SC\n113505\n130151\n14536\n152992\n153125\n154148\n154281\n154291\n154292\n154392\n154841\n29960\n29987\nConformes\nNão Conform.\nApont. Não Conform. por Tipo\n0\n50\n100\nCONTRA GOLPE/PRO…\nBORRACHÃO\nLAUDO DE OPACIDADE\nPROTEÇÃO EVA\nSELO DE VISTORIA\nÓLEO/LUBRIFICANTES\nPARA-BRISA\nCABOS DE AÇO\nPNEUS\n117\n45\n31\n8\n8\n4\n4\n1\n1\n348\nAprovado\n0\nReprovado\n219\nApont. Não Conform.\nResultado inspeção\nAPROVADA\nAPROVADA,CARRETA COMRESTRIÇÕES\nAPROVADA, AMBASCOM RESTRIÇÕES\nAPROVADA,CAVALO COMRESTRIÇÕES\n315\n29\n2\n2\nÍndice de Não Conformidade por Veículo da Frota\nRolar para cima\nRolar para baixo\nRole para a esquerda\nRolar para a direita\nN° Frota\nEmpresas\nChecklists\nN. Conf.\nItens\nÍndice\n1135\nBRAZUL\n1\n1\n22\n4,55%\n11513\nTEGMA\n1\n3\n22\n13,64%\n1201\nBRAZUL\n1\n1\n22\n4,55%\n1202\nSADA TRANSPORTES\n1\n1\n22\n4,55%\n12052\nTEGMA\n1\n1\n22\n4,55%\n1245\nSADA TRANSPORTES\n1\n3\n22\n13,64%\n1276\nSADA TRANSPORTES\n1\n2\n22\n9,09%\n1301\nSADA TRANSPORTES\n1\n1\n22\n4,55%\n1319\nSADA TRANSPORTES\n1\n1\n22\n4,55%\n1343\nSADA TRANSPORTES\n1\n1\n22\n4,55%\n1377\nSADA TRANSPORTES\n1\n2\n22\n9,09%\n1724\nBRAZUL\n2\n5\n44\n11,36%\n1744\nBRAZUL\n1",
+      "buttons": [
+        {
+          "text": "Rolar para cima",
+          "title": "",
+          "ariaLabel": null,
+          "disabled": false
+        },
+        {
+          "text": "Rolar para baixo",
+          "title": "",
+          "ariaLabel": null,
+          "disabled": false
+        },
+        {
+          "text": "Role para a esquerda",
+          "title": "",
+          "ariaLabel": null,
+          "disabled": false
+        },
+        {
+          "text": "Rolar para a direita",
+          "title": "",
+          "ariaLabel": null,
+          "disabled": false
+        }
+      ],
+      "bodyChildren": 49
+    }
+  ],
+  "cookies": "<redacted>"
+}

@@ -1,0 +1,5054 @@
+{
+  "reportReadyMs": 22753,
+  "pbuttonCount": 6,
+  "controlHtml": "<app-dashboard-controls _ngcontent-ng-c3549371036=\"\" dashboardcontainerid=\"dashboard-fullscreen-container\" _nghost-ng-c1656170841=\"\"><div _ngcontent-ng-c1656170841=\"\" class=\"dashboard-controls\"><div _ngcontent-ng-c1656170841=\"\" class=\"controls-container\"><div _ngcontent-ng-c1656170841=\"\" class=\"controls-main-group\"><div _ngcontent-ng-c1656170841=\"\" class=\"control-group zoom-controls\"><p-button _ngcontent-ng-c1656170841=\"\" icon=\"pi pi-minus\" ptooltip=\"Diminuir zoom (-)\" tooltipposition=\"bottom\" severity=\"secondary\" class=\"p-element\"><button pripple=\"\" pautofocus=\"\" class=\"p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text\" type=\"button\" data-pc-name=\"button\" data-pc-section=\"root\"><!----><!----><span data-pc-section=\"icon\" class=\"p-button-icon pi pi-minus ng-star-inserted\"></span><!----><!----><!----><!----><!----><!----></button></p-button><!----><span _ngcontent-ng-c1656170841=\"\" class=\"zoom-label\">100%</span><p-button _ngcontent-ng-c1656170841=\"\" icon=\"pi pi-plus\" ptooltip=\"Aumentar zoom (+)\" tooltipposition=\"bottom\" severity=\"secondary\" class=\"p-element\"><button pripple=\"\" pautofocus=\"\" class=\"p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text\" type=\"button\" data-pc-name=\"button\" data-pc-section=\"root\"><!----><!----><span data-pc-section=\"icon\" class=\"p-button-icon pi pi-plus ng-star-inserted\"></span><!----><!----><!----><!----><!----><!----></button></p-button><!----><p-button _ngcontent-ng-c1656170841=\"\" icon=\"pi pi-refresh\" ptooltip=\"Resetar zoom (Ctrl+0)\" tooltipposition=\"bottom\" severity=\"secondary\" class=\"p-element\"><button pripple=\"\" pautofocus=\"\" class=\"p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text\" type=\"button\" data-pc-name=\"button\" data-pc-section=\"root\"><!----><!----><span data-pc-section=\"icon\" class=\"p-button-icon pi pi-refresh ng-star-inserted\"></span><!----><!----><!----><!----><!----><!----></button></p-button><!----></div><div _ngcontent-ng-c1656170841=\"\" class=\"control-divider ng-star-inserted\"></div><div _ngcontent-ng-c1656170841=\"\" class=\"control-group navigation-controls ng-star-inserted\"><p-button _ngcontent-ng-c1656170841=\"\" icon=\"pi pi-chevron-left\" ptooltip=\"Dashboard anterior (←)\" tooltipposition=\"bottom\" severity=\"secondary\" class=\"p-element p-disabled\"><button pripple=\"\" pautofocus=\"\" class=\"p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text\" disabled=\"\" type=\"button\" data-pc-name=\"button\" data-pc-section=\"root\"><!----><!----><span data-pc-section=\"icon\" class=\"p-button-icon pi pi-chevron-left ng-star-inserted\"></span><!----><!----><!----><!----><!----><!----></button></p-button><!----><span _ngcontent-ng-c1656170841=\"\" class=\"dashboard-counter\"> 1 de 3 </span><p-button _ngcontent-ng-c1656170841=\"\" icon=\"pi pi-chevron-right\" ptooltip=\"Próximo dashboard (→)\" tooltipposition=\"bottom\" severity=\"secondary\" class=\"p-element\"><button pripple=\"\" pautofocus=\"\" class=\"p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text\" type=\"button\" data-pc-name=\"button\" data-pc-section=\"root\"><!----><!----><span data-pc-section=\"icon\" class=\"p-button-icon pi pi-chevron-right ng-star-inserted\"></span><!----><!----><!----><!----><!----><!----></button></p-button><!----></div><!----><div _ngcontent-ng-c1656170841=\"\" class=\"control-divider\"></div><div _ngcontent-ng-c1656170841=\"\" class=\"control-group fullscreen-controls\"><p-button _ngcontent-ng-c1656170841=\"\" tooltipposition=\"bottom\" styleclass=\"fullscreen-btn\" class=\"p-element\"><button pripple=\"\" pautofocus=\"\" class=\"p-ripple p-element p-button p-component p-button-icon-only p-button-secondary p-button-rounded p-button-text fullscreen-btn\" type=\"button\" data-pc-name=\"button\" data-pc-section=\"root\"><!----><!----><span data-pc-section=\"icon\" class=\"p-button-icon pi pi-window-maximize ng-star-inserted\"></span><!----><!----><!----><!----><!----><!----></button></p-button><!----></div></div></div><div _ngcontent-ng-c1656170841=\"\" class=\"keyboard-shortcuts-hint\"><small _ngcontent-ng-c1656170841=\"\"><i _ngcontent-ng-c1656170841=\"\" class=\"pi pi-info-circle\"></i> Atalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar) </small></div></div></app-dashboard-controls>",
+  "steps": [
+    {
+      "name": "zoom-in",
+      "durationMs": 823,
+      "error": null,
+      "text": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n110%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)",
+      "fullscreen": false
+    },
+    {
+      "name": "zoom-out",
+      "durationMs": 798,
+      "error": null,
+      "text": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)",
+      "fullscreen": false
+    },
+    {
+      "name": "reset-zoom",
+      "durationMs": 808,
+      "error": null,
+      "text": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)",
+      "fullscreen": false
+    },
+    {
+      "name": "next-dashboard",
+      "durationMs": 816,
+      "error": null,
+      "text": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n2 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)",
+      "fullscreen": false
+    },
+    {
+      "name": "previous-dashboard",
+      "durationMs": 806,
+      "error": null,
+      "text": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)",
+      "fullscreen": false
+    },
+    {
+      "name": "fullscreen-enter",
+      "durationMs": 833,
+      "error": null,
+      "text": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)",
+      "fullscreen": true
+    },
+    {
+      "name": "fullscreen-exit",
+      "durationMs": 820,
+      "error": null,
+      "text": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)",
+      "fullscreen": false
+    },
+    {
+      "name": "powerbi-by-operator",
+      "durationMs": 986,
+      "error": null,
+      "text": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)",
+      "fullscreen": false
+    },
+    {
+      "name": "powerbi-by-unit",
+      "durationMs": 985,
+      "error": null,
+      "text": "Indicadores\nGestão diária\nAquisição de Peças\nAlmoxarifado\nDados da operação\nVisão histórica\nPortal Distribuidor\nServiços\nConfigurações\nAjuda\nIndicadores\nSADA Carga Geral\n<redacted-person>\n100%\n1 de 3\nAtalhos: F (tela cheia) | +/- (zoom) | Ctrl+0 (resetar)",
+      "fullscreen": false
+    }
+  ],
+  "reportTextPreview": "Mostrar os atalhos de teclado\nMostrar dicas do leitor de tela\nPular para o conteúdo principal\nRelatório do Power BI\nMês Atual\nÚltimo checklist registrado em: 04/11/2026 05:24\n\nSelecione o Período\n\n01/11/2026 – 04/11/2026\nPor Unidade\nPor Operador\nNC por Tipo\nNC por Período\nDias Entre Vistorias\n348\nTotal de Vistorias\nApontamentos por Unidade\n0\n2.000\nGOIANA/PE\nIGARAPÉ/MG\nBETIM PÁTIO VE…\nSBC/SP\nSÃO JOSÉ DOS …\nGRAVATAÍ/ RS\nSÃO JOSÉ CAMP…\nPÁTIO ANCHIET…\nARAQUARI/SC\n113505\n130151\n14536\n152992\n153125\n154148\n154281\n154291\n154292\n154392\n154841\n29960\n29987\nConformes\nNão Conform.\nApont. Não Conform. por Tipo\n0\n50\n100\nCONTRA GOLPE/PRO…\nBORRACHÃO\nLAUDO DE OPACIDADE\nPROTEÇÃO EVA\nSELO DE VISTORIA\nÓLEO/LUBRIFICANTES\nPARA-BRISA\nCABOS DE AÇO\nPNEUS\n117\n45\n31\n8\n8\n4\n4\n1\n1\n348\nAprovado\n0\nReprovado\n219\nApont. Não Conform.\nResultado inspeção\nAPROVADA\nAPROVADA,CARRETA COMRESTRIÇÕES\nAPROVADA, AMBASCOM RESTRIÇÕES\nAPROVADA,CAVALO COMRESTRIÇÕES\n315\n29\n2\n2\nÍndice de Não Conformidade por Veículo da Frota\nRolar para cima\nRolar para baixo\nRole para a esquerda\nRolar para a direita\n219\nNão Conformidades / Mês\n0,60\nDias Entre Vistorias\n2,86%\nÍndice de Não Conform.\n-\n+\n92%\nMicrosoft Power BI\n2de2\nRelatório Ampliado Para 92%",
+  "performance": {
+    "events": [
+      {
+        "name": "pointerover",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseover",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.600000023842,
+        "processingEnd": 23108.600000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseenter",
+        "duration": 40,
+        "startTime": 23107.19999998808,
+        "processingStart": 23108.69999998808,
+        "processingEnd": 23114.400000035763,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerdown",
+        "duration": 40,
+        "startTime": 23107.400000035763,
+        "processingStart": 23116.19999998808,
+        "processingEnd": 23117,
+        "interactionId": 3258
+      },
+      {
+        "name": "mousedown",
+        "duration": 40,
+        "startTime": 23107.400000035763,
+        "processingStart": 23117,
+        "processingEnd": 23117.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerup",
+        "duration": 40,
+        "startTime": 23107.69999998808,
+        "processingStart": 23118.5,
+        "processingEnd": 23118.600000023842,
+        "interactionId": 3258
+      },
+      {
+        "name": "mouseup",
+        "duration": 40,
+        "startTime": 23107.69999998808,
+        "processingStart": 23118.600000023842,
+        "processingEnd": 23118.69999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "click",
+        "duration": 40,
+        "startTime": 23107.69999998808,
+        "processingStart": 23118.69999998808,
+        "processingEnd": 23121.80000001192,
+        "interactionId": 3258
+      },
+      {
+        "name": "pointerout",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925,
+        "processingEnd": 23925,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925,
+        "processingEnd": 23925,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925,
+        "processingEnd": 23925,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925,
+        "processingEnd": 23925,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925,
+        "processingEnd": 23925,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerover",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925,
+        "processingEnd": 23925.100000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925.100000023842,
+        "processingEnd": 23925.100000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925.100000023842,
+        "processingEnd": 23925.100000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925.100000023842,
+        "processingEnd": 23925.100000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925.100000023842,
+        "processingEnd": 23925.100000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseout",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925.100000023842,
+        "processingEnd": 23925.100000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseleave",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925.100000023842,
+        "processingEnd": 23925.400000035763,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseover",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925.400000035763,
+        "processingEnd": 23925.400000035763,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseenter",
+        "duration": 24,
+        "startTime": 23923.69999998808,
+        "processingStart": 23925.400000035763,
+        "processingEnd": 23926.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "startTime": 23923.900000035763,
+        "processingStart": 23927.80000001192,
+        "processingEnd": 23928.400000035763,
+        "interactionId": 3265
+      },
+      {
+        "name": "mousedown",
+        "duration": 24,
+        "startTime": 23923.900000035763,
+        "processingStart": 23928.400000035763,
+        "processingEnd": 23928.5,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "startTime": 23924,
+        "processingStart": 23930,
+        "processingEnd": 23930,
+        "interactionId": 3265
+      },
+      {
+        "name": "mouseup",
+        "duration": 24,
+        "startTime": 23924,
+        "processingStart": 23930,
+        "processingEnd": 23930.100000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "startTime": 23924,
+        "processingStart": 23930.100000023842,
+        "processingEnd": 23931.5,
+        "interactionId": 3265
+      },
+      {
+        "name": "pointerout",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.19999998808,
+        "processingEnd": 24744.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.30000001192,
+        "processingEnd": 24744.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.30000001192,
+        "processingEnd": 24744.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.30000001192,
+        "processingEnd": 24744.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.30000001192,
+        "processingEnd": 24744.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerover",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.30000001192,
+        "processingEnd": 24744.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.30000001192,
+        "processingEnd": 24744.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.30000001192,
+        "processingEnd": 24744.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.30000001192,
+        "processingEnd": 24744.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.30000001192,
+        "processingEnd": 24744.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseout",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.30000001192,
+        "processingEnd": 24744.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseleave",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.30000001192,
+        "processingEnd": 24744.400000035763,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseover",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.400000035763,
+        "processingEnd": 24744.400000035763,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseenter",
+        "duration": 24,
+        "startTime": 24742.5,
+        "processingStart": 24744.400000035763,
+        "processingEnd": 24745.900000035763,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "startTime": 24742.80000001192,
+        "processingStart": 24747.100000023842,
+        "processingEnd": 24747.600000023842,
+        "interactionId": 3272
+      },
+      {
+        "name": "mousedown",
+        "duration": 24,
+        "startTime": 24742.80000001192,
+        "processingStart": 24747.600000023842,
+        "processingEnd": 24747.69999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "startTime": 24743.100000023842,
+        "processingStart": 24749.80000001192,
+        "processingEnd": 24749.900000035763,
+        "interactionId": 3272
+      },
+      {
+        "name": "mouseup",
+        "duration": 24,
+        "startTime": 24743.100000023842,
+        "processingStart": 24749.900000035763,
+        "processingEnd": 24749.900000035763,
+        "interactionId": 0
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "startTime": 24743.100000023842,
+        "processingStart": 24749.900000035763,
+        "processingEnd": 24751,
+        "interactionId": 3272
+      },
+      {
+        "name": "pointerout",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerover",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseout",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseleave",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.19999998808,
+        "processingEnd": 25541.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseover",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.30000001192,
+        "processingEnd": 25541.400000035763,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseenter",
+        "duration": 56,
+        "startTime": 25540.100000023842,
+        "processingStart": 25541.400000035763,
+        "processingEnd": 25567.69999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerdown",
+        "duration": 56,
+        "startTime": 25540.30000001192,
+        "processingStart": 25569.69999998808,
+        "processingEnd": 25571,
+        "interactionId": 3279
+      },
+      {
+        "name": "mousedown",
+        "duration": 56,
+        "startTime": 25540.30000001192,
+        "processingStart": 25571,
+        "processingEnd": 25571.100000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerup",
+        "duration": 56,
+        "startTime": 25540.400000035763,
+        "processingStart": 25573.600000023842,
+        "processingEnd": 25573.69999998808,
+        "interactionId": 3279
+      },
+      {
+        "name": "mouseup",
+        "duration": 56,
+        "startTime": 25540.400000035763,
+        "processingStart": 25573.69999998808,
+        "processingEnd": 25573.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "click",
+        "duration": 56,
+        "startTime": 25540.400000035763,
+        "processingStart": 25573.80000001192,
+        "processingEnd": 25576.30000001192,
+        "interactionId": 3279
+      },
+      {
+        "name": "pointerout",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31371.900000035763,
+        "processingEnd": 31372,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372,
+        "processingEnd": 31372,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372,
+        "processingEnd": 31372,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372,
+        "processingEnd": 31372,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372,
+        "processingEnd": 31372,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerover",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372,
+        "processingEnd": 31372,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372,
+        "processingEnd": 31372,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372,
+        "processingEnd": 31372,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372,
+        "processingEnd": 31372,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372,
+        "processingEnd": 31372,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseout",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372,
+        "processingEnd": 31372,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseleave",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372,
+        "processingEnd": 31372.100000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseover",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372.100000023842,
+        "processingEnd": 31372.100000023842,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseenter",
+        "duration": 24,
+        "startTime": 31370.900000035763,
+        "processingStart": 31372.100000023842,
+        "processingEnd": 31373.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerdown",
+        "duration": 24,
+        "startTime": 31371.100000023842,
+        "processingStart": 31374.600000023842,
+        "processingEnd": 31375.100000023842,
+        "interactionId": 3286
+      },
+      {
+        "name": "mousedown",
+        "duration": 24,
+        "startTime": 31371.100000023842,
+        "processingStart": 31375.100000023842,
+        "processingEnd": 31375.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerup",
+        "duration": 24,
+        "startTime": 31371.19999998808,
+        "processingStart": 31376.600000023842,
+        "processingEnd": 31376.600000023842,
+        "interactionId": 3286
+      },
+      {
+        "name": "mouseup",
+        "duration": 24,
+        "startTime": 31371.19999998808,
+        "processingStart": 31376.600000023842,
+        "processingEnd": 31376.69999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "click",
+        "duration": 24,
+        "startTime": 31371.19999998808,
+        "processingStart": 31376.69999998808,
+        "processingEnd": 31378.400000035763,
+        "interactionId": 3286
+      },
+      {
+        "name": "pointerout",
+        "duration": 16,
+        "startTime": 31380.69999998808,
+        "processingStart": 31381,
+        "processingEnd": 31381,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 16,
+        "startTime": 31380.69999998808,
+        "processingStart": 31381,
+        "processingEnd": 31381,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 16,
+        "startTime": 31380.69999998808,
+        "processingStart": 31381,
+        "processingEnd": 31381,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 16,
+        "startTime": 31380.69999998808,
+        "processingStart": 31381,
+        "processingEnd": 31381,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 16,
+        "startTime": 31380.69999998808,
+        "processingStart": 31381,
+        "processingEnd": 31381,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerover",
+        "duration": 16,
+        "startTime": 31380.69999998808,
+        "processingStart": 31381,
+        "processingEnd": 31381,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseout",
+        "duration": 16,
+        "startTime": 31380.69999998808,
+        "processingStart": 31381,
+        "processingEnd": 31381,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseleave",
+        "duration": 16,
+        "startTime": 31380.69999998808,
+        "processingStart": 31381,
+        "processingEnd": 31381.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseover",
+        "duration": 16,
+        "startTime": 31380.69999998808,
+        "processingStart": 31381.30000001192,
+        "processingEnd": 31381.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerout",
+        "duration": 120,
+        "startTime": 37208.5,
+        "processingStart": 37210.30000001192,
+        "processingEnd": 37210.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 120,
+        "startTime": 37208.5,
+        "processingStart": 37210.30000001192,
+        "processingEnd": 37210.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerover",
+        "duration": 120,
+        "startTime": 37208.5,
+        "processingStart": 37210.30000001192,
+        "processingEnd": 37210.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 120,
+        "startTime": 37208.5,
+        "processingStart": 37210.30000001192,
+        "processingEnd": 37210.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 120,
+        "startTime": 37208.5,
+        "processingStart": 37210.30000001192,
+        "processingEnd": 37210.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 120,
+        "startTime": 37208.5,
+        "processingStart": 37210.30000001192,
+        "processingEnd": 37210.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 120,
+        "startTime": 37208.5,
+        "processingStart": 37210.30000001192,
+        "processingEnd": 37210.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 120,
+        "startTime": 37208.5,
+        "processingStart": 37210.30000001192,
+        "processingEnd": 37210.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseout",
+        "duration": 120,
+        "startTime": 37208.5,
+        "processingStart": 37210.30000001192,
+        "processingEnd": 37210.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseover",
+        "duration": 120,
+        "startTime": 37208.5,
+        "processingStart": 37210.30000001192,
+        "processingEnd": 37210.30000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseenter",
+        "duration": 120,
+        "startTime": 37208.5,
+        "processingStart": 37210.40000003576,
+        "processingEnd": 37213.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerdown",
+        "duration": 120,
+        "startTime": 37209.10000002384,
+        "processingStart": 37214.40000003576,
+        "processingEnd": 37215.30000001192,
+        "interactionId": 3293
+      },
+      {
+        "name": "mousedown",
+        "duration": 120,
+        "startTime": 37209.10000002384,
+        "processingStart": 37215.30000001192,
+        "processingEnd": 37215.40000003576,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerup",
+        "duration": 120,
+        "startTime": 37209.5,
+        "processingStart": 37217.40000003576,
+        "processingEnd": 37217.69999998808,
+        "interactionId": 3293
+      },
+      {
+        "name": "mouseup",
+        "duration": 120,
+        "startTime": 37209.5,
+        "processingStart": 37217.69999998808,
+        "processingEnd": 37217.90000003576,
+        "interactionId": 0
+      },
+      {
+        "name": "click",
+        "duration": 120,
+        "startTime": 37209.5,
+        "processingStart": 37217.90000003576,
+        "processingEnd": 37223.90000003576,
+        "interactionId": 3293
+      },
+      {
+        "name": "pointerout",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerover",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseout",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.80000001192,
+        "processingEnd": 37315.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseleave",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37315.90000003576,
+        "processingEnd": 37316,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseover",
+        "duration": 64,
+        "startTime": 37313,
+        "processingStart": 37316,
+        "processingEnd": 37316.10000002384,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerout",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerover",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.80000001192,
+        "processingEnd": 38057.80000001192,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseout",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.90000003576,
+        "processingEnd": 38057.90000003576,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseover",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.90000003576,
+        "processingEnd": 38057.90000003576,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseenter",
+        "duration": 304,
+        "startTime": 38055.80000001192,
+        "processingStart": 38057.90000003576,
+        "processingEnd": 38059.10000002384,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerdown",
+        "duration": 304,
+        "startTime": 38056.10000002384,
+        "processingStart": 38060.69999998808,
+        "processingEnd": 38061.80000001192,
+        "interactionId": 3300
+      },
+      {
+        "name": "mousedown",
+        "duration": 304,
+        "startTime": 38056.10000002384,
+        "processingStart": 38061.80000001192,
+        "processingEnd": 38061.90000003576,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerup",
+        "duration": 304,
+        "startTime": 38056.19999998808,
+        "processingStart": 38062,
+        "processingEnd": 38062.10000002384,
+        "interactionId": 3300
+      },
+      {
+        "name": "mouseup",
+        "duration": 304,
+        "startTime": 38056.19999998808,
+        "processingStart": 38062.10000002384,
+        "processingEnd": 38062.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "click",
+        "duration": 304,
+        "startTime": 38056.19999998808,
+        "processingStart": 38062.19999998808,
+        "processingEnd": 38066.30000001192,
+        "interactionId": 3300
+      },
+      {
+        "name": "pointerout",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38147.90000003576,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerover",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "pointerenter",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148,
+        "processingEnd": 38148,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseout",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148.10000002384,
+        "processingEnd": 38148.10000002384,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseleave",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148.10000002384,
+        "processingEnd": 38148.19999998808,
+        "interactionId": 0
+      },
+      {
+        "name": "mouseover",
+        "duration": 352,
+        "startTime": 38146.10000002384,
+        "processingStart": 38148.19999998808,
+        "processingEnd": 38148.19999998808,
+        "interactionId": 0
+      }
+    ],
+    "longtasks": [
+      {
+        "startTime": 153.69999998807907,
+        "duration": 87
+      },
+      {
+        "startTime": 1138.6000000238419,
+        "duration": 68
+      },
+      {
+        "startTime": 1320.1000000238419,
+        "duration": 63
+      }
+    ],
+    "navigation": [
+      {
+        "name": "https://app-v3.rabbot.co/indicators",
+        "entryType": "navigation",
+        "startTime": 0,
+        "duration": 1209.300000011921,
+        "navigationId": 391,
+        "initiatorType": "navigation",
+        "deliveryType": "",
+        "nextHopProtocol": "h2",
+        "renderBlockingStatus": "non-blocking",
+        "contentType": "text/html",
+        "contentEncoding": "",
+        "workerStart": 0,
+        "workerRouterEvaluationStart": 0,
+        "workerCacheLookupStart": 0,
+        "workerMatchedSourceType": "",
+        "workerFinalSourceType": "",
+        "redirectStart": 0,
+        "redirectEnd": 0,
+        "fetchStart": 1.300000011920929,
+        "domainLookupStart": 1.300000011920929,
+        "domainLookupEnd": 1.300000011920929,
+        "connectStart": 1.300000011920929,
+        "secureConnectionStart": 1.300000011920929,
+        "connectEnd": 1.300000011920929,
+        "requestStart": 3.400000035762787,
+        "responseStart": 49,
+        "firstInterimResponseStart": 0,
+        "finalResponseHeadersStart": 49,
+        "responseEnd": 50.40000003576279,
+        "transferSize": 6556,
+        "encodedBodySize": 6256,
+        "decodedBodySize": 6256,
+        "responseStatus": 200,
+        "serverTiming": [],
+        "unloadEventStart": 59.30000001192093,
+        "unloadEventEnd": 59.30000001192093,
+        "domInteractive": 76.19999998807907,
+        "domContentLoadedEventStart": 236.9000000357628,
+        "domContentLoadedEventEnd": 241.30000001192093,
+        "domComplete": 1208.9000000357628,
+        "loadEventStart": 1209,
+        "loadEventEnd": 1209.300000011921,
+        "type": "navigate",
+        "redirectCount": 0,
+        "activationStart": 0,
+        "criticalCHRestart": 0,
+        "notRestoredReasons": null,
+        "confidence": {
+          "randomizedTriggerRate": 0.4994798,
+          "value": "low"
+        }
+      }
+    ]
+  },
+  "responses": [
+    {
+      "at": 1793796896434,
+      "method": "POST",
+      "url": "https://api-v3.rabbot.co/v1/auth/token",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796895777.553,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.374,
+        "responseStart": 648.35,
+        "responseEnd": 782.342
+      },
+      "contentType": "application/json; charset=utf-8",
+      "server": "Kestrel",
+      "postDataShape": {
+        "email": "string",
+        "password": "string",
+        "origin": "string"
+      }
+    },
+    {
+      "at": 1793796896556,
+      "method": "GET",
+      "url": "https://api-v3.rabbot.co/v1/user/:uuid",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796896467.8418,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.343,
+        "responseStart": 82.705,
+        "responseEnd": 119.095
+      },
+      "contentType": "application/json; charset=utf-8",
+      "server": "Kestrel",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796896634,
+      "method": "GET",
+      "url": "https://api-v3.rabbot.co/v1/tenant/:objectId",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796896588.135,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.718,
+        "responseStart": 37.48,
+        "responseEnd": 72.428
+      },
+      "contentType": "application/json; charset=utf-8",
+      "server": "Kestrel",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796896800,
+      "method": "GET",
+      "url": "https://api-v3.rabbot.co/v1/tenant/:objectId",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796896701.3308,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.443,
+        "responseStart": 38.793,
+        "responseEnd": 42.719
+      },
+      "contentType": "application/json; charset=utf-8",
+      "server": "Kestrel",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796896828,
+      "method": "POST",
+      "url": "https://api-v3.rabbot.co/v1/saas/communication/Search",
+      "status": 201,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796896703.609,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.363,
+        "responseStart": 51.096,
+        "responseEnd": 87.905
+      },
+      "contentLength": "98",
+      "contentType": "application/json; charset=utf-8",
+      "postDataShape": {
+        "query": {
+          "type": "array",
+          "length": 1,
+          "items": {
+            "fieldName": "string",
+            "operator": "string",
+            "values": {
+              "type": "array",
+              "length": 1,
+              "items": "string"
+            }
+          }
+        },
+        "sorting": {
+          "type": "array",
+          "length": 1,
+          "items": {
+            "fieldName": "string",
+            "order": "string"
+          }
+        },
+        "pagination": {
+          "pageNumber": "number",
+          "pageSize": "number"
+        }
+      }
+    },
+    {
+      "at": 1793796897082,
+      "method": "GET",
+      "url": "https://app.powerbi.com/view?r=<redacted>",
+      "status": 200,
+      "type": "document",
+      "timing": {
+        "startTime": 1793796896824.218,
+        "domainLookupStart": 0,
+        "domainLookupEnd": 45.911,
+        "connectStart": 46.136,
+        "secureConnectionStart": 83.259,
+        "connectEnd": 130.792,
+        "requestStart": 131.043,
+        "responseStart": 253.598,
+        "responseEnd": 645.573
+      },
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache, no-store, must-revalidate, max-age=0",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796897266,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/styles/reportembed.bundle.min.7e571a63e6dd7b4ff05e.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796897109.2898,
+        "domainLookupStart": 0,
+        "domainLookupEnd": 42.071,
+        "connectStart": 44.684,
+        "secureConnectionStart": 75.288,
+        "connectEnd": 110.443,
+        "requestStart": 110.708,
+        "responseStart": 152.928,
+        "responseEnd": 175.763
+      },
+      "contentLength": "30615",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796897268,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/styles/reportembed.external.bundle.min.aa6da05debedb1eb858f.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796897107.5498,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 113.314,
+        "responseStart": 155.399,
+        "responseEnd": 215.39
+      },
+      "contentLength": "55072",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796897269,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/spinner-PBI-logo.150b66cb3782a15fdd41.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796897119.581,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 101.39,
+        "responseStart": 143.679,
+        "responseEnd": 196.227
+      },
+      "contentLength": "939",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796897315,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery.globalize/globalize.min.c64f544570ca82c93ed3.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796897120.095,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 100.799,
+        "responseStart": 143.453,
+        "responseEnd": 199.749
+      },
+      "contentLength": "6127",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796897348,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery.globalize/globalize.culture.pt-BR.f17535e4f0c84ec61180.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796897282.5771,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.616,
+        "responseStart": 36.914,
+        "responseEnd": 213.239
+      },
+      "contentLength": "894",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796897666,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/stylelibrary.min.748208100c936777c5b6.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796897582.556,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.815,
+        "responseStart": 76.347,
+        "responseEnd": 80.205
+      },
+      "contentLength": "940",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796897674,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportembed.externals.bundle.min.631d459672677674b917.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796897580.6938,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.883,
+        "responseStart": 32.984,
+        "responseEnd": 77.901
+      },
+      "contentLength": "217228",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796897676,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery-ui.min.54471b21b524931a54a1.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796897582.9128,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.691,
+        "responseStart": 76.389,
+        "responseEnd": 82.17
+      },
+      "contentLength": "28724",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796897957,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.vendors.min.473b82fb7e9d1f24d1c1.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796897583.161,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.595,
+        "responseStart": 76.374,
+        "responseEnd": 316.158
+      },
+      "contentLength": "1713064",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796898325,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.min.e3258ff19416ab305fb7.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796897584.425,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.26,
+        "responseStart": 75.315,
+        "responseEnd": 508.162
+      },
+      "contentLength": "2981401",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796901196,
+      "method": "POST",
+      "url": "https://api-v3.rabbot.co/v1/saas/communication/Search",
+      "status": 201,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796901115.752,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.411,
+        "responseStart": 41.682,
+        "responseEnd": 77.609
+      },
+      "contentLength": "98",
+      "contentType": "application/json; charset=utf-8",
+      "postDataShape": {
+        "query": {
+          "type": "array",
+          "length": 1,
+          "items": {
+            "fieldName": "string",
+            "operator": "string",
+            "values": {
+              "type": "array",
+              "length": 1,
+              "items": "string"
+            }
+          }
+        },
+        "sorting": {
+          "type": "array",
+          "length": 1,
+          "items": {
+            "fieldName": "string",
+            "order": "string"
+          }
+        },
+        "pagination": {
+          "pageNumber": "number",
+          "pageSize": "number"
+        }
+      }
+    },
+    {
+      "at": 1793796901228,
+      "method": "GET",
+      "url": "https://api-v3.rabbot.co/v1/tenant/:objectId",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796901146.9077,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.456,
+        "responseStart": 34.394,
+        "responseEnd": 72.462
+      },
+      "contentType": "application/json; charset=utf-8",
+      "server": "Kestrel",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796901299,
+      "method": "GET",
+      "url": "https://app.powerbi.com/view?r=<redacted>",
+      "status": 200,
+      "type": "document",
+      "timing": {
+        "startTime": 1793796901245.9768,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.416,
+        "responseStart": 50.118,
+        "responseEnd": 465.11
+      },
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache, no-store, must-revalidate, max-age=0",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796901325,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/styles/reportembed.external.bundle.min.aa6da05debedb1eb858f.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796901320.963,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.324,
+        "responseEnd": 0.324
+      },
+      "contentLength": "55072",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796901326,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/styles/reportembed.bundle.min.7e571a63e6dd7b4ff05e.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796901321.362,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.334,
+        "responseEnd": 0.334
+      },
+      "contentLength": "30615",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796901329,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/spinner-PBI-logo.150b66cb3782a15fdd41.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796901321.822,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.156,
+        "responseEnd": 0.156
+      },
+      "contentLength": "939",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796901329,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery.globalize/globalize.min.c64f544570ca82c93ed3.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796901322.042,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.128,
+        "responseEnd": 0.128
+      },
+      "contentLength": "6127",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796901329,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery.globalize/globalize.culture.pt-BR.f17535e4f0c84ec61180.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796901322.239,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.123,
+        "responseEnd": 0.123
+      },
+      "contentLength": "894",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796901810,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/stylelibrary.min.748208100c936777c5b6.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796901775.686,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.079,
+        "responseStart": 0.182,
+        "responseEnd": 9.392
+      },
+      "contentLength": "940",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796901815,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery-ui.min.54471b21b524931a54a1.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796901776.5012,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.082,
+        "responseStart": 0.907,
+        "responseEnd": 15.91
+      },
+      "contentLength": "28724",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796901842,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportembed.externals.bundle.min.631d459672677674b917.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796901767.488,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.126,
+        "responseStart": 0.278,
+        "responseEnd": 8.435
+      },
+      "contentLength": "217228",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796902028,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.vendors.min.473b82fb7e9d1f24d1c1.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796901776.714,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.039,
+        "responseStart": 1.796,
+        "responseEnd": 161.671
+      },
+      "contentLength": "1713064",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796902427,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.min.e3258ff19416ab305fb7.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796901777.111,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.09,
+        "responseStart": 2.894,
+        "responseEnd": 441.375
+      },
+      "contentLength": "2981401",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796909097,
+      "method": "GET",
+      "url": "https://app.powerbi.com/13.0.28521.329/scripts/hash-manifest.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796901746.9849,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.478,
+        "responseStart": 7140.478,
+        "responseEnd": 7315.494
+      },
+      "contentLength": "500862",
+      "contentType": "application/javascript; charset=utf-8",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796912706,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.app-insights.min.5f87d091c178a466a1cc.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796910820.891,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.927,
+        "responseStart": 33.036,
+        "responseEnd": 44.954
+      },
+      "contentLength": "63420",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796913068,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.fluent-no-header-teal.json.min.00eb9040e742545ef071.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796912940.45,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.314,
+        "responseStart": 33.777,
+        "responseEnd": 35.456
+      },
+      "contentLength": "6736",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796913069,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.reportEmbed.fabricUXVendors.min.01fe282185966478fac7.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796912937.56,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.265,
+        "responseStart": 30.001,
+        "responseEnd": 41.488
+      },
+      "contentLength": "98827",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796913270,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.json-contracts.min.3ef5a4f1e66d726fab2c.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796913158.314,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.364,
+        "responseStart": 29.277,
+        "responseEnd": 31.971
+      },
+      "contentLength": "11593",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796913441,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/fonts/PowrMDL3.fa7dc9744c4804830659.woff",
+      "status": 200,
+      "type": "font",
+      "timing": {
+        "startTime": 1793796913265.958,
+        "domainLookupStart": 0.477,
+        "domainLookupEnd": 0.501,
+        "connectStart": 0.501,
+        "secureConnectionStart": 27.963,
+        "connectEnd": 60.154,
+        "requestStart": 60.359,
+        "responseStart": 97.498,
+        "responseEnd": 166.471
+      },
+      "contentLength": "104729",
+      "contentType": "font/woff",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796914124,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.schema-validator.min.e01f03c5b71c4f5a6632.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796914082.908,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.476,
+        "responseStart": 29.083,
+        "responseEnd": 31.069
+      },
+      "contentLength": "3518",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796914231,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/share-facebook.540e7e87b568d0d2ad97.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796914102.097,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.533,
+        "responseStart": 31.229,
+        "responseEnd": 33.877
+      },
+      "contentLength": "283",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796914232,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/share-twitter.c94072a684b92b928aae.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796914103.1038,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.584,
+        "responseStart": 30.67,
+        "responseEnd": 33.731
+      },
+      "contentLength": "393",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796914233,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/share-linkedIn.5b7b4c094669d1400606.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796914103.465,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.292,
+        "responseStart": 30.588,
+        "responseEnd": 33.806
+      },
+      "contentLength": "354",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796914493,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/externals/jquery-ui.min.1430cb45089bd086026b.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796914327.409,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.284,
+        "responseStart": 38.742,
+        "responseEnd": 43.846
+      },
+      "contentLength": "4337",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796914512,
+      "method": "GET",
+      "url": "https://pbivisuals.powerbi.com/approvedResources.json",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796914087.2222,
+        "domainLookupStart": 0.137,
+        "domainLookupEnd": 26.023,
+        "connectStart": 26.209,
+        "secureConnectionStart": 57.455,
+        "connectEnd": 94.936,
+        "requestStart": 95.264,
+        "responseStart": 130.223,
+        "responseEnd": 278.902
+      },
+      "contentLength": "185643",
+      "contentType": "application/json",
+      "cacheControl": "max-age=3600",
+      "server": "Microsoft-IIS/10.0",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796914538,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.reportEmbed.visuals.min.2d55a147628bb5bb6229.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796914323.442,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.534,
+        "responseStart": 31.759,
+        "responseEnd": 48.766
+      },
+      "contentLength": "89788",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796914539,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.insightsui-internal.min.6fa28cb45328441b8c08.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796914324.2031,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.329,
+        "responseStart": 30.943,
+        "responseEnd": 49.767
+      },
+      "contentLength": "189684",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796914646,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.ExplorationPersistentState.min.994674476d530d4e62ed.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796914563.947,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.406,
+        "responseStart": 29.144,
+        "responseEnd": 31.876
+      },
+      "contentLength": "6723",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796914651,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/externals/powerbi-models.min.8572042fc36d45845d7a.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796914584.3257,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.452,
+        "responseStart": 31.457,
+        "responseEnd": 36.013
+      },
+      "contentLength": "14135",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796914652,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/externals/jquery-ui.min.02de7165092644634e71.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796914584.2522,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.251,
+        "responseStart": 30.926,
+        "responseEnd": 36.589
+      },
+      "contentLength": "28861",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796914752,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.visual-container-skittles.min.91e7558e70d597f2dad5.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796914706.881,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 1.775,
+        "responseStart": 31.181,
+        "responseEnd": 34.45
+      },
+      "contentLength": "5701",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796919271,
+      "method": "GET",
+      "url": "https://app.powerbi.com/13.0.28521.329/sharedresources/BaseThemes/CY21SU04.json",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796914718.997,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.849,
+        "responseStart": 4420.461,
+        "responseEnd": 4423.172
+      },
+      "contentLength": "1496",
+      "contentType": "application/json",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796919273,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/styles/pivotTableVisuals.min.792b530749fb65be15fc.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796919237.6099,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.477,
+        "responseStart": 29.162,
+        "responseEnd": 32.272
+      },
+      "contentLength": "1898",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796919391,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.CopyVisualImage.min.3948004ac4cba30b336f.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796919262.544,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.351,
+        "responseStart": 29.827,
+        "responseEnd": 32.193
+      },
+      "contentLength": "511",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796919409,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/fluentui-icons.17918ae59b796f4758d2.svg",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796919313.028,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.463,
+        "responseStart": 35.042,
+        "responseEnd": 47.264
+      },
+      "contentLength": "80859",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796921251,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.ShapeVisual.min.807f933893faebaae85c.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796920768.925,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.678,
+        "responseStart": 43.027,
+        "responseEnd": 47.158
+      },
+      "contentLength": "31618",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796921253,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.BasicShapeVisual.min.8cfc4363f17789790446.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796920771.3362,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.36,
+        "responseStart": 40.913,
+        "responseEnd": 52.384
+      },
+      "contentLength": "35240",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796921253,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.SingleValueVisuals.min.8b0f8f76a05ecbcad3c3.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796920775.2449,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.241,
+        "responseStart": 37.413,
+        "responseEnd": 46.785
+      },
+      "contentLength": "13228",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796921253,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.ImageVisual.min.c0e1a00e7af5a4d4018c.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796920777.523,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.203,
+        "responseStart": 44.43,
+        "responseEnd": 47.994
+      },
+      "contentLength": "3494",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796921256,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.SlicerVisual.min.6d09669a5223fa4c553f.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796920773.325,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.279,
+        "responseStart": 39.105,
+        "responseEnd": 52.848
+      },
+      "contentLength": "65467",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796921256,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.TextboxVisual.min.6630b2ffb1789cf80493.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796920776.5488,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.217,
+        "responseStart": 44.946,
+        "responseEnd": 53.841
+      },
+      "contentLength": "82601",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796921256,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.CartesianVisuals.min.3c38dab1f7b27e5aee25.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796920791.909,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.515,
+        "responseStart": 37.301,
+        "responseEnd": 83.406
+      },
+      "contentLength": "790539",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796921257,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.PivotTableVisuals.min.b807273fe9cec71766cd.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796920802.027,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.977,
+        "responseStart": 69.159,
+        "responseEnd": 78.88
+      },
+      "contentLength": "123926",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796921822,
+      "method": "GET",
+      "url": "blob:https://app.powerbi.com/0bafa5f5-382f-48cc-822c-54479b2dcd0c",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796921738.494,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 1.672,
+        "responseEnd": 1.672
+      },
+      "contentLength": "394",
+      "contentType": "image/png",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796921822,
+      "method": "GET",
+      "url": "blob:https://app.powerbi.com/b7b523d2-5d93-46bf-a2f7-d4bbfb423b55",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796921738.9,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 1.459,
+        "responseEnd": 1.459
+      },
+      "contentLength": "1101",
+      "contentType": "image/png",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796922451,
+      "method": "GET",
+      "url": "https://appsource.powerbi.com/visuals.json",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796920680.077,
+        "domainLookupStart": 0.194,
+        "domainLookupEnd": 29.525,
+        "connectStart": 29.86,
+        "secureConnectionStart": 195.243,
+        "connectEnd": 436.753,
+        "requestStart": 437.245,
+        "responseStart": 573.328,
+        "responseEnd": 575.543
+      },
+      "contentLength": "15314",
+      "contentType": "application/json",
+      "cacheControl": "max-age=3600",
+      "server": "Microsoft-IIS/10.0",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796922485,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/fonts/PowerVisuals.46050bbbacf2159d2478.woff",
+      "status": 200,
+      "type": "font",
+      "timing": {
+        "startTime": 1793796922433.4731,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.305,
+        "responseStart": 43.932,
+        "responseEnd": 107.56
+      },
+      "contentLength": "7151",
+      "contentType": "font/woff",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796922495,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/fonts/PowrMDL2.0fdf4eca4e7765ee8d57.woff",
+      "status": 200,
+      "type": "font",
+      "timing": {
+        "startTime": 1793796922432.228,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.507,
+        "responseStart": 44.594,
+        "responseEnd": 114.184
+      },
+      "contentLength": "51272",
+      "contentType": "font/woff",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926123,
+      "method": "GET",
+      "url": "https://app.powerbi.com/view?r=<redacted>",
+      "status": 200,
+      "type": "document",
+      "timing": {
+        "startTime": 1793796925339.005,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.44,
+        "responseStart": 779.531,
+        "responseEnd": 1119.524
+      },
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache, no-store, must-revalidate, max-age=0",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926287,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/styles/reportembed.external.bundle.min.aa6da05debedb1eb858f.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796926284.036,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.334,
+        "responseEnd": 0.334
+      },
+      "contentLength": "55072",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926288,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/styles/reportembed.bundle.min.7e571a63e6dd7b4ff05e.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796926284.461,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.121,
+        "responseEnd": 0.121
+      },
+      "contentLength": "30615",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926288,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/spinner-PBI-logo.150b66cb3782a15fdd41.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796926284.7659,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.205,
+        "responseEnd": 0.205
+      },
+      "contentLength": "939",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926288,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery.globalize/globalize.min.c64f544570ca82c93ed3.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796926285.032,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.138,
+        "responseEnd": 0.138
+      },
+      "contentLength": "6127",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926289,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery.globalize/globalize.culture.pt-BR.f17535e4f0c84ec61180.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796926285.2358,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.112,
+        "responseEnd": 0.112
+      },
+      "contentLength": "894",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926318,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/fonts/PowrMDL2.0fdf4eca4e7765ee8d57.woff",
+      "status": 200,
+      "type": "font",
+      "timing": {
+        "startTime": 1793796926309.0352,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.189,
+        "responseEnd": 0.189
+      },
+      "contentLength": "51272",
+      "contentType": "font/woff",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926318,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/fonts/PowrMDL3.fa7dc9744c4804830659.woff",
+      "status": 200,
+      "type": "font",
+      "timing": {
+        "startTime": 1793796926310.27,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.128,
+        "responseEnd": 0.128
+      },
+      "contentLength": "104729",
+      "contentType": "font/woff",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926319,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/fonts/PowerVisuals.46050bbbacf2159d2478.woff",
+      "status": 200,
+      "type": "font",
+      "timing": {
+        "startTime": 1793796926310.4702,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.088,
+        "responseEnd": 0.088
+      },
+      "contentLength": "7151",
+      "contentType": "font/woff",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926561,
+      "method": "GET",
+      "url": "https://app.powerbi.com/13.0.28521.329/scripts/hash-manifest.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796926529.4148,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.235,
+        "responseEnd": 0.235
+      },
+      "contentLength": "500862",
+      "contentType": "application/javascript; charset=utf-8",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926639,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportembed.externals.bundle.min.631d459672677674b917.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796926562.2449,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.251,
+        "responseEnd": 0.251
+      },
+      "contentLength": "217228",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926651,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/stylelibrary.min.748208100c936777c5b6.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796926640.992,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.272,
+        "responseEnd": 0.272
+      },
+      "contentLength": "940",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926652,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery-ui.min.54471b21b524931a54a1.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796926642.367,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.202,
+        "responseEnd": 0.202
+      },
+      "contentLength": "28724",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796926808,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.vendors.min.473b82fb7e9d1f24d1c1.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796926652.1968,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.232,
+        "responseEnd": 0.232
+      },
+      "contentLength": "1713064",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796927570,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.min.e3258ff19416ab305fb7.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796926807.988,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.223,
+        "responseEnd": 0.223
+      },
+      "contentLength": "2981401",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796927571,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.app-insights.min.5f87d091c178a466a1cc.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796926824.744,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 1.611,
+        "responseEnd": 1.611
+      },
+      "contentLength": "63420",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796927680,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.reportEmbed.fabricUXVendors.min.01fe282185966478fac7.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796927673.021,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.54,
+        "responseEnd": 0.54
+      },
+      "contentLength": "98827",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796927681,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.fluent-no-header-teal.json.min.00eb9040e742545ef071.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796927674.1482,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.372,
+        "responseEnd": 0.372
+      },
+      "contentLength": "6736",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796927741,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.json-contracts.min.3ef5a4f1e66d726fab2c.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796927699.387,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.945,
+        "responseEnd": 0.945
+      },
+      "contentLength": "11593",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796928659,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.reportEmbed.visuals.min.2d55a147628bb5bb6229.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796928475.167,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 1.058,
+        "responseEnd": 1.058
+      },
+      "contentLength": "89788",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796928659,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.insightsui-internal.min.6fa28cb45328441b8c08.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796928476.4668,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.549,
+        "responseEnd": 0.549
+      },
+      "contentLength": "189684",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796928661,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/externals/jquery-ui.min.1430cb45089bd086026b.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796928478.413,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.408,
+        "responseEnd": 0.408
+      },
+      "contentLength": "4337",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796928661,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/share-facebook.540e7e87b568d0d2ad97.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796928650.6392,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.45,
+        "responseEnd": 0.45
+      },
+      "contentLength": "283",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796928661,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/share-twitter.c94072a684b92b928aae.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796928651.245,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.123,
+        "responseEnd": 0.123
+      },
+      "contentLength": "393",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796928662,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/share-linkedIn.5b7b4c094669d1400606.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796928651.479,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.093,
+        "responseEnd": 0.093
+      },
+      "contentLength": "354",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796928694,
+      "method": "GET",
+      "url": "https://pbivisuals.powerbi.com/approvedResources.json",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796928420.393,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.084,
+        "responseStart": 0.245,
+        "responseEnd": 6.184
+      },
+      "contentLength": "185643",
+      "contentType": "application/json",
+      "cacheControl": "max-age=3600",
+      "server": "Microsoft-IIS/10.0",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796928762,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.ExplorationPersistentState.min.994674476d530d4e62ed.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796928759.768,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.586,
+        "responseEnd": 0.586
+      },
+      "contentLength": "6723",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796928769,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/externals/powerbi-models.min.8572042fc36d45845d7a.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796928766.824,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.431,
+        "responseEnd": 0.431
+      },
+      "contentLength": "14135",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796928770,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/externals/jquery-ui.min.02de7165092644634e71.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796928768.11,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.454,
+        "responseEnd": 0.454
+      },
+      "contentLength": "28861",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796928827,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.visual-container-skittles.min.91e7558e70d597f2dad5.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796928815.734,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.804,
+        "responseEnd": 0.804
+      },
+      "contentLength": "5701",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796928859,
+      "method": "GET",
+      "url": "https://app.powerbi.com/13.0.28521.329/sharedresources/BaseThemes/CY21SU04.json",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796928823.336,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.179,
+        "responseStart": 0.307,
+        "responseEnd": 2.295
+      },
+      "contentLength": "1496",
+      "contentType": "application/json",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796929054,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.CopyVisualImage.min.3948004ac4cba30b336f.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796929048.9932,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.6,
+        "responseEnd": 0.6
+      },
+      "contentLength": "511",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796929258,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.ShapeVisual.min.807f933893faebaae85c.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796929248.687,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.503,
+        "responseEnd": 0.503
+      },
+      "contentLength": "31618",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796929259,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.ImageVisual.min.c0e1a00e7af5a4d4018c.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796929250.0789,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.41,
+        "responseEnd": 0.41
+      },
+      "contentLength": "3494",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796929260,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.TextboxVisual.min.6630b2ffb1789cf80493.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796929251.059,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.362,
+        "responseEnd": 0.362
+      },
+      "contentLength": "82601",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796929274,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/fluentui-icons.17918ae59b796f4758d2.svg",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796929072.795,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.07,
+        "responseStart": 0.201,
+        "responseEnd": 4.038
+      },
+      "contentLength": "80859",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796929283,
+      "method": "GET",
+      "url": "https://appsource.powerbi.com/visuals.json",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796929218.6,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.077,
+        "responseStart": 0.234,
+        "responseEnd": 2.496
+      },
+      "contentLength": "15314",
+      "contentType": "application/json",
+      "cacheControl": "max-age=3600",
+      "server": "Microsoft-IIS/10.0",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796929754,
+      "method": "GET",
+      "url": "blob:https://app.powerbi.com/cecb1856-62d6-4d71-90aa-12d7c46ed986",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796929750.7788,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.989,
+        "responseEnd": 0.989
+      },
+      "contentLength": "5313",
+      "contentType": "image/png",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796929789,
+      "method": "GET",
+      "url": "blob:https://app.powerbi.com/7ae5953e-9114-4bf0-8889-f22a653825eb",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796929782.783,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 1.729,
+        "responseEnd": 1.729
+      },
+      "contentLength": "60156",
+      "contentType": "image/png",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931209,
+      "method": "GET",
+      "url": "https://app.powerbi.com/view?r=<redacted>",
+      "status": 200,
+      "type": "document",
+      "timing": {
+        "startTime": 1793796931143.606,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.333,
+        "responseStart": 61.197,
+        "responseEnd": 379.926
+      },
+      "contentType": "text/html; charset=utf-8",
+      "cacheControl": "no-cache, no-store, must-revalidate, max-age=0",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931271,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/styles/reportembed.external.bundle.min.aa6da05debedb1eb858f.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796931265.1821,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.316,
+        "responseEnd": 0.316
+      },
+      "contentLength": "55072",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931272,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/styles/reportembed.bundle.min.7e571a63e6dd7b4ff05e.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796931265.5999,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.138,
+        "responseEnd": 0.138
+      },
+      "contentLength": "30615",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931272,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/spinner-PBI-logo.150b66cb3782a15fdd41.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796931265.855,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.135,
+        "responseEnd": 0.135
+      },
+      "contentLength": "939",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931272,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery.globalize/globalize.min.c64f544570ca82c93ed3.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796931266.053,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.117,
+        "responseEnd": 0.117
+      },
+      "contentLength": "6127",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931272,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery.globalize/globalize.culture.pt-BR.f17535e4f0c84ec61180.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796931266.225,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.218,
+        "responseEnd": 0.218
+      },
+      "contentLength": "894",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931292,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/fonts/PowrMDL2.0fdf4eca4e7765ee8d57.woff",
+      "status": 200,
+      "type": "font",
+      "timing": {
+        "startTime": 1793796931286.1682,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.218,
+        "responseEnd": 0.218
+      },
+      "contentLength": "51272",
+      "contentType": "font/woff",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931292,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/fonts/PowrMDL3.fa7dc9744c4804830659.woff",
+      "status": 200,
+      "type": "font",
+      "timing": {
+        "startTime": 1793796931287.6,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.143,
+        "responseEnd": 0.143
+      },
+      "contentLength": "104729",
+      "contentType": "font/woff",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931293,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/fonts/PowerVisuals.46050bbbacf2159d2478.woff",
+      "status": 200,
+      "type": "font",
+      "timing": {
+        "startTime": 1793796931287.8,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.119,
+        "responseEnd": 0.119
+      },
+      "contentLength": "7151",
+      "contentType": "font/woff",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931605,
+      "method": "GET",
+      "url": "https://app.powerbi.com/13.0.28521.329/scripts/hash-manifest.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796931553.3708,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.304,
+        "responseEnd": 0.304
+      },
+      "contentLength": "500862",
+      "contentType": "application/javascript; charset=utf-8",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931605,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportembed.externals.bundle.min.631d459672677674b917.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796931557.7031,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.15,
+        "responseEnd": 0.15
+      },
+      "contentLength": "217228",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931926,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/stylelibrary.min.748208100c936777c5b6.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796931605.648,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.199,
+        "responseEnd": 0.199
+      },
+      "contentLength": "940",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931926,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/jquery-ui.min.54471b21b524931a54a1.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796931606.146,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.123,
+        "responseEnd": 0.123
+      },
+      "contentLength": "28724",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931926,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.vendors.min.473b82fb7e9d1f24d1c1.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796931609.394,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.148,
+        "responseEnd": 0.148
+      },
+      "contentLength": "1713064",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931926,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.min.e3258ff19416ab305fb7.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796931612.08,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.167,
+        "responseEnd": 0.167
+      },
+      "contentLength": "2981401",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796931927,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.app-insights.min.5f87d091c178a466a1cc.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796931625.815,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.349,
+        "responseEnd": 0.349
+      },
+      "contentLength": "63420",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932031,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.reportEmbed.fabricUXVendors.min.01fe282185966478fac7.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796932027.261,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.447,
+        "responseEnd": 0.447
+      },
+      "contentLength": "98827",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932032,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.fluent-no-header-teal.json.min.00eb9040e742545ef071.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796932028.228,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.335,
+        "responseEnd": 0.335
+      },
+      "contentLength": "6736",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932093,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.json-contracts.min.3ef5a4f1e66d726fab2c.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796932049.4858,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 1.218,
+        "responseEnd": 1.218
+      },
+      "contentLength": "11593",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932532,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.schema-validator.min.e01f03c5b71c4f5a6632.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796932526.0242,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.758,
+        "responseEnd": 0.758
+      },
+      "contentLength": "3518",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932540,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/share-facebook.540e7e87b568d0d2ad97.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796932538.291,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.204,
+        "responseEnd": 0.204
+      },
+      "contentLength": "283",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932541,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/share-twitter.c94072a684b92b928aae.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796932538.6191,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.205,
+        "responseEnd": 0.205
+      },
+      "contentLength": "393",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932541,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/share-linkedIn.5b7b4c094669d1400606.svg",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796932538.974,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.177,
+        "responseEnd": 0.177
+      },
+      "contentLength": "354",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932828,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.reportEmbed.visuals.min.2d55a147628bb5bb6229.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796932678.494,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 1.023,
+        "responseEnd": 1.023
+      },
+      "contentLength": "89788",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932828,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.insightsui-internal.min.6fa28cb45328441b8c08.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796932680.56,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 1.266,
+        "responseEnd": 1.266
+      },
+      "contentLength": "189684",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932829,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/externals/jquery-ui.min.1430cb45089bd086026b.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796932682.923,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.714,
+        "responseEnd": 0.714
+      },
+      "contentLength": "4337",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932840,
+      "method": "GET",
+      "url": "https://pbivisuals.powerbi.com/approvedResources.json",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796932529.243,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.06,
+        "responseStart": 0.171,
+        "responseEnd": 5.004
+      },
+      "contentLength": "185643",
+      "contentType": "application/json",
+      "cacheControl": "max-age=3600",
+      "server": "Microsoft-IIS/10.0",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932881,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.ExplorationPersistentState.min.994674476d530d4e62ed.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796932878.016,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.678,
+        "responseEnd": 0.678
+      },
+      "contentLength": "6723",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932886,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/externals/powerbi-models.min.8572042fc36d45845d7a.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796932883.873,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.35,
+        "responseEnd": 0.35
+      },
+      "contentLength": "14135",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932887,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/externals/jquery-ui.min.02de7165092644634e71.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796932885.0852,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.325,
+        "responseEnd": 0.325
+      },
+      "contentLength": "28861",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932926,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.visual-container-skittles.min.91e7558e70d597f2dad5.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796932920.0288,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.522,
+        "responseEnd": 0.522
+      },
+      "contentLength": "5701",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796932949,
+      "method": "GET",
+      "url": "https://app.powerbi.com/13.0.28521.329/sharedresources/BaseThemes/CY21SU04.json",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796932925.096,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.194,
+        "responseStart": 0.329,
+        "responseEnd": 1.99
+      },
+      "contentLength": "1496",
+      "contentType": "application/json",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796933085,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/styles/pivotTableVisuals.min.792b530749fb65be15fc.css",
+      "status": 200,
+      "type": "stylesheet",
+      "timing": {
+        "startTime": 1793796933060.742,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.426,
+        "responseEnd": 0.426
+      },
+      "contentLength": "1898",
+      "contentType": "text/css",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796933086,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.CopyVisualImage.min.3948004ac4cba30b336f.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796933077.5298,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.525,
+        "responseEnd": 0.525
+      },
+      "contentLength": "511",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796933167,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/images/fluentui-icons.17918ae59b796f4758d2.svg",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796933105.7651,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.087,
+        "responseStart": 0.25,
+        "responseEnd": 4.835
+      },
+      "contentLength": "80859",
+      "contentType": "image/svg+xml",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796934203,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.ShapeVisual.min.807f933893faebaae85c.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796934170.887,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.502,
+        "responseEnd": 0.502
+      },
+      "contentLength": "31618",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796934203,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.BasicShapeVisual.min.8cfc4363f17789790446.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796934172.16,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.464,
+        "responseEnd": 0.464
+      },
+      "contentLength": "35240",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796934203,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.SlicerVisual.min.6d09669a5223fa4c553f.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796934173.227,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.384,
+        "responseEnd": 0.384
+      },
+      "contentLength": "65467",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796934204,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.SingleValueVisuals.min.8b0f8f76a05ecbcad3c3.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796934174.1382,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.325,
+        "responseEnd": 0.325
+      },
+      "contentLength": "13228",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796934204,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.TextboxVisual.min.6630b2ffb1789cf80493.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796934174.925,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.314,
+        "responseEnd": 0.314
+      },
+      "contentLength": "82601",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796934204,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.ImageVisual.min.c0e1a00e7af5a4d4018c.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796934175.6401,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.276,
+        "responseEnd": 0.276
+      },
+      "contentLength": "3494",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796934205,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.CartesianVisuals.min.3c38dab1f7b27e5aee25.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796934185.3599,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.56,
+        "responseEnd": 0.56
+      },
+      "contentLength": "790539",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796934206,
+      "method": "GET",
+      "url": "https://content.powerapps.com/resource/powerbiwfe/scripts/reportEmbed.PivotTableVisuals.min.b807273fe9cec71766cd.js",
+      "status": 200,
+      "type": "script",
+      "timing": {
+        "startTime": 1793796934197.176,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 0.579,
+        "responseEnd": 0.579
+      },
+      "contentLength": "123926",
+      "contentType": "application/x-javascript",
+      "cacheControl": "public, max-age=31536000",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796934246,
+      "method": "GET",
+      "url": "https://appsource.powerbi.com/visuals.json",
+      "status": 200,
+      "type": "xhr",
+      "timing": {
+        "startTime": 1793796934075.761,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": 0.113,
+        "responseStart": 0.336,
+        "responseEnd": 3.242
+      },
+      "contentLength": "15314",
+      "contentType": "application/json",
+      "cacheControl": "max-age=3600",
+      "server": "Microsoft-IIS/10.0",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796935327,
+      "method": "GET",
+      "url": "blob:https://app.powerbi.com/0e2e07bf-fed7-45e8-aab8-637fa8c5c454",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796935295.354,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 1.784,
+        "responseEnd": 1.784
+      },
+      "contentLength": "394",
+      "contentType": "image/png",
+      "postDataShape": null
+    },
+    {
+      "at": 1793796935327,
+      "method": "GET",
+      "url": "blob:https://app.powerbi.com/69042c38-4044-48b6-9321-1dbf0d32aec1",
+      "status": 200,
+      "type": "image",
+      "timing": {
+        "startTime": 1793796935295.7302,
+        "domainLookupStart": -1,
+        "domainLookupEnd": -1,
+        "connectStart": -1,
+        "secureConnectionStart": -1,
+        "connectEnd": -1,
+        "requestStart": -1,
+        "responseStart": 1.52,
+        "responseEnd": 1.52
+      },
+      "contentLength": "1101",
+      "contentType": "image/png",
+      "postDataShape": null
+    }
+  ],
+  "errors": []
+}

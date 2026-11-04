@@ -1,0 +1,10 @@
+{
+  "startedAt": "2026-11-04T12:44:13.389Z",
+  "finishedAt": "2026-11-04T12:45:01.954Z",
+  "finalUrl": "https://app-v3.rabbot.co/indicators",
+  "loginError": null,
+  "networkEntries": 262,
+  "websockets": 1,
+  "consoleMessages": 1,
+  "pageErrors": 0
+}

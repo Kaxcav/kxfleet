@@ -1,0 +1,19 @@
+{
+  "startedAt": "2026-11-04T12:44:13.389Z",
+  "finishedAt": "2026-11-04T12:45:01.952Z",
+  "messages": [
+    {
+      "at": 1793796256075,
+      "type": "verbose",
+      "text": "[DOM] Input elements should have autocomplete attributes (suggested: \"current-password\"): (More info: https://goo.gl/9p2vKq) %o",
+      "location": {
+        "url": "https://app-v3.rabbot.co/auth/login",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    }
+  ],
+  "pageErrors": []
+}

@@ -1,0 +1,101 @@
+{
+  "url": "https://api-v3.rabbot.co/v1/user/:uuid",
+  "method": "GET",
+  "status": 200,
+  "responseBytes": 4597,
+  "sample": {
+    "id": "<redacted-id>",
+    "active": true,
+    "enable": true,
+    "userName": "<redacted-person-or-name>",
+    "avatar": "",
+    "name": "<redacted-person-or-name>",
+    "email": "<redacted>",
+    "phoneNumber": null,
+    "description": null,
+    "lastAccessSaas": "2026-11-04T12:50:12.361Z",
+    "lastAccessMobile": null,
+    "profile": "Member",
+    "accessKind": [
+      "Saas"
+    ],
+    "driverLicense": null,
+    "singleSignOn": {
+      "active": false,
+      "accessKey": "<redacted>"
+    },
+    "permission": {
+      "menus": [
+        "OperationData",
+        "Dashboard",
+        "Stock",
+        "ExternalMaintenance"
+      ],
+      "settings": [
+        "Users",
+        "DataExport",
+        "AcquisitionSetup",
+        "Distributors"
+      ],
+      "assets": "Related",
+      "boards": [],
+      "boardAccessKind": "All",
+      "formAccess": {
+        "kind": "All",
+        "tenant": [
+          {
+            "id": "<redacted-id>",
+            "form": [
+              "<objectId>",
+              "<objectId>",
+              "<objectId>",
+              "<objectId>"
+            ]
+          }
+        ]
+      },
+      "sequencingAccess": {
+        "tenant": [
+          {
+            "id": "<redacted-id>",
+            "sequencing": null
+          }
+        ]
+      },
+      "supportAccessDays": null,
+      "supportAccessDueDate": null,
+      "supportAccessKind": "None",
+      "reportEditPermited": false
+    },
+    "auditInfo": {
+      "created": {
+        "at": "2026-11-04T12:20:26.994Z",
+        "by": "<redacted-person-or-name>",
+        "userName": "<redacted-person-or-name>"
+      },
+      "updated": null,
+      "deleted": null
+    },
+    "address": {
+      "formatted": null,
+      "street": null,
+      "number": null,
+      "complement": null,
+      "district": null,
+      "city": null,
+      "state": null,
+      "country": null,
+      "zipCode": null,
+      "geolocation": []
+    },
+    "currentTenantId": null,
+    "tenant": {
+      "name": "<redacted-person-or-name>",
+      "id": "<redacted-id>"
+    },
+    "searchFields": [],
+    "emailNotification": "<redacted>",
+    "firebaseTokens": "<redacted>",
+    "disabledAt": null
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "url": "https://res.cdn.office.net/teams-js/validDomains/json/validDomains.json",
+  "method": "GET",
+  "status": 200,
+  "responseBytes": 2826,
+  "sample": {
+    "validOrigins": [
+      "teams.microsoft.com",
+      "teams.microsoft.us",
+      "gov.teams.microsoft.us",
+      "dod.teams.microsoft.us"
+    ]
+  }
+}

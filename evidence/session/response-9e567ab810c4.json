@@ -1,0 +1,21 @@
+{
+  "url": "https://api-v3.rabbot.co/v1/auth/token",
+  "method": "POST",
+  "status": 200,
+  "responseBytes": 1269,
+  "sample": {
+    "tokenType": "<redacted>",
+    "expiresIn": 86400,
+    "accessToken": "<redacted>",
+    "tenantId": "<redacted-id>",
+    "userId": "<redacted-id>",
+    "currentTenantId": null,
+    "avatar": "",
+    "tenantPath": "sadacarreteiros",
+    "tenantLogo": "https://pdi.sada.com.br/static/media/adminLogo.c9097910ac2e1fe5a75f40d06acca743.svg",
+    "tenantName": "SADA Carga Geral",
+    "tenantAddAsset": true,
+    "tenantIdLegacy": 73,
+    "listOfCharacterLimits": []
+  }
+}

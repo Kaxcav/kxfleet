@@ -1,0 +1,158 @@
+{
+  "url": "https://wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/resourcePackage/:id/2%2Fa99d324a-d099-486c-9f38-daf124216f3e%2FResourcePackage%2FBlobIdV2-b478346b-da40-46f2-9ea5-1f9cf00a141cfOb9icy5bv419b75yyttddqcINOTfTMP9Iyg9bs1Vzs%3D.json",
+  "method": "GET",
+  "status": 200,
+  "responseBytes": 6369,
+  "sample": {
+    "name": "<redacted-person-or-name>",
+    "textClasses": {
+      "label": {
+        "color": "#333333"
+      },
+      "callout": {
+        "color": "#333333",
+        "fontFace": "'Segoe UI Semibold', wf_segoe-ui_semibold, helvetica, arial, sans-serif",
+        "fontSize": 25
+      },
+      "title": {
+        "color": "#333333",
+        "fontFace": "'Segoe UI Semibold', wf_segoe-ui_semibold, helvetica, arial, sans-serif",
+        "fontSize": 12
+      },
+      "header": {
+        "color": "#333333",
+        "fontSize": 10
+      }
+    },
+    "dataColors": [
+      "#00C14E",
+      "#333333",
+      "#FFA10F",
+      "#007DC1"
+    ],
+    "foreground": "#333333",
+    "foregroundNeutralSecondary": "#666666",
+    "backgroundLight": "#999999",
+    "foregroundNeutralTertiary": "#BBBBBB",
+    "backgroundNeutral": "#BBBBBB",
+    "bad": "#FFA10F",
+    "neutral": "#333333",
+    "good": "#00C14E",
+    "minimum": "#FFA10F",
+    "center": "#333333",
+    "maximum": "#00C14E",
+    "visualStyles": {
+      "*": {
+        "*": {
+          "visualHeader": [
+            {
+              "foreground": {
+                "solid": {
+                  "color": "#00C14E"
+                }
+              }
+            }
+          ],
+          "visualTooltip": [
+            {
+              "titleFontColor": {
+                "solid": {
+                  "color": "#00C14E"
+                }
+              },
+              "valueFontColor": {
+                "solid": {
+                  "color": "#333333"
+                }
+              },
+              "background": {
+                "solid": {
+                  "color": "#FFFFFF"
+                }
+              }
+            }
+          ],
+          "visualHeaderTooltip": [
+            {
+              "titleFontColor": {
+                "solid": {
+                  "color": "#00C14E"
+                }
+              },
+              "background": {
+                "solid": {
+                  "color": "#FFFFFF"
+                }
+              }
+            }
+          ],
+          "outspacePane": [
+            {
+              "backgroundColor": {
+                "solid": {
+                  "color": "#FFFFFF"
+                }
+              },
+              "foregroundColor": {
+                "solid": {
+                  "color": "#333333"
+                }
+              },
+              "titleSize": 11,
+              "headerSize": 10,
+              "checkboxAndApplyColor": {
+                "solid": {
+                  "color": "#00C14E"
+                }
+              }
+            }
+          ],
+          "filterCard": [
+            {
+              "$id": "Applied",
+              "backgroundColor": {
+                "solid": {
+                  "color": "#DDDDDD"
+                }
+              },
+              "foregroundColor": {
+                "solid": {
+                  "color": "#333333"
+                }
+              },
+              "transparency": 0
+            },
+            {
+              "$id": "Available",
+              "backgroundColor": {
+                "solid": {
+                  "color": "#FFFFFF"
+                }
+              },
+              "foregroundColor": {
+                "solid": {
+                  "color": "#333333"
+                }
+              },
+              "transparency": 0
+            }
+          ]
+        }
+      },
+      "page": {
+        "*": {
+          "background": [
+            {
+              "transparency": 0
+            }
+          ],
+          "outspace": [
+            {
+              "transparency": 0
+            }
+          ]
+        }
+      }
+    }
+  }
+}

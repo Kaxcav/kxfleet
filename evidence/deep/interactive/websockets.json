@@ -1,0 +1,125 @@
+[
+  {
+    "url": "wss://api-v3.rabbot.co/hubs/notification?access_token=%3Credacted%3E",
+    "openedAt": 1793796612709,
+    "sent": [
+      {
+        "at": 1793796612733,
+        "bytes": 32,
+        "data": {
+          "protocol": "json",
+          "version": 1
+        }
+      },
+      {
+        "at": 1793796612733,
+        "bytes": 11,
+        "data": {
+          "type": 6
+        }
+      },
+      {
+        "at": 1793796612733,
+        "bytes": 134,
+        "data": {
+          "invocationId": "0",
+          "target": "AddUser",
+          "arguments": [
+            "<user-id>",
+            "<tenant-id>",
+            null
+          ],
+          "type": 1
+        }
+      },
+      {
+        "at": 1793796628418,
+        "bytes": 11,
+        "data": {
+          "type": 6
+        }
+      },
+      {
+        "at": 1793796643417,
+        "bytes": 11,
+        "data": {
+          "type": 6
+        }
+      },
+      {
+        "at": 1793796658415,
+        "bytes": 11,
+        "data": {
+          "type": 6
+        }
+      },
+      {
+        "at": 1793796673410,
+        "bytes": 11,
+        "data": {
+          "type": 6
+        }
+      },
+      {
+        "at": 1793796688411,
+        "bytes": 11,
+        "data": {
+          "type": 6
+        }
+      }
+    ],
+    "received": [
+      {
+        "at": 1793796612771,
+        "bytes": 3,
+        "data": {}
+      },
+      {
+        "at": 1793796612810,
+        "bytes": 44,
+        "data": {
+          "type": 3,
+          "invocationId": "0",
+          "result": null
+        }
+      },
+      {
+        "at": 1793796628418,
+        "bytes": 11,
+        "data": {
+          "type": 6
+        }
+      },
+      {
+        "at": 1793796643417,
+        "bytes": 11,
+        "data": {
+          "type": 6
+        }
+      },
+      {
+        "at": 1793796658415,
+        "bytes": 11,
+        "data": {
+          "type": 6
+        }
+      },
+      {
+        "at": 1793796673410,
+        "bytes": 11,
+        "data": {
+          "type": 6
+        }
+      },
+      {
+        "at": 1793796688411,
+        "bytes": 11,
+        "data": {
+          "type": 6
+        }
+      }
+    ],
+    "errors": [],
+    "closedAt": null
+  }
+]

@@ -1,0 +1,96 @@
+{
+  "url": "https://wabi-brazil-south-b-primary-api.analysis.windows.net/public/reports/querydata?synchronous=%3Credacted%3E",
+  "method": "POST",
+  "status": 200,
+  "responseBytes": 1606,
+  "sample": {
+    "jobIds": [
+      "<uuid>"
+    ],
+    "results": [
+      {
+        "jobId": "<uuid>",
+        "result": {
+          "data": {
+            "timestamp": "2026-11-04T12:51:13.412Z",
+            "rootActivityId": "<uuid>",
+            "descriptor": {
+              "Select": [
+                {
+                  "Kind": 2,
+                  "Value": "M0",
+                  "Format": "#,0",
+                  "Name": "<redacted-person-or-name>"
+                }
+              ],
+              "Version": 2
+            },
+            "metrics": {
+              "Version": "1.0.0",
+              "Events": [
+                {
+                  "Id": "<redacted-id>",
+                  "Name": "<redacted-person-or-name>",
+                  "Component": "DSE",
+                  "Start": "2026-11-04T12:51:13.4120522Z",
+                  "End": "2026-11-04T12:51:14.2595433Z"
+                },
+                {
+                  "Id": "<redacted-id>",
+                  "ParentId": "<uuid>",
+                  "Name": "<redacted-person-or-name>",
+                  "Component": "DSE",
+                  "Start": "2026-11-04T12:51:13.4120522Z",
+                  "End": "2026-11-04T12:51:14.2595433Z",
+                  "Metrics": {
+                    "RowCount": 1
+                  }
+                },
+                {
+                  "Id": "<redacted-id>",
+                  "ParentId": "<uuid>",
+                  "Name": "<redacted-person-or-name>",
+                  "Component": "AS",
+                  "Start": "2026-11-04T12:51:13.463Z",
+                  "End": "2026-11-04T12:51:14.253Z"
+                },
+                {
+                  "Id": "<redacted-id>",
+                  "ParentId": "<uuid>",
+                  "Name": "<redacted-person-or-name>",
+                  "Component": "AS",
+                  "Start": "2026-11-04T12:51:14.253Z",
+                  "End": "2026-11-04T12:51:14.253Z"
+                }
+              ]
+            },
+            "fromCache": false,
+            "dsr": {
+              "Version": 2,
+              "MinorVersion": 1,
+              "DS": [
+                {
+                  "N": "DS0",
+                  "PH": [
+                    {
+                      "DM0": "<max-depth>"
+                    }
+                  ],
+                  "IC": true,
+                  "HAD": true,
+                  "Msg": [
+                    {
+                      "Code": "<max-depth>",
+                      "Severity": "<max-depth>",
+                      "Message": "<max-depth>"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  }
+}

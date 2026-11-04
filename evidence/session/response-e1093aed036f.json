@@ -1,0 +1,16 @@
+{
+  "url": "https://api-v3.rabbot.co/v1/saas/communication/Search",
+  "method": "POST",
+  "status": 201,
+  "responseBytes": 98,
+  "sample": {
+    "metadata": {
+      "page": 1,
+      "pageSize": 9999,
+      "pageCount": 0,
+      "pageItemsCount": 0,
+      "itemsCount": 0
+    },
+    "items": []
+  }
+}
