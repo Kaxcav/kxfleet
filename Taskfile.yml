@@ -9,13 +9,13 @@ tasks:
     deps: [db:up]
     cmds:
       - pnpm install
-      - echo "API: cd apps/api && go run ./cmd/api | Web: pnpm --filter web dev"
+      - 'echo "API: cd apps/api && go run ./cmd/api | Web: pnpm --filter web dev"'
 
   check:
     desc: "Lint + typecheck + testes + build (Go e TS)"
     cmds:
       - cd apps/api && go vet ./...
-      - cd apps/api && golangci-lint run ./... || echo "golangci-lint ausente; rode: go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest"
+      - 'cd apps/api && golangci-lint run ./... || echo "golangci-lint ausente; rode: go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest"'
       - cd apps/api && go test ./...
       - cd apps/api && go build ./...
       - pnpm lint
@@ -29,7 +29,7 @@ tasks:
       - sh packages/contracts/scripts/gen.sh
       - |
         if [ -f apps/api/db/sqlc.yaml ]; then
-          (cd apps/api && sqlc generate)
+          (cd apps/api && sqlc generate -f db/sqlc.yaml)
         else
           echo "sqlc.yaml ausente (nasce na Etapa 2); pulando sqlc"
         fi
