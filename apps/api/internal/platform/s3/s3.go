@@ -26,9 +26,10 @@ type Config struct {
 	SecretKey string
 }
 
-// Client embrulha o presigner do aws-sdk-go-v2.
+// Client embrulha o presigner e o cliente de API do aws-sdk-go-v2.
 type Client struct {
 	bucket    string
+	api       *awss3.Client
 	presigner *awss3.PresignClient
 }
 
@@ -43,7 +44,20 @@ func New(cfg Config) *Client {
 	cli := awss3.NewFromConfig(awsCfg, func(o *awss3.Options) {
 		o.UsePathStyle = true
 	})
-	return &Client{bucket: cfg.Bucket, presigner: awss3.NewPresignClient(cli)}
+	return &Client{bucket: cfg.Bucket, api: cli, presigner: awss3.NewPresignClient(cli)}
+}
+
+// Delete remove um objeto (retenção da Parte 6.5 — Etapa 6). S3 é
+// idempotente em delete: objeto ausente não é erro.
+func (c *Client) Delete(ctx context.Context, key string) error {
+	_, err := c.api.DeleteObject(ctx, &awss3.DeleteObjectInput{
+		Bucket: aws.String(c.bucket),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		return fmt.Errorf("s3: delete %s: %w", key, err)
+	}
+	return nil
 }
 
 // PresignedPut é o resultado do presign: URL + headers que o cliente deve

@@ -13,25 +13,41 @@ import (
 	"kxfleet/api/internal/catalog"
 	"kxfleet/api/internal/checklist"
 	genapi "kxfleet/api/internal/gen/api"
+	"kxfleet/api/internal/metrics"
+	"kxfleet/api/internal/notifications"
 	"kxfleet/api/internal/platform/httpx"
 )
 
-// combinedHandlers compõe identity + catalog + checklist numa
-// StrictServerInterface: os métodos concretos dos módulos (profundidade 1)
-// sombreiam os stubs 501 de unimplementedStrict (profundidade 2, via
-// Handlers) sem ambiguidade. Quando um módulo é nil, os forwarders abaixo
-// devolvem errNotImplemented em vez de panicar no receiver nil.
+// MuxDeps agrupa os módulos montados no router (Etapa 6: metrics,
+// notifications, stream SSE fora do strict e readyz operacional).
+// Handlers ausentes (nil) caem no stub 501; Stream/Readyz nil não montam rota.
+type MuxDeps struct {
+	Catalog       *catalog.API
+	Checklist     *checklist.API
+	Metrics       *metrics.API
+	Notifications *notifications.API
+	Stream        http.Handler // SSE /v1/stream (fora do strict: resposta é fluxo)
+	Readyz        http.Handler // GET /readyz (operacional, sem auth)
+}
+
+// combinedHandlers compõe identity + catalog + checklist + metrics +
+// notifications numa StrictServerInterface: os métodos concretos dos módulos
+// (profundidade 1) sombreiam os stubs 501 de unimplementedStrict
+// (profundidade 2, via Handlers) sem ambiguidade. checklist/metrics/
+// notifications ficam em campos nomeados com forwarders nil → 501 (um
+// receiver embutido nil panicaria na chamada promovida).
 type combinedHandlers struct {
 	*Handlers
 	*catalog.API
 	cl *checklist.API
+	m  *metrics.API
+	n  *notifications.API
 }
 
 // NewMux monta o router completo da API (middlewares httpx + rotas strict
-// da spec em /v1). cmd/api/main.go e os testes de integração usam este
-// construtor. Handlers de módulos são opcionais — ausentes, as rotas caem
-// no stub 501.
-func NewMux(svc *Service, cat *catalog.API, cls ...*checklist.API) (http.Handler, error) {
+// da spec em /v1 + /stream SSE e /readyz fora do strict). cmd/api/main.go e
+// os testes de integração usam este construtor.
+func NewMux(svc *Service, d MuxDeps) (http.Handler, error) {
 	validator, err := httpx.NewRequestValidator()
 	if err != nil {
 		return nil, err
@@ -44,24 +60,25 @@ func NewMux(svc *Service, cat *catalog.API, cls ...*checklist.API) (http.Handler
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 	})
+	if d.Readyz != nil {
+		r.Get("/readyz", d.Readyz.ServeHTTP)
+	}
+	// SSE fora do strict (o strict handler não suporta resposta em fluxo).
+	// Registrada ANTES do Mount: a rota explícita vence o wildcard /v1/*.
+	// O auth aceita ?tenant= porque EventSource não envia headers (Parte 3.4).
+	if d.Stream != nil {
+		r.With(validator.Middleware, svc.Authenticate, svc.ReadRateLimit).
+			Get("/v1/stream", d.Stream.ServeHTTP)
+	}
 
 	vr := chi.NewRouter()
 	// RawBodyCache antes do validator: o payload_hash é recomputado sobre os
 	// bytes crus do body (o kin-openapi lê e restaura o body para o decode).
 	vr.Use(httpx.RawBodyCache, validator.Middleware, svc.Authenticate, svc.ReadRateLimit, svc.DeviceRateLimits)
 
-	var cl *checklist.API
-	if len(cls) > 0 {
-		cl = cls[0]
-	}
-	var handlers genapi.StrictServerInterface = NewHandlers(svc)
-	switch {
-	case cat != nil && cl != nil:
-		handlers = combinedHandlers{Handlers: NewHandlers(svc), API: cat, cl: cl}
-	case cat != nil:
-		handlers = combinedHandlers{Handlers: NewHandlers(svc), API: cat}
-	case cl != nil:
-		handlers = combinedHandlers{Handlers: NewHandlers(svc), cl: cl}
+	handlers := combinedHandlers{
+		Handlers: NewHandlers(svc), API: d.Catalog,
+		cl: d.Checklist, m: d.Metrics, n: d.Notifications,
 	}
 	strict := genapi.NewStrictHandlerWithOptions(handlers, []genapi.StrictMiddlewareFunc{injectHTTPParts},
 		genapi.StrictHTTPServerOptions{
@@ -147,6 +164,121 @@ func (c combinedHandlers) CreateWorkOrderFromNC(ctx context.Context, request gen
 		return nil, errNotImplemented
 	}
 	return c.cl.CreateWorkOrderFromNC(ctx, request)
+}
+
+// --- forwarders do módulo metrics (nil → 501) --------------------------------
+
+func (c combinedHandlers) GetToday(ctx context.Context, request genapi.GetTodayRequestObject) (genapi.GetTodayResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.GetToday(ctx, request)
+}
+
+func (c combinedHandlers) QueryDashboard(ctx context.Context, request genapi.QueryDashboardRequestObject) (genapi.QueryDashboardResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.QueryDashboard(ctx, request)
+}
+
+func (c combinedHandlers) ListAlertRules(ctx context.Context, request genapi.ListAlertRulesRequestObject) (genapi.ListAlertRulesResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.ListAlertRules(ctx, request)
+}
+
+func (c combinedHandlers) CreateAlertRule(ctx context.Context, request genapi.CreateAlertRuleRequestObject) (genapi.CreateAlertRuleResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.CreateAlertRule(ctx, request)
+}
+
+func (c combinedHandlers) GetAlertRule(ctx context.Context, request genapi.GetAlertRuleRequestObject) (genapi.GetAlertRuleResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.GetAlertRule(ctx, request)
+}
+
+func (c combinedHandlers) UpdateAlertRule(ctx context.Context, request genapi.UpdateAlertRuleRequestObject) (genapi.UpdateAlertRuleResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.UpdateAlertRule(ctx, request)
+}
+
+func (c combinedHandlers) DeleteAlertRule(ctx context.Context, request genapi.DeleteAlertRuleRequestObject) (genapi.DeleteAlertRuleResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.DeleteAlertRule(ctx, request)
+}
+
+func (c combinedHandlers) ListAlerts(ctx context.Context, request genapi.ListAlertsRequestObject) (genapi.ListAlertsResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.ListAlerts(ctx, request)
+}
+
+func (c combinedHandlers) AckAlert(ctx context.Context, request genapi.AckAlertRequestObject) (genapi.AckAlertResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.AckAlert(ctx, request)
+}
+
+func (c combinedHandlers) ResolveAlert(ctx context.Context, request genapi.ResolveAlertRequestObject) (genapi.ResolveAlertResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.ResolveAlert(ctx, request)
+}
+
+func (c combinedHandlers) GetVehicleHealth(ctx context.Context, request genapi.GetVehicleHealthRequestObject) (genapi.GetVehicleHealthResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.GetVehicleHealth(ctx, request)
+}
+
+func (c combinedHandlers) GetVehicleTimeline(ctx context.Context, request genapi.GetVehicleTimelineRequestObject) (genapi.GetVehicleTimelineResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.GetVehicleTimeline(ctx, request)
+}
+
+func (c combinedHandlers) IngestRUM(ctx context.Context, request genapi.IngestRUMRequestObject) (genapi.IngestRUMResponseObject, error) {
+	if c.m == nil {
+		return nil, errNotImplemented
+	}
+	return c.m.IngestRUM(ctx, request)
+}
+
+// Stream no strict é inalcançável: a rota real /v1/stream é montada fora do
+// strict (MuxDeps.Stream). Se alguém montar sem Stream, cai aqui → 501.
+func (c combinedHandlers) Stream(context.Context, genapi.StreamRequestObject) (genapi.StreamResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+// --- forwarders do módulo notifications (nil → 501) --------------------------
+
+func (c combinedHandlers) ListNotifications(ctx context.Context, request genapi.ListNotificationsRequestObject) (genapi.ListNotificationsResponseObject, error) {
+	if c.n == nil {
+		return nil, errNotImplemented
+	}
+	return c.n.ListNotifications(ctx, request)
+}
+
+func (c combinedHandlers) MarkNotificationRead(ctx context.Context, request genapi.MarkNotificationReadRequestObject) (genapi.MarkNotificationReadResponseObject, error) {
+	if c.n == nil {
+		return nil, errNotImplemented
+	}
+	return c.n.MarkNotificationRead(ctx, request)
 }
 
 // injectHTTPParts transporta request/writer originais aos handlers strict

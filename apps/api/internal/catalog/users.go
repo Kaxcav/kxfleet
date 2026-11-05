@@ -249,18 +249,21 @@ func (h *API) InviteUser(ctx context.Context, request genapi.InviteUserRequestOb
 		}); err != nil {
 			return fmt.Errorf("invite: auth_token: %w", err)
 		}
+		// Outbox (Etapa 6): o e-mail de convite entra na fila na mesma tx —
+		// a entrega acontece no drenador de notifications.
+		if h.svc.mailQueue != nil {
+			link := h.svc.cfg.WebOrigin + "/convite/" + token
+			if err := h.svc.mailQueue.EnqueueEmail(ctx, tx, p.ActiveTenantID, newID,
+				"Convite para o kxfleet",
+				fmt.Sprintf(`<p>Você foi convidado para o kxfleet.</p><p><a href="%s">Criar sua conta</a> (válido por 7 dias).</p>`, link)); err != nil {
+				return fmt.Errorf("invite: enfileirar e-mail: %w", err)
+			}
+		}
 		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "catalog.user_invite", "user", u.ID,
 			map[string]any{"email": email, "existing_user": false}, remoteIP(ctx))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("handler invite: %w", err)
-	}
-	if h.svc.email != nil {
-		link := h.svc.cfg.WebOrigin + "/convite/" + token
-		if err := h.svc.email.Send(ctx, email, "Convite para o kxfleet",
-			fmt.Sprintf(`<p>Você foi convidado para o kxfleet.</p><p><a href="%s">Criar sua conta</a> (válido por 7 dias).</p>`, link)); err != nil {
-			return nil, fmt.Errorf("handler invite: enviar e-mail: %w", err)
-		}
 	}
 	return genapi.InviteUser202JSONResponse{
 		Email:        openapi_types.Email(email),

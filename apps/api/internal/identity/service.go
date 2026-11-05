@@ -4,8 +4,11 @@
 package identity
 
 import (
+	"context"
 	"errors"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/redis/go-redis/v9"
 
 	"kxfleet/api/internal/platform/auth"
@@ -27,44 +30,46 @@ var (
 
 // Config comportamental do módulo (subset da config da Parte 8.5).
 type Config struct {
-	WebOrigin    string
-	DemoMode     bool
-	ResendAPIKey string
+	WebOrigin string
+	DemoMode  bool
+}
+
+// MailEnqueuer enfileira e-mail transacional DENTRO da tx do fato (outbox,
+// Etapa 6 — decisão #30). Satisfeita por notifications.Service sem importar
+// o pacote (interface estrutural).
+type MailEnqueuer interface {
+	EnqueueEmail(ctx context.Context, tx pgx.Tx, tenantID, userID uuid.UUID, subject, html string) error
 }
 
 // Service implementa a interface identity da Parte 8.4.
 type Service struct {
-	pools    *kxdb.Pools
-	limiter  *auth.Limiter
-	lockout  *auth.Lockout
-	sessions *auth.SessionStore
-	jwt      *auth.JWTSigner
-	email    Sender
-	cfg      Config
+	pools     *kxdb.Pools
+	limiter   *auth.Limiter
+	lockout   *auth.Lockout
+	sessions  *auth.SessionStore
+	jwt       *auth.JWTSigner
+	mailQueue MailEnqueuer
+	cfg       Config
 }
 
 // Deps do construtor — montadas em cmd/api/main.go e nos testes.
 type Deps struct {
-	Pools    *kxdb.Pools
-	Redis    *redis.Client
-	Sessions *auth.SessionStore
-	JWT      *auth.JWTSigner
-	Email    Sender // nil → Resend direto ou log (DEMO_MODE/sem chave)
-	Cfg      Config
+	Pools     *kxdb.Pools
+	Redis     *redis.Client
+	Sessions  *auth.SessionStore
+	JWT       *auth.JWTSigner
+	MailQueue MailEnqueuer // fila de notifications (Etapa 6)
+	Cfg       Config
 }
 
 func NewService(d Deps) *Service {
-	s := &Service{
-		pools:    d.Pools,
-		limiter:  auth.NewLimiter(d.Redis),
-		lockout:  auth.NewLockout(d.Redis),
-		sessions: d.Sessions,
-		jwt:      d.JWT,
-		cfg:      d.Cfg,
+	return &Service{
+		pools:     d.Pools,
+		limiter:   auth.NewLimiter(d.Redis),
+		lockout:   auth.NewLockout(d.Redis),
+		sessions:  d.Sessions,
+		jwt:       d.JWT,
+		mailQueue: d.MailQueue,
+		cfg:       d.Cfg,
 	}
-	s.email = d.Email
-	if s.email == nil {
-		s.email = NewEmailSender(d.Cfg)
-	}
-	return s
 }

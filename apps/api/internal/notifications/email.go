@@ -1,4 +1,8 @@
-package identity
+package notifications
+
+// Adapter de e-mail: Resend em produção, log estruturado em demo/dev.
+// Movido de identity/email.go na Etapa 6 — a entrega agora acontece no
+// drenador da fila, fora de qualquer tx (decisão #30).
 
 import (
 	"bytes"
@@ -11,23 +15,17 @@ import (
 	"time"
 )
 
-// Sender envia e-mail transacional. A Etapa 6 troca a chamada direta pela
-// fila de notifications (adapter Resend); o contrato interno já é este.
-type Sender interface {
-	Send(ctx context.Context, to, subject, html string) error
-}
-
 // resendFrom — remetente default até a tela de configurações de notificação
 // (Etapa 11) tornar isso editável pelo tenant.
 const resendFrom = "kxfleet <noreply@kxfleet.app>"
 
 // NewEmailSender escolhe a implementação: Resend direto quando há chave
 // real; log estruturado em DEMO_MODE ou com chave dummy (Parte 9, Etapa 3).
-func NewEmailSender(cfg Config) Sender {
-	if cfg.DemoMode || cfg.ResendAPIKey == "" || strings.Contains(cfg.ResendAPIKey, "dummy") {
+func NewEmailSender(demoMode bool, resendAPIKey string) EmailAdapter {
+	if demoMode || resendAPIKey == "" || strings.Contains(resendAPIKey, "dummy") {
 		return logSender{}
 	}
-	return &resendSender{apiKey: cfg.ResendAPIKey, client: &http.Client{Timeout: 10 * time.Second}}
+	return &resendSender{apiKey: resendAPIKey, client: &http.Client{Timeout: 10 * time.Second}}
 }
 
 // logSender "envia" logando o e-mail (demo/dev sem chave Resend real).

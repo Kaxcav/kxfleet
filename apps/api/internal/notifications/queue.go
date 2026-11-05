@@ -1,0 +1,167 @@
+package notifications
+
+// Drenador da fila (Parte 8.4): at-least-once.
+//   1. tx curta: DequeueNotifications (for update skip locked) +
+//      DeferNotifications (visibility timeout de 5 min — se a instância
+//      morrer, a linha volta a ser elegível);
+//   2. entrega FORA de tx (adapters fazem HTTP);
+//   3. tx curta: MarkNotificationSent ou MarkNotificationFailed (backoff
+//      exponencial; failed definitivo na 5ª tentativa).
+// RunQueue repete DrainOnce a cada 2s até o ctx cancelar.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	dbgen "kxfleet/api/internal/gen/db"
+)
+
+const (
+	drainBatch    = 50
+	drainInterval = 2 * time.Second
+)
+
+// DrainOnce drena uma leva da fila; devolve quantas notificações foram
+// tentadas (entregues ou não). Erro de banco aborta a leva; erro de entrega
+// marca a linha e segue para a próxima.
+func (s *Service) DrainOnce(ctx context.Context) (int, error) {
+	var batch []dbgen.Notification
+	err := s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
+		rows, err := q.DequeueNotifications(ctx, drainBatch)
+		if err != nil {
+			return err
+		}
+		if len(rows) == 0 {
+			return nil
+		}
+		ids := make([]uuid.UUID, 0, len(rows))
+		for _, r := range rows {
+			ids = append(ids, r.ID)
+		}
+		if err := q.DeferNotifications(ctx, ids); err != nil {
+			return err
+		}
+		batch = rows
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("notifications: dequeue: %w", err)
+	}
+
+	for _, n := range batch {
+		deliverErr := s.deliver(ctx, n)
+		markErr := s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
+			q := dbgen.New(tx)
+			if deliverErr != nil {
+				return q.MarkNotificationFailed(ctx, dbgen.MarkNotificationFailedParams{
+					ID: n.ID, Error: pgtype.Text{String: deliverErr.Error(), Valid: true},
+				})
+			}
+			return q.MarkNotificationSent(ctx, n.ID)
+		})
+		if markErr != nil {
+			return len(batch), fmt.Errorf("notifications: marcar %s: %w", n.ID, markErr)
+		}
+		if deliverErr != nil {
+			slog.WarnContext(ctx, "notificação falhou (retry/backoff)",
+				"id", n.ID, "channel", n.Channel, "attempt", n.Attempts+1, "error", deliverErr)
+		}
+	}
+	return len(batch), nil
+}
+
+// RunQueue drena a fila a cada 2s até o ctx cancelar.
+func (s *Service) RunQueue(ctx context.Context) {
+	t := time.NewTicker(drainInterval)
+	defer t.Stop()
+	for {
+		if _, err := s.DrainOnce(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			slog.ErrorContext(ctx, "notifications: drain", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// deliver roteia pelo canal. inapp é no-op (a linha É a entrega — o app lê
+// via GET /notifications); whatsapp/teams são stub logado.
+func (s *Service) deliver(ctx context.Context, n dbgen.Notification) error {
+	switch n.Channel {
+	case "inapp":
+		return nil
+	case "whatsapp", "teams":
+		slog.InfoContext(ctx, "canal stub — entrega pretendida", "channel", n.Channel, "id", n.ID)
+		return nil
+	case "email":
+		return s.deliverEmail(ctx, n)
+	case "push":
+		return s.deliverPush(ctx, n)
+	default:
+		return fmt.Errorf("canal desconhecido: %s", n.Channel)
+	}
+}
+
+func (s *Service) deliverEmail(ctx context.Context, n dbgen.Notification) error {
+	if s.email == nil {
+		return errors.New("adapter de e-mail não configurado")
+	}
+	var p struct {
+		Subject string `json:"subject"`
+		HTML    string `json:"html"`
+		Title   string `json:"title"`
+	}
+	if err := json.Unmarshal(n.Payload, &p); err != nil {
+		return fmt.Errorf("payload de e-mail: %w", err)
+	}
+	subject := p.Subject
+	if subject == "" {
+		subject = p.Title
+	}
+	user, err := dbgen.New(s.pools.Worker).GetUser(ctx, n.UserID)
+	if err != nil {
+		return fmt.Errorf("destinatário: %w", err)
+	}
+	return s.email.Send(ctx, user.Email, subject, p.HTML)
+}
+
+func (s *Service) deliverPush(ctx context.Context, n dbgen.Notification) error {
+	var p struct {
+		Title  string `json:"title"`
+		Reason string `json:"reason"`
+	}
+	if err := json.Unmarshal(n.Payload, &p); err != nil {
+		return fmt.Errorf("payload de push: %w", err)
+	}
+	tokens, err := dbgen.New(s.pools.Worker).ListPushTokensByUsers(ctx, []uuid.UUID{n.UserID})
+	if err != nil {
+		return fmt.Errorf("tokens de push: %w", err)
+	}
+	if len(tokens) == 0 {
+		return nil // usuário sem dispositivo registrado: nada a entregar
+	}
+	if s.push == nil {
+		return errors.New("adapter de push não configurado")
+	}
+	for _, tk := range tokens {
+		if !tk.PushToken.Valid {
+			continue
+		}
+		if err := s.push.SendPush(ctx, tk.PushToken.String, p.Title, p.Reason,
+			map[string]any{"notification_id": n.ID.String()}); err != nil {
+			return err
+		}
+	}
+	return nil
+}

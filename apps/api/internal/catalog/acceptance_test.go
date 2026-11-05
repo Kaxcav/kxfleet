@@ -58,19 +58,25 @@ const (
 
 type sentMail struct{ to, subject, html string }
 
-type fakeSender struct {
+// fakeMailQueue captura os e-mails enfileirados (Etapa 6: identity/catalog
+// não enviam mais direto — enfileiram na tx do fato).
+type fakeMailQueue struct {
 	mu    sync.Mutex
 	mails []sentMail
 }
 
-func (f *fakeSender) Send(_ context.Context, to, subject, html string) error {
+func (f *fakeMailQueue) EnqueueEmail(ctx context.Context, tx pgx.Tx, _ uuid.UUID, userID uuid.UUID, subject, html string) error {
+	var to string
+	if err := tx.QueryRow(ctx, "select email from users where id = $1", userID).Scan(&to); err != nil {
+		return err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.mails = append(f.mails, sentMail{to: to, subject: subject, html: html})
 	return nil
 }
 
-func (f *fakeSender) lastTo(to string) (sentMail, bool) {
+func (f *fakeMailQueue) lastTo(to string) (sentMail, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i := len(f.mails) - 1; i >= 0; i-- {
@@ -85,7 +91,7 @@ type testEnv struct {
 	admin   *pgx.Conn
 	pools   *db.Pools
 	server  *httptest.Server
-	mailer  *fakeSender
+	mailer  *fakeMailQueue
 	baseURL string
 }
 
@@ -149,19 +155,19 @@ func newTestEnv(t *testing.T) *testEnv {
 
 	signer, err := auth.NewJWTSigner(testJWTSeedB64)
 	require.NoError(t, err)
-	mailer := &fakeSender{}
+	mailer := &fakeMailQueue{}
 	idSvc := identity.NewService(identity.Deps{
-		Pools:    pools,
-		Redis:    rdb,
-		Sessions: auth.NewSessionStore(rdb, testSessionSecret),
-		JWT:      signer,
-		Email:    mailer,
-		Cfg:      identity.Config{WebOrigin: testWebOrigin, DemoMode: true},
+		Pools:     pools,
+		Redis:     rdb,
+		Sessions:  auth.NewSessionStore(rdb, testSessionSecret),
+		JWT:       signer,
+		MailQueue: mailer,
+		Cfg:       identity.Config{WebOrigin: testWebOrigin, DemoMode: true},
 	})
 	catSvc := catalog.NewService(catalog.Deps{
-		Pools:    pools,
-		Email:    mailer,
-		Sessions: idSvc,
+		Pools:     pools,
+		MailQueue: mailer,
+		Sessions:  idSvc,
 		S3: kxs3.New(kxs3.Config{
 			Endpoint:  "http://localhost:9000", // presign é local; sem rede
 			Bucket:    "kxfleet-test",
@@ -171,7 +177,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		FieldKey: mustDecodeKey(t),
 		Cfg:      catalog.Config{WebOrigin: testWebOrigin, DemoMode: true},
 	})
-	mux, err := identity.NewMux(idSvc, catalog.NewAPI(catSvc))
+	mux, err := identity.NewMux(idSvc, identity.MuxDeps{Catalog: catalog.NewAPI(catSvc)})
 	require.NoError(t, err)
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -531,8 +537,8 @@ func TestReferenceDelta(t *testing.T) {
 		map[string]string{"Cookie": "kx_session=" + cookie})
 	require.Equal(t, http.StatusOK, r.status, string(r.body))
 	type delta struct {
-		Cursor       string `json:"cursor"`
-		Units        []struct {
+		Cursor string `json:"cursor"`
+		Units  []struct {
 			ID uuid.UUID `json:"id"`
 		} `json:"units"`
 		Vehicles []struct {

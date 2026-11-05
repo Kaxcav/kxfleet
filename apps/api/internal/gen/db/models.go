@@ -38,6 +38,18 @@ type AggNcDaily struct {
 	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
 }
 
+type AggVehicleDaily struct {
+	TenantID           uuid.UUID          `json:"tenant_id"`
+	VehicleID          uuid.UUID          `json:"vehicle_id"`
+	UnitID             uuid.UUID          `json:"unit_id"`
+	Day                pgtype.Date        `json:"day"`
+	Total              int32              `json:"total"`
+	Approved           int32              `json:"approved"`
+	ApprovedRestricted int32              `json:"approved_restricted"`
+	Rejected           int32              `json:"rejected"`
+	UpdatedAt          pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Alert struct {
 	ID             uuid.UUID          `json:"id"`
 	TenantID       uuid.UUID          `json:"tenant_id"`

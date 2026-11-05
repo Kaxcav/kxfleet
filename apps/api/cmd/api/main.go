@@ -16,6 +16,8 @@ import (
 	"kxfleet/api/internal/catalog"
 	"kxfleet/api/internal/checklist"
 	"kxfleet/api/internal/identity"
+	"kxfleet/api/internal/metrics"
+	"kxfleet/api/internal/notifications"
 	"kxfleet/api/internal/platform/auth"
 	"kxfleet/api/internal/platform/config"
 	kxdb "kxfleet/api/internal/platform/db"
@@ -60,15 +62,23 @@ func run() error {
 		return err
 	}
 
+	// Etapa 6 — fila de notificações primeiro: identity (forgot/reset) e
+	// catalog (invite) enfileiram e-mail nela (outbox, decisão #30).
+	notifSvc := notifications.NewService(notifications.Deps{
+		Pools: pools,
+		Email: notifications.NewEmailSender(cfg.DemoMode, cfg.ResendAPIKey),
+		Push:  notifications.NewExpoPushSender(cfg.ExpoAccessToken),
+	})
+
 	svc := identity.NewService(identity.Deps{
-		Pools:    pools,
-		Redis:    rdb,
-		Sessions: auth.NewSessionStore(rdb, cfg.SessionSecret),
-		JWT:      signer,
+		Pools:     pools,
+		Redis:     rdb,
+		Sessions:  auth.NewSessionStore(rdb, cfg.SessionSecret),
+		JWT:       signer,
+		MailQueue: notifSvc,
 		Cfg: identity.Config{
-			WebOrigin:    cfg.WebOrigin,
-			DemoMode:     cfg.DemoMode,
-			ResendAPIKey: cfg.ResendAPIKey,
+			WebOrigin: cfg.WebOrigin,
+			DemoMode:  cfg.DemoMode,
 		},
 	})
 
@@ -78,32 +88,64 @@ func run() error {
 	if err != nil || len(fieldKey) != 32 {
 		return errors.New("main: FIELD_KEY_K1_B64 deve ser base64 de 32 bytes")
 	}
+	s3Client := kxs3.New(kxs3.Config{
+		Endpoint:  cfg.S3Endpoint,
+		Bucket:    cfg.S3Bucket,
+		AccessKey: cfg.S3AccessKey,
+		SecretKey: cfg.S3SecretKey,
+	})
 	catSvc := catalog.NewService(catalog.Deps{
-		Pools:    pools,
-		Email:    identity.NewEmailSender(identity.Config{WebOrigin: cfg.WebOrigin, DemoMode: cfg.DemoMode, ResendAPIKey: cfg.ResendAPIKey}),
-		Sessions: svc,
-		S3: kxs3.New(kxs3.Config{
-			Endpoint:  cfg.S3Endpoint,
-			Bucket:    cfg.S3Bucket,
-			AccessKey: cfg.S3AccessKey,
-			SecretKey: cfg.S3SecretKey,
-		}),
-		FieldKey: fieldKey,
-		Cfg:      catalog.Config{WebOrigin: cfg.WebOrigin, DemoMode: cfg.DemoMode},
+		Pools:     pools,
+		MailQueue: notifSvc,
+		Sessions:  svc,
+		S3:        s3Client,
+		FieldKey:  fieldKey,
+		Cfg:       catalog.Config{WebOrigin: cfg.WebOrigin, DemoMode: cfg.DemoMode},
 	})
 
 	// Etapa 5 — checklist: ingestão de sync batches, fotos e NCs (mesmo S3).
 	clSvc := checklist.NewService(checklist.Deps{
 		Pools: pools,
-		S3: kxs3.New(kxs3.Config{
-			Endpoint:  cfg.S3Endpoint,
-			Bucket:    cfg.S3Bucket,
-			AccessKey: cfg.S3AccessKey,
-			SecretKey: cfg.S3SecretKey,
-		}),
+		S3:    s3Client,
 	})
 
-	handler, err := identity.NewMux(svc, catalog.NewAPI(catSvc), checklist.NewAPI(clSvc))
+	// Etapa 6 — métricas: consumidores, alertas, SSE, tickers e fila.
+	metricsSvc := metrics.NewService(metrics.Deps{Pools: pools, Redis: rdb, S3: s3Client})
+	metricsAPI := metrics.NewAPI(metricsSvc)
+	notifAPI := notifications.NewAPI(notifSvc)
+	alertEngine := metrics.NewAlertEngine(pools)
+
+	runner := metrics.NewRunner(pools, metricsSvc, alertEngine, notifSvc)
+	runner.AddVolatile(metricsSvc.NewSSEForwarder())
+
+	if cfg.APIInstances > 1 {
+		// Fan-out SSE via Redis pub/sub (decisão #29): o publicador entrega
+		// só no Redis e cada instância republica localmente — sem duplicata.
+		metricsSvc.Hub().EnableRedisFanout(rdb)
+	}
+
+	shutdownCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		if err := runner.Run(shutdownCtx); err != nil && !errors.Is(err, context.Canceled) {
+			slog.Error("runner de eventos encerrou", "err", err)
+		}
+	}()
+	go metricsSvc.RunTickers(shutdownCtx, alertEngine)
+	go notifSvc.RunQueue(shutdownCtx)
+	if cfg.APIInstances > 1 {
+		go metricsSvc.Hub().RunRedisBridge(shutdownCtx)
+	}
+
+	handler, err := identity.NewMux(svc, identity.MuxDeps{
+		Catalog:       catalog.NewAPI(catSvc),
+		Checklist:     checklist.NewAPI(clSvc),
+		Metrics:       metricsAPI,
+		Notifications: notifAPI,
+		Stream:        metricsSvc.StreamHandler(),
+		Readyz:        metricsSvc.ReadyzHandler(),
+	})
 	if err != nil {
 		return err
 	}
@@ -113,9 +155,6 @@ func run() error {
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-
-	shutdownCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
 
 	go func() {
 		<-shutdownCtx.Done()

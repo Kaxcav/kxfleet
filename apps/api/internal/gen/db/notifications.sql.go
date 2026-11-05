@@ -12,6 +12,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deferNotifications = `-- name: DeferNotifications :exec
+update notifications set next_attempt_at = now() + interval '5 minutes'
+where id = any($1::uuid[])
+`
+
+// Visibility timeout do drenador: empurra next_attempt_at enquanto a entrega
+// acontece fora da tx (at-least-once — se a instância morrer, a linha volta
+// a ser elegível; sucesso/falha reescrevem via Mark*).
+func (q *Queries) DeferNotifications(ctx context.Context, dollar_1 []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deferNotifications, dollar_1)
+	return err
+}
+
 const dequeueNotifications = `-- name: DequeueNotifications :many
 select id, tenant_id, user_id, channel, alert_id, payload, status, attempts,
        next_attempt_at, sent_at, read_at, error, created_at
@@ -127,30 +140,78 @@ func (q *Queries) GetNotification(ctx context.Context, id uuid.UUID) (Notificati
 	return i, err
 }
 
+const listNotificationRecipients = `-- name: ListNotificationRecipients :many
+
+select distinct u.id, u.email, u.name
+from memberships m
+join users u on u.id = m.user_id
+where m.tenant_id = $1
+  and u.status = 'active'
+  and m.role = any($2::text[])
+  and (m.scope_type = 'tenant'
+       or ($3::uuid is not null and m.scope_type = 'unit' and m.scope_id = $3::uuid))
+order by u.id
+`
+
+type ListNotificationRecipientsParams struct {
+	TenantID *uuid.UUID `json:"tenant_id"`
+	Roles    []string   `json:"roles"`
+	UnitID   *uuid.UUID `json:"unit_id"`
+}
+
+type ListNotificationRecipientsRow struct {
+	ID    uuid.UUID `json:"id"`
+	Email string    `json:"email"`
+	Name  string    `json:"name"`
+}
+
+// === Etapa 6: resolução de destinatários e tokens de push ===
+// Matriz da Parte 5: usuários ativos do tenant com um dos papéis; com
+// unit_id (unidade do fato) entram também os escopados àquela unidade.
+func (q *Queries) ListNotificationRecipients(ctx context.Context, arg ListNotificationRecipientsParams) ([]ListNotificationRecipientsRow, error) {
+	rows, err := q.db.Query(ctx, listNotificationRecipients, arg.TenantID, arg.Roles, arg.UnitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListNotificationRecipientsRow{}
+	for rows.Next() {
+		var i ListNotificationRecipientsRow
+		if err := rows.Scan(&i.ID, &i.Email, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNotificationsByUser = `-- name: ListNotificationsByUser :many
 select id, tenant_id, user_id, channel, alert_id, payload, status, attempts,
        next_attempt_at, sent_at, read_at, error, created_at
 from notifications
 where user_id = $1
-  and ($2::text is null or status = $2)
-  and ($3::uuid is null or id < $3)
+  and ($2::text is null or status = $2::text)
+  and ($3::uuid is null or id < $3::uuid)
 order by created_at desc, id desc
 limit $4
 `
 
 type ListNotificationsByUserParams struct {
-	UserID  uuid.UUID `json:"user_id"`
-	Column2 string    `json:"column_2"`
-	Column3 uuid.UUID `json:"column_3"`
-	Limit   int32     `json:"limit"`
+	UserID uuid.UUID   `json:"user_id"`
+	Status pgtype.Text `json:"status"`
+	Cursor *uuid.UUID  `json:"cursor"`
+	Lim    int32       `json:"lim"`
 }
 
 func (q *Queries) ListNotificationsByUser(ctx context.Context, arg ListNotificationsByUserParams) ([]Notification, error) {
 	rows, err := q.db.Query(ctx, listNotificationsByUser,
 		arg.UserID,
-		arg.Column2,
-		arg.Column3,
-		arg.Limit,
+		arg.Status,
+		arg.Cursor,
+		arg.Lim,
 	)
 	if err != nil {
 		return nil, err
@@ -174,6 +235,37 @@ func (q *Queries) ListNotificationsByUser(ctx context.Context, arg ListNotificat
 			&i.Error,
 			&i.CreatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPushTokensByUsers = `-- name: ListPushTokensByUsers :many
+select user_id, push_token
+from devices
+where user_id = any($1::uuid[]) and push_token is not null
+`
+
+type ListPushTokensByUsersRow struct {
+	UserID    uuid.UUID   `json:"user_id"`
+	PushToken pgtype.Text `json:"push_token"`
+}
+
+func (q *Queries) ListPushTokensByUsers(ctx context.Context, dollar_1 []uuid.UUID) ([]ListPushTokensByUsersRow, error) {
+	rows, err := q.db.Query(ctx, listPushTokensByUsers, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPushTokensByUsersRow{}
+	for rows.Next() {
+		var i ListPushTokensByUsersRow
+		if err := rows.Scan(&i.UserID, &i.PushToken); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
