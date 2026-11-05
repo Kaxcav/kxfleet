@@ -29,6 +29,15 @@ returning id, email, name, phone, auth, status, last_login_at, created_at, updat
 update users set auth = jsonb_set(auth, '{password_hash}', to_jsonb($2::text), true)
 where id = $1;
 
+-- name: TouchLastLogin :exec
+-- Login: atualiza só o last_login_at (UpdateUser com coalesce apagaria
+-- campos ao passar valores zero — por isso queries pontuais aqui).
+update users set last_login_at = now() where id = $1;
+
+-- name: SetUserName :exec
+-- AcceptInvite: grava o nome declarado no aceite do convite.
+update users set name = $2 where id = $1;
+
 -- name: ListUsers :many
 select id, email, name, phone, auth, status, last_login_at, created_at, updated_at
 from users
@@ -56,6 +65,12 @@ limit $3;
 insert into memberships (user_id, scope_type, scope_id, tenant_id, role)
 values ($1, $2, $3, $4, $5)
 returning id, user_id, scope_type, scope_id, tenant_id, role, created_at;
+
+-- name: EnsureMembership :exec
+-- AcceptInvite: garante a membership do payload do convite sem duplicar.
+insert into memberships (user_id, scope_type, scope_id, tenant_id, role)
+values ($1, $2, $3, $4, $5)
+on conflict (user_id, scope_type, scope_id, role) do nothing;
 
 -- name: DeleteMembership :exec
 delete from memberships where id = $1;
@@ -120,6 +135,12 @@ update auth_tokens set used_at = now()
 where id = $1 and used_at is null
 returning id, user_id, kind, token_hash, tenant_id, payload, expires_at, used_at, created_at;
 
+-- name: MarkAuthTokenUsedByHash :one
+-- Reset de senha: consome o token pelo hash (o lookup não devolve id).
+update auth_tokens set used_at = now()
+where token_hash = $1 and used_at is null
+returning id;
+
 -- refresh_tokens
 -- name: GetRefreshTokenByHash :one
 select id, user_id, device_id, family_id, token_hash, expires_at, used_at, revoked_at, created_at
@@ -135,6 +156,12 @@ update refresh_tokens set used_at = now()
 where id = $1 and used_at is null and revoked_at is null
 returning id, user_id, device_id, family_id, token_hash, expires_at, used_at, revoked_at, created_at;
 
+-- name: MarkRefreshTokenUsedByHash :one
+-- Rotação de refresh pelo hash (o lookup security definer não devolve id).
+update refresh_tokens set used_at = now()
+where token_hash = $1 and used_at is null and revoked_at is null
+returning id;
+
 -- name: RevokeRefreshTokenFamily :exec
 update refresh_tokens set revoked_at = now()
 where family_id = $1 and revoked_at is null;
@@ -146,20 +173,60 @@ values ($1, $2, $3, $4, $5, $6, $7)
 returning id, tenant_id, actor_user_id, action, target_type, target_id, diff, ip, created_at;
 
 -- name: ListAuditLog :many
+-- Filtros opcionais (ator, ação, período) + keyset por id (uuidv7 é
+-- monotônico com created_at).
 select id, tenant_id, actor_user_id, action, target_type, target_id, diff, ip, created_at
 from audit_log
 where tenant_id = $1
-  and ($2::uuid is null or actor_user_id = $2)
-  and ($3::text is null or action = $3)
-  and ($4::timestamptz is null or created_at >= $4)
-  and ($5::timestamptz is null or created_at <= $5)
-  and ($6::uuid is null or id < $6)
+  and (sqlc.narg(actor_user_id)::uuid is null or actor_user_id = sqlc.narg(actor_user_id)::uuid)
+  and (sqlc.narg(action)::text is null or action = sqlc.narg(action)::text)
+  and (sqlc.narg(from_ts)::timestamptz is null or created_at >= sqlc.narg(from_ts)::timestamptz)
+  and (sqlc.narg(to_ts)::timestamptz is null or created_at <= sqlc.narg(to_ts)::timestamptz)
+  and (sqlc.narg(cursor)::uuid is null or id < sqlc.narg(cursor)::uuid)
 order by created_at desc, id desc
-limit $7;
+limit sqlc.arg(lim);
 
 -- funções security definer (login/refresh; Parte 6.2)
+-- (o sqlc não expande RETURNS TABLE de funções: alias de colunas + casts
+-- explícitos; estados nullable viram booleanos calculados)
 -- name: AuthLookup :one
-select * from auth_lookup($1);
+select t.user_id::uuid as user_id, t.password_hash::text as password_hash, t.status::text as status
+from auth_lookup($1::citext) as t(user_id, password_hash, status);
 
 -- name: AuthLookupRefresh :one
-select * from auth_lookup_refresh($1);
+select t.user_id::uuid as user_id, t.device_id::uuid as device_id, t.family_id::uuid as family_id,
+       (t.used_at is not null)::bool as used, (t.revoked_at is not null)::bool as revoked,
+       (t.expires_at <= now())::bool as expired
+from auth_lookup_refresh($1::bytea) as t(user_id, device_id, family_id, expires_at, used_at, revoked_at);
+
+-- name: RevokeAllRefreshTokensByUser :exec
+-- InvalidateSessions (8.4): revoga todas as famílias de refresh do usuário
+-- (chamado quando membership muda ou no reset de senha).
+update refresh_tokens set revoked_at = now()
+where user_id = $1 and revoked_at is null;
+
+-- name: RevokeRefreshTokensByDevice :exec
+-- Logout mobile: encerra a(s) família(s) de refresh do device (Parte 6.1).
+update refresh_tokens set revoked_at = now()
+where user_id = $1 and device_id = $2 and revoked_at is null;
+
+-- auth_lookup_token (migration 0007): reset/invite anônimos (Parte 6.2)
+-- tenant_id nullable vira uuid.Nil (coalesce) — o sqlc assume expressões NOT NULL.
+-- name: AuthLookupToken :one
+select t.user_id::uuid as user_id, t.kind::text as kind,
+       coalesce(t.tenant_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid as tenant_id,
+       (t.expires_at <= now())::bool as expired, t.used::bool as used
+from auth_lookup_token($1::bytea) as t(user_id, kind, tenant_id, expires_at, used);
+
+-- devices: match para o "cria/atualiza" do login mobile (Parte 6.1) —
+-- com push_token casa pelo token; sem ele casa por platform + app_version.
+-- name: MatchDevice :one
+select id, user_id, tenant_id, platform, push_token, app_version, last_seen_at, created_at, updated_at
+from devices
+where user_id = sqlc.arg(user_id)::uuid
+  and (
+    (sqlc.narg(push_token)::text is not null and push_token = sqlc.narg(push_token)::text)
+    or (sqlc.narg(push_token)::text is null and platform = sqlc.arg(platform) and app_version = sqlc.arg(app_version))
+  )
+order by created_at desc
+limit 1;

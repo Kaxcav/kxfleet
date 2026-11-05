@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -11,10 +10,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+	"github.com/redis/go-redis/v9"
 
+	"kxfleet/api/internal/identity"
+	"kxfleet/api/internal/platform/auth"
 	"kxfleet/api/internal/platform/config"
+	kxdb "kxfleet/api/internal/platform/db"
 )
 
 func main() {
@@ -29,35 +30,63 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	ctx := context.Background()
 
-	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.Recoverer)
-	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	pools, err := kxdb.NewPools(ctx, cfg.DatabaseURL, cfg.DatabaseURLWorker)
+	if err != nil {
+		return err
+	}
+	defer pools.Close()
+
+	redisOpts, err := redis.ParseURL(cfg.RedisURL)
+	if err != nil {
+		return errors.New("main: REDIS_URL inválida: " + err.Error())
+	}
+	rdb := redis.NewClient(redisOpts)
+	defer func() { _ = rdb.Close() }()
+	pingCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	if err := rdb.Ping(pingCtx).Err(); err != nil {
+		cancel()
+		return errors.New("main: redis ping: " + err.Error())
+	}
+	cancel()
+
+	signer, err := auth.NewJWTSigner(cfg.JWTPrivateKeyB64)
+	if err != nil {
+		return err
+	}
+
+	svc := identity.NewService(identity.Deps{
+		Pools:    pools,
+		Redis:    rdb,
+		Sessions: auth.NewSessionStore(rdb, cfg.SessionSecret),
+		JWT:      signer,
+		Cfg: identity.Config{
+			WebOrigin:    cfg.WebOrigin,
+			DemoMode:     cfg.DemoMode,
+			ResendAPIKey: cfg.ResendAPIKey,
+		},
 	})
-	r.Get("/", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{
-			"service": "kxfleet-api",
-			"docs":    "https://github.com/Kaxcav/kxfleet",
-		})
-	})
+
+	handler, err := identity.NewMux(svc)
+	if err != nil {
+		return err
+	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           r,
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	shutdownCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
 	go func() {
-		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		<-shutdownCtx.Done()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_ = srv.Shutdown(shutdownCtx)
+		_ = srv.Shutdown(ctx)
 	}()
 
 	slog.Info("api ouvindo", "port", cfg.Port)

@@ -8,7 +8,9 @@ cd "$(dirname "$0")/.."
 
 mkdir -p ../../apps/api/internal/gen/api gen/ts
 
-oapi-codegen -generate strict-server,types -package api openapi.yaml > ../../apps/api/internal/gen/api/gen.go
+# strict-server exige um server base (chi-server) para emitir as interfaces;
+# spec embute a spec (GetSwagger) para o middleware de validação kin-openapi (6.3).
+oapi-codegen -generate strict-server,chi-server,types,spec -package api openapi.yaml > ../../apps/api/internal/gen/api/gen.go
 
 pnpm exec openapi-typescript openapi.yaml -o gen/ts/types.ts
 

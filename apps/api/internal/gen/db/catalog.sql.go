@@ -796,6 +796,50 @@ func (q *Queries) ListUnits(ctx context.Context, arg ListUnitsParams) ([]Unit, e
 	return items, nil
 }
 
+const listUnitsByIDs = `-- name: ListUnitsByIDs :many
+select id, tenant_id, code, name, address, lat, lng, timezone, created_at, updated_at
+from units
+where tenant_id = $1 and id = any($2::uuid[])
+order by code
+`
+
+type ListUnitsByIDsParams struct {
+	TenantID uuid.UUID   `json:"tenant_id"`
+	Column2  []uuid.UUID `json:"column_2"`
+}
+
+// Unidades de um escopo unit[] (bootstrap de manager/inspector/viewer de unidade, Etapa 3)
+func (q *Queries) ListUnitsByIDs(ctx context.Context, arg ListUnitsByIDsParams) ([]Unit, error) {
+	rows, err := q.db.Query(ctx, listUnitsByIDs, arg.TenantID, arg.Column2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Unit{}
+	for rows.Next() {
+		var i Unit
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Code,
+			&i.Name,
+			&i.Address,
+			&i.Lat,
+			&i.Lng,
+			&i.Timezone,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVehicles = `-- name: ListVehicles :many
 select id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, status, odometer_km, qr_code, metadata, created_at, updated_at
 from vehicles
