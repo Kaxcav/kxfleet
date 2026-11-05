@@ -36,13 +36,13 @@ returning id, partner_id, slug, name, cnpj, branding, settings, features, status
 
 -- name: UpdateTenant :one
 update tenants
-set name = coalesce($2, name),
-    cnpj = coalesce($3, cnpj),
-    branding = coalesce($4, branding),
-    settings = coalesce($5, settings),
-    features = coalesce($6, features),
-    status = coalesce($7, status)
-where id = $1
+set name = coalesce(sqlc.narg(name), name),
+    cnpj = coalesce(sqlc.narg(cnpj), cnpj),
+    branding = coalesce(sqlc.narg(branding), branding),
+    settings = coalesce(sqlc.narg(settings), settings),
+    features = coalesce(sqlc.narg(features), features),
+    status = coalesce(sqlc.narg(status), status)
+where id = sqlc.arg(id)
 returning id, partner_id, slug, name, cnpj, branding, settings, features, status, created_at, updated_at;
 
 -- units
@@ -53,9 +53,11 @@ from units where id = $1;
 -- name: ListUnits :many
 select id, tenant_id, code, name, address, lat, lng, timezone, created_at, updated_at
 from units
-where tenant_id = $1 and ($2::uuid is null or id > $2)
+where tenant_id = sqlc.arg(tenant_id)
+  and (sqlc.narg(cursor)::uuid is null or id > sqlc.narg(cursor)::uuid)
+  and (coalesce(cardinality(sqlc.arg(scope_ids)::uuid[]), 0) = 0 or id = any(sqlc.arg(scope_ids)::uuid[]))
 order by id
-limit $3;
+limit sqlc.arg(lim);
 
 -- name: ListUnitsByIDs :many
 -- Unidades de um escopo unit[] (bootstrap de manager/inspector/viewer de unidade, Etapa 3)
@@ -71,13 +73,13 @@ returning id, tenant_id, code, name, address, lat, lng, timezone, created_at, up
 
 -- name: UpdateUnit :one
 update units
-set code = coalesce($2, code),
-    name = coalesce($3, name),
-    address = coalesce($4, address),
-    lat = coalesce($5, lat),
-    lng = coalesce($6, lng),
-    timezone = coalesce($7, timezone)
-where id = $1
+set code = coalesce(sqlc.narg(code), code),
+    name = coalesce(sqlc.narg(name), name),
+    address = coalesce(sqlc.narg(address), address),
+    lat = coalesce(sqlc.narg(lat), lat),
+    lng = coalesce(sqlc.narg(lng), lng),
+    timezone = coalesce(sqlc.narg(timezone), timezone)
+where id = sqlc.arg(id)
 returning id, tenant_id, code, name, address, lat, lng, timezone, created_at, updated_at;
 
 -- name: DeleteUnit :exec
@@ -95,13 +97,14 @@ from vehicles where qr_code = $1;
 -- name: ListVehicles :many
 select id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, status, odometer_km, qr_code, metadata, created_at, updated_at
 from vehicles
-where tenant_id = $1
-  and ($2::uuid is null or unit_id = $2)
-  and ($3::text is null or status = $3)
-  and ($4::text is null or plate ilike '%' || $4 || '%' or fleet_number ilike '%' || $4 || '%')
-  and ($5::uuid is null or id > $5)
+where tenant_id = sqlc.arg(tenant_id)
+  and (sqlc.narg(unit_id)::uuid is null or unit_id = sqlc.narg(unit_id)::uuid)
+  and (sqlc.narg(status)::text is null or status = sqlc.narg(status)::text)
+  and (sqlc.narg(q)::text is null or plate ilike '%' || sqlc.narg(q)::text || '%' or fleet_number ilike '%' || sqlc.narg(q)::text || '%')
+  and (sqlc.narg(cursor)::uuid is null or id > sqlc.narg(cursor)::uuid)
+  and (coalesce(cardinality(sqlc.arg(scope_unit_ids)::uuid[]), 0) = 0 or unit_id = any(sqlc.arg(scope_unit_ids)::uuid[]))
 order by id
-limit $6;
+limit sqlc.arg(lim);
 
 -- name: CreateVehicle :one
 insert into vehicles (tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, metadata)
@@ -110,17 +113,17 @@ returning id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number,
 
 -- name: UpdateVehicle :one
 update vehicles
-set unit_id = coalesce($2, unit_id),
-    plate = coalesce($3, plate),
-    kind = coalesce($4, kind),
-    brand = coalesce($5, brand),
-    model = coalesce($6, model),
-    year = coalesce($7, year),
-    fleet_number = coalesce($8, fleet_number),
-    status = coalesce($9, status),
-    odometer_km = coalesce($10, odometer_km),
-    metadata = coalesce($11, metadata)
-where id = $1
+set unit_id = coalesce(sqlc.narg(unit_id), unit_id),
+    plate = coalesce(sqlc.narg(plate), plate),
+    kind = coalesce(sqlc.narg(kind), kind),
+    brand = coalesce(sqlc.narg(brand), brand),
+    model = coalesce(sqlc.narg(model), model),
+    year = coalesce(sqlc.narg(year), year),
+    fleet_number = coalesce(sqlc.narg(fleet_number), fleet_number),
+    status = coalesce(sqlc.narg(status), status),
+    odometer_km = coalesce(sqlc.narg(odometer_km), odometer_km),
+    metadata = coalesce(sqlc.narg(metadata), metadata)
+where id = sqlc.arg(id)
 returning id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, status, odometer_km, qr_code, metadata, created_at, updated_at;
 
 -- name: SetVehicleStatus :one
@@ -136,11 +139,11 @@ from checklist_templates where id = $1;
 -- name: ListTemplates :many
 select id, tenant_id, name, kind, status, current_version, created_at, updated_at
 from checklist_templates
-where tenant_id = $1
-  and ($2::text is null or status = $2)
-  and ($3::uuid is null or id > $3)
+where tenant_id = sqlc.arg(tenant_id)
+  and (sqlc.narg(status)::text is null or status = sqlc.narg(status)::text)
+  and (sqlc.narg(cursor)::uuid is null or id > sqlc.narg(cursor)::uuid)
 order by id
-limit $4;
+limit sqlc.arg(lim);
 
 -- name: CreateTemplate :one
 insert into checklist_templates (tenant_id, name, kind)
@@ -210,3 +213,86 @@ from nc_categories where tenant_id = $1 order by code;
 insert into nc_categories (tenant_id, code, label, "group")
 values ($1, $2, $3, $4)
 returning id, tenant_id, code, label, "group", created_at, updated_at;
+
+-- ======================================================================
+-- Etapa 4 — consultas do serviço catalog (Parte 8.4)
+-- ======================================================================
+
+-- tenant_data_version: criada junto com o tenant (CreateTenant, Etapa 4)
+-- name: InitTenantDataVersion :exec
+insert into tenant_data_version (tenant_id) values ($1)
+on conflict (tenant_id) do nothing;
+
+-- usuários do tenant via memberships (GET /users) — RLS restringe ao
+-- tenant ativo (policies users_scope + memberships_scope, Parte 6.2)
+-- name: ListUsersByTenant :many
+select u.id, u.email, u.name, u.phone, u.auth, u.status, u.last_login_at, u.created_at, u.updated_at
+from users u
+where u.id in (select m.user_id from memberships m where m.tenant_id = sqlc.arg(tenant_id))
+  and (sqlc.narg(q)::text is null or u.name ilike '%' || sqlc.narg(q)::text || '%' or u.email::text ilike '%' || sqlc.narg(q)::text || '%')
+  and (sqlc.narg(cursor)::uuid is null or u.id > sqlc.narg(cursor)::uuid)
+order by u.id
+limit sqlc.arg(lim);
+
+-- memberships de um conjunto de usuários (montagem de UserWithMemberships)
+-- name: ListMembershipsByUserIDs :many
+select id, user_id, scope_type, scope_id, tenant_id, role, created_at
+from memberships
+where user_id = any($1::uuid[])
+order by user_id, created_at, id;
+
+-- convite: id gerado no servidor (uuidv7 do app) para satisfazer a policy
+-- users_scope (id = app.user_id) na tx aberta com o escopo do NOVO usuário
+-- name: CreateUserInvited :one
+insert into users (id, email, name, auth)
+values ($1, $2, $3, '{}'::jsonb)
+returning id, email, name, phone, auth, status, last_login_at, created_at, updated_at;
+
+-- templates: máquina de estados da Parte 3.3
+-- name: GetTemplateDraft :one
+select id, tenant_id, template_id, version, status, schema, published_at, published_by, superseded_at, created_at, updated_at
+from checklist_template_versions
+where template_id = $1 and status = 'draft';
+
+-- name: GetTemplatePublished :one
+select id, tenant_id, template_id, version, status, schema, published_at, published_by, superseded_at, created_at, updated_at
+from checklist_template_versions
+where template_id = $1 and status = 'published';
+
+-- name: GetTemplateMaxVersion :one
+select coalesce(max(version), 0)::int as max_version
+from checklist_template_versions
+where template_id = $1;
+
+-- /sync/reference (Etapa 4): delta por updated_at > since; since null = carga inicial
+-- name: ListUnitsChanged :many
+select id, tenant_id, code, name, address, lat, lng, timezone, created_at, updated_at
+from units
+where tenant_id = sqlc.arg(tenant_id) and (sqlc.narg(since)::timestamptz is null or updated_at > sqlc.narg(since)::timestamptz)
+order by updated_at, id;
+
+-- name: ListVehiclesChanged :many
+select id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, status, odometer_km, qr_code, metadata, created_at, updated_at
+from vehicles
+where tenant_id = sqlc.arg(tenant_id) and (sqlc.narg(since)::timestamptz is null or updated_at > sqlc.narg(since)::timestamptz)
+order by updated_at, id;
+
+-- name: ListTemplatesChanged :many
+select id, tenant_id, name, kind, status, current_version, created_at, updated_at
+from checklist_templates
+where tenant_id = sqlc.arg(tenant_id) and (sqlc.narg(since)::timestamptz is null or updated_at > sqlc.narg(since)::timestamptz)
+order by updated_at, id;
+
+-- name: ListNCCategoriesChanged :many
+select id, tenant_id, code, label, "group", created_at, updated_at
+from nc_categories
+where tenant_id = sqlc.arg(tenant_id) and (sqlc.narg(since)::timestamptz is null or updated_at > sqlc.narg(since)::timestamptz)
+order by updated_at, id;
+
+-- versões de referência dos templates do delta: published + superseded há < 30 dias
+-- name: ListReferenceVersions :many
+select id, tenant_id, template_id, version, status, schema, published_at, published_by, superseded_at, created_at, updated_at
+from checklist_template_versions
+where template_id = any($1::uuid[])
+  and (status = 'published' or (status = 'superseded' and superseded_at > now() - interval '30 days'))
+order by template_id, version desc;

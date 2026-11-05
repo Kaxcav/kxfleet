@@ -746,6 +746,17 @@ func (q *Queries) MarkConsumerApplied(ctx context.Context, arg MarkConsumerAppli
 	return err
 }
 
+const notifyEvent = `-- name: NotifyEvent :exec
+select pg_notify('kx_events', $1::text)
+`
+
+// NOTIFY kx_events (Parte 8.4): disparado por platform/events.Emit na mesma
+// transação do fato; o payload é o seq do evento recém-inserido.
+func (q *Queries) NotifyEvent(ctx context.Context, dollar_1 string) error {
+	_, err := q.db.Exec(ctx, notifyEvent, dollar_1)
+	return err
+}
+
 const purgeConsumerAppliedBefore = `-- name: PurgeConsumerAppliedBefore :exec
 delete from consumer_applied where event_seq < $1
 `

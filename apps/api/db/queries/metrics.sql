@@ -8,6 +8,11 @@ insert into events (id, tenant_id, type, aggregate_type, aggregate_id, payload, 
 values ($1, $2, $3, $4, $5, $6, $7)
 returning seq, id, tenant_id, type, aggregate_type, aggregate_id, payload, actor_user_id, occurred_at, created_at;
 
+-- name: NotifyEvent :exec
+-- NOTIFY kx_events (Parte 8.4): disparado por platform/events.Emit na mesma
+-- transação do fato; o payload é o seq do evento recém-inserido.
+select pg_notify('kx_events', $1::text);
+
 -- name: ReadEventsAfter :many
 -- Leitura segura (Parte 8.3): só eventos de transações já encerradas.
 select seq, id, tenant_id, type, aggregate_type, aggregate_id, payload, actor_user_id, occurred_at, created_at

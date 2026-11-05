@@ -231,6 +231,37 @@ func (q *Queries) CreateUnit(ctx context.Context, arg CreateUnitParams) (Unit, e
 	return i, err
 }
 
+const createUserInvited = `-- name: CreateUserInvited :one
+insert into users (id, email, name, auth)
+values ($1, $2, $3, '{}'::jsonb)
+returning id, email, name, phone, auth, status, last_login_at, created_at, updated_at
+`
+
+type CreateUserInvitedParams struct {
+	ID    uuid.UUID `json:"id"`
+	Email string    `json:"email"`
+	Name  string    `json:"name"`
+}
+
+// convite: id gerado no servidor (uuidv7 do app) para satisfazer a policy
+// users_scope (id = app.user_id) na tx aberta com o escopo do NOVO usuário
+func (q *Queries) CreateUserInvited(ctx context.Context, arg CreateUserInvitedParams) (User, error) {
+	row := q.db.QueryRow(ctx, createUserInvited, arg.ID, arg.Email, arg.Name)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.Phone,
+		&i.Auth,
+		&i.Status,
+		&i.LastLoginAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const createVehicle = `-- name: CreateVehicle :one
 insert into vehicles (tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, metadata)
 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -400,6 +431,70 @@ func (q *Queries) GetTemplate(ctx context.Context, id uuid.UUID) (ChecklistTempl
 		&i.Kind,
 		&i.Status,
 		&i.CurrentVersion,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getTemplateDraft = `-- name: GetTemplateDraft :one
+select id, tenant_id, template_id, version, status, schema, published_at, published_by, superseded_at, created_at, updated_at
+from checklist_template_versions
+where template_id = $1 and status = 'draft'
+`
+
+// templates: máquina de estados da Parte 3.3
+func (q *Queries) GetTemplateDraft(ctx context.Context, templateID uuid.UUID) (ChecklistTemplateVersion, error) {
+	row := q.db.QueryRow(ctx, getTemplateDraft, templateID)
+	var i ChecklistTemplateVersion
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.TemplateID,
+		&i.Version,
+		&i.Status,
+		&i.Schema,
+		&i.PublishedAt,
+		&i.PublishedBy,
+		&i.SupersededAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getTemplateMaxVersion = `-- name: GetTemplateMaxVersion :one
+select coalesce(max(version), 0)::int as max_version
+from checklist_template_versions
+where template_id = $1
+`
+
+func (q *Queries) GetTemplateMaxVersion(ctx context.Context, templateID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, getTemplateMaxVersion, templateID)
+	var max_version int32
+	err := row.Scan(&max_version)
+	return max_version, err
+}
+
+const getTemplatePublished = `-- name: GetTemplatePublished :one
+select id, tenant_id, template_id, version, status, schema, published_at, published_by, superseded_at, created_at, updated_at
+from checklist_template_versions
+where template_id = $1 and status = 'published'
+`
+
+func (q *Queries) GetTemplatePublished(ctx context.Context, templateID uuid.UUID) (ChecklistTemplateVersion, error) {
+	row := q.db.QueryRow(ctx, getTemplatePublished, templateID)
+	var i ChecklistTemplateVersion
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.TemplateID,
+		&i.Version,
+		&i.Status,
+		&i.Schema,
+		&i.PublishedAt,
+		&i.PublishedBy,
+		&i.SupersededAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -591,6 +686,57 @@ func (q *Queries) GetVehicleByQR(ctx context.Context, qrCode string) (Vehicle, e
 	return i, err
 }
 
+const initTenantDataVersion = `-- name: InitTenantDataVersion :exec
+
+insert into tenant_data_version (tenant_id) values ($1)
+on conflict (tenant_id) do nothing
+`
+
+// ======================================================================
+// Etapa 4 — consultas do serviço catalog (Parte 8.4)
+// ======================================================================
+// tenant_data_version: criada junto com o tenant (CreateTenant, Etapa 4)
+func (q *Queries) InitTenantDataVersion(ctx context.Context, tenantID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, initTenantDataVersion, tenantID)
+	return err
+}
+
+const listMembershipsByUserIDs = `-- name: ListMembershipsByUserIDs :many
+select id, user_id, scope_type, scope_id, tenant_id, role, created_at
+from memberships
+where user_id = any($1::uuid[])
+order by user_id, created_at, id
+`
+
+// memberships de um conjunto de usuários (montagem de UserWithMemberships)
+func (q *Queries) ListMembershipsByUserIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]Membership, error) {
+	rows, err := q.db.Query(ctx, listMembershipsByUserIDs, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Membership{}
+	for rows.Next() {
+		var i Membership
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ScopeType,
+			&i.ScopeID,
+			&i.TenantID,
+			&i.Role,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listNCCategories = `-- name: ListNCCategories :many
 select id, tenant_id, code, label, "group", created_at, updated_at
 from nc_categories where tenant_id = $1 order by code
@@ -611,6 +757,87 @@ func (q *Queries) ListNCCategories(ctx context.Context, tenantID uuid.UUID) ([]N
 			&i.Code,
 			&i.Label,
 			&i.Group,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNCCategoriesChanged = `-- name: ListNCCategoriesChanged :many
+select id, tenant_id, code, label, "group", created_at, updated_at
+from nc_categories
+where tenant_id = $1 and ($2::timestamptz is null or updated_at > $2::timestamptz)
+order by updated_at, id
+`
+
+type ListNCCategoriesChangedParams struct {
+	TenantID uuid.UUID          `json:"tenant_id"`
+	Since    pgtype.Timestamptz `json:"since"`
+}
+
+func (q *Queries) ListNCCategoriesChanged(ctx context.Context, arg ListNCCategoriesChangedParams) ([]NcCategory, error) {
+	rows, err := q.db.Query(ctx, listNCCategoriesChanged, arg.TenantID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NcCategory{}
+	for rows.Next() {
+		var i NcCategory
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Code,
+			&i.Label,
+			&i.Group,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReferenceVersions = `-- name: ListReferenceVersions :many
+select id, tenant_id, template_id, version, status, schema, published_at, published_by, superseded_at, created_at, updated_at
+from checklist_template_versions
+where template_id = any($1::uuid[])
+  and (status = 'published' or (status = 'superseded' and superseded_at > now() - interval '30 days'))
+order by template_id, version desc
+`
+
+// versões de referência dos templates do delta: published + superseded há < 30 dias
+func (q *Queries) ListReferenceVersions(ctx context.Context, dollar_1 []uuid.UUID) ([]ChecklistTemplateVersion, error) {
+	rows, err := q.db.Query(ctx, listReferenceVersions, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChecklistTemplateVersion{}
+	for rows.Next() {
+		var i ChecklistTemplateVersion
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.TemplateID,
+			&i.Version,
+			&i.Status,
+			&i.Schema,
+			&i.PublishedAt,
+			&i.PublishedBy,
+			&i.SupersededAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -667,26 +894,67 @@ const listTemplates = `-- name: ListTemplates :many
 select id, tenant_id, name, kind, status, current_version, created_at, updated_at
 from checklist_templates
 where tenant_id = $1
-  and ($2::text is null or status = $2)
-  and ($3::uuid is null or id > $3)
+  and ($2::text is null or status = $2::text)
+  and ($3::uuid is null or id > $3::uuid)
 order by id
 limit $4
 `
 
 type ListTemplatesParams struct {
-	TenantID uuid.UUID `json:"tenant_id"`
-	Column2  string    `json:"column_2"`
-	Column3  uuid.UUID `json:"column_3"`
-	Limit    int32     `json:"limit"`
+	TenantID uuid.UUID   `json:"tenant_id"`
+	Status   pgtype.Text `json:"status"`
+	Cursor   *uuid.UUID  `json:"cursor"`
+	Lim      int32       `json:"lim"`
 }
 
 func (q *Queries) ListTemplates(ctx context.Context, arg ListTemplatesParams) ([]ChecklistTemplate, error) {
 	rows, err := q.db.Query(ctx, listTemplates,
 		arg.TenantID,
-		arg.Column2,
-		arg.Column3,
-		arg.Limit,
+		arg.Status,
+		arg.Cursor,
+		arg.Lim,
 	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChecklistTemplate{}
+	for rows.Next() {
+		var i ChecklistTemplate
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Name,
+			&i.Kind,
+			&i.Status,
+			&i.CurrentVersion,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTemplatesChanged = `-- name: ListTemplatesChanged :many
+select id, tenant_id, name, kind, status, current_version, created_at, updated_at
+from checklist_templates
+where tenant_id = $1 and ($2::timestamptz is null or updated_at > $2::timestamptz)
+order by updated_at, id
+`
+
+type ListTemplatesChangedParams struct {
+	TenantID uuid.UUID          `json:"tenant_id"`
+	Since    pgtype.Timestamptz `json:"since"`
+}
+
+func (q *Queries) ListTemplatesChanged(ctx context.Context, arg ListTemplatesChangedParams) ([]ChecklistTemplate, error) {
+	rows, err := q.db.Query(ctx, listTemplatesChanged, arg.TenantID, arg.Since)
 	if err != nil {
 		return nil, err
 	}
@@ -754,19 +1022,27 @@ func (q *Queries) ListTenantsByPartner(ctx context.Context, partnerID uuid.UUID)
 const listUnits = `-- name: ListUnits :many
 select id, tenant_id, code, name, address, lat, lng, timezone, created_at, updated_at
 from units
-where tenant_id = $1 and ($2::uuid is null or id > $2)
+where tenant_id = $1
+  and ($2::uuid is null or id > $2::uuid)
+  and (coalesce(cardinality($3::uuid[]), 0) = 0 or id = any($3::uuid[]))
 order by id
-limit $3
+limit $4
 `
 
 type ListUnitsParams struct {
-	TenantID uuid.UUID `json:"tenant_id"`
-	Column2  uuid.UUID `json:"column_2"`
-	Limit    int32     `json:"limit"`
+	TenantID uuid.UUID   `json:"tenant_id"`
+	Cursor   *uuid.UUID  `json:"cursor"`
+	ScopeIds []uuid.UUID `json:"scope_ids"`
+	Lim      int32       `json:"lim"`
 }
 
 func (q *Queries) ListUnits(ctx context.Context, arg ListUnitsParams) ([]Unit, error) {
-	rows, err := q.db.Query(ctx, listUnits, arg.TenantID, arg.Column2, arg.Limit)
+	rows, err := q.db.Query(ctx, listUnits,
+		arg.TenantID,
+		arg.Cursor,
+		arg.ScopeIds,
+		arg.Lim,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -840,36 +1116,185 @@ func (q *Queries) ListUnitsByIDs(ctx context.Context, arg ListUnitsByIDsParams) 
 	return items, nil
 }
 
+const listUnitsChanged = `-- name: ListUnitsChanged :many
+select id, tenant_id, code, name, address, lat, lng, timezone, created_at, updated_at
+from units
+where tenant_id = $1 and ($2::timestamptz is null or updated_at > $2::timestamptz)
+order by updated_at, id
+`
+
+type ListUnitsChangedParams struct {
+	TenantID uuid.UUID          `json:"tenant_id"`
+	Since    pgtype.Timestamptz `json:"since"`
+}
+
+// /sync/reference (Etapa 4): delta por updated_at > since; since null = carga inicial
+func (q *Queries) ListUnitsChanged(ctx context.Context, arg ListUnitsChangedParams) ([]Unit, error) {
+	rows, err := q.db.Query(ctx, listUnitsChanged, arg.TenantID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Unit{}
+	for rows.Next() {
+		var i Unit
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Code,
+			&i.Name,
+			&i.Address,
+			&i.Lat,
+			&i.Lng,
+			&i.Timezone,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUsersByTenant = `-- name: ListUsersByTenant :many
+select u.id, u.email, u.name, u.phone, u.auth, u.status, u.last_login_at, u.created_at, u.updated_at
+from users u
+where u.id in (select m.user_id from memberships m where m.tenant_id = $1)
+  and ($2::text is null or u.name ilike '%' || $2::text || '%' or u.email::text ilike '%' || $2::text || '%')
+  and ($3::uuid is null or u.id > $3::uuid)
+order by u.id
+limit $4
+`
+
+type ListUsersByTenantParams struct {
+	TenantID *uuid.UUID  `json:"tenant_id"`
+	Q        pgtype.Text `json:"q"`
+	Cursor   *uuid.UUID  `json:"cursor"`
+	Lim      int32       `json:"lim"`
+}
+
+// usuários do tenant via memberships (GET /users) — RLS restringe ao
+// tenant ativo (policies users_scope + memberships_scope, Parte 6.2)
+func (q *Queries) ListUsersByTenant(ctx context.Context, arg ListUsersByTenantParams) ([]User, error) {
+	rows, err := q.db.Query(ctx, listUsersByTenant,
+		arg.TenantID,
+		arg.Q,
+		arg.Cursor,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []User{}
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.Name,
+			&i.Phone,
+			&i.Auth,
+			&i.Status,
+			&i.LastLoginAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVehicles = `-- name: ListVehicles :many
 select id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, status, odometer_km, qr_code, metadata, created_at, updated_at
 from vehicles
 where tenant_id = $1
-  and ($2::uuid is null or unit_id = $2)
-  and ($3::text is null or status = $3)
-  and ($4::text is null or plate ilike '%' || $4 || '%' or fleet_number ilike '%' || $4 || '%')
-  and ($5::uuid is null or id > $5)
+  and ($2::uuid is null or unit_id = $2::uuid)
+  and ($3::text is null or status = $3::text)
+  and ($4::text is null or plate ilike '%' || $4::text || '%' or fleet_number ilike '%' || $4::text || '%')
+  and ($5::uuid is null or id > $5::uuid)
+  and (coalesce(cardinality($6::uuid[]), 0) = 0 or unit_id = any($6::uuid[]))
 order by id
-limit $6
+limit $7
 `
 
 type ListVehiclesParams struct {
-	TenantID uuid.UUID `json:"tenant_id"`
-	Column2  uuid.UUID `json:"column_2"`
-	Column3  string    `json:"column_3"`
-	Column4  string    `json:"column_4"`
-	Column5  uuid.UUID `json:"column_5"`
-	Limit    int32     `json:"limit"`
+	TenantID     uuid.UUID   `json:"tenant_id"`
+	UnitID       *uuid.UUID  `json:"unit_id"`
+	Status       pgtype.Text `json:"status"`
+	Q            pgtype.Text `json:"q"`
+	Cursor       *uuid.UUID  `json:"cursor"`
+	ScopeUnitIds []uuid.UUID `json:"scope_unit_ids"`
+	Lim          int32       `json:"lim"`
 }
 
 func (q *Queries) ListVehicles(ctx context.Context, arg ListVehiclesParams) ([]Vehicle, error) {
 	rows, err := q.db.Query(ctx, listVehicles,
 		arg.TenantID,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-		arg.Column5,
-		arg.Limit,
+		arg.UnitID,
+		arg.Status,
+		arg.Q,
+		arg.Cursor,
+		arg.ScopeUnitIds,
+		arg.Lim,
 	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Vehicle{}
+	for rows.Next() {
+		var i Vehicle
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.UnitID,
+			&i.Plate,
+			&i.Kind,
+			&i.Brand,
+			&i.Model,
+			&i.Year,
+			&i.FleetNumber,
+			&i.Status,
+			&i.OdometerKm,
+			&i.QrCode,
+			&i.Metadata,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVehiclesChanged = `-- name: ListVehiclesChanged :many
+select id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, status, odometer_km, qr_code, metadata, created_at, updated_at
+from vehicles
+where tenant_id = $1 and ($2::timestamptz is null or updated_at > $2::timestamptz)
+order by updated_at, id
+`
+
+type ListVehiclesChangedParams struct {
+	TenantID uuid.UUID          `json:"tenant_id"`
+	Since    pgtype.Timestamptz `json:"since"`
+}
+
+func (q *Queries) ListVehiclesChanged(ctx context.Context, arg ListVehiclesChangedParams) ([]Vehicle, error) {
+	rows, err := q.db.Query(ctx, listVehiclesChanged, arg.TenantID, arg.Since)
 	if err != nil {
 		return nil, err
 	}
@@ -1056,35 +1481,35 @@ func (q *Queries) UpdateTemplateVersionSchema(ctx context.Context, arg UpdateTem
 
 const updateTenant = `-- name: UpdateTenant :one
 update tenants
-set name = coalesce($2, name),
-    cnpj = coalesce($3, cnpj),
-    branding = coalesce($4, branding),
-    settings = coalesce($5, settings),
-    features = coalesce($6, features),
-    status = coalesce($7, status)
-where id = $1
+set name = coalesce($1, name),
+    cnpj = coalesce($2, cnpj),
+    branding = coalesce($3, branding),
+    settings = coalesce($4, settings),
+    features = coalesce($5, features),
+    status = coalesce($6, status)
+where id = $7
 returning id, partner_id, slug, name, cnpj, branding, settings, features, status, created_at, updated_at
 `
 
 type UpdateTenantParams struct {
-	ID       uuid.UUID   `json:"id"`
-	Name     string      `json:"name"`
+	Name     pgtype.Text `json:"name"`
 	Cnpj     pgtype.Text `json:"cnpj"`
 	Branding []byte      `json:"branding"`
 	Settings []byte      `json:"settings"`
 	Features []byte      `json:"features"`
-	Status   string      `json:"status"`
+	Status   pgtype.Text `json:"status"`
+	ID       uuid.UUID   `json:"id"`
 }
 
 func (q *Queries) UpdateTenant(ctx context.Context, arg UpdateTenantParams) (Tenant, error) {
 	row := q.db.QueryRow(ctx, updateTenant,
-		arg.ID,
 		arg.Name,
 		arg.Cnpj,
 		arg.Branding,
 		arg.Settings,
 		arg.Features,
 		arg.Status,
+		arg.ID,
 	)
 	var i Tenant
 	err := row.Scan(
@@ -1105,35 +1530,35 @@ func (q *Queries) UpdateTenant(ctx context.Context, arg UpdateTenantParams) (Ten
 
 const updateUnit = `-- name: UpdateUnit :one
 update units
-set code = coalesce($2, code),
-    name = coalesce($3, name),
-    address = coalesce($4, address),
-    lat = coalesce($5, lat),
-    lng = coalesce($6, lng),
-    timezone = coalesce($7, timezone)
-where id = $1
+set code = coalesce($1, code),
+    name = coalesce($2, name),
+    address = coalesce($3, address),
+    lat = coalesce($4, lat),
+    lng = coalesce($5, lng),
+    timezone = coalesce($6, timezone)
+where id = $7
 returning id, tenant_id, code, name, address, lat, lng, timezone, created_at, updated_at
 `
 
 type UpdateUnitParams struct {
-	ID       uuid.UUID     `json:"id"`
-	Code     string        `json:"code"`
-	Name     string        `json:"name"`
+	Code     pgtype.Text   `json:"code"`
+	Name     pgtype.Text   `json:"name"`
 	Address  pgtype.Text   `json:"address"`
 	Lat      pgtype.Float8 `json:"lat"`
 	Lng      pgtype.Float8 `json:"lng"`
-	Timezone string        `json:"timezone"`
+	Timezone pgtype.Text   `json:"timezone"`
+	ID       uuid.UUID     `json:"id"`
 }
 
 func (q *Queries) UpdateUnit(ctx context.Context, arg UpdateUnitParams) (Unit, error) {
 	row := q.db.QueryRow(ctx, updateUnit,
-		arg.ID,
 		arg.Code,
 		arg.Name,
 		arg.Address,
 		arg.Lat,
 		arg.Lng,
 		arg.Timezone,
+		arg.ID,
 	)
 	var i Unit
 	err := row.Scan(
@@ -1153,37 +1578,36 @@ func (q *Queries) UpdateUnit(ctx context.Context, arg UpdateUnitParams) (Unit, e
 
 const updateVehicle = `-- name: UpdateVehicle :one
 update vehicles
-set unit_id = coalesce($2, unit_id),
-    plate = coalesce($3, plate),
-    kind = coalesce($4, kind),
-    brand = coalesce($5, brand),
-    model = coalesce($6, model),
-    year = coalesce($7, year),
-    fleet_number = coalesce($8, fleet_number),
-    status = coalesce($9, status),
-    odometer_km = coalesce($10, odometer_km),
-    metadata = coalesce($11, metadata)
-where id = $1
+set unit_id = coalesce($1, unit_id),
+    plate = coalesce($2, plate),
+    kind = coalesce($3, kind),
+    brand = coalesce($4, brand),
+    model = coalesce($5, model),
+    year = coalesce($6, year),
+    fleet_number = coalesce($7, fleet_number),
+    status = coalesce($8, status),
+    odometer_km = coalesce($9, odometer_km),
+    metadata = coalesce($10, metadata)
+where id = $11
 returning id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, status, odometer_km, qr_code, metadata, created_at, updated_at
 `
 
 type UpdateVehicleParams struct {
-	ID          uuid.UUID   `json:"id"`
 	UnitID      *uuid.UUID  `json:"unit_id"`
-	Plate       string      `json:"plate"`
-	Kind        string      `json:"kind"`
+	Plate       pgtype.Text `json:"plate"`
+	Kind        pgtype.Text `json:"kind"`
 	Brand       pgtype.Text `json:"brand"`
 	Model       pgtype.Text `json:"model"`
 	Year        pgtype.Int4 `json:"year"`
 	FleetNumber pgtype.Text `json:"fleet_number"`
-	Status      string      `json:"status"`
+	Status      pgtype.Text `json:"status"`
 	OdometerKm  pgtype.Int4 `json:"odometer_km"`
 	Metadata    []byte      `json:"metadata"`
+	ID          uuid.UUID   `json:"id"`
 }
 
 func (q *Queries) UpdateVehicle(ctx context.Context, arg UpdateVehicleParams) (Vehicle, error) {
 	row := q.db.QueryRow(ctx, updateVehicle,
-		arg.ID,
 		arg.UnitID,
 		arg.Plate,
 		arg.Kind,
@@ -1194,6 +1618,7 @@ func (q *Queries) UpdateVehicle(ctx context.Context, arg UpdateVehicleParams) (V
 		arg.Status,
 		arg.OdometerKm,
 		arg.Metadata,
+		arg.ID,
 	)
 	var i Vehicle
 	err := row.Scan(

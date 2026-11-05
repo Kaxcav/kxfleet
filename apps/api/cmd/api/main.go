@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -12,10 +13,12 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
+	"kxfleet/api/internal/catalog"
 	"kxfleet/api/internal/identity"
 	"kxfleet/api/internal/platform/auth"
 	"kxfleet/api/internal/platform/config"
 	kxdb "kxfleet/api/internal/platform/db"
+	kxs3 "kxfleet/api/internal/platform/s3"
 )
 
 func main() {
@@ -68,7 +71,27 @@ func run() error {
 		},
 	})
 
-	handler, err := identity.NewMux(svc)
+	// Etapa 4 — catálogo: chave de campo (CNH/documento) decodificada no boot
+	// (falha rápida, Parte 8.5) e cliente S3-compatível do presign de logo.
+	fieldKey, err := base64.StdEncoding.DecodeString(cfg.FieldKeyK1B64)
+	if err != nil || len(fieldKey) != 32 {
+		return errors.New("main: FIELD_KEY_K1_B64 deve ser base64 de 32 bytes")
+	}
+	catSvc := catalog.NewService(catalog.Deps{
+		Pools:    pools,
+		Email:    identity.NewEmailSender(identity.Config{WebOrigin: cfg.WebOrigin, DemoMode: cfg.DemoMode, ResendAPIKey: cfg.ResendAPIKey}),
+		Sessions: svc,
+		S3: kxs3.New(kxs3.Config{
+			Endpoint:  cfg.S3Endpoint,
+			Bucket:    cfg.S3Bucket,
+			AccessKey: cfg.S3AccessKey,
+			SecretKey: cfg.S3SecretKey,
+		}),
+		FieldKey: fieldKey,
+		Cfg:      catalog.Config{WebOrigin: cfg.WebOrigin, DemoMode: cfg.DemoMode},
+	})
+
+	handler, err := identity.NewMux(svc, catalog.NewAPI(catSvc))
 	if err != nil {
 		return err
 	}

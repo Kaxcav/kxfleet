@@ -234,3 +234,7 @@ func (unimplementedStrict) UnblockVehicle(ctx context.Context, request genapi.Un
 	return nil, errNotImplemented
 }
 
+func (unimplementedStrict) UpdateTemplateVersionSchema(ctx context.Context, request genapi.UpdateTemplateVersionSchemaRequestObject) (genapi.UpdateTemplateVersionSchemaResponseObject, error) {
+	return nil, errNotImplemented
+}
+
