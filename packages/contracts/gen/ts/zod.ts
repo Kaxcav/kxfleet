@@ -3150,6 +3150,57 @@ const endpoints = makeApi([
     ],
   },
   {
+    method: "patch",
+    path: "/templates/:id/versions/:v",
+    alias: "updateTemplateVersionSchema",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "body",
+        type: "Body",
+        schema: TemplateSchema,
+      },
+      {
+        name: "id",
+        type: "Path",
+        schema: z.string().uuid(),
+      },
+      {
+        name: "v",
+        type: "Path",
+        schema: z.number().int().gte(1),
+      },
+    ],
+    response: TemplateVersion,
+    errors: [
+      {
+        status: 400,
+        description: `Entrada inválida (validation_failed)`,
+        schema: z.void(),
+      },
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+      {
+        status: 404,
+        description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+      {
+        status: 409,
+        description: `Versão não está em draft`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
     method: "post",
     path: "/templates/:id/versions/:v/publish",
     alias: "publishTemplateVersion",

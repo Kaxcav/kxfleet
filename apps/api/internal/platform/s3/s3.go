@@ -1,0 +1,77 @@
+// Package s3 é o cliente S3-compatível (MinIO em dev, R2 em produção) da
+// Parte 8.1/6.3: endpoint externo, path-style e presign de PUT com
+// Content-Type e Content-Length exatos (S3/R2 não aceitam faixa em PUT
+// pré-assinado). O presign é computado localmente (sem chamada de rede), o
+// que mantém o endpoint de presign barato e testável.
+package s3
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
+)
+
+// PresignTTL — janela de validade do upload (Parte 6.3: 15 min).
+const PresignTTL = 15 * time.Minute
+
+// Config de conexão (envs da Parte 8.5).
+type Config struct {
+	Endpoint  string
+	Bucket    string
+	AccessKey string
+	SecretKey string
+}
+
+// Client embrulha o presigner do aws-sdk-go-v2.
+type Client struct {
+	bucket    string
+	presigner *awss3.PresignClient
+}
+
+// New monta o cliente com credenciais estáticas e path-style (MinIO).
+// Região "auto" é a convenção de R2/MinIO.
+func New(cfg Config) *Client {
+	awsCfg := aws.Config{
+		Region:       "auto",
+		Credentials:  credentials.NewStaticCredentialsProvider(cfg.AccessKey, cfg.SecretKey, ""),
+		BaseEndpoint: aws.String(cfg.Endpoint),
+	}
+	cli := awss3.NewFromConfig(awsCfg, func(o *awss3.Options) {
+		o.UsePathStyle = true
+	})
+	return &Client{bucket: cfg.Bucket, presigner: awss3.NewPresignClient(cli)}
+}
+
+// PresignedPut é o resultado do presign: URL + headers que o cliente deve
+// repetir exatamente no PUT.
+type PresignedPut struct {
+	UploadURL string
+	Headers   map[string]string
+	ExpiresAt time.Time
+}
+
+// PresignPut assina um PUT de objeto com Content-Type e Content-Length
+// exatos — qualquer divergência no upload invalida a assinatura (Parte 6.3).
+func (c *Client) PresignPut(ctx context.Context, key, contentType string, size int64) (*PresignedPut, error) {
+	req, err := c.presigner.PresignPutObject(ctx, &awss3.PutObjectInput{
+		Bucket:        aws.String(c.bucket),
+		Key:           aws.String(key),
+		ContentType:   aws.String(contentType),
+		ContentLength: aws.Int64(size),
+	}, awss3.WithPresignExpires(PresignTTL))
+	if err != nil {
+		return nil, fmt.Errorf("s3: presign put %s: %w", key, err)
+	}
+	return &PresignedPut{
+		UploadURL: req.URL,
+		Headers: map[string]string{
+			"Content-Type":   contentType,
+			"Content-Length": fmt.Sprintf("%d", size),
+		},
+		ExpiresAt: time.Now().Add(PresignTTL).UTC(),
+	}, nil
+}

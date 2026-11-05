@@ -88,7 +88,7 @@ func (s *Service) Bootstrap(ctx context.Context, p httpx.Principal) (*genapi.Boo
 				out.Units = append(out.Units, mapUnit(u))
 			}
 		} else {
-			units, err := q.ListUnits(ctx, dbgen.ListUnitsParams{TenantID: p.ActiveTenantID, Column2: uuid.Nil, Limit: 1000})
+			units, err := q.ListUnits(ctx, dbgen.ListUnitsParams{TenantID: p.ActiveTenantID, Lim: 1000})
 			if err != nil {
 				return fmt.Errorf("bootstrap: unidades: %w", err)
 			}

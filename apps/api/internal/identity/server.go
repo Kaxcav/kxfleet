@@ -10,14 +10,24 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"kxfleet/api/internal/catalog"
 	genapi "kxfleet/api/internal/gen/api"
 	"kxfleet/api/internal/platform/httpx"
 )
 
+// combinedHandlers compõe identity + catalog numa StrictServerInterface: os
+// métodos concretos de catalog.API (profundidade 1) sombreiam os stubs 501
+// de unimplementedStrict (profundidade 2, via Handlers) sem ambiguidade.
+type combinedHandlers struct {
+	*Handlers
+	*catalog.API
+}
+
 // NewMux monta o router completo da API (middlewares httpx + rotas strict
 // da spec em /v1). cmd/api/main.go e os testes de integração usam este
-// construtor — é o "montando tudo" da Etapa 3.
-func NewMux(svc *Service) (http.Handler, error) {
+// construtor. Handlers de módulos posteriores (catalog, Etapa 4) são
+// opcionais — ausentes, as rotas caem no stub 501.
+func NewMux(svc *Service, cats ...*catalog.API) (http.Handler, error) {
 	validator, err := httpx.NewRequestValidator()
 	if err != nil {
 		return nil, err
@@ -34,7 +44,10 @@ func NewMux(svc *Service) (http.Handler, error) {
 	vr := chi.NewRouter()
 	vr.Use(validator.Middleware, svc.Authenticate, svc.ReadRateLimit)
 
-	handlers := NewHandlers(svc)
+	var handlers genapi.StrictServerInterface = NewHandlers(svc)
+	if len(cats) > 0 && cats[0] != nil {
+		handlers = combinedHandlers{Handlers: NewHandlers(svc), API: cats[0]}
+	}
 	strict := genapi.NewStrictHandlerWithOptions(handlers, []genapi.StrictMiddlewareFunc{injectHTTPParts},
 		genapi.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {

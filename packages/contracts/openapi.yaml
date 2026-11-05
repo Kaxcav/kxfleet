@@ -995,6 +995,50 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
 
+  /templates/{id}/versions/{v}:
+    patch:
+      operationId: updateTemplateVersionSchema
+      tags: [catalog]
+      summary: Substitui o schema da versão draft (valida estrutura e enumerações)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+        - name: v
+          in: path
+          required: true
+          description: Número da versão
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateSchema"
+      responses:
+        "200":
+          description: Versão draft atualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateVersion"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Versão não está em draft
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+
   /templates/{id}/versions/{v}/publish:
     post:
       operationId: publishTemplateVersion
