@@ -47,9 +47,98 @@ func (q *Queries) AckAlert(ctx context.Context, arg AckAlertParams) (Alert, erro
 	return i, err
 }
 
+const anonymizeChecklistsBefore = `-- name: AnonymizeChecklistsBefore :exec
+update checklists
+set geo_start_lat = null, geo_start_lng = null, geo_end_lat = null, geo_end_lng = null, signature_key = null
+where tenant_id = $1 and completed_at < $2
+  and (geo_start_lat is not null or geo_start_lng is not null
+       or geo_end_lat is not null or geo_end_lng is not null or signature_key is not null)
+`
+
+type AnonymizeChecklistsBeforeParams struct {
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+}
+
+func (q *Queries) AnonymizeChecklistsBefore(ctx context.Context, arg AnonymizeChecklistsBeforeParams) error {
+	_, err := q.db.Exec(ctx, anonymizeChecklistsBefore, arg.TenantID, arg.CompletedAt)
+	return err
+}
+
+const countNCsOpenedBetween = `-- name: CountNCsOpenedBetween :one
+select count(*)::int as n
+from nonconformities
+where tenant_id = $1
+  and ($2::uuid is null or unit_id = $2::uuid)
+  and ($3::uuid is null or nc_category_id = $3::uuid)
+  and completed_at >= $4 and completed_at < $5
+`
+
+type CountNCsOpenedBetweenParams struct {
+	TenantID     uuid.UUID          `json:"tenant_id"`
+	UnitID       *uuid.UUID         `json:"unit_id"`
+	NcCategoryID *uuid.UUID         `json:"nc_category_id"`
+	FromTs       pgtype.Timestamptz `json:"from_ts"`
+	ToTs         pgtype.Timestamptz `json:"to_ts"`
+}
+
+// Base das regras nc_rate_above_baseline / category_spike: NCs abertas num
+// intervalo (completed_at da NC = quando o checklist concluiu), opcionalmente
+// por unidade e/ou categoria.
+func (q *Queries) CountNCsOpenedBetween(ctx context.Context, arg CountNCsOpenedBetweenParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countNCsOpenedBetween,
+		arg.TenantID,
+		arg.UnitID,
+		arg.NcCategoryID,
+		arg.FromTs,
+		arg.ToTs,
+	)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
+}
+
+const countOpenNCsBySeverity = `-- name: CountOpenNCsBySeverity :many
+select severity, count(*)::int as n
+from nonconformities
+where tenant_id = $1 and vehicle_id = $2 and status in ('open', 'in_progress')
+group by severity
+`
+
+type CountOpenNCsBySeverityParams struct {
+	TenantID  uuid.UUID `json:"tenant_id"`
+	VehicleID uuid.UUID `json:"vehicle_id"`
+}
+
+type CountOpenNCsBySeverityRow struct {
+	Severity string `json:"severity"`
+	N        int32  `json:"n"`
+}
+
+// Base do health score (Parte 8.3): NCs abertas/em andamento por severidade.
+func (q *Queries) CountOpenNCsBySeverity(ctx context.Context, arg CountOpenNCsBySeverityParams) ([]CountOpenNCsBySeverityRow, error) {
+	rows, err := q.db.Query(ctx, countOpenNCsBySeverity, arg.TenantID, arg.VehicleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountOpenNCsBySeverityRow{}
+	for rows.Next() {
+		var i CountOpenNCsBySeverityRow
+		if err := rows.Scan(&i.Severity, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createAlertRule = `-- name: CreateAlertRule :one
 insert into alert_rules (tenant_id, name, type, params, channels, unit_ids, enabled)
-values ($1, $2, $3, $4, $5, $6, coalesce($7, true))
+values ($1, $2, $3, $4, $5, $6, coalesce($7::bool, true))
 returning id, tenant_id, name, type, params, channels, unit_ids, enabled, created_at, updated_at
 `
 
@@ -60,7 +149,7 @@ type CreateAlertRuleParams struct {
 	Params   []byte      `json:"params"`
 	Channels []string    `json:"channels"`
 	UnitIds  []uuid.UUID `json:"unit_ids"`
-	Column7  interface{} `json:"column_7"`
+	Enabled  pgtype.Bool `json:"enabled"`
 }
 
 func (q *Queries) CreateAlertRule(ctx context.Context, arg CreateAlertRuleParams) (AlertRule, error) {
@@ -71,7 +160,7 @@ func (q *Queries) CreateAlertRule(ctx context.Context, arg CreateAlertRuleParams
 		arg.Params,
 		arg.Channels,
 		arg.UnitIds,
-		arg.Column7,
+		arg.Enabled,
 	)
 	var i AlertRule
 	err := row.Scan(
@@ -98,29 +187,94 @@ func (q *Queries) DeleteAlertRule(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const deleteChecklistPhoto = `-- name: DeleteChecklistPhoto :exec
+delete from checklist_photos where id = $1
+`
+
+func (q *Queries) DeleteChecklistPhoto(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteChecklistPhoto, id)
+	return err
+}
+
 const getAggChecklistsDaily = `-- name: GetAggChecklistsDaily :many
 select tenant_id, unit_id, day, inspector_user_id, total, approved, approved_restricted,
        rejected, photos, days_between_sum, days_between_count, updated_at
 from agg_checklists_daily
 where tenant_id = $1
-  and ($2::uuid is null or unit_id = $2)
+  and ($2::uuid is null or unit_id = $2::uuid)
   and day between $3 and $4
 order by day, unit_id
 `
 
 type GetAggChecklistsDailyParams struct {
 	TenantID uuid.UUID   `json:"tenant_id"`
-	Column2  uuid.UUID   `json:"column_2"`
-	Day      pgtype.Date `json:"day"`
-	Day_2    pgtype.Date `json:"day_2"`
+	UnitID   *uuid.UUID  `json:"unit_id"`
+	FromDay  pgtype.Date `json:"from_day"`
+	ToDay    pgtype.Date `json:"to_day"`
 }
 
 func (q *Queries) GetAggChecklistsDaily(ctx context.Context, arg GetAggChecklistsDailyParams) ([]AggChecklistsDaily, error) {
 	rows, err := q.db.Query(ctx, getAggChecklistsDaily,
 		arg.TenantID,
-		arg.Column2,
-		arg.Day,
-		arg.Day_2,
+		arg.UnitID,
+		arg.FromDay,
+		arg.ToDay,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AggChecklistsDaily{}
+	for rows.Next() {
+		var i AggChecklistsDaily
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.UnitID,
+			&i.Day,
+			&i.InspectorUserID,
+			&i.Total,
+			&i.Approved,
+			&i.ApprovedRestricted,
+			&i.Rejected,
+			&i.Photos,
+			&i.DaysBetweenSum,
+			&i.DaysBetweenCount,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getAggChecklistsRange = `-- name: GetAggChecklistsRange :many
+select tenant_id, unit_id, day, inspector_user_id, total, approved, approved_restricted,
+       rejected, photos, days_between_sum, days_between_count, updated_at
+from agg_checklists_daily
+where tenant_id = $1
+  and (coalesce(cardinality($2::uuid[]), 0) = 0 or unit_id = any($2::uuid[]))
+  and day between $3 and $4
+order by day, unit_id
+`
+
+type GetAggChecklistsRangeParams struct {
+	TenantID uuid.UUID   `json:"tenant_id"`
+	UnitIds  []uuid.UUID `json:"unit_ids"`
+	FromDay  pgtype.Date `json:"from_day"`
+	ToDay    pgtype.Date `json:"to_day"`
+}
+
+// agg ranges com filtro de unidades (dashboards); unit_ids nil/vazio = todas
+func (q *Queries) GetAggChecklistsRange(ctx context.Context, arg GetAggChecklistsRangeParams) ([]AggChecklistsDaily, error) {
+	rows, err := q.db.Query(ctx, getAggChecklistsRange,
+		arg.TenantID,
+		arg.UnitIds,
+		arg.FromDay,
+		arg.ToDay,
 	)
 	if err != nil {
 		return nil, err
@@ -157,24 +311,24 @@ const getAggNCDaily = `-- name: GetAggNCDaily :many
 select tenant_id, unit_id, day, nc_category_id, vehicle_id, opened, resolved, critical, updated_at
 from agg_nc_daily
 where tenant_id = $1
-  and ($2::uuid is null or unit_id = $2)
+  and ($2::uuid is null or unit_id = $2::uuid)
   and day between $3 and $4
 order by day, unit_id
 `
 
 type GetAggNCDailyParams struct {
 	TenantID uuid.UUID   `json:"tenant_id"`
-	Column2  uuid.UUID   `json:"column_2"`
-	Day      pgtype.Date `json:"day"`
-	Day_2    pgtype.Date `json:"day_2"`
+	UnitID   *uuid.UUID  `json:"unit_id"`
+	FromDay  pgtype.Date `json:"from_day"`
+	ToDay    pgtype.Date `json:"to_day"`
 }
 
 func (q *Queries) GetAggNCDaily(ctx context.Context, arg GetAggNCDailyParams) ([]AggNcDaily, error) {
 	rows, err := q.db.Query(ctx, getAggNCDaily,
 		arg.TenantID,
-		arg.Column2,
-		arg.Day,
-		arg.Day_2,
+		arg.UnitID,
+		arg.FromDay,
+		arg.ToDay,
 	)
 	if err != nil {
 		return nil, err
@@ -192,6 +346,108 @@ func (q *Queries) GetAggNCDaily(ctx context.Context, arg GetAggNCDailyParams) ([
 			&i.Opened,
 			&i.Resolved,
 			&i.Critical,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getAggNCRange = `-- name: GetAggNCRange :many
+select tenant_id, unit_id, day, nc_category_id, vehicle_id, opened, resolved, critical, updated_at
+from agg_nc_daily
+where tenant_id = $1
+  and (coalesce(cardinality($2::uuid[]), 0) = 0 or unit_id = any($2::uuid[]))
+  and day between $3 and $4
+order by day, unit_id
+`
+
+type GetAggNCRangeParams struct {
+	TenantID uuid.UUID   `json:"tenant_id"`
+	UnitIds  []uuid.UUID `json:"unit_ids"`
+	FromDay  pgtype.Date `json:"from_day"`
+	ToDay    pgtype.Date `json:"to_day"`
+}
+
+func (q *Queries) GetAggNCRange(ctx context.Context, arg GetAggNCRangeParams) ([]AggNcDaily, error) {
+	rows, err := q.db.Query(ctx, getAggNCRange,
+		arg.TenantID,
+		arg.UnitIds,
+		arg.FromDay,
+		arg.ToDay,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AggNcDaily{}
+	for rows.Next() {
+		var i AggNcDaily
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.UnitID,
+			&i.Day,
+			&i.NcCategoryID,
+			&i.VehicleID,
+			&i.Opened,
+			&i.Resolved,
+			&i.Critical,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getAggVehicleDailyRange = `-- name: GetAggVehicleDailyRange :many
+select tenant_id, vehicle_id, unit_id, day, total, approved, approved_restricted, rejected, updated_at
+from agg_vehicle_daily
+where tenant_id = $1
+  and (coalesce(cardinality($2::uuid[]), 0) = 0 or unit_id = any($2::uuid[]))
+  and day between $3 and $4
+order by day, vehicle_id
+`
+
+type GetAggVehicleDailyRangeParams struct {
+	TenantID uuid.UUID   `json:"tenant_id"`
+	UnitIds  []uuid.UUID `json:"unit_ids"`
+	FromDay  pgtype.Date `json:"from_day"`
+	ToDay    pgtype.Date `json:"to_day"`
+}
+
+func (q *Queries) GetAggVehicleDailyRange(ctx context.Context, arg GetAggVehicleDailyRangeParams) ([]AggVehicleDaily, error) {
+	rows, err := q.db.Query(ctx, getAggVehicleDailyRange,
+		arg.TenantID,
+		arg.UnitIds,
+		arg.FromDay,
+		arg.ToDay,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AggVehicleDaily{}
+	for rows.Next() {
+		var i AggVehicleDaily
+		if err := rows.Scan(
+			&i.TenantID,
+			&i.VehicleID,
+			&i.UnitID,
+			&i.Day,
+			&i.Total,
+			&i.Approved,
+			&i.ApprovedRestricted,
+			&i.Rejected,
 			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
@@ -257,6 +513,27 @@ func (q *Queries) GetAlertRule(ctx context.Context, id uuid.UUID) (AlertRule, er
 	return i, err
 }
 
+const getChecklistPrimaryVehicle = `-- name: GetChecklistPrimaryVehicle :one
+select v.id, v.plate
+from checklist_vehicles cv
+join vehicles v on v.id = cv.vehicle_id
+where cv.checklist_id = $1 and cv.role = 'primary'
+limit 1
+`
+
+type GetChecklistPrimaryVehicleRow struct {
+	ID    uuid.UUID `json:"id"`
+	Plate string    `json:"plate"`
+}
+
+// Enriquecimento do wire event checklist.accepted (SSE): placa do primary.
+func (q *Queries) GetChecklistPrimaryVehicle(ctx context.Context, checklistID uuid.UUID) (GetChecklistPrimaryVehicleRow, error) {
+	row := q.db.QueryRow(ctx, getChecklistPrimaryVehicle, checklistID)
+	var i GetChecklistPrimaryVehicleRow
+	err := row.Scan(&i.ID, &i.Plate)
+	return i, err
+}
+
 const getEventCursor = `-- name: GetEventCursor :one
 select consumer, last_seq, updated_at from event_cursors where consumer = $1
 `
@@ -269,6 +546,18 @@ func (q *Queries) GetEventCursor(ctx context.Context, consumer string) (EventCur
 	return i, err
 }
 
+const getTenantChecklistCadence = `-- name: GetTenantChecklistCadence :one
+select coalesce((settings ->> 'checklist_cadence_days')::int, 1)::int as cadence_days
+from tenants where id = $1
+`
+
+func (q *Queries) GetTenantChecklistCadence(ctx context.Context, id uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, getTenantChecklistCadence, id)
+	var cadence_days int32
+	err := row.Scan(&cadence_days)
+	return cadence_days, err
+}
+
 const getTenantDataVersion = `-- name: GetTenantDataVersion :one
 select tenant_id, version, updated_at from tenant_data_version where tenant_id = $1
 `
@@ -278,6 +567,151 @@ func (q *Queries) GetTenantDataVersion(ctx context.Context, tenantID uuid.UUID) 
 	row := q.db.QueryRow(ctx, getTenantDataVersion, tenantID)
 	var i TenantDataVersion
 	err := row.Scan(&i.TenantID, &i.Version, &i.UpdatedAt)
+	return i, err
+}
+
+const getTenantTimezone = `-- name: GetTenantTimezone :one
+select coalesce(settings ->> 'timezone', 'America/Sao_Paulo')::text as timezone
+from tenants where id = $1
+`
+
+func (q *Queries) GetTenantTimezone(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getTenantTimezone, id)
+	var timezone string
+	err := row.Scan(&timezone)
+	return timezone, err
+}
+
+const getTodayChecklistTotals = `-- name: GetTodayChecklistTotals :one
+select coalesce(sum(a.total), 0)::int as checklists_today,
+       coalesce(sum(a.rejected), 0)::int as rejected_today
+from agg_checklists_daily a
+join units u on u.id = a.unit_id
+where a.tenant_id = $1
+  and (coalesce(cardinality($2::uuid[]), 0) = 0 or a.unit_id = any($2::uuid[]))
+  and a.day = (now() at time zone u.timezone)::date
+`
+
+type GetTodayChecklistTotalsParams struct {
+	TenantID uuid.UUID   `json:"tenant_id"`
+	UnitIds  []uuid.UUID `json:"unit_ids"`
+}
+
+type GetTodayChecklistTotalsRow struct {
+	ChecklistsToday int32 `json:"checklists_today"`
+	RejectedToday   int32 `json:"rejected_today"`
+}
+
+// /today summary: totais do dia de hoje no fuso de cada unidade
+// (agg_checklists_daily.day é gravado no fuso da unidade pelo consumidor).
+func (q *Queries) GetTodayChecklistTotals(ctx context.Context, arg GetTodayChecklistTotalsParams) (GetTodayChecklistTotalsRow, error) {
+	row := q.db.QueryRow(ctx, getTodayChecklistTotals, arg.TenantID, arg.UnitIds)
+	var i GetTodayChecklistTotalsRow
+	err := row.Scan(&i.ChecklistsToday, &i.RejectedToday)
+	return i, err
+}
+
+const getTodayNCOpenCritical = `-- name: GetTodayNCOpenCritical :one
+select coalesce(sum(open_nc_critical), 0)::int as critical_nc_open
+from vehicle_state
+where tenant_id = $1
+  and (coalesce(cardinality($2::uuid[]), 0) = 0 or unit_id = any($2::uuid[]))
+`
+
+type GetTodayNCOpenCriticalParams struct {
+	TenantID uuid.UUID   `json:"tenant_id"`
+	UnitIds  []uuid.UUID `json:"unit_ids"`
+}
+
+func (q *Queries) GetTodayNCOpenCritical(ctx context.Context, arg GetTodayNCOpenCriticalParams) (int32, error) {
+	row := q.db.QueryRow(ctx, getTodayNCOpenCritical, arg.TenantID, arg.UnitIds)
+	var critical_nc_open int32
+	err := row.Scan(&critical_nc_open)
+	return critical_nc_open, err
+}
+
+const getTodayVehicleCounts = `-- name: GetTodayVehicleCounts :one
+with scope as (
+  select v.id, v.status, u.timezone,
+         coalesce((t.settings ->> 'checklist_cadence_days')::int, 1) as cadence,
+         (now() at time zone u.timezone)::date as today,
+         coalesce((vs.last_checklist_at at time zone u.timezone)::date,
+                  (v.created_at at time zone u.timezone)::date) as ref_day,
+         coalesce(vs.blocked, false) as blocked
+  from vehicles v
+  join units u on u.id = v.unit_id
+  join tenants t on t.id = v.tenant_id
+  left join vehicle_state vs on vs.vehicle_id = v.id
+  where v.tenant_id = $1
+    and (coalesce(cardinality($2::uuid[]), 0) = 0 or v.unit_id = any($2::uuid[]))
+)
+select count(*) filter (where blocked)::int as vehicles_blocked,
+       count(*) filter (where status = 'active' and (today - ref_day) > cadence + 1)::int as vehicles_overdue,
+       count(*) filter (where status = 'active' and (today - ref_day) >= cadence)::int as expected
+from scope
+`
+
+type GetTodayVehicleCountsParams struct {
+	TenantID uuid.UUID   `json:"tenant_id"`
+	UnitIds  []uuid.UUID `json:"unit_ids"`
+}
+
+type GetTodayVehicleCountsRow struct {
+	VehiclesBlocked int32 `json:"vehicles_blocked"`
+	VehiclesOverdue int32 `json:"vehicles_overdue"`
+	Expected        int32 `json:"expected"`
+}
+
+// expected = veículos active cuja cadência vence hoje (referência = último
+// checklist ou, se nunca inspecionado, o created_at do veículo);
+// vehicles_overdue = sem checklist há mais que cadência+1 dias civis;
+// vehicles_blocked = vehicle_state.blocked.
+func (q *Queries) GetTodayVehicleCounts(ctx context.Context, arg GetTodayVehicleCountsParams) (GetTodayVehicleCountsRow, error) {
+	row := q.db.QueryRow(ctx, getTodayVehicleCounts, arg.TenantID, arg.UnitIds)
+	var i GetTodayVehicleCountsRow
+	err := row.Scan(&i.VehiclesBlocked, &i.VehiclesOverdue, &i.Expected)
+	return i, err
+}
+
+const getUnitTimezone = `-- name: GetUnitTimezone :one
+select timezone from units where id = $1
+`
+
+func (q *Queries) GetUnitTimezone(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getUnitTimezone, id)
+	var timezone string
+	err := row.Scan(&timezone)
+	return timezone, err
+}
+
+const getVehicleLastChecklist = `-- name: GetVehicleLastChecklist :one
+select c.id, c.result, c.completed_at
+from checklists c
+join checklist_vehicles cv on cv.checklist_id = c.id and cv.completed_at = c.completed_at
+where c.tenant_id = $1 and cv.vehicle_id = $2
+order by c.completed_at desc, c.submitted_at desc, c.id desc
+limit 1
+`
+
+type GetVehicleLastChecklistParams struct {
+	TenantID  uuid.UUID `json:"tenant_id"`
+	VehicleID uuid.UUID `json:"vehicle_id"`
+}
+
+type GetVehicleLastChecklistRow struct {
+	ID          uuid.UUID          `json:"id"`
+	Result      string             `json:"result"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+}
+
+// Último checklist que inclui o veículo (qualquer papel — o rebocado também
+// é inspecionado), para last_checklist_at e days_without_checklist.
+// Desempate estável: o app envia completed_at em segundos (RFC3339) e dois
+// checklists podem empatar — submitted_at (servidor) e id (uuidv7) decidem.
+func (q *Queries) GetVehicleLastChecklist(ctx context.Context, arg GetVehicleLastChecklistParams) (GetVehicleLastChecklistRow, error) {
+	row := q.db.QueryRow(ctx, getVehicleLastChecklist, arg.TenantID, arg.VehicleID)
+	var i GetVehicleLastChecklistRow
+	err := row.Scan(&i.ID, &i.Result, &i.CompletedAt)
 	return i, err
 }
 
@@ -479,22 +913,38 @@ func (q *Queries) InsertRUMSample(ctx context.Context, arg InsertRUMSampleParams
 	return err
 }
 
+const isConsumerApplied = `-- name: IsConsumerApplied :one
+select exists(select 1 from consumer_applied where consumer = $1 and event_seq = $2) as applied
+`
+
+type IsConsumerAppliedParams struct {
+	Consumer string `json:"consumer"`
+	EventSeq int64  `json:"event_seq"`
+}
+
+func (q *Queries) IsConsumerApplied(ctx context.Context, arg IsConsumerAppliedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isConsumerApplied, arg.Consumer, arg.EventSeq)
+	var applied bool
+	err := row.Scan(&applied)
+	return applied, err
+}
+
 const listAlertRules = `-- name: ListAlertRules :many
 select id, tenant_id, name, type, params, channels, unit_ids, enabled, created_at, updated_at
 from alert_rules
-where tenant_id = $1 and ($2::uuid is null or id > $2)
+where tenant_id = $1 and ($2::uuid is null or id > $2::uuid)
 order by id
 limit $3
 `
 
 type ListAlertRulesParams struct {
-	TenantID uuid.UUID `json:"tenant_id"`
-	Column2  uuid.UUID `json:"column_2"`
-	Limit    int32     `json:"limit"`
+	TenantID uuid.UUID  `json:"tenant_id"`
+	Cursor   *uuid.UUID `json:"cursor"`
+	Lim      int32      `json:"lim"`
 }
 
 func (q *Queries) ListAlertRules(ctx context.Context, arg ListAlertRulesParams) ([]AlertRule, error) {
-	rows, err := q.db.Query(ctx, listAlertRules, arg.TenantID, arg.Column2, arg.Limit)
+	rows, err := q.db.Query(ctx, listAlertRules, arg.TenantID, arg.Cursor, arg.Lim)
 	if err != nil {
 		return nil, err
 	}
@@ -529,28 +979,28 @@ select id, tenant_id, rule_id, unit_id, subject_type, subject_id, severity, stat
        dedupe_key, triggered_at, acknowledged_by, acknowledged_at, resolved_at
 from alerts
 where tenant_id = $1
-  and ($2::text is null or status = $2)
-  and ($3::text is null or severity = $3)
-  and ($4::uuid is null or id < $4)
+  and ($2::text is null or status = $2::text)
+  and ($3::text is null or severity = $3::text)
+  and ($4::uuid is null or id < $4::uuid)
 order by triggered_at desc, id desc
 limit $5
 `
 
 type ListAlertsParams struct {
-	TenantID uuid.UUID `json:"tenant_id"`
-	Column2  string    `json:"column_2"`
-	Column3  string    `json:"column_3"`
-	Column4  uuid.UUID `json:"column_4"`
-	Limit    int32     `json:"limit"`
+	TenantID uuid.UUID   `json:"tenant_id"`
+	Status   pgtype.Text `json:"status"`
+	Severity pgtype.Text `json:"severity"`
+	Cursor   *uuid.UUID  `json:"cursor"`
+	Lim      int32       `json:"lim"`
 }
 
 func (q *Queries) ListAlerts(ctx context.Context, arg ListAlertsParams) ([]Alert, error) {
 	rows, err := q.db.Query(ctx, listAlerts,
 		arg.TenantID,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-		arg.Limit,
+		arg.Status,
+		arg.Severity,
+		arg.Cursor,
+		arg.Lim,
 	)
 	if err != nil {
 		return nil, err
@@ -625,6 +1075,50 @@ func (q *Queries) ListDeadLetters(ctx context.Context, arg ListDeadLettersParams
 	return items, nil
 }
 
+const listEnabledAlertRules = `-- name: ListEnabledAlertRules :many
+select id, tenant_id, name, type, params, channels, unit_ids, enabled, created_at, updated_at
+from alert_rules
+where tenant_id = $1 and enabled
+  and ($2::text is null or type = $2::text)
+order by id
+`
+
+type ListEnabledAlertRulesParams struct {
+	TenantID uuid.UUID   `json:"tenant_id"`
+	RuleType pgtype.Text `json:"rule_type"`
+}
+
+func (q *Queries) ListEnabledAlertRules(ctx context.Context, arg ListEnabledAlertRulesParams) ([]AlertRule, error) {
+	rows, err := q.db.Query(ctx, listEnabledAlertRules, arg.TenantID, arg.RuleType)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AlertRule{}
+	for rows.Next() {
+		var i AlertRule
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Name,
+			&i.Type,
+			&i.Params,
+			&i.Channels,
+			&i.UnitIds,
+			&i.Enabled,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEventsByAggregate = `-- name: ListEventsByAggregate :many
 select seq, id, tenant_id, type, aggregate_type, aggregate_id, payload, actor_user_id, occurred_at, created_at
 from events
@@ -679,25 +1173,239 @@ func (q *Queries) ListEventsByAggregate(ctx context.Context, arg ListEventsByAgg
 	return items, nil
 }
 
+const listEventsForReplay = `-- name: ListEventsForReplay :many
+select seq, id, tenant_id, type, aggregate_type, aggregate_id, payload, actor_user_id, occurred_at, created_at
+from events
+where tenant_id = $1
+  and seq > $2
+  and created_at > now() - interval '5 minutes'
+  and xmin::text::bigint < pg_snapshot_xmin(pg_current_snapshot())::text::bigint
+order by seq
+limit 1000
+`
+
+type ListEventsForReplayParams struct {
+	TenantID uuid.UUID `json:"tenant_id"`
+	Seq      int64     `json:"seq"`
+}
+
+// Replay do SSE (Last-Event-ID): janela de 5 min, mesmo predicado seguro.
+func (q *Queries) ListEventsForReplay(ctx context.Context, arg ListEventsForReplayParams) ([]Event, error) {
+	rows, err := q.db.Query(ctx, listEventsForReplay, arg.TenantID, arg.Seq)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Event{}
+	for rows.Next() {
+		var i Event
+		if err := rows.Scan(
+			&i.Seq,
+			&i.ID,
+			&i.TenantID,
+			&i.Type,
+			&i.AggregateType,
+			&i.AggregateID,
+			&i.Payload,
+			&i.ActorUserID,
+			&i.OccurredAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExpiredPhotos = `-- name: ListExpiredPhotos :many
+select id, object_key
+from checklist_photos
+where tenant_id = $1 and completed_at < $2
+order by id
+limit 500
+`
+
+type ListExpiredPhotosParams struct {
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+}
+
+type ListExpiredPhotosRow struct {
+	ID        uuid.UUID `json:"id"`
+	ObjectKey string    `json:"object_key"`
+}
+
+func (q *Queries) ListExpiredPhotos(ctx context.Context, arg ListExpiredPhotosParams) ([]ListExpiredPhotosRow, error) {
+	rows, err := q.db.Query(ctx, listExpiredPhotos, arg.TenantID, arg.CompletedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExpiredPhotosRow{}
+	for rows.Next() {
+		var i ListExpiredPhotosRow
+		if err := rows.Scan(&i.ID, &i.ObjectKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExpiredSignatures = `-- name: ListExpiredSignatures :many
+select id, signature_key
+from checklists
+where tenant_id = $1 and completed_at < $2 and signature_key is not null
+order by id
+limit 500
+`
+
+type ListExpiredSignaturesParams struct {
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+}
+
+type ListExpiredSignaturesRow struct {
+	ID           uuid.UUID   `json:"id"`
+	SignatureKey pgtype.Text `json:"signature_key"`
+}
+
+func (q *Queries) ListExpiredSignatures(ctx context.Context, arg ListExpiredSignaturesParams) ([]ListExpiredSignaturesRow, error) {
+	rows, err := q.db.Query(ctx, listExpiredSignatures, arg.TenantID, arg.CompletedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListExpiredSignaturesRow{}
+	for rows.Next() {
+		var i ListExpiredSignaturesRow
+		if err := rows.Scan(&i.ID, &i.SignatureKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecentChecklists = `-- name: ListRecentChecklists :many
+select c.id, c.result, c.completed_at,
+       v.plate as vehicle_plate, u.name as unit_name, us.name as inspector_name
+from checklists c
+join checklist_vehicles cv on cv.checklist_id = c.id and cv.completed_at = c.completed_at and cv.role = 'primary'
+join vehicles v on v.id = cv.vehicle_id
+join units u on u.id = c.unit_id
+left join users us on us.id = c.inspector_user_id
+where c.tenant_id = $1
+  and (coalesce(cardinality($2::uuid[]), 0) = 0 or c.unit_id = any($2::uuid[]))
+order by c.completed_at desc, c.submitted_at desc, c.id desc
+limit 20
+`
+
+type ListRecentChecklistsParams struct {
+	TenantID uuid.UUID   `json:"tenant_id"`
+	UnitIds  []uuid.UUID `json:"unit_ids"`
+}
+
+type ListRecentChecklistsRow struct {
+	ID            uuid.UUID          `json:"id"`
+	Result        string             `json:"result"`
+	CompletedAt   pgtype.Timestamptz `json:"completed_at"`
+	VehiclePlate  string             `json:"vehicle_plate"`
+	UnitName      string             `json:"unit_name"`
+	InspectorName pgtype.Text        `json:"inspector_name"`
+}
+
+// /today recent_checklists: últimos 20 aceitos com placa do veículo primário,
+// nome da unidade e do inspetor. unit_ids nil/vazio = sem filtro.
+func (q *Queries) ListRecentChecklists(ctx context.Context, arg ListRecentChecklistsParams) ([]ListRecentChecklistsRow, error) {
+	rows, err := q.db.Query(ctx, listRecentChecklists, arg.TenantID, arg.UnitIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecentChecklistsRow{}
+	for rows.Next() {
+		var i ListRecentChecklistsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Result,
+			&i.CompletedAt,
+			&i.VehiclePlate,
+			&i.UnitName,
+			&i.InspectorName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTenantsRetention = `-- name: ListTenantsRetention :many
+select id, coalesce((settings ->> 'retention_days')::int, 730)::int as retention_days
+from tenants
+`
+
+type ListTenantsRetentionRow struct {
+	ID            uuid.UUID `json:"id"`
+	RetentionDays int32     `json:"retention_days"`
+}
+
+// retenção (Parte 6.5) e partições
+func (q *Queries) ListTenantsRetention(ctx context.Context) ([]ListTenantsRetentionRow, error) {
+	rows, err := q.db.Query(ctx, listTenantsRetention)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTenantsRetentionRow{}
+	for rows.Next() {
+		var i ListTenantsRetentionRow
+		if err := rows.Scan(&i.ID, &i.RetentionDays); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVehicleStateAttention = `-- name: ListVehicleStateAttention :many
 select tenant_id, vehicle_id, unit_id, last_checklist_at, last_result, open_nc, open_nc_critical,
        health_score, health_components, blocked, data_version, updated_at
 from vehicle_state
 where tenant_id = $1
-  and ($2::uuid is null or unit_id = $2)
+  and (coalesce(cardinality($2::uuid[]), 0) = 0 or unit_id = any($2::uuid[]))
   and (health_score < 60 or blocked)
 order by health_score asc, vehicle_id
 limit $3
 `
 
 type ListVehicleStateAttentionParams struct {
-	TenantID uuid.UUID `json:"tenant_id"`
-	Column2  uuid.UUID `json:"column_2"`
-	Limit    int32     `json:"limit"`
+	TenantID uuid.UUID   `json:"tenant_id"`
+	UnitIds  []uuid.UUID `json:"unit_ids"`
+	Lim      int32       `json:"lim"`
 }
 
+// Filtro por unidades: nil/lista vazia = sem filtro (o handler responde
+// vazio sozinho quando o escopo de unidades é vazio).
 func (q *Queries) ListVehicleStateAttention(ctx context.Context, arg ListVehicleStateAttentionParams) ([]VehicleState, error) {
-	rows, err := q.db.Query(ctx, listVehicleStateAttention, arg.TenantID, arg.Column2, arg.Limit)
+	rows, err := q.db.Query(ctx, listVehicleStateAttention, arg.TenantID, arg.UnitIds, arg.Lim)
 	if err != nil {
 		return nil, err
 	}
@@ -729,6 +1437,110 @@ func (q *Queries) ListVehicleStateAttention(ctx context.Context, arg ListVehicle
 	return items, nil
 }
 
+const listVehicleStateForSweep = `-- name: ListVehicleStateForSweep :many
+select vs.vehicle_id, vs.unit_id, vs.last_checklist_at,
+       v.status as vehicle_status, v.created_at as vehicle_created_at,
+       u.timezone as unit_timezone
+from vehicle_state vs
+join vehicles v on v.id = vs.vehicle_id
+join units u on u.id = vs.unit_id
+where vs.tenant_id = $1
+`
+
+type ListVehicleStateForSweepRow struct {
+	VehicleID        uuid.UUID          `json:"vehicle_id"`
+	UnitID           *uuid.UUID         `json:"unit_id"`
+	LastChecklistAt  pgtype.Timestamptz `json:"last_checklist_at"`
+	VehicleStatus    string             `json:"vehicle_status"`
+	VehicleCreatedAt pgtype.Timestamptz `json:"vehicle_created_at"`
+	UnitTimezone     string             `json:"unit_timezone"`
+}
+
+// Ticker no_checklist_days: estado + fuso da unidade + status do veículo.
+func (q *Queries) ListVehicleStateForSweep(ctx context.Context, tenantID uuid.UUID) ([]ListVehicleStateForSweepRow, error) {
+	rows, err := q.db.Query(ctx, listVehicleStateForSweep, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVehicleStateForSweepRow{}
+	for rows.Next() {
+		var i ListVehicleStateForSweepRow
+		if err := rows.Scan(
+			&i.VehicleID,
+			&i.UnitID,
+			&i.LastChecklistAt,
+			&i.VehicleStatus,
+			&i.VehicleCreatedAt,
+			&i.UnitTimezone,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVehicleTimeline = `-- name: ListVehicleTimeline :many
+select seq, id, tenant_id, type, aggregate_type, aggregate_id, payload, actor_user_id, occurred_at, created_at
+from events
+where tenant_id = $1
+  and (aggregate_id = $2::uuid
+       or payload ->> 'vehicle_id' = $2::text
+       or jsonb_exists(coalesce(payload -> 'vehicle_ids', '[]'::jsonb), $2::text))
+  and ($3::bigint is null or seq < $3::bigint)
+order by seq desc
+limit $4
+`
+
+type ListVehicleTimelineParams struct {
+	TenantID  uuid.UUID   `json:"tenant_id"`
+	VehicleID uuid.UUID   `json:"vehicle_id"`
+	CursorSeq pgtype.Int8 `json:"cursor_seq"`
+	Lim       int32       `json:"lim"`
+}
+
+// Eventos que tocam o veículo: aggregate direto, payload.vehicle_id ou
+// payload.vehicle_ids (checklist multi-veículo). Keyset por seq desc.
+func (q *Queries) ListVehicleTimeline(ctx context.Context, arg ListVehicleTimelineParams) ([]Event, error) {
+	rows, err := q.db.Query(ctx, listVehicleTimeline,
+		arg.TenantID,
+		arg.VehicleID,
+		arg.CursorSeq,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Event{}
+	for rows.Next() {
+		var i Event
+		if err := rows.Scan(
+			&i.Seq,
+			&i.ID,
+			&i.TenantID,
+			&i.Type,
+			&i.AggregateType,
+			&i.AggregateID,
+			&i.Payload,
+			&i.ActorUserID,
+			&i.OccurredAt,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markConsumerApplied = `-- name: MarkConsumerApplied :exec
 insert into consumer_applied (consumer, event_seq)
 values ($1, $2)
@@ -744,6 +1556,35 @@ type MarkConsumerAppliedParams struct {
 func (q *Queries) MarkConsumerApplied(ctx context.Context, arg MarkConsumerAppliedParams) error {
 	_, err := q.db.Exec(ctx, markConsumerApplied, arg.Consumer, arg.EventSeq)
 	return err
+}
+
+const maxEventSeqSafe = `-- name: MaxEventSeqSafe :one
+
+select coalesce(max(seq), 0)::bigint as max_seq
+from events
+where xmin::text::bigint < pg_snapshot_xmin(pg_current_snapshot())::text::bigint
+`
+
+// === Etapa 6: consumo seguro, replay SSE, today, dashboards, retenção, readyz ===
+// Maior seq visível com segurança (mesmo predicado do consumo): base do lag
+// do /readyz e do cursor inicial de consumidores que começam "no agora".
+func (q *Queries) MaxEventSeqSafe(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, maxEventSeqSafe)
+	var max_seq int64
+	err := row.Scan(&max_seq)
+	return max_seq, err
+}
+
+const minEventCursorSeq = `-- name: MinEventCursorSeq :one
+select coalesce(min(last_seq), 0)::bigint as min_seq from event_cursors
+`
+
+// Menor cursor entre consumidores: piso da purga de consumer_applied.
+func (q *Queries) MinEventCursorSeq(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, minEventCursorSeq)
+	var min_seq int64
+	err := row.Scan(&min_seq)
+	return min_seq, err
 }
 
 const notifyEvent = `-- name: NotifyEvent :exec
@@ -839,32 +1680,32 @@ func (q *Queries) ResolveAlert(ctx context.Context, id uuid.UUID) (Alert, error)
 
 const updateAlertRule = `-- name: UpdateAlertRule :one
 update alert_rules
-set name = coalesce($2, name),
-    params = coalesce($3, params),
-    channels = coalesce($4, channels),
-    unit_ids = coalesce($5, unit_ids),
-    enabled = coalesce($6, enabled)
-where id = $1
+set name = coalesce($1, name),
+    params = coalesce($2, params),
+    channels = coalesce($3, channels),
+    unit_ids = coalesce($4, unit_ids),
+    enabled = coalesce($5, enabled)
+where id = $6
 returning id, tenant_id, name, type, params, channels, unit_ids, enabled, created_at, updated_at
 `
 
 type UpdateAlertRuleParams struct {
-	ID       uuid.UUID   `json:"id"`
-	Name     string      `json:"name"`
+	Name     pgtype.Text `json:"name"`
 	Params   []byte      `json:"params"`
 	Channels []string    `json:"channels"`
 	UnitIds  []uuid.UUID `json:"unit_ids"`
-	Enabled  bool        `json:"enabled"`
+	Enabled  pgtype.Bool `json:"enabled"`
+	ID       uuid.UUID   `json:"id"`
 }
 
 func (q *Queries) UpdateAlertRule(ctx context.Context, arg UpdateAlertRuleParams) (AlertRule, error) {
 	row := q.db.QueryRow(ctx, updateAlertRule,
-		arg.ID,
 		arg.Name,
 		arg.Params,
 		arg.Channels,
 		arg.UnitIds,
 		arg.Enabled,
+		arg.ID,
 	)
 	var i AlertRule
 	err := row.Scan(
@@ -959,6 +1800,43 @@ func (q *Queries) UpsertAggNCDaily(ctx context.Context, arg UpsertAggNCDailyPara
 		arg.Opened,
 		arg.Resolved,
 		arg.Critical,
+	)
+	return err
+}
+
+const upsertAggVehicleDaily = `-- name: UpsertAggVehicleDaily :exec
+insert into agg_vehicle_daily (tenant_id, vehicle_id, unit_id, day, total, approved, approved_restricted, rejected)
+values ($1, $2, $3, $4, $5, $6, $7, $8)
+on conflict (tenant_id, vehicle_id, day) do update set
+  unit_id = excluded.unit_id,
+  total = agg_vehicle_daily.total + excluded.total,
+  approved = agg_vehicle_daily.approved + excluded.approved,
+  approved_restricted = agg_vehicle_daily.approved_restricted + excluded.approved_restricted,
+  rejected = agg_vehicle_daily.rejected + excluded.rejected
+`
+
+type UpsertAggVehicleDailyParams struct {
+	TenantID           uuid.UUID   `json:"tenant_id"`
+	VehicleID          uuid.UUID   `json:"vehicle_id"`
+	UnitID             uuid.UUID   `json:"unit_id"`
+	Day                pgtype.Date `json:"day"`
+	Total              int32       `json:"total"`
+	Approved           int32       `json:"approved"`
+	ApprovedRestricted int32       `json:"approved_restricted"`
+	Rejected           int32       `json:"rejected"`
+}
+
+// agg_vehicle_daily (migration 0008)
+func (q *Queries) UpsertAggVehicleDaily(ctx context.Context, arg UpsertAggVehicleDailyParams) error {
+	_, err := q.db.Exec(ctx, upsertAggVehicleDaily,
+		arg.TenantID,
+		arg.VehicleID,
+		arg.UnitID,
+		arg.Day,
+		arg.Total,
+		arg.Approved,
+		arg.ApprovedRestricted,
+		arg.Rejected,
 	)
 	return err
 }
