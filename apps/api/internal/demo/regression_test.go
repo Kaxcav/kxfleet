@@ -62,6 +62,119 @@ func TestFullScaleRealPathCalibration(t *testing.T) {
 	require.Len(t, blocked, blockedToday)
 }
 
+// TestFullScaleHistoricalCriticalCollision reproduz a colisão encontrada na R2:
+// uma crítica bulk antiga aberta impedia o desbloqueio de uma crítica real já
+// liquidada. Além dos 126.000 planos, confere a paridade das decisões de NC com
+// os acumuladores usados pelo COPY de agg_nc_daily.
+func TestFullScaleHistoricalCriticalCollision(t *testing.T) {
+	opts := SeedOptions{Days: 180, Scale: 100, Now: time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC)}
+	tenant, err := buildTenantPlan(TenantTransnorte, TransnorteCadenceDays, TransnorteInspectors,
+		TransnorteManagers, TransnorteTractors, TransnorteTrailers, opts)
+	require.NoError(t, err)
+	residual := uuid.MustParse("b9d42870-86c9-588d-8733-9b72102801a8")
+
+	keep := map[uuid.UUID]bool{}
+	today, err := tenant.dayPlans(0, opts, false)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, len(today), blockedToday)
+	for _, p := range today[:blockedToday] {
+		keep[p.ClientID] = true
+	}
+
+	total, criticals := 0, 0
+	legacyHistoricalOpen, historicalOpen, realNonKeep, forced := 0, 0, 0, 0
+	dbOpened, dbResolved, aggOpened, aggResolved := 0, 0, 0, 0
+	sawHistoricalCollision, sawRealCollision := false, false
+	openHistorical := map[uuid.UUID]bool{}
+	realCritical := map[uuid.UUID]bool{}
+	finalBlocked := map[uuid.UUID]bool{}
+
+	for day := opts.Days - 1; day >= 0; day-- {
+		plans, err := tenant.dayPlans(day, opts, false)
+		require.NoError(t, err)
+		aggs := newDayAggs()
+		for _, p := range plans {
+			total++
+			vehicleID := p.Vehicles[0].ID
+			if p.hasCriticalNOK() {
+				criticals++
+				switch {
+				case day >= 8:
+					if legacyBulkCriticalOpen(p) {
+						legacyHistoricalOpen++
+						if vehicleID == residual {
+							sawHistoricalCollision = true
+						}
+					}
+				case keep[p.ClientID]:
+					forced++
+					finalBlocked[vehicleID] = true
+				default:
+					realNonKeep++
+					realCritical[vehicleID] = true
+					if vehicleID == residual {
+						sawRealCollision = true
+					}
+				}
+			}
+
+			if day < 7 {
+				continue
+			}
+			for _, d := range decideNCs(tenant, p) {
+				dbOpened++
+				if d.resolved {
+					dbResolved++
+				} else if d.item.Severity == "critical" {
+					historicalOpen++
+					if day >= 8 {
+						openHistorical[vehicleID] = true
+					}
+				}
+			}
+			pending := aggs.acc(p, tenant, day == opts.Days-1)
+			aggResolved += len(pending)
+		}
+		if day < 7 {
+			continue
+		}
+		for _, nc := range aggs.nc {
+			aggOpened += nc.opened
+			aggResolved += nc.resolved
+		}
+	}
+
+	for vehicleID := range realCritical {
+		if openHistorical[vehicleID] {
+			finalBlocked[vehicleID] = true
+		}
+	}
+	require.Equal(t, TransnorteTractors*180, total)
+	require.InDelta(t, seedCriticalRate, float64(criticals)/float64(total), 0.0005)
+	require.GreaterOrEqual(t, legacyHistoricalOpen, 61, "cenário determinístico da R2 deve permanecer identificável")
+	require.Positive(t, realNonKeep)
+	require.Equal(t, blockedToday, forced)
+	require.True(t, sawHistoricalCollision, "veículo da R2 deve ter a crítica bulk que antes ficava aberta")
+	require.True(t, sawRealCollision, "veículo da R2 deve ter a crítica real não forçada")
+	require.Zero(t, historicalOpen, "nenhuma NC bloqueante histórica pode ficar aberta")
+	require.Equal(t, dbOpened, aggOpened, "nonconformities × agg_nc_daily.opened")
+	require.Equal(t, dbResolved, aggResolved, "nonconformities × agg_nc_daily.resolved")
+	require.Len(t, finalBlocked, blockedToday)
+	require.False(t, finalBlocked[residual], "colisão da R2 não pode deixar um quarto bloqueado")
+}
+
+// legacyBulkCriticalOpen identifica a decisão anterior à correção sem alterar
+// o novo comportamento: o primeiro Float64 do stream decide os 80% históricos.
+func legacyBulkCriticalOpen(p *checklistPlan) bool {
+	for _, it := range p.Items {
+		if it.Answer == "nok" && it.Severity == "critical" {
+			rng := newStream(runSeed, "nc", p.ClientID.String(), it.ItemCode)
+			return rng.Float64() >= ncResolveFrac
+		}
+	}
+	return false
+}
+
 func TestLiveCriticalRate(t *testing.T) {
 	const samples = 12000
 	criticals, withNOK := 0, 0

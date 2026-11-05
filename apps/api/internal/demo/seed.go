@@ -654,7 +654,8 @@ type ncDecision struct {
 }
 
 // decideNCs decide abertura e resolução das NCs de um plano (determinístico):
-// ~80% resolvidas em 0-2 dias (críticas em 1-2); o resto permanece aberta.
+// ~80% das NCs comuns são resolvidas em 0-2 dias; críticas históricas são
+// sempre resolvidas em 1-2 dias para não deixar bloqueio latente no bulk.
 func decideNCs(t *seedTenant, p *checklistPlan) []ncDecision {
 	var out []ncDecision
 	for _, it := range p.Items {
@@ -669,7 +670,11 @@ func decideNCs(t *seedTenant, p *checklistPlan) []ncDecision {
 		}
 		rng := newStream(runSeed, "nc", p.ClientID.String(), it.ItemCode)
 		d := ncDecision{item: it, ncID: ncID, catID: catID}
-		if rng.Float64() < ncResolveFrac {
+		resolved := rng.Float64() < ncResolveFrac
+		if it.Severity == "critical" {
+			resolved = true
+		}
+		if resolved {
 			d.resolved = true
 			days := rng.IntN(3) // 0-2 dias
 			if it.Severity == "critical" {
