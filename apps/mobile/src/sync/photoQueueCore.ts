@@ -9,6 +9,9 @@ export interface PresignedPhoto {
 
 export interface PhotoRepository {
   claim(limit: number): Promise<PhotoQueueEntry[]>;
+  markPresigned(id: string, target: PresignedPhoto): Promise<void>;
+  markPutCompleted(id: string, objectKey: string): Promise<void>;
+  markConfirmationPending(id: string, objectKey: string, message: string): Promise<void>;
   markUploaded(id: string, objectKey: string): Promise<void>;
   markFailed(id: string, message: string): Promise<void>;
 }
@@ -28,44 +31,62 @@ export async function processPhotoQueue(
   const photos = await repository.claim(20);
   if (photos.length === 0) return { uploaded: 0, failed: 0, skipped: false };
 
-  let targets: PresignedPhoto[];
-  try {
-    targets = await transport.presign(photos);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Falha ao preparar o envio das fotos.";
-    await Promise.all(photos.map((photo) => repository.markFailed(photo.id, message)));
-    return { uploaded: 0, failed: photos.length, skipped: false };
-  }
-
-  const byId = new Map(targets.map((target) => [target.client_photo_id, target]));
-  const uploaded: Array<{ photo: PhotoQueueEntry; target: PresignedPhoto }> = [];
+  const needsPresign = photos.filter((photo) => photo.status !== "put_completed");
+  const targets = new Map<string, PresignedPhoto>();
+  const presignFailed = new Set<string>();
   let failed = 0;
-  for (const photo of photos) {
-    const target = byId.get(photo.id);
-    if (!target) {
-      failed += 1;
-      await repository.markFailed(photo.id, "O servidor não devolveu a URL desta foto.");
-      continue;
-    }
+  if (needsPresign.length > 0) {
     try {
-      await transport.upload(photo, target);
-      uploaded.push({ photo, target });
+      const presigned = await transport.presign(needsPresign);
+      for (const target of presigned) {
+        if (target.client_photo_id) targets.set(target.client_photo_id, target);
+      }
+      for (const photo of needsPresign) {
+        const target = targets.get(photo.id);
+        if (target) await repository.markPresigned(photo.id, target);
+      }
     } catch (error) {
-      failed += 1;
-      await repository.markFailed(photo.id, error instanceof Error ? error.message : "Falha no upload.");
+      const message = error instanceof Error ? error.message : "Falha ao preparar o envio das fotos.";
+      await Promise.all(needsPresign.map(async (photo) => {
+        presignFailed.add(photo.id);
+        await repository.markFailed(photo.id, message);
+      }));
+      failed += needsPresign.length;
     }
   }
 
-  if (uploaded.length > 0) {
+  let uploaded = 0;
+  for (const photo of photos) {
+    if (presignFailed.has(photo.id)) continue;
+    let objectKey = photo.objectKey;
+    let putCompleted = photo.status === "put_completed";
     try {
-      await transport.confirm(uploaded.map(({ target }) => target.object_key));
-      await Promise.all(uploaded.map(({ photo, target }) => repository.markUploaded(photo.id, target.object_key)));
+      if (!putCompleted) {
+        const target = targets.get(photo.id);
+        if (!target) {
+          failed += 1;
+          await repository.markFailed(photo.id, "O servidor não devolveu a URL desta foto.");
+          continue;
+        }
+        await transport.upload(photo, target);
+        objectKey = target.object_key;
+        // Este estado é persistido antes do confirm. Se o app morrer depois do
+        // PUT, a retomada confirma a chave conhecida sem pedir outro presign.
+        await repository.markPutCompleted(photo.id, objectKey);
+        putCompleted = true;
+      }
+      if (!objectKey) throw new Error("A foto não possui object_key persistida.");
+      if (putCompleted) {
+        await transport.confirm([objectKey]);
+        await repository.markUploaded(photo.id, objectKey);
+        uploaded += 1;
+      }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Falha ao confirmar as fotos.";
-      await Promise.all(uploaded.map(({ photo }) => repository.markFailed(photo.id, message)));
-      failed += uploaded.length;
-      return { uploaded: 0, failed, skipped: false };
+      failed += 1;
+      const message = error instanceof Error ? error.message : "Falha no upload da foto.";
+      if (putCompleted && objectKey) await repository.markConfirmationPending(photo.id, objectKey, message);
+      else await repository.markFailed(photo.id, message);
     }
   }
-  return { uploaded: uploaded.length, failed, skipped: false };
+  return { uploaded, failed, skipped: false };
 }

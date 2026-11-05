@@ -1,6 +1,15 @@
 import { api, apiError } from "../api/client";
-import { claimPhotos, markPhotoFailed, markPhotoUploaded } from "../db/database";
-import type { PhotoQueueEntry } from "../types";
+import { getSession } from "../api/session";
+import {
+  claimPhotos,
+  markPhotoConfirmationPending,
+  markPhotoFailed,
+  markPhotoPresigned,
+  markPhotoPutCompleted,
+  markPhotoUploaded,
+} from "../db/database";
+import { scopeFromSession } from "../db/scope";
+import type { PhotoQueueEntry, StoredSession } from "../types";
 import { processPhotoQueue } from "./photoQueueCore";
 
 async function readPhoto(uri: string): Promise<Blob> {
@@ -9,11 +18,22 @@ async function readPhoto(uri: string): Promise<Blob> {
   return response.blob();
 }
 
-export async function runPhotoQueue(online = true): Promise<{ uploaded: number; failed: number; skipped: boolean }> {
+export async function runPhotoQueue(online = true, session: StoredSession | undefined = getSession()): Promise<{ uploaded: number; failed: number; skipped: boolean }> {
+  const scope = scopeFromSession(session);
   return processPhotoQueue(
-    { claim: claimPhotos, markUploaded: markPhotoUploaded, markFailed: markPhotoFailed },
+    {
+      claim: (limit) => claimPhotos(limit, scope),
+      markPresigned: (id, target) => markPhotoPresigned(id, target, scope),
+      markPutCompleted: (id, key) => markPhotoPutCompleted(id, key, scope),
+      markConfirmationPending: (id, key, message) => markPhotoConfirmationPending(id, key, message, scope),
+      markUploaded: (id, key) => markPhotoUploaded(id, key, scope),
+      markFailed: (id, message) => markPhotoFailed(id, message, scope),
+    },
     {
       async presign(photos) {
+        if (scopeFromSession(getSession()).userId !== scope.userId || getSession()?.tenantId !== scope.tenantId || getSession()?.deviceId !== scope.deviceId) {
+          throw new Error("A sessão mudou antes do presign. O envio foi interrompido.");
+        }
         const { data, error } = await api.POST("/photos/presign", {
           body: {
             photos: photos.map((photo) => ({
@@ -42,6 +62,9 @@ export async function runPhotoQueue(online = true): Promise<{ uploaded: number; 
         if (!response.ok) throw new Error(`O armazenamento recusou a foto (${response.status}).`);
       },
       async confirm(objectKeys) {
+        if (getSession()?.user.id !== scope.userId || getSession()?.tenantId !== scope.tenantId || getSession()?.deviceId !== scope.deviceId) {
+          throw new Error("A sessão mudou antes da confirmação. O envio foi interrompido.");
+        }
         const { error } = await api.POST("/photos/confirm", { body: { object_keys: objectKeys } });
         if (error) throw apiError(error, "Não foi possível confirmar as fotos enviadas.");
       },

@@ -1,11 +1,12 @@
 import NetInfo from "@react-native-community/netinfo";
 import * as Sentry from "@sentry/react-native";
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 
-import { hasPin, restoreSession } from "../src/api/session";
+import { restoreSession } from "../src/api/session";
 import { initializeDatabase, countPending } from "../src/db/database";
+import { getActiveScope } from "../src/db/scope";
 import { synchronize } from "../src/sync";
 import { useAppStore } from "../src/store/app";
 import { useColors } from "../src/ui/theme";
@@ -15,17 +16,29 @@ if (sentryDsn) Sentry.init({ dsn: sentryDsn, enableAutoSessionTracking: true });
 
 export default function RootLayout() {
   const colors = useColors();
+  const router = useRouter();
+  const authStatus = useAppStore((state) => state.authStatus);
   const setAuth = useAppStore((state) => state.setAuth);
   const setOnline = useAppStore((state) => state.setOnline);
   const setQueue = useAppStore((state) => state.setQueue);
   const setSyncing = useAppStore((state) => state.setSyncing);
 
   useEffect(() => {
+    if (authStatus === "login") router.replace("/(auth)/login");
+  }, [authStatus, router]);
+
+  useEffect(() => {
     let mounted = true;
-    const refreshQueue = async () => setQueue(await countPending());
+    const refreshQueue = async () => {
+      if (!getActiveScope()) {
+        setQueue({ checklists: 0, photos: 0, attention: 0 });
+        return;
+      }
+      setQueue(await countPending());
+    };
     const runSync = async (reference = false) => {
       const online = useAppStore.getState().online;
-      if (!online || useAppStore.getState().syncing) return;
+      if (!online || useAppStore.getState().syncing || !getActiveScope()) return;
       setSyncing(true);
       try { await synchronize(online, reference); } catch { /* telas exibem o estado persistido e permitem retry */ }
       if (mounted) {
@@ -36,8 +49,7 @@ export default function RootLayout() {
     const boot = async () => {
       initializeDatabase();
       const session = await restoreSession();
-      const pinExists = await hasPin();
-      if (mounted) setAuth(session ? (pinExists ? "pin" : "pin") : "login", session);
+      if (mounted) setAuth(session ? "pin" : "login", session);
       await refreshQueue();
       if (session) void runSync(true);
     };

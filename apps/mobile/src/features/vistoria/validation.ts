@@ -1,4 +1,5 @@
 import { answerKey, type InspectionDraft } from "../../types";
+import { validContractNumber } from "./number";
 
 export function inspectionProgress(draft: InspectionDraft): { answered: number; total: number } {
   const items = draft.schema.sections.flatMap((section) => section.items.filter((item) => item.type !== "photo" && item.type !== "signature"));
@@ -16,7 +17,9 @@ export function validateInspection(draft: InspectionDraft): string | undefined {
       const answer = draft.answers[answerKey(section.code, item.code)];
       if (item.required !== false && !answer) return `Responda “${item.label}”.`;
       if (!answer) continue;
-      if (item.type === "number" && answer.valueNumber === null) return `Informe um número em “${item.label}”.`;
+      if (item.type === "number" && !validContractNumber(answer.valueNumber, answer.numberInvalid)) {
+        return `Informe um número finito válido em “${item.label}”. Use vírgula ou ponto para decimais.`;
+      }
       if (item.type === "text" && item.required !== false && !answer.valueText?.trim()) return `Informe o texto em “${item.label}”.`;
       if (answer.answer === "nok" && !answer.valueText?.trim()) return `Descreva a não conformidade em “${item.label}”.`;
       if (answer.answer === "nok" && item.photo_required_on_nok && !draft.photos.some((photo) => photo.itemCode === item.code)) {

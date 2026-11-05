@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 
 import { getDraft, saveDraft } from "../../../../src/db/database";
+import { parseDecimalInput, validContractNumber } from "../../../../src/features/vistoria/number";
 import { answerKey, type Answer, type DraftAnswer, type InspectionDraft, type TemplateItem } from "../../../../src/types";
 import { Button, Card, Field, Header, Message, OfflineBanner, Screen } from "../../../../src/ui/components";
 import { tokens, useColors } from "../../../../src/ui/theme";
@@ -43,6 +44,7 @@ export default function SectionScreen() {
       answer,
       valueNumber: item.type === "number" ? previous?.valueNumber ?? null : null,
       valueText: answer === "nok" ? previous?.valueText ?? "" : item.type === "text" ? previous?.valueText ?? "" : null,
+      ...(item.type === "number" ? { numberInput: previous?.numberInput ?? "", numberInvalid: previous?.numberInvalid ?? false } : {}),
     };
     await persist({ ...draft, answers: { ...draft.answers, [key]: nextAnswer }, status: "in_progress" });
   };
@@ -52,14 +54,16 @@ export default function SectionScreen() {
     const key = answerKey(section.code, item.code);
     const previous = draft.answers[key];
     if (!previous) return;
+    const parsed = item.type === "number" ? parseDecimalInput(value) : undefined;
     await persist({
       ...draft,
       answers: {
         ...draft.answers,
         [key]: {
           ...previous,
-          valueNumber: item.type === "number" ? (value.trim() ? Number(value) : null) : null,
+          valueNumber: parsed?.value ?? null,
           valueText: item.type === "text" || previous.answer === "nok" ? value : null,
+          ...(parsed ? { numberInput: value, numberInvalid: !parsed.valid } : {}),
         },
       },
     });
@@ -74,8 +78,8 @@ export default function SectionScreen() {
         setError(`Responda “${item.label}” antes de continuar.`);
         return;
       }
-      if (answer && item.type === "number" && answer.valueNumber === null) {
-        setError(`Informe um número em “${item.label}”.`);
+      if (answer && item.type === "number" && !validContractNumber(answer.valueNumber, answer.numberInvalid)) {
+        setError(`Informe um número finito válido em “${item.label}”. Use vírgula ou ponto para decimais.`);
         return;
       }
       if (answer && item.type === "text" && item.required !== false && !answer.valueText?.trim()) {
@@ -144,7 +148,7 @@ export default function SectionScreen() {
                     <Field
                       label={item.type === "number" ? "Valor numérico" : "Texto"}
                       testID={`value-${section.code}-${item.code}`}
-                      value={item.type === "number" ? answer?.valueNumber?.toString() ?? "" : answer?.valueText ?? ""}
+                      value={item.type === "number" ? answer?.numberInput ?? answer?.valueNumber?.toString() ?? "" : answer?.valueText ?? ""}
                       onChangeText={(value) => void changeValue(item, value)}
                       keyboardType={item.type === "number" ? "decimal-pad" : "default"}
                       multiline={item.type === "text"}

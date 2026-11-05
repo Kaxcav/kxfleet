@@ -34,6 +34,8 @@ export interface DraftAnswer {
   answer: Answer;
   valueNumber: number | null;
   valueText: string | null;
+  numberInput?: string;
+  numberInvalid?: boolean;
 }
 
 export interface CapturedPhoto {
@@ -92,7 +94,13 @@ export interface OutboxEntry {
   updatedAt: string;
 }
 
-export type PhotoQueueStatus = "queued" | "uploading" | "uploaded" | "failed";
+export type PhotoQueueStatus =
+  | "queued"
+  | "presigned"
+  | "uploading"
+  | "put_completed"
+  | "uploaded"
+  | "failed";
 
 export interface PhotoQueueEntry {
   id: string;
@@ -105,6 +113,8 @@ export interface PhotoQueueEntry {
   status: PhotoQueueStatus;
   attempts: number;
   objectKey?: string;
+  uploadUrl?: string;
+  uploadHeaders?: Record<string, string>;
   lastError?: string;
 }
 
@@ -119,6 +129,7 @@ export interface StoredSession {
   refreshToken: string;
   expiresAt: number;
   deviceId: string;
+  tenantId: string;
   user: SessionUser;
 }
 

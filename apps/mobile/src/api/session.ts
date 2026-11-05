@@ -1,35 +1,58 @@
-import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
-import { v7 as uuidv7 } from "uuid";
 
+import { clearActiveScope, scopeFromSession, setActiveScope } from "../db/scope";
+import { useAppStore } from "../store/app";
 import type { SessionUser, StoredSession } from "../types";
 import { api, apiError, deviceInput, requireApiUrl } from "./client";
+import { resetPin } from "./pin";
 
-const SESSION_KEY = "kxfleet.session.v1";
-const PIN_KEY = "kxfleet.pin.v1";
+const SESSION_KEY = "kxfleet.session.v2";
 let currentSession: StoredSession | undefined;
 let refreshPromise: Promise<StoredSession | undefined> | undefined;
 
-interface StoredPin { salt: string; hash: string }
-
 export function getSession(): StoredSession | undefined {
   return currentSession;
+}
+
+function publishSignedOut(): void {
+  clearActiveScope();
+  useAppStore.getState().setQueue({ checklists: 0, photos: 0, attention: 0 });
+  useAppStore.getState().setAuth("login");
+}
+
+function isStoredSession(value: unknown): value is StoredSession {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Partial<StoredSession>;
+  return typeof candidate.accessToken === "string"
+    && typeof candidate.refreshToken === "string"
+    && typeof candidate.expiresAt === "number"
+    && typeof candidate.deviceId === "string" && candidate.deviceId.length > 0
+    && typeof candidate.tenantId === "string" && candidate.tenantId.length > 0
+    && typeof candidate.user?.id === "string"
+    && typeof candidate.user.email === "string"
+    && typeof candidate.user.name === "string";
 }
 
 export async function restoreSession(): Promise<StoredSession | undefined> {
   const value = await SecureStore.getItemAsync(SESSION_KEY);
   if (!value) return undefined;
   try {
-    currentSession = JSON.parse(value) as StoredSession;
-    return currentSession;
+    const parsed = JSON.parse(value) as unknown;
+    if (!isStoredSession(parsed)) throw new Error("Sessão local sem escopo.");
+    currentSession = parsed;
+    setActiveScope(parsed);
+    return parsed;
   } catch {
     await SecureStore.deleteItemAsync(SESSION_KEY);
+    currentSession = undefined;
+    publishSignedOut();
     return undefined;
   }
 }
 
 async function persistSession(session: StoredSession): Promise<void> {
   currentSession = session;
+  setActiveScope(session);
   await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
 }
 
@@ -48,6 +71,7 @@ export async function login(email: string, password: string): Promise<StoredSess
     refreshToken: data.refresh_token,
     expiresAt: Date.now() + (data.expires_in ?? 900) * 1000,
     deviceId: "",
+    tenantId: "",
     user,
   };
   const registered = await api.POST("/devices", { body: deviceInput() });
@@ -55,9 +79,19 @@ export async function login(email: string, password: string): Promise<StoredSess
     currentSession = undefined;
     throw apiError(registered.error, "Não foi possível registrar este dispositivo.");
   }
-  const session: StoredSession = { ...currentSession, deviceId: registered.data.id };
-  await SecureStore.deleteItemAsync(PIN_KEY);
+  const bootstrap = await api.GET("/bootstrap");
+  if (bootstrap.error || !bootstrap.data) {
+    currentSession = undefined;
+    throw apiError(bootstrap.error, "Não foi possível identificar o tenant da sessão.");
+  }
+  const session: StoredSession = {
+    ...currentSession,
+    deviceId: registered.data.id,
+    tenantId: bootstrap.data.active_tenant.id,
+  };
+  scopeFromSession(session);
   await persistSession(session);
+  await resetPin(scopeFromSession(session));
   return session;
 }
 
@@ -84,6 +118,7 @@ async function rotateRefresh(): Promise<StoredSession | undefined> {
     await persistSession(next);
     return next;
   } catch {
+    // Falha de rede não revoga a sessão nem apaga dados locais.
     return undefined;
   }
 }
@@ -100,36 +135,10 @@ export async function validSession(): Promise<StoredSession | undefined> {
   return session;
 }
 
-export async function setPin(pin: string): Promise<void> {
-  if (!/^\d{4,6}$/.test(pin)) throw new Error("O PIN deve ter de 4 a 6 dígitos.");
-  const salt = uuidv7();
-  const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${salt}:${pin}`);
-  const stored: StoredPin = { salt, hash };
-  await SecureStore.setItemAsync(PIN_KEY, JSON.stringify(stored));
-}
-
-export async function hasPin(): Promise<boolean> {
-  return Boolean(await SecureStore.getItemAsync(PIN_KEY));
-}
-
-export async function verifyPin(pin: string): Promise<boolean> {
-  const stored = await SecureStore.getItemAsync(PIN_KEY);
-  if (!stored) return false;
-  try {
-    const parsed = JSON.parse(stored) as StoredPin;
-    const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${parsed.salt}:${pin}`);
-    if (hash.length !== parsed.hash.length) return false;
-    let difference = 0;
-    for (let index = 0; index < hash.length; index += 1) difference |= hash.charCodeAt(index) ^ parsed.hash.charCodeAt(index);
-    return difference === 0;
-  } catch {
-    return false;
-  }
-}
-
 export async function clearSession(): Promise<void> {
   currentSession = undefined;
   await SecureStore.deleteItemAsync(SESSION_KEY);
+  publishSignedOut();
 }
 
 export async function logout(): Promise<void> {

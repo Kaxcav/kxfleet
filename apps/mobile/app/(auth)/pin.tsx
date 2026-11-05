@@ -1,7 +1,7 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 
-import { hasPin, setPin, verifyPin } from "../../src/api/session";
+import { hasPin, setPin, verifyPin } from "../../src/api/pin";
 import { synchronize } from "../../src/sync";
 import { useAppStore } from "../../src/store/app";
 import { Button, Field, Header, Message, Screen } from "../../src/ui/components";
@@ -18,7 +18,9 @@ export default function PinScreen() {
   const [loading, setLoading] = useState(false);
 
   useFocusEffect(useCallback(() => {
-    void hasPin().then((exists) => setCreating(!exists));
+    void hasPin().then((exists) => setCreating(!exists)).catch((reason: unknown) => {
+      setError(reason instanceof Error ? reason.message : "Não foi possível abrir o PIN.");
+    });
   }, []));
 
   const submit = async () => {
@@ -32,8 +34,15 @@ export default function PinScreen() {
       if (creating) {
         if (pin !== confirmation) throw new Error("A confirmação do PIN não confere.");
         await setPin(pin);
-      } else if (!await verifyPin(pin)) {
-        throw new Error("PIN incorreto. Tente novamente.");
+      } else {
+        const result = await verifyPin(pin);
+        if (!result.ok) {
+          if (result.remainingMs) {
+            const seconds = Math.max(1, Math.ceil(result.remainingMs / 1000));
+            throw new Error(`Muitas tentativas. Aguarde ${seconds} s para tentar novamente.`);
+          }
+          throw new Error("PIN incorreto. Tente novamente.");
+        }
       }
       setAuth("ready", session);
       router.replace("/(tabs)/inicio");
