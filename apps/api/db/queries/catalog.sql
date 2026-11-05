@@ -57,6 +57,13 @@ where tenant_id = $1 and ($2::uuid is null or id > $2)
 order by id
 limit $3;
 
+-- name: ListUnitsByIDs :many
+-- Unidades de um escopo unit[] (bootstrap de manager/inspector/viewer de unidade, Etapa 3)
+select id, tenant_id, code, name, address, lat, lng, timezone, created_at, updated_at
+from units
+where tenant_id = $1 and id = any($2::uuid[])
+order by code;
+
 -- name: CreateUnit :one
 insert into units (tenant_id, code, name, address, lat, lng, timezone)
 values ($1, $2, $3, $4, $5, $6, coalesce($7, 'America/Sao_Paulo'))

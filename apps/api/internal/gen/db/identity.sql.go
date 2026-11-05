@@ -14,26 +14,84 @@ import (
 )
 
 const authLookup = `-- name: AuthLookup :one
-select auth_lookup from auth_lookup($1)
+select t.user_id::uuid as user_id, t.password_hash::text as password_hash, t.status::text as status
+from auth_lookup($1::citext) as t(user_id, password_hash, status)
 `
 
+type AuthLookupRow struct {
+	UserID       uuid.UUID `json:"user_id"`
+	PasswordHash string    `json:"password_hash"`
+	Status       string    `json:"status"`
+}
+
 // funções security definer (login/refresh; Parte 6.2)
-func (q *Queries) AuthLookup(ctx context.Context, pEmail string) (interface{}, error) {
-	row := q.db.QueryRow(ctx, authLookup, pEmail)
-	var auth_lookup interface{}
-	err := row.Scan(&auth_lookup)
-	return auth_lookup, err
+// (o sqlc não expande RETURNS TABLE de funções: alias de colunas + casts
+// explícitos; estados nullable viram booleanos calculados)
+func (q *Queries) AuthLookup(ctx context.Context, dollar_1 string) (AuthLookupRow, error) {
+	row := q.db.QueryRow(ctx, authLookup, dollar_1)
+	var i AuthLookupRow
+	err := row.Scan(&i.UserID, &i.PasswordHash, &i.Status)
+	return i, err
 }
 
 const authLookupRefresh = `-- name: AuthLookupRefresh :one
-select auth_lookup_refresh from auth_lookup_refresh($1)
+select t.user_id::uuid as user_id, t.device_id::uuid as device_id, t.family_id::uuid as family_id,
+       (t.used_at is not null)::bool as used, (t.revoked_at is not null)::bool as revoked,
+       (t.expires_at <= now())::bool as expired
+from auth_lookup_refresh($1::bytea) as t(user_id, device_id, family_id, expires_at, used_at, revoked_at)
 `
 
-func (q *Queries) AuthLookupRefresh(ctx context.Context, pTokenHash []byte) (interface{}, error) {
-	row := q.db.QueryRow(ctx, authLookupRefresh, pTokenHash)
-	var auth_lookup_refresh interface{}
-	err := row.Scan(&auth_lookup_refresh)
-	return auth_lookup_refresh, err
+type AuthLookupRefreshRow struct {
+	UserID   uuid.UUID `json:"user_id"`
+	DeviceID uuid.UUID `json:"device_id"`
+	FamilyID uuid.UUID `json:"family_id"`
+	Used     bool      `json:"used"`
+	Revoked  bool      `json:"revoked"`
+	Expired  bool      `json:"expired"`
+}
+
+func (q *Queries) AuthLookupRefresh(ctx context.Context, dollar_1 []byte) (AuthLookupRefreshRow, error) {
+	row := q.db.QueryRow(ctx, authLookupRefresh, dollar_1)
+	var i AuthLookupRefreshRow
+	err := row.Scan(
+		&i.UserID,
+		&i.DeviceID,
+		&i.FamilyID,
+		&i.Used,
+		&i.Revoked,
+		&i.Expired,
+	)
+	return i, err
+}
+
+const authLookupToken = `-- name: AuthLookupToken :one
+select t.user_id::uuid as user_id, t.kind::text as kind,
+       coalesce(t.tenant_id, '00000000-0000-0000-0000-000000000000'::uuid)::uuid as tenant_id,
+       (t.expires_at <= now())::bool as expired, t.used::bool as used
+from auth_lookup_token($1::bytea) as t(user_id, kind, tenant_id, expires_at, used)
+`
+
+type AuthLookupTokenRow struct {
+	UserID   uuid.UUID `json:"user_id"`
+	Kind     string    `json:"kind"`
+	TenantID uuid.UUID `json:"tenant_id"`
+	Expired  bool      `json:"expired"`
+	Used     bool      `json:"used"`
+}
+
+// auth_lookup_token (migration 0007): reset/invite anônimos (Parte 6.2)
+// tenant_id nullable vira uuid.Nil (coalesce) — o sqlc assume expressões NOT NULL.
+func (q *Queries) AuthLookupToken(ctx context.Context, dollar_1 []byte) (AuthLookupTokenRow, error) {
+	row := q.db.QueryRow(ctx, authLookupToken, dollar_1)
+	var i AuthLookupTokenRow
+	err := row.Scan(
+		&i.UserID,
+		&i.Kind,
+		&i.TenantID,
+		&i.Expired,
+		&i.Used,
+	)
+	return i, err
 }
 
 const createAuthToken = `-- name: CreateAuthToken :one
@@ -251,6 +309,32 @@ func (q *Queries) DeleteMembershipsByUserAndTenant(ctx context.Context, arg Dele
 	return err
 }
 
+const ensureMembership = `-- name: EnsureMembership :exec
+insert into memberships (user_id, scope_type, scope_id, tenant_id, role)
+values ($1, $2, $3, $4, $5)
+on conflict (user_id, scope_type, scope_id, role) do nothing
+`
+
+type EnsureMembershipParams struct {
+	UserID    uuid.UUID  `json:"user_id"`
+	ScopeType string     `json:"scope_type"`
+	ScopeID   uuid.UUID  `json:"scope_id"`
+	TenantID  *uuid.UUID `json:"tenant_id"`
+	Role      string     `json:"role"`
+}
+
+// AcceptInvite: garante a membership do payload do convite sem duplicar.
+func (q *Queries) EnsureMembership(ctx context.Context, arg EnsureMembershipParams) error {
+	_, err := q.db.Exec(ctx, ensureMembership,
+		arg.UserID,
+		arg.ScopeType,
+		arg.ScopeID,
+		arg.TenantID,
+		arg.Role,
+	)
+	return err
+}
+
 const getAuthTokenByHash = `-- name: GetAuthTokenByHash :one
 select id, user_id, kind, token_hash, tenant_id, payload, expires_at, used_at, created_at
 from auth_tokens where token_hash = $1
@@ -459,34 +543,36 @@ const listAuditLog = `-- name: ListAuditLog :many
 select id, tenant_id, actor_user_id, action, target_type, target_id, diff, ip, created_at
 from audit_log
 where tenant_id = $1
-  and ($2::uuid is null or actor_user_id = $2)
-  and ($3::text is null or action = $3)
-  and ($4::timestamptz is null or created_at >= $4)
-  and ($5::timestamptz is null or created_at <= $5)
-  and ($6::uuid is null or id < $6)
+  and ($2::uuid is null or actor_user_id = $2::uuid)
+  and ($3::text is null or action = $3::text)
+  and ($4::timestamptz is null or created_at >= $4::timestamptz)
+  and ($5::timestamptz is null or created_at <= $5::timestamptz)
+  and ($6::uuid is null or id < $6::uuid)
 order by created_at desc, id desc
 limit $7
 `
 
 type ListAuditLogParams struct {
-	TenantID *uuid.UUID         `json:"tenant_id"`
-	Column2  uuid.UUID          `json:"column_2"`
-	Column3  string             `json:"column_3"`
-	Column4  pgtype.Timestamptz `json:"column_4"`
-	Column5  pgtype.Timestamptz `json:"column_5"`
-	Column6  uuid.UUID          `json:"column_6"`
-	Limit    int32              `json:"limit"`
+	TenantID    *uuid.UUID         `json:"tenant_id"`
+	ActorUserID *uuid.UUID         `json:"actor_user_id"`
+	Action      pgtype.Text        `json:"action"`
+	FromTs      pgtype.Timestamptz `json:"from_ts"`
+	ToTs        pgtype.Timestamptz `json:"to_ts"`
+	Cursor      *uuid.UUID         `json:"cursor"`
+	Lim         int32              `json:"lim"`
 }
 
+// Filtros opcionais (ator, ação, período) + keyset por id (uuidv7 é
+// monotônico com created_at).
 func (q *Queries) ListAuditLog(ctx context.Context, arg ListAuditLogParams) ([]AuditLog, error) {
 	rows, err := q.db.Query(ctx, listAuditLog,
 		arg.TenantID,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-		arg.Column5,
-		arg.Column6,
-		arg.Limit,
+		arg.ActorUserID,
+		arg.Action,
+		arg.FromTs,
+		arg.ToTs,
+		arg.Cursor,
+		arg.Lim,
 	)
 	if err != nil {
 		return nil, err
@@ -692,6 +778,20 @@ func (q *Queries) MarkAuthTokenUsed(ctx context.Context, id uuid.UUID) (AuthToke
 	return i, err
 }
 
+const markAuthTokenUsedByHash = `-- name: MarkAuthTokenUsedByHash :one
+update auth_tokens set used_at = now()
+where token_hash = $1 and used_at is null
+returning id
+`
+
+// Reset de senha: consome o token pelo hash (o lookup não devolve id).
+func (q *Queries) MarkAuthTokenUsedByHash(ctx context.Context, tokenHash []byte) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, markAuthTokenUsedByHash, tokenHash)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const markRefreshTokenUsed = `-- name: MarkRefreshTokenUsed :one
 update refresh_tokens set used_at = now()
 where id = $1 and used_at is null and revoked_at is null
@@ -715,6 +815,75 @@ func (q *Queries) MarkRefreshTokenUsed(ctx context.Context, id uuid.UUID) (Refre
 	return i, err
 }
 
+const markRefreshTokenUsedByHash = `-- name: MarkRefreshTokenUsedByHash :one
+update refresh_tokens set used_at = now()
+where token_hash = $1 and used_at is null and revoked_at is null
+returning id
+`
+
+// Rotação de refresh pelo hash (o lookup security definer não devolve id).
+func (q *Queries) MarkRefreshTokenUsedByHash(ctx context.Context, tokenHash []byte) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, markRefreshTokenUsedByHash, tokenHash)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const matchDevice = `-- name: MatchDevice :one
+select id, user_id, tenant_id, platform, push_token, app_version, last_seen_at, created_at, updated_at
+from devices
+where user_id = $1::uuid
+  and (
+    ($2::text is not null and push_token = $2::text)
+    or ($2::text is null and platform = $3 and app_version = $4)
+  )
+order by created_at desc
+limit 1
+`
+
+type MatchDeviceParams struct {
+	UserID     uuid.UUID   `json:"user_id"`
+	PushToken  pgtype.Text `json:"push_token"`
+	Platform   string      `json:"platform"`
+	AppVersion pgtype.Text `json:"app_version"`
+}
+
+// devices: match para o "cria/atualiza" do login mobile (Parte 6.1) —
+// com push_token casa pelo token; sem ele casa por platform + app_version.
+func (q *Queries) MatchDevice(ctx context.Context, arg MatchDeviceParams) (Device, error) {
+	row := q.db.QueryRow(ctx, matchDevice,
+		arg.UserID,
+		arg.PushToken,
+		arg.Platform,
+		arg.AppVersion,
+	)
+	var i Device
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.TenantID,
+		&i.Platform,
+		&i.PushToken,
+		&i.AppVersion,
+		&i.LastSeenAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const revokeAllRefreshTokensByUser = `-- name: RevokeAllRefreshTokensByUser :exec
+update refresh_tokens set revoked_at = now()
+where user_id = $1 and revoked_at is null
+`
+
+// InvalidateSessions (8.4): revoga todas as famílias de refresh do usuário
+// (chamado quando membership muda ou no reset de senha).
+func (q *Queries) RevokeAllRefreshTokensByUser(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, revokeAllRefreshTokensByUser, userID)
+	return err
+}
+
 const revokeRefreshTokenFamily = `-- name: RevokeRefreshTokenFamily :exec
 update refresh_tokens set revoked_at = now()
 where family_id = $1 and revoked_at is null
@@ -722,6 +891,37 @@ where family_id = $1 and revoked_at is null
 
 func (q *Queries) RevokeRefreshTokenFamily(ctx context.Context, familyID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, revokeRefreshTokenFamily, familyID)
+	return err
+}
+
+const revokeRefreshTokensByDevice = `-- name: RevokeRefreshTokensByDevice :exec
+update refresh_tokens set revoked_at = now()
+where user_id = $1 and device_id = $2 and revoked_at is null
+`
+
+type RevokeRefreshTokensByDeviceParams struct {
+	UserID   uuid.UUID `json:"user_id"`
+	DeviceID uuid.UUID `json:"device_id"`
+}
+
+// Logout mobile: encerra a(s) família(s) de refresh do device (Parte 6.1).
+func (q *Queries) RevokeRefreshTokensByDevice(ctx context.Context, arg RevokeRefreshTokensByDeviceParams) error {
+	_, err := q.db.Exec(ctx, revokeRefreshTokensByDevice, arg.UserID, arg.DeviceID)
+	return err
+}
+
+const setUserName = `-- name: SetUserName :exec
+update users set name = $2 where id = $1
+`
+
+type SetUserNameParams struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+// AcceptInvite: grava o nome declarado no aceite do convite.
+func (q *Queries) SetUserName(ctx context.Context, arg SetUserNameParams) error {
+	_, err := q.db.Exec(ctx, setUserName, arg.ID, arg.Name)
 	return err
 }
 
@@ -737,6 +937,17 @@ type SetUserPasswordHashParams struct {
 
 func (q *Queries) SetUserPasswordHash(ctx context.Context, arg SetUserPasswordHashParams) error {
 	_, err := q.db.Exec(ctx, setUserPasswordHash, arg.ID, arg.Column2)
+	return err
+}
+
+const touchLastLogin = `-- name: TouchLastLogin :exec
+update users set last_login_at = now() where id = $1
+`
+
+// Login: atualiza só o last_login_at (UpdateUser com coalesce apagaria
+// campos ao passar valores zero — por isso queries pontuais aqui).
+func (q *Queries) TouchLastLogin(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, touchLastLogin, id)
 	return err
 }
 
