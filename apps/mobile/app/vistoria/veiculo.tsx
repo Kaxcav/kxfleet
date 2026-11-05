@@ -1,0 +1,150 @@
+import { CameraView, useCameraPermissions } from "expo-camera";
+import * as Location from "expo-location";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Text } from "react-native";
+import { v7 as uuidv7 } from "uuid";
+
+import { findVehicleByPlate, findVehicleByQr, getCurrentTemplate, saveDraft, searchVehicles } from "../../src/db/database";
+import type { InspectionDraft, Vehicle } from "../../src/types";
+import { Button, Card, Field, Header, Message, Screen } from "../../src/ui/components";
+import { tokens, useColors } from "../../src/ui/theme";
+
+export default function VehicleScreen() {
+  const router = useRouter();
+  const colors = useColors();
+  const [permission, requestPermission] = useCameraPermissions();
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [plate, setPlate] = useState("");
+  const [primary, setPrimary] = useState<Vehicle>();
+  const [trailer, setTrailer] = useState<Vehicle>();
+  const [trailerMode, setTrailerMode] = useState(false);
+  const [results, setResults] = useState<Vehicle[]>([]);
+  const [odometer, setOdometer] = useState("");
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState("");
+
+  const select = (vehicle: Vehicle) => {
+    if (trailerMode) {
+      if (vehicle.kind !== "trailer") {
+        setError("Selecione uma carreta para o segundo veículo.");
+        return;
+      }
+      setTrailer(vehicle);
+      setTrailerMode(false);
+    } else {
+      if (vehicle.kind === "trailer") {
+        setError("Selecione primeiro um cavalo, caminhão, van ou utilitário.");
+        return;
+      }
+      setPrimary(vehicle);
+      setOdometer(vehicle.odometer_km?.toString() ?? "");
+    }
+    setResults([]);
+    setPlate("");
+    setError("");
+  };
+
+  const search = async () => {
+    setError("");
+    const normalized = plate.trim().toUpperCase();
+    if (!/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(normalized)) {
+      setError("Digite uma placa Mercosul válida, como ABC1D23.");
+      return;
+    }
+    const vehicle = await findVehicleByPlate(normalized);
+    if (vehicle) select(vehicle);
+    else setResults(await searchVehicles(normalized, trailerMode ? "trailer" : undefined));
+    if (!vehicle) setError("Veículo não encontrado no cache. Sincronize quando houver conexão.");
+  };
+
+  const scan = async ({ data }: { data: string }) => {
+    setCameraOpen(false);
+    const vehicle = await findVehicleByQr(data);
+    if (vehicle) select(vehicle);
+    else setError("QR não encontrado no cache offline.");
+  };
+
+  const start = async () => {
+    if (!primary) return;
+    setStarting(true);
+    setError("");
+    try {
+      const template = await getCurrentTemplate();
+      if (!template) throw new Error("Nenhum template publicado está disponível offline. Sincronize primeiro.");
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (!permission.granted) throw new Error("Permita o acesso à localização para registrar o início da vistoria.");
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const now = new Date().toISOString();
+      const draft: InspectionDraft = {
+        id: uuidv7(),
+        templateVersionId: template.id,
+        templateName: template.name,
+        schema: template.schema,
+        vehicles: trailer ? [primary, trailer] : [primary],
+        startedAt: now,
+        geoStart: { lat: position.coords.latitude, lng: position.coords.longitude },
+        odometerKm: odometer.trim() ? Number(odometer) : null,
+        answers: {},
+        photos: [],
+        status: "in_progress",
+        updatedAt: now,
+      };
+      if (draft.odometerKm !== null && (!Number.isInteger(draft.odometerKm) || draft.odometerKm < 0)) {
+        throw new Error("O hodômetro deve ser um número inteiro positivo.");
+      }
+      await saveDraft(draft);
+      router.replace({ pathname: "/vistoria/[id]/secao/[n]", params: { id: draft.id, n: "0" } });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Não foi possível iniciar a vistoria.");
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  if (cameraOpen) {
+    return (
+      <Screen scroll={false}>
+        <Header title="Escanear QR do veículo" subtitle="Aponte para o código impresso no veículo." />
+        <CameraView
+          accessibilityLabel="Câmera para leitura do QR do veículo"
+          testID="qr-camera"
+          style={{ flex: 1, minHeight: 320, borderRadius: tokens.light.radius }}
+          barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+          onBarcodeScanned={(event) => void scan(event)}
+        />
+        <Button label="Cancelar leitura" variant="secondary" onPress={() => setCameraOpen(false)} />
+      </Screen>
+    );
+  }
+
+  return (
+    <Screen>
+      <Header title={trailerMode ? "Adicionar carreta" : "Identificar veículo"} subtitle="Use o QR ou busque a placa no cache offline." />
+      <Card>
+        <Button
+          label="Ler QR do veículo"
+          testID="open-qr"
+          onPress={() => {
+            if (!permission?.granted) void requestPermission().then((result) => { if (result.granted) setCameraOpen(true); });
+            else setCameraOpen(true);
+          }}
+        />
+        <Field label="Placa" testID="plate-input" value={plate} onChangeText={(value) => setPlate(value.toUpperCase())} autoCapitalize="characters" placeholder="ABC1D23" />
+        <Button label={trailerMode ? "Buscar carreta" : "Buscar placa"} testID="plate-search" variant="secondary" onPress={() => void search()} />
+        {results.map((vehicle) => <Button key={vehicle.id} label={`${vehicle.plate} · ${vehicle.kind}`} variant="ghost" onPress={() => select(vehicle)} />)}
+      </Card>
+      {primary ? (
+        <Card>
+          <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: tokens.typography.size18, fontWeight: tokens.typography.semibold }}>{primary.plate}</Text>
+          <Text style={{ color: colors.mutedForeground }}>{primary.brand ?? ""} {primary.model ?? primary.kind}</Text>
+          <Field label="Hodômetro (km)" testID="odometer-input" value={odometer} onChangeText={setOdometer} keyboardType="number-pad" placeholder="Ex.: 412880" />
+          {trailer ? <Text style={{ color: colors.foreground }}>Carreta: {trailer.plate}</Text> : null}
+          <Button label={trailer ? "Trocar carreta" : "Adicionar carreta (opcional)"} testID="add-trailer" variant="secondary" onPress={() => { setTrailerMode(true); setError(""); }} />
+        </Card>
+      ) : null}
+      {error ? <Message text={error} error /> : null}
+      <Button label="Iniciar checklist" testID="confirm-vehicle" onPress={() => void start()} loading={starting} disabled={!primary} />
+    </Screen>
+  );
+}

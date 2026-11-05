@@ -6,7 +6,6 @@
     "orientation": "portrait",
     "scheme": "kxfleet",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "co.kxfleet.app"
@@ -14,7 +13,24 @@
     "android": {
       "package": "co.kxfleet.app"
     },
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O kxfleet usa a câmera para ler o QR do veículo e fotografar não conformidades."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O kxfleet registra a localização somente no início e no fim da vistoria."
+        }
+      ],
+      "expo-notifications"
+    ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
