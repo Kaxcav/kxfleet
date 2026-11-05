@@ -15,6 +15,7 @@ import (
 
 	"kxfleet/api/internal/catalog"
 	"kxfleet/api/internal/checklist"
+	"kxfleet/api/internal/demo"
 	"kxfleet/api/internal/identity"
 	"kxfleet/api/internal/metrics"
 	"kxfleet/api/internal/notifications"
@@ -109,6 +110,12 @@ func run() error {
 		S3:    s3Client,
 	})
 
+	// Etapa 7 — demo: seed realista e injetor ao vivo (reutilizam a ingestão).
+	demoSvc := demo.NewService(demo.Deps{
+		Pools: pools,
+		CL:    clSvc,
+	})
+
 	// Etapa 6 — métricas: consumidores, alertas, SSE, tickers e fila.
 	metricsSvc := metrics.NewService(metrics.Deps{Pools: pools, Redis: rdb, S3: s3Client})
 	metricsAPI := metrics.NewAPI(metricsSvc)
@@ -143,6 +150,7 @@ func run() error {
 		Checklist:     checklist.NewAPI(clSvc),
 		Metrics:       metricsAPI,
 		Notifications: notifAPI,
+		Demo:          demo.NewAPI(demoSvc, cfg.DemoMode),
 		Stream:        metricsSvc.StreamHandler(),
 		Readyz:        metricsSvc.ReadyzHandler(),
 	})

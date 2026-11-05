@@ -12,6 +12,7 @@ import (
 
 	"kxfleet/api/internal/catalog"
 	"kxfleet/api/internal/checklist"
+	"kxfleet/api/internal/demo"
 	genapi "kxfleet/api/internal/gen/api"
 	"kxfleet/api/internal/metrics"
 	"kxfleet/api/internal/notifications"
@@ -19,22 +20,24 @@ import (
 )
 
 // MuxDeps agrupa os módulos montados no router (Etapa 6: metrics,
-// notifications, stream SSE fora do strict e readyz operacional).
+// notifications, stream SSE fora do strict e readyz operacional; Etapa 7:
+// demo seed/injetor).
 // Handlers ausentes (nil) caem no stub 501; Stream/Readyz nil não montam rota.
 type MuxDeps struct {
 	Catalog       *catalog.API
 	Checklist     *checklist.API
 	Metrics       *metrics.API
 	Notifications *notifications.API
+	Demo          *demo.API
 	Stream        http.Handler // SSE /v1/stream (fora do strict: resposta é fluxo)
 	Readyz        http.Handler // GET /readyz (operacional, sem auth)
 }
 
 // combinedHandlers compõe identity + catalog + checklist + metrics +
-// notifications numa StrictServerInterface: os métodos concretos dos módulos
-// (profundidade 1) sombreiam os stubs 501 de unimplementedStrict
+// notifications + demo numa StrictServerInterface: os métodos concretos dos
+// módulos (profundidade 1) sombreiam os stubs 501 de unimplementedStrict
 // (profundidade 2, via Handlers) sem ambiguidade. checklist/metrics/
-// notifications ficam em campos nomeados com forwarders nil → 501 (um
+// notifications/demo ficam em campos nomeados com forwarders nil → 501 (um
 // receiver embutido nil panicaria na chamada promovida).
 type combinedHandlers struct {
 	*Handlers
@@ -42,6 +45,7 @@ type combinedHandlers struct {
 	cl *checklist.API
 	m  *metrics.API
 	n  *notifications.API
+	d  *demo.API
 }
 
 // NewMux monta o router completo da API (middlewares httpx + rotas strict
@@ -78,7 +82,7 @@ func NewMux(svc *Service, d MuxDeps) (http.Handler, error) {
 
 	handlers := combinedHandlers{
 		Handlers: NewHandlers(svc), API: d.Catalog,
-		cl: d.Checklist, m: d.Metrics, n: d.Notifications,
+		cl: d.Checklist, m: d.Metrics, n: d.Notifications, d: d.Demo,
 	}
 	strict := genapi.NewStrictHandlerWithOptions(handlers, []genapi.StrictMiddlewareFunc{injectHTTPParts},
 		genapi.StrictHTTPServerOptions{
@@ -279,6 +283,22 @@ func (c combinedHandlers) MarkNotificationRead(ctx context.Context, request gena
 		return nil, errNotImplemented
 	}
 	return c.n.MarkNotificationRead(ctx, request)
+}
+
+// --- forwarders do módulo demo (nil → 501) ------------------------------------
+
+func (c combinedHandlers) DemoSeed(ctx context.Context, request genapi.DemoSeedRequestObject) (genapi.DemoSeedResponseObject, error) {
+	if c.d == nil {
+		return nil, errNotImplemented
+	}
+	return c.d.DemoSeed(ctx, request)
+}
+
+func (c combinedHandlers) DemoLive(ctx context.Context, request genapi.DemoLiveRequestObject) (genapi.DemoLiveResponseObject, error) {
+	if c.d == nil {
+		return nil, errNotImplemented
+	}
+	return c.d.DemoLive(ctx, request)
 }
 
 // injectHTTPParts transporta request/writer originais aos handlers strict

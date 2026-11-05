@@ -48,3 +48,9 @@ tasks:
     desc: "Aplica migrations goose (DATABASE_URL_MIGRATE)"
     cmds:
       - cd apps/api && go run ./cmd/migrate up
+
+  seed:
+    desc: "Semeia o banco local com a demo (Etapa 7). Env: mesmo do api (DATABASE_URL, DATABASE_URL_WORKER, S3_*). Deixe a API rodando para os consumidores acompanharem."
+    deps: [db:up]
+    cmds:
+      - cd apps/api && go run ./cmd/seed
