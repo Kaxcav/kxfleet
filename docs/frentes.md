@@ -22,7 +22,7 @@
 | F4 | 4 (catálogo) | F3 | 🟡 em execução |
 | F5 | 5 (ingestão checklist) | F4 | ✅ mergeada em main (`41aa252`) — 14/14 aceites verdes |
 | F6 | 6 (métricas/tempo real) | F5 | ✅ mergeada em main |
-| F7 | 7 (seed/injetor) | F6 | 🟡 em execução |
+| F7 | 7 (seed/injetor) | F6 | ✅ em revisão (branch `etapa/07-seed-injetor`) |
 | F8 | 8 (web fundação) | F3 | ⬜ pode abrir junto com F7 |
 | F9 | 9 (web telas) | F6 + F8 | ⬜ |
 | F10 | 10 (mobile) | F5 | ⬜ pode abrir junto com F9 |
