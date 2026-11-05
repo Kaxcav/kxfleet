@@ -1,0 +1,14 @@
+{
+  "ci": {
+    "collect": {
+      "staticDistDir": "./dist",
+      "url": ["http://localhost/login"],
+      "numberOfRuns": 1
+    },
+    "assert": {
+      "categories:performance": ["error", { "minScore": 0.95 }],
+      "categories:accessibility": ["error", { "minScore": 0.95 }],
+      "resource-summary:script:size": ["error", { "maxNumericValue": 153600 }]
+    }
+  }
+}

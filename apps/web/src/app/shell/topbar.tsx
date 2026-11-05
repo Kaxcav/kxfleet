@@ -1,0 +1,115 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { Bell, CalendarDays, MapPin, Menu, Moon, Search, Sun } from "lucide-react";
+import {
+  Button, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem,
+  CommandList, Label, LiveIndicator, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "ui";
+import { toast } from "sonner";
+import type { Bootstrap } from "../../lib/api";
+import { applyBranding } from "../../lib/branding";
+import { useTheme } from "../theme";
+import type { StreamStatus } from "../../lib/sse";
+import { navigation } from "./navigation";
+import type { AppSearch } from "../router";
+
+interface TopbarProps {
+  bootstrap: Bootstrap;
+  search: AppSearch;
+  stream: { status: StreamStatus; updatedAt: Date | null };
+  onOpenMenu(): void;
+}
+
+export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
+  const navigate = useNavigate();
+  const { theme, toggleTheme } = useTheme();
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setCommandOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
+
+  const updateSearch = (patch: Partial<AppSearch>) => {
+    void navigate({ to: ".", search: (previous: AppSearch) => ({ ...previous, ...patch }) });
+  };
+  const runSearch = () => {
+    const value = query.trim();
+    if (!value) return;
+    setCommandOpen(false);
+    void navigate({ to: "/veiculos", search: (previous: AppSearch) => ({ ...previous, q: value }) });
+  };
+
+  return (
+    <header className="sticky top-0 z-20 flex min-h-16 flex-wrap items-center gap-2 border-b bg-background/95 px-3 py-2 backdrop-blur md:px-6">
+      <Button variant="ghost" size="icon" className="lg:hidden" onClick={onOpenMenu} aria-label="Abrir navegação"><Menu aria-hidden="true" /></Button>
+      {bootstrap.tenants.length > 1 && (
+        <div>
+          <Label htmlFor="tenant-selector" className="sr-only">Tenant ativo</Label>
+          <Select
+            value={bootstrap.active_tenant.id}
+            onValueChange={(tenant) => {
+              const selected = bootstrap.tenants.find((item) => item.id === tenant);
+              applyBranding(selected?.branding, document.documentElement);
+              updateSearch({ tenant, unit: undefined });
+            }}
+          >
+            <SelectTrigger id="tenant-selector" aria-label="Selecionar tenant" className="max-w-44"><SelectValue placeholder="Tenant" /></SelectTrigger>
+            <SelectContent>{bootstrap.tenants.map((tenant) => <SelectItem key={tenant.id} value={tenant.id}>{tenant.name}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+      )}
+      <div>
+        <Label htmlFor="unit-selector" className="sr-only">Unidade</Label>
+        <Select value={search.unit ?? "all"} onValueChange={(unit) => updateSearch({ unit: unit === "all" ? undefined : unit })}>
+          <SelectTrigger id="unit-selector" aria-label="Selecionar unidade" className="max-w-44"><MapPin aria-hidden="true" /><SelectValue placeholder="Todas as unidades" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas as unidades</SelectItem>
+            {bootstrap.units.map((unit) => <SelectItem key={unit.id} value={unit.id}>{unit.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="desktop-only">
+        <Label htmlFor="period-selector" className="sr-only">Período</Label>
+        <Select value={search.period ?? "today"} onValueChange={(period) => updateSearch({ period: period as AppSearch["period"], from: undefined, to: undefined })}>
+          <SelectTrigger id="period-selector" aria-label="Selecionar período"><CalendarDays aria-hidden="true" /><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="today">Hoje</SelectItem><SelectItem value="7d">Últimos 7 dias</SelectItem>
+            <SelectItem value="30d">Últimos 30 dias</SelectItem><SelectItem value="month">Mês atual</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <Button variant="outline" className="hidden min-w-56 justify-start text-muted-foreground xl:flex" onClick={() => setCommandOpen(true)}>
+        <Search aria-hidden="true" />Buscar placa, frota ou motorista<kbd className="ml-auto text-xs">Ctrl K</kbd>
+      </Button>
+      <div className="ml-auto flex items-center gap-1">
+        <div className="desktop-only mr-2"><LiveIndicator updatedAt={stream.updatedAt} connected={stream.status === "connected"} /></div>
+        <Button variant="ghost" size="icon" className="xl:hidden" onClick={() => setCommandOpen(true)} aria-label="Abrir busca"><Search aria-hidden="true" /></Button>
+        <Button variant="ghost" size="icon" onClick={() => toast.info("Nenhuma notificação nova nesta sessão.")} aria-label="Abrir notificações"><Bell aria-hidden="true" /></Button>
+        <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}>
+          {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+        </Button>
+      </div>
+      <CommandDialog open={commandOpen} onOpenChange={setCommandOpen} title="Busca e navegação" description="Busque por placa, frota ou motorista, ou navegue para uma área.">
+        <CommandInput value={query} onValueChange={setQuery} onKeyDown={(event) => { if (event.key === "Enter") runSearch(); }} placeholder="Placa, frota ou motorista" aria-label="Buscar placa, frota ou motorista" />
+        <CommandList>
+          <CommandEmpty>Digite um termo e pressione Enter para buscar veículos.</CommandEmpty>
+          <CommandGroup heading="Navegação">
+            {navigation.flatMap((group) => group.items).map((item) => (
+              <CommandItem key={item.to} value={`${item.label} ${item.to}`} onSelect={() => { setCommandOpen(false); void navigate({ to: item.to, search: (previous: AppSearch) => previous }); }}>
+                <item.icon aria-hidden="true" />{item.label}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </CommandList>
+      </CommandDialog>
+    </header>
+  );
+}

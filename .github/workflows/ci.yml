@@ -36,6 +36,9 @@ jobs:
       - name: pnpm install
         run: pnpm install --frozen-lockfile
 
+      - name: Bloqueia cores fora dos tokens
+        run: sh scripts/check-colors.sh
+
       - name: task check
         run: task check
 
