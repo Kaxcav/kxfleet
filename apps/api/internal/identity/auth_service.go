@@ -323,7 +323,7 @@ func (s *Service) Logout(ctx context.Context, p httpx.Principal) error {
 }
 
 // Forgot — sempre 202 (não vaza existência do e-mail). Cria auth_token
-// kind=reset (1 h) e envia o link por e-mail (Resend direto, Etapa 6 → fila).
+// kind=reset (1 h) e ENFILEIRA o e-mail na mesma tx (outbox, Etapa 6).
 func (s *Service) Forgot(ctx context.Context, email string) error {
 	email = strings.ToLower(strings.TrimSpace(email))
 	lookup, err := dbgen.New(s.pools.API).AuthLookup(ctx, email)
@@ -345,33 +345,41 @@ func (s *Service) Forgot(ctx context.Context, email string) error {
 		if err != nil {
 			return fmt.Errorf("forgot: memberships: %w", err)
 		}
-		var tenantID *uuid.UUID
+		tenantUUID := uuid.Nil
 		for _, m := range memberships {
 			if m.TenantID != nil {
-				t := *m.TenantID
-				tenantID = &t
+				tenantUUID = *m.TenantID
 				break
 			}
+		}
+		// A policy tenant_isolation de notifications exige app.tenant_id ==
+		// tenant_id da linha: o scope entrou sem tenant (o fluxo é público);
+		// ajustamos aqui, ainda dentro da tx. Usuário sem membership de
+		// tenant (partner_admin puro) enfileira com uuid.Nil, que casa com
+		// o set_config correspondente.
+		if _, err := tx.Exec(ctx, "select set_config('app.tenant_id', $1, true)", tenantUUID.String()); err != nil {
+			return fmt.Errorf("forgot: escopo de tenant: %w", err)
 		}
 		if _, err := q.CreateAuthToken(ctx, dbgen.CreateAuthTokenParams{
 			UserID:    lookup.UserID,
 			Kind:      "reset",
 			TokenHash: sum[:],
-			TenantID:  tenantID,
+			TenantID:  &tenantUUID,
 			Payload:   []byte("{}"),
 			ExpiresAt: pgTS(time.Now().Add(auth.ResetTokenTTL).UTC()),
 		}); err != nil {
 			return fmt.Errorf("forgot: criar auth_token: %w", err)
 		}
+		link := s.cfg.WebOrigin + "/esqueci-senha?token=" + token
+		if err := s.mailQueue.EnqueueEmail(ctx, tx, tenantUUID, lookup.UserID,
+			"Redefinição de senha — kxfleet",
+			fmt.Sprintf(`<p>Recebemos um pedido de redefinição de senha.</p><p><a href="%s">Redefinir senha</a> (válido por 1 hora).</p><p>Se não foi você, ignore este e-mail.</p>`, link)); err != nil {
+			return fmt.Errorf("forgot: enfileirar e-mail: %w", err)
+		}
 		return nil
 	})
 	if err != nil {
 		return err
-	}
-	link := s.cfg.WebOrigin + "/esqueci-senha?token=" + token
-	if err := s.email.Send(ctx, email, "Redefinição de senha — kxfleet",
-		fmt.Sprintf(`<p>Recebemos um pedido de redefinição de senha.</p><p><a href="%s">Redefinir senha</a> (válido por 1 hora).</p><p>Se não foi você, ignore este e-mail.</p>`, link)); err != nil {
-		return fmt.Errorf("forgot: enviar e-mail: %w", err)
 	}
 	return nil
 }

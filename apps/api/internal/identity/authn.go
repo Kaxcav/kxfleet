@@ -20,12 +20,13 @@ import (
 // Rotas públicas sob /v1 (sem Principal): método + path exato, com prefixo
 // para /auth/invite/{token}.
 var publicRoutes = map[string]bool{
-	"POST /auth/login":        true,
-	"POST /auth/refresh":      true,
-	"POST /auth/forgot":       true,
-	"POST /auth/reset":        true,
-	"GET /auth/entra/start":   true,
+	"POST /auth/login":         true,
+	"POST /auth/refresh":       true,
+	"POST /auth/forgot":        true,
+	"POST /auth/reset":         true,
+	"GET /auth/entra/start":    true,
 	"GET /auth/entra/callback": true,
+	"POST /rum":                true,
 }
 
 func isPublicRoute(r *http.Request) bool {

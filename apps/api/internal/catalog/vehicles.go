@@ -124,7 +124,7 @@ func (h *API) CreateVehicle(ctx context.Context, request genapi.CreateVehicleReq
 	}
 
 	var vehicle dbgen.Vehicle
-	err = h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+	err = h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		if in.UnitId != nil {
 			if _, err := q.GetUnit(ctx, *in.UnitId); errors.Is(err, pgx.ErrNoRows) {
 				return fieldErr("unit_id", "unidade não encontrada no tenant")
@@ -150,6 +150,15 @@ func (h *API) CreateVehicle(ctx context.Context, request genapi.CreateVehicleReq
 			return fmt.Errorf("vehicle: criar: %w", err)
 		}
 		vehicle = v
+		// Etapa 6 (decisão #22): o consumidor de métricas cria o
+		// vehicle_state inicial a partir deste evento.
+		if err := events.Emit(ctx, tx, events.Event{
+			TenantID: p.ActiveTenantID, Type: "vehicle.created",
+			AggregateType: "vehicle", AggregateID: v.ID,
+			Payload: map[string]any{"vehicle_id": v.ID.String(), "unit_id": v.UnitID},
+		}); err != nil {
+			return err
+		}
 		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "catalog.vehicle_create", "vehicle", v.ID,
 			map[string]any{"plate": v.Plate, "kind": v.Kind}, remoteIP(ctx))
 	})

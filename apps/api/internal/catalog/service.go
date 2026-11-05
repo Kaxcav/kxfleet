@@ -5,8 +5,8 @@
 // estados da Parte 3.3), nc_categories e /sync/reference.
 //
 // O pacote NÃO importa identity (seria ciclo: identity.NewMux compõe os
-// handlers do catalog) — as integrações são as interfaces locais Sender e
-// SessionInvalidator, satisfeitas estruturalmente pelo identity.Service.
+// handlers do catalog) — as integrações são as interfaces locais MailEnqueuer
+// e SessionInvalidator, satisfeitas estruturalmente.
 package catalog
 
 import (
@@ -14,6 +14,7 @@ import (
 	"errors"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	genapi "kxfleet/api/internal/gen/api"
 	kxdb "kxfleet/api/internal/platform/db"
@@ -43,10 +44,11 @@ func fieldErr(field, msg string) *ValidationError {
 	return &ValidationError{Fields: []genapi.FieldError{{Field: field, Message: msg}}}
 }
 
-// Sender envia e-mail transacional (convite). Mesma assinatura de
-// identity.Sender — satisfeita estruturalmente, sem importar o pacote.
-type Sender interface {
-	Send(ctx context.Context, to, subject, html string) error
+// MailEnqueuer enfileira e-mail transacional DENTRO da tx do fato (outbox,
+// Etapa 6 — decisão #30). Satisfeita por notifications.Service sem importar
+// o pacote (interface estrutural).
+type MailEnqueuer interface {
+	EnqueueEmail(ctx context.Context, tx pgx.Tx, tenantID, userID uuid.UUID, subject, html string) error
 }
 
 // SessionInvalidator derruba sessões web e famílias de refresh do usuário
@@ -64,31 +66,31 @@ type Config struct {
 
 // Deps do construtor — montadas em cmd/api/main.go e nos testes.
 type Deps struct {
-	Pools    *kxdb.Pools
-	Email    Sender             // nil nos testes é permitido (sem envio)
-	Sessions SessionInvalidator // nil tolerado (sem invalidação)
-	S3       *s3.Client         // nil → presign de logo indisponível (500)
-	FieldKey []byte             // 32 bytes decodificados de FIELD_KEY_K1_B64
-	Cfg      Config
+	Pools     *kxdb.Pools
+	MailQueue MailEnqueuer       // fila de notifications (Etapa 6); nil nos testes é permitido
+	Sessions  SessionInvalidator // nil tolerado (sem invalidação)
+	S3        *s3.Client         // nil → presign de logo indisponível (500)
+	FieldKey  []byte             // 32 bytes decodificados de FIELD_KEY_K1_B64
+	Cfg       Config
 }
 
 // Service implementa a interface catalog da Parte 8.4.
 type Service struct {
-	pools    *kxdb.Pools
-	email    Sender
-	sessions SessionInvalidator
-	s3       *s3.Client
-	fieldKey []byte
-	cfg      Config
+	pools     *kxdb.Pools
+	mailQueue MailEnqueuer
+	sessions  SessionInvalidator
+	s3        *s3.Client
+	fieldKey  []byte
+	cfg       Config
 }
 
 func NewService(d Deps) *Service {
 	return &Service{
-		pools:    d.Pools,
-		email:    d.Email,
-		sessions: d.Sessions,
-		s3:       d.S3,
-		fieldKey: d.FieldKey,
-		cfg:      d.Cfg,
+		pools:     d.Pools,
+		mailQueue: d.MailQueue,
+		sessions:  d.Sessions,
+		s3:        d.S3,
+		fieldKey:  d.FieldKey,
+		cfg:       d.Cfg,
 	}
 }
