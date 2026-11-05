@@ -32,10 +32,16 @@ export * from "./components/ui/table";
 export * from "./components/ui/tabs";
 export * from "./components/ui/tooltip";
 
+export * from "./domain/attention-list";
+export * from "./domain/checklist-item-row";
+export * from "./domain/dashboard-widget";
+export * from "./domain/data-table-virtual";
 export * from "./domain/empty-state";
 export * from "./domain/health-score";
 export * from "./domain/kpi-tile";
+export * from "./domain/live-feed";
 export * from "./domain/live-indicator";
+export * from "./domain/photo-lightbox";
 export * from "./domain/status-badge";
 export * from "./domain/vehicle-chip";
 export * from "./domain/vehicle-qr";

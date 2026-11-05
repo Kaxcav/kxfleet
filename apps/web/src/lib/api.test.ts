@@ -7,7 +7,7 @@ afterEach(() => {
 
 describe("API autenticada", () => {
   it("envia cookies, tenant e CSRF em mutações", async () => {
-    const request = vi.fn(async (input: Request) => new Response(null, { status: 202, headers: { "Content-Length": "0" } }));
+    const request = vi.fn(async (input: Request) => { void input; return new Response(null, { status: 202, headers: { "Content-Length": "0" } }); });
     vi.stubGlobal("fetch", request);
     const { postRum, setActiveTenant, setCsrfToken } = await import("./api");
     setActiveTenant("tenant-1");

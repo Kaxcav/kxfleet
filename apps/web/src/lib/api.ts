@@ -21,7 +21,7 @@ export class ApiError extends Error {
   }
 }
 
-function errorFrom(status: number, error: unknown): ApiError {
+export function errorFrom(status: number, error: unknown): ApiError {
   if (typeof error === "object" && error !== null) return new ApiError(status, error as Problem);
   return new ApiError(status);
 }

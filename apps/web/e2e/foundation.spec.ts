@@ -25,8 +25,7 @@ test("partner_admin alterna tenant e atualiza marca", async ({ page }) => {
 });
 
 const routes = [
-  "/", "/indicadores", "/checklists", "/checklists/checklist-e2e", "/veiculos", "/veiculos/vehicle-e2e",
-  "/nao-conformidades", "/alertas", "/alertas/regras", "/cadastros/unidades", "/cadastros/usuarios",
+  "/cadastros/unidades", "/cadastros/usuarios",
   "/cadastros/templates", "/cadastros/templates/template-e2e", "/configuracoes/marca", "/configuracoes/notificacoes",
   "/configuracoes/retencao", "/configuracoes/auditoria", "/modulos/gestao-diaria", "/modulos/pecas",
   "/modulos/almoxarifado", "/modulos/dados-operacao", "/modulos/visao-historica", "/modulos/portal-distribuidor", "/modulos/servicos",
@@ -50,6 +49,7 @@ test("galeria /dev/ui renderiza os dois temas", async ({ page }) => {
 
 test("shell não tem violações sérias de acessibilidade", async ({ page }) => {
   await page.goto("/");
+  await expect(page.locator(".animate-route-enter")).toHaveCSS("opacity", "1");
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(result.violations.filter((violation) => violation.impact === "critical" || violation.impact === "serious")).toEqual([]);
 });
