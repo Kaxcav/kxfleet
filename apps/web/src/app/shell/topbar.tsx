@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell, CalendarDays, MapPin, Menu, Moon, Search, Sun } from "lucide-react";
 import {
   Button, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem,
   CommandList, Label, LiveIndicator, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "ui";
-import { toast } from "sonner";
 import type { Bootstrap } from "../../lib/api";
 import { applyBranding } from "../../lib/branding";
 import { useTheme } from "../theme";
@@ -22,6 +22,7 @@ interface TopbarProps {
 
 export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { theme, toggleTheme } = useTheme();
   const [commandOpen, setCommandOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -57,6 +58,9 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
             value={bootstrap.active_tenant.id}
             onValueChange={(tenant) => {
               const selected = bootstrap.tenants.find((item) => item.id === tenant);
+              const businessQuery = (query: { queryKey: readonly unknown[] }) => !["bootstrap", "invite"].includes(String(query.queryKey[0]));
+              void queryClient.cancelQueries({ predicate: businessQuery });
+              queryClient.removeQueries({ predicate: businessQuery });
               applyBranding(selected?.branding, document.documentElement);
               updateSearch({ tenant, unit: undefined });
             }}
@@ -92,7 +96,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
       <div className="ml-auto flex items-center gap-1">
         <div className="desktop-only mr-2"><LiveIndicator updatedAt={stream.updatedAt} connected={stream.status === "connected"} /></div>
         <Button variant="ghost" size="icon" className="xl:hidden" onClick={() => setCommandOpen(true)} aria-label="Abrir busca"><Search aria-hidden="true" /></Button>
-        <Button variant="ghost" size="icon" onClick={() => toast.info("Nenhuma notificação nova nesta sessão.")} aria-label="Abrir notificações"><Bell aria-hidden="true" /></Button>
+        <Button variant="ghost" size="icon" onClick={() => void navigate({ to: "/alertas", search: (previous: AppSearch) => previous })} aria-label="Abrir alertas e notificações"><Bell aria-hidden="true" /></Button>
         <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}>
           {theme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
         </Button>

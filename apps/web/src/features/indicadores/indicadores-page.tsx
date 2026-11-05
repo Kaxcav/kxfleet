@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { DashboardWidget, Tabs, TabsContent, TabsList, TabsTrigger } from "ui";
 import { api } from "../../lib/api";
-import { periodDates, unwrap, type WidgetId } from "../shared/api";
+import { periodDates, unwrap, useBusinessContext, type WidgetId } from "../shared/api";
 import { ErrorState, FreshnessWarning, PageHeader, WidgetSkeleton } from "../shared/states";
 import { drillTarget, normalizeWidget, widgetsByTab, type DashboardTab } from "./widgets";
 
@@ -14,9 +14,10 @@ export function IndicadoresPage() {
   const navigate = useNavigate();
   const tab = validTab(search.tab);
   const definitions = widgetsByTab[tab];
-  const dates = periodDates(search.period, search.from, search.to);
+  const { tenantId, timeZone } = useBusinessContext();
+  const dates = periodDates(search.period, search.from, search.to, timeZone);
   const query = useQuery({
-    queryKey: ["dashboard", tab, search.tenant, search.unit, dates.from, dates.to],
+    queryKey: ["dashboard", tab, tenantId, search.unit, dates.from, dates.to],
     queryFn: () => unwrap(api.POST("/dashboards/{id}/query", { params: { path: { id: tab } }, body: { ...dates, unit_ids: search.unit ? [search.unit] : [], widgets: definitions.map((widget) => widget.id) } })),
   });
   const drill = (id: WidgetId, row?: Parameters<typeof drillTarget>[1]) => {

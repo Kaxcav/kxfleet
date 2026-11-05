@@ -48,7 +48,7 @@ where c.tenant_id = sqlc.arg(tenant_id)
   and (sqlc.narg(inspector_user_id)::uuid is null or c.inspector_user_id = sqlc.narg(inspector_user_id)::uuid)
   and (sqlc.narg(result)::text is null or c.result = sqlc.narg(result)::text)
   and (sqlc.narg(from_ts)::timestamptz is null or c.completed_at >= sqlc.narg(from_ts)::timestamptz)
-  and (sqlc.narg(to_ts)::timestamptz is null or c.completed_at <= sqlc.narg(to_ts)::timestamptz)
+  and (sqlc.narg(to_ts)::timestamptz is null or c.completed_at < sqlc.narg(to_ts)::timestamptz)
   and (sqlc.narg(vehicle_id)::uuid is null or exists (
         select 1 from checklist_vehicles cvf
         where cvf.checklist_id = c.id and cvf.completed_at = c.completed_at
@@ -212,6 +212,8 @@ where n.tenant_id = sqlc.arg(tenant_id)
   and (sqlc.narg(vehicle_id)::uuid is null or n.vehicle_id = sqlc.narg(vehicle_id)::uuid)
   and (sqlc.narg(unit_id)::uuid is null or n.unit_id = sqlc.narg(unit_id)::uuid)
   and (sqlc.narg(nc_category_id)::uuid is null or n.nc_category_id = sqlc.narg(nc_category_id)::uuid)
+  and (sqlc.narg(from_ts)::timestamptz is null or n.completed_at >= sqlc.narg(from_ts)::timestamptz)
+  and (sqlc.narg(to_ts)::timestamptz is null or n.completed_at < sqlc.narg(to_ts)::timestamptz)
   and (coalesce(cardinality(sqlc.arg(scope_unit_ids)::uuid[]), 0) = 0
        or n.unit_id = any(sqlc.arg(scope_unit_ids)::uuid[]))
   and (sqlc.narg(cursor_ts)::timestamptz is null

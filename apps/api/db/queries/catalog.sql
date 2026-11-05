@@ -95,15 +95,28 @@ select id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, st
 from vehicles where qr_code = $1;
 
 -- name: ListVehicles :many
-select id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, status, odometer_km, qr_code, metadata, created_at, updated_at
-from vehicles
-where tenant_id = sqlc.arg(tenant_id)
-  and (sqlc.narg(unit_id)::uuid is null or unit_id = sqlc.narg(unit_id)::uuid)
-  and (sqlc.narg(status)::text is null or status = sqlc.narg(status)::text)
-  and (sqlc.narg(q)::text is null or plate ilike '%' || sqlc.narg(q)::text || '%' or fleet_number ilike '%' || sqlc.narg(q)::text || '%')
-  and (sqlc.narg(cursor)::uuid is null or id > sqlc.narg(cursor)::uuid)
-  and (coalesce(cardinality(sqlc.arg(scope_unit_ids)::uuid[]), 0) = 0 or unit_id = any(sqlc.arg(scope_unit_ids)::uuid[]))
-order by id
+select v.id, v.tenant_id, v.unit_id, v.plate, v.kind, v.brand, v.model, v.year, v.fleet_number, v.status, v.odometer_km, v.qr_code, v.metadata, v.created_at, v.updated_at
+from vehicles v
+join units u on u.id = v.unit_id
+join tenants t on t.id = v.tenant_id
+left join vehicle_state vs on vs.vehicle_id = v.id
+where v.tenant_id = sqlc.arg(tenant_id)
+  and (sqlc.narg(unit_id)::uuid is null or v.unit_id = sqlc.narg(unit_id)::uuid)
+  and (sqlc.narg(status)::text is null or v.status = sqlc.narg(status)::text)
+  and (sqlc.narg(q)::text is null or v.plate ilike '%' || sqlc.narg(q)::text || '%' or v.fleet_number ilike '%' || sqlc.narg(q)::text || '%')
+  and (sqlc.narg(cursor)::uuid is null or v.id > sqlc.narg(cursor)::uuid)
+  and (coalesce(cardinality(sqlc.arg(scope_unit_ids)::uuid[]), 0) = 0 or v.unit_id = any(sqlc.arg(scope_unit_ids)::uuid[]))
+  and (
+    not coalesce(sqlc.narg(overdue)::bool, false)
+    or (
+      v.status = 'active'
+      and ((now() at time zone u.timezone)::date - coalesce(
+        (vs.last_checklist_at at time zone u.timezone)::date,
+        (v.created_at at time zone u.timezone)::date
+      )) > coalesce((t.settings ->> 'checklist_cadence_days')::int, 1) + 1
+    )
+  )
+order by v.id
 limit sqlc.arg(lim);
 
 -- name: CreateVehicle :one

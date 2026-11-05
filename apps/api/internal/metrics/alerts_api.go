@@ -8,9 +8,13 @@ package metrics
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -23,11 +27,11 @@ import (
 )
 
 var alertRuleTypes = map[string]bool{
-	"no_checklist_days":       true,
-	"nc_rate_above_baseline":  true,
-	"category_spike":          true,
-	"critical_nc":             true,
-	"vehicle_blocked":         true,
+	"no_checklist_days":      true,
+	"nc_rate_above_baseline": true,
+	"category_spike":         true,
+	"critical_nc":            true,
+	"vehicle_blocked":        true,
 }
 
 // --- regras -----------------------------------------------------------------------
@@ -297,16 +301,24 @@ func (h *API) ListAlerts(ctx context.Context, request genapi.ListAlertsRequestOb
 		return genapi.ListAlertsdefaultApplicationProblemPlusJSONResponse{
 			StatusCode: 403, Body: problemOf(ErrForbidden)}, nil
 	}
-	cursor, err := parseUUIDCursor(request.Params.Cursor)
+	cursorTS, cursorID, err := parseAlertCursor(request.Params.Cursor)
 	if err != nil {
 		return genapi.ListAlertsdefaultApplicationProblemPlusJSONResponse{
 			StatusCode: 400, Body: problemOf(err)}, nil
 	}
+	units, err := scopeFilter(p, request.Params.UnitId)
+	if err != nil {
+		return genapi.ListAlertsdefaultApplicationProblemPlusJSONResponse{
+			StatusCode: 403, Body: problemOf(err)}, nil
+	}
 	limit := pageLimit(request.Params.Limit)
 	page := genapi.AlertPage{Items: []genapi.Alert{}}
+	if units != nil && len(units) == 0 {
+		return genapi.ListAlerts200JSONResponse(page), nil
+	}
 	err = h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
 		params := dbgen.ListAlertsParams{
-			TenantID: p.ActiveTenantID, Cursor: cursor, Lim: int32(limit),
+			TenantID: p.ActiveTenantID, UnitIds: units, CursorTs: cursorTS, CursorID: cursorID, Lim: int32(limit),
 		}
 		if request.Params.Status != nil {
 			params.Status = pgtype.Text{String: string(*request.Params.Status), Valid: true}
@@ -324,7 +336,8 @@ func (h *API) ListAlerts(ctx context.Context, request genapi.ListAlertsRequestOb
 		}
 		page.Items = mapped
 		if len(rows) == limit {
-			next := rows[len(rows)-1].ID.String()
+			last := rows[len(rows)-1]
+			next := encodeAlertCursor(last.TriggeredAt.Time, last.ID)
 			page.NextCursor = &next
 		}
 		return nil
@@ -351,11 +364,20 @@ func (h *API) AckAlert(ctx context.Context, request genapi.AckAlertRequestObject
 			ForbiddenApplicationProblemPlusJSONResponse: genapi.ForbiddenApplicationProblemPlusJSONResponse(
 				problemOf(ErrForbidden))}, nil
 	}
+	scopeUnits := alertMutationScope(p)
+	if scopeUnits != nil && len(scopeUnits) == 0 {
+		return genapi.AckAlert404ApplicationProblemPlusJSONResponse{
+			NotFoundApplicationProblemPlusJSONResponse: genapi.NotFoundApplicationProblemPlusJSONResponse(
+				problemOf(ErrNotFound))}, nil
+	}
 	var out genapi.Alert
 	err := h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
-		row, err := q.AckAlert(ctx, dbgen.AckAlertParams{ID: request.Id, AcknowledgedBy: &p.UserID})
+		if err := requireAlertScope(ctx, q, p, request.Id); err != nil {
+			return err
+		}
+		row, err := q.AckAlert(ctx, dbgen.AckAlertParams{ID: request.Id, AcknowledgedBy: &p.UserID, ScopeUnitIds: scopeUnits})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return h.alertTransitionMiss(ctx, q, request.Id)
+			return h.alertTransitionMiss(ctx, q, p, request.Id)
 		}
 		if err != nil {
 			return fmt.Errorf("alert: reconhecer: %w", err)
@@ -398,11 +420,20 @@ func (h *API) ResolveAlert(ctx context.Context, request genapi.ResolveAlertReque
 			ForbiddenApplicationProblemPlusJSONResponse: genapi.ForbiddenApplicationProblemPlusJSONResponse(
 				problemOf(ErrForbidden))}, nil
 	}
+	scopeUnits := alertMutationScope(p)
+	if scopeUnits != nil && len(scopeUnits) == 0 {
+		return genapi.ResolveAlert404ApplicationProblemPlusJSONResponse{
+			NotFoundApplicationProblemPlusJSONResponse: genapi.NotFoundApplicationProblemPlusJSONResponse(
+				problemOf(ErrNotFound))}, nil
+	}
 	var out genapi.Alert
 	err := h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
-		row, err := q.ResolveAlert(ctx, request.Id)
+		if err := requireAlertScope(ctx, q, p, request.Id); err != nil {
+			return err
+		}
+		row, err := q.ResolveAlert(ctx, dbgen.ResolveAlertParams{ID: request.Id, ScopeUnitIds: scopeUnits})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return h.alertTransitionMiss(ctx, q, request.Id)
+			return h.alertTransitionMiss(ctx, q, p, request.Id)
 		}
 		if err != nil {
 			return fmt.Errorf("alert: resolver: %w", err)
@@ -433,17 +464,49 @@ func (h *API) ResolveAlert(ctx context.Context, request genapi.ResolveAlertReque
 	return genapi.ResolveAlert200JSONResponse(out), nil
 }
 
-// alertTransitionMiss distingue "alerta inexistente (no tenant)" de "status
-// incompatível com a transição" quando o UPDATE guardado não casou linhas.
-func (h *API) alertTransitionMiss(ctx context.Context, q *dbgen.Queries, id uuid.UUID) error {
-	_, err := q.GetAlert(ctx, id)
+// alertTransitionMiss distingue "alerta inexistente ou fora do escopo" de
+// "status incompatível com a transição" quando o UPDATE guardado não casou linhas.
+func (h *API) alertTransitionMiss(ctx context.Context, q *dbgen.Queries, p httpx.Principal, id uuid.UUID) error {
+	if err := requireAlertScope(ctx, q, p, id); err != nil {
+		return err
+	}
+	return ErrConflict
+}
+
+func alertMutationScope(p httpx.Principal) []uuid.UUID {
+	if isTenantWide(p) {
+		return nil
+	}
+	return p.Scope.UnitIDs
+}
+
+func alertUnitInScope(p httpx.Principal, unitID *uuid.UUID) bool {
+	if isTenantWide(p) {
+		return true
+	}
+	if unitID == nil {
+		return false
+	}
+	for _, id := range p.Scope.UnitIDs {
+		if id == *unitID {
+			return true
+		}
+	}
+	return false
+}
+
+func requireAlertScope(ctx context.Context, q *dbgen.Queries, p httpx.Principal, id uuid.UUID) error {
+	alert, err := q.GetAlert(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
 	if err != nil {
 		return fmt.Errorf("alert: ler: %w", err)
 	}
-	return ErrConflict
+	if !alertUnitInScope(p, alert.UnitID) {
+		return ErrNotFound
+	}
+	return nil
 }
 
 // --- validação de regras ------------------------------------------------------------
@@ -515,7 +578,33 @@ func validateRuleUnits(ctx context.Context, q *dbgen.Queries, unitIDs *[]uuid.UU
 	return nil
 }
 
-// parseUUIDCursor — cursor keyset por uuid (alertas/regras).
+// Cursor opaco de alertas sobre a mesma chave da ordenação SQL:
+// (triggered_at,id) DESC. O timestamp usa UnixNano para preservar empates.
+func encodeAlertCursor(ts time.Time, id uuid.UUID) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d|%s", ts.UTC().UnixNano(), id.String())))
+}
+
+func parseAlertCursor(c *string) (pgtype.Timestamptz, *uuid.UUID, error) {
+	if c == nil || *c == "" {
+		return pgtype.Timestamptz{}, nil, nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(*c)
+	if err != nil {
+		return pgtype.Timestamptz{}, nil, fieldErr("cursor", "cursor inválido")
+	}
+	tsText, idText, found := strings.Cut(string(raw), "|")
+	nanos, err := strconv.ParseInt(tsText, 10, 64)
+	if !found || err != nil {
+		return pgtype.Timestamptz{}, nil, fieldErr("cursor", "cursor inválido")
+	}
+	id, err := uuid.Parse(idText)
+	if err != nil {
+		return pgtype.Timestamptz{}, nil, fieldErr("cursor", "cursor inválido")
+	}
+	return pgtype.Timestamptz{Time: time.Unix(0, nanos).UTC(), Valid: true}, &id, nil
+}
+
+// parseUUIDCursor — cursor keyset por uuid (regras de alerta).
 func parseUUIDCursor(c *string) (*uuid.UUID, error) {
 	if c == nil || *c == "" {
 		return nil, nil

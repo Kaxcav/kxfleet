@@ -9,7 +9,7 @@ import { schemas } from "contracts/gen/ts/zod";
 import { Button, Card, CardContent, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from "ui";
 import { api } from "../../lib/api";
 import { bootstrapQueryOptions } from "../../lib/auth";
-import { invalidateBusiness, unwrap, type AlertRule, type Schema } from "../shared/api";
+import { invalidateBusiness, unwrap, useBusinessContext, type AlertRule, type Schema } from "../shared/api";
 import { ErrorState, PageHeader, PageSkeleton } from "../shared/states";
 
 const typeLabels: Record<Schema["AlertRuleType"], string> = { no_checklist_days: "Sem vistoria por dias", nc_rate_above_baseline: "Taxa de NC acima do baseline", category_spike: "Pico de categoria", critical_nc: "NC crítica", vehicle_blocked: "Veículo bloqueado" };
@@ -19,7 +19,8 @@ const defaults: RuleForm = { name: "", type: "critical_nc", enabled: true, chann
 export function AlertRulesPage() {
   const queryClient = useQueryClient();
   const search = useSearch({ strict: false });
-  const rules = useQuery({ queryKey: ["alert-rules", search.tenant], queryFn: () => unwrap(api.GET("/alert-rules", { params: { query: { limit: 100 } } })) });
+  const { tenantId } = useBusinessContext();
+  const rules = useQuery({ queryKey: ["alert-rules", tenantId], queryFn: () => unwrap(api.GET("/alert-rules", { params: { query: { limit: 100 } } })) });
   const bootstrap = useQuery(bootstrapQueryOptions(search.tenant));
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<AlertRule | undefined>();

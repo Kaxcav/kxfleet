@@ -16,5 +16,10 @@
   },
   "devDependencies": {
     "turbo": "^2.5.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "proxy-agent": "8.0.2"
+    }
   }
 }

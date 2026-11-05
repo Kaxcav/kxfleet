@@ -16,17 +16,19 @@ const ackAlert = `-- name: AckAlert :one
 update alerts
 set status = 'acknowledged', acknowledged_by = $2, acknowledged_at = now()
 where id = $1 and status = 'triggered'
+  and (coalesce(cardinality($3::uuid[]), 0) = 0 or unit_id = any($3::uuid[]))
 returning id, tenant_id, rule_id, unit_id, subject_type, subject_id, severity, status, explanation,
        dedupe_key, triggered_at, acknowledged_by, acknowledged_at, resolved_at
 `
 
 type AckAlertParams struct {
-	ID             uuid.UUID  `json:"id"`
-	AcknowledgedBy *uuid.UUID `json:"acknowledged_by"`
+	ID             uuid.UUID   `json:"id"`
+	AcknowledgedBy *uuid.UUID  `json:"acknowledged_by"`
+	ScopeUnitIds   []uuid.UUID `json:"scope_unit_ids"`
 }
 
 func (q *Queries) AckAlert(ctx context.Context, arg AckAlertParams) (Alert, error) {
-	row := q.db.QueryRow(ctx, ackAlert, arg.ID, arg.AcknowledgedBy)
+	row := q.db.QueryRow(ctx, ackAlert, arg.ID, arg.AcknowledgedBy, arg.ScopeUnitIds)
 	var i Alert
 	err := row.Scan(
 		&i.ID,
@@ -981,17 +983,21 @@ from alerts
 where tenant_id = $1
   and ($2::text is null or status = $2::text)
   and ($3::text is null or severity = $3::text)
-  and ($4::uuid is null or id < $4::uuid)
+  and (coalesce(cardinality($4::uuid[]), 0) = 0 or unit_id = any($4::uuid[]))
+  and ($5::timestamptz is null
+       or (triggered_at, id) < ($5::timestamptz, $6::uuid))
 order by triggered_at desc, id desc
-limit $5
+limit $7
 `
 
 type ListAlertsParams struct {
-	TenantID uuid.UUID   `json:"tenant_id"`
-	Status   pgtype.Text `json:"status"`
-	Severity pgtype.Text `json:"severity"`
-	Cursor   *uuid.UUID  `json:"cursor"`
-	Lim      int32       `json:"lim"`
+	TenantID uuid.UUID          `json:"tenant_id"`
+	Status   pgtype.Text        `json:"status"`
+	Severity pgtype.Text        `json:"severity"`
+	UnitIds  []uuid.UUID        `json:"unit_ids"`
+	CursorTs pgtype.Timestamptz `json:"cursor_ts"`
+	CursorID *uuid.UUID         `json:"cursor_id"`
+	Lim      int32              `json:"lim"`
 }
 
 func (q *Queries) ListAlerts(ctx context.Context, arg ListAlertsParams) ([]Alert, error) {
@@ -999,7 +1005,9 @@ func (q *Queries) ListAlerts(ctx context.Context, arg ListAlertsParams) ([]Alert
 		arg.TenantID,
 		arg.Status,
 		arg.Severity,
-		arg.Cursor,
+		arg.UnitIds,
+		arg.CursorTs,
+		arg.CursorID,
 		arg.Lim,
 	)
 	if err != nil {
@@ -1652,12 +1660,18 @@ const resolveAlert = `-- name: ResolveAlert :one
 update alerts
 set status = 'resolved', resolved_at = now()
 where id = $1 and status in ('triggered', 'acknowledged')
+  and (coalesce(cardinality($2::uuid[]), 0) = 0 or unit_id = any($2::uuid[]))
 returning id, tenant_id, rule_id, unit_id, subject_type, subject_id, severity, status, explanation,
        dedupe_key, triggered_at, acknowledged_by, acknowledged_at, resolved_at
 `
 
-func (q *Queries) ResolveAlert(ctx context.Context, id uuid.UUID) (Alert, error) {
-	row := q.db.QueryRow(ctx, resolveAlert, id)
+type ResolveAlertParams struct {
+	ID           uuid.UUID   `json:"id"`
+	ScopeUnitIds []uuid.UUID `json:"scope_unit_ids"`
+}
+
+func (q *Queries) ResolveAlert(ctx context.Context, arg ResolveAlertParams) (Alert, error) {
+	row := q.db.QueryRow(ctx, resolveAlert, arg.ID, arg.ScopeUnitIds)
 	var i Alert
 	err := row.Scan(
 		&i.ID,

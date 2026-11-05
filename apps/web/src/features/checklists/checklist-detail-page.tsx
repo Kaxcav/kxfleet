@@ -4,7 +4,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, MapPin } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, ChecklistItemRow, PhotoLightbox, Separator, StatusBadge } from "ui";
 import { api } from "../../lib/api";
-import { unwrap, type ChecklistDetail } from "../shared/api";
+import { unwrap, useBusinessContext, type ChecklistDetail } from "../shared/api";
 import { ErrorState, formatDateTime, PageHeader, PageSkeleton } from "../shared/states";
 import { ChecklistMap } from "./checklist-map";
 
@@ -13,7 +13,8 @@ export function ChecklistDetailPage() {
   const { id } = useParams({ from: "/_authenticated/checklists/$id" });
   const [photoIndex, setPhotoIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const query = useQuery({ queryKey: ["checklist", id], queryFn: () => unwrap(api.GET("/checklists/{id}", { params: { path: { id } } })) });
+  const { tenantId } = useBusinessContext();
+  const query = useQuery({ queryKey: ["checklist", tenantId, id], queryFn: () => unwrap(api.GET("/checklists/{id}", { params: { path: { id } } })) });
   const sections = useMemo(() => {
     const grouped = new Map<string, ChecklistDetail["items"]>();
     for (const item of query.data?.items ?? []) grouped.set(item.section_code, [...grouped.get(item.section_code) ?? [], item]);

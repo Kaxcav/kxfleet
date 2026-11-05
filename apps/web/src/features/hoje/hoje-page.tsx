@@ -8,7 +8,7 @@ import {
   type AttentionAction, type AttentionListItem,
 } from "ui";
 import { api } from "../../lib/api";
-import { invalidateBusiness, unwrap, type AlertItem, type Today } from "../shared/api";
+import { invalidateBusiness, unwrap, useBusinessContext, type AlertItem, type Today } from "../shared/api";
 import { routeWithSearch } from "../shared/links";
 import { ErrorState, formatDateTime, FreshnessWarning, PageHeader, PageSkeleton } from "../shared/states";
 
@@ -24,7 +24,8 @@ export function HojePage() {
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: ["today", search.tenant, search.unit], queryFn: () => unwrap(api.GET("/today", { params: { query: { unit: search.unit } } })) });
+  const { tenantId } = useBusinessContext();
+  const query = useQuery({ queryKey: ["today", tenantId, search.unit], queryFn: () => unwrap(api.GET("/today", { params: { query: { unit: search.unit } } })) });
   const action = useMutation({
     mutationFn: async ({ item, type }: { item: AttentionListItem; type: AttentionAction }) => {
       if (type === "create_work_order") return createWorkOrder(item);

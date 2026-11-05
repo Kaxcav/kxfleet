@@ -33,3 +33,12 @@ describe("mapeadores dos widgets", () => {
     expect(drillTarget("nc_index_by_vehicle", { label: "ABC1D23", value: 1, vehicle_id: "vehicle-1" })).toEqual({ path: "/nao-conformidades", filters: { vehicle_id: "vehicle-1" } });
   });
 });
+
+
+  it("propaga mês corrente e o dia do ponto de NC ao drill-down", () => {
+    expect(drillTarget("kpi_nc_month")).toEqual({ path: "/nao-conformidades", filters: { period: "month", from: undefined, to: undefined } });
+    expect(drillTarget("nc_by_period", { label: "2026-11-05", value: 4, day: "2026-11-05" })).toEqual({
+      path: "/nao-conformidades",
+      filters: { period: undefined, from: "2026-11-05", to: "2026-11-05" },
+    });
+  });

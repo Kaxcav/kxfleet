@@ -4,17 +4,18 @@ import { ArrowLeft, Ban, LockOpen, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Card, CardContent, CardHeader, CardTitle, HealthScore, Separator, StatusBadge, VehicleChip, VehicleQr } from "ui";
 import { api } from "../../lib/api";
-import { invalidateBusiness, unwrap } from "../shared/api";
+import { invalidateBusiness, unwrap, useBusinessContext } from "../shared/api";
 import { ErrorState, formatDateTime, PageHeader, PageSkeleton, WidgetSkeleton } from "../shared/states";
 
 const eventLabels: Record<string, string> = { "checklist.submitted": "Vistoria registrada", "nonconformity.opened": "NC aberta", "nonconformity.resolved": "NC resolvida", "nonconformity.dismissed": "NC descartada", "vehicle.blocked": "Veículo bloqueado", "vehicle.unblocked": "Veículo desbloqueado", "work_order.created": "OS criada", "work_order.done": "OS concluída" };
 export function VeiculoDetailPage() {
   const { id } = useParams({ from: "/_authenticated/veiculos/$id" });
   const queryClient = useQueryClient();
-  const vehicle = useQuery({ queryKey: ["vehicle", id], queryFn: () => unwrap(api.GET("/vehicles/{id}", { params: { path: { id } } })) });
-  const health = useQuery({ queryKey: ["vehicle-health", id], queryFn: () => unwrap(api.GET("/vehicles/{id}/health", { params: { path: { id } } })) });
-  const timeline = useInfiniteQuery({ queryKey: ["vehicle-timeline", id], initialPageParam: undefined as string | undefined, queryFn: ({ pageParam }) => unwrap(api.GET("/vehicles/{id}/timeline", { params: { path: { id } }, query: { cursor: pageParam, limit: 20 } })), getNextPageParam: (last) => last.next_cursor ?? undefined });
-  const ncs = useQuery({ queryKey: ["vehicle-ncs", id], queryFn: () => unwrap(api.GET("/nonconformities", { params: { query: { vehicle_id: id, limit: 50 } } })) });
+  const { tenantId } = useBusinessContext();
+  const vehicle = useQuery({ queryKey: ["vehicle", tenantId, id], queryFn: () => unwrap(api.GET("/vehicles/{id}", { params: { path: { id } } })) });
+  const health = useQuery({ queryKey: ["vehicle-health", tenantId, id], queryFn: () => unwrap(api.GET("/vehicles/{id}/health", { params: { path: { id } } })) });
+  const timeline = useInfiniteQuery({ queryKey: ["vehicle-timeline", tenantId, id], initialPageParam: undefined as string | undefined, queryFn: ({ pageParam }) => unwrap(api.GET("/vehicles/{id}/timeline", { params: { path: { id } }, query: { cursor: pageParam, limit: 20 } })), getNextPageParam: (last) => last.next_cursor ?? undefined });
+  const ncs = useQuery({ queryKey: ["vehicle-ncs", tenantId, id], queryFn: () => unwrap(api.GET("/nonconformities", { params: { query: { vehicle_id: id, limit: 50 } } })) });
   const stateMutation = useMutation({ mutationFn: (blocked: boolean) => unwrap(blocked ? api.POST("/vehicles/{id}/unblock", { params: { path: { id } } }) : api.POST("/vehicles/{id}/block", { params: { path: { id } }, body: { reason: "Bloqueio manual pelo detalhe do veículo" } })), onSuccess: () => { toast.success("Estado do veículo atualizado."); invalidateBusiness(queryClient); }, onError: (error) => toast.error(error.message) });
   if (vehicle.isPending) return <PageSkeleton cards={2} />;
   if (vehicle.error) return <><PageHeader title="Detalhe do veículo" /><ErrorState error={vehicle.error} onRetry={() => void vehicle.refetch()} /></>;

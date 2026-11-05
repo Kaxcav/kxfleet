@@ -23,14 +23,10 @@ export function LiveIndicator({ updatedAt, connected, className }: LiveIndicator
   const time = timestamp(updatedAt);
   const seconds = time === null ? null : Math.max(0, Math.floor((now - time) / 1000));
   const freshness = seconds === null ? "sem atualizações" : `atualizado há ${seconds} s`;
+  const accessibleUpdate = time === null ? "sem atualizações" : `última atualização ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "medium" }).format(new Date(time))}`;
 
   return (
-    <span
-      className={cn("inline-flex items-center gap-2 text-xs text-muted-foreground", className)}
-      role="status"
-      aria-live="polite"
-      aria-label={connected ? `Ao vivo, ${freshness}` : `Desconectado, ${freshness}`}
-    >
+    <span className={cn("inline-flex items-center gap-2 text-xs text-muted-foreground", className)}>
       <span
         aria-hidden="true"
         className={cn(
@@ -38,7 +34,10 @@ export function LiveIndicator({ updatedAt, connected, className }: LiveIndicator
           connected ? "animate-live-pulse bg-status-live" : "bg-muted-foreground",
         )}
       />
-      <span>{connected ? "ao vivo" : "reconectando"} · {freshness}</span>
+      <span aria-hidden="true">{connected ? "ao vivo" : "reconectando"} · {freshness}</span>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-live-status>
+        {connected ? `Ao vivo, ${accessibleUpdate}` : `Reconectando, ${accessibleUpdate}`}
+      </span>
     </span>
   );
 }

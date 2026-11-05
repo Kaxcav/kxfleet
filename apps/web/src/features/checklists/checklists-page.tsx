@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ClipboardCheck, FilterX } from "lucide-react";
 import { Badge, Button, Card, EmptyState, Skeleton, StatusBadge } from "ui";
 import { api } from "../../lib/api";
-import { dateTimeEnd, dateTimeStart, periodDates, unwrap } from "../shared/api";
+import { dateTimeEnd, dateTimeStart, periodDates, unwrap, useBusinessContext } from "../shared/api";
 import { FilterSelect } from "../shared/filters";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
 
@@ -13,12 +13,13 @@ export function ChecklistsPage() {
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
   const sentinel = useRef<HTMLDivElement>(null);
-  const dates = periodDates(search.period, search.from, search.to);
+  const { tenantId, timeZone } = useBusinessContext();
+  const dates = periodDates(search.period, search.from, search.to, timeZone);
   const unitId = search.unit_id ?? search.unit;
   const query = useInfiniteQuery({
-    queryKey: ["checklists", search.tenant, unitId, search.vehicle_id, search.inspector_user_id, search.result, dates.from, dates.to],
+    queryKey: ["checklists", tenantId, unitId, search.vehicle_id, search.inspector_user_id, search.result, dates.from, dates.to],
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => unwrap(api.GET("/checklists", { params: { query: { unit_id: unitId, vehicle_id: search.vehicle_id, inspector_user_id: search.inspector_user_id, result: search.result, from: dateTimeStart(dates.from), to: dateTimeEnd(dates.to), cursor: pageParam, limit: 20 } } })),
+    queryFn: ({ pageParam }) => unwrap(api.GET("/checklists", { params: { query: { unit_id: unitId, vehicle_id: search.vehicle_id, inspector_user_id: search.inspector_user_id, result: search.result, from: dateTimeStart(dates.from, timeZone), to: dateTimeEnd(dates.to, timeZone), cursor: pageParam, limit: 20 } } })),
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   });
   const hasNext = query.hasNextPage;

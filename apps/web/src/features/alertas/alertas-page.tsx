@@ -4,7 +4,7 @@ import { Bell, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Card, CardContent, EmptyState, Skeleton, StatusBadge } from "ui";
 import { api } from "../../lib/api";
-import { invalidateBusiness, unwrap, type AlertItem, type Schema } from "../shared/api";
+import { invalidateBusiness, unwrap, useBusinessContext, type AlertItem, type Schema } from "../shared/api";
 import { FilterSelect } from "../shared/filters";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
 
@@ -14,10 +14,11 @@ export function AlertasPage() {
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { tenantId } = useBusinessContext();
   const query = useInfiniteQuery({
-    queryKey: ["alerts", search.tenant, search.status, search.severity],
+    queryKey: ["alerts", tenantId, search.unit, search.status, search.severity],
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => unwrap(api.GET("/alerts", { params: { query: { status: search.status as Schema["AlertStatus"] | undefined, severity: search.severity, cursor: pageParam, limit: 100 } } })),
+    queryFn: ({ pageParam }) => unwrap(api.GET("/alerts", { params: { query: { unit_id: search.unit, status: search.status as Schema["AlertStatus"] | undefined, severity: search.severity, cursor: pageParam, limit: 100 } } })),
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   });
   const mutation = useMutation({ mutationFn: ({ alert, action }: { alert: AlertItem; action: "ack" | "resolve" }) => unwrap(api.POST(action === "ack" ? "/alerts/{id}/ack" : "/alerts/{id}/resolve", { params: { path: { id: alert.id } } })), onSuccess: (_, variables) => { toast.success(variables.action === "ack" ? "Alerta reconhecido." : "Alerta resolvido."); invalidateBusiness(queryClient); }, onError: (error) => toast.error(error.message) });

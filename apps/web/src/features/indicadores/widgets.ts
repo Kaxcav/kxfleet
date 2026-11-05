@@ -60,6 +60,16 @@ export function drillTarget(id: WidgetId, item?: DashboardRow): { path: "/checkl
   const filters: Record<string, string | undefined> = {};
   if (id === "kpi_approved") filters.result = "approved";
   if (id === "kpi_rejected") filters.result = "rejected";
+  if (id === "kpi_nc_month") {
+    filters.period = "month";
+    filters.from = undefined;
+    filters.to = undefined;
+  }
+  if (id === "nc_by_period" && typeof item?.day === "string") {
+    filters.period = undefined;
+    filters.from = item.day;
+    filters.to = item.day;
+  }
   if (id === "result_breakdown" && typeof item?.result === "string") filters.result = item.result;
   if (id === "by_unit" && typeof item?.unit_id === "string") filters.unit_id = item.unit_id;
   if (id === "by_inspector" && typeof item?.inspector_user_id === "string") filters.inspector_user_id = item.inspector_user_id;

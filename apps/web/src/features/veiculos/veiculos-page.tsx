@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Search, Truck } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle, Button, Card, EmptyState, Input, Label, Skeleton, StatusBadge, VehicleChip } from "ui";
 import { api } from "../../lib/api";
-import { unwrap, type Schema } from "../shared/api";
+import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { FilterSelect } from "../shared/filters";
 import { ErrorState, PageHeader } from "../shared/states";
 
@@ -13,14 +13,16 @@ export function VeiculosPage() {
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
   const [term, setTerm] = useState(search.q ?? "");
+  const { tenantId } = useBusinessContext();
+  const overdue = search.attention === "overdue" ? true : undefined;
   const query = useInfiniteQuery({
-    queryKey: ["vehicles", search.tenant, search.unit, search.status, search.q], initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => unwrap(api.GET("/vehicles", { params: { query: { unit_id: search.unit, status: search.status as Schema["VehicleStatus"] | undefined, q: search.q, cursor: pageParam, limit: 30 } } })), getNextPageParam: (last) => last.next_cursor ?? undefined,
+    queryKey: ["vehicles", tenantId, search.unit, search.status, search.q, overdue], initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => unwrap(api.GET("/vehicles", { params: { query: { unit_id: search.unit, status: search.status as Schema["VehicleStatus"] | undefined, q: search.q, overdue, cursor: pageParam, limit: 30 } } })), getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
   const vehicles = query.data?.pages.flatMap((page) => page.items) ?? [];
   return <div>
     <PageHeader title="Veículos" description="Saúde, estado operacional e identificação da frota." />
-    {search.attention === "overdue" ? <Alert className="mb-4"><AlertTitle>Veículos sem vistoria</AlertTitle><AlertDescription>Recorte aberto pelo KPI “Sem vistoria”. A API atual não expõe o filtro de atraso; consulte o health e a última vistoria no detalhe.</AlertDescription></Alert> : null}
+    {search.attention === "overdue" ? <Alert className="mb-4"><AlertTitle>Veículos sem vistoria</AlertTitle><AlertDescription>Somente veículos ativos fora da cadência de checklist, calculada por dia civil na timezone da unidade.</AlertDescription></Alert> : null}
     <div className="mb-4 flex flex-wrap items-end gap-2">
       <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void navigate({ to: "/veiculos", search: (previous) => ({ ...previous, q: term.trim() || undefined }) }); }}><div><Label htmlFor="vehicle-search" className="sr-only">Buscar veículo</Label><Input id="vehicle-search" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Placa ou frota" className="w-56 bg-card" /></div><Button type="submit" variant="outline"><Search aria-hidden="true" />Buscar</Button></form>
       <FilterSelect id="vehicle-status" label="Filtrar por status" value={search.status} allLabel="Todos os status" options={statuses} onChange={(status) => void navigate({ to: "/veiculos", search: (previous) => ({ ...previous, status: status as typeof previous.status }) })} />

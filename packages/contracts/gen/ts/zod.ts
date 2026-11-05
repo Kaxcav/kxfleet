@@ -1905,6 +1905,11 @@ const endpoints = makeApi([
         schema: z.enum(["low", "medium", "high", "critical"]).optional(),
       },
       {
+        name: "unit_id",
+        type: "Query",
+        schema: z.string().uuid().optional(),
+      },
+      {
         name: "cursor",
         type: "Query",
         schema: z.string().optional(),
@@ -2662,6 +2667,16 @@ const endpoints = makeApi([
         name: "nc_category_id",
         type: "Query",
         schema: z.string().uuid().optional(),
+      },
+      {
+        name: "from",
+        type: "Query",
+        schema: z.string().datetime({ offset: true }).optional(),
+      },
+      {
+        name: "to",
+        type: "Query",
+        schema: z.string().datetime({ offset: true }).optional(),
       },
       {
         name: "cursor",
@@ -3711,6 +3726,11 @@ const endpoints = makeApi([
         schema: z
           .enum(["active", "blocked", "maintenance", "inactive"])
           .optional(),
+      },
+      {
+        name: "overdue",
+        type: "Query",
+        schema: z.boolean().optional(),
       },
       {
         name: "q",

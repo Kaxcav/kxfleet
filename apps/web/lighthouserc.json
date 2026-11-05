@@ -2,13 +2,33 @@
   "ci": {
     "collect": {
       "staticDistDir": "./dist",
-      "url": ["http://localhost/login"],
-      "numberOfRuns": 1
+      "url": [
+        "http://localhost/login",
+        "http://localhost/",
+        "http://localhost/indicadores",
+        "http://localhost/checklists/checklist-e2e",
+        "http://localhost/veiculos/vehicle-e2e"
+      ],
+      "numberOfRuns": 1,
+      "puppeteerScript": "./lighthouse-auth.cjs",
+      "puppeteerLaunchOptions": {
+        "args": ["--no-sandbox"]
+      }
     },
     "assert": {
-      "categories:performance": ["error", { "minScore": 0.95 }],
-      "categories:accessibility": ["error", { "minScore": 0.95 }],
-      "resource-summary:script:size": ["error", { "maxNumericValue": 153600 }]
-    }
+      "categories:accessibility": ["error", { "minScore": 0.95 }]
+    },
+    "assertMatrix": [
+      {
+        "matchingUrlPattern": "/login$",
+        "categories:performance": ["error", { "minScore": 0.95 }],
+        "resource-summary:script:size": ["error", { "maxNumericValue": 153600 }]
+      },
+      {
+        "matchingUrlPattern": "^(?!.*\\/login$).*$",
+        "categories:performance": ["error", { "minScore": 0.90 }],
+        "resource-summary:script:size": ["error", { "maxNumericValue": 256000 }]
+      }
+    ]
   }
 }

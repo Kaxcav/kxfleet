@@ -70,12 +70,12 @@ func (h *API) GetToday(ctx context.Context, request genapi.GetTodayRequestObject
 			return fmt.Errorf("today: nc críticas: %w", err)
 		}
 		out.Summary = genapi.TodaySummary{
-			ChecklistsToday:  int(totals.ChecklistsToday),
-			Expected:         int(counts.Expected),
-			RejectedToday:    int(totals.RejectedToday),
-			CriticalNcOpen:   int(critical),
-			VehiclesBlocked:  int(counts.VehiclesBlocked),
-			VehiclesOverdue:  int(counts.VehiclesOverdue),
+			ChecklistsToday: int(totals.ChecklistsToday),
+			Expected:        int(counts.Expected),
+			RejectedToday:   int(totals.RejectedToday),
+			CriticalNcOpen:  int(critical),
+			VehiclesBlocked: int(counts.VehiclesBlocked),
+			VehiclesOverdue: int(counts.VehiclesOverdue),
 		}
 
 		attention, err := q.ListVehicleStateAttention(ctx, dbgen.ListVehicleStateAttentionParams{
@@ -85,7 +85,7 @@ func (h *API) GetToday(ctx context.Context, request genapi.GetTodayRequestObject
 			return fmt.Errorf("today: attention: %w", err)
 		}
 		for _, st := range attention {
-			item, err := mapAttentionItem(ctx, q, st)
+			item, err := mapAttentionItem(ctx, q, p, st)
 			if err != nil {
 				return err
 			}
@@ -113,7 +113,7 @@ func (h *API) GetToday(ctx context.Context, request genapi.GetTodayRequestObject
 		}
 
 		alerts, err := q.ListAlerts(ctx, dbgen.ListAlertsParams{
-			TenantID: tenant, Status: pgtype.Text{String: "triggered", Valid: true}, Lim: 20,
+			TenantID: tenant, UnitIds: units, Status: pgtype.Text{String: "triggered", Valid: true}, Lim: 20,
 		})
 		if err != nil {
 			return fmt.Errorf("today: alertas: %w", err)
@@ -150,7 +150,7 @@ func (h *API) GetToday(ctx context.Context, request genapi.GetTodayRequestObject
 
 // mapAttentionItem monta o item de attention: Vehicle completo, reason =
 // label do maior health_component e ações sugeridas pelo estado.
-func mapAttentionItem(ctx context.Context, q *dbgen.Queries, st dbgen.VehicleState) (genapi.AttentionItem, error) {
+func mapAttentionItem(ctx context.Context, q *dbgen.Queries, p httpx.Principal, st dbgen.VehicleState) (genapi.AttentionItem, error) {
 	v, err := q.GetVehicle(ctx, st.VehicleID)
 	if err != nil {
 		return genapi.AttentionItem{}, fmt.Errorf("today: vehicle do attention: %w", err)
@@ -173,18 +173,26 @@ func mapAttentionItem(ctx context.Context, q *dbgen.Queries, st dbgen.VehicleSta
 		reason = "Health score abaixo de 60"
 	}
 
-	var actions []genapi.TodayAction
-	if st.Blocked {
-		actions = []genapi.TodayAction{genapi.Unblock, genapi.CreateWorkOrder}
-	} else {
-		actions = []genapi.TodayAction{genapi.OpenChecklist, genapi.CreateWorkOrder}
-	}
 	return genapi.AttentionItem{
 		Vehicle:     mapVehicle(v),
 		HealthScore: int(st.HealthScore),
 		Reason:      reason,
-		Actions:     actions,
+		Actions:     attentionActions(p, st.Blocked),
 	}, nil
+}
+
+func attentionActions(p httpx.Principal, blocked bool) []genapi.TodayAction {
+	actions := []genapi.TodayAction{genapi.OpenChecklist}
+	if !p.HasRole(genapi.MembershipRoleManager, genapi.MembershipRoleTenantAdmin) {
+		return actions
+	}
+	actions = append(actions, genapi.CreateWorkOrder)
+	if blocked {
+		actions = append(actions, genapi.Unblock)
+	} else {
+		actions = append(actions, genapi.Block)
+	}
+	return actions
 }
 
 // mapAlertsEnriched resolve rule_name e subject_label (placa/nome legível).
