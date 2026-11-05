@@ -1,17 +1,22 @@
+import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ArrowLeft, Ban, LockOpen, Wrench } from "lucide-react";
+import { ArrowLeft, Ban, LockOpen, Pencil, Printer, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Card, CardContent, CardHeader, CardTitle, HealthScore, Separator, StatusBadge, VehicleChip, VehicleQr } from "ui";
 import { api } from "../../lib/api";
 import { invalidateBusiness, unwrap, useBusinessContext } from "../shared/api";
 import { ErrorState, formatDateTime, PageHeader, PageSkeleton, WidgetSkeleton } from "../shared/states";
+import { VehicleFormDialog } from "./vehicle-form-dialog";
+import { VehicleQrDialog } from "./vehicle-qr-dialog";
 
 const eventLabels: Record<string, string> = { "checklist.submitted": "Vistoria registrada", "nonconformity.opened": "NC aberta", "nonconformity.resolved": "NC resolvida", "nonconformity.dismissed": "NC descartada", "vehicle.blocked": "Veículo bloqueado", "vehicle.unblocked": "Veículo desbloqueado", "work_order.created": "OS criada", "work_order.done": "OS concluída" };
 export function VeiculoDetailPage() {
   const { id } = useParams({ from: "/_authenticated/veiculos/$id" });
   const queryClient = useQueryClient();
   const { tenantId } = useBusinessContext();
+  const [editOpen, setEditOpen] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const vehicle = useQuery({ queryKey: ["vehicle", tenantId, id], queryFn: () => unwrap(api.GET("/vehicles/{id}", { params: { path: { id } } })) });
   const health = useQuery({ queryKey: ["vehicle-health", tenantId, id], queryFn: () => unwrap(api.GET("/vehicles/{id}/health", { params: { path: { id } } })) });
   const timeline = useInfiniteQuery({ queryKey: ["vehicle-timeline", tenantId, id], initialPageParam: undefined as string | undefined, queryFn: ({ pageParam }) => unwrap(api.GET("/vehicles/{id}/timeline", { params: { path: { id } }, query: { cursor: pageParam, limit: 20 } })), getNextPageParam: (last) => last.next_cursor ?? undefined });
@@ -24,7 +29,7 @@ export function VeiculoDetailPage() {
   const orders = events.filter((event) => event.type.startsWith("work_order."));
   return <div>
     <Button variant="ghost" size="sm" className="mb-3" asChild><Link to="/veiculos"><ArrowLeft aria-hidden="true" />Voltar para veículos</Link></Button>
-    <PageHeader title={data.plate} description={`${[data.brand, data.model].filter(Boolean).join(" ") || "Modelo não informado"}${data.year ? ` · ${data.year}` : ""}`} actions={<><StatusBadge status={data.status} />{["active", "blocked"].includes(data.status) ? <Button variant="outline" disabled={stateMutation.isPending} onClick={() => stateMutation.mutate(data.status === "blocked")}>{data.status === "blocked" ? <LockOpen aria-hidden="true" /> : <Ban aria-hidden="true" />}{data.status === "blocked" ? "Desbloquear" : "Bloquear"}</Button> : null}</>} />
+    <PageHeader title={data.plate} description={`${[data.brand, data.model].filter(Boolean).join(" ") || "Modelo não informado"}${data.year ? ` · ${data.year}` : ""}`} actions={<><StatusBadge status={data.status} /><Button variant="outline" onClick={() => setEditOpen(true)}><Pencil aria-hidden="true" />Editar</Button><Button variant="outline" onClick={() => setQrOpen(true)}><Printer aria-hidden="true" />Imprimir QR</Button>{["active", "blocked"].includes(data.status) ? <Button variant="outline" disabled={stateMutation.isPending} onClick={() => stateMutation.mutate(data.status === "blocked")}>{data.status === "blocked" ? <LockOpen aria-hidden="true" /> : <Ban aria-hidden="true" />}{data.status === "blocked" ? "Desbloquear" : "Bloquear"}</Button> : null}</>} />
     <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
       <div className="space-y-6">
         <Card><CardHeader><CardTitle>Health score</CardTitle></CardHeader><CardContent>{health.isPending ? <WidgetSkeleton /> : health.error ? <ErrorState error={health.error} onRetry={() => void health.refetch()} /> : <><HealthScore score={health.data.health_score} components={health.data.components} /><Separator className="my-5" /><dl className="grid grid-cols-3 gap-3 text-sm"><div><dt className="text-xs text-muted-foreground">NCs abertas</dt><dd className="mt-1 font-mono text-xl tabular-nums">{health.data.open_nc ?? 0}</dd></div><div><dt className="text-xs text-muted-foreground">NCs críticas</dt><dd className="mt-1 font-mono text-xl tabular-nums">{health.data.open_nc_critical ?? 0}</dd></div><div><dt className="text-xs text-muted-foreground">Última vistoria</dt><dd className="mt-1">{formatDateTime(health.data.last_checklist_at)}</dd></div></dl></>}</CardContent></Card>
@@ -33,5 +38,7 @@ export function VeiculoDetailPage() {
       </div>
       <aside className="space-y-6"><Card><CardHeader><CardTitle>Identificação</CardTitle></CardHeader><CardContent><VehicleChip plate={data.plate} fleetNumber={data.fleet_number} kind={data.kind} /><VehicleQr className="mt-4" qrCode={data.qr_code} plate={data.plate} fleetNumber={data.fleet_number} kind={data.kind} /></CardContent></Card><Card><CardHeader><CardTitle className="flex items-center gap-2"><Wrench className="size-5" aria-hidden="true" />Ordens de serviço</CardTitle></CardHeader><CardContent>{orders.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma OS na timeline carregada.</p> : <ul className="space-y-3">{orders.map((order, index) => <li key={`${order.work_order_id}-${index}`}><p className="text-sm font-medium">{order.description ?? "Ordem de serviço"}</p><p className="text-xs text-muted-foreground">{formatDateTime(order.occurred_at)}</p><code className="text-xs">{order.work_order_id}</code></li>)}</ul>}</CardContent></Card></aside>
     </div>
+    <VehicleFormDialog open={editOpen} onOpenChange={setEditOpen} vehicle={data} />
+    <VehicleQrDialog vehicle={data} open={qrOpen} onOpenChange={setQrOpen} />
   </div>;
 }

@@ -1,0 +1,88 @@
+name: deploy-api
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/api/**"
+      - "packages/contracts/**"
+      - "railway.json"
+      - ".github/workflows/deploy-api.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-api-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
+      RAILWAY_ENVIRONMENT: ${{ vars.RAILWAY_ENVIRONMENT }}
+      RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+      PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instala Railway CLI
+        run: npm install --global @railway/cli@5.71.0
+
+      - name: Valida configuração de deploy
+        run: |
+          : "${RAILWAY_TOKEN:?configure o secret RAILWAY_TOKEN}"
+          : "${RAILWAY_PROJECT_ID:?configure vars.RAILWAY_PROJECT_ID}"
+          : "${PUBLIC_API_URL:?configure vars.PUBLIC_API_URL com https://api.<dominio>}"
+          export RAILWAY_ENVIRONMENT="${RAILWAY_ENVIRONMENT:-production}"
+          export RAILWAY_SERVICE="${RAILWAY_SERVICE:-api}"
+
+      - name: Deploy no Railway
+        run: |
+          export RAILWAY_ENVIRONMENT="${RAILWAY_ENVIRONMENT:-production}"
+          export RAILWAY_SERVICE="${RAILWAY_SERVICE:-api}"
+          railway up --ci \
+            --project "$RAILWAY_PROJECT_ID" \
+            --environment "$RAILWAY_ENVIRONMENT" \
+            --service "$RAILWAY_SERVICE" \
+            --message "$GITHUB_SHA"
+
+      - name: Aguarda deployment do Railway
+        run: |
+          export RAILWAY_ENVIRONMENT="${RAILWAY_ENVIRONMENT:-production}"
+          export RAILWAY_SERVICE="${RAILWAY_SERVICE:-api}"
+          for attempt in $(seq 1 60); do
+            if railway deployment list --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT" --service "$RAILWAY_SERVICE" --limit 1 --json > /tmp/kxfleet-deployment.json; then
+              status=$(python3 -c 'import json; d=json.load(open("/tmp/kxfleet-deployment.json")); d=d if isinstance(d,list) else d.get("deployments",[]); print(d[0].get("status","") if d else "")' 2>/dev/null || true)
+              echo "Deployment: ${status:-desconhecido} (tentativa $attempt/60)"
+              case "$status" in
+                SUCCESS) exit 0 ;;
+                FAILED|CRASHED|REMOVED|CANCELED|CANCELLED|SKIPPED) echo "Deployment terminou com $status"; exit 1 ;;
+              esac
+            fi
+            sleep 10
+          done
+          echo "Deployment não ficou pronto em 10 minutos"
+          exit 1
+
+      - name: Healthcheck /readyz
+        run: |
+          for attempt in $(seq 1 30); do
+            status=$(curl --silent --show-error --output /tmp/kxfleet-readyz.json --write-out '%{http_code}' --connect-timeout 5 --max-time 10 "${PUBLIC_API_URL%/}/readyz" || true)
+            if [ "$status" = "200" ]; then
+              cat /tmp/kxfleet-readyz.json
+              exit 0
+            fi
+            echo "readyz: ${status:-sem resposta} (tentativa $attempt/30)"
+            sleep 10
+          done
+          cat /tmp/kxfleet-readyz.json 2>/dev/null || true
+          exit 1

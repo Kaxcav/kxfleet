@@ -7,6 +7,7 @@ import { AppState } from "react-native";
 import { restoreSession } from "../src/api/session";
 import { initializeDatabase, countPending } from "../src/db/database";
 import { getActiveScope } from "../src/db/scope";
+import { registerPushNotificationListeners } from "../src/features/notificacoes/push";
 import { synchronize } from "../src/sync";
 import { useAppStore } from "../src/store/app";
 import { useColors } from "../src/ui/theme";
@@ -26,6 +27,11 @@ export default function RootLayout() {
   useEffect(() => {
     if (authStatus === "login") router.replace("/(auth)/login");
   }, [authStatus, router]);
+
+  useEffect(
+    () => registerPushNotificationListeners((route) => router.push(route)),
+    [router],
+  );
 
   useEffect(() => {
     let mounted = true;

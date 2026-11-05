@@ -1,0 +1,23 @@
+{
+  "name": "kxfleet — Gestão de frotas",
+  "short_name": "kxfleet",
+  "description": "Gestão de frota, vistorias, não conformidades e manutenção em tempo real.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "oklch(0.985 0.002 250)",
+  "theme_color": "oklch(0.666 0.179 58)",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/kxfleet-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

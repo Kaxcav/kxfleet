@@ -4,16 +4,26 @@ import type { StoredSession } from "../types";
 
 interface QueueSummary { checklists: number; photos: number; attention: number }
 
+export interface LastAlert {
+  alertId: string;
+  severity: string;
+  route: string;
+  receivedAt: string;
+}
+
 interface AppState {
   authStatus: "loading" | "login" | "pin" | "ready";
   session?: StoredSession;
   online: boolean;
   syncing: boolean;
   queue: QueueSummary;
+  notificationCount: number;
+  lastAlert?: LastAlert;
   setAuth: (status: AppState["authStatus"], session?: StoredSession) => void;
   setOnline: (online: boolean) => void;
   setSyncing: (syncing: boolean) => void;
   setQueue: (queue: QueueSummary) => void;
+  recordAlert: (alert: LastAlert) => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -21,8 +31,13 @@ export const useAppStore = create<AppState>((set) => ({
   online: true,
   syncing: false,
   queue: { checklists: 0, photos: 0, attention: 0 },
+  notificationCount: 0,
   setAuth: (authStatus, session) => set({ authStatus, session }),
   setOnline: (online) => set({ online }),
   setSyncing: (syncing) => set({ syncing }),
   setQueue: (queue) => set({ queue }),
+  recordAlert: (lastAlert) => set((state) => ({
+    notificationCount: state.notificationCount + 1,
+    lastAlert,
+  })),
 }));

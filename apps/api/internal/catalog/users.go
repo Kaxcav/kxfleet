@@ -370,7 +370,7 @@ func (h *API) SetMemberships(ctx context.Context, request genapi.SetMembershipsR
 }
 
 // SetDriverProfile — PUT /users/{id}/driver-profile (admin): CNH e documento
-// encriptados em AES-256-GCM (key_version k1, Parte 6.4 A02). Semântica de
+// encriptados em AES-256-GCM (key_version atual, default k1). Semântica de
 // PUT: campos ausentes viram NULL. Auditoria sem PII (só os campos tocados).
 func (h *API) SetDriverProfile(ctx context.Context, request genapi.SetDriverProfileRequestObject) (genapi.SetDriverProfileResponseObject, error) {
 	p, ok := httpx.PrincipalFrom(ctx)
@@ -393,7 +393,7 @@ func (h *API) SetDriverProfile(ctx context.Context, request genapi.SetDriverProf
 	params := dbgen.UpsertDriverProfileParams{
 		UserID:     request.Id,
 		TenantID:   p.ActiveTenantID,
-		KeyVersion: auth.FieldKeyVersion,
+		KeyVersion: h.svc.fieldKeyVersion,
 	}
 	var fields []string
 	if in.CnhNumber != nil {

@@ -82,3 +82,26 @@ Me devolve esta lista marcada (sem colar os segredos aqui!). Eu confiro a Etapa 
 | `SENTRY_DSN` | Etapa 3 em diante |
 | `EXPO_ACCESS_TOKEN`, Firebase | Etapas 10–11 |
 | `SESSION_SECRET`, `JWT_PRIVATE_KEY_B64`, `FIELD_KEY_K1_B64` | Etapa 3 (auth) |
+
+## 10. GitHub Actions — deploy da Etapa 13
+
+Configure os secrets `RAILWAY_TOKEN`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` e `EXPO_ACCESS_TOKEN` no ambiente `production` do GitHub. Não use tokens em variáveis de ambiente do repositório ou em logs.
+
+Configure estas variables no mesmo ambiente:
+
+| Variable | Uso |
+|---|---|
+| `PUBLIC_API_URL` | `https://api.<dominio>`, sem `/v1`; usado por API, web e EAS |
+| `PUBLIC_DOMAIN` | Domínio base usado no `_headers` do Pages |
+| `RAILWAY_PROJECT_ID` | Projeto Railway de produção |
+| `RAILWAY_ENVIRONMENT` | Opcional; default `production` |
+| `RAILWAY_SERVICE` | Opcional; default `api` |
+| `CLOUDFLARE_PAGES_PROJECT` | Projeto Pages configurado como Direct Upload |
+| `SENTRY_INGEST_HOST` | Host de ingest, por exemplo `o0.ingest.sentry.io`, sem `https://` |
+| `R2_SIGNED_HOST` | Host dos URLs assinados de fotos, sem scheme/path |
+| `VITE_SENTRY_DSN`, `EXPO_PUBLIC_SENTRY_DSN` | Opcionais; DSNs públicos dos SDKs |
+| `EAS_PROJECT_ID` | Projeto Expo associado pelo workflow antes do build |
+
+O healthcheck do serviço Railway é `/readyz` (já gravado em `railway.json`). Associe `api.<dominio>` ao Railway e `app.<dominio>` ao Pages no Cloudflare para manter os cookies no mesmo site. O workflow `deploy-web` substitui os placeholders somente no `dist/_headers`; o arquivo-fonte continua portátil.
+
+`eas.yml` gera o profile `preview` para Android e iOS. Android usa APK interno; iOS exige credenciais Apple/EAS válidas. Cadastre o projeto EAS uma vez, informe `EAS_PROJECT_ID` e mantenha as credenciais FCM/APNs no Expo, não no GitHub. Todos os workflows também aceitam execução manual por `workflow_dispatch`.

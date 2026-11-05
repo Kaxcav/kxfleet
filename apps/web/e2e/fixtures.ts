@@ -126,6 +126,43 @@ export async function mockApi(page: Page): Promise<void> {
     if (url.pathname !== "/v1/alert-rules") return route.fulfill({ json: rules[0] });
     return route.fulfill({ json: { items: rules, next_cursor: null } });
   });
+  const templateMock = { id: "template-e2e", tenant_id: "tenant-transnorte", name: "Vistoria Pré-Viagem", kind: "pre_trip", status: "published", active_version: 1, latest_version: 1, created_at: "2026-11-01T00:00:00Z", updated_at: "2026-11-04T00:00:00Z" };
+  const templateVersionMock = { id: "template-v1", template_id: "template-e2e", version: 1, status: "draft", schema: { sections: [{ code: "seguranca", label: "Segurança", items: [{ code: "freio_servico", label: "Freio de serviço", type: "ok_nok_na", required: true, severity: "critical", photo_required_on_nok: true, blocks_vehicle_on_nok: false, nc_category_code: "freios" }] }] }, created_at: "2026-11-01T00:00:00Z", published_at: null };
+  await page.route("http://127.0.0.1:8080/v1/units**", async (route) => {
+    const units = bootstrap(tenantTransnorte).units;
+    if (route.request().method() === "POST" || route.request().method() === "PATCH") return route.fulfill({ status: route.request().method() === "POST" ? 201 : 200, json: units[0] });
+    return route.fulfill({ json: { items: units, next_cursor: null } });
+  });
+  await page.route("http://127.0.0.1:8080/v1/users**", async (route) => {
+    const userItem = { user: bootstrap(tenantTransnorte).user, memberships: [{ id: "m-1", user_id: "user-1", role: "tenant_admin", scope_type: "tenant", scope_id: tenantTransnorte.id, tenant_id: tenantTransnorte.id, created_at: "2026-11-01T00:00:00Z" }] };
+    if (route.request().method() !== "GET") return route.fulfill({ status: 200, json: userItem });
+    return route.fulfill({ json: { items: [userItem], next_cursor: null } });
+  });
+  await page.route("http://127.0.0.1:8080/v1/templates**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.includes("/versions")) return route.fulfill({ status: route.request().method() === "POST" ? 201 : 200, json: templateVersionMock });
+    if (route.request().method() === "POST") return route.fulfill({ status: 201, json: templateMock });
+    return route.fulfill({ json: { items: [templateMock], next_cursor: null } });
+  });
+  await page.route("http://127.0.0.1:8080/v1/sync/reference**", async (route) => {
+    return route.fulfill({ json: { units: bootstrap(tenantTransnorte).units, vehicles: [currentVehicle], templates: [{ template: templateMock, active_version: { ...templateVersionMock, status: "published" } }], nc_categories: [{ id: "cat-freios", tenant_id: tenantTransnorte.id, code: "freios", name: "Freios", default_severity: "critical" }], data_version: 1 } });
+  });
+  await page.route("http://127.0.0.1:8080/v1/nc-categories**", async (route) => {
+    return route.fulfill({ json: { items: [{ id: "cat-freios", tenant_id: tenantTransnorte.id, code: "freios", name: "Freios", default_severity: "critical" }] } });
+  });
+  await page.route("http://127.0.0.1:8080/v1/tenant**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/logo/presign")) return route.fulfill({ json: { upload_url: "http://127.0.0.1:8080/v1/mock-upload", object_key: "t/tenant/logo.png", public_url: photo.url } });
+    const baseTenant = bootstrap(tenantTransnorte).active_tenant;
+    if (route.request().method() === "PATCH") {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: { ...baseTenant, ...body, updated_at: new Date().toISOString() } });
+    }
+    return route.fulfill({ json: baseTenant });
+  });
+  await page.route("http://127.0.0.1:8080/v1/audit-log**", async (route) => {
+    return route.fulfill({ json: { items: [{ id: 1, tenant_id: tenantTransnorte.id, actor_user_id: "user-1", actor_type: "user", action: "vehicle.blocked", target_type: "vehicle", target_id: vehicle.id, diff: { status: "blocked" }, ip: "127.0.0.1", user_agent: "Playwright", occurred_at: "2026-11-05T11:09:00Z" }], next_cursor: null } });
+  });
 }
 
 /** EventSource determinístico para provar invalidação SSE sem depender de timing de rede. */

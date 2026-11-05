@@ -40,6 +40,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 	"github.com/testcontainers/testcontainers-go/wait"
+	"github.com/xuri/excelize/v2"
 
 	kxdb "kxfleet/api/db"
 	"kxfleet/api/internal/catalog"
@@ -937,6 +938,37 @@ func TestPresignConstraints(t *testing.T) {
 	require.Equal(t, photoBytes, downloaded, "URL assinada baixa a foto original")
 	downloaded = getBytes(t, *detail.Checklist.SignatureURL)
 	require.Equal(t, sigBytes, downloaded, "URL assinada baixa a assinatura original")
+
+	r = doReq(t, env, http.MethodGet, "/v1/checklists/"+checklistID+"/pdf", nil,
+		map[string]string{"Cookie": "kx_session=" + adminCookie})
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	require.Equal(t, "application/pdf", r.headers.Get("Content-Type"))
+	require.Equal(t, "%PDF-", string(r.body[:5]))
+	require.Contains(t, string(r.body), *detail.Checklist.PayloadHash)
+
+	r = doReq(t, env, http.MethodGet, "/v1/export/checklists.xlsx", nil,
+		map[string]string{"Cookie": "kx_session=" + adminCookie})
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	workbook, err := excelize.OpenReader(bytes.NewReader(r.body))
+	require.NoError(t, err)
+	defer workbook.Close()
+	for cell, expected := range map[string]string{
+		"A2": checklistID, "E2": "rejected", "I2": "1", "J2": *detail.Checklist.PayloadHash,
+	} {
+		value, err := workbook.GetCellValue("Checklists", cell, excelize.Options{RawCellValue: true})
+		require.NoError(t, err)
+		require.Equal(t, expected, value, cell)
+	}
+
+	bytesClient := kxs3.New(kxs3.Config{
+		Endpoint: env.s3Endpoint, Bucket: testBucket, AccessKey: s3User, SecretKey: s3Pass,
+	})
+	backup := []byte("backup-diario")
+	require.NoError(t, bytesClient.PutBytes(ctx, "test/backup.bin", "application/octet-stream", backup))
+	stored, contentType, err := bytesClient.GetBytes(ctx, "test/backup.bin")
+	require.NoError(t, err)
+	require.Equal(t, "application/octet-stream", contentType)
+	require.Equal(t, backup, stored)
 }
 
 func extOf(ct string) string {

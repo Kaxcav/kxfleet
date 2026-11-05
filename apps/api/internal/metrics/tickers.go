@@ -3,8 +3,9 @@ package metrics
 // Tickers da Etapa 6 (Parte 9): RunTickers roda
 //   - a cada 15 min: regras de alerta por tempo (no_checklist_days);
 //   - uma vez ao dia: retenção (Parte 6.5), partições mensais (12 futuras,
-//     idempotente — roda diário para convergir mesmo após drift) e purga de
-//     consumer_applied abaixo do menor cursor entre consumidores.
+//     idempotente — roda diário para convergir mesmo após drift), purga de
+//     consumer_applied abaixo do menor cursor entre consumidores e backup
+//     PgDumpToR2 quando banco de origem e object storage estão configurados.
 //
 // Tudo no pool worker (BYPASSRLS), um tenant por vez, erros abortam só o
 // tenant corrente e são logados.
@@ -58,6 +59,50 @@ func (s *Service) runDaily(ctx context.Context, alerts *AlertEngine) {
 	if err := s.RunPartitionsAndPurge(ctx); err != nil {
 		slog.ErrorContext(ctx, "ticker: partições/purga", "err", err)
 	}
+	if s.backupConfigured() {
+		if _, err := s.RunPgDumpOnce(ctx, time.Now()); err != nil {
+			slog.ErrorContext(ctx, "ticker: PgDumpToR2", "err", err)
+		}
+	}
+}
+
+// RunPgDumpOnce grava o backup diário e audita o formato e o resultado.
+func (s *Service) RunPgDumpOnce(ctx context.Context, now time.Time) (string, error) {
+	if !s.backupConfigured() {
+		return "", ErrBackupNotConfigured
+	}
+	key := "backups/postgres/" + now.UTC().Format("2006-01-02") + "/kxfleet.dump"
+	record := backupAuditRecord{
+		Key: key, Status: "failed", GeneratedAt: now.UTC().Format(time.RFC3339Nano),
+	}
+	artifact, err := s.createBackupArtifact(ctx, now)
+	if artifact != nil {
+		defer func() {
+			if closeErr := artifact.close(); closeErr != nil {
+				slog.WarnContext(ctx, "backup: limpar arquivo temporário", "err", closeErr)
+			}
+		}()
+		record.Format = artifact.format
+		record.Bytes = artifact.size
+		record.Restorable = artifact.restorable
+	}
+	if err == nil {
+		err = s.backupStore.PutObject(ctx, key, artifact.contentType, artifact.reader, artifact.size)
+	}
+	if err != nil {
+		record.Error = err.Error()
+		if len(record.Error) > 1000 {
+			record.Error = record.Error[:1000]
+		}
+		return "", joinBackupErrors(err, s.auditPgDump(ctx, record))
+	}
+	record.Status = "succeeded"
+	if err := s.auditPgDump(ctx, record); err != nil {
+		return key, joinBackupErrors(nil, err)
+	}
+	slog.InfoContext(ctx, "backup Postgres gravado", "key", key,
+		"format", record.Format, "bytes", record.Bytes, "restorable", record.Restorable)
+	return key, nil
 }
 
 // RunRetention aplica a Parte 6.5 por tenant: remove objetos S3 (fotos e

@@ -8,7 +8,7 @@ COPY apps/api/ ./apps/api/
 RUN cd apps/api && CGO_ENABLED=0 go build -o /bin/api ./cmd/api
 
 FROM alpine:3.21
-RUN adduser -D -u 10001 kxfleet
+RUN apk add --no-cache postgresql-client && adduser -D -u 10001 kxfleet
 USER kxfleet
 EXPOSE 8080
 COPY --from=build /bin/api /bin/api

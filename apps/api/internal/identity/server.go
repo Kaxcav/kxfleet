@@ -17,6 +17,7 @@ import (
 	"kxfleet/api/internal/metrics"
 	"kxfleet/api/internal/notifications"
 	"kxfleet/api/internal/platform/httpx"
+	"kxfleet/api/internal/platform/observability"
 )
 
 // MuxDeps agrupa os módulos montados no router (Etapa 6: metrics,
@@ -58,7 +59,8 @@ func NewMux(svc *Service, d MuxDeps) (http.Handler, error) {
 	}
 
 	r := chi.NewRouter()
-	r.Use(middleware.RealIP, middleware.RequestID, middleware.Recoverer, httpx.Logger, httpx.CORS(svc.cfg.WebOrigin))
+	r.Use(middleware.RealIP, middleware.RequestID, middleware.Recoverer,
+		observability.CapturePanics, httpx.Logger, httpx.CORS(svc.cfg.WebOrigin))
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -96,6 +98,7 @@ func NewMux(svc *Service, d MuxDeps) (http.Handler, error) {
 				}
 				slog.ErrorContext(r.Context(), "handler error", "err", err,
 					"trace_id", middleware.GetReqID(r.Context()))
+				observability.CaptureError(err)
 				httpx.Internal(w, r)
 			},
 		})
@@ -140,6 +143,20 @@ func (c combinedHandlers) GetChecklist(ctx context.Context, request genapi.GetCh
 		return nil, errNotImplemented
 	}
 	return c.cl.GetChecklist(ctx, request)
+}
+
+func (c combinedHandlers) GetChecklistPDF(ctx context.Context, request genapi.GetChecklistPDFRequestObject) (genapi.GetChecklistPDFResponseObject, error) {
+	if c.cl == nil {
+		return nil, errNotImplemented
+	}
+	return c.cl.GetChecklistPDF(ctx, request)
+}
+
+func (c combinedHandlers) ExportChecklistsXLSX(ctx context.Context, request genapi.ExportChecklistsXLSXRequestObject) (genapi.ExportChecklistsXLSXResponseObject, error) {
+	if c.cl == nil {
+		return nil, errNotImplemented
+	}
+	return c.cl.ExportChecklistsXLSX(ctx, request)
 }
 
 func (c combinedHandlers) ListNonconformities(ctx context.Context, request genapi.ListNonconformitiesRequestObject) (genapi.ListNonconformitiesResponseObject, error) {

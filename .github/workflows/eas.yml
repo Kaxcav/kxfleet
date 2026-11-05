@@ -1,0 +1,66 @@
+name: eas-preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/mobile/**"
+      - "packages/ui/**"
+      - "packages/contracts/**"
+      - "packages/config/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/eas.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eas-preview
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: production
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android, ios]
+    env:
+      EXPO_PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          packager: pnpm
+          token: ${{ secrets.EXPO_ACCESS_TOKEN }}
+
+      - name: pnpm install
+        run: pnpm install --frozen-lockfile
+
+      - name: Associa projeto EAS
+        working-directory: apps/mobile
+        run: |
+          : "${EAS_PROJECT_ID:?configure vars.EAS_PROJECT_ID}"
+          : "${EXPO_PUBLIC_API_URL:?configure vars.PUBLIC_API_URL}"
+          eas init --id "$EAS_PROJECT_ID" --non-interactive
+
+      - name: Build EAS preview ${{ matrix.platform }}
+        working-directory: apps/mobile
+        run: eas build --platform ${{ matrix.platform }} --profile preview --non-interactive

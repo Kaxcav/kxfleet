@@ -1,10 +1,12 @@
 import { useEffect, useRef } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ClipboardCheck, FilterX } from "lucide-react";
+import { ClipboardCheck, FileSpreadsheet, FilterX } from "lucide-react";
+import { toast } from "sonner";
 import { Badge, Button, Card, EmptyState, Skeleton, StatusBadge } from "ui";
-import { api } from "../../lib/api";
+import { api, apiBaseUrl } from "../../lib/api";
 import { dateTimeEnd, dateTimeStart, periodDates, unwrap, useBusinessContext } from "../shared/api";
+import { downloadFile } from "../shared/download";
 import { FilterSelect } from "../shared/filters";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
 
@@ -22,6 +24,18 @@ export function ChecklistsPage() {
     queryFn: ({ pageParam }) => unwrap(api.GET("/checklists", { params: { query: { unit_id: unitId, vehicle_id: search.vehicle_id, inspector_user_id: search.inspector_user_id, result: search.result, from: dateTimeStart(dates.from, timeZone), to: dateTimeEnd(dates.to, timeZone), cursor: pageParam, limit: 20 } } })),
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   });
+  const exportExcel = useMutation({
+    mutationFn: () => {
+      const url = new URL(`${apiBaseUrl()}/export/checklists.xlsx`);
+      if (unitId) url.searchParams.set("unit_id", unitId);
+      if (search.vehicle_id) url.searchParams.set("vehicle_id", search.vehicle_id);
+      if (search.result) url.searchParams.set("result", search.result);
+      url.searchParams.set("from", dateTimeStart(dates.from, timeZone));
+      url.searchParams.set("to", dateTimeEnd(dates.to, timeZone));
+      return downloadFile(url.toString(), `checklists-${dates.from}-${dates.to}.xlsx`);
+    },
+    onError: (error) => toast.error(error.message),
+  });
   const hasNext = query.hasNextPage;
   const fetchingNext = query.isFetchingNextPage;
   const fetchNext = query.fetchNextPage;
@@ -36,7 +50,7 @@ export function ChecklistsPage() {
   const clearFilters = () => void navigate({ to: "/checklists", search: (previous) => ({ tenant: previous.tenant, unit: previous.unit, period: previous.period }) });
   return (
     <div>
-      <PageHeader title="Vistorias" description="Checklists aceitos, com filtros preservados na URL e carregamento contínuo." />
+      <PageHeader title="Vistorias" description="Checklists aceitos, com filtros preservados na URL e carregamento contínuo." actions={<Button variant="outline" disabled={exportExcel.isPending} onClick={() => exportExcel.mutate()}><FileSpreadsheet aria-hidden="true" />{exportExcel.isPending ? "Exportando…" : "Exportar Excel"}</Button>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <FilterSelect id="checklist-result" label="Filtrar por resultado" value={search.result} allLabel="Todos os resultados" options={resultOptions} onChange={(result) => void navigate({ to: "/checklists", search: (previous) => ({ ...previous, result: result as typeof previous.result }) })} />
         {search.unit_id ? <Badge variant="secondary">Unidade: {search.unit_id}</Badge> : null}

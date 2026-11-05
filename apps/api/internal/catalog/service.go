@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	genapi "kxfleet/api/internal/gen/api"
+	"kxfleet/api/internal/platform/auth"
 	kxdb "kxfleet/api/internal/platform/db"
 	"kxfleet/api/internal/platform/s3"
 )
@@ -66,31 +67,33 @@ type Config struct {
 
 // Deps do construtor — montadas em cmd/api/main.go e nos testes.
 type Deps struct {
-	Pools     *kxdb.Pools
-	MailQueue MailEnqueuer       // fila de notifications (Etapa 6); nil nos testes é permitido
-	Sessions  SessionInvalidator // nil tolerado (sem invalidação)
-	S3        *s3.Client         // nil → presign de logo indisponível (500)
-	FieldKey  []byte             // 32 bytes decodificados de FIELD_KEY_K1_B64
-	Cfg       Config
+	Pools           *kxdb.Pools
+	MailQueue       MailEnqueuer       // fila de notifications (Etapa 6); nil nos testes é permitido
+	Sessions        SessionInvalidator // nil tolerado (sem invalidação)
+	S3              *s3.Client         // nil → presign de logo indisponível (500)
+	FieldKey        []byte             // 32 bytes decodificados de FIELD_KEY_K1_B64
+	FieldKeyVersion string             // vazio → k1
+	Cfg             Config
 }
 
 // Service implementa a interface catalog da Parte 8.4.
 type Service struct {
-	pools     *kxdb.Pools
-	mailQueue MailEnqueuer
-	sessions  SessionInvalidator
-	s3        *s3.Client
-	fieldKey  []byte
-	cfg       Config
+	pools           *kxdb.Pools
+	mailQueue       MailEnqueuer
+	sessions        SessionInvalidator
+	s3              *s3.Client
+	fieldKey        []byte
+	fieldKeyVersion string
+	cfg             Config
 }
 
 func NewService(d Deps) *Service {
+	fieldKeyVersion := d.FieldKeyVersion
+	if fieldKeyVersion == "" {
+		fieldKeyVersion = auth.FieldKeyVersion
+	}
 	return &Service{
-		pools:     d.Pools,
-		mailQueue: d.MailQueue,
-		sessions:  d.Sessions,
-		s3:        d.S3,
-		fieldKey:  d.FieldKey,
-		cfg:       d.Cfg,
+		pools: d.Pools, mailQueue: d.MailQueue, sessions: d.Sessions, s3: d.S3,
+		fieldKey: d.FieldKey, fieldKeyVersion: fieldKeyVersion, cfg: d.Cfg,
 	}
 }

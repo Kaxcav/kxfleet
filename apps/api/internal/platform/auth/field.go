@@ -7,17 +7,24 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 )
 
 // EncryptField / DecryptField — cifra de campo AES-256-GCM para dados
 // pessoais sensíveis em repouso (CNH e documento do motorista, Parte 6.4
-// A02). A saída é nonce‖ciphertext; a chave é a versão k1 decodificada de
-// FIELD_KEY_K1_B64 (32 bytes) no boot — a coluna key_version registra 'k1'.
+// A02). A saída é nonce‖ciphertext; key_version identifica a chave usada.
 
-// FieldKeyVersion identifica a chave atual gravada junto à linha.
+// FieldKeyVersion é a versão inicial, usada quando FIELD_KEY_VERSION não é definida.
 const FieldKeyVersion = "k1"
 
-var errFieldKeySize = errors.New("auth: FIELD_KEY_K1_B64 deve decodificar para 32 bytes")
+var (
+	errFieldKeySize       = errors.New("auth: FIELD_KEY_K1_B64 deve decodificar para 32 bytes")
+	fieldKeyVersionFormat = regexp.MustCompile(`^k[1-9][0-9]{0,8}$`)
+)
+
+func ValidFieldKeyVersion(version string) bool {
+	return fieldKeyVersionFormat.MatchString(version)
+}
 
 func gcm(key []byte) (cipher.AEAD, error) {
 	if len(key) != 32 {

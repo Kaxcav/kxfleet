@@ -8,7 +8,6 @@ import { CircleX } from "lucide-react";
 import { ApiError } from "../lib/api";
 import { bootstrapQueryOptions } from "../lib/auth";
 import { Shell } from "./shell/shell";
-import { UnderConstruction } from "../routes/under-construction";
 
 const LoginPage = lazyRouteComponent(() => import("../routes/login"), "LoginPage");
 const ForgotPage = lazyRouteComponent(() => import("../routes/forgot"), "ForgotPage");
@@ -22,6 +21,21 @@ const VeiculoDetailPage = lazyRouteComponent(() => import("../features/veiculos/
 const NcPage = lazyRouteComponent(() => import("../features/nc/nc-page"), "NcPage");
 const AlertasPage = lazyRouteComponent(() => import("../features/alertas/alertas-page"), "AlertasPage");
 const AlertRulesPage = lazyRouteComponent(() => import("../features/alertas/alert-rules-page"), "AlertRulesPage");
+const UnidadesPage = lazyRouteComponent(() => import("../features/cadastros/unidades-page"), "UnidadesPage");
+const UsuariosPage = lazyRouteComponent(() => import("../features/cadastros/usuarios-page"), "UsuariosPage");
+const TemplatesPage = lazyRouteComponent(() => import("../features/cadastros/templates-page"), "TemplatesPage");
+const TemplateEditorPage = lazyRouteComponent(() => import("../features/cadastros/template-editor-page"), "TemplateEditorPage");
+const MarcaPage = lazyRouteComponent(() => import("../features/configuracoes/marca-page"), "MarcaPage");
+const NotificacoesPage = lazyRouteComponent(() => import("../features/configuracoes/notificacoes-page"), "NotificacoesPage");
+const RetencaoPage = lazyRouteComponent(() => import("../features/configuracoes/retencao-page"), "RetencaoPage");
+const AuditoriaPage = lazyRouteComponent(() => import("../features/configuracoes/auditoria-page"), "AuditoriaPage");
+const GestaoDiariaPage = lazyRouteComponent(() => import("../features/modulos/gestao-diaria-page"), "GestaoDiariaPage");
+const PecasPage = lazyRouteComponent(() => import("../features/modulos/pecas-page"), "PecasPage");
+const AlmoxarifadoPage = lazyRouteComponent(() => import("../features/modulos/almoxarifado-page"), "AlmoxarifadoPage");
+const DadosOperacaoPage = lazyRouteComponent(() => import("../features/modulos/dados-operacao-page"), "DadosOperacaoPage");
+const VisaoHistoricaPage = lazyRouteComponent(() => import("../features/modulos/visao-historica-page"), "VisaoHistoricaPage");
+const PortalDistribuidorPage = lazyRouteComponent(() => import("../features/modulos/portal-distribuidor-page"), "PortalDistribuidorPage");
+const ServicosPage = lazyRouteComponent(() => import("../features/modulos/servicos-page"), "ServicosPage");
 
 export interface RouterContext { queryClient: QueryClient }
 export interface AppSearch {
@@ -74,9 +88,6 @@ const protectedRoute = createRoute({
   component: Shell,
 });
 
-function business<const Path extends string>(path: Path, title: string) {
-  return createRoute({ getParentRoute: () => protectedRoute, path, component: () => <UnderConstruction title={title} /> });
-}
 function feature<const Path extends string>(path: Path, component: ReturnType<typeof lazyRouteComponent>) {
   return createRoute({ getParentRoute: () => protectedRoute, path, component });
 }
@@ -92,12 +103,15 @@ const featureRoutes = [
   feature("/", HojePage), feature("/indicadores", IndicadoresPage), feature("/checklists", ChecklistsPage), feature("/checklists/$id", ChecklistDetailPage),
   feature("/veiculos", VeiculosPage), feature("/veiculos/$id", VeiculoDetailPage), feature("/nao-conformidades", NcPage),
   feature("/alertas", AlertasPage), feature("/alertas/regras", AlertRulesPage),
+  feature("/cadastros/unidades", UnidadesPage), feature("/cadastros/usuarios", UsuariosPage),
+  feature("/cadastros/templates", TemplatesPage), feature("/cadastros/templates/$id", TemplateEditorPage),
+  feature("/configuracoes/marca", MarcaPage), feature("/configuracoes/notificacoes", NotificacoesPage),
+  feature("/configuracoes/retencao", RetencaoPage), feature("/configuracoes/auditoria", AuditoriaPage),
+  feature("/modulos/gestao-diaria", GestaoDiariaPage), feature("/modulos/pecas", PecasPage),
+  feature("/modulos/almoxarifado", AlmoxarifadoPage), feature("/modulos/dados-operacao", DadosOperacaoPage),
+  feature("/modulos/visao-historica", VisaoHistoricaPage), feature("/modulos/portal-distribuidor", PortalDistribuidorPage),
+  feature("/modulos/servicos", ServicosPage),
 ];
-const businessRoutes = [
-  business("/cadastros/unidades", "Unidades"), business("/cadastros/usuarios", "Usuários"), business("/cadastros/templates", "Templates de vistoria"), business("/cadastros/templates/$id", "Editor de template"),
-  business("/configuracoes/marca", "Marca"), business("/configuracoes/notificacoes", "Notificações"), business("/configuracoes/retencao", "Retenção de dados"), business("/configuracoes/auditoria", "Auditoria"),
-  business("/modulos/gestao-diaria", "Gestão diária"), business("/modulos/pecas", "Peças"), business("/modulos/almoxarifado", "Almoxarifado"), business("/modulos/dados-operacao", "Dados da operação"), business("/modulos/visao-historica", "Visão histórica"), business("/modulos/portal-distribuidor", "Portal do distribuidor"), business("/modulos/servicos", "Serviços"),
-];
-const routeTree = rootRoute.addChildren([loginRoute, forgotRoute, inviteRoute, protectedRoute.addChildren([...featureRoutes, ...businessRoutes, devRoute]), notFoundRoute]);
+const routeTree = rootRoute.addChildren([loginRoute, forgotRoute, inviteRoute, protectedRoute.addChildren([...featureRoutes, devRoute]), notFoundRoute]);
 export const router = createRouter({ routeTree, context: { queryClient: undefined as unknown as QueryClient }, defaultPreload: "intent", defaultPreloadStaleTime: 30_000 });
 declare module "@tanstack/react-router" { interface Register { router: typeof router } }

@@ -22,11 +22,14 @@ import (
 	"kxfleet/api/internal/platform/auth"
 	"kxfleet/api/internal/platform/config"
 	kxdb "kxfleet/api/internal/platform/db"
+	"kxfleet/api/internal/platform/observability"
 	kxs3 "kxfleet/api/internal/platform/s3"
 )
 
 func main() {
 	if err := run(); err != nil {
+		observability.CaptureError(err)
+		observability.Flush(2 * time.Second)
 		slog.Error("fatal", "err", err)
 		os.Exit(1)
 	}
@@ -37,6 +40,11 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if err := observability.Init(cfg.SentryDSN); err != nil {
+		return err
+	}
+	defer observability.Flush(2 * time.Second)
+
 	ctx := context.Background()
 
 	pools, err := kxdb.NewPools(ctx, cfg.DatabaseURL, cfg.DatabaseURLWorker)
@@ -89,6 +97,9 @@ func run() error {
 	if err != nil || len(fieldKey) != 32 {
 		return errors.New("main: FIELD_KEY_K1_B64 deve ser base64 de 32 bytes")
 	}
+	if !auth.ValidFieldKeyVersion(cfg.FieldKeyVersion) {
+		return errors.New("main: FIELD_KEY_VERSION deve seguir o formato k1, k2, ...")
+	}
 	s3Client := kxs3.New(kxs3.Config{
 		Endpoint:  cfg.S3Endpoint,
 		Bucket:    cfg.S3Bucket,
@@ -96,12 +107,9 @@ func run() error {
 		SecretKey: cfg.S3SecretKey,
 	})
 	catSvc := catalog.NewService(catalog.Deps{
-		Pools:     pools,
-		MailQueue: notifSvc,
-		Sessions:  svc,
-		S3:        s3Client,
-		FieldKey:  fieldKey,
-		Cfg:       catalog.Config{WebOrigin: cfg.WebOrigin, DemoMode: cfg.DemoMode},
+		Pools: pools, MailQueue: notifSvc, Sessions: svc, S3: s3Client,
+		FieldKey: fieldKey, FieldKeyVersion: cfg.FieldKeyVersion,
+		Cfg: catalog.Config{WebOrigin: cfg.WebOrigin, DemoMode: cfg.DemoMode},
 	})
 
 	// Etapa 5 — checklist: ingestão de sync batches, fotos e NCs (mesmo S3).
@@ -118,7 +126,9 @@ func run() error {
 	})
 
 	// Etapa 6 — métricas: consumidores, alertas, SSE, tickers e fila.
-	metricsSvc := metrics.NewService(metrics.Deps{Pools: pools, Redis: rdb, S3: s3Client})
+	metricsSvc := metrics.NewService(metrics.Deps{
+		Pools: pools, Redis: rdb, S3: s3Client, BackupDatabaseURL: cfg.DatabaseURLMigrate,
+	})
 	metricsAPI := metrics.NewAPI(metricsSvc)
 	notifAPI := notifications.NewAPI(notifSvc)
 	alertEngine := metrics.NewAlertEngine(pools)

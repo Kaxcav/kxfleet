@@ -1,0 +1,141 @@
+import { useState, type FormEvent } from "react";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { KeyRound, MailPlus, Pencil, Plus, Search, Trash2, UserRoundX, UsersRound } from "lucide-react";
+import { toast } from "sonner";
+import { Badge, Button, Card, CardContent, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton } from "ui";
+import { api } from "../../lib/api";
+import { unwrap, unwrapEmpty, useBusinessContext, type Schema } from "../shared/api";
+import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
+
+type UserWithMemberships = Schema["UserWithMemberships"];
+type Unit = Schema["Unit"];
+type MembershipRole = Schema["MembershipRole"];
+type ScopeType = Schema["ScopeType"];
+interface MembershipDraft {
+  key: string;
+  role: MembershipRole;
+  scope_type: ScopeType;
+  scope_id: string;
+}
+interface DriverForm {
+  cnh_number: string;
+  cnh_category: string;
+  cnh_expiry: string;
+  document?: File;
+}
+
+const roleLabels: Record<MembershipRole, string> = { partner_admin: "Administrador do parceiro", tenant_admin: "Administrador do tenant", manager: "Gestor", inspector: "Inspetor", driver: "Motorista", viewer: "Visualizador" };
+let membershipSequence = 0;
+function membershipKey(): string { membershipSequence += 1; return `membership-${membershipSequence}`; }
+function defaultMembership(tenantId: string): MembershipDraft { return { key: membershipKey(), role: "inspector", scope_type: "tenant", scope_id: tenantId }; }
+function fileAsBase64(file: File): Promise<string> {
+  return file.arrayBuffer().then((buffer) => {
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return window.btoa(binary);
+  });
+}
+
+function MembershipFields({ value, onChange, tenantId, units }: { value: MembershipDraft[]; onChange(value: MembershipDraft[]): void; tenantId: string; units: Unit[] }) {
+  const update = (key: string, patch: Partial<MembershipDraft>) => onChange(value.map((membership) => membership.key === key ? { ...membership, ...patch } : membership));
+  return <fieldset><legend className="text-sm font-medium">Papéis e escopos</legend><p className="mt-1 text-xs text-muted-foreground">Defina o papel e se o acesso vale para todo o tenant ou apenas para uma unidade.</p><div className="mt-3 space-y-3">{value.map((membership, index) => <div key={membership.key} className="rounded-lg border bg-card p-3"><div className="grid gap-3 sm:grid-cols-2"><div><Label htmlFor={`${membership.key}-role`}>Papel</Label><Select value={membership.role} onValueChange={(role) => update(membership.key, { role: role as MembershipRole })}><SelectTrigger id={`${membership.key}-role`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(roleLabels).map(([role, label]) => <SelectItem key={role} value={role}>{label}</SelectItem>)}</SelectContent></Select></div><div><Label htmlFor={`${membership.key}-scope`}>Escopo</Label><Select value={membership.scope_type} onValueChange={(scope) => { const scopeType = scope as ScopeType; update(membership.key, { scope_type: scopeType, scope_id: scopeType === "tenant" ? tenantId : scopeType === "unit" ? units[0]?.id ?? "" : membership.scope_id }); }}><SelectTrigger id={`${membership.key}-scope`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{membership.scope_type === "partner" ? <SelectItem value="partner">Parceiro</SelectItem> : null}<SelectItem value="tenant">Todo o tenant</SelectItem><SelectItem value="unit">Unidade específica</SelectItem></SelectContent></Select></div></div>{membership.scope_type === "unit" ? <div className="mt-3"><Label htmlFor={`${membership.key}-unit`}>Unidade</Label><Select value={membership.scope_id} onValueChange={(scopeId) => update(membership.key, { scope_id: scopeId })}><SelectTrigger id={`${membership.key}-unit`} className="mt-2"><SelectValue placeholder="Selecione uma unidade" /></SelectTrigger><SelectContent>{units.map((unit) => <SelectItem key={unit.id} value={unit.id}>{unit.name}</SelectItem>)}</SelectContent></Select></div> : null}<div className="mt-3 flex justify-end"><Button type="button" size="icon" variant="ghost" aria-label={`Remover acesso ${index + 1}`} onClick={() => onChange(value.filter((item) => item.key !== membership.key))}><Trash2 aria-hidden="true" /></Button></div></div>)}</div><Button className="mt-3" type="button" size="sm" variant="outline" onClick={() => onChange([...value, defaultMembership(tenantId)])}><Plus aria-hidden="true" />Adicionar acesso</Button>{value.length === 0 ? <p className="mt-2 text-xs text-status-fail">Adicione pelo menos um papel e escopo.</p> : null}</fieldset>;
+}
+
+export function UsuariosPage() {
+  const queryClient = useQueryClient();
+  const search = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const { tenantId } = useBusinessContext();
+  const [term, setTerm] = useState(search.q ?? "");
+  const [dialog, setDialog] = useState<"invite" | "memberships" | "driver">();
+  const [selected, setSelected] = useState<UserWithMemberships>();
+  const [invite, setInvite] = useState({ email: "", name: "" });
+  const [memberships, setMemberships] = useState<MembershipDraft[]>([]);
+  const [driver, setDriver] = useState<DriverForm>({ cnh_number: "", cnh_category: "", cnh_expiry: "" });
+  const query = useInfiniteQuery({
+    queryKey: ["users", tenantId, search.q],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => unwrap(api.GET("/users", { params: { query: { q: search.q, cursor: pageParam, limit: 50 } } })),
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+  });
+  const units = useInfiniteQuery({
+    queryKey: ["units", tenantId, "memberships"],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => unwrap(api.GET("/units", { params: { query: { cursor: pageParam, limit: 100 } } })),
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+  });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["users"] });
+    void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
+  };
+  const inviteUser = useMutation({
+    mutationFn: () => unwrap(api.POST("/users", { body: { email: invite.email.trim(), name: invite.name.trim(), memberships: memberships.map(({ role, scope_type, scope_id }) => ({ role, scope_type, scope_id })) } })),
+    onSuccess: (result) => {
+      toast.success(result.existing_user ? "Usuário existente adicionado ao tenant." : "Convite enviado por e-mail.");
+      setDialog(undefined);
+      refresh();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const saveMemberships = useMutation({
+    mutationFn: () => {
+      if (!selected) throw new Error("Selecione um usuário.");
+      return unwrap(api.PUT("/users/{id}/memberships", { params: { path: { id: selected.user.id } }, body: { memberships: memberships.map(({ role, scope_type, scope_id }) => ({ role, scope_type, scope_id })) } }));
+    },
+    onSuccess: () => { toast.success("Papéis e escopos atualizados. As sessões do usuário serão revalidadas."); setDialog(undefined); refresh(); },
+    onError: (error) => toast.error(error.message),
+  });
+  const saveDriver = useMutation({
+    mutationFn: async () => {
+      if (!selected) throw new Error("Selecione um usuário.");
+      const body: Schema["DriverProfileInput"] = {
+        cnh_number: driver.cnh_number.trim() || undefined,
+        cnh_category: driver.cnh_category.trim().toUpperCase() || undefined,
+        cnh_expiry: driver.cnh_expiry || undefined,
+        document_base64: driver.document ? await fileAsBase64(driver.document) : undefined,
+      };
+      return unwrapEmpty(api.PUT("/users/{id}/driver-profile", { params: { path: { id: selected.user.id } }, body, parseAs: "text" }));
+    },
+    onSuccess: () => { toast.success("Perfil de motorista salvo com proteção dos dados sensíveis."); setDialog(undefined); },
+    onError: (error) => toast.error(error.message),
+  });
+  const suspend = useMutation({
+    mutationFn: (user: UserWithMemberships) => unwrapEmpty(api.POST("/users/{id}/suspend", { params: { path: { id: user.user.id } }, parseAs: "text" })),
+    onSuccess: () => { toast.success("Usuário suspenso neste tenant."); refresh(); },
+    onError: (error) => toast.error(error.message),
+  });
+  const users = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const availableUnits = units.data?.pages.flatMap((page) => page.items) ?? [];
+  const openInvite = () => {
+    setSelected(undefined);
+    setInvite({ email: "", name: "" });
+    setMemberships([defaultMembership(tenantId)]);
+    setDialog("invite");
+  };
+  const openMemberships = (user: UserWithMemberships) => {
+    setSelected(user);
+    setMemberships(user.memberships.map((membership) => ({ key: membershipKey(), role: membership.role, scope_type: membership.scope_type, scope_id: membership.scope_id })));
+    setDialog("memberships");
+  };
+  const openDriver = (user: UserWithMemberships) => {
+    setSelected(user);
+    setDriver({ cnh_number: "", cnh_category: "", cnh_expiry: "" });
+    setDialog("driver");
+  };
+  const submitInvite = (event: FormEvent) => { event.preventDefault(); inviteUser.mutate(); };
+  const validMemberships = memberships.length > 0 && memberships.every((membership) => Boolean(membership.scope_id));
+
+  return <div>
+    <PageHeader title="Usuários" description="Convide pessoas e administre papéis, escopos e perfis de motorista." actions={<Button onClick={openInvite}><MailPlus aria-hidden="true" />Convidar usuário</Button>} />
+    <form className="mb-4 flex max-w-lg gap-2" onSubmit={(event) => { event.preventDefault(); void navigate({ to: "/cadastros/usuarios", search: (previous) => ({ ...previous, q: term.trim() || undefined }) }); }}><div className="relative flex-1"><Label htmlFor="user-search" className="sr-only">Buscar usuários</Label><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" /><Input id="user-search" className="bg-card pl-9" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Nome ou e-mail" /></div><Button type="submit" variant="outline">Buscar</Button></form>
+    {query.isPending ? <div className="space-y-3" aria-label="Carregando usuários">{Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-32 w-full" />)}</div> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : users.length === 0 ? <EmptyState icon={UsersRound} title={search.q ? "Nenhum usuário encontrado" : "Nenhum usuário no tenant"} description={search.q ? "Revise o nome ou e-mail informado na busca." : "Envie um convite para começar a organizar os acessos."} action={search.q ? <Button variant="outline" onClick={() => { setTerm(""); void navigate({ to: "/cadastros/usuarios", search: (previous) => ({ ...previous, q: undefined }) }); }}>Limpar busca</Button> : <Button onClick={openInvite}><MailPlus aria-hidden="true" />Convidar usuário</Button>} /> : <>
+      <div className="space-y-3">{users.map((item) => <Card key={item.user.id}><CardContent className="pt-6"><div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{item.user.name}</h2><Badge variant={item.user.status === "active" ? "secondary" : "destructive"}>{item.user.status === "active" ? "Ativo" : "Suspenso"}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{item.user.email}</p><p className="mt-1 text-xs text-muted-foreground">Último acesso: {formatDateTime(item.user.last_login_at)}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => openMemberships(item)}><KeyRound aria-hidden="true" />Papéis e escopo</Button><Button size="sm" variant="outline" onClick={() => openDriver(item)}><Pencil aria-hidden="true" />Perfil de motorista</Button><Button size="sm" variant="ghost" disabled={suspend.isPending || item.user.status === "suspended"} onClick={() => { if (window.confirm(`Suspender ${item.user.name} neste tenant? O acesso às unidades será removido.`)) suspend.mutate(item); }}><UserRoundX aria-hidden="true" />Suspender</Button></div></div><div className="mt-4 flex flex-wrap gap-2">{item.memberships.map((membership) => <Badge key={membership.id} variant="outline">{roleLabels[membership.role]} · {membership.scope_type === "tenant" ? "Todo o tenant" : membership.scope_type === "partner" ? "Parceiro" : availableUnits.find((unit) => unit.id === membership.scope_id)?.name ?? "Unidade específica"}</Badge>)}</div></CardContent></Card>)}</div>
+      {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais usuários"}</Button></div> : null}
+    </>}
+    <Dialog open={dialog === "invite"} onOpenChange={(open) => { if (!open) setDialog(undefined); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Convidar usuário</DialogTitle><DialogDescription>Se o e-mail já existir, somente os novos acessos serão adicionados. Caso contrário, a pessoa receberá um convite.</DialogDescription></DialogHeader><form className="space-y-4" onSubmit={submitInvite}><div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="invite-name">Nome</Label><Input id="invite-name" className="mt-2" required value={invite.name} onChange={(event) => setInvite((current) => ({ ...current, name: event.target.value }))} /></div><div><Label htmlFor="invite-email">E-mail</Label><Input id="invite-email" className="mt-2" type="email" required value={invite.email} onChange={(event) => setInvite((current) => ({ ...current, email: event.target.value }))} /></div></div><MembershipFields value={memberships} onChange={setMemberships} tenantId={tenantId} units={availableUnits} /><DialogFooter><Button type="button" variant="outline" onClick={() => setDialog(undefined)}>Cancelar</Button><Button type="submit" disabled={inviteUser.isPending || !validMemberships}>{inviteUser.isPending ? "Enviando…" : "Enviar convite"}</Button></DialogFooter></form></DialogContent></Dialog>
+    <Dialog open={dialog === "memberships"} onOpenChange={(open) => { if (!open) setDialog(undefined); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Papéis e escopo</DialogTitle><DialogDescription>Atualize os acessos de {selected?.user.name}. A alteração substitui todos os vínculos deste usuário no tenant.</DialogDescription></DialogHeader><form onSubmit={(event) => { event.preventDefault(); saveMemberships.mutate(); }}><MembershipFields value={memberships} onChange={setMemberships} tenantId={tenantId} units={availableUnits} /><DialogFooter className="mt-5"><Button type="button" variant="outline" onClick={() => setDialog(undefined)}>Cancelar</Button><Button type="submit" disabled={saveMemberships.isPending || !validMemberships}>{saveMemberships.isPending ? "Salvando…" : "Salvar acessos"}</Button></DialogFooter></form></DialogContent></Dialog>
+    <Dialog open={dialog === "driver"} onOpenChange={(open) => { if (!open) setDialog(undefined); }}><DialogContent><DialogHeader><DialogTitle>Perfil de motorista</DialogTitle><DialogDescription>Informe os dados de {selected?.user.name}. Por segurança, valores já gravados não são exibidos; novos dados substituem o perfil anterior.</DialogDescription></DialogHeader><form className="space-y-4" onSubmit={(event) => { event.preventDefault(); saveDriver.mutate(); }}><div><Label htmlFor="driver-license">Número da CNH</Label><Input id="driver-license" className="mt-2 font-mono" value={driver.cnh_number} onChange={(event) => setDriver((current) => ({ ...current, cnh_number: event.target.value }))} /></div><div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="license-category">Categoria</Label><Input id="license-category" className="mt-2 uppercase" maxLength={3} value={driver.cnh_category} onChange={(event) => setDriver((current) => ({ ...current, cnh_category: event.target.value.toUpperCase() }))} placeholder="Ex.: AE" /></div><div><Label htmlFor="license-expiry">Validade</Label><Input id="license-expiry" className="mt-2" type="date" value={driver.cnh_expiry} onChange={(event) => setDriver((current) => ({ ...current, cnh_expiry: event.target.value }))} /></div></div><div><Label htmlFor="driver-document">Documento</Label><Input id="driver-document" className="mt-2" type="file" accept="image/*,application/pdf" onChange={(event) => setDriver((current) => ({ ...current, document: event.target.files?.[0] }))} /><p className="mt-1 text-xs text-muted-foreground">O documento é convertido para base64 e protegido pela API antes do armazenamento.</p></div><DialogFooter><Button type="button" variant="outline" onClick={() => setDialog(undefined)}>Cancelar</Button><Button type="submit" disabled={saveDriver.isPending}>{saveDriver.isPending ? "Salvando…" : "Salvar perfil"}</Button></DialogFooter></form></DialogContent></Dialog>
+  </div>;
+}

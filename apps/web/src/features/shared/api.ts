@@ -25,6 +25,12 @@ export async function unwrap<T>(result: ApiResult<T> | Promise<ApiResult<T>>): P
   return resolved.data;
 }
 
+export async function unwrapEmpty(result: ApiResult<unknown> | Promise<ApiResult<unknown>>): Promise<void> {
+  const resolved = await result;
+  if (resolved.error !== undefined) throw errorFrom(resolved.response.status, resolved.error);
+  if (!resolved.response.ok) throw errorFrom(resolved.response.status, undefined);
+}
+
 export function invalidateBusiness(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ predicate: (query) => !["bootstrap", "invite"].includes(String(query.queryKey[0])) });
 }

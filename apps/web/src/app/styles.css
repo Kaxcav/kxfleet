@@ -3,3 +3,24 @@
 .auth-grid { background-image: radial-gradient(var(--border) 1px, transparent 1px); background-size: 24px 24px; }
 .scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 @media (max-width: 767px) { .desktop-only { display: none !important; } }
+@media print {
+  body:has(.vehicle-qr-print) * { visibility: hidden; }
+  body:has(.vehicle-qr-print) .vehicle-qr-print,
+  body:has(.vehicle-qr-print) .vehicle-qr-print * { visibility: visible; }
+  body:has(.vehicle-qr-print) .vehicle-qr-print {
+    position: fixed !important;
+    inset: 0 !important;
+    display: flex !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: 100% !important;
+    transform: none !important;
+    align-items: center;
+    justify-content: center;
+    border: 0 !important;
+    box-shadow: none !important;
+    print-color-adjust: exact;
+  }
+  body:has(.vehicle-qr-print) .vehicle-qr-print .print-hidden,
+  body:has(.vehicle-qr-print) .vehicle-qr-print button { display: none !important; }
+}

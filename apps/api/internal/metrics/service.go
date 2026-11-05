@@ -3,7 +3,8 @@
 // agregados agg_*, vehicle_state com health score, regras de alerta com
 // dedupe diário, /today, /dashboards/{id}/query, /vehicles/{id}/health e
 // /timeline, SSE /stream com replay por Last-Event-ID, /rum, /readyz e os
-// tickers (regras por tempo, retenção, partições, purga de consumer_applied).
+// tickers (regras por tempo, retenção, partições, purga de consumer_applied e
+// backup PgDumpToR2 quando configurado).
 //
 // O pacote NÃO importa identity nem catalog (identity.NewMux compõe os
 // handlers) — helpers de authz/auditoria/paginação são cópias deliberadas.
@@ -33,9 +34,11 @@ var (
 
 // Deps do construtor — montadas em cmd/api/main.go e nos testes.
 type Deps struct {
-	Pools *kxdb.Pools
-	Redis *redis.Client // nil → dashboards sem cache (computa sempre)
-	S3    *s3.Client    // nil → retenção não remove objetos (pula fotos/assinaturas)
+	Pools             *kxdb.Pools
+	Redis             *redis.Client // nil → dashboards sem cache (computa sempre)
+	S3                *s3.Client    // nil → retenção não remove objetos (pula fotos/assinaturas)
+	BackupDatabaseURL string
+	BackupStore       BackupObjectStore // nil → usa S3; explícito nos testes
 }
 
 // Service concentra os consumidores, tickers e o estado compartilhado.
@@ -43,6 +46,13 @@ type Service struct {
 	pools *kxdb.Pools
 	redis *redis.Client
 	s3    *s3.Client
+
+	backupDatabaseURL string
+	backupStore       BackupObjectStore
+	backupLookPath    backupLookPathFunc
+	backupCommand     backupCommandFunc
+	backupMetadata    backupMetadataFunc
+	backupAudit       backupAuditFunc
 
 	hub *Hub
 
@@ -54,7 +64,14 @@ type Service struct {
 }
 
 func NewService(d Deps) *Service {
-	return &Service{pools: d.Pools, redis: d.Redis, s3: d.S3, hub: NewHub()}
+	backupStore := d.BackupStore
+	if backupStore == nil && d.S3 != nil {
+		backupStore = d.S3
+	}
+	return &Service{
+		pools: d.Pools, redis: d.Redis, s3: d.S3, hub: NewHub(),
+		backupDatabaseURL: d.BackupDatabaseURL, backupStore: backupStore,
+	}
 }
 
 // Hub expõe o fan-out SSE (o handler /stream assina; o consumidor sse publica).

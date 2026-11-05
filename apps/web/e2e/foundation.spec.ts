@@ -25,18 +25,30 @@ test("partner_admin alterna tenant e atualiza marca", async ({ page }) => {
 });
 
 const routes = [
-  "/cadastros/unidades", "/cadastros/usuarios",
-  "/cadastros/templates", "/cadastros/templates/template-e2e", "/configuracoes/marca", "/configuracoes/notificacoes",
-  "/configuracoes/retencao", "/configuracoes/auditoria", "/modulos/gestao-diaria", "/modulos/pecas",
-  "/modulos/almoxarifado", "/modulos/dados-operacao", "/modulos/visao-historica", "/modulos/portal-distribuidor", "/modulos/servicos",
-];
+  { path: "/cadastros/unidades", heading: "Unidades" },
+  { path: "/cadastros/usuarios", heading: "Usuários" },
+  { path: "/cadastros/templates", heading: "Templates de vistoria" },
+  { path: "/cadastros/templates/template-e2e", heading: "Vistoria Pré-Viagem" },
+  { path: "/configuracoes/marca", heading: "Marca white-label" },
+  { path: "/configuracoes/notificacoes", heading: "Notificações" },
+  { path: "/configuracoes/retencao", heading: "Retenção de dados" },
+  { path: "/configuracoes/auditoria", heading: "Auditoria" },
+  { path: "/modulos/gestao-diaria", heading: "Gestão diária" },
+  { path: "/modulos/pecas", heading: "Peças" },
+  { path: "/modulos/almoxarifado", heading: "Almoxarifado" },
+  { path: "/modulos/dados-operacao", heading: "Dados da operação" },
+  { path: "/modulos/visao-historica", heading: "Visão histórica" },
+  { path: "/modulos/portal-distribuidor", heading: "Portal do distribuidor" },
+  { path: "/modulos/servicos", heading: "Serviços" },
+] as const;
 
-for (const route of routes) test(`rota ${route} sem erro de console`, async ({ page }) => {
+for (const route of routes) test(`rota ${route.path} sem erro de console`, async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
-  await page.goto(route);
-  await expect(page.getByRole("heading", { name: "Em construção" })).toBeVisible();
+  await page.goto(route.path);
+  await expect(page.getByRole("heading", { name: route.heading, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Em construção" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

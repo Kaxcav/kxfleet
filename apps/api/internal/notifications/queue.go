@@ -137,12 +137,9 @@ func (s *Service) deliverEmail(ctx context.Context, n dbgen.Notification) error 
 }
 
 func (s *Service) deliverPush(ctx context.Context, n dbgen.Notification) error {
-	var p struct {
-		Title  string `json:"title"`
-		Reason string `json:"reason"`
-	}
-	if err := json.Unmarshal(n.Payload, &p); err != nil {
-		return fmt.Errorf("payload de push: %w", err)
+	title, reason, data, err := notificationPushContent(n.Payload, n.ID.String())
+	if err != nil {
+		return err
 	}
 	tokens, err := dbgen.New(s.pools.Worker).ListPushTokensByUsers(ctx, []uuid.UUID{n.UserID})
 	if err != nil {
@@ -158,10 +155,23 @@ func (s *Service) deliverPush(ctx context.Context, n dbgen.Notification) error {
 		if !tk.PushToken.Valid {
 			continue
 		}
-		if err := s.push.SendPush(ctx, tk.PushToken.String, p.Title, p.Reason,
-			map[string]any{"notification_id": n.ID.String()}); err != nil {
+		if err := s.push.SendPush(ctx, tk.PushToken.String, title, reason, data); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func notificationPushContent(payload []byte, notificationID string) (string, string, map[string]any, error) {
+	var data map[string]any
+	if err := json.Unmarshal(payload, &data); err != nil {
+		return "", "", nil, fmt.Errorf("payload de push: %w", err)
+	}
+	if data == nil {
+		return "", "", nil, errors.New("payload de push: objeto ausente")
+	}
+	title, _ := data["title"].(string)
+	reason, _ := data["reason"].(string)
+	data["notification_id"] = notificationID
+	return title, reason, data, nil
 }

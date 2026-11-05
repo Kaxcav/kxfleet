@@ -17,9 +17,9 @@ test("detalhe do veículo reúne health, timeline, NCs, OS e QR", async ({ page 
 
 test("alertas reconhecem e resolvem; regras podem ser criadas", async ({ page }) => {
   await page.goto("/alertas");
-  await page.getByRole("button", { name: "Reconhecer", exact: true }).click();
+  await page.getByRole("button", { name: "Reconhecer", exact: true }).first().click();
   await expect(page.getByText("Alerta reconhecido.")).toBeVisible();
-  await page.getByRole("button", { name: "Resolver", exact: true }).click();
+  await page.getByRole("button", { name: "Resolver", exact: true }).first().click();
   await expect(page.getByText("Alerta resolvido.")).toBeVisible();
   await page.goto("/alertas/regras");
   await page.getByRole("button", { name: "Nova regra", exact: true }).click();

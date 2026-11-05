@@ -6,8 +6,10 @@
 package s3
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -56,6 +58,54 @@ func (c *Client) Delete(ctx context.Context, key string) error {
 	})
 	if err != nil {
 		return fmt.Errorf("s3: delete %s: %w", key, err)
+	}
+	return nil
+}
+
+// GetBytes lê o objeto completo e devolve também o Content-Type informado
+// pelo armazenamento.
+func (c *Client) GetBytes(ctx context.Context, key string) ([]byte, string, error) {
+	out, err := c.api.GetObject(ctx, &awss3.GetObjectInput{
+		Bucket: aws.String(c.bucket),
+		Key:    aws.String(key),
+	})
+	if err != nil {
+		return nil, "", fmt.Errorf("s3: get %s: %w", key, err)
+	}
+	defer out.Body.Close()
+	body, err := io.ReadAll(out.Body)
+	if err != nil {
+		return nil, "", fmt.Errorf("s3: ler %s: %w", key, err)
+	}
+	return body, aws.ToString(out.ContentType), nil
+}
+
+// PutBytes grava um objeto sem presign, preservando seu Content-Type e tamanho.
+func (c *Client) PutBytes(ctx context.Context, key, contentType string, body []byte) error {
+	_, err := c.api.PutObject(ctx, &awss3.PutObjectInput{
+		Bucket:        aws.String(c.bucket),
+		Key:           aws.String(key),
+		ContentType:   aws.String(contentType),
+		ContentLength: aws.Int64(int64(len(body))),
+		Body:          bytes.NewReader(body),
+	})
+	if err != nil {
+		return fmt.Errorf("s3: put %s: %w", key, err)
+	}
+	return nil
+}
+
+// PutObject grava um stream com Content-Type e tamanho conhecidos.
+func (c *Client) PutObject(ctx context.Context, key, contentType string, body io.Reader, size int64) error {
+	_, err := c.api.PutObject(ctx, &awss3.PutObjectInput{
+		Bucket:        aws.String(c.bucket),
+		Key:           aws.String(key),
+		ContentType:   aws.String(contentType),
+		ContentLength: aws.Int64(size),
+		Body:          body,
+	})
+	if err != nil {
+		return fmt.Errorf("s3: put %s: %w", key, err)
 	}
 	return nil
 }

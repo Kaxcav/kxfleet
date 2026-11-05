@@ -56,20 +56,25 @@ func (e *HashMismatchError) Error() string {
 	return "checklist: payload_hash divergente no checklist " + e.ClientID
 }
 
+// ObjectFetcher permite substituir o armazenamento de objetos nos testes de PDF.
+type ObjectFetcher func(ctx context.Context, key string) ([]byte, string, error)
+
 // Deps do construtor — montadas em cmd/api/main.go e nos testes.
 type Deps struct {
-	Pools *kxdb.Pools
-	S3    *s3.Client // nil → presign/leitura assinada indisponíveis (500)
+	Pools         *kxdb.Pools
+	S3            *s3.Client // nil → presign/leitura assinada indisponíveis (500)
+	ObjectFetcher ObjectFetcher
 }
 
 // Service implementa a interface checklist da Parte 8.4.
 type Service struct {
-	pools *kxdb.Pools
-	s3    *s3.Client
+	pools         *kxdb.Pools
+	s3            *s3.Client
+	ObjectFetcher ObjectFetcher
 }
 
 func NewService(d Deps) *Service {
-	return &Service{pools: d.Pools, s3: d.S3}
+	return &Service{pools: d.Pools, s3: d.S3, ObjectFetcher: d.ObjectFetcher}
 }
 
 // inTx executa fn numa transação de request com o escopo RLS do principal,

@@ -1,0 +1,83 @@
+name: deploy-web
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "packages/ui/**"
+      - "packages/contracts/**"
+      - "packages/config/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/deploy-web.yml"
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: deploy-web-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: pnpm install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build web
+        run: pnpm --filter web build
+        env:
+          VITE_API_URL: ${{ vars.PUBLIC_API_URL }}
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+
+      - name: Renderiza _headers de produção
+        env:
+          PUBLIC_DOMAIN: ${{ vars.PUBLIC_DOMAIN }}
+          SENTRY_INGEST_HOST: ${{ vars.SENTRY_INGEST_HOST }}
+          R2_SIGNED_HOST: ${{ vars.R2_SIGNED_HOST }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          values = {key: os.environ.get(key, "").strip() for key in ("PUBLIC_DOMAIN", "SENTRY_INGEST_HOST", "R2_SIGNED_HOST")}
+          for key, value in values.items():
+              if not value or any(char in value for char in "\r\n /"):
+                  raise SystemExit(f"{key} deve conter somente o host, sem scheme, path ou espaços")
+          path = Path("apps/web/dist/_headers")
+          if not path.is_file():
+              raise SystemExit("apps/web/dist/_headers não foi gerado")
+          content = path.read_text(encoding="utf-8")
+          content = content.replace("<dominio>", values["PUBLIC_DOMAIN"])
+          content = content.replace("<ingest-sentry>", values["SENTRY_INGEST_HOST"])
+          content = content.replace("<host-r2-assinado>", values["R2_SIGNED_HOST"])
+          if "<dominio>" in content or "<ingest-sentry>" in content or "<host-r2-assinado>" in content:
+              raise SystemExit("placeholders de _headers não substituídos")
+          path.write_text(content, encoding="utf-8")
+          PY
+          test -f apps/web/dist/_headers
+
+      - name: Deploy Cloudflare Pages
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          command: pages deploy apps/web/dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main

@@ -2432,7 +2432,7 @@ components:
       properties:
         cnh_number:
           type: string
-          description: Encriptado em AES-256-GCM antes de gravar (key_version k1)
+          description: Encriptado em AES-256-GCM antes de gravar (key_version da chave atual; default k1)
         cnh_category:
           type: string
         cnh_expiry:

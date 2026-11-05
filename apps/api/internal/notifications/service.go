@@ -4,8 +4,8 @@
 // com backoff exponencial (visibility timeout + Mark* em txs curtas) e os
 // handlers /notifications do próprio usuário.
 //
-// Canais: email (Resend ou log em demo), push (stub Expo), inapp (a linha da
-// tabela É a entrega — o app lê via API), whatsapp/teams (stub log).
+// Canais: email (Resend ou log em demo), push (Expo ou log sem token), inapp
+// (a linha da tabela É a entrega — o app lê via API), whatsapp/teams (stub log).
 // O e-mail transacional da Etapa 3/4 (forgot/reset/invite) também passa por
 // aqui via EnqueueEmail (decisão #30).
 package notifications
@@ -27,7 +27,7 @@ type EmailAdapter interface {
 	Send(ctx context.Context, to, subject, html string) error
 }
 
-// PushAdapter entrega push para um token de dispositivo (stub Expo em push.go).
+// PushAdapter entrega push para um token de dispositivo (Expo em push.go).
 type PushAdapter interface {
 	SendPush(ctx context.Context, token, title, body string, data map[string]any) error
 }

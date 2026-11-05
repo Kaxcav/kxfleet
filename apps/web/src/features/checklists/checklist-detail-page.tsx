@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ArrowLeft, MapPin } from "lucide-react";
+import { ArrowLeft, FileDown, MapPin } from "lucide-react";
+import { toast } from "sonner";
 import { Button, Card, CardContent, CardHeader, CardTitle, ChecklistItemRow, PhotoLightbox, Separator, StatusBadge } from "ui";
-import { api } from "../../lib/api";
+import { api, apiBaseUrl } from "../../lib/api";
 import { unwrap, useBusinessContext, type ChecklistDetail } from "../shared/api";
+import { downloadFile } from "../shared/download";
 import { ErrorState, formatDateTime, PageHeader, PageSkeleton } from "../shared/states";
 import { ChecklistMap } from "./checklist-map";
 
@@ -15,6 +17,7 @@ export function ChecklistDetailPage() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const { tenantId } = useBusinessContext();
   const query = useQuery({ queryKey: ["checklist", tenantId, id], queryFn: () => unwrap(api.GET("/checklists/{id}", { params: { path: { id } } })) });
+  const pdf = useMutation({ mutationFn: () => downloadFile(`${apiBaseUrl()}/checklists/${id}/pdf`, `vistoria-${id}.pdf`), onError: (error) => toast.error(error.message) });
   const sections = useMemo(() => {
     const grouped = new Map<string, ChecklistDetail["items"]>();
     for (const item of query.data?.items ?? []) grouped.set(item.section_code, [...grouped.get(item.section_code) ?? [], item]);
@@ -28,7 +31,7 @@ export function ChecklistDetailPage() {
   return (
     <div>
       <Button variant="ghost" size="sm" className="mb-3" asChild><Link to="/checklists"><ArrowLeft aria-hidden="true" />Voltar para vistorias</Link></Button>
-      <PageHeader title={`Vistoria ${checklist.vehicle_plate ?? id}`} description={`${checklist.unit_name ?? "Unidade não identificada"} · ${formatDateTime(checklist.completed_at)}`} actions={<StatusBadge status={checklist.result} />} />
+      <PageHeader title={`Vistoria ${checklist.vehicle_plate ?? id}`} description={`${checklist.unit_name ?? "Unidade não identificada"} · ${formatDateTime(checklist.completed_at)}`} actions={<><StatusBadge status={checklist.result} /><Button variant="outline" disabled={pdf.isPending} onClick={() => pdf.mutate()}><FileDown aria-hidden="true" />{pdf.isPending ? "Gerando PDF…" : "Baixar PDF"}</Button></>} />
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <div className="space-y-6">
           <Card><CardHeader><CardTitle>Resumo</CardTitle></CardHeader><CardContent><dl className="grid gap-4 sm:grid-cols-2"><div><dt className="text-xs text-muted-foreground">Inspetor</dt><dd className="mt-1 text-sm">{checklist.inspector_name ?? "Não identificado"}</dd></div><div><dt className="text-xs text-muted-foreground">Odômetro</dt><dd className="mt-1 font-mono text-sm tabular-nums">{checklist.odometer_km !== undefined && checklist.odometer_km !== null ? `${new Intl.NumberFormat("pt-BR").format(checklist.odometer_km)} km` : "—"}</dd></div><div><dt className="text-xs text-muted-foreground">Início</dt><dd className="mt-1 text-sm">{formatDateTime(checklist.started_at)}</dd></div><div><dt className="text-xs text-muted-foreground">Envio</dt><dd className="mt-1 text-sm">{formatDateTime(checklist.submitted_at)}</dd></div></dl><Separator className="my-4" /><div className="flex flex-wrap gap-2">{data.vehicles.map((vehicle) => <Link key={vehicle.vehicle_id} to="/veiculos/$id" params={{ id: vehicle.vehicle_id }} className="rounded-md border px-3 py-2 font-mono text-sm font-semibold hover:bg-accent"><span className="mr-2 font-sans text-xs font-normal text-muted-foreground">{vehicle.role === "primary" ? "Cavalo" : "Carreta"}</span>{vehicle.plate ?? vehicle.vehicle_id}</Link>)}</div></CardContent></Card>

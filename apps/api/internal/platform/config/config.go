@@ -10,8 +10,8 @@ import (
 	"github.com/kelseyhightower/envconfig"
 )
 
-// Config espelha a lista exata da Parte 8.5 da spec.
-// Todo campo string é obrigatório; bool/int/string com default são opcionais.
+// Config espelha as variáveis da Parte 8.5 da spec.
+// Strings sem default ou optional são obrigatórias.
 type Config struct {
 	DatabaseURL        string `envconfig:"DATABASE_URL"`
 	DatabaseURLWorker  string `envconfig:"DATABASE_URL_WORKER"`
@@ -24,8 +24,9 @@ type Config struct {
 	SessionSecret      string `envconfig:"SESSION_SECRET"`
 	JWTPrivateKeyB64   string `envconfig:"JWT_PRIVATE_KEY_B64"`
 	FieldKeyK1B64      string `envconfig:"FIELD_KEY_K1_B64"`
+	FieldKeyVersion    string `envconfig:"FIELD_KEY_VERSION" default:"k1"`
 	ResendAPIKey       string `envconfig:"RESEND_API_KEY"`
-	SentryDSN          string `envconfig:"SENTRY_DSN"`
+	SentryDSN          string `envconfig:"SENTRY_DSN" optional:"true"`
 	ExpoAccessToken    string `envconfig:"EXPO_ACCESS_TOKEN"`
 	WebOrigin          string `envconfig:"WEB_ORIGIN"`
 	PublicAPIURL       string `envconfig:"PUBLIC_API_URL"`
@@ -47,7 +48,7 @@ func Load() (Config, error) {
 	for i := range t.NumField() {
 		f := t.Field(i)
 		s, ok := v.Field(i).Interface().(string)
-		if !ok || f.Tag.Get("default") != "" {
+		if !ok || f.Tag.Get("default") != "" || f.Tag.Get("optional") == "true" {
 			continue
 		}
 		if strings.TrimSpace(s) == "" {

@@ -28,8 +28,8 @@ import (
 
 // Name/StartFromLatest satisfazem a interface metrics.Consumer
 // (estrutural — este pacote não importa metrics).
-func (s *Service) Name() string           { return "notifications" }
-func (s *Service) StartFromLatest() bool  { return true }
+func (s *Service) Name() string          { return "notifications" }
+func (s *Service) StartFromLatest() bool { return true }
 
 // Apply enfileira as notificações do evento na tx do consumidor.
 func (s *Service) Apply(ctx context.Context, _ pgx.Tx, q *dbgen.Queries, ev dbgen.Event) error {
@@ -50,11 +50,13 @@ func (s *Service) Apply(ctx context.Context, _ pgx.Tx, q *dbgen.Queries, ev dbge
 func (s *Service) onAlertTriggered(ctx context.Context, q *dbgen.Queries, ev dbgen.Event) error {
 	var p struct {
 		Alert struct {
-			ID       string  `json:"id"`
-			Severity string  `json:"severity"`
-			RuleID   *string `json:"rule_id"`
-			RuleName string  `json:"rule_name"`
-			UnitID   *string `json:"unit_id"`
+			ID          string  `json:"id"`
+			Severity    string  `json:"severity"`
+			SubjectType string  `json:"subject_type"`
+			SubjectID   string  `json:"subject_id"`
+			RuleID      *string `json:"rule_id"`
+			RuleName    string  `json:"rule_name"`
+			UnitID      *string `json:"unit_id"`
 		} `json:"alert"`
 	}
 	if err := json.Unmarshal(ev.Payload, &p); err != nil {
@@ -90,10 +92,15 @@ func (s *Service) onAlertTriggered(ctx context.Context, q *dbgen.Queries, ev dbg
 		allowed["email"] = true
 	}
 
-	payload, err := json.Marshal(map[string]any{
+	data := map[string]any{
 		"kind": "alert", "alert_id": alertID.String(),
 		"title": p.Alert.RuleName, "severity": p.Alert.Severity,
-	})
+	}
+	if p.Alert.SubjectType != "" && p.Alert.SubjectID != "" {
+		data["subject_type"] = p.Alert.SubjectType
+		data["subject_id"] = p.Alert.SubjectID
+	}
+	payload, err := json.Marshal(data)
 	if err != nil {
 		return fmt.Errorf("notifications: payload alerta: %w", err)
 	}

@@ -9,6 +9,7 @@ export type RUMSample = components["schemas"]["RUMSample"];
 
 const configuredOrigin = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:8080";
 export const API_URL = `${configuredOrigin.replace(/\/$/, "")}${configuredOrigin.replace(/\/$/, "").endsWith("/v1") ? "" : "/v1"}`;
+export function apiBaseUrl(): string { return API_URL; }
 
 let csrfToken: string | undefined;
 let activeTenantId: string | undefined;

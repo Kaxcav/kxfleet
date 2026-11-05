@@ -919,7 +919,7 @@ type Adapter interface { Send(ctx, Notification) error }   // push (Expo), email
 
 - Erros: `problem+json` `{type:"urn:kxfleet:<code>", title, status, detail, instance, errors:[{field,message}]}`; `code` em snake_case estável.
 - Commits: Conventional Commits; 1 etapa = 1 branch `etapa/NN-slug` = 1 PR.
-- Env validado no boot (`kelseyhightower/envconfig`): `DATABASE_URL` (role `kxfleet_api`), `DATABASE_URL_WORKER` (role `kxfleet_worker`), `DATABASE_URL_MIGRATE`, `REDIS_URL, S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY, SESSION_SECRET, JWT_PRIVATE_KEY_B64, FIELD_KEY_K1_B64, RESEND_API_KEY, SENTRY_DSN, EXPO_ACCESS_TOKEN, WEB_ORIGIN, PUBLIC_API_URL, DEMO_MODE, API_INSTANCES` (default 1) — ausência = falha rápida com mensagem. Web: `VITE_API_URL`, `VITE_SENTRY_DSN`.
+- Env validado no boot (`kelseyhightower/envconfig`): `DATABASE_URL` (role `kxfleet_api`), `DATABASE_URL_WORKER` (role `kxfleet_worker`), `DATABASE_URL_MIGRATE`, `REDIS_URL, S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY, SESSION_SECRET, JWT_PRIVATE_KEY_B64, FIELD_KEY_K1_B64, FIELD_KEY_VERSION` (default `k1`), `RESEND_API_KEY, EXPO_ACCESS_TOKEN, WEB_ORIGIN, PUBLIC_API_URL, DEMO_MODE, API_INSTANCES` (default 1) — ausência = falha rápida com mensagem. `SENTRY_DSN` é opcional e vazio desabilita o Sentry. Web: `VITE_API_URL`, `VITE_SENTRY_DSN`.
 - Go: `golangci-lint` (errcheck, govet, staticcheck, depguard entre módulos), sem `panic` fora de `main`, contextos em tudo.
 - TS: strict, `noUncheckedIndexedAccess`, ESLint + `eslint-plugin-react-hooks` recommended (regras do compiler), Prettier.
 - Nomes: tabelas e colunas em snake_case inglês; UI em pt-BR; rotas web em pt-BR; rotas API em inglês.

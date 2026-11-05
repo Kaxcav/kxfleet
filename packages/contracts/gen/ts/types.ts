@@ -1261,7 +1261,7 @@ export interface components {
             memberships: components["schemas"]["MembershipInput"][];
         };
         DriverProfileInput: {
-            /** @description Encriptado em AES-256-GCM antes de gravar (key_version k1) */
+            /** @description Encriptado em AES-256-GCM antes de gravar (key_version da chave atual; default k1) */
             cnh_number?: string;
             cnh_category?: string;
             /** Format: date */
