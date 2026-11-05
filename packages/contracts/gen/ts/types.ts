@@ -2685,6 +2685,8 @@ export interface operations {
                 tenant?: components["parameters"]["TenantSelector"];
                 unit_id?: string;
                 status?: components["schemas"]["VehicleStatus"];
+                /** @description Somente veículos ativos sem checklist há mais que cadência+1 dias civis na timezone da unidade */
+                overdue?: boolean;
                 /** @description Busca por placa ou número de frota */
                 q?: string;
                 /** @description Cursor opaco da página anterior (paginação keyset) */
@@ -3496,6 +3498,10 @@ export interface operations {
                 vehicle_id?: string;
                 unit_id?: string;
                 nc_category_id?: string;
+                /** @description Início de completed_at (inclusivo; dia civil convertido para UTC pelo cliente) */
+                from?: string;
+                /** @description Fim de completed_at (exclusivo; início do dia civil seguinte) */
+                to?: string;
                 /** @description Cursor opaco da página anterior (paginação keyset) */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
@@ -3852,6 +3858,8 @@ export interface operations {
                 tenant?: components["parameters"]["TenantSelector"];
                 status?: components["schemas"]["AlertStatus"];
                 severity?: components["schemas"]["Severity"];
+                /** @description Recorte de unidade, sempre intersectado ao escopo efetivo do principal */
+                unit_id?: string;
                 /** @description Cursor opaco da página anterior (paginação keyset) */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];

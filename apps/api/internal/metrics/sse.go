@@ -46,15 +46,25 @@ type wireEvent struct {
 	Data []byte
 }
 
+type subscriber struct {
+	events   chan wireEvent
+	overflow chan struct{}
+	once     sync.Once
+}
+
+func (s *subscriber) signalOverflow() {
+	s.once.Do(func() { close(s.overflow) })
+}
+
 // Hub é o fan-out in-process por tenant (+ bridge Redis multi-instância).
 type Hub struct {
 	mu    sync.RWMutex
-	subs  map[uuid.UUID]map[chan wireEvent]struct{}
+	subs  map[uuid.UUID]map[*subscriber]struct{}
 	redis *redis.Client // não-nil só com APIInstances > 1
 }
 
 func NewHub() *Hub {
-	return &Hub{subs: map[uuid.UUID]map[chan wireEvent]struct{}{}}
+	return &Hub{subs: map[uuid.UUID]map[*subscriber]struct{}{}}
 }
 
 // EnableRedisFanout liga o pub/sub multi-instância (API_INSTANCES > 1).
@@ -69,22 +79,22 @@ type sseRedisMessage struct {
 	Data     json.RawMessage `json:"data"`
 }
 
-// Subscribe registra um canal por cliente (buffer 64; cliente lento perde
-// eventos e reconecta com Last-Event-ID).
-func (h *Hub) Subscribe(tenant uuid.UUID) chan wireEvent {
-	ch := make(chan wireEvent, 64)
+// Subscribe registra um canal por cliente (buffer 64). Overflow é sinalizado
+// em canal próprio; o canal de eventos nunca é fechado pelo publicador.
+func (h *Hub) Subscribe(tenant uuid.UUID) *subscriber {
+	sub := &subscriber{events: make(chan wireEvent, 64), overflow: make(chan struct{})}
 	h.mu.Lock()
 	if h.subs[tenant] == nil {
-		h.subs[tenant] = map[chan wireEvent]struct{}{}
+		h.subs[tenant] = map[*subscriber]struct{}{}
 	}
-	h.subs[tenant][ch] = struct{}{}
+	h.subs[tenant][sub] = struct{}{}
 	h.mu.Unlock()
-	return ch
+	return sub
 }
 
-func (h *Hub) Unsubscribe(tenant uuid.UUID, ch chan wireEvent) {
+func (h *Hub) Unsubscribe(tenant uuid.UUID, sub *subscriber) {
 	h.mu.Lock()
-	delete(h.subs[tenant], ch)
+	delete(h.subs[tenant], sub)
 	if len(h.subs[tenant]) == 0 {
 		delete(h.subs, tenant)
 	}
@@ -111,10 +121,13 @@ func (h *Hub) Publish(ctx context.Context, tenant uuid.UUID, we wireEvent) {
 func (h *Hub) publishLocal(tenant uuid.UUID, we wireEvent) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
-	for ch := range h.subs[tenant] {
+	for sub := range h.subs[tenant] {
 		select {
-		case ch <- we:
-		default: // cliente lento: perde o evento; reconecta com Last-Event-ID
+		case sub.events <- we:
+		default:
+			// O handler encerra esta conexão; a reconexão nativa reenvia
+			// Last-Event-ID e recupera os eventos pelo replay do banco.
+			sub.signalOverflow()
 		}
 	}
 }
@@ -238,8 +251,8 @@ func (s *Service) StreamHandler() http.Handler {
 		// Subscribe ANTES do replay: eventos que chegarem entre a leitura do
 		// replay e o início do live não se perdem (o filtro de seq abaixo
 		// descarta duplicatas).
-		ch := s.hub.Subscribe(tenant)
-		defer s.hub.Unsubscribe(tenant, ch)
+		sub := s.hub.Subscribe(tenant)
+		defer s.hub.Unsubscribe(tenant, sub)
 
 		var lastSeq int64
 		if h := r.Header.Get("Last-Event-ID"); h != "" {
@@ -276,13 +289,15 @@ func (s *Service) StreamHandler() http.Handler {
 			select {
 			case <-r.Context().Done():
 				return
-			case we := <-ch:
+			case we := <-sub.events:
 				if we.Seq <= lastSeq {
 					continue // já coberto pelo replay
 				}
 				writeSSE(w, we)
 				lastSeq = we.Seq
 				flusher.Flush()
+			case <-sub.overflow:
+				return // força reconexão + Last-Event-ID + replay
 			case <-heartbeat.C:
 				_, _ = io.WriteString(w, ": ping\n\n")
 				flusher.Flush()

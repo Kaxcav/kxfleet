@@ -69,6 +69,9 @@ func (h *API) ListVehicles(ctx context.Context, request genapi.ListVehiclesReque
 	if request.Params.Q != nil && *request.Params.Q != "" {
 		params.Q = pgtype.Text{String: *request.Params.Q, Valid: true}
 	}
+	if request.Params.Overdue != nil {
+		params.Overdue = pgtype.Bool{Bool: *request.Params.Overdue, Valid: true}
+	}
 	err = h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
 		rows, err := q.ListVehicles(ctx, params)
 		if err != nil {

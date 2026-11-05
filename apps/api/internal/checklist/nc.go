@@ -69,6 +69,12 @@ func (s *Service) ListNonconformities(ctx context.Context, p httpx.Principal, pa
 	if params.Severity != nil {
 		args.Severity = pgtype.Text{String: string(*params.Severity), Valid: true}
 	}
+	if params.From != nil {
+		args.FromTs = pgtype.Timestamptz{Time: params.From.UTC(), Valid: true}
+	}
+	if params.To != nil {
+		args.ToTs = pgtype.Timestamptz{Time: params.To.UTC(), Valid: true}
+	}
 	if args.ScopeUnitIds != nil && len(args.ScopeUnitIds) == 0 {
 		return &genapi.NonconformityPage{Items: []genapi.Nonconformity{}}, nil
 	}

@@ -187,7 +187,9 @@ from alerts
 where tenant_id = sqlc.arg(tenant_id)
   and (sqlc.narg(status)::text is null or status = sqlc.narg(status)::text)
   and (sqlc.narg(severity)::text is null or severity = sqlc.narg(severity)::text)
-  and (sqlc.narg(cursor)::uuid is null or id < sqlc.narg(cursor)::uuid)
+  and (coalesce(cardinality(sqlc.arg(unit_ids)::uuid[]), 0) = 0 or unit_id = any(sqlc.arg(unit_ids)::uuid[]))
+  and (sqlc.narg(cursor_ts)::timestamptz is null
+       or (triggered_at, id) < (sqlc.narg(cursor_ts)::timestamptz, sqlc.narg(cursor_id)::uuid))
 order by triggered_at desc, id desc
 limit sqlc.arg(lim);
 
@@ -202,6 +204,7 @@ returning id, tenant_id, rule_id, unit_id, subject_type, subject_id, severity, s
 update alerts
 set status = 'acknowledged', acknowledged_by = $2, acknowledged_at = now()
 where id = $1 and status = 'triggered'
+  and (coalesce(cardinality(sqlc.arg(scope_unit_ids)::uuid[]), 0) = 0 or unit_id = any(sqlc.arg(scope_unit_ids)::uuid[]))
 returning id, tenant_id, rule_id, unit_id, subject_type, subject_id, severity, status, explanation,
        dedupe_key, triggered_at, acknowledged_by, acknowledged_at, resolved_at;
 
@@ -209,6 +212,7 @@ returning id, tenant_id, rule_id, unit_id, subject_type, subject_id, severity, s
 update alerts
 set status = 'resolved', resolved_at = now()
 where id = $1 and status in ('triggered', 'acknowledged')
+  and (coalesce(cardinality(sqlc.arg(scope_unit_ids)::uuid[]), 0) = 0 or unit_id = any(sqlc.arg(scope_unit_ids)::uuid[]))
 returning id, tenant_id, rule_id, unit_id, subject_type, subject_id, severity, status, explanation,
        dedupe_key, triggered_at, acknowledged_by, acknowledged_at, resolved_at;
 

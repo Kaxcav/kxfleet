@@ -1003,7 +1003,7 @@ where c.tenant_id = $1
   and ($3::uuid is null or c.inspector_user_id = $3::uuid)
   and ($4::text is null or c.result = $4::text)
   and ($5::timestamptz is null or c.completed_at >= $5::timestamptz)
-  and ($6::timestamptz is null or c.completed_at <= $6::timestamptz)
+  and ($6::timestamptz is null or c.completed_at < $6::timestamptz)
   and ($7::uuid is null or exists (
         select 1 from checklist_vehicles cvf
         where cvf.checklist_id = c.id and cvf.completed_at = c.completed_at
@@ -1136,12 +1136,14 @@ where n.tenant_id = $1
   and ($4::uuid is null or n.vehicle_id = $4::uuid)
   and ($5::uuid is null or n.unit_id = $5::uuid)
   and ($6::uuid is null or n.nc_category_id = $6::uuid)
-  and (coalesce(cardinality($7::uuid[]), 0) = 0
-       or n.unit_id = any($7::uuid[]))
-  and ($8::timestamptz is null
-       or (n.created_at, n.id) < ($8::timestamptz, $9::uuid))
+  and ($7::timestamptz is null or n.completed_at >= $7::timestamptz)
+  and ($8::timestamptz is null or n.completed_at < $8::timestamptz)
+  and (coalesce(cardinality($9::uuid[]), 0) = 0
+       or n.unit_id = any($9::uuid[]))
+  and ($10::timestamptz is null
+       or (n.created_at, n.id) < ($10::timestamptz, $11::uuid))
 order by n.created_at desc, n.id desc
-limit $10
+limit $12
 `
 
 type ListNonconformitiesParams struct {
@@ -1151,6 +1153,8 @@ type ListNonconformitiesParams struct {
 	VehicleID    *uuid.UUID         `json:"vehicle_id"`
 	UnitID       *uuid.UUID         `json:"unit_id"`
 	NcCategoryID *uuid.UUID         `json:"nc_category_id"`
+	FromTs       pgtype.Timestamptz `json:"from_ts"`
+	ToTs         pgtype.Timestamptz `json:"to_ts"`
 	ScopeUnitIds []uuid.UUID        `json:"scope_unit_ids"`
 	CursorTs     pgtype.Timestamptz `json:"cursor_ts"`
 	CursorID     *uuid.UUID         `json:"cursor_id"`
@@ -1187,6 +1191,8 @@ func (q *Queries) ListNonconformities(ctx context.Context, arg ListNonconformiti
 		arg.VehicleID,
 		arg.UnitID,
 		arg.NcCategoryID,
+		arg.FromTs,
+		arg.ToTs,
 		arg.ScopeUnitIds,
 		arg.CursorTs,
 		arg.CursorID,

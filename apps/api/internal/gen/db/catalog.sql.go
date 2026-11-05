@@ -1215,16 +1215,29 @@ func (q *Queries) ListUsersByTenant(ctx context.Context, arg ListUsersByTenantPa
 }
 
 const listVehicles = `-- name: ListVehicles :many
-select id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, status, odometer_km, qr_code, metadata, created_at, updated_at
-from vehicles
-where tenant_id = $1
-  and ($2::uuid is null or unit_id = $2::uuid)
-  and ($3::text is null or status = $3::text)
-  and ($4::text is null or plate ilike '%' || $4::text || '%' or fleet_number ilike '%' || $4::text || '%')
-  and ($5::uuid is null or id > $5::uuid)
-  and (coalesce(cardinality($6::uuid[]), 0) = 0 or unit_id = any($6::uuid[]))
-order by id
-limit $7
+select v.id, v.tenant_id, v.unit_id, v.plate, v.kind, v.brand, v.model, v.year, v.fleet_number, v.status, v.odometer_km, v.qr_code, v.metadata, v.created_at, v.updated_at
+from vehicles v
+join units u on u.id = v.unit_id
+join tenants t on t.id = v.tenant_id
+left join vehicle_state vs on vs.vehicle_id = v.id
+where v.tenant_id = $1
+  and ($2::uuid is null or v.unit_id = $2::uuid)
+  and ($3::text is null or v.status = $3::text)
+  and ($4::text is null or v.plate ilike '%' || $4::text || '%' or v.fleet_number ilike '%' || $4::text || '%')
+  and ($5::uuid is null or v.id > $5::uuid)
+  and (coalesce(cardinality($6::uuid[]), 0) = 0 or v.unit_id = any($6::uuid[]))
+  and (
+    not coalesce($7::bool, false)
+    or (
+      v.status = 'active'
+      and ((now() at time zone u.timezone)::date - coalesce(
+        (vs.last_checklist_at at time zone u.timezone)::date,
+        (v.created_at at time zone u.timezone)::date
+      )) > coalesce((t.settings ->> 'checklist_cadence_days')::int, 1) + 1
+    )
+  )
+order by v.id
+limit $8
 `
 
 type ListVehiclesParams struct {
@@ -1234,6 +1247,7 @@ type ListVehiclesParams struct {
 	Q            pgtype.Text `json:"q"`
 	Cursor       *uuid.UUID  `json:"cursor"`
 	ScopeUnitIds []uuid.UUID `json:"scope_unit_ids"`
+	Overdue      pgtype.Bool `json:"overdue"`
 	Lim          int32       `json:"lim"`
 }
 
@@ -1245,6 +1259,7 @@ func (q *Queries) ListVehicles(ctx context.Context, arg ListVehiclesParams) ([]V
 		arg.Q,
 		arg.Cursor,
 		arg.ScopeUnitIds,
+		arg.Overdue,
 		arg.Lim,
 	)
 	if err != nil {

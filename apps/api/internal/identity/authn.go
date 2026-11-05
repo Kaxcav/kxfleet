@@ -214,10 +214,11 @@ func (s *Service) resolveActiveTenant(r *http.Request, p *httpx.Principal) (uuid
 		return uuid.Nil, ErrTenantNotAllowed
 	}
 
-	// default: única membership de tenant
+	// default: primeira membership de tenant ou de unidade. Managers unit-scoped
+	// também precisam de tenant ativo para que seu escopo seja avaliado.
 	var tenantMemberships []uuid.UUID
 	for _, m := range p.Memberships {
-		if m.ScopeType == "tenant" && m.TenantID != nil {
+		if m.ScopeType != "partner" && m.TenantID != nil {
 			tenantMemberships = append(tenantMemberships, *m.TenantID)
 		}
 	}
