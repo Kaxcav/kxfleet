@@ -1,0 +1,68 @@
+appId: co.kxfleet.app
+env:
+  EMAIL: ${MAESTRO_EMAIL}
+  PASSWORD: ${MAESTRO_PASSWORD}
+  PLATE: ${MAESTRO_PLATE}
+  NOK_ANSWER_ID: ${MAESTRO_NOK_ANSWER_ID}
+  NOK_NOTE_ID: ${MAESTRO_NOK_NOTE_ID}
+  NOK_PHOTO_ID: ${MAESTRO_NOK_PHOTO_ID}
+---
+- launchApp:
+    clearState: true
+- inputText:
+    id: login-email
+    text: ${EMAIL}
+- inputText:
+    id: login-password
+    text: ${PASSWORD}
+- tapOn:
+    id: login-submit
+- inputText:
+    id: pin-input
+    text: "2468"
+- inputText:
+    id: pin-confirmation
+    text: "2468"
+- tapOn:
+    id: pin-submit
+- extendedWaitUntil:
+    visible:
+      id: start-inspection
+    timeout: 30000
+- tapOn:
+    id: start-inspection
+# O QR real é coberto no dispositivo; no emulador a identificação usa o mesmo cache por placa.
+- inputText:
+    id: plate-input
+    text: ${PLATE}
+- tapOn:
+    id: plate-search
+- tapOn:
+    id: confirm-vehicle
+# O item NOK configurado precisa estar na primeira seção; a câmera é real.
+- tapOn:
+    id: ${NOK_ANSWER_ID}
+- inputText:
+    id: ${NOK_NOTE_ID}
+    text: "Não conformidade registrada pelo teste offline"
+- tapOn:
+    id: ${NOK_PHOTO_ID}
+- tapOn:
+    id: capture-photo
+- runScript: scripts/answer-ok.js
+- swipe:
+    start: "45%,70%"
+    end: "65%,75%"
+    duration: 500
+- tapOn: Confirmar
+- runCommand: sh scripts/airplane.sh on
+- tapOn:
+    id: submit-inspection
+- assertVisible: Na fila
+- runCommand: sh scripts/airplane.sh off
+- extendedWaitUntil:
+    visible: Enviado ✓
+    timeout: 30000
+- tapOn:
+    id: sent-history
+- assertVisible: Enviado
