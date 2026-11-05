@@ -40,3 +40,38 @@ As seções serão consolidadas pelo orquestrador a partir das worktrees.
 - A suíte E2E usa API mockada. Login com o seed F7, replay SSE real e gravação em `rum_samples` precisam ser conferidos na validação integrada pelo orquestrador.
 - Os placeholders de domínio em `apps/web/public/_headers` devem ser substituídos na configuração de deploy da F13.
 - `lighthouserc.json` está presente, mas Lighthouse CI não foi executado nesta worktree; a automação completa pertence à F12. Acessibilidade foi verificada com axe e o budget JS foi medido diretamente com Brotli.
+
+
+## F9 — Web telas de negócio
+
+### Entrega
+
+- `Hoje` com os cinco KPIs contratuais, ações de `AttentionList`, criação de OS a partir da NC aberta, bloqueio/desbloqueio, feed atualizado por SSE e reconhecimento de alertas.
+- `Indicadores` com quatro abas, os 13 ids de widget, consulta em lote, skeleton/erro/retry por widget, aviso de `freshness_s > 60`, resumo textual e tabela alternativa. Todos os widgets têm drill-down; filtros contextuais vão na URL e filtros de telas anteriores são removidos.
+- `Checklists` com paginação keyset e scroll infinito; detalhe com veículos, resumo, itens por seção, mapa OSM, fotos em lightbox, NCs, assinatura e hash. Nenhum botão de PDF/Excel foi adicionado.
+- `Veículos` com busca/status/paginação; detalhe com health e componentes, timeline, NCs, OS, QR e bloqueio/desbloqueio. Nenhuma impressão de QR foi adicionada.
+- `NCs` com tabela TanStack Table + Virtual, filtros, paginação keyset sob demanda, criação de OS, resolução e descarte com motivo, individualmente e em lote. `Alertas` tem ack/resolve e paginação; `Regras` tem criar/editar/ativar/desativar/excluir com React Hook Form e o schema Zod gerado.
+- E2E do fluxo `login → Hoje → NC crítica → criar OS → abrir checklist → foto`, 13 drill-downs, reduced-motion, estados de erro/stale, paginação, ações e axe nas nove rotas de negócio.
+
+### Decisões
+
+1. `unit_id` representa o recorte vindo de drill-down e `unit` o seletor global; listas consultam `unit_id ?? unit`. KPIs de Hoje forçam `period=today` e removem `from/to`; drill-downs preservam somente tenant/unidade/período e os filtros do widget.
+2. `DataTableVirtual` usa linhas de 80 px, callbacks estáveis e `useFlushSync: false`. A ordenação vazia é constante e `autoResetAll: false` evita o ciclo de resets observado quando uma célula interativa atualizava estado. A seleção de NCs passa por `meta.ncSelection`, mantendo as definições de coluna estáveis. O teste de descarte em lote cobre a regressão que bloqueava o clique.
+3. Mutações em lote invalidam o estado também após falha parcial; ações incompatíveis com a máquina de estados ficam desabilitadas. O tipo da regra não é editável em PATCH, pois o contrato não aceita essa alteração; parâmetros numéricos vazios/NaN não são serializados.
+4. O E2E usa API e EventSource determinísticos para provar invalidação SSE em ≤ 2 s sem depender de timing de rede. Não se alteraram contratos gerados, API ou mobile.
+
+### Verificação em 2026-11-05
+
+- `pnpm lint` — 4 tasks verdes, sem avisos; `check-colors` verde.
+- `pnpm typecheck` — 4 tasks verdes.
+- `pnpm test` — 6 tasks verdes; web: 16 testes em 6 arquivos, incluindo 4 de mapeadores de widgets; UI: 3 testes de paridade.
+- `pnpm build` — 3 tasks verdes.
+- `pnpm --filter web test:e2e` — 56 testes verdes (inclui setup de login).
+- axe em `/`, `/indicadores`, `/checklists`, detalhe de checklist, `/veiculos`, detalhe de veículo, `/nao-conformidades`, `/alertas` e `/alertas/regras` — zero violações sérias/críticas.
+- `git diff --check` — limpo; nenhum `any`, `ts-ignore`, TODO, DEBUG ou botão fora do escopo nas features/domínio novos.
+
+### Pendências / limites do contrato atual
+
+1. `GET /vehicles` não expõe filtro `overdue`. O KPI `Sem vistoria` abre `/veiculos?attention=overdue` e apresenta aviso explícito, mas a lista não fica realmente filtrada. É necessário acrescentar o filtro à API/contrato para fechar este aceite sem N+1 no browser.
+2. `GET /nonconformities` não aceita `from/to`. Widgets de NC por período/mês navegam à lista, mas não aplicam um recorte temporal de drill-down. O contrato precisa receber esses filtros para concluir o comportamento sem truncar resultados no cliente.
+3. A suíte continua mockada; seed F7, injetor/SSE reais, replay e RUM devem ser validados na integração. Lighthouse CI não foi executado nesta worktree; a automação permanece na F12.
