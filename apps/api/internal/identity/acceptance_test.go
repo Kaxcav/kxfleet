@@ -159,7 +159,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		Email:    mailer,
 		Cfg:      identity.Config{WebOrigin: testWebOrigin, DemoMode: true},
 	})
-	mux, err := identity.NewMux(svc)
+	mux, err := identity.NewMux(svc, nil)
 	require.NoError(t, err)
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)

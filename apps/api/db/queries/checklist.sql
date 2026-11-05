@@ -1,177 +1,317 @@
--- checklist.sql — CRUD simples das tabelas do módulo checklist (Parte 8.4):
--- checklists, checklist_vehicles, checklist_items, checklist_photos,
--- nonconformities, work_orders, sync_batches.
+-- checklist.sql — módulo checklist (Parte 8.4, Etapa 5): ingestão idempotente
+-- de sync batches, fotos (presign/confirm), NCs, ordens de serviço e leitura
+-- enriquecida (plate/unit_name/inspector_name) para as listas e detalhes.
+-- Named args (decisão #12); checklists/checklist_vehicles/checklist_items são
+-- particionadas por mês — toda query por id aceita varrer partições.
 
--- checklists
--- name: GetChecklist :one
+-- checklists ----------------------------------------------------------------
+
+-- name: GetChecklistByID :one
 select id, tenant_id, unit_id, template_version_id, inspector_user_id, device_id, client_id,
        result, started_at, completed_at, submitted_at, geo_start_lat, geo_start_lng,
        geo_end_lat, geo_end_lng, odometer_km, signature_key, payload_hash, days_since_prev,
        synced_at, metadata, created_at
-from checklists where id = $1 and completed_at = $2;
+from checklists where id = sqlc.arg(id)
+limit 1;
 
 -- name: GetChecklistByClientID :one
 select id, tenant_id, unit_id, template_version_id, inspector_user_id, device_id, client_id,
        result, started_at, completed_at, submitted_at, geo_start_lat, geo_start_lng,
        geo_end_lat, geo_end_lng, odometer_km, signature_key, payload_hash, days_since_prev,
        synced_at, metadata, created_at
-from checklists where tenant_id = $1 and client_id = $2
+from checklists where tenant_id = sqlc.arg(tenant_id) and client_id = sqlc.arg(client_id)
 limit 1;
 
+-- ListChecklists enriquecida: unit_name, inspector_name e placa do veículo
+-- primário (lateral). Keyset por (completed_at, id) desc; filtro de escopo de
+-- unidades no padrão catalog (lista vazia = sem filtro… o handler nem chama).
 -- name: ListChecklists :many
-select id, tenant_id, unit_id, template_version_id, inspector_user_id, device_id, client_id,
-       result, started_at, completed_at, submitted_at, geo_start_lat, geo_start_lng,
-       geo_end_lat, geo_end_lng, odometer_km, signature_key, payload_hash, days_since_prev,
-       synced_at, metadata, created_at
-from checklists
-where tenant_id = $1
-  and ($2::uuid is null or unit_id = $2)
-  and ($3::uuid is null or inspector_user_id = $3)
-  and ($4::text is null or result = $4)
-  and ($5::timestamptz is null or completed_at >= $5)
-  and ($6::timestamptz is null or completed_at <= $6)
-  and ($7::timestamptz is null or (completed_at, id) < ($7, $8::uuid))
-order by completed_at desc, id desc
-limit $9;
+select c.id, c.tenant_id, c.unit_id, c.template_version_id, c.inspector_user_id, c.device_id, c.client_id,
+       c.result, c.started_at, c.completed_at, c.submitted_at, c.geo_start_lat, c.geo_start_lng,
+       c.geo_end_lat, c.geo_end_lng, c.odometer_km, c.signature_key, c.payload_hash, c.days_since_prev,
+       c.synced_at, c.metadata, c.created_at,
+       u.name as unit_name,
+       insp.name as inspector_name,
+       pv.plate as vehicle_plate
+from checklists c
+left join units u on u.id = c.unit_id
+left join users insp on insp.id = c.inspector_user_id
+left join lateral (
+  select v.plate
+  from checklist_vehicles cv
+  join vehicles v on v.id = cv.vehicle_id
+  where cv.checklist_id = c.id and cv.completed_at = c.completed_at and cv.role = 'primary'
+  limit 1
+) pv on true
+where c.tenant_id = sqlc.arg(tenant_id)
+  and (sqlc.narg(unit_id)::uuid is null or c.unit_id = sqlc.narg(unit_id)::uuid)
+  and (sqlc.narg(inspector_user_id)::uuid is null or c.inspector_user_id = sqlc.narg(inspector_user_id)::uuid)
+  and (sqlc.narg(result)::text is null or c.result = sqlc.narg(result)::text)
+  and (sqlc.narg(from_ts)::timestamptz is null or c.completed_at >= sqlc.narg(from_ts)::timestamptz)
+  and (sqlc.narg(to_ts)::timestamptz is null or c.completed_at <= sqlc.narg(to_ts)::timestamptz)
+  and (sqlc.narg(vehicle_id)::uuid is null or exists (
+        select 1 from checklist_vehicles cvf
+        where cvf.checklist_id = c.id and cvf.completed_at = c.completed_at
+          and cvf.vehicle_id = sqlc.narg(vehicle_id)::uuid))
+  and (coalesce(cardinality(sqlc.arg(scope_unit_ids)::uuid[]), 0) = 0
+       or c.unit_id = any(sqlc.arg(scope_unit_ids)::uuid[]))
+  and (sqlc.narg(cursor_ts)::timestamptz is null
+       or (c.completed_at, c.id) < (sqlc.narg(cursor_ts)::timestamptz, sqlc.narg(cursor_id)::uuid))
+order by c.completed_at desc, c.id desc
+limit sqlc.arg(lim);
+
+-- GetPrevCompletedAt — último checklist aceito que incluiu o veículo (qualquer
+-- papel), anterior a before_ts; base do days_since_prev (decisão #16: lido dos
+-- checklists na mesma tx — vehicle_state só é populado pelo consumidor da
+-- Etapa 6, com lag). pgx.ErrNoRows = primeiro checklist do veículo.
+-- name: GetPrevCompletedAt :one
+select c.completed_at
+from checklists c
+join checklist_vehicles cv
+  on cv.checklist_id = c.id and cv.completed_at = c.completed_at
+where c.tenant_id = sqlc.arg(tenant_id)
+  and cv.vehicle_id = sqlc.arg(vehicle_id)
+  and c.completed_at < sqlc.arg(before_ts)
+order by c.completed_at desc
+limit 1;
 
 -- name: InsertChecklist :one
 insert into checklists (id, tenant_id, unit_id, template_version_id, inspector_user_id, device_id,
                         client_id, result, started_at, completed_at, geo_start_lat, geo_start_lng,
                         geo_end_lat, geo_end_lng, odometer_km, signature_key, payload_hash,
                         days_since_prev, metadata)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+values (sqlc.arg(id), sqlc.arg(tenant_id), sqlc.arg(unit_id), sqlc.arg(template_version_id),
+        sqlc.arg(inspector_user_id), sqlc.arg(device_id), sqlc.arg(client_id), sqlc.arg(result),
+        sqlc.arg(started_at), sqlc.arg(completed_at), sqlc.arg(geo_start_lat), sqlc.arg(geo_start_lng),
+        sqlc.arg(geo_end_lat), sqlc.arg(geo_end_lng), sqlc.arg(odometer_km), sqlc.arg(signature_key),
+        sqlc.arg(payload_hash), sqlc.arg(days_since_prev), sqlc.arg(metadata))
 returning id, tenant_id, unit_id, template_version_id, inspector_user_id, device_id, client_id,
        result, started_at, completed_at, submitted_at, geo_start_lat, geo_start_lng,
        geo_end_lat, geo_end_lng, odometer_km, signature_key, payload_hash, days_since_prev,
        synced_at, metadata, created_at;
 
--- checklist_vehicles
+-- assinatura: presign localiza o checklist dono pela chave derivada do sha256;
+-- confirm reconhece a chave para devolver 204 sem evento (decisão #17).
+-- name: GetChecklistIDBySignatureHash :one
+select id, signature_key from checklists
+where tenant_id = sqlc.arg(tenant_id)
+  and signature_key like '%/' || sqlc.arg(sha256_hex) || '.png'
+limit 1;
+
+-- name: GetChecklistIDBySignatureKey :one
+select id, signature_key from checklists
+where tenant_id = sqlc.arg(tenant_id) and signature_key = sqlc.arg(signature_key)
+limit 1;
+
+-- checklist_vehicles ----------------------------------------------------------
+
 -- name: ListChecklistVehicles :many
 select checklist_id, completed_at, vehicle_id, tenant_id, role
 from checklist_vehicles
-where checklist_id = $1 and completed_at = $2;
+where checklist_id = sqlc.arg(checklist_id) and completed_at = sqlc.arg(completed_at);
+
+-- ListChecklistVehiclesEnriched — detalhe do checklist: primário primeiro.
+-- name: ListChecklistVehiclesEnriched :many
+select cv.checklist_id, cv.completed_at, cv.vehicle_id, cv.tenant_id, cv.role,
+       v.plate, v.fleet_number
+from checklist_vehicles cv
+join vehicles v on v.id = cv.vehicle_id
+where cv.checklist_id = sqlc.arg(checklist_id) and cv.completed_at = sqlc.arg(completed_at)
+order by case cv.role when 'primary' then 0 else 1 end, v.plate;
 
 -- name: InsertChecklistVehicle :exec
 insert into checklist_vehicles (checklist_id, completed_at, vehicle_id, tenant_id, role)
-values ($1, $2, $3, $4, $5);
+values (sqlc.arg(checklist_id), sqlc.arg(completed_at), sqlc.arg(vehicle_id), sqlc.arg(tenant_id), sqlc.arg(role));
 
--- checklist_items
+-- checklist_items -------------------------------------------------------------
+
 -- name: ListChecklistItems :many
 select id, checklist_id, completed_at, tenant_id, section_code, item_code, answer,
        value_number, value_text, severity
 from checklist_items
-where checklist_id = $1 and completed_at = $2
+where checklist_id = sqlc.arg(checklist_id) and completed_at = sqlc.arg(completed_at)
 order by section_code, item_code;
 
 -- name: InsertChecklistItem :exec
 insert into checklist_items (id, checklist_id, completed_at, tenant_id, section_code, item_code,
                              answer, value_number, value_text, severity)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
+values (sqlc.arg(id), sqlc.arg(checklist_id), sqlc.arg(completed_at), sqlc.arg(tenant_id),
+        sqlc.arg(section_code), sqlc.arg(item_code), sqlc.arg(answer), sqlc.arg(value_number),
+        sqlc.arg(value_text), sqlc.arg(severity));
 
--- checklist_photos
+-- checklist_photos ------------------------------------------------------------
+
 -- name: GetChecklistPhotoByKey :one
 select id, tenant_id, checklist_id, completed_at, item_code, object_key, sha256, bytes,
        content_type, width, height, taken_at, lat, lng, status, created_at, updated_at
-from checklist_photos where object_key = $1;
+from checklist_photos where object_key = sqlc.arg(object_key);
 
 -- name: ListChecklistPhotos :many
 select id, tenant_id, checklist_id, completed_at, item_code, object_key, sha256, bytes,
        content_type, width, height, taken_at, lat, lng, status, created_at, updated_at
 from checklist_photos
-where checklist_id = $1
+where checklist_id = sqlc.arg(checklist_id)
 order by created_at, id;
 
 -- name: InsertChecklistPhoto :one
 insert into checklist_photos (tenant_id, checklist_id, completed_at, item_code, object_key,
                               sha256, bytes, content_type, taken_at, lat, lng)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+values (sqlc.arg(tenant_id), sqlc.arg(checklist_id), sqlc.arg(completed_at), sqlc.arg(item_code),
+        sqlc.arg(object_key), sqlc.arg(sha256), sqlc.arg(bytes), sqlc.arg(content_type),
+        sqlc.arg(taken_at), sqlc.arg(lat), sqlc.arg(lng))
 returning id, tenant_id, checklist_id, completed_at, item_code, object_key, sha256, bytes,
        content_type, width, height, taken_at, lat, lng, status, created_at, updated_at;
 
 -- name: MarkChecklistPhotoUploaded :one
 update checklist_photos set status = 'uploaded'
-where object_key = $1 and status = 'pending'
+where object_key = sqlc.arg(object_key) and status = 'pending'
 returning id, tenant_id, checklist_id, completed_at, item_code, object_key, sha256, bytes,
        content_type, width, height, taken_at, lat, lng, status, created_at, updated_at;
 
--- nonconformities
+-- GetPendingPhotoForUpload — presign casa a declaração do batch (sha256, bytes
+-- e content_type exatos) com a foto pendente gravada na ingestão (Parte 6.3).
+-- name: GetPendingPhotoForUpload :one
+select id, tenant_id, checklist_id, completed_at, item_code, object_key, sha256, bytes,
+       content_type, width, height, taken_at, lat, lng, status, created_at, updated_at
+from checklist_photos
+where tenant_id = sqlc.arg(tenant_id) and sha256 = sqlc.arg(sha256) and bytes = sqlc.arg(bytes)
+  and content_type = sqlc.arg(content_type) and status = 'pending'
+order by created_at, id
+limit 1;
+
+-- nonconformities -------------------------------------------------------------
+
+-- Lista/detalhe enriquecidos: placa, unidade e código da categoria (3.4).
 -- name: GetNonconformity :one
-select id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code,
-       nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
-       created_at, updated_at
-from nonconformities where id = $1;
+select n.id, n.tenant_id, n.unit_id, n.checklist_id, n.completed_at, n.vehicle_id, n.item_code,
+       n.nc_category_id, n.severity, n.status, n.work_order_id, n.resolved_at, n.resolved_by, n.note,
+       n.created_at, n.updated_at,
+       v.plate as vehicle_plate,
+       u.name as unit_name,
+       cat.code as nc_category_code
+from nonconformities n
+join vehicles v on v.id = n.vehicle_id
+left join units u on u.id = n.unit_id
+left join nc_categories cat on cat.id = n.nc_category_id
+where n.id = sqlc.arg(id);
 
 -- name: ListNonconformities :many
-select id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code,
-       nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
-       created_at, updated_at
-from nonconformities
-where tenant_id = $1
-  and ($2::text is null or status = $2)
-  and ($3::text is null or severity = $3)
-  and ($4::uuid is null or vehicle_id = $4)
-  and ($5::uuid is null or unit_id = $5)
-  and ($6::uuid is null or nc_category_id = $6)
-  and ($7::uuid is null or id < $7)
-order by created_at desc, id desc
-limit $8;
+select n.id, n.tenant_id, n.unit_id, n.checklist_id, n.completed_at, n.vehicle_id, n.item_code,
+       n.nc_category_id, n.severity, n.status, n.work_order_id, n.resolved_at, n.resolved_by, n.note,
+       n.created_at, n.updated_at,
+       v.plate as vehicle_plate,
+       u.name as unit_name,
+       cat.code as nc_category_code
+from nonconformities n
+join vehicles v on v.id = n.vehicle_id
+left join units u on u.id = n.unit_id
+left join nc_categories cat on cat.id = n.nc_category_id
+where n.tenant_id = sqlc.arg(tenant_id)
+  and (sqlc.narg(status)::text is null or n.status = sqlc.narg(status)::text)
+  and (sqlc.narg(severity)::text is null or n.severity = sqlc.narg(severity)::text)
+  and (sqlc.narg(vehicle_id)::uuid is null or n.vehicle_id = sqlc.narg(vehicle_id)::uuid)
+  and (sqlc.narg(unit_id)::uuid is null or n.unit_id = sqlc.narg(unit_id)::uuid)
+  and (sqlc.narg(nc_category_id)::uuid is null or n.nc_category_id = sqlc.narg(nc_category_id)::uuid)
+  and (coalesce(cardinality(sqlc.arg(scope_unit_ids)::uuid[]), 0) = 0
+       or n.unit_id = any(sqlc.arg(scope_unit_ids)::uuid[]))
+  and (sqlc.narg(cursor_ts)::timestamptz is null
+       or (n.created_at, n.id) < (sqlc.narg(cursor_ts)::timestamptz, sqlc.narg(cursor_id)::uuid))
+order by n.created_at desc, n.id desc
+limit sqlc.arg(lim);
+
+-- name: ListNonconformitiesByChecklist :many
+select n.id, n.tenant_id, n.unit_id, n.checklist_id, n.completed_at, n.vehicle_id, n.item_code,
+       n.nc_category_id, n.severity, n.status, n.work_order_id, n.resolved_at, n.resolved_by, n.note,
+       n.created_at, n.updated_at,
+       v.plate as vehicle_plate,
+       u.name as unit_name,
+       cat.code as nc_category_code
+from nonconformities n
+join vehicles v on v.id = n.vehicle_id
+left join units u on u.id = n.unit_id
+left join nc_categories cat on cat.id = n.nc_category_id
+where n.tenant_id = sqlc.arg(tenant_id) and n.checklist_id = sqlc.arg(checklist_id)
+order by n.created_at, n.id;
 
 -- name: InsertNonconformity :one
 insert into nonconformities (tenant_id, unit_id, checklist_id, completed_at, vehicle_id,
                              item_code, nc_category_id, severity)
-values ($1, $2, $3, $4, $5, $6, $7, $8)
+values (sqlc.arg(tenant_id), sqlc.arg(unit_id), sqlc.arg(checklist_id), sqlc.arg(completed_at),
+        sqlc.arg(vehicle_id), sqlc.arg(item_code), sqlc.arg(nc_category_id), sqlc.arg(severity))
 returning id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code,
        nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
        created_at, updated_at;
 
+-- UpdateNonconformityStatus — guarda de transição da Parte 6.2: resolved sai
+-- de open/in_progress; dismissed só de open. Fora disso não retorna linha
+-- (handler traduz em 409). resolved_at/resolved_by marcam a resolução.
 -- name: UpdateNonconformityStatus :one
 update nonconformities
-set status = $2, note = coalesce($3, note), resolved_at = $4, resolved_by = $5
-where id = $1
+set status = sqlc.arg(status),
+    note = coalesce(sqlc.narg(note), note),
+    resolved_at = now(),
+    resolved_by = sqlc.arg(resolved_by)
+where id = sqlc.arg(id)
+  and ((sqlc.arg(status) = 'resolved' and status in ('open', 'in_progress'))
+       or (sqlc.arg(status) = 'dismissed' and status = 'open'))
 returning id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code,
        nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
        created_at, updated_at;
 
--- name: LinkNonconformityWorkOrder :exec
-update nonconformities set work_order_id = $2, status = 'in_progress'
-where id = $1;
+-- LinkNonconformityWorkOrder — só NC open sem OS vinculada (idempotência da
+-- criação de OS: segunda tentativa não retorna linha → 409 no handler).
+-- name: LinkNonconformityWorkOrder :one
+update nonconformities set work_order_id = sqlc.arg(work_order_id), status = 'in_progress'
+where id = sqlc.arg(id) and status = 'open' and work_order_id is null
+returning id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code,
+       nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
+       created_at, updated_at;
 
--- work_orders
+-- work_orders -----------------------------------------------------------------
+
 -- name: GetWorkOrder :one
 select id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
        done_at, created_at, updated_at
-from work_orders where id = $1;
+from work_orders where id = sqlc.arg(id);
 
 -- name: ListWorkOrders :many
 select id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
        done_at, created_at, updated_at
 from work_orders
-where tenant_id = $1
-  and ($2::text is null or status = $2)
-  and ($3::uuid is null or vehicle_id = $3)
-  and ($4::uuid is null or id < $4)
+where tenant_id = sqlc.arg(tenant_id)
+  and (sqlc.narg(status)::text is null or status = sqlc.narg(status)::text)
+  and (sqlc.narg(vehicle_id)::uuid is null or vehicle_id = sqlc.narg(vehicle_id)::uuid)
 order by created_at desc, id desc
-limit $5;
+limit sqlc.arg(lim);
 
 -- name: CreateWorkOrder :one
 insert into work_orders (tenant_id, unit_id, vehicle_id, source_nc_id, title, note, created_by)
-values ($1, $2, $3, $4, $5, $6, $7)
+values (sqlc.arg(tenant_id), sqlc.arg(unit_id), sqlc.arg(vehicle_id), sqlc.arg(source_nc_id),
+        sqlc.arg(title), sqlc.narg(note), sqlc.arg(created_by))
 returning id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
        done_at, created_at, updated_at;
 
 -- name: UpdateWorkOrderStatus :one
-update work_orders set status = $2, done_at = $3
-where id = $1
+update work_orders set status = sqlc.arg(status), done_at = sqlc.narg(done_at)
+where id = sqlc.arg(id)
 returning id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
        done_at, created_at, updated_at;
 
--- sync_batches
+-- bloqueio automático por NC bloqueante (decisão #8: mesma semântica do block
+-- manual — só active→blocked; já blocked/manutenção/inativo não emite evento).
+-- name: BlockVehicleIfActive :one
+update vehicles set status = 'blocked'
+where id = sqlc.arg(id) and status = 'active'
+returning id, tenant_id, unit_id, status;
+
+-- sync_batches ----------------------------------------------------------------
+
 -- name: GetSyncBatch :one
 select id, tenant_id, device_id, client_batch_id, item_count, result, created_at
 from sync_batches
-where device_id = $1 and client_batch_id = $2;
+where device_id = sqlc.arg(device_id) and client_batch_id = sqlc.arg(client_batch_id);
 
 -- name: InsertSyncBatch :one
 insert into sync_batches (tenant_id, device_id, client_batch_id, item_count, result)
-values ($1, $2, $3, $4, $5)
+values (sqlc.arg(tenant_id), sqlc.arg(device_id), sqlc.arg(client_batch_id), sqlc.arg(item_count), sqlc.arg(result))
 returning id, tenant_id, device_id, client_batch_id, item_count, result, created_at;

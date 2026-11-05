@@ -12,9 +12,37 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const blockVehicleIfActive = `-- name: BlockVehicleIfActive :one
+update vehicles set status = 'blocked'
+where id = $1 and status = 'active'
+returning id, tenant_id, unit_id, status
+`
+
+type BlockVehicleIfActiveRow struct {
+	ID       uuid.UUID  `json:"id"`
+	TenantID uuid.UUID  `json:"tenant_id"`
+	UnitID   *uuid.UUID `json:"unit_id"`
+	Status   string     `json:"status"`
+}
+
+// bloqueio automático por NC bloqueante (decisão #8: mesma semântica do block
+// manual — só active→blocked; já blocked/manutenção/inativo não emite evento).
+func (q *Queries) BlockVehicleIfActive(ctx context.Context, id uuid.UUID) (BlockVehicleIfActiveRow, error) {
+	row := q.db.QueryRow(ctx, blockVehicleIfActive, id)
+	var i BlockVehicleIfActiveRow
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UnitID,
+		&i.Status,
+	)
+	return i, err
+}
+
 const createWorkOrder = `-- name: CreateWorkOrder :one
 insert into work_orders (tenant_id, unit_id, vehicle_id, source_nc_id, title, note, created_by)
-values ($1, $2, $3, $4, $5, $6, $7)
+values ($1, $2, $3, $4,
+        $5, $6, $7)
 returning id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
        done_at, created_at, updated_at
 `
@@ -53,54 +81,6 @@ func (q *Queries) CreateWorkOrder(ctx context.Context, arg CreateWorkOrderParams
 		&i.DoneAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const getChecklist = `-- name: GetChecklist :one
-
-select id, tenant_id, unit_id, template_version_id, inspector_user_id, device_id, client_id,
-       result, started_at, completed_at, submitted_at, geo_start_lat, geo_start_lng,
-       geo_end_lat, geo_end_lng, odometer_km, signature_key, payload_hash, days_since_prev,
-       synced_at, metadata, created_at
-from checklists where id = $1 and completed_at = $2
-`
-
-type GetChecklistParams struct {
-	ID          uuid.UUID          `json:"id"`
-	CompletedAt pgtype.Timestamptz `json:"completed_at"`
-}
-
-// checklist.sql — CRUD simples das tabelas do módulo checklist (Parte 8.4):
-// checklists, checklist_vehicles, checklist_items, checklist_photos,
-// nonconformities, work_orders, sync_batches.
-// checklists
-func (q *Queries) GetChecklist(ctx context.Context, arg GetChecklistParams) (Checklist, error) {
-	row := q.db.QueryRow(ctx, getChecklist, arg.ID, arg.CompletedAt)
-	var i Checklist
-	err := row.Scan(
-		&i.ID,
-		&i.TenantID,
-		&i.UnitID,
-		&i.TemplateVersionID,
-		&i.InspectorUserID,
-		&i.DeviceID,
-		&i.ClientID,
-		&i.Result,
-		&i.StartedAt,
-		&i.CompletedAt,
-		&i.SubmittedAt,
-		&i.GeoStartLat,
-		&i.GeoStartLng,
-		&i.GeoEndLat,
-		&i.GeoEndLng,
-		&i.OdometerKm,
-		&i.SignatureKey,
-		&i.PayloadHash,
-		&i.DaysSincePrev,
-		&i.SyncedAt,
-		&i.Metadata,
-		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -149,13 +129,110 @@ func (q *Queries) GetChecklistByClientID(ctx context.Context, arg GetChecklistBy
 	return i, err
 }
 
+const getChecklistByID = `-- name: GetChecklistByID :one
+
+
+select id, tenant_id, unit_id, template_version_id, inspector_user_id, device_id, client_id,
+       result, started_at, completed_at, submitted_at, geo_start_lat, geo_start_lng,
+       geo_end_lat, geo_end_lng, odometer_km, signature_key, payload_hash, days_since_prev,
+       synced_at, metadata, created_at
+from checklists where id = $1
+limit 1
+`
+
+// checklist.sql — módulo checklist (Parte 8.4, Etapa 5): ingestão idempotente
+// de sync batches, fotos (presign/confirm), NCs, ordens de serviço e leitura
+// enriquecida (plate/unit_name/inspector_name) para as listas e detalhes.
+// Named args (decisão #12); checklists/checklist_vehicles/checklist_items são
+// particionadas por mês — toda query por id aceita varrer partições.
+// checklists ----------------------------------------------------------------
+func (q *Queries) GetChecklistByID(ctx context.Context, id uuid.UUID) (Checklist, error) {
+	row := q.db.QueryRow(ctx, getChecklistByID, id)
+	var i Checklist
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UnitID,
+		&i.TemplateVersionID,
+		&i.InspectorUserID,
+		&i.DeviceID,
+		&i.ClientID,
+		&i.Result,
+		&i.StartedAt,
+		&i.CompletedAt,
+		&i.SubmittedAt,
+		&i.GeoStartLat,
+		&i.GeoStartLng,
+		&i.GeoEndLat,
+		&i.GeoEndLng,
+		&i.OdometerKm,
+		&i.SignatureKey,
+		&i.PayloadHash,
+		&i.DaysSincePrev,
+		&i.SyncedAt,
+		&i.Metadata,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getChecklistIDBySignatureHash = `-- name: GetChecklistIDBySignatureHash :one
+select id, signature_key from checklists
+where tenant_id = $1
+  and signature_key like '%/' || $2 || '.png'
+limit 1
+`
+
+type GetChecklistIDBySignatureHashParams struct {
+	TenantID  uuid.UUID   `json:"tenant_id"`
+	Sha256Hex pgtype.Text `json:"sha256_hex"`
+}
+
+type GetChecklistIDBySignatureHashRow struct {
+	ID           uuid.UUID   `json:"id"`
+	SignatureKey pgtype.Text `json:"signature_key"`
+}
+
+// assinatura: presign localiza o checklist dono pela chave derivada do sha256;
+// confirm reconhece a chave para devolver 204 sem evento (decisão #17).
+func (q *Queries) GetChecklistIDBySignatureHash(ctx context.Context, arg GetChecklistIDBySignatureHashParams) (GetChecklistIDBySignatureHashRow, error) {
+	row := q.db.QueryRow(ctx, getChecklistIDBySignatureHash, arg.TenantID, arg.Sha256Hex)
+	var i GetChecklistIDBySignatureHashRow
+	err := row.Scan(&i.ID, &i.SignatureKey)
+	return i, err
+}
+
+const getChecklistIDBySignatureKey = `-- name: GetChecklistIDBySignatureKey :one
+select id, signature_key from checklists
+where tenant_id = $1 and signature_key = $2
+limit 1
+`
+
+type GetChecklistIDBySignatureKeyParams struct {
+	TenantID     uuid.UUID   `json:"tenant_id"`
+	SignatureKey pgtype.Text `json:"signature_key"`
+}
+
+type GetChecklistIDBySignatureKeyRow struct {
+	ID           uuid.UUID   `json:"id"`
+	SignatureKey pgtype.Text `json:"signature_key"`
+}
+
+func (q *Queries) GetChecklistIDBySignatureKey(ctx context.Context, arg GetChecklistIDBySignatureKeyParams) (GetChecklistIDBySignatureKeyRow, error) {
+	row := q.db.QueryRow(ctx, getChecklistIDBySignatureKey, arg.TenantID, arg.SignatureKey)
+	var i GetChecklistIDBySignatureKeyRow
+	err := row.Scan(&i.ID, &i.SignatureKey)
+	return i, err
+}
+
 const getChecklistPhotoByKey = `-- name: GetChecklistPhotoByKey :one
+
 select id, tenant_id, checklist_id, completed_at, item_code, object_key, sha256, bytes,
        content_type, width, height, taken_at, lat, lng, status, created_at, updated_at
 from checklist_photos where object_key = $1
 `
 
-// checklist_photos
+// checklist_photos ------------------------------------------------------------
 func (q *Queries) GetChecklistPhotoByKey(ctx context.Context, objectKey string) (ChecklistPhoto, error) {
 	row := q.db.QueryRow(ctx, getChecklistPhotoByKey, objectKey)
 	var i ChecklistPhoto
@@ -182,16 +259,47 @@ func (q *Queries) GetChecklistPhotoByKey(ctx context.Context, objectKey string) 
 }
 
 const getNonconformity = `-- name: GetNonconformity :one
-select id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code,
-       nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
-       created_at, updated_at
-from nonconformities where id = $1
+
+select n.id, n.tenant_id, n.unit_id, n.checklist_id, n.completed_at, n.vehicle_id, n.item_code,
+       n.nc_category_id, n.severity, n.status, n.work_order_id, n.resolved_at, n.resolved_by, n.note,
+       n.created_at, n.updated_at,
+       v.plate as vehicle_plate,
+       u.name as unit_name,
+       cat.code as nc_category_code
+from nonconformities n
+join vehicles v on v.id = n.vehicle_id
+left join units u on u.id = n.unit_id
+left join nc_categories cat on cat.id = n.nc_category_id
+where n.id = $1
 `
 
-// nonconformities
-func (q *Queries) GetNonconformity(ctx context.Context, id uuid.UUID) (Nonconformity, error) {
+type GetNonconformityRow struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	UnitID         *uuid.UUID         `json:"unit_id"`
+	ChecklistID    uuid.UUID          `json:"checklist_id"`
+	CompletedAt    pgtype.Timestamptz `json:"completed_at"`
+	VehicleID      uuid.UUID          `json:"vehicle_id"`
+	ItemCode       string             `json:"item_code"`
+	NcCategoryID   *uuid.UUID         `json:"nc_category_id"`
+	Severity       string             `json:"severity"`
+	Status         string             `json:"status"`
+	WorkOrderID    *uuid.UUID         `json:"work_order_id"`
+	ResolvedAt     pgtype.Timestamptz `json:"resolved_at"`
+	ResolvedBy     *uuid.UUID         `json:"resolved_by"`
+	Note           pgtype.Text        `json:"note"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	VehiclePlate   string             `json:"vehicle_plate"`
+	UnitName       pgtype.Text        `json:"unit_name"`
+	NcCategoryCode pgtype.Text        `json:"nc_category_code"`
+}
+
+// nonconformities -------------------------------------------------------------
+// Lista/detalhe enriquecidos: placa, unidade e código da categoria (3.4).
+func (q *Queries) GetNonconformity(ctx context.Context, id uuid.UUID) (GetNonconformityRow, error) {
 	row := q.db.QueryRow(ctx, getNonconformity, id)
-	var i Nonconformity
+	var i GetNonconformityRow
 	err := row.Scan(
 		&i.ID,
 		&i.TenantID,
@@ -209,11 +317,93 @@ func (q *Queries) GetNonconformity(ctx context.Context, id uuid.UUID) (Nonconfor
 		&i.Note,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.VehiclePlate,
+		&i.UnitName,
+		&i.NcCategoryCode,
 	)
 	return i, err
 }
 
+const getPendingPhotoForUpload = `-- name: GetPendingPhotoForUpload :one
+select id, tenant_id, checklist_id, completed_at, item_code, object_key, sha256, bytes,
+       content_type, width, height, taken_at, lat, lng, status, created_at, updated_at
+from checklist_photos
+where tenant_id = $1 and sha256 = $2 and bytes = $3
+  and content_type = $4 and status = 'pending'
+order by created_at, id
+limit 1
+`
+
+type GetPendingPhotoForUploadParams struct {
+	TenantID    uuid.UUID `json:"tenant_id"`
+	Sha256      []byte    `json:"sha256"`
+	Bytes       int32     `json:"bytes"`
+	ContentType string    `json:"content_type"`
+}
+
+// GetPendingPhotoForUpload — presign casa a declaração do batch (sha256, bytes
+// e content_type exatos) com a foto pendente gravada na ingestão (Parte 6.3).
+func (q *Queries) GetPendingPhotoForUpload(ctx context.Context, arg GetPendingPhotoForUploadParams) (ChecklistPhoto, error) {
+	row := q.db.QueryRow(ctx, getPendingPhotoForUpload,
+		arg.TenantID,
+		arg.Sha256,
+		arg.Bytes,
+		arg.ContentType,
+	)
+	var i ChecklistPhoto
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ChecklistID,
+		&i.CompletedAt,
+		&i.ItemCode,
+		&i.ObjectKey,
+		&i.Sha256,
+		&i.Bytes,
+		&i.ContentType,
+		&i.Width,
+		&i.Height,
+		&i.TakenAt,
+		&i.Lat,
+		&i.Lng,
+		&i.Status,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getPrevCompletedAt = `-- name: GetPrevCompletedAt :one
+select c.completed_at
+from checklists c
+join checklist_vehicles cv
+  on cv.checklist_id = c.id and cv.completed_at = c.completed_at
+where c.tenant_id = $1
+  and cv.vehicle_id = $2
+  and c.completed_at < $3
+order by c.completed_at desc
+limit 1
+`
+
+type GetPrevCompletedAtParams struct {
+	TenantID  uuid.UUID          `json:"tenant_id"`
+	VehicleID uuid.UUID          `json:"vehicle_id"`
+	BeforeTs  pgtype.Timestamptz `json:"before_ts"`
+}
+
+// GetPrevCompletedAt — último checklist aceito que incluiu o veículo (qualquer
+// papel), anterior a before_ts; base do days_since_prev (decisão #16: lido dos
+// checklists na mesma tx — vehicle_state só é populado pelo consumidor da
+// Etapa 6, com lag). pgx.ErrNoRows = primeiro checklist do veículo.
+func (q *Queries) GetPrevCompletedAt(ctx context.Context, arg GetPrevCompletedAtParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, getPrevCompletedAt, arg.TenantID, arg.VehicleID, arg.BeforeTs)
+	var completed_at pgtype.Timestamptz
+	err := row.Scan(&completed_at)
+	return completed_at, err
+}
+
 const getSyncBatch = `-- name: GetSyncBatch :one
+
 select id, tenant_id, device_id, client_batch_id, item_count, result, created_at
 from sync_batches
 where device_id = $1 and client_batch_id = $2
@@ -224,7 +414,7 @@ type GetSyncBatchParams struct {
 	ClientBatchID uuid.UUID `json:"client_batch_id"`
 }
 
-// sync_batches
+// sync_batches ----------------------------------------------------------------
 func (q *Queries) GetSyncBatch(ctx context.Context, arg GetSyncBatchParams) (SyncBatch, error) {
 	row := q.db.QueryRow(ctx, getSyncBatch, arg.DeviceID, arg.ClientBatchID)
 	var i SyncBatch
@@ -241,12 +431,13 @@ func (q *Queries) GetSyncBatch(ctx context.Context, arg GetSyncBatchParams) (Syn
 }
 
 const getWorkOrder = `-- name: GetWorkOrder :one
+
 select id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
        done_at, created_at, updated_at
 from work_orders where id = $1
 `
 
-// work_orders
+// work_orders -----------------------------------------------------------------
 func (q *Queries) GetWorkOrder(ctx context.Context, id uuid.UUID) (WorkOrder, error) {
 	row := q.db.QueryRow(ctx, getWorkOrder, id)
 	var i WorkOrder
@@ -272,7 +463,11 @@ insert into checklists (id, tenant_id, unit_id, template_version_id, inspector_u
                         client_id, result, started_at, completed_at, geo_start_lat, geo_start_lng,
                         geo_end_lat, geo_end_lng, odometer_km, signature_key, payload_hash,
                         days_since_prev, metadata)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+values ($1, $2, $3, $4,
+        $5, $6, $7, $8,
+        $9, $10, $11, $12,
+        $13, $14, $15, $16,
+        $17, $18, $19)
 returning id, tenant_id, unit_id, template_version_id, inspector_user_id, device_id, client_id,
        result, started_at, completed_at, submitted_at, geo_start_lat, geo_start_lng,
        geo_end_lat, geo_end_lng, odometer_km, signature_key, payload_hash, days_since_prev,
@@ -354,7 +549,9 @@ func (q *Queries) InsertChecklist(ctx context.Context, arg InsertChecklistParams
 const insertChecklistItem = `-- name: InsertChecklistItem :exec
 insert into checklist_items (id, checklist_id, completed_at, tenant_id, section_code, item_code,
                              answer, value_number, value_text, severity)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+values ($1, $2, $3, $4,
+        $5, $6, $7, $8,
+        $9, $10)
 `
 
 type InsertChecklistItemParams struct {
@@ -389,7 +586,9 @@ func (q *Queries) InsertChecklistItem(ctx context.Context, arg InsertChecklistIt
 const insertChecklistPhoto = `-- name: InsertChecklistPhoto :one
 insert into checklist_photos (tenant_id, checklist_id, completed_at, item_code, object_key,
                               sha256, bytes, content_type, taken_at, lat, lng)
-values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+values ($1, $2, $3, $4,
+        $5, $6, $7, $8,
+        $9, $10, $11)
 returning id, tenant_id, checklist_id, completed_at, item_code, object_key, sha256, bytes,
        content_type, width, height, taken_at, lat, lng, status, created_at, updated_at
 `
@@ -472,7 +671,8 @@ func (q *Queries) InsertChecklistVehicle(ctx context.Context, arg InsertChecklis
 const insertNonconformity = `-- name: InsertNonconformity :one
 insert into nonconformities (tenant_id, unit_id, checklist_id, completed_at, vehicle_id,
                              item_code, nc_category_id, severity)
-values ($1, $2, $3, $4, $5, $6, $7, $8)
+values ($1, $2, $3, $4,
+        $5, $6, $7, $8)
 returning id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code,
        nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
        created_at, updated_at
@@ -557,22 +757,47 @@ func (q *Queries) InsertSyncBatch(ctx context.Context, arg InsertSyncBatchParams
 	return i, err
 }
 
-const linkNonconformityWorkOrder = `-- name: LinkNonconformityWorkOrder :exec
-update nonconformities set work_order_id = $2, status = 'in_progress'
-where id = $1
+const linkNonconformityWorkOrder = `-- name: LinkNonconformityWorkOrder :one
+update nonconformities set work_order_id = $1, status = 'in_progress'
+where id = $2 and status = 'open' and work_order_id is null
+returning id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code,
+       nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
+       created_at, updated_at
 `
 
 type LinkNonconformityWorkOrderParams struct {
-	ID          uuid.UUID  `json:"id"`
 	WorkOrderID *uuid.UUID `json:"work_order_id"`
+	ID          uuid.UUID  `json:"id"`
 }
 
-func (q *Queries) LinkNonconformityWorkOrder(ctx context.Context, arg LinkNonconformityWorkOrderParams) error {
-	_, err := q.db.Exec(ctx, linkNonconformityWorkOrder, arg.ID, arg.WorkOrderID)
-	return err
+// LinkNonconformityWorkOrder — só NC open sem OS vinculada (idempotência da
+// criação de OS: segunda tentativa não retorna linha → 409 no handler).
+func (q *Queries) LinkNonconformityWorkOrder(ctx context.Context, arg LinkNonconformityWorkOrderParams) (Nonconformity, error) {
+	row := q.db.QueryRow(ctx, linkNonconformityWorkOrder, arg.WorkOrderID, arg.ID)
+	var i Nonconformity
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UnitID,
+		&i.ChecklistID,
+		&i.CompletedAt,
+		&i.VehicleID,
+		&i.ItemCode,
+		&i.NcCategoryID,
+		&i.Severity,
+		&i.Status,
+		&i.WorkOrderID,
+		&i.ResolvedAt,
+		&i.ResolvedBy,
+		&i.Note,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }
 
 const listChecklistItems = `-- name: ListChecklistItems :many
+
 select id, checklist_id, completed_at, tenant_id, section_code, item_code, answer,
        value_number, value_text, severity
 from checklist_items
@@ -585,7 +810,7 @@ type ListChecklistItemsParams struct {
 	CompletedAt pgtype.Timestamptz `json:"completed_at"`
 }
 
-// checklist_items
+// checklist_items -------------------------------------------------------------
 func (q *Queries) ListChecklistItems(ctx context.Context, arg ListChecklistItemsParams) ([]ChecklistItem, error) {
 	rows, err := q.db.Query(ctx, listChecklistItems, arg.ChecklistID, arg.CompletedAt)
 	if err != nil {
@@ -664,6 +889,7 @@ func (q *Queries) ListChecklistPhotos(ctx context.Context, checklistID uuid.UUID
 }
 
 const listChecklistVehicles = `-- name: ListChecklistVehicles :many
+
 select checklist_id, completed_at, vehicle_id, tenant_id, role
 from checklist_vehicles
 where checklist_id = $1 and completed_at = $2
@@ -674,7 +900,7 @@ type ListChecklistVehiclesParams struct {
 	CompletedAt pgtype.Timestamptz `json:"completed_at"`
 }
 
-// checklist_vehicles
+// checklist_vehicles ----------------------------------------------------------
 func (q *Queries) ListChecklistVehicles(ctx context.Context, arg ListChecklistVehiclesParams) ([]ChecklistVehicle, error) {
 	rows, err := q.db.Query(ctx, listChecklistVehicles, arg.ChecklistID, arg.CompletedAt)
 	if err != nil {
@@ -701,54 +927,161 @@ func (q *Queries) ListChecklistVehicles(ctx context.Context, arg ListChecklistVe
 	return items, nil
 }
 
+const listChecklistVehiclesEnriched = `-- name: ListChecklistVehiclesEnriched :many
+select cv.checklist_id, cv.completed_at, cv.vehicle_id, cv.tenant_id, cv.role,
+       v.plate, v.fleet_number
+from checklist_vehicles cv
+join vehicles v on v.id = cv.vehicle_id
+where cv.checklist_id = $1 and cv.completed_at = $2
+order by case cv.role when 'primary' then 0 else 1 end, v.plate
+`
+
+type ListChecklistVehiclesEnrichedParams struct {
+	ChecklistID uuid.UUID          `json:"checklist_id"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+}
+
+type ListChecklistVehiclesEnrichedRow struct {
+	ChecklistID uuid.UUID          `json:"checklist_id"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+	VehicleID   uuid.UUID          `json:"vehicle_id"`
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	Role        string             `json:"role"`
+	Plate       string             `json:"plate"`
+	FleetNumber pgtype.Text        `json:"fleet_number"`
+}
+
+// ListChecklistVehiclesEnriched — detalhe do checklist: primário primeiro.
+func (q *Queries) ListChecklistVehiclesEnriched(ctx context.Context, arg ListChecklistVehiclesEnrichedParams) ([]ListChecklistVehiclesEnrichedRow, error) {
+	rows, err := q.db.Query(ctx, listChecklistVehiclesEnriched, arg.ChecklistID, arg.CompletedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListChecklistVehiclesEnrichedRow{}
+	for rows.Next() {
+		var i ListChecklistVehiclesEnrichedRow
+		if err := rows.Scan(
+			&i.ChecklistID,
+			&i.CompletedAt,
+			&i.VehicleID,
+			&i.TenantID,
+			&i.Role,
+			&i.Plate,
+			&i.FleetNumber,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listChecklists = `-- name: ListChecklists :many
-select id, tenant_id, unit_id, template_version_id, inspector_user_id, device_id, client_id,
-       result, started_at, completed_at, submitted_at, geo_start_lat, geo_start_lng,
-       geo_end_lat, geo_end_lng, odometer_km, signature_key, payload_hash, days_since_prev,
-       synced_at, metadata, created_at
-from checklists
-where tenant_id = $1
-  and ($2::uuid is null or unit_id = $2)
-  and ($3::uuid is null or inspector_user_id = $3)
-  and ($4::text is null or result = $4)
-  and ($5::timestamptz is null or completed_at >= $5)
-  and ($6::timestamptz is null or completed_at <= $6)
-  and ($7::timestamptz is null or (completed_at, id) < ($7, $8::uuid))
-order by completed_at desc, id desc
-limit $9
+select c.id, c.tenant_id, c.unit_id, c.template_version_id, c.inspector_user_id, c.device_id, c.client_id,
+       c.result, c.started_at, c.completed_at, c.submitted_at, c.geo_start_lat, c.geo_start_lng,
+       c.geo_end_lat, c.geo_end_lng, c.odometer_km, c.signature_key, c.payload_hash, c.days_since_prev,
+       c.synced_at, c.metadata, c.created_at,
+       u.name as unit_name,
+       insp.name as inspector_name,
+       pv.plate as vehicle_plate
+from checklists c
+left join units u on u.id = c.unit_id
+left join users insp on insp.id = c.inspector_user_id
+left join lateral (
+  select v.plate
+  from checklist_vehicles cv
+  join vehicles v on v.id = cv.vehicle_id
+  where cv.checklist_id = c.id and cv.completed_at = c.completed_at and cv.role = 'primary'
+  limit 1
+) pv on true
+where c.tenant_id = $1
+  and ($2::uuid is null or c.unit_id = $2::uuid)
+  and ($3::uuid is null or c.inspector_user_id = $3::uuid)
+  and ($4::text is null or c.result = $4::text)
+  and ($5::timestamptz is null or c.completed_at >= $5::timestamptz)
+  and ($6::timestamptz is null or c.completed_at <= $6::timestamptz)
+  and ($7::uuid is null or exists (
+        select 1 from checklist_vehicles cvf
+        where cvf.checklist_id = c.id and cvf.completed_at = c.completed_at
+          and cvf.vehicle_id = $7::uuid))
+  and (coalesce(cardinality($8::uuid[]), 0) = 0
+       or c.unit_id = any($8::uuid[]))
+  and ($9::timestamptz is null
+       or (c.completed_at, c.id) < ($9::timestamptz, $10::uuid))
+order by c.completed_at desc, c.id desc
+limit $11
 `
 
 type ListChecklistsParams struct {
-	TenantID uuid.UUID          `json:"tenant_id"`
-	Column2  uuid.UUID          `json:"column_2"`
-	Column3  uuid.UUID          `json:"column_3"`
-	Column4  string             `json:"column_4"`
-	Column5  pgtype.Timestamptz `json:"column_5"`
-	Column6  pgtype.Timestamptz `json:"column_6"`
-	Column7  pgtype.Timestamptz `json:"column_7"`
-	Column8  uuid.UUID          `json:"column_8"`
-	Limit    int32              `json:"limit"`
+	TenantID        uuid.UUID          `json:"tenant_id"`
+	UnitID          *uuid.UUID         `json:"unit_id"`
+	InspectorUserID *uuid.UUID         `json:"inspector_user_id"`
+	Result          pgtype.Text        `json:"result"`
+	FromTs          pgtype.Timestamptz `json:"from_ts"`
+	ToTs            pgtype.Timestamptz `json:"to_ts"`
+	VehicleID       *uuid.UUID         `json:"vehicle_id"`
+	ScopeUnitIds    []uuid.UUID        `json:"scope_unit_ids"`
+	CursorTs        pgtype.Timestamptz `json:"cursor_ts"`
+	CursorID        *uuid.UUID         `json:"cursor_id"`
+	Lim             int32              `json:"lim"`
 }
 
-func (q *Queries) ListChecklists(ctx context.Context, arg ListChecklistsParams) ([]Checklist, error) {
+type ListChecklistsRow struct {
+	ID                uuid.UUID          `json:"id"`
+	TenantID          uuid.UUID          `json:"tenant_id"`
+	UnitID            *uuid.UUID         `json:"unit_id"`
+	TemplateVersionID uuid.UUID          `json:"template_version_id"`
+	InspectorUserID   *uuid.UUID         `json:"inspector_user_id"`
+	DeviceID          *uuid.UUID         `json:"device_id"`
+	ClientID          uuid.UUID          `json:"client_id"`
+	Result            string             `json:"result"`
+	StartedAt         pgtype.Timestamptz `json:"started_at"`
+	CompletedAt       pgtype.Timestamptz `json:"completed_at"`
+	SubmittedAt       pgtype.Timestamptz `json:"submitted_at"`
+	GeoStartLat       pgtype.Float8      `json:"geo_start_lat"`
+	GeoStartLng       pgtype.Float8      `json:"geo_start_lng"`
+	GeoEndLat         pgtype.Float8      `json:"geo_end_lat"`
+	GeoEndLng         pgtype.Float8      `json:"geo_end_lng"`
+	OdometerKm        pgtype.Int4        `json:"odometer_km"`
+	SignatureKey      pgtype.Text        `json:"signature_key"`
+	PayloadHash       []byte             `json:"payload_hash"`
+	DaysSincePrev     pgtype.Int4        `json:"days_since_prev"`
+	SyncedAt          pgtype.Timestamptz `json:"synced_at"`
+	Metadata          []byte             `json:"metadata"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UnitName          pgtype.Text        `json:"unit_name"`
+	InspectorName     pgtype.Text        `json:"inspector_name"`
+	VehiclePlate      string             `json:"vehicle_plate"`
+}
+
+// ListChecklists enriquecida: unit_name, inspector_name e placa do veículo
+// primário (lateral). Keyset por (completed_at, id) desc; filtro de escopo de
+// unidades no padrão catalog (lista vazia = sem filtro… o handler nem chama).
+func (q *Queries) ListChecklists(ctx context.Context, arg ListChecklistsParams) ([]ListChecklistsRow, error) {
 	rows, err := q.db.Query(ctx, listChecklists,
 		arg.TenantID,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-		arg.Column5,
-		arg.Column6,
-		arg.Column7,
-		arg.Column8,
-		arg.Limit,
+		arg.UnitID,
+		arg.InspectorUserID,
+		arg.Result,
+		arg.FromTs,
+		arg.ToTs,
+		arg.VehicleID,
+		arg.ScopeUnitIds,
+		arg.CursorTs,
+		arg.CursorID,
+		arg.Lim,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Checklist{}
+	items := []ListChecklistsRow{}
 	for rows.Next() {
-		var i Checklist
+		var i ListChecklistsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.TenantID,
@@ -772,6 +1105,9 @@ func (q *Queries) ListChecklists(ctx context.Context, arg ListChecklistsParams) 
 			&i.SyncedAt,
 			&i.Metadata,
 			&i.CreatedAt,
+			&i.UnitName,
+			&i.InspectorName,
+			&i.VehiclePlate,
 		); err != nil {
 			return nil, err
 		}
@@ -784,50 +1120,85 @@ func (q *Queries) ListChecklists(ctx context.Context, arg ListChecklistsParams) 
 }
 
 const listNonconformities = `-- name: ListNonconformities :many
-select id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code,
-       nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
-       created_at, updated_at
-from nonconformities
-where tenant_id = $1
-  and ($2::text is null or status = $2)
-  and ($3::text is null or severity = $3)
-  and ($4::uuid is null or vehicle_id = $4)
-  and ($5::uuid is null or unit_id = $5)
-  and ($6::uuid is null or nc_category_id = $6)
-  and ($7::uuid is null or id < $7)
-order by created_at desc, id desc
-limit $8
+select n.id, n.tenant_id, n.unit_id, n.checklist_id, n.completed_at, n.vehicle_id, n.item_code,
+       n.nc_category_id, n.severity, n.status, n.work_order_id, n.resolved_at, n.resolved_by, n.note,
+       n.created_at, n.updated_at,
+       v.plate as vehicle_plate,
+       u.name as unit_name,
+       cat.code as nc_category_code
+from nonconformities n
+join vehicles v on v.id = n.vehicle_id
+left join units u on u.id = n.unit_id
+left join nc_categories cat on cat.id = n.nc_category_id
+where n.tenant_id = $1
+  and ($2::text is null or n.status = $2::text)
+  and ($3::text is null or n.severity = $3::text)
+  and ($4::uuid is null or n.vehicle_id = $4::uuid)
+  and ($5::uuid is null or n.unit_id = $5::uuid)
+  and ($6::uuid is null or n.nc_category_id = $6::uuid)
+  and (coalesce(cardinality($7::uuid[]), 0) = 0
+       or n.unit_id = any($7::uuid[]))
+  and ($8::timestamptz is null
+       or (n.created_at, n.id) < ($8::timestamptz, $9::uuid))
+order by n.created_at desc, n.id desc
+limit $10
 `
 
 type ListNonconformitiesParams struct {
-	TenantID uuid.UUID `json:"tenant_id"`
-	Column2  string    `json:"column_2"`
-	Column3  string    `json:"column_3"`
-	Column4  uuid.UUID `json:"column_4"`
-	Column5  uuid.UUID `json:"column_5"`
-	Column6  uuid.UUID `json:"column_6"`
-	Column7  uuid.UUID `json:"column_7"`
-	Limit    int32     `json:"limit"`
+	TenantID     uuid.UUID          `json:"tenant_id"`
+	Status       pgtype.Text        `json:"status"`
+	Severity     pgtype.Text        `json:"severity"`
+	VehicleID    *uuid.UUID         `json:"vehicle_id"`
+	UnitID       *uuid.UUID         `json:"unit_id"`
+	NcCategoryID *uuid.UUID         `json:"nc_category_id"`
+	ScopeUnitIds []uuid.UUID        `json:"scope_unit_ids"`
+	CursorTs     pgtype.Timestamptz `json:"cursor_ts"`
+	CursorID     *uuid.UUID         `json:"cursor_id"`
+	Lim          int32              `json:"lim"`
 }
 
-func (q *Queries) ListNonconformities(ctx context.Context, arg ListNonconformitiesParams) ([]Nonconformity, error) {
+type ListNonconformitiesRow struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	UnitID         *uuid.UUID         `json:"unit_id"`
+	ChecklistID    uuid.UUID          `json:"checklist_id"`
+	CompletedAt    pgtype.Timestamptz `json:"completed_at"`
+	VehicleID      uuid.UUID          `json:"vehicle_id"`
+	ItemCode       string             `json:"item_code"`
+	NcCategoryID   *uuid.UUID         `json:"nc_category_id"`
+	Severity       string             `json:"severity"`
+	Status         string             `json:"status"`
+	WorkOrderID    *uuid.UUID         `json:"work_order_id"`
+	ResolvedAt     pgtype.Timestamptz `json:"resolved_at"`
+	ResolvedBy     *uuid.UUID         `json:"resolved_by"`
+	Note           pgtype.Text        `json:"note"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	VehiclePlate   string             `json:"vehicle_plate"`
+	UnitName       pgtype.Text        `json:"unit_name"`
+	NcCategoryCode pgtype.Text        `json:"nc_category_code"`
+}
+
+func (q *Queries) ListNonconformities(ctx context.Context, arg ListNonconformitiesParams) ([]ListNonconformitiesRow, error) {
 	rows, err := q.db.Query(ctx, listNonconformities,
 		arg.TenantID,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-		arg.Column5,
-		arg.Column6,
-		arg.Column7,
-		arg.Limit,
+		arg.Status,
+		arg.Severity,
+		arg.VehicleID,
+		arg.UnitID,
+		arg.NcCategoryID,
+		arg.ScopeUnitIds,
+		arg.CursorTs,
+		arg.CursorID,
+		arg.Lim,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []Nonconformity{}
+	items := []ListNonconformitiesRow{}
 	for rows.Next() {
-		var i Nonconformity
+		var i ListNonconformitiesRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.TenantID,
@@ -845,6 +1216,91 @@ func (q *Queries) ListNonconformities(ctx context.Context, arg ListNonconformiti
 			&i.Note,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.VehiclePlate,
+			&i.UnitName,
+			&i.NcCategoryCode,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNonconformitiesByChecklist = `-- name: ListNonconformitiesByChecklist :many
+select n.id, n.tenant_id, n.unit_id, n.checklist_id, n.completed_at, n.vehicle_id, n.item_code,
+       n.nc_category_id, n.severity, n.status, n.work_order_id, n.resolved_at, n.resolved_by, n.note,
+       n.created_at, n.updated_at,
+       v.plate as vehicle_plate,
+       u.name as unit_name,
+       cat.code as nc_category_code
+from nonconformities n
+join vehicles v on v.id = n.vehicle_id
+left join units u on u.id = n.unit_id
+left join nc_categories cat on cat.id = n.nc_category_id
+where n.tenant_id = $1 and n.checklist_id = $2
+order by n.created_at, n.id
+`
+
+type ListNonconformitiesByChecklistParams struct {
+	TenantID    uuid.UUID `json:"tenant_id"`
+	ChecklistID uuid.UUID `json:"checklist_id"`
+}
+
+type ListNonconformitiesByChecklistRow struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	UnitID         *uuid.UUID         `json:"unit_id"`
+	ChecklistID    uuid.UUID          `json:"checklist_id"`
+	CompletedAt    pgtype.Timestamptz `json:"completed_at"`
+	VehicleID      uuid.UUID          `json:"vehicle_id"`
+	ItemCode       string             `json:"item_code"`
+	NcCategoryID   *uuid.UUID         `json:"nc_category_id"`
+	Severity       string             `json:"severity"`
+	Status         string             `json:"status"`
+	WorkOrderID    *uuid.UUID         `json:"work_order_id"`
+	ResolvedAt     pgtype.Timestamptz `json:"resolved_at"`
+	ResolvedBy     *uuid.UUID         `json:"resolved_by"`
+	Note           pgtype.Text        `json:"note"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+	VehiclePlate   string             `json:"vehicle_plate"`
+	UnitName       pgtype.Text        `json:"unit_name"`
+	NcCategoryCode pgtype.Text        `json:"nc_category_code"`
+}
+
+func (q *Queries) ListNonconformitiesByChecklist(ctx context.Context, arg ListNonconformitiesByChecklistParams) ([]ListNonconformitiesByChecklistRow, error) {
+	rows, err := q.db.Query(ctx, listNonconformitiesByChecklist, arg.TenantID, arg.ChecklistID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListNonconformitiesByChecklistRow{}
+	for rows.Next() {
+		var i ListNonconformitiesByChecklistRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.UnitID,
+			&i.ChecklistID,
+			&i.CompletedAt,
+			&i.VehicleID,
+			&i.ItemCode,
+			&i.NcCategoryID,
+			&i.Severity,
+			&i.Status,
+			&i.WorkOrderID,
+			&i.ResolvedAt,
+			&i.ResolvedBy,
+			&i.Note,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.VehiclePlate,
+			&i.UnitName,
+			&i.NcCategoryCode,
 		); err != nil {
 			return nil, err
 		}
@@ -861,28 +1317,25 @@ select id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, cr
        done_at, created_at, updated_at
 from work_orders
 where tenant_id = $1
-  and ($2::text is null or status = $2)
-  and ($3::uuid is null or vehicle_id = $3)
-  and ($4::uuid is null or id < $4)
+  and ($2::text is null or status = $2::text)
+  and ($3::uuid is null or vehicle_id = $3::uuid)
 order by created_at desc, id desc
-limit $5
+limit $4
 `
 
 type ListWorkOrdersParams struct {
-	TenantID uuid.UUID `json:"tenant_id"`
-	Column2  string    `json:"column_2"`
-	Column3  uuid.UUID `json:"column_3"`
-	Column4  uuid.UUID `json:"column_4"`
-	Limit    int32     `json:"limit"`
+	TenantID  uuid.UUID   `json:"tenant_id"`
+	Status    pgtype.Text `json:"status"`
+	VehicleID *uuid.UUID  `json:"vehicle_id"`
+	Lim       int32       `json:"lim"`
 }
 
 func (q *Queries) ListWorkOrders(ctx context.Context, arg ListWorkOrdersParams) ([]WorkOrder, error) {
 	rows, err := q.db.Query(ctx, listWorkOrders,
 		arg.TenantID,
-		arg.Column2,
-		arg.Column3,
-		arg.Column4,
-		arg.Limit,
+		arg.Status,
+		arg.VehicleID,
+		arg.Lim,
 	)
 	if err != nil {
 		return nil, err
@@ -949,28 +1402,34 @@ func (q *Queries) MarkChecklistPhotoUploaded(ctx context.Context, objectKey stri
 
 const updateNonconformityStatus = `-- name: UpdateNonconformityStatus :one
 update nonconformities
-set status = $2, note = coalesce($3, note), resolved_at = $4, resolved_by = $5
-where id = $1
+set status = $1,
+    note = coalesce($2, note),
+    resolved_at = now(),
+    resolved_by = $3
+where id = $4
+  and (($1 = 'resolved' and status in ('open', 'in_progress'))
+       or ($1 = 'dismissed' and status = 'open'))
 returning id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code,
        nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
        created_at, updated_at
 `
 
 type UpdateNonconformityStatusParams struct {
-	ID         uuid.UUID          `json:"id"`
-	Status     string             `json:"status"`
-	Note       pgtype.Text        `json:"note"`
-	ResolvedAt pgtype.Timestamptz `json:"resolved_at"`
-	ResolvedBy *uuid.UUID         `json:"resolved_by"`
+	Status     string      `json:"status"`
+	Note       pgtype.Text `json:"note"`
+	ResolvedBy *uuid.UUID  `json:"resolved_by"`
+	ID         uuid.UUID   `json:"id"`
 }
 
+// UpdateNonconformityStatus — guarda de transição da Parte 6.2: resolved sai
+// de open/in_progress; dismissed só de open. Fora disso não retorna linha
+// (handler traduz em 409). resolved_at/resolved_by marcam a resolução.
 func (q *Queries) UpdateNonconformityStatus(ctx context.Context, arg UpdateNonconformityStatusParams) (Nonconformity, error) {
 	row := q.db.QueryRow(ctx, updateNonconformityStatus,
-		arg.ID,
 		arg.Status,
 		arg.Note,
-		arg.ResolvedAt,
 		arg.ResolvedBy,
+		arg.ID,
 	)
 	var i Nonconformity
 	err := row.Scan(
@@ -995,20 +1454,20 @@ func (q *Queries) UpdateNonconformityStatus(ctx context.Context, arg UpdateNonco
 }
 
 const updateWorkOrderStatus = `-- name: UpdateWorkOrderStatus :one
-update work_orders set status = $2, done_at = $3
-where id = $1
+update work_orders set status = $1, done_at = $2
+where id = $3
 returning id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
        done_at, created_at, updated_at
 `
 
 type UpdateWorkOrderStatusParams struct {
-	ID     uuid.UUID          `json:"id"`
 	Status string             `json:"status"`
 	DoneAt pgtype.Timestamptz `json:"done_at"`
+	ID     uuid.UUID          `json:"id"`
 }
 
 func (q *Queries) UpdateWorkOrderStatus(ctx context.Context, arg UpdateWorkOrderStatusParams) (WorkOrder, error) {
-	row := q.db.QueryRow(ctx, updateWorkOrderStatus, arg.ID, arg.Status, arg.DoneAt)
+	row := q.db.QueryRow(ctx, updateWorkOrderStatus, arg.Status, arg.DoneAt, arg.ID)
 	var i WorkOrder
 	err := row.Scan(
 		&i.ID,

@@ -14,6 +14,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"kxfleet/api/internal/catalog"
+	"kxfleet/api/internal/checklist"
 	"kxfleet/api/internal/identity"
 	"kxfleet/api/internal/platform/auth"
 	"kxfleet/api/internal/platform/config"
@@ -91,7 +92,18 @@ func run() error {
 		Cfg:      catalog.Config{WebOrigin: cfg.WebOrigin, DemoMode: cfg.DemoMode},
 	})
 
-	handler, err := identity.NewMux(svc, catalog.NewAPI(catSvc))
+	// Etapa 5 — checklist: ingestão de sync batches, fotos e NCs (mesmo S3).
+	clSvc := checklist.NewService(checklist.Deps{
+		Pools: pools,
+		S3: kxs3.New(kxs3.Config{
+			Endpoint:  cfg.S3Endpoint,
+			Bucket:    cfg.S3Bucket,
+			AccessKey: cfg.S3AccessKey,
+			SecretKey: cfg.S3SecretKey,
+		}),
+	})
+
+	handler, err := identity.NewMux(svc, catalog.NewAPI(catSvc), checklist.NewAPI(clSvc))
 	if err != nil {
 		return err
 	}

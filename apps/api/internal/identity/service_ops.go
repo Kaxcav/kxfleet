@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"kxfleet/api/internal/checklist"
 	genapi "kxfleet/api/internal/gen/api"
 	dbgen "kxfleet/api/internal/gen/db"
 	kxdb "kxfleet/api/internal/platform/db"
@@ -114,8 +116,10 @@ func (s *Service) ListAudit(ctx context.Context, p httpx.Principal, params genap
 	return page, nil
 }
 
-// ExportMe — GET /me/export: dados de conta + memberships + devices
-// (checklists próprios entram na Etapa 5, Parte 6.5).
+// ExportMe — GET /me/export: dados de conta + memberships + devices +
+// checklists do titular em todos os tenants (Parte 6.5, ampliado na Etapa 5).
+// Os checklists são lidos por tenant em tx própria (o RLS filtra pelo
+// app.tenant_id da transação) com filtro de inspetor = o titular.
 func (s *Service) ExportMe(ctx context.Context, p httpx.Principal) (*genapi.MeExport, error) {
 	out := &genapi.MeExport{Memberships: []genapi.Membership{}}
 	err := s.pools.WithRequestTx(ctx, p.Scope, func(tx pgx.Tx) error {
@@ -142,6 +146,38 @@ func (s *Service) ExportMe(ctx context.Context, p httpx.Principal) (*genapi.MeEx
 	if err != nil {
 		return nil, err
 	}
+
+	// checklists próprios por tenant (RLS exige uma tx por tenant)
+	checklists := []genapi.ChecklistSummary{}
+	seen := map[uuid.UUID]bool{}
+	for _, m := range p.Memberships {
+		if m.TenantID == nil || seen[*m.TenantID] {
+			continue
+		}
+		seen[*m.TenantID] = true
+		tid := *m.TenantID
+		err := s.pools.WithRequestTx(ctx, kxdb.Scope{UserID: p.UserID, TenantID: tid}, func(tx pgx.Tx) error {
+			rows, err := dbgen.New(tx).ListChecklists(ctx, dbgen.ListChecklistsParams{
+				TenantID:        tid,
+				InspectorUserID: &p.UserID,
+				Lim:             1000, // teto interno do export (decisão #12)
+			})
+			if err != nil {
+				return fmt.Errorf("export: checklists: %w", err)
+			}
+			for _, r := range rows {
+				checklists = append(checklists, checklist.MapSummary(r))
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	sort.Slice(checklists, func(i, j int) bool {
+		return checklists[i].CompletedAt.After(checklists[j].CompletedAt)
+	})
+	out.Checklists = &checklists
 	return out, nil
 }
 

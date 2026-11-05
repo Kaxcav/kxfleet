@@ -1,0 +1,315 @@
+package checklist
+
+// nc.go — GET /nonconformities (keyset por (created_at,id) desc, enriched),
+// GET /nonconformities/{id}, PATCH /nonconformities/{id} (resolved|dismissed
+// com guarda de transição, evento e auditoria) e
+// POST /nonconformities/{id}/work-order (cria work_orders, NC → in_progress,
+// work_order.created + auditoria — tudo na mesma tx).
+// Leitura de NC exige nc:read (manager/viewer/tenant_admin/partner_admin —
+// inspector/driver recebem 403, Parte 6.2); mutações são manager/tenant_admin.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	genapi "kxfleet/api/internal/gen/api"
+	dbgen "kxfleet/api/internal/gen/db"
+	"kxfleet/api/internal/platform/events"
+	"kxfleet/api/internal/platform/httpx"
+)
+
+// ListNonconformities — handler strict.
+func (h *API) ListNonconformities(ctx context.Context, request genapi.ListNonconformitiesRequestObject) (genapi.ListNonconformitiesResponseObject, error) {
+	p, ok := httpx.PrincipalFrom(ctx)
+	if !ok {
+		return genapi.ListNonconformities401ApplicationProblemPlusJSONResponse{
+			UnauthorizedApplicationProblemPlusJSONResponse: genapi.UnauthorizedApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	if !canReadNC(p) {
+		return genapi.ListNonconformitiesdefaultApplicationProblemPlusJSONResponse{
+			StatusCode: 403, Body: problemOf(ErrForbidden)}, nil
+	}
+	page, err := h.svc.ListNonconformities(ctx, p, request.Params)
+	if err != nil {
+		var vErr *ValidationError
+		if errors.As(err, &vErr) {
+			return genapi.ListNonconformitiesdefaultApplicationProblemPlusJSONResponse{
+				StatusCode: 400, Body: problemOf(vErr)}, nil
+		}
+		return nil, fmt.Errorf("handler list nonconformities: %w", err)
+	}
+	return genapi.ListNonconformities200JSONResponse(*page), nil
+}
+
+// ListNonconformities executa a consulta enriquecida com escopo de unidade.
+func (s *Service) ListNonconformities(ctx context.Context, p httpx.Principal, params genapi.ListNonconformitiesParams) (*genapi.NonconformityPage, error) {
+	limit := pageLimit(params.Limit)
+	cursorTS, cursorID, err := decodeCursor(params.Cursor)
+	if err != nil {
+		return nil, err
+	}
+	args := dbgen.ListNonconformitiesParams{
+		TenantID:     p.ActiveTenantID,
+		VehicleID:    params.VehicleId,
+		UnitID:       params.UnitId,
+		NcCategoryID: params.NcCategoryId,
+		ScopeUnitIds: scopeUnitIDs(p),
+		CursorTs:     cursorTS,
+		CursorID:     cursorID,
+		Lim:          int32(limit),
+	}
+	if params.Status != nil {
+		args.Status = pgtype.Text{String: string(*params.Status), Valid: true}
+	}
+	if params.Severity != nil {
+		args.Severity = pgtype.Text{String: string(*params.Severity), Valid: true}
+	}
+	if args.ScopeUnitIds != nil && len(args.ScopeUnitIds) == 0 {
+		return &genapi.NonconformityPage{Items: []genapi.Nonconformity{}}, nil
+	}
+
+	page := &genapi.NonconformityPage{Items: []genapi.Nonconformity{}}
+	err = s.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+		rows, err := q.ListNonconformities(ctx, args)
+		if err != nil {
+			return fmt.Errorf("nonconformities: listar: %w", err)
+		}
+		for _, r := range rows {
+			page.Items = append(page.Items, mapNC(ncFromList(r)))
+		}
+		if len(rows) == limit {
+			next := encodeCursor(rows[len(rows)-1].CreatedAt.Time, rows[len(rows)-1].ID)
+			page.NextCursor = &next
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return page, nil
+}
+
+// GetNonconformity — handler strict.
+func (h *API) GetNonconformity(ctx context.Context, request genapi.GetNonconformityRequestObject) (genapi.GetNonconformityResponseObject, error) {
+	p, ok := httpx.PrincipalFrom(ctx)
+	if !ok {
+		return genapi.GetNonconformity401ApplicationProblemPlusJSONResponse{
+			UnauthorizedApplicationProblemPlusJSONResponse: genapi.UnauthorizedApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	if !canReadNC(p) {
+		return genapi.GetNonconformitydefaultApplicationProblemPlusJSONResponse{
+			StatusCode: 403, Body: problemOf(ErrForbidden)}, nil
+	}
+	var out *genapi.Nonconformity
+	err := h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+		row, err := q.GetNonconformity(ctx, request.Id)
+		if isNoRows(err) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("nonconformity: ler: %w", err)
+		}
+		if !inUnitScope(p, row.UnitID) {
+			return ErrNotFound
+		}
+		mapped := mapNC(ncFromGet(row))
+		out = &mapped
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return genapi.GetNonconformitydefaultApplicationProblemPlusJSONResponse{
+				StatusCode: 404, Body: problemOf(ErrNotFound)}, nil
+		}
+		return nil, fmt.Errorf("handler get nonconformity: %w", err)
+	}
+	return genapi.GetNonconformity200JSONResponse(*out), nil
+}
+
+// UpdateNonconformity — PATCH /nonconformities/{id}: resolved|dismissed com
+// guarda de transição; emite nonconformity.resolved|.dismissed e audita.
+func (h *API) UpdateNonconformity(ctx context.Context, request genapi.UpdateNonconformityRequestObject) (genapi.UpdateNonconformityResponseObject, error) {
+	p, ok := httpx.PrincipalFrom(ctx)
+	if !ok {
+		return genapi.UpdateNonconformity401ApplicationProblemPlusJSONResponse{
+			UnauthorizedApplicationProblemPlusJSONResponse: genapi.UnauthorizedApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	if !canManageNC(p) {
+		return genapi.UpdateNonconformity403ApplicationProblemPlusJSONResponse{
+			ForbiddenApplicationProblemPlusJSONResponse: genapi.ForbiddenApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	if request.Body == nil {
+		return genapi.UpdateNonconformity400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
+				problemOf(fieldErr("body", "corpo obrigatório")))}, nil
+	}
+	newStatus := string(request.Body.Status)
+	if newStatus == string(genapi.NCPatchStatusDismissed) && (request.Body.Note == nil || *request.Body.Note == "") {
+		return genapi.UpdateNonconformity400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
+				problemOf(fieldErr("note", "nota obrigatória ao descartar")))}, nil
+	}
+
+	var updated dbgen.Nonconformity
+	err := h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
+		cur, err := q.GetNonconformity(ctx, request.Id)
+		if isNoRows(err) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("nonconformity: ler: %w", err)
+		}
+		if !inUnitScope(p, cur.UnitID) {
+			return ErrForbidden
+		}
+		updated, err = q.UpdateNonconformityStatus(ctx, dbgen.UpdateNonconformityStatusParams{
+			ID: request.Id, Status: newStatus,
+			Note: pgText(request.Body.Note), ResolvedBy: &p.UserID,
+		})
+		if isNoRows(err) {
+			return ErrConflict // transição inválida (guarda SQL)
+		}
+		if err != nil {
+			return fmt.Errorf("nonconformity: atualizar: %w", err)
+		}
+		eventType := "nonconformity.resolved"
+		if newStatus == string(genapi.NCPatchStatusDismissed) {
+			eventType = "nonconformity.dismissed"
+		}
+		if err := events.Emit(ctx, tx, events.Event{
+			TenantID: p.ActiveTenantID, Type: eventType,
+			AggregateType: "nonconformity", AggregateID: updated.ID,
+			Payload: map[string]any{
+				"vehicle_id": updated.VehicleID.String(), "unit_id": updated.UnitID,
+				"nc_category_id": updated.NcCategoryID, "severity": updated.Severity,
+				"by": p.UserID.String()},
+			ActorUserID: &p.UserID,
+		}); err != nil {
+			return err
+		}
+		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "checklist.nc_update",
+			"nonconformity", updated.ID,
+			map[string]any{"status": newStatus, "note": request.Body.Note}, remoteIP(ctx))
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrNotFound):
+			return genapi.UpdateNonconformity404ApplicationProblemPlusJSONResponse{
+				NotFoundApplicationProblemPlusJSONResponse: genapi.NotFoundApplicationProblemPlusJSONResponse(
+					problemOf(ErrNotFound))}, nil
+		case errors.Is(err, ErrForbidden):
+			return genapi.UpdateNonconformity403ApplicationProblemPlusJSONResponse{
+				ForbiddenApplicationProblemPlusJSONResponse: genapi.ForbiddenApplicationProblemPlusJSONResponse(
+					problemOf(ErrForbidden))}, nil
+		case errors.Is(err, ErrConflict):
+			return genapi.UpdateNonconformity409ApplicationProblemPlusJSONResponse(problemOf(ErrConflict)), nil
+		}
+		return nil, fmt.Errorf("handler update nonconformity: %w", err)
+	}
+
+	// resposta enriquecida (placa/unidade/categoria) numa nova leitura
+	var out *genapi.Nonconformity
+	err = h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+		row, err := q.GetNonconformity(ctx, updated.ID)
+		if err != nil {
+			return err
+		}
+		mapped := mapNC(ncFromGet(row))
+		out = &mapped
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("handler update nonconformity: reler %s: %w", updated.ID, err)
+	}
+	return genapi.UpdateNonconformity200JSONResponse(*out), nil
+}
+
+// CreateWorkOrderFromNC — POST /nonconformities/{id}/work-order: cria a OS,
+// vincula a NC (open → in_progress; guarda SQL impede dupla OS) e emite
+// work_order.created com auditoria — tudo na mesma transação.
+func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWorkOrderFromNCRequestObject) (genapi.CreateWorkOrderFromNCResponseObject, error) {
+	p, ok := httpx.PrincipalFrom(ctx)
+	if !ok {
+		return genapi.CreateWorkOrderFromNC401ApplicationProblemPlusJSONResponse{
+			UnauthorizedApplicationProblemPlusJSONResponse: genapi.UnauthorizedApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	if !canManageNC(p) {
+		return genapi.CreateWorkOrderFromNC403ApplicationProblemPlusJSONResponse{
+			ForbiddenApplicationProblemPlusJSONResponse: genapi.ForbiddenApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	if request.Body == nil || request.Body.Title == "" {
+		return genapi.CreateWorkOrderFromNC400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
+				problemOf(fieldErr("title", "título obrigatório")))}, nil
+	}
+
+	var wo dbgen.WorkOrder
+	err := h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
+		nc, err := q.GetNonconformity(ctx, request.Id)
+		if isNoRows(err) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("work-order: NC: %w", err)
+		}
+		if !inUnitScope(p, nc.UnitID) {
+			return ErrForbidden
+		}
+		created, err := q.CreateWorkOrder(ctx, dbgen.CreateWorkOrderParams{
+			TenantID: p.ActiveTenantID, UnitID: nc.UnitID, VehicleID: nc.VehicleID,
+			SourceNcID: &nc.ID, Title: request.Body.Title,
+			Note: pgText(request.Body.Note), CreatedBy: &p.UserID,
+		})
+		if err != nil {
+			return fmt.Errorf("work-order: criar: %w", err)
+		}
+		// guarda: só NC open sem OS; falhar aqui desfaz a OS (mesma tx)
+		if _, err := q.LinkNonconformityWorkOrder(ctx, dbgen.LinkNonconformityWorkOrderParams{
+			ID: nc.ID, WorkOrderID: &created.ID}); isNoRows(err) {
+			return ErrConflict
+		} else if err != nil {
+			return fmt.Errorf("work-order: vincular NC: %w", err)
+		}
+		wo = created
+		if err := events.Emit(ctx, tx, events.Event{
+			TenantID: p.ActiveTenantID, Type: "work_order.created",
+			AggregateType: "work_order", AggregateID: created.ID,
+			Payload: map[string]any{
+				"work_order_id": created.ID.String(), "vehicle_id": created.VehicleID.String(),
+				"source_nc_id": nc.ID.String(), "by": p.UserID.String()},
+			ActorUserID: &p.UserID,
+		}); err != nil {
+			return err
+		}
+		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "checklist.work_order_create",
+			"work_order", created.ID,
+			map[string]any{"source_nc_id": nc.ID.String(), "title": created.Title}, remoteIP(ctx))
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrNotFound):
+			return genapi.CreateWorkOrderFromNC404ApplicationProblemPlusJSONResponse{
+				NotFoundApplicationProblemPlusJSONResponse: genapi.NotFoundApplicationProblemPlusJSONResponse(
+					problemOf(ErrNotFound))}, nil
+		case errors.Is(err, ErrForbidden):
+			return genapi.CreateWorkOrderFromNC403ApplicationProblemPlusJSONResponse{
+				ForbiddenApplicationProblemPlusJSONResponse: genapi.ForbiddenApplicationProblemPlusJSONResponse(
+					problemOf(ErrForbidden))}, nil
+		case errors.Is(err, ErrConflict):
+			return genapi.CreateWorkOrderFromNCdefaultApplicationProblemPlusJSONResponse{
+				StatusCode: 409, Body: problemOf(ErrConflict)}, nil
+		}
+		return nil, fmt.Errorf("handler create work order: %w", err)
+	}
+	return genapi.CreateWorkOrderFromNC201JSONResponse(mapWorkOrder(wo)), nil
+}
