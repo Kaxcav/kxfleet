@@ -16,6 +16,7 @@ import (
 
 	dbgen "kxfleet/api/internal/gen/db"
 	"kxfleet/api/internal/metrics"
+	kxdb "kxfleet/api/internal/platform/db"
 )
 
 // TestConsumerSafeRead — aceite: um evento cuja transação ainda está aberta
@@ -47,6 +48,41 @@ func TestConsumerSafeRead(t *testing.T) {
 	applied, err = env.runner.ProcessOnce(ctx, "metrics")
 	require.NoError(t, err)
 	require.Equal(t, 1, applied, "evento commitado deve ser consumido")
+}
+
+// TestConsumerPausedByDemoSeedLock prova que o runner não lê nem aplica um
+// lote enquanto o seed exclusivo está ativo; após o unlock, o mesmo evento é
+// consumido uma única vez. O lock cobre também a atualização do cursor.
+func TestConsumerPausedByDemoSeedLock(t *testing.T) {
+	env := newTestEnv(t)
+	fx := seedFixture(t, env)
+	drain(t, env)
+	ctx := context.Background()
+	var leaked int
+	require.NoError(t, env.admin.QueryRow(ctx,
+		`select count(*)::int from pg_locks where locktype = 'advisory' and granted`).Scan(&leaked))
+	require.Zero(t, leaked, "ProcessOnce deve liberar todos os advisory locks")
+
+	var locked bool
+	require.NoError(t, env.admin.QueryRow(ctx, "select pg_try_advisory_lock($1)", kxdb.DemoSeedAdvisoryLock).Scan(&locked))
+	require.True(t, locked)
+	defer func() {
+		_, _ = env.admin.Exec(context.Background(), "select pg_advisory_unlock($1)", kxdb.DemoSeedAdvisoryLock)
+	}()
+	_, err := env.admin.Exec(ctx,
+		`insert into events (tenant_id, type, aggregate_type, aggregate_id, payload)
+		 values ($1, 'test.noop', 'vehicle', $2, '{}') returning seq`, fx.tenantA, fx.vehicleAID)
+	require.NoError(t, err)
+
+	applied, err := env.runner.ProcessOnce(ctx, "metrics")
+	require.NoError(t, err)
+	require.Zero(t, applied, "seed ativo deve pausar antes da leitura do lote")
+	_, err = env.admin.Exec(ctx, "select pg_advisory_unlock($1)", kxdb.DemoSeedAdvisoryLock)
+	require.NoError(t, err)
+
+	applied, err = env.runner.ProcessOnce(ctx, "metrics")
+	require.NoError(t, err)
+	require.Equal(t, 1, applied, "evento deve ser aplicado somente depois do seed")
 }
 
 // failingConsumer falha sempre (teste de dead letter).

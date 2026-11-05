@@ -67,8 +67,9 @@ func TestSeedAcceptance(t *testing.T) {
 		if err := json.Unmarshal(r.body, &today); err != nil {
 			return false
 		}
-		// bloqueados (3 forçados hoje), atenção e ≥3 alertas abertos
-		return today.Summary.VehiclesBlocked >= 3 &&
+		// exatamente 3 bloqueados (sem resíduo dos críticos estatísticos),
+		// atenção e ≥3 alertas abertos
+		return today.Summary.VehiclesBlocked == 3 &&
 			len(today.Attention) >= 1 &&
 			len(today.AlertsOpen) >= 3 &&
 			today.Summary.ChecklistsToday >= 1
@@ -77,6 +78,11 @@ func TestSeedAcceptance(t *testing.T) {
 
 	t.Logf("today: blocked=%d attention=%d alerts=%d checklists_today=%d",
 		today.Summary.VehiclesBlocked, len(today.Attention), len(today.AlertsOpen), today.Summary.ChecklistsToday)
+	require.Equal(t, 3, today.Summary.VehiclesBlocked)
+	require.Equal(t, int64(3), env.count(t,
+		`select count(*) from vehicles where tenant_id = $1 and status = 'blocked'`, tid))
+	require.Equal(t, int64(3), env.count(t,
+		`select count(*) from vehicle_state where tenant_id = $1 and blocked`, tid))
 
 	// agregados e vehicle_state populados pelos consumidores
 	require.Greater(t, env.count(t, `select count(*) from agg_checklists_daily`), int64(0))

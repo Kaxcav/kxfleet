@@ -137,7 +137,7 @@ func (h *API) DemoLive(ctx context.Context, request genapi.DemoLiveRequestObject
 				BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
 					problemOf(vErr))}, nil
 		}
-		if errors.Is(err, ErrLiveRunning) {
+		if errors.Is(err, ErrLiveRunning) || errors.Is(err, ErrSeedRunning) {
 			return genapi.DemoLivedefaultApplicationProblemPlusJSONResponse{
 				StatusCode: 409, Body: problemOf(ErrConflict)}, nil
 		}

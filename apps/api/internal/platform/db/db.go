@@ -28,6 +28,11 @@ type Scope struct {
 	UnitIDs   []uuid.UUID
 }
 
+// DemoSeedAdvisoryLock coordena seed, injetor e consumidores entre processos.
+// O seed usa o lock exclusivo; ticks do injetor e lotes do runner usam o modo
+// compartilhado, impedindo purge ou aplicação de lotes antigos durante o reseed.
+const DemoSeedAdvisoryLock int64 = 0x6b78666c656574
+
 // Pools agrupa os dois pools de conexão.
 type Pools struct {
 	API    *pgxpool.Pool

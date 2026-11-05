@@ -114,6 +114,7 @@ func run() error {
 	demoSvc := demo.NewService(demo.Deps{
 		Pools: pools,
 		CL:    clSvc,
+		S3:    s3Client,
 	})
 
 	// Etapa 6 — métricas: consumidores, alertas, SSE, tickers e fila.

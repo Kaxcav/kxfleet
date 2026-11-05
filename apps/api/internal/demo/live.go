@@ -3,7 +3,7 @@ package demo
 // live.go — injetor ao vivo da ETAPA 7 (Parte 9): POST /demo/live
 // {rate_per_min, duration_min} submete checklists novos pelo caminho real
 // (IngestBatch), distribuídos nas unidades do tenant transnorte, com a taxa
-// natural de NOK do template (~48% com NOK, crítico em ~0,3%) e fotos JPEG
+// natural de NOK do template (~48% com NOK, crítico em ~2%) e fotos JPEG
 // sintéticas via presign/confirm — o dashboard mexe na frente do cliente.
 
 import (
@@ -53,15 +53,26 @@ func (s *Service) StartLive(ctx context.Context, o LiveOptions) error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.seeding {
+		return ErrSeedRunning
+	}
 	if s.liveCancel != nil {
 		return ErrLiveRunning
 	}
+	// Também coordena instâncias/processos distintos que compartilham o banco.
+	if err := s.withLiveLock(ctx, func() error { return nil }); err != nil {
+		return err
+	}
 	liveCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	done := make(chan struct{})
 	s.liveCancel = cancel
+	s.liveDone = done
 	go func() {
 		defer func() {
 			s.mu.Lock()
 			s.liveCancel = nil
+			s.liveDone = nil
+			close(done)
 			s.mu.Unlock()
 		}()
 		if err := s.runLive(liveCtx, o); err != nil && !errors.Is(err, context.Canceled) {
@@ -71,13 +82,17 @@ func (s *Service) StartLive(ctx context.Context, o LiveOptions) error {
 	return nil
 }
 
-// StopLive para o injetor (testes e desligamento).
+// StopLive cancela e espera o tick em andamento antes de liberar o seed/shutdown.
 func (s *Service) StopLive() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.liveCancel != nil {
-		s.liveCancel()
-		s.liveCancel = nil
+	cancel, done := s.liveCancel, s.liveDone
+	s.mu.Unlock()
+	if cancel == nil {
+		return
+	}
+	cancel()
+	if done != nil {
+		<-done
 	}
 }
 
@@ -158,8 +173,12 @@ func (s *Service) loadLiveSource(ctx context.Context) (*liveSource, error) {
 // runLive é o laço do injetor: um checklist por tick, distribuído nas
 // unidades, até o fim da duração ou cancelamento.
 func (s *Service) runLive(ctx context.Context, o LiveOptions) error {
-	src, err := s.loadLiveSource(ctx)
-	if err != nil {
+	var src *liveSource
+	if err := s.withLiveLock(ctx, func() error {
+		var err error
+		src, err = s.loadLiveSource(ctx)
+		return err
+	}); err != nil {
 		return err
 	}
 	rng := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), uint64(o.Now.UnixNano())))
@@ -183,7 +202,12 @@ func (s *Service) runLive(ctx context.Context, o LiveOptions) error {
 			slog.Info("demo: injetor ao vivo encerrado (duração)", "checklists", submitted)
 			return nil
 		case <-ticker.C:
-			if err := s.liveTick(ctx, src, rng, o.Now); err != nil {
+			err := s.withLiveLock(ctx, func() error { return s.liveTick(ctx, src, rng, o.Now) })
+			if errors.Is(err, ErrSeedRunning) {
+				slog.Info("demo: injetor parado por seed em outro processo", "checklists", submitted)
+				return nil
+			}
+			if err != nil {
 				consecutiveErr++
 				slog.Warn("demo: injetor: tick falhou", "err", err, "consecutivos", consecutiveErr)
 				if consecutiveErr >= liveMaxConsecutiveErrors {
@@ -216,12 +240,7 @@ func (s *Service) liveTick(ctx context.Context, src *liveSource, rng *rand.Rand,
 		}
 	}
 
-	p, err := Generate(GenerateOptions{
-		Tenant: TenantTransnorte, TenantID: src.tenantID, VersionID: templateVersionID(TenantTransnorte),
-		UnitIndex: unitIndex, Tractor: tractor, Trailer: nil, Inspector: insp,
-		DaysAgo: 0, CadenceDays: TransnorteCadenceDays,
-		PhotoBytes: true, Random: true, Now: now,
-	})
+	p, err := Generate(liveGenerateOptions(src.tenantID, unitIndex, tractor, insp, now, true))
 	if err != nil {
 		return err
 	}
@@ -243,4 +262,15 @@ func (s *Service) liveTick(ctx context.Context, src *liveSource, rng *rand.Rand,
 		return fmt.Errorf("demo: injetor: rejeitado: %s %s", res.Rejected[0].Code, res.Rejected[0].Message)
 	}
 	return s.uploadPhotos(ctx, principal, p)
+}
+
+// liveGenerateOptions é a única montagem das taxas do injetor; o teste
+// estatístico usa a mesma função, apenas sem codificar JPEGs desnecessários.
+func liveGenerateOptions(tenant uuid.UUID, unitIndex int, tractor Vehicle, insp Inspector, now time.Time, photoBytes bool) GenerateOptions {
+	return GenerateOptions{
+		Tenant: TenantTransnorte, TenantID: tenant, VersionID: templateVersionID(TenantTransnorte),
+		UnitIndex: unitIndex, Tractor: tractor, Trailer: nil, Inspector: insp,
+		DaysAgo: 0, CadenceDays: TransnorteCadenceDays, CriticalRate: liveCriticalRate,
+		PhotoBytes: photoBytes, Random: true, Now: now,
+	}
 }

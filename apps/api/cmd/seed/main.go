@@ -46,7 +46,7 @@ func run() error {
 		SecretKey: cfg.S3SecretKey,
 	})
 	clSvc := checklist.NewService(checklist.Deps{Pools: pools, S3: s3Client})
-	svc := demo.NewService(demo.Deps{Pools: pools, CL: clSvc})
+	svc := demo.NewService(demo.Deps{Pools: pools, CL: clSvc, S3: s3Client})
 
 	stats, err := svc.Seed(ctx, demo.SeedOptions{})
 	if err != nil {

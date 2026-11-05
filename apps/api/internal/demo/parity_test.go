@@ -115,7 +115,7 @@ func newParityEnv(t *testing.T) *parityEnv {
 
 	s3Cfg := kxs3.Config{Endpoint: s3Endpoint, Bucket: "kxfleet-test", AccessKey: "rustfs", SecretKey: "rustfs-secret"}
 	cl := checklist.NewService(checklist.Deps{Pools: pools, S3: kxs3.New(s3Cfg)})
-	svc := NewService(Deps{Pools: pools, CL: cl})
+	svc := NewService(Deps{Pools: pools, CL: cl, S3: kxs3.New(s3Cfg)})
 	return &parityEnv{admin: admin, pools: pools, svc: svc, cl: cl}
 }
 

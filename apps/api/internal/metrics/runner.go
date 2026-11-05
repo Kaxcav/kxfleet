@@ -146,6 +146,32 @@ func (r *Runner) ProcessOnce(ctx context.Context, name string) (int, error) {
 	if e == nil {
 		return 0, errors.New("runner: consumidor desconhecido: " + name)
 	}
+
+	// O lock cobre leitura, aplicação e cursor. Assim o seed exclusivo espera
+	// lotes já iniciados e impede que um lote pré-lido atravesse o purge.
+	conn, err := r.pools.Worker.Acquire(ctx)
+	if err != nil {
+		return 0, err
+	}
+	locked := false
+	defer func() {
+		unlockCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		// A conexão é dedicada a este lock; unlock_all evita deixar níveis de
+		// aquisição compartilhada presos ao conexão retornar ao pool.
+		if _, unlockErr := conn.Exec(unlockCtx, "select pg_advisory_unlock_all()"); unlockErr != nil {
+			slog.Error("consumer: falha ao liberar advisory lock; fechando conexão", "err", unlockErr)
+			_ = conn.Conn().Close(unlockCtx)
+		}
+		conn.Release()
+	}()
+	if err := conn.QueryRow(ctx, "select pg_try_advisory_lock_shared($1)", kxdb.DemoSeedAdvisoryLock).Scan(&locked); err != nil {
+		return 0, err
+	}
+	if !locked {
+		return 0, nil // seed ativo: pausa sem ler um novo lote
+	}
+
 	if err := r.ensureCursor(ctx, e); err != nil {
 		return 0, err
 	}

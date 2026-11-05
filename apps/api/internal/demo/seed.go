@@ -35,10 +35,16 @@ import (
 	"kxfleet/api/internal/platform/httpx"
 )
 
+// ObjectDeleter remove objetos antigos depois do commit do purge.
+type ObjectDeleter interface {
+	Delete(ctx context.Context, key string) error
+}
+
 // Deps do serviço demo — montadas em cmd/api/main.go, cmd/seed e nos testes.
 type Deps struct {
 	Pools *kxdb.Pools
 	CL    *checklist.Service // caminho real: IngestBatch + presign/confirm
+	S3    ObjectDeleter      // limpeza pós-commit; nil desativa somente em testes unitários
 	HTTP  *http.Client       // PUT das fotos; nil → http.DefaultClient
 }
 
@@ -46,11 +52,13 @@ type Deps struct {
 type Service struct {
 	pools *kxdb.Pools
 	cl    *checklist.Service
+	s3    ObjectDeleter
 	http  *http.Client
 
 	mu         sync.Mutex
 	seeding    bool
 	liveCancel context.CancelFunc
+	liveDone   chan struct{}
 }
 
 // NewService constrói o serviço demo.
@@ -59,7 +67,7 @@ func NewService(d Deps) *Service {
 	if httpCl == nil {
 		httpCl = http.DefaultClient
 	}
-	return &Service{pools: d.Pools, cl: d.CL, http: httpCl}
+	return &Service{pools: d.Pools, cl: d.CL, s3: d.S3, http: httpCl}
 }
 
 // SeedOptions parametriza o seed (Scale/Days existem para os testes de
@@ -114,6 +122,7 @@ func (s *Service) Seed(ctx context.Context, opts SeedOptions) (*SeedStats, error
 		return nil, fmt.Errorf("demo: seed já está em execução")
 	}
 	s.seeding = true
+	liveCancel, liveDone := s.liveCancel, s.liveDone
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
@@ -121,14 +130,34 @@ func (s *Service) Seed(ctx context.Context, opts SeedOptions) (*SeedStats, error
 		s.mu.Unlock()
 	}()
 
+	// No mesmo processo o injetor é cancelado e drenado antes do lock exclusivo.
+	// Em outros processos, seus ticks param ao encontrar o advisory lock.
+	if liveCancel != nil {
+		liveCancel()
+	}
+	if liveDone != nil {
+		select {
+		case <-liveDone:
+		case <-ctx.Done():
+			return nil, fmt.Errorf("demo: aguardar injetor antes do seed: %w", ctx.Err())
+		}
+	}
+	lockConn, err := s.lockSeed(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer unlockAdvisory(lockConn)
+
 	opts = opts.withDefaults()
 	start := time.Now()
 	stats := &SeedStats{Tenants: map[string]uuid.UUID{}, Checklists: map[string]int64{},
 		Items: map[string]int64{}, NCs: map[string]int64{}, Events: map[string]int64{}}
 
-	if err := s.purge(ctx); err != nil {
+	oldObjectKeys, err := s.purge(ctx)
+	if err != nil {
 		return nil, err
 	}
+	s.cleanupOldObjects(ctx, oldObjectKeys)
 	world, err := s.buildCatalog(ctx, opts)
 	if err != nil {
 		return nil, err
@@ -179,17 +208,23 @@ func (s *Service) Seed(ctx context.Context, opts SeedOptions) (*SeedStats, error
 
 // ---- purge --------------------------------------------------------------------
 
-// purge apaga o conteúdo dos tenants do parceiro hypercloud (e os usuários
-// exclusivos dele) numa única transação worker.
-func (s *Service) purge(ctx context.Context) error {
+// purge apaga o conteúdo demo numa única transação e devolve as chaves S3 para
+// remoção pós-commit. Dados externos de usuários compartilhados são preservados.
+func (s *Service) purge(ctx context.Context) ([]string, error) {
 	partner := demoID("partner/" + PartnerSlug)
-	return s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
+	partnerAdmin := partnerAdminID()
+	var objectKeys []string
+	err := s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
 		q := dbgen.New(tx)
 		tids, err := q.ListDemoTenantIDs(ctx, partner)
 		if err != nil {
 			return fmt.Errorf("demo: purge: listar tenants: %w", err)
 		}
 		tenantIDs := tids
+		objectKeys, err = q.ListDemoPhotoObjectKeys(ctx, tenantIDs)
+		if err != nil {
+			return fmt.Errorf("demo: purge: listar fotos antigas: %w", err)
+		}
 		uids, err := q.ListDemoUserIDs(ctx, dbgen.ListDemoUserIDsParams{
 			TenantIds: tenantIDs, PartnerID: partner,
 		})
@@ -217,15 +252,25 @@ func (s *Service) purge(ctx context.Context) error {
 				return fmt.Errorf("demo: purge: %w", err)
 			}
 		}
+		if err := q.DeleteDemoRefreshTokens(ctx, tenantIDs); err != nil {
+			return fmt.Errorf("demo: purge: refresh tokens: %w", err)
+		}
+		if err := q.DeleteDemoDevices(ctx, tenantIDs); err != nil {
+			return fmt.Errorf("demo: purge: devices: %w", err)
+		}
+		if err := q.DeleteDemoAuthTokens(ctx, tenantIDs); err != nil {
+			return fmt.Errorf("demo: purge: auth tokens: %w", err)
+		}
 		if len(userIDs) > 0 {
-			for _, del := range []func(context.Context, []uuid.UUID) error{
-				q.DeleteDemoDevices, q.DeleteDemoAuthTokens, q.DeleteDemoRefreshTokens,
-				q.DeleteDemoMemberships,
-				q.DeleteDemoUsers,
-			} {
-				if err := del(ctx, userIDs); err != nil {
-					return fmt.Errorf("demo: purge: %w", err)
-				}
+			if err := q.DeleteDemoMemberships(ctx, dbgen.DeleteDemoMembershipsParams{
+				TenantIds: tenantIDs, UserIds: userIDs, PartnerID: partner, PartnerAdminID: partnerAdmin,
+			}); err != nil {
+				return fmt.Errorf("demo: purge: memberships: %w", err)
+			}
+			if err := q.DeleteDemoUsers(ctx, dbgen.DeleteDemoUsersParams{
+				UserIds: userIDs, PartnerAdminID: partnerAdmin,
+			}); err != nil {
+				return fmt.Errorf("demo: purge: users: %w", err)
 			}
 		}
 		// units/tenants só depois das memberships (FK memberships_tenant_id)
@@ -240,6 +285,7 @@ func (s *Service) purge(ctx context.Context) error {
 		}
 		return nil
 	})
+	return objectKeys, err
 }
 
 // ---- catálogo -------------------------------------------------------------------
@@ -1284,6 +1330,7 @@ func (s *Service) seedRealPath(ctx context.Context, t *seedTenant, opts SeedOpti
 	errCh := make(chan error, len(jobs))
 	sem := make(chan struct{}, opts.Workers)
 	var cCount, iCount, nCount, eCount int64
+	var keepChecklistIDs []uuid.UUID
 	var mu sync.Mutex
 
 	for _, j := range jobs {
@@ -1340,6 +1387,9 @@ func (s *Service) seedRealPath(ctx context.Context, t *seedTenant, opts SeedOpti
 				return
 			}
 			mu.Lock()
+			if forceCritical {
+				keepChecklistIDs = append(keepChecklistIDs, res.Accepted[0].Id)
+			}
 			cCount++
 			iCount += int64(len(p.Items))
 			nCount += int64(p.NOKCount)
@@ -1352,6 +1402,11 @@ func (s *Service) seedRealPath(ctx context.Context, t *seedTenant, opts SeedOpti
 	case err := <-errCh:
 		return 0, 0, 0, 0, err
 	default:
+	}
+	day := opts.Now.In(time.UTC).AddDate(0, 0, -7)
+	since := time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)
+	if err := s.settleRealPathCriticals(ctx, t, since, keepChecklistIDs); err != nil {
+		return 0, 0, 0, 0, err
 	}
 	return cCount, iCount, nCount, eCount, nil
 }

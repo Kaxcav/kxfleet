@@ -189,7 +189,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		Cfg:       catalog.Config{WebOrigin: testWebOrigin, DemoMode: true},
 	})
 	clSvc := checklist.NewService(checklist.Deps{Pools: pools, S3: kxs3.New(s3Cfg)})
-	demoSvc := demo.NewService(demo.Deps{Pools: pools, CL: clSvc})
+	demoSvc := demo.NewService(demo.Deps{Pools: pools, CL: clSvc, S3: kxs3.New(s3Cfg)})
 
 	metricsSvc := metrics.NewService(metrics.Deps{Pools: pools, Redis: rdb, S3: kxs3.New(s3Cfg)})
 	alertEngine := metrics.NewAlertEngine(pools)

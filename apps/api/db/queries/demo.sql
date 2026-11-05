@@ -4,6 +4,8 @@
 -- (BYPASSRLS, Parte 6.2) — sem set_config.
 
 -- ---- purge idempotente (apaga só o conteúdo dos tenants do parceiro) -------
+-- Usuários são globais: registros com escopo externo e o partner_admin nunca
+-- são removidos. Uma conta só é excluída depois de não restar qualquer vínculo.
 
 -- name: ListDemoTenantIDs :many
 select id
@@ -11,12 +13,16 @@ from tenants
 where partner_id = sqlc.arg(partner_id);
 
 -- name: ListDemoUserIDs :many
--- Usuários que pertencem ao parceiro: membership em qualquer tenant dele
--- ou membership partner no próprio parceiro.
 select distinct m.user_id
 from memberships m
 where m.tenant_id = any(sqlc.arg(tenant_ids)::uuid[])
    or (m.scope_type = 'partner' and m.scope_id = sqlc.arg(partner_id));
+
+-- name: ListDemoPhotoObjectKeys :many
+select object_key
+from checklist_photos
+where tenant_id = any(sqlc.arg(tenant_ids)::uuid[])
+order by object_key;
 
 -- name: NullDemoNCWorkOrders :exec
 update nonconformities
@@ -85,20 +91,52 @@ delete from audit_log where tenant_id = any(sqlc.arg(tenant_ids)::uuid[]);
 -- name: DeleteDemoDriverProfiles :exec
 delete from driver_profiles where tenant_id = any(sqlc.arg(tenant_ids)::uuid[]);
 
--- name: DeleteDemoDevices :exec
-delete from devices where user_id = any(sqlc.arg(user_ids)::uuid[]);
-
--- name: DeleteDemoAuthTokens :exec
-delete from auth_tokens where user_id = any(sqlc.arg(user_ids)::uuid[]);
-
+-- Refresh tokens são removidos somente com devices dos tenants demo. Devices
+-- sem tenant e suas sessões pertencem à conta global e sempre sobrevivem.
 -- name: DeleteDemoRefreshTokens :exec
-delete from refresh_tokens where user_id = any(sqlc.arg(user_ids)::uuid[]);
+delete from refresh_tokens rt
+using devices d
+where rt.device_id = d.id
+  and d.tenant_id = any(sqlc.arg(tenant_ids)::uuid[]);
 
+-- name: DeleteDemoDevices :exec
+delete from devices d
+where d.tenant_id = any(sqlc.arg(tenant_ids)::uuid[]);
+
+-- Convites/resets sem tenant também pertencem à conta global e são preservados.
+-- name: DeleteDemoAuthTokens :exec
+delete from auth_tokens at
+where at.tenant_id = any(sqlc.arg(tenant_ids)::uuid[]);
+
+-- A membership partner do partner_admin sobrevive ao purge. Memberships de
+-- outros tenants/parceiros nunca entram no predicado de remoção.
 -- name: DeleteDemoMemberships :exec
-delete from memberships where user_id = any(sqlc.arg(user_ids)::uuid[]);
+delete from memberships m
+where m.user_id = any(sqlc.arg(user_ids)::uuid[])
+  and (
+    m.tenant_id = any(sqlc.arg(tenant_ids)::uuid[])
+    or (
+      m.scope_type = 'partner' and m.scope_id = sqlc.arg(partner_id)
+      and m.user_id <> sqlc.arg(partner_admin_id)
+    )
+  );
 
+-- Defesa em profundidade: qualquer dado remanescente impede excluir a conta,
+-- em vez de cascatear/anonizar registros fora do universo demo.
 -- name: DeleteDemoUsers :exec
-delete from users where id = any(sqlc.arg(user_ids)::uuid[]);
+delete from users u
+where u.id = any(sqlc.arg(user_ids)::uuid[])
+  and u.id <> sqlc.arg(partner_admin_id)
+  and not exists (select 1 from memberships m where m.user_id = u.id)
+  and not exists (select 1 from devices d where d.user_id = u.id)
+  and not exists (select 1 from auth_tokens at where at.user_id = u.id)
+  and not exists (select 1 from refresh_tokens rt where rt.user_id = u.id)
+  and not exists (select 1 from driver_profiles dp where dp.user_id = u.id)
+  and not exists (select 1 from notifications n where n.user_id = u.id)
+  and not exists (select 1 from checklists c where c.inspector_user_id = u.id)
+  and not exists (select 1 from work_orders wo where wo.created_by = u.id)
+  and not exists (select 1 from nonconformities nc where nc.resolved_by = u.id)
+  and not exists (select 1 from checklist_template_versions tv where tv.published_by = u.id);
 
 -- name: DeleteDemoVehicles :exec
 delete from vehicles where tenant_id = any(sqlc.arg(tenant_ids)::uuid[]);
@@ -121,6 +159,28 @@ delete from tenants where id = any(sqlc.arg(tenant_ids)::uuid[]);
 -- name: DeleteDemoPartner :exec
 delete from partners where id = sqlc.arg(partner_id);
 
+-- NCs críticas do caminho real são resolvidas após a ingestão, exceto as três
+-- forçadas de hoje. Isso preserva a taxa estatística sem bloqueios residuais.
+-- name: ListDemoUnsettledCriticalNCs :many
+select id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code,
+       nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
+       created_at, updated_at
+from nonconformities n
+where n.tenant_id = sqlc.arg(tenant_id)
+  and n.completed_at >= sqlc.arg(since)
+  and n.severity = 'critical'
+  and n.status in ('open', 'in_progress')
+  and not (n.checklist_id = any(sqlc.arg(keep_checklist_ids)::uuid[]))
+order by n.completed_at, n.id;
+
+-- name: CountDemoOpenCriticalNCs :one
+select count(*)::bigint as n
+from nonconformities
+where tenant_id = sqlc.arg(tenant_id)
+  and vehicle_id = sqlc.arg(vehicle_id)
+  and severity = 'critical'
+  and status in ('open', 'in_progress');
+
 -- ---- catálogo determinístico ------------------------------------------------
 
 -- name: InsertDemoPartner :exec
@@ -140,17 +200,20 @@ values (sqlc.arg(id), sqlc.arg(tenant_id), sqlc.arg(code), sqlc.arg(name),
 -- name: InsertDemoUser :exec
 insert into users (id, email, name, phone, auth, status)
 values (sqlc.arg(id), sqlc.arg(email), sqlc.arg(name), sqlc.arg(phone),
-        sqlc.arg(auth)::jsonb, 'active');
+        sqlc.arg(auth)::jsonb, 'active')
+on conflict (id) do nothing;
 
 -- name: InsertDemoMembership :exec
 insert into memberships (user_id, scope_type, scope_id, tenant_id, role)
 values (sqlc.arg(user_id), sqlc.arg(scope_type), sqlc.arg(scope_id),
-        sqlc.arg(tenant_id), sqlc.arg(role));
+        sqlc.arg(tenant_id), sqlc.arg(role))
+on conflict do nothing;
 
 -- name: InsertDemoDevice :exec
 insert into devices (id, user_id, tenant_id, platform, app_version, last_seen_at)
 values (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(tenant_id), sqlc.arg(platform),
-        sqlc.arg(app_version), now());
+        sqlc.arg(app_version), now())
+on conflict (id) do nothing;
 
 -- name: InsertDemoNCCategory :exec
 insert into nc_categories (id, tenant_id, code, label, "group")

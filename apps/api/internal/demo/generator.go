@@ -68,7 +68,8 @@ const (
 	mondayNokFactor  = 1.2    // sazonalidade semanal: segunda +20% na taxa de NOK
 	elevatedFactor   = 2.0    // 2 unidades dobram a taxa nas últimas 3 semanas
 	elevatedWindowD  = 21
-	criticalRate     = 0.003 // 0,3% dos checklists com NOK crítico
+	seedCriticalRate = 0.003 // seed: 0,3% dos checklists com NOK crítico
+	liveCriticalRate = 0.02  // injetor: 2% dos checklists com NOK crítico
 	ncResolveFrac    = 0.80  // fração de NCs simples resolvidas no histórico
 	criticalResolveD = 2     // dias para resolver NC crítica (histórico)
 
@@ -461,11 +462,12 @@ type GenerateOptions struct {
 	Tractor       Vehicle
 	Trailer       *Vehicle // nil = sem carreta
 	Inspector     Inspector
-	DaysAgo       int  // 0 = hoje
-	CadenceDays   int  // dias desde o checklist anterior (0 = primeiro)
-	ForceCritical bool // força NOK crítico (veículos bloqueados hoje)
-	PhotoBytes    bool // gera os bytes JPEG das fotos (caminho real)
-	Random        bool // true = rng não determinístico (injetor ao vivo)
+	DaysAgo       int     // 0 = hoje
+	CadenceDays   int     // dias desde o checklist anterior (0 = primeiro)
+	ForceCritical bool    // força NOK crítico (veículos bloqueados hoje)
+	CriticalRate  float64 // zero = taxa do seed (0,3%); live injeta 2%
+	PhotoBytes    bool    // gera os bytes JPEG das fotos (caminho real)
+	Random        bool    // true = rng não determinístico (injetor ao vivo)
 	Now           time.Time
 }
 
@@ -550,8 +552,12 @@ func Generate(opts GenerateOptions) (*checklistPlan, error) {
 		}
 	}
 
-	// NOK crítico forçado (0,3% / veículos bloqueados hoje): sobrescreve um
-	// item crítico do template; se o sorteio natural já deu crítico, mantém.
+	// A taxa é por modo: 0,3% no seed e 2% no injetor. ForceCritical sempre
+	// prevalece para os três bloqueios explícitos de hoje.
+	criticalRate := opts.CriticalRate
+	if criticalRate <= 0 {
+		criticalRate = seedCriticalRate
+	}
 	if !p.hasCriticalNOK() && (opts.ForceCritical || rng.Float64() < criticalRate) {
 		p.forceCriticalNOK(rng)
 	}

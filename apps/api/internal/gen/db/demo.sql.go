@@ -204,6 +204,27 @@ func (q *Queries) CountDemoOpenAlerts(ctx context.Context, tenantID uuid.UUID) (
 	return n, err
 }
 
+const countDemoOpenCriticalNCs = `-- name: CountDemoOpenCriticalNCs :one
+select count(*)::bigint as n
+from nonconformities
+where tenant_id = $1
+  and vehicle_id = $2
+  and severity = 'critical'
+  and status in ('open', 'in_progress')
+`
+
+type CountDemoOpenCriticalNCsParams struct {
+	TenantID  uuid.UUID `json:"tenant_id"`
+	VehicleID uuid.UUID `json:"vehicle_id"`
+}
+
+func (q *Queries) CountDemoOpenCriticalNCs(ctx context.Context, arg CountDemoOpenCriticalNCsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countDemoOpenCriticalNCs, arg.TenantID, arg.VehicleID)
+	var n int64
+	err := row.Scan(&n)
+	return n, err
+}
+
 const deleteDemoAggChecklistsDaily = `-- name: DeleteDemoAggChecklistsDaily :exec
 delete from agg_checklists_daily where tenant_id = any($1::uuid[])
 `
@@ -259,11 +280,13 @@ func (q *Queries) DeleteDemoAuditLog(ctx context.Context, tenantIds []uuid.UUID)
 }
 
 const deleteDemoAuthTokens = `-- name: DeleteDemoAuthTokens :exec
-delete from auth_tokens where user_id = any($1::uuid[])
+delete from auth_tokens at
+where at.tenant_id = any($1::uuid[])
 `
 
-func (q *Queries) DeleteDemoAuthTokens(ctx context.Context, userIds []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteDemoAuthTokens, userIds)
+// Convites/resets sem tenant também pertencem à conta global e são preservados.
+func (q *Queries) DeleteDemoAuthTokens(ctx context.Context, tenantIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDemoAuthTokens, tenantIds)
 	return err
 }
 
@@ -304,11 +327,12 @@ func (q *Queries) DeleteDemoChecklists(ctx context.Context, tenantIds []uuid.UUI
 }
 
 const deleteDemoDevices = `-- name: DeleteDemoDevices :exec
-delete from devices where user_id = any($1::uuid[])
+delete from devices d
+where d.tenant_id = any($1::uuid[])
 `
 
-func (q *Queries) DeleteDemoDevices(ctx context.Context, userIds []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteDemoDevices, userIds)
+func (q *Queries) DeleteDemoDevices(ctx context.Context, tenantIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDemoDevices, tenantIds)
 	return err
 }
 
@@ -331,11 +355,33 @@ func (q *Queries) DeleteDemoEvents(ctx context.Context, tenantIds []uuid.UUID) e
 }
 
 const deleteDemoMemberships = `-- name: DeleteDemoMemberships :exec
-delete from memberships where user_id = any($1::uuid[])
+delete from memberships m
+where m.user_id = any($1::uuid[])
+  and (
+    m.tenant_id = any($2::uuid[])
+    or (
+      m.scope_type = 'partner' and m.scope_id = $3
+      and m.user_id <> $4
+    )
+  )
 `
 
-func (q *Queries) DeleteDemoMemberships(ctx context.Context, userIds []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteDemoMemberships, userIds)
+type DeleteDemoMembershipsParams struct {
+	UserIds        []uuid.UUID `json:"user_ids"`
+	TenantIds      []uuid.UUID `json:"tenant_ids"`
+	PartnerID      uuid.UUID   `json:"partner_id"`
+	PartnerAdminID uuid.UUID   `json:"partner_admin_id"`
+}
+
+// A membership partner do partner_admin sobrevive ao purge. Memberships de
+// outros tenants/parceiros nunca entram no predicado de remoção.
+func (q *Queries) DeleteDemoMemberships(ctx context.Context, arg DeleteDemoMembershipsParams) error {
+	_, err := q.db.Exec(ctx, deleteDemoMemberships,
+		arg.UserIds,
+		arg.TenantIds,
+		arg.PartnerID,
+		arg.PartnerAdminID,
+	)
 	return err
 }
 
@@ -376,11 +422,16 @@ func (q *Queries) DeleteDemoPartner(ctx context.Context, partnerID uuid.UUID) er
 }
 
 const deleteDemoRefreshTokens = `-- name: DeleteDemoRefreshTokens :exec
-delete from refresh_tokens where user_id = any($1::uuid[])
+delete from refresh_tokens rt
+using devices d
+where rt.device_id = d.id
+  and d.tenant_id = any($1::uuid[])
 `
 
-func (q *Queries) DeleteDemoRefreshTokens(ctx context.Context, userIds []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteDemoRefreshTokens, userIds)
+// Refresh tokens são removidos somente com devices dos tenants demo. Devices
+// sem tenant e suas sessões pertencem à conta global e sempre sobrevivem.
+func (q *Queries) DeleteDemoRefreshTokens(ctx context.Context, tenantIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDemoRefreshTokens, tenantIds)
 	return err
 }
 
@@ -448,11 +499,30 @@ func (q *Queries) DeleteDemoUnits(ctx context.Context, tenantIds []uuid.UUID) er
 }
 
 const deleteDemoUsers = `-- name: DeleteDemoUsers :exec
-delete from users where id = any($1::uuid[])
+delete from users u
+where u.id = any($1::uuid[])
+  and u.id <> $2
+  and not exists (select 1 from memberships m where m.user_id = u.id)
+  and not exists (select 1 from devices d where d.user_id = u.id)
+  and not exists (select 1 from auth_tokens at where at.user_id = u.id)
+  and not exists (select 1 from refresh_tokens rt where rt.user_id = u.id)
+  and not exists (select 1 from driver_profiles dp where dp.user_id = u.id)
+  and not exists (select 1 from notifications n where n.user_id = u.id)
+  and not exists (select 1 from checklists c where c.inspector_user_id = u.id)
+  and not exists (select 1 from work_orders wo where wo.created_by = u.id)
+  and not exists (select 1 from nonconformities nc where nc.resolved_by = u.id)
+  and not exists (select 1 from checklist_template_versions tv where tv.published_by = u.id)
 `
 
-func (q *Queries) DeleteDemoUsers(ctx context.Context, userIds []uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteDemoUsers, userIds)
+type DeleteDemoUsersParams struct {
+	UserIds        []uuid.UUID `json:"user_ids"`
+	PartnerAdminID uuid.UUID   `json:"partner_admin_id"`
+}
+
+// Defesa em profundidade: qualquer dado remanescente impede excluir a conta,
+// em vez de cascatear/anonizar registros fora do universo demo.
+func (q *Queries) DeleteDemoUsers(ctx context.Context, arg DeleteDemoUsersParams) error {
+	_, err := q.db.Exec(ctx, deleteDemoUsers, arg.UserIds, arg.PartnerAdminID)
 	return err
 }
 
@@ -567,6 +637,7 @@ const insertDemoDevice = `-- name: InsertDemoDevice :exec
 insert into devices (id, user_id, tenant_id, platform, app_version, last_seen_at)
 values ($1, $2, $3, $4,
         $5, now())
+on conflict (id) do nothing
 `
 
 type InsertDemoDeviceParams struct {
@@ -592,6 +663,7 @@ const insertDemoMembership = `-- name: InsertDemoMembership :exec
 insert into memberships (user_id, scope_type, scope_id, tenant_id, role)
 values ($1, $2, $3,
         $4, $5)
+on conflict do nothing
 `
 
 type InsertDemoMembershipParams struct {
@@ -777,6 +849,7 @@ const insertDemoUser = `-- name: InsertDemoUser :exec
 insert into users (id, email, name, phone, auth, status)
 values ($1, $2, $3, $4,
         $5::jsonb, 'active')
+on conflict (id) do nothing
 `
 
 type InsertDemoUserParams struct {
@@ -917,6 +990,33 @@ func (q *Queries) ListDemoInspectors(ctx context.Context, tenantID *uuid.UUID) (
 	return items, nil
 }
 
+const listDemoPhotoObjectKeys = `-- name: ListDemoPhotoObjectKeys :many
+select object_key
+from checklist_photos
+where tenant_id = any($1::uuid[])
+order by object_key
+`
+
+func (q *Queries) ListDemoPhotoObjectKeys(ctx context.Context, tenantIds []uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listDemoPhotoObjectKeys, tenantIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var object_key string
+		if err := rows.Scan(&object_key); err != nil {
+			return nil, err
+		}
+		items = append(items, object_key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDemoTenantIDs = `-- name: ListDemoTenantIDs :many
 
 
@@ -930,6 +1030,8 @@ where partner_id = $1
 // histórico bulk e contagens de verificação. Tudo roda no pool worker
 // (BYPASSRLS, Parte 6.2) — sem set_config.
 // ---- purge idempotente (apaga só o conteúdo dos tenants do parceiro) -------
+// Usuários são globais: registros com escopo externo e o partner_admin nunca
+// são removidos. Uma conta só é excluída depois de não restar qualquer vínculo.
 func (q *Queries) ListDemoTenantIDs(ctx context.Context, partnerID uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listDemoTenantIDs, partnerID)
 	if err != nil {
@@ -950,6 +1052,64 @@ func (q *Queries) ListDemoTenantIDs(ctx context.Context, partnerID uuid.UUID) ([
 	return items, nil
 }
 
+const listDemoUnsettledCriticalNCs = `-- name: ListDemoUnsettledCriticalNCs :many
+select id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code,
+       nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
+       created_at, updated_at
+from nonconformities n
+where n.tenant_id = $1
+  and n.completed_at >= $2
+  and n.severity = 'critical'
+  and n.status in ('open', 'in_progress')
+  and not (n.checklist_id = any($3::uuid[]))
+order by n.completed_at, n.id
+`
+
+type ListDemoUnsettledCriticalNCsParams struct {
+	TenantID         uuid.UUID          `json:"tenant_id"`
+	Since            pgtype.Timestamptz `json:"since"`
+	KeepChecklistIds []uuid.UUID        `json:"keep_checklist_ids"`
+}
+
+// NCs críticas do caminho real são resolvidas após a ingestão, exceto as três
+// forçadas de hoje. Isso preserva a taxa estatística sem bloqueios residuais.
+func (q *Queries) ListDemoUnsettledCriticalNCs(ctx context.Context, arg ListDemoUnsettledCriticalNCsParams) ([]Nonconformity, error) {
+	rows, err := q.db.Query(ctx, listDemoUnsettledCriticalNCs, arg.TenantID, arg.Since, arg.KeepChecklistIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Nonconformity{}
+	for rows.Next() {
+		var i Nonconformity
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.UnitID,
+			&i.ChecklistID,
+			&i.CompletedAt,
+			&i.VehicleID,
+			&i.ItemCode,
+			&i.NcCategoryID,
+			&i.Severity,
+			&i.Status,
+			&i.WorkOrderID,
+			&i.ResolvedAt,
+			&i.ResolvedBy,
+			&i.Note,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDemoUserIDs = `-- name: ListDemoUserIDs :many
 select distinct m.user_id
 from memberships m
@@ -962,8 +1122,6 @@ type ListDemoUserIDsParams struct {
 	PartnerID uuid.UUID   `json:"partner_id"`
 }
 
-// Usuários que pertencem ao parceiro: membership em qualquer tenant dele
-// ou membership partner no próprio parceiro.
 func (q *Queries) ListDemoUserIDs(ctx context.Context, arg ListDemoUserIDsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listDemoUserIDs, arg.TenantIds, arg.PartnerID)
 	if err != nil {
