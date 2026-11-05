@@ -54,6 +54,20 @@ type PresignedPut struct {
 	ExpiresAt time.Time
 }
 
+// PresignGet assina um GET de objeto para leitura (15 min — Parte 6.3:
+// leitura de foto/assinatura só por URL assinada). Usado no detalhe do
+// checklist; computado localmente, sem chamada de rede.
+func (c *Client) PresignGet(ctx context.Context, key string) (string, error) {
+	req, err := c.presigner.PresignGetObject(ctx, &awss3.GetObjectInput{
+		Bucket: aws.String(c.bucket),
+		Key:    aws.String(key),
+	}, awss3.WithPresignExpires(PresignTTL))
+	if err != nil {
+		return "", fmt.Errorf("s3: presign get %s: %w", key, err)
+	}
+	return req.URL, nil
+}
+
 // PresignPut assina um PUT de objeto com Content-Type e Content-Length
 // exatos — qualquer divergência no upload invalida a assinatura (Parte 6.3).
 func (c *Client) PresignPut(ctx context.Context, key, contentType string, size int64) (*PresignedPut, error) {

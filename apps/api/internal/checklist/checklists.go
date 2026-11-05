@@ -1,0 +1,256 @@
+package checklist
+
+// checklists.go — GET /checklists (keyset por (completed_at,id) desc) e
+// GET /checklists/{id} (detalhe com veículos, itens, fotos e NCs; fotos e
+// assinatura com URLs assinadas de leitura de 15 min — Parte 6.3).
+// Leitura: papéis de tenant veem tudo; manager/viewer unit-scoped filtram
+// pelas unidades do escopo; inspector/driver (sem papel mais amplo) veem
+// apenas os próprios checklists (read_own) — detalhe fora do escopo → 404.
+
+import (
+	"context"
+	"encoding/hex"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	genapi "kxfleet/api/internal/gen/api"
+	dbgen "kxfleet/api/internal/gen/db"
+	"kxfleet/api/internal/platform/httpx"
+)
+
+// ListChecklists — handler strict.
+func (h *API) ListChecklists(ctx context.Context, request genapi.ListChecklistsRequestObject) (genapi.ListChecklistsResponseObject, error) {
+	p, ok := httpx.PrincipalFrom(ctx)
+	if !ok {
+		return genapi.ListChecklists401ApplicationProblemPlusJSONResponse{
+			UnauthorizedApplicationProblemPlusJSONResponse: genapi.UnauthorizedApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	page, err := h.svc.ListChecklists(ctx, p, request.Params)
+	if err != nil {
+		var vErr *ValidationError
+		if errors.As(err, &vErr) {
+			return genapi.ListChecklistsdefaultApplicationProblemPlusJSONResponse{
+				StatusCode: 400, Body: problemOf(vErr)}, nil
+		}
+		return nil, fmt.Errorf("handler list checklists: %w", err)
+	}
+	return genapi.ListChecklists200JSONResponse(*page), nil
+}
+
+// ListChecklists executa a consulta enriquecida com os filtros da Parte 3.4.
+func (s *Service) ListChecklists(ctx context.Context, p httpx.Principal, params genapi.ListChecklistsParams) (*genapi.ChecklistPage, error) {
+	limit := pageLimit(params.Limit)
+	cursorTS, cursorID, err := decodeCursor(params.Cursor)
+	if err != nil {
+		return nil, err
+	}
+	args := dbgen.ListChecklistsParams{
+		TenantID: p.ActiveTenantID,
+		UnitID:   params.UnitId,
+		Result:   pgtype.Text{},
+		FromTs:   pgTSOpt(params.From),
+		ToTs:     pgTSOpt(params.To),
+		VehicleID: params.VehicleId,
+		CursorTs: cursorTS,
+		CursorID: cursorID,
+		Lim:      int32(limit),
+	}
+	if params.Result != nil {
+		args.Result = pgtype.Text{String: string(*params.Result), Valid: true}
+	}
+	if isFieldRole(p) {
+		// read_own: inspetor/motorista só vê os próprios checklists
+		self := p.UserID
+		args.InspectorUserID = &self
+	} else {
+		args.InspectorUserID = params.InspectorUserId
+		args.ScopeUnitIds = scopeUnitIDs(p)
+		if args.ScopeUnitIds != nil && len(args.ScopeUnitIds) == 0 {
+			return &genapi.ChecklistPage{Items: []genapi.ChecklistSummary{}}, nil
+		}
+	}
+
+	page := &genapi.ChecklistPage{Items: []genapi.ChecklistSummary{}}
+	err = s.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+		rows, err := q.ListChecklists(ctx, args)
+		if err != nil {
+			return fmt.Errorf("checklists: listar: %w", err)
+		}
+		for _, r := range rows {
+			page.Items = append(page.Items, mapChecklistSummary(r))
+		}
+		if len(rows) == limit {
+			next := encodeCursor(rows[len(rows)-1].CompletedAt.Time, rows[len(rows)-1].ID)
+			page.NextCursor = &next
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return page, nil
+}
+
+// GetChecklist — handler strict.
+func (h *API) GetChecklist(ctx context.Context, request genapi.GetChecklistRequestObject) (genapi.GetChecklistResponseObject, error) {
+	p, ok := httpx.PrincipalFrom(ctx)
+	if !ok {
+		return genapi.GetChecklist401ApplicationProblemPlusJSONResponse{
+			UnauthorizedApplicationProblemPlusJSONResponse: genapi.UnauthorizedApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	detail, err := h.svc.GetChecklist(ctx, p, request.Id)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrNotFound):
+			return genapi.GetChecklistdefaultApplicationProblemPlusJSONResponse{
+				StatusCode: 404, Body: problemOf(ErrNotFound)}, nil
+		}
+		return nil, fmt.Errorf("handler get checklist: %w", err)
+	}
+	return genapi.GetChecklist200JSONResponse(*detail), nil
+}
+
+// GetChecklist monta o detalhe completo; URLs de foto/assinatura são
+// assinadas na hora (15 min).
+func (s *Service) GetChecklist(ctx context.Context, p httpx.Principal, id uuid.UUID) (*genapi.ChecklistDetail, error) {
+	var detail *genapi.ChecklistDetail
+	err := s.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+		row, err := q.GetChecklistByID(ctx, id)
+		if isNoRows(err) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("checklist: ler: %w", err)
+		}
+		// authz de leitura: field role só o próprio; unit-scoped só a unidade
+		if isFieldRole(p) {
+			if row.InspectorUserID == nil || *row.InspectorUserID != p.UserID {
+				return ErrNotFound
+			}
+		} else if !inUnitScope(p, row.UnitID) {
+			return ErrNotFound
+		}
+
+		detail = &genapi.ChecklistDetail{
+			Items:           []genapi.ChecklistItem{},
+			Vehicles:        []genapi.ChecklistVehicle{},
+			Photos:          []genapi.ChecklistPhoto{},
+			Nonconformities: []genapi.Nonconformity{},
+		}
+		c := &detail.Checklist
+		c.Id = row.ID
+		c.Result = genapi.ChecklistResult(row.Result)
+		c.StartedAt = row.StartedAt.Time
+		c.CompletedAt = row.CompletedAt.Time
+		c.SubmittedAt = timePtr(row.SubmittedAt)
+		c.TenantId = &row.TenantID
+		c.UnitId = row.UnitID
+		c.TemplateVersionId = &row.TemplateVersionID
+		c.InspectorUserId = row.InspectorUserID
+		c.OdometerKm = intPtr(row.OdometerKm)
+		c.DaysSincePrev = intPtr(row.DaysSincePrev)
+		hashHex := hex.EncodeToString(row.PayloadHash)
+		c.PayloadHash = &hashHex
+		if row.GeoStartLat.Valid && row.GeoStartLng.Valid {
+			c.GeoStart = &genapi.GeoPoint{Lat: row.GeoStartLat.Float64, Lng: row.GeoStartLng.Float64}
+		}
+		if row.GeoEndLat.Valid && row.GeoEndLng.Valid {
+			c.GeoEnd = &genapi.GeoPoint{Lat: row.GeoEndLat.Float64, Lng: row.GeoEndLng.Float64}
+		}
+		if row.SignatureKey.Valid {
+			c.SignatureUrl = s.objectURL(ctx, row.SignatureKey.String)
+		}
+		if row.UnitID != nil {
+			if unit, err := q.GetUnit(ctx, *row.UnitID); err == nil {
+				name := unit.Name
+				c.UnitName = &name
+			}
+		}
+		if row.InspectorUserID != nil {
+			if u, err := q.GetUser(ctx, *row.InspectorUserID); err == nil {
+				name := u.Name
+				c.InspectorName = &name
+			}
+		}
+
+		vehicles, err := q.ListChecklistVehiclesEnriched(ctx, dbgen.ListChecklistVehiclesEnrichedParams{
+			ChecklistID: row.ID, CompletedAt: row.CompletedAt})
+		if err != nil {
+			return fmt.Errorf("checklist: veículos: %w", err)
+		}
+		for _, v := range vehicles {
+			cv := genapi.ChecklistVehicle{
+				VehicleId: v.VehicleID, Role: genapi.VehicleRole(v.Role),
+				Plate: textPtr(pgtype.Text{String: v.Plate, Valid: true}),
+			}
+			if v.FleetNumber.Valid {
+				cv.FleetNumber = &v.FleetNumber.String
+			}
+			detail.Vehicles = append(detail.Vehicles, cv)
+			if v.Role == "primary" {
+				plate := v.Plate
+				c.VehiclePlate = &plate
+			}
+		}
+
+		items, err := q.ListChecklistItems(ctx, dbgen.ListChecklistItemsParams{
+			ChecklistID: row.ID, CompletedAt: row.CompletedAt})
+		if err != nil {
+			return fmt.Errorf("checklist: itens: %w", err)
+		}
+		itemIdx := map[string]int{}
+		for _, it := range items {
+			ci := genapi.ChecklistItem{
+				SectionCode: it.SectionCode, ItemCode: it.ItemCode,
+				Answer: genapi.Answer(it.Answer),
+				ValueNumber: float32Ptr(it.ValueNumber), ValueText: textPtr(it.ValueText),
+			}
+			if it.Severity.Valid {
+				sev := genapi.Severity(it.Severity.String)
+				ci.Severity = &sev
+			}
+			itemIdx[it.ItemCode] = len(detail.Items)
+			detail.Items = append(detail.Items, ci)
+		}
+
+		photos, err := q.ListChecklistPhotos(ctx, row.ID)
+		if err != nil {
+			return fmt.Errorf("checklist: fotos: %w", err)
+		}
+		for _, ph := range photos {
+			mapped := mapChecklistPhoto(ph, s.objectURL(ctx, ph.ObjectKey))
+			detail.Photos = append(detail.Photos, mapped)
+			// espelha a foto no item correspondente (detail aninhado da 3.4)
+			if ph.ItemCode.Valid {
+				if idx, ok := itemIdx[ph.ItemCode.String]; ok {
+					itemPhotos := detail.Items[idx].Photos
+					if itemPhotos == nil {
+						itemPhotos = &[]genapi.ChecklistPhoto{}
+					}
+					*itemPhotos = append(*itemPhotos, mapped)
+					detail.Items[idx].Photos = itemPhotos
+				}
+			}
+		}
+
+		ncs, err := q.ListNonconformitiesByChecklist(ctx, dbgen.ListNonconformitiesByChecklistParams{
+			TenantID: p.ActiveTenantID, ChecklistID: row.ID})
+		if err != nil {
+			return fmt.Errorf("checklist: NCs: %w", err)
+		}
+		for _, n := range ncs {
+			detail.Nonconformities = append(detail.Nonconformities, mapNC(ncFromChecklist(n)))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return detail, nil
+}
