@@ -20,8 +20,8 @@
 | F2 | 2 (contratos, schema, RLS) | Railway Postgres + Redis criados | ✅ mergeada em main (`ff65ad0`) — falta só rodar migrations no Postgres do Railway |
 | F3 | 3 (identity) | F2 | ✅ mergeada em main (`0362759`) — 7/7 aceites verdes |
 | F4 | 4 (catálogo) | F3 | 🟡 em execução |
-| F5 | 5 (ingestão checklist) | F4 | ⬜ |
-| F6 | 6 (métricas/tempo real) | F5 | ⬜ |
+| F5 | 5 (ingestão checklist) | F4 | ✅ mergeada em main (`41aa252`) — 14/14 aceites verdes |
+| F6 | 6 (métricas/tempo real) | F5 | 🟡 em execução |
 | F7 | 7 (seed/injetor) | F6 | ⬜ pode abrir junto com F8 |
 | F8 | 8 (web fundação) | F3 | ⬜ pode abrir junto com F7 |
 | F9 | 9 (web telas) | F6 + F8 | ⬜ |
