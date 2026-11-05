@@ -56,19 +56,26 @@ const (
 
 type sentMail struct{ to, subject, html string }
 
-type fakeSender struct {
+// fakeMailQueue captura os e-mails enfileirados (Etapa 6: identity/catalog
+// não enviam mais direto — enfileiram na tx do fato). O destinatário é
+// resolvido pelo user_id na própria tx, como o drenador faria.
+type fakeMailQueue struct {
 	mu    sync.Mutex
 	mails []sentMail
 }
 
-func (f *fakeSender) Send(_ context.Context, to, subject, html string) error {
+func (f *fakeMailQueue) EnqueueEmail(ctx context.Context, tx pgx.Tx, _ uuid.UUID, userID uuid.UUID, subject, html string) error {
+	var to string
+	if err := tx.QueryRow(ctx, "select email from users where id = $1", userID).Scan(&to); err != nil {
+		return err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.mails = append(f.mails, sentMail{to: to, subject: subject, html: html})
 	return nil
 }
 
-func (f *fakeSender) lastTo(to string) (sentMail, bool) {
+func (f *fakeMailQueue) lastTo(to string) (sentMail, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i := len(f.mails) - 1; i >= 0; i-- {
@@ -83,7 +90,7 @@ type testEnv struct {
 	admin   *pgx.Conn
 	pools   *db.Pools
 	server  *httptest.Server
-	mailer  *fakeSender
+	mailer  *fakeMailQueue
 	baseURL string
 }
 
@@ -150,16 +157,16 @@ func newTestEnv(t *testing.T) *testEnv {
 
 	signer, err := auth.NewJWTSigner(testJWTSeedB64)
 	require.NoError(t, err)
-	mailer := &fakeSender{}
+	mailer := &fakeMailQueue{}
 	svc := identity.NewService(identity.Deps{
-		Pools:    pools,
-		Redis:    rdb,
-		Sessions: auth.NewSessionStore(rdb, testSessionSecret),
-		JWT:      signer,
-		Email:    mailer,
-		Cfg:      identity.Config{WebOrigin: testWebOrigin, DemoMode: true},
+		Pools:     pools,
+		Redis:     rdb,
+		Sessions:  auth.NewSessionStore(rdb, testSessionSecret),
+		JWT:       signer,
+		MailQueue: mailer,
+		Cfg:       identity.Config{WebOrigin: testWebOrigin, DemoMode: true},
 	})
-	mux, err := identity.NewMux(svc, nil)
+	mux, err := identity.NewMux(svc, identity.MuxDeps{})
 	require.NoError(t, err)
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)

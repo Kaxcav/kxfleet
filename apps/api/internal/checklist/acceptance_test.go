@@ -66,12 +66,18 @@ const (
 
 // ---- harness ------------------------------------------------------------
 
-type fakeSender struct {
+// fakeMailQueue captura os destinatários dos e-mails enfileirados (Etapa 6:
+// identity/catalog não enviam mais direto — enfileiram na tx do fato).
+type fakeMailQueue struct {
 	mu    sync.Mutex
 	mails []string
 }
 
-func (f *fakeSender) Send(_ context.Context, to, _, _ string) error {
+func (f *fakeMailQueue) EnqueueEmail(ctx context.Context, tx pgx.Tx, _ uuid.UUID, userID uuid.UUID, _, _ string) error {
+	var to string
+	if err := tx.QueryRow(ctx, "select email from users where id = $1", userID).Scan(&to); err != nil {
+		return err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.mails = append(f.mails, to)
@@ -79,13 +85,13 @@ func (f *fakeSender) Send(_ context.Context, to, _, _ string) error {
 }
 
 type testEnv struct {
-	admin       *pgx.Conn
-	pools       *db.Pools
-	rdb         *redis.Client
-	server      *httptest.Server
-	baseURL     string
-	s3Endpoint  string
-	s3Client    *awss3.Client
+	admin      *pgx.Conn
+	pools      *db.Pools
+	rdb        *redis.Client
+	server     *httptest.Server
+	baseURL    string
+	s3Endpoint string
+	s3Client   *awss3.Client
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -179,26 +185,29 @@ func newTestEnv(t *testing.T) *testEnv {
 
 	signer, err := auth.NewJWTSigner(testJWTSeedB64)
 	require.NoError(t, err)
-	mailer := &fakeSender{}
+	mailer := &fakeMailQueue{}
 	s3Cfg := kxs3.Config{Endpoint: s3Endpoint, Bucket: testBucket, AccessKey: s3User, SecretKey: s3Pass}
 	idSvc := identity.NewService(identity.Deps{
-		Pools:    pools,
-		Redis:    rdb,
-		Sessions: auth.NewSessionStore(rdb, testSessionSecret),
-		JWT:      signer,
-		Email:    mailer,
-		Cfg:      identity.Config{WebOrigin: testWebOrigin, DemoMode: true},
+		Pools:     pools,
+		Redis:     rdb,
+		Sessions:  auth.NewSessionStore(rdb, testSessionSecret),
+		JWT:       signer,
+		MailQueue: mailer,
+		Cfg:       identity.Config{WebOrigin: testWebOrigin, DemoMode: true},
 	})
 	catSvc := catalog.NewService(catalog.Deps{
-		Pools:    pools,
-		Email:    mailer,
-		Sessions: idSvc,
-		S3:       kxs3.New(s3Cfg),
-		FieldKey: mustDecodeKey(t),
-		Cfg:      catalog.Config{WebOrigin: testWebOrigin, DemoMode: true},
+		Pools:     pools,
+		MailQueue: mailer,
+		Sessions:  idSvc,
+		S3:        kxs3.New(s3Cfg),
+		FieldKey:  mustDecodeKey(t),
+		Cfg:       catalog.Config{WebOrigin: testWebOrigin, DemoMode: true},
 	})
 	clSvc := checklist.NewService(checklist.Deps{Pools: pools, S3: kxs3.New(s3Cfg)})
-	mux, err := identity.NewMux(idSvc, catalog.NewAPI(catSvc), checklist.NewAPI(clSvc))
+	mux, err := identity.NewMux(idSvc, identity.MuxDeps{
+		Catalog:   catalog.NewAPI(catSvc),
+		Checklist: checklist.NewAPI(clSvc),
+	})
 	require.NoError(t, err)
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
@@ -908,8 +917,8 @@ func TestPresignConstraints(t *testing.T) {
 			Status    string  `json:"status"`
 		} `json:"photos"`
 		Nonconformities []struct {
-			ItemCode string `json:"item_code"`
-			Severity string `json:"severity"`
+			ItemCode string  `json:"item_code"`
+			Severity string  `json:"severity"`
 			Category *string `json:"nc_category_code"`
 		} `json:"nonconformities"`
 	}
@@ -1159,10 +1168,10 @@ func TestAuthzAndScope(t *testing.T) {
 	require.Equal(t, http.StatusOK, r.status, string(r.body))
 	var page struct {
 		Items []struct {
-			ID             string `json:"id"`
-			InspectorName  string `json:"inspector_name"`
-			VehiclePlate   string `json:"vehicle_plate"`
-			UnitName       string `json:"unit_name"`
+			ID            string `json:"id"`
+			InspectorName string `json:"inspector_name"`
+			VehiclePlate  string `json:"vehicle_plate"`
+			UnitName      string `json:"unit_name"`
 		} `json:"items"`
 		NextCursor *string `json:"next_cursor"`
 	}
