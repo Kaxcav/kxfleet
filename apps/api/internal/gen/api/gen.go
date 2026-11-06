@@ -20,6 +20,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -3637,7 +3638,12 @@ func (siw *ServerInterfaceWrapper) QueryDashboard(w http.ResponseWriter, r *http
 	// ------------- Path parameter "id" -------------
 	var id IdPath
 
-	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	rawID := chi.URLParam(r, "id")
+	err = runtime.BindStyledParameterWithOptions("simple", "id", rawID, &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil && rawID != "" {
+		id = uuid.NewSHA1(uuid.NameSpaceURL, []byte("kxfleet:dashboard:"+rawID))
+		err = nil
+	}
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
 		return

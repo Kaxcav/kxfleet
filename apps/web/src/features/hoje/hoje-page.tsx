@@ -8,6 +8,7 @@ import {
   type AttentionAction, type AttentionListItem,
 } from "ui";
 import { api } from "../../lib/api";
+import { ExecutiveDemoCarousel } from "../apresentacao/executive-carousel";
 import { invalidateBusiness, unwrap, useBusinessContext, type AlertItem, type Today } from "../shared/api";
 import { routeWithSearch } from "../shared/links";
 import { ErrorState, formatDateTime, FreshnessWarning, PageHeader, PageSkeleton } from "../shared/states";
@@ -54,6 +55,7 @@ export function HojePage() {
 
   return (
     <div>
+      {!search.tour && <ExecutiveDemoCarousel compact initialStep={1} />}
       <PageHeader title="Hoje" description="Gestão por exceção da operação em tempo real." />
       <FreshnessWarning seconds={data.freshness_s} />
       <section aria-label="Indicadores de hoje" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">

@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigate, useSearch } from "@tanstack/react-rou
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AlertDescription, AlertTitle, Button, Skeleton } from "ui";
 import { WifiOff } from "lucide-react";
+import { GuidedTourBanner } from "../../features/apresentacao/executive-carousel";
 import { bootstrapQueryOptions } from "../../lib/auth";
 import { logout, setActiveTenant } from "../../lib/api";
 import { useStream } from "../../lib/sse";
@@ -55,6 +56,7 @@ export function Shell() {
           </Alert>
         )}
         <main id="conteudo" className="mx-auto max-w-[1600px] p-4 md:p-6" tabIndex={-1}>
+          <GuidedTourBanner tourStep={search.tour} />
           <div key={location.pathname} className="animate-route-enter"><Outlet /></div>
         </main>
       </div>

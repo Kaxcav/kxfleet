@@ -42,6 +42,7 @@ const FinanceiroPage = lazyRouteComponent(() => import("../features/modulos/fina
 const OrquestradorPage = lazyRouteComponent(() => import("../features/modulos/orquestrador-page"), "OrquestradorPage");
 const CadastrosAvancadosPage = lazyRouteComponent(() => import("../features/modulos/cadastros-avancados-page"), "CadastrosAvancadosPage");
 const IaInspecaoPage = lazyRouteComponent(() => import("../features/modulos/ia-inspecao-page"), "IaInspecaoPage");
+const ApresentacaoPage = lazyRouteComponent(() => import("../features/apresentacao/apresentacao-page"), "ApresentacaoPage");
 const ExtPortalPage = lazyRouteComponent(() => import("../features/public/ext-portal-page"), "ExtPortalPage");
 
 export interface RouterContext { queryClient: QueryClient }
@@ -63,6 +64,7 @@ export interface AppSearch {
   unit_id?: string;
   nc_category_id?: string;
   attention?: string;
+  tour?: string;
 }
 
 function text(value: unknown): string | undefined { return typeof value === "string" && value.length > 0 ? value : undefined; }
@@ -74,7 +76,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
     result: choice(search.result, ["approved", "approved_with_restrictions", "rejected"] as const),
     status: choice(search.status, ["open", "in_progress", "resolved", "dismissed", "active", "blocked", "maintenance", "inactive", "triggered", "acknowledged"] as const),
     severity: choice(search.severity, ["low", "medium", "high", "critical"] as const),
-    vehicle_id: text(search.vehicle_id), inspector_user_id: text(search.inspector_user_id), unit_id: text(search.unit_id), nc_category_id: text(search.nc_category_id), attention: text(search.attention),
+    vehicle_id: text(search.vehicle_id), inspector_user_id: text(search.inspector_user_id), unit_id: text(search.unit_id), nc_category_id: text(search.nc_category_id), attention: text(search.attention), tour: text(search.tour),
   }),
   component: Outlet,
   errorComponent: ({ error }) => <div className="mx-auto flex min-h-screen max-w-xl items-center p-6"><EmptyState icon={CircleX} title="Não foi possível abrir esta página" description={error instanceof Error ? error.message : "Ocorreu um erro inesperado."} action={<Button asChild><Link to="/">Voltar para Hoje</Link></Button>} /></div>,
@@ -117,7 +119,7 @@ const devRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/dev
 const notFoundRoute = createRoute({ getParentRoute: () => rootRoute, path: "$", component: () => <div className="mx-auto flex min-h-screen max-w-xl items-center p-6"><EmptyState title="Página não encontrada" description="O endereço não existe ou não está disponível neste ambiente." action={<Button asChild><Link to="/">Ir para Hoje</Link></Button>} /></div> });
 
 const featureRoutes = [
-  feature("/", HojePage), feature("/indicadores", IndicadoresPage), feature("/checklists", ChecklistsPage), feature("/checklists/$id", ChecklistDetailPage),
+  feature("/", HojePage), feature("/apresentacao", ApresentacaoPage), feature("/indicadores", IndicadoresPage), feature("/checklists", ChecklistsPage), feature("/checklists/$id", ChecklistDetailPage),
   feature("/veiculos", VeiculosPage), feature("/veiculos/$id", VeiculoDetailPage), feature("/nao-conformidades", NcPage),
   feature("/alertas", AlertasPage), feature("/alertas/regras", AlertRulesPage),
   feature("/cadastros/unidades", UnidadesPage), feature("/cadastros/usuarios", UsuariosPage),

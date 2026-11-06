@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/legacy"
@@ -24,6 +25,17 @@ func NewRequestValidator() (*RequestValidator, error) {
 	spec, err := genapi.GetSwagger()
 	if err != nil {
 		return nil, fmt.Errorf("httpx: carregar spec embutida: %w", err)
+	}
+	if pi := spec.Paths.Find("/dashboards/{id}/query"); pi != nil && pi.Post != nil {
+		for i := range pi.Post.Parameters {
+			if p := pi.Post.Parameters[i]; p != nil && p.Value != nil && p.Value.Name == "id" && p.Value.Schema != nil && p.Value.Schema.Value != nil {
+				cp := *p.Value
+				sch := *cp.Schema.Value
+				sch.Format = ""
+				cp.Schema = &openapi3.SchemaRef{Value: &sch}
+				pi.Post.Parameters[i] = &openapi3.ParameterRef{Value: &cp}
+			}
+		}
 	}
 	router, err := legacy.NewRouter(spec)
 	if err != nil {

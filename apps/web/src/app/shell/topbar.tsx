@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Bell, CalendarDays, MapPin, Menu, Moon, Search, Sun } from "lucide-react";
+import { Bell, CalendarDays, MapPin, Menu, Moon, Presentation, Search, Sun } from "lucide-react";
 import {
   Button, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem,
   CommandList, Label, LiveIndicator, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -93,8 +93,17 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
       <Button variant="outline" className="hidden min-w-56 justify-start text-muted-foreground xl:flex" onClick={() => setCommandOpen(true)}>
         <Search aria-hidden="true" />Buscar placa, frota ou motorista<kbd className="ml-auto text-xs">Ctrl K</kbd>
       </Button>
-      <div className="ml-auto flex items-center gap-1">
-        <div className="desktop-only mr-2"><LiveIndicator updatedAt={stream.updatedAt} connected={stream.status === "connected"} /></div>
+      <div className="ml-auto flex items-center gap-1.5">
+        <Button
+          size="sm"
+          variant="default"
+          className="hidden sm:inline-flex"
+          onClick={() => void navigate({ to: "/apresentacao", search: (previous: AppSearch) => previous })}
+        >
+          <Presentation className="size-4" aria-hidden="true" />
+          Demo Executiva (vs. Rabbot)
+        </Button>
+        <div className="desktop-only mr-1"><LiveIndicator updatedAt={stream.updatedAt} connected={stream.status === "connected"} /></div>
         <Button variant="ghost" size="icon" className="xl:hidden" onClick={() => setCommandOpen(true)} aria-label="Abrir busca"><Search aria-hidden="true" /></Button>
         <Button variant="ghost" size="icon" onClick={() => void navigate({ to: "/alertas", search: (previous: AppSearch) => previous })} aria-label="Abrir alertas e notificações"><Bell aria-hidden="true" /></Button>
         <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}>

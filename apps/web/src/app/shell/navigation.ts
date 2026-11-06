@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity, Bell, Bot, Boxes, Building2, CalendarClock, ChartNoAxesCombined, ClipboardCheck,
   ClipboardList, Database, FileClock, History, LayoutDashboard, Package,
-  Palette, Receipt, ScrollText, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, ShoppingCart, Truck, Users, Warehouse,
+  Palette, Presentation, Receipt, ScrollText, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, ShoppingCart, Truck, Users, Warehouse,
   Wrench, TriangleAlert,
 } from "lucide-react";
 
@@ -12,6 +12,7 @@ export interface NavigationGroup { label: string; items: NavigationItem[] }
 export const navigation: NavigationGroup[] = [
   { label: "Operação", items: [
     { to: "/", label: "Hoje", icon: LayoutDashboard },
+    { to: "/apresentacao", label: "Apresentação (Demo)", icon: Presentation },
     { to: "/indicadores", label: "Indicadores", icon: ChartNoAxesCombined },
     { to: "/checklists", label: "Vistorias", icon: ClipboardCheck },
     { to: "/veiculos", label: "Veículos", icon: Truck },
