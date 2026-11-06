@@ -1,0 +1,6 @@
+index:
+  max_file_size: 524288
+  exclude:
+    - "**/.git/**"
+    - "**/outputs/**"
+    - "**/node_modules/**"

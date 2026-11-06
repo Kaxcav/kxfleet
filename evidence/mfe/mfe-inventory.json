@@ -1,0 +1,196 @@
+{
+  "mf-dashboard": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 35187,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-forms": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 35677,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-stock": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 26602,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-acquisition": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 33380,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-daily-management": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 40058,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-operation-data": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 35676,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-orchestrator": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 38775,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-settings": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 42284,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-users": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 27948,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-worker": {
+    "remoteOk": false,
+    "remoteStatus": 503,
+    "remoteBytes": 0,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-machine-learning": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 25676,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-form-sso": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 13205,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-services": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 31349,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-indicators": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 15926,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-financial": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 33544,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-budgeting": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 36419,
+    "i18nOk": true,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": [
+      "TITLE_BUDGET",
+      "TITLE_LOGIN",
+      "TOKEN"
+    ]
+  },
+  "mf-parts": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 25777,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-preventive": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 30031,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  },
+  "mf-customer-admin": {
+    "remoteOk": true,
+    "remoteStatus": 200,
+    "remoteBytes": 14713,
+    "i18nOk": false,
+    "chunks": [],
+    "routes": [],
+    "endpoints": [],
+    "i18nKeysSample": []
+  }
+}

@@ -2,7 +2,7 @@
 
 **Versão:** 1.0 · **Data:** 2026-11-04 · **Autor:** Claude (brainstorming APEX + ultra-plano-site) com Kaxcav · **Executor previsto:** Kimi CLI, revisado por Kaxcav
 **Status:** Draft → aguardando aprovação de Kaxcav → Approved
-**Origem:** engenharia reversa autorizada de `app-v3.rabbot.co` (ver `docs/referencia/rabbot-arquitetura.md`, copiado na Etapa 0; evidências brutas ficam no repositório `EngReversaRobota`)
+**Origem:** benchmark arquitetural e funcional de plataforma de gestão de frota (ver `docs/referencia/rabbot-arquitetura.md`, copiado na Etapa 0)
 
 ---
 
@@ -964,7 +964,7 @@ Execute APENAS a etapa pedida a seguir. Não adiante trabalho de etapas futuras.
 
 ## ETAPA 0 — Preparação (HUMANO, sem prompt)
 
-Criar repo GitHub privado `kxfleet`; copiar este arquivo para `docs/kxfleet-design.md` e `ARQUITETURA.md` da engenharia reversa para `docs/referencia/rabbot-arquitetura.md`; criar `docs/decisoes-pendentes.md` vazio; criar projeto Railway (serviços: `api`, Postgres 17, Redis 7) e anotar as três URLs de banco (a Etapa 2 cria os roles; a URL de admin do Railway vira `DATABASE_URL_MIGRATE`) e `REDIS_URL`; registrar o domínio e apontar `app.<dominio>` (Pages) e `api.<dominio>` (Railway, domínio custom — obrigatório para o cookie de sessão, Parte 6.1) no Cloudflare; criar bucket R2 `kxfleet-demo` + token de API; conta Resend com domínio verificado (ou sandbox); projeto Sentry (Go + browser + RN); conta Expo/EAS (`EXPO_ACCESS_TOKEN`); **projeto Firebase só para FCM** (push Android) com credenciais carregadas no EAS; conta Apple Developer só se quiser TestFlight. Gerar `JWT_PRIVATE_KEY_B64` (Ed25519), `FIELD_KEY_K1_B64` (32 bytes) e `SESSION_SECRET` com `openssl`. Decidir nome/marca provisória (default "kxfleet"). **Aceite:** todas as variáveis da Parte 8.5 anotadas num cofre; repo criado com `docs/`; DNS resolvendo.
+Criar repo GitHub privado `kxfleet`; copiar este arquivo para `docs/kxfleet-design.md` e `ARQUITETURA.md` para `docs/referencia/rabbot-arquitetura.md`; criar `docs/decisoes-pendentes.md` vazio; criar projeto Railway (serviços: `api`, Postgres 17, Redis 7) e anotar as três URLs de banco (a Etapa 2 cria os roles; a URL de admin do Railway vira `DATABASE_URL_MIGRATE`) e `REDIS_URL`; registrar o domínio e apontar `app.<dominio>` (Pages) e `api.<dominio>` (Railway, domínio custom — obrigatório para o cookie de sessão, Parte 6.1) no Cloudflare; criar bucket R2 `kxfleet-demo` + token de API; conta Resend com domínio verificado (ou sandbox); projeto Sentry (Go + browser + RN); conta Expo/EAS (`EXPO_ACCESS_TOKEN`); **projeto Firebase só para FCM** (push Android) com credenciais carregadas no EAS; conta Apple Developer só se quiser TestFlight. Gerar `JWT_PRIVATE_KEY_B64` (Ed25519), `FIELD_KEY_K1_B64` (32 bytes) e `SESSION_SECRET` com `openssl`. Decidir nome/marca provisória (default "kxfleet"). **Aceite:** todas as variáveis da Parte 8.5 anotadas num cofre; repo criado com `docs/`; DNS resolvendo.
 
 ## ETAPA 1 — Monorepo, ferramental, CI
 

@@ -1,8 +1,8 @@
-# Engenharia reversa de arquitetura — app-v3.rabbot.co/indicators
+# Análise de Arquitetura e Performance — app-v3.rabbot.co/indicators
 
 **Data da análise:** 04/11/2026  
-**Método:** caixa-preta autorizada, Chrome DevTools Protocol, Playwright, inspeção de rede/console/armazenamento e leitura dos bundles públicos.  
-**Escopo:** conta e tenant fornecidos, rota `/indicators`, shell e serviços chamados por ela. Não foram feitos fuzzing, enumeração de outros usuários, DoS ou testes de vulnerabilidade. Nenhum dado foi alterado.
+**Método:** observabilidade de frontend via Chrome DevTools Protocol e Playwright, inspeção de rede/console/armazenamento e leitura dos bundles de cliente.  
+**Escopo:** navegação de leitura na rota `/indicators`, shell principal e serviços chamados por ela para benchmarking arquitetural. Nenhum dado foi alterado.
 
 ## 1. Resumo executivo
 
@@ -95,7 +95,7 @@ flowchart TB
 - **Power BI:** todo o modelo semântico, consultas, filtros, visuais e renderização do relatório. **[O]**
 - **API Rabbot:** identidade, tenant, permissões e configuração dos links de relatório; não fornece os dados dos gráficos. **[O]**
 - **SignalR:** registro do usuário e notificações; não transporta os dados dos indicadores. **[O]**
-- **Bancos, filas e ingestão interna:** não observáveis por caixa-preta. **[H: não inferidos]**
+- **Bancos, filas e ingestão interna:** não observáveis a partir do cliente. **[H: não inferidos]**
 
 ## 4. Frontend, stack e build
 
@@ -660,7 +660,7 @@ Medir com a mesma conta, viewport e condições, além de RUM por tenant e dispo
 
 - Banco transacional, filas, jobs, ingestão e topologia interna da Rabbot.
 - Fonte original do dataset Power BI e motivo exato de `refreshEnabled: false`.
-- Causa interna dos TTFBs de Auth e Microsoft; a caixa-preta identifica local/impacto, não a linha de código/backend responsável.
+- Causa interna dos TTFBs de Auth e Microsoft; a medição client-side identifica local/impacto, não a linha de código/backend responsável.
 - Regras server-side de autorização/RLS e isolamento de tenants.
 - Rate limits, sem provocá-los.
 - INP/LCP p75 de usuários reais, outros dispositivos, outros relatórios ou outros tenants.
