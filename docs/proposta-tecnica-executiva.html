@@ -2,11 +2,11 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <title>Proposta Técnica & Estudo de Viabilidade Arquitetural — KxFleet / Rabbot v3 (Power Platform, Azure, IAM O365 & LGPD)</title>
+  <title>Engenharia de Requisitos & Arquitetura Enterprise (IAM O365 + White-Label + BI Inteligente + Fluxo Flutuável + Grids Estilo Excel + DLP/LGPD)</title>
   <style>
     @page {
       size: A4 portrait;
-      margin: 14mm 14mm 16mm 14mm;
+      margin: 14mm 14mm 14mm 14mm;
     }
     * {
       box-sizing: border-box;
@@ -17,87 +17,42 @@
       margin: 0;
       padding: 0;
       font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
-      font-size: 9.5pt;
-      line-height: 1.45;
+      font-size: 9.8pt;
+      line-height: 1.5;
       color: #0f172a;
       background: #ffffff;
     }
-    .cover {
-      background: linear-gradient(135deg, #090d16 0%, #111827 55%, #1e293b 100%);
-      color: #f8fafc;
-      padding: 28px 30px;
-      border-radius: 12px;
-      border-left: 6px solid #ea580c;
-      margin-bottom: 18px;
-    }
-    .cover-kicker {
-      display: inline-block;
-      background: rgba(234, 88, 12, 0.2);
-      border: 1px solid rgba(251, 146, 60, 0.45);
-      color: #fdba74;
-      font-size: 8pt;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 10px;
-    }
-    .cover h1 {
-      margin: 0 0 8px 0;
-      font-size: 19pt;
-      line-height: 1.2;
-      font-weight: 800;
-      color: #ffffff;
-      letter-spacing: -0.02em;
-    }
-    .cover p.subtitle {
-      margin: 0 0 18px 0;
-      font-size: 10pt;
-      color: #cbd5e1;
-      max-width: 95%;
-    }
-    .cover-meta {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      padding-top: 14px;
-      border-top: 1px solid rgba(148, 163, 184, 0.25);
-    }
-    .cover-meta-item {
-      background: rgba(255, 255, 255, 0.05);
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .cover-meta-item span {
-      display: block;
-      font-size: 7.5pt;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #94a3b8;
-    }
-    .cover-meta-item strong {
-      display: block;
-      margin-top: 2px;
-      font-size: 10pt;
-      color: #ffffff;
-    }
-
-    h2 {
-      font-size: 12.5pt;
+    h1 {
+      font-size: 16.5pt;
       font-weight: 800;
       color: #0f172a;
-      margin: 18px 0 8px 0;
-      padding-bottom: 5px;
-      border-bottom: 2px solid #ea580c;
+      margin: 0 0 10px 0;
+      line-height: 1.25;
+      border-bottom: 3px solid #ea580c;
+      padding-bottom: 8px;
+    }
+    .lead {
+      font-size: 9.5pt;
+      color: #334155;
+      margin: 0 0 14px 0;
+    }
+    h2 {
+      font-size: 13pt;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 18px 0 10px 0;
+      padding-bottom: 4px;
+      border-bottom: 1.5px solid #cbd5e1;
       page-break-after: avoid;
-      letter-spacing: -0.01em;
     }
     h3 {
       font-size: 10.5pt;
       font-weight: 700;
-      color: #1e293b;
+      color: #9a3412;
+      background: #fff7ed;
+      border-left: 4px solid #ea580c;
+      padding: 5px 10px;
+      border-radius: 0 6px 6px 0;
       margin: 12px 0 6px 0;
       page-break-after: avoid;
     }
@@ -106,80 +61,86 @@
     }
     ul, ol {
       margin: 0 0 10px 0;
-      padding-left: 18px;
+      padding-left: 20px;
     }
     li {
       margin-bottom: 4px;
     }
-
-    .callout {
-      background: #fff7ed;
-      border: 1px solid #fed7aa;
-      border-left: 4px solid #ea580c;
-      border-radius: 8px;
-      padding: 10px 14px;
-      margin: 10px 0 14px 0;
-      page-break-inside: avoid;
-    }
-    .callout-title {
-      font-weight: 700;
-      color: #9a3412;
-      font-size: 9.5pt;
+    ul ul {
+      margin-top: 4px;
       margin-bottom: 4px;
     }
-
-    .callout-security {
-      background: #f0fdf4;
-      border: 1px solid #bbf7d0;
-      border-left: 4px solid #16a34a;
-      border-radius: 8px;
-      padding: 10px 14px;
-      margin: 10px 0 14px 0;
-      page-break-inside: avoid;
-    }
-    .callout-security .callout-title {
-      color: #166534;
-    }
-
-    .kpi-strip {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin: 10px 0 14px 0;
-      page-break-inside: avoid;
-    }
-    .kpi-card {
-      border: 1px solid #e2e8f0;
-      background: #f8fafc;
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-    .kpi-card .label {
-      font-size: 7.5pt;
-      font-weight: 700;
-      text-transform: uppercase;
-      color: #64748b;
-    }
-    .kpi-card .value {
-      font-size: 14pt;
-      font-weight: 800;
-      color: #0f172a;
-      margin: 3px 0;
+    code {
       font-family: "Consolas", "Courier New", monospace;
+      font-size: 8.8pt;
+      background: #f1f5f9;
+      color: #0f172a;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid #e2e8f0;
     }
-    .kpi-card .value.accent {
-      color: #ea580c;
+    .flowchart-container {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 10px;
+      padding: 9px 11px;
+      margin: 6px 0 12px 0;
+      page-break-inside: avoid;
     }
-    .kpi-card .sub {
-      font-size: 7.5pt;
+    .subgraph {
+      border: 1.5px solid #94a3b8;
+      background: #ffffff;
+      border-radius: 7px;
+      padding: 6px 9px;
+      margin-bottom: 5px;
+    }
+    .subgraph.iam { border-color: #2563eb; background: #eff6ff; }
+    .subgraph.org { border-color: #ea580c; background: #fff7ed; }
+    .subgraph.core { border-color: #7c3aed; background: #f5f3ff; }
+    .subgraph.saida { border-color: #16a34a; background: #f0fdf4; margin-bottom: 0; }
+    .subgraph-title {
+      font-size: 8pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+      color: #0f172a;
+    }
+    .nodes-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .nodes-row.three {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .node-box {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      padding: 5px 7px;
+      font-size: 7.8pt;
+      line-height: 1.35;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .node-box strong {
+      display: block;
+      font-size: 8.2pt;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+    .flow-connector {
+      text-align: center;
+      font-size: 7.8pt;
+      font-weight: 700;
       color: #475569;
+      margin: -2px 0 3px 0;
     }
-
     table {
       width: 100%;
       border-collapse: collapse;
-      margin: 8px 0 14px 0;
-      font-size: 8.5pt;
+      margin: 10px 0 14px 0;
+      font-size: 8.4pt;
     }
     tr {
       page-break-inside: avoid;
@@ -191,17 +152,18 @@
       text-align: left;
       padding: 6px 8px;
       border: 1px solid #1e293b;
-      font-size: 8pt;
-      text-transform: uppercase;
-      letter-spacing: 0.03em;
     }
     td {
-      padding: 5.5px 8px;
+      padding: 6px 8px;
       border: 1px solid #cbd5e1;
       vertical-align: top;
     }
     tbody tr:nth-child(even) {
       background: #f8fafc;
+    }
+    tr.sum-row td {
+      background: #f1f5f9 !important;
+      font-weight: 700;
     }
     tr.total-row td {
       background: #ffedd5 !important;
@@ -209,783 +171,348 @@
       color: #7c2d12;
       border-top: 2px solid #ea580c;
     }
-    tr.subtotal-row td {
-      background: #f1f5f9 !important;
-      font-weight: 700;
-      color: #0f172a;
-    }
-    .mono {
-      font-family: "Consolas", "Courier New", monospace;
-      font-weight: 600;
-    }
-    .center {
-      text-align: center;
-    }
-    .right {
-      text-align: right;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 7.5pt;
-      font-weight: 700;
-      text-transform: uppercase;
-    }
-    .badge-orange { background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }
-    .badge-green { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-    .badge-blue { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
-    .badge-red { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-    .badge-slate { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
-
-    .diagram-box {
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      border-radius: 10px;
-      padding: 12px;
-      margin: 10px 0 14px 0;
-      page-break-inside: avoid;
-    }
-    .diagram-title {
-      font-size: 8.5pt;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #475569;
-      margin-bottom: 8px;
-    }
-    .arch-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-    .arch-layer {
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-top: 3px solid #ea580c;
-      border-radius: 6px;
-      padding: 8px 10px;
-    }
-    .arch-layer.blue { border-top-color: #2563eb; }
-    .arch-layer.green { border-top-color: #16a34a; }
-    .arch-layer.purple { border-top-color: #7c3aed; }
-    .arch-layer h4 {
-      margin: 0 0 4px 0;
-      font-size: 9pt;
-      color: #0f172a;
-    }
-    .arch-layer ul {
-      margin: 0;
-      padding-left: 15px;
-      font-size: 8pt;
-      color: #334155;
-    }
-
-    .flow-nodes {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      margin-top: 6px;
-    }
-    .flow-node {
-      flex: 1;
-      background: #ffffff;
-      border: 1.5px solid #0f172a;
-      border-radius: 8px;
-      padding: 8px;
-      font-size: 8pt;
-    }
-    .flow-node.highlight {
-      border-color: #ea580c;
-      background: #fff7ed;
-    }
-    .flow-node strong {
-      display: block;
-      font-size: 8.5pt;
-      color: #0f172a;
-      margin-bottom: 2px;
-    }
-    .flow-arrow {
-      font-weight: 900;
-      color: #ea580c;
-      font-size: 11pt;
-      padding: 0 2px;
-    }
-
-    .pillar-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      margin: 8px 0 12px 0;
-    }
-    .pillar-card {
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 9px 11px;
-      background: #ffffff;
-      page-break-inside: avoid;
-    }
-    .pillar-card h4 {
-      margin: 0 0 4px 0;
-      font-size: 9.2pt;
-      color: #0f172a;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .pillar-card p {
-      margin: 0;
-      font-size: 8.2pt;
-      color: #334155;
-    }
-
-    .page-break {
-      page-break-before: always;
-    }
-    .footer-note {
-      margin-top: 16px;
-      padding-top: 8px;
-      border-top: 1px solid #cbd5e1;
-      font-size: 7.5pt;
-      color: #64748b;
-      display: flex;
-      justify-content: space-between;
-    }
+    .center { text-align: center; }
+    .block-keep { page-break-inside: avoid; }
   </style>
 </head>
 <body>
 
-  <!-- CAPA EXECUTIVA -->
-  <div class="cover">
-    <span class="cover-kicker">Documento Executivo para Validação de Arquitetura & Escopo</span>
-    <h1>Proposta Técnica & Estudo de Viabilidade Arquitetural:<br/>Plataforma de Gestão de Frotas, Vistorias & Manutenção (Padrão Rabbot v3+ / KxFleet)</h1>
-    <p class="subtitle">
-      Análise comparativa de implementação em <strong>Microsoft Power Platform (Power Apps, Power Automate, Power BI, Azure SQL)</strong> vs. <strong>Arquitetura Nativa KxFleet integrada ao Microsoft 365 E3</strong>, contemplando os 19 Módulos Operacionais + 8 Pilares de Governança Corporativa, IAM O365, Fluxo Flutuável, Grids Estilo Excel e Proteção de Dados Sigilosos (LGPD).
-    </p>
-    <div class="cover-meta">
-      <div class="cover-meta-item">
-        <span>Escopo Funcional Total</span>
-        <strong>19 Módulos + 8 Pilares LGPD</strong>
-      </div>
-      <div class="cover-meta-item">
-        <span>Métrica IFPUG 4.3.1</span>
-        <strong>1.877 PF Brutos (2.326 PFA)</strong>
-      </div>
-      <div class="cover-meta-item">
-        <span>Esforço em Power Apps</span>
-        <strong>7.840h (Core) a 10.476h (Full)</strong>
-      </div>
-      <div class="cover-meta-item">
-        <span>Alternativa KxFleet</span>
-        <strong>Core Pronto + +736h Custom</strong>
-      </div>
-    </div>
-  </div>
+  <h1>Engenharia de Requisitos &amp; Arquitetura Enterprise (IAM O365 + White-Label + BI Inteligente + Fluxo Flutuável + Grids Estilo Excel + DLP/LGPD)</h1>
 
-  <!-- RESUMO DE INDICADORES DE DIMENSIONAMENTO -->
-  <div class="kpi-strip">
-    <div class="kpi-card">
-      <div class="label">Escopo Base (19 Módulos)</div>
-      <div class="value">1.383 PF</div>
-      <div class="sub">1.715 PF Ajustados · 7.840 horas (26 sem)</div>
-    </div>
-    <div class="kpi-card">
-      <div class="label">Adicional 8 Pilares IAM + LGPD</div>
-      <div class="value accent">+494 PF</div>
-      <div class="sub">+611 PF Ajustados · +2.636h (Power Apps)</div>
-    </div>
-    <div class="kpi-card">
-      <div class="label">Total Geral Power Platform</div>
-      <div class="value">10.476 h</div>
-      <div class="sub">~8,5 Meses (Squad de 8 Especialistas)</div>
-    </div>
-    <div class="kpi-card">
-      <div class="label">Total Geral Stack KxFleet</div>
-      <div class="value accent">736 h</div>
-      <div class="sub">19 Módulos já prontos + 8 Pilares em 4 sem</div>
-    </div>
-  </div>
-
-  <!-- SEÇÃO 1: DIAGNÓSTICO DE LICENCIAMENTO MICROSOFT 365 E3 -->
-  <h2>1. Diagnóstico Executivo do Licenciamento Microsoft 365 E3, Azure e Power Platform</h2>
-  <p>
-    O cliente possui licenciamento <strong>Microsoft 365 E3</strong>, além de infraestrutura <strong>Azure, SQL Server/Azure SQL e Power BI</strong>. Para evitar surpresas orçamentárias e bloqueios técnicos em produção, o desenho arquitetural precisa respeitar as regras oficiais de licenciamento da Microsoft:
+  <p class="lead">
+    A especificação técnica completa foi gerada pelo motor <strong>APEX Brainstorming</strong> e versionada em <code>2026-11-06-enterprise-iam-lgpd-customizable-platform-design.md</code>. Abaixo está o desenho arquitetural completo dos <strong>8 requisitos + LGPD</strong>, a análise de segurança (<strong>STRIDE &amp; Pre-Mortem</strong>) e o recálculo de <strong>Pontos de Função (PF), Horas e Prazo</strong> (comparando Power Apps vs. Stack Nativa KxFleet).
   </p>
 
-  <div class="callout">
-    <div class="callout-title">Ponto Crítico de Governança Microsoft: O que o Microsoft 365 E3 cobre vs. Conectores Premium</div>
+  <h2>1. Arquitetura Integrada dos 8 Pilares + Conformidade LGPD</h2>
+
+  <div class="flowchart-container">
+    <div class="subgraph iam">
+      <div class="subgraph-title">2.1 IAM Corporativo &amp; Microsoft 365 (Entra ID)</div>
+      <div class="nodes-row">
+        <div class="node-box">
+          <strong>Microsoft Entra ID / Office 365</strong>
+          • OIDC / OAuth 2.0 PKCE + SAML 2.0<br/>
+          • Provisionamento SCIM 2.0<br/>
+          • Conditional Access + MFA Corporativo
+        </div>
+        <div class="node-box">
+          <strong>Mapeamento Automático de Claims &amp; Security Groups</strong>
+          • <code>tid</code> &rarr; Empresa (Tenant)<br/>
+          • <code>department</code> &rarr; Departamento / Setor<br/>
+          • <code>roles</code> &rarr; RBAC + Permissão de Sigilo LGPD
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-connector">&darr; Federação de Identidade &amp; Escopo Organizacional &darr;</div>
+
+    <div class="subgraph org">
+      <div class="subgraph-title">1, 2.2 &amp; 2.3 Personalização &amp; Hierarquia Organizacional</div>
+      <div class="nodes-row">
+        <div class="node-box">
+          <strong>Motor White-Label Dinâmico</strong>
+          • Logo SHA-256 + Paleta OKLCH (WCAG &ge; 4.5:1)<br/>
+          • Layout Configurável (Densidade Excel, Sidebar, Módulos)
+        </div>
+        <div class="node-box">
+          <strong>Árvore Multi-Nível com RLS/ABAC</strong>
+          Holding &rarr; Empresa (CNPJ) &rarr; Departamento &rarr; Setor &rarr; Unidade
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-connector">&darr; Governança por Setor &amp; Regras de Execução &darr;</div>
+
+    <div class="subgraph core">
+      <div class="subgraph-title">2.5, 7 &amp; 8 Fluxo Flutuável Conectável &amp; Checklists com Sigilo LGPD</div>
+      <div class="nodes-row three">
+        <div class="node-box">
+          <strong>Fluxo Flutuável Conectável (Node Canvas DAG)</strong>
+          [Nó 1: Portaria] &mdash;(OK)&rarr; [Nó 2: Vistoria Setor Pátio]<br/>
+          &nbsp;&nbsp;&lfloor;&mdash;(NC Crítica)&rarr; [Nó 2B: Checklist Oficina] &rarr; [Nó 3: Liberação]
+        </div>
+        <div class="node-box">
+          <strong>Marcação de Campo Sigiloso em Todos os Checklists</strong>
+          • No Template (20 subtipos) E na Execução da Vistoria<br/>
+          • Classificação: PII (Art. 5º) | Sensível (Art. 11) | Segredo Operacional
+        </div>
+        <div class="node-box">
+          <strong>Cofre Criptográfico em Repouso (Item 7)</strong>
+          • Cifragem de Envelope AES-256-GCM (Key Versioning k1/k2)<br/>
+          • Mascaramento em Tela (<code>••••••••</code>) + Break-Glass Auditado
+        </div>
+      </div>
+    </div>
+
+    <div class="flow-connector">&darr; Somente Dados Não Sigilosos / Anonimizados &amp; Pipeline Sanitizado por DLP &darr;</div>
+
+    <div class="subgraph saida">
+      <div class="subgraph-title">2.4, 4, 5 &amp; 6 BI Inteligente, Grids Estilo Excel &amp; Motor DLP de Exportação</div>
+      <div class="nodes-row three">
+        <div class="node-box">
+          <strong>Construtor de BI Inteligente sobre Checklists</strong>
+          • Cruzamento Dinâmico de Respostas &times; Setor/Departamento<br/>
+          • Detecção Automática de Anomalias + Bloqueio de Inferência Sigilosa
+        </div>
+        <div class="node-box">
+          <strong>Grids Organizáveis Estilo Excel (<code>&lt;EnterpriseExcelGrid /&gt;</code>)</strong>
+          • Ordenação Multicoluna + Filtros por Coluna + Seletor de Colunas<br/>
+          • Densidade Compacta de Planilha + Totalizadores
+        </div>
+        <div class="node-box">
+          <strong>Hard Gate DLP de Exportação (Item 6 — LGPD Art. 46)</strong>
+          • Intercepta 100% das exportações PDF, Excel (.xlsx) e CSV<br/>
+          • Expurga/Redige automaticamente todo campo <code>is_confidential = true</code><br/>
+          • Insere Carimbo Jurídico de Conformidade LGPD no documento
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>2. Detalhamento Técnico de Cada Requisito (Como Funciona na Prática)</h2>
+
+  <div class="block-keep">
+    <h3>1 &amp; 2.2) Plataforma Personalizável e Configurável (Logo, Cores, Layout)</h3>
     <ul>
-      <li><strong>Licença Inclusa no M365 E3 (Seeded Power Apps):</strong> Dá direito exclusivamente a <em>Conectores Padrão (Standard)</em>, como SharePoint Lists, OneDrive, Teams e Outlook. <strong>SharePoint Lists é tecnicamente inviável</strong> para um sistema do porte do Rabbot v3 devido ao limite rígido de delegação de <strong>2.000 linhas por consulta</strong>, ausência de integridade relacional e <em>throttling</em> de 600 chamadas/minuto.</li>
-      <li><strong>Exigência de Licença Premium para Azure SQL e Dataverse:</strong> Para conectar o Power Apps / Power Automate diretamente ao <strong>Azure SQL Database</strong>, ao <strong>Microsoft Dataverse</strong>, usar <strong>Model-Driven Apps</strong>, <strong>Modo Offline Nativo</strong> ou <strong>Conectores Customizados (REST API)</strong>, a Microsoft exige licença <strong>Power Apps Premium</strong> (~US$ 20/usuário/mês ou US$ 5/usuário/app/mês).</li>
-      <li><strong>Portais Externos Sem Login (Motoristas QR Code, Oficinas e Fornecedores):</strong> O Power Apps não permite acesso anônimo de terceiros sem conta. Na Power Platform isso exige <strong>Microsoft Power Pages</strong> (cobrado por volume de acessos) <strong>ou</strong> uma camada em <strong>Azure Static Web Apps + Azure Functions</strong> (custo de centavos no Azure, sem licença por motorista/fornecedor).</li>
+      <li><strong>Temas e Identidade Visual por Empresa/Tenant:</strong> Paleta em espaço de cor perceptual <code>OKLCH</code> com validação matemática automática de contraste mínimo <code>4,5:1</code> (WCAG AA) para temas claro e escuro, upload de logotipo validado por hash <code>SHA-256</code> e título customizado da plataforma.</li>
+      <li><strong>Personalização de Layout Operacional:</strong> O administrador (ou cada usuário, conforme política IAM) configura a <strong>densidade visual do sistema</strong> (<code>Compacta Estilo Planilha</code>, <code>Padrão Corporativo</code>, <code>Confortável para Tablet/Pátio</code>), o modo do menu lateral (<code>Expandido</code>, <code>Recolhido em Ícones</code>, <code>Foco Operacional</code>) e quais módulos ficam visíveis para cada departamento.</li>
     </ul>
   </div>
 
-  <!-- SEÇÃO 2: ARQUITETURA PROPOSTA NO ECOSSISTEMA MICROSOFT -->
-  <h2>2. Arquitetura de Referência no Ecossistema Microsoft (Power Platform + Azure)</h2>
-
-  <div class="diagram-box">
-    <div class="diagram-title">Diagrama de Camadas — Arquitetura Híbrida Power Platform + Azure PaaS + IAM O365</div>
-    <div class="arch-grid">
-      <div class="arch-layer blue">
-        <h4>1. Identidade, Acesso & Governança (Incluso no M365 E3)</h4>
+  <div class="block-keep">
+    <h3>2.1) Acesso Integrado com Office 365 (Microsoft Entra ID / IAM)</h3>
+    <ul>
+      <li><strong>Federação Nativa:</strong> Login via <strong>OpenID Connect (OIDC com PKCE)</strong> e <strong>SAML 2.0</strong> conectado diretamente ao <em>Tenant</em> Microsoft Entra ID (antigo Azure AD) do cliente, herdando as políticas de <strong>Conditional Access</strong> (bloqueio por IP/país, exigência de dispositivo gerenciado Intune e MFA corporativo).</li>
+      <li><strong>Sincronização de Ciclo de Vida (SCIM 2.0 + Group Claims):</strong>
         <ul>
-          <li><strong>Microsoft Entra ID (Azure AD):</strong> SSO via OIDC / OAuth 2.0 PKCE, SAML 2.0 e provisionamento automático SCIM 2.0.</li>
-          <li><strong>Conditional Access & MFA:</strong> Políticas corporativas de acesso por dispositivo, IP e grupo de segurança.</li>
-          <li><strong>Mapeamento Organizacional:</strong> Claims de grupos do O365 mapeados para <em>Empresa → Departamento → Setor</em>.</li>
+          <li>Quando o colaborador é desligado ou movido de setor no Active Directory / Entra ID, o acesso e o escopo de visibilidade no sistema são revogados ou atualizados automaticamente.</li>
+          <li>Grupos do O365 (ex.: <code>GRP-FROTA-MANUTENCAO</code>, <code>GRP-AUDITORIA-LGPD</code>) mapeiam diretamente para <strong>Departamento/Setor</strong> e para a permissão especial <code>lgpd:reveal_confidential</code> (direito de desenmascarar dados sigilosos em tela sob auditoria).</li>
         </ul>
-      </div>
-      <div class="arch-layer">
-        <h4>2. Camada de Experiência (Power Apps + PCF + Power BI)</h4>
-        <ul>
-          <li><strong>Power Apps Canvas (Mobile Offline):</strong> Vistoria em pátio/estrada, câmera, assinatura digital e leitor QR/Barcode.</li>
-          <li><strong>Power Apps Model-Driven + PCF React:</strong> Backoffice, Construtor de 20 Subtipos, Fluxo Flutuável DAG e Grids Estilo Excel.</li>
-          <li><strong>Power BI Embedded / DirectQuery:</strong> Torre Hoje, Indicadores BI, Visão Histórica 180d e Construtor de BI Inteligente.</li>
-        </ul>
-      </div>
-      <div class="arch-layer purple">
-        <h4>3. Motor de Regras, Criptografia LGPD & IA (Azure Functions)</h4>
-        <ul>
-          <li><strong>Azure Functions (.NET 8 / Go):</strong> Ingestão de sync offline, cálculo <em>Best-Mix P2P</em>, conciliação 3-Way Match e geração de PDF/XLSX/CSV.</li>
-          <li><strong>Motor DLP & Cofre LGPD:</strong> Cifragem de envelope <code>AES-256-GCM</code> para campos sigilosos e expurgo automático em exportações.</li>
-          <li><strong>Azure AI Custom Vision:</strong> Diagnóstico automático de avarias em fotos (sulco de pneu TWI, para-brisa, vazamentos).</li>
-        </ul>
-      </div>
-      <div class="arch-layer green">
-        <h4>4. Persistência Corporativa (Dataverse + Azure SQL + Blob)</h4>
-        <ul>
-          <li><strong>Azure SQL Database (Particionado):</strong> Histórico de +127.000 vistorias, milhões de itens, Kardex e agregados diários (&lt;15 ms).</li>
-          <li><strong>Microsoft Dataverse:</strong> Metadados operacionais, filas de aprovação, <em>Business Units</em> e sincronização mobile.</li>
-          <li><strong>Azure Blob Storage (Imutável WORM):</strong> Fotos georreferenciadas, assinaturas, laudos PDF SHA-256 e XMLs de Notas Fiscais.</li>
-        </ul>
-      </div>
-    </div>
+      </li>
+    </ul>
   </div>
 
-  <!-- SEÇÃO 3: MAPEAMENTO DOS 19 MÓDULOS OPERACIONAIS -->
-  <h2>3. Mapeamento dos 19 Módulos do Sistema (Rabbot v3 / KxFleet)</h2>
-  <table>
-    <thead>
-      <tr>
-        <th style="width: 5%;">#</th>
-        <th style="width: 28%;">Módulo / Microfrontend</th>
-        <th style="width: 27%;">Componente Microsoft Equivalente</th>
-        <th style="width: 40%;">Escopo Técnico de Implementação</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td class="center mono">01</td>
-        <td><strong>Torre de Controle (Hoje)</strong></td>
-        <td>Custom Page + Power BI Real-Time</td>
-        <td>KPIs do turno, veículos bloqueados, fila de exceções críticas e atalhos operacionais.</td>
-      </tr>
-      <tr>
-        <td class="center mono">02</td>
-        <td><strong>Indicadores BI (/indicadores)</strong></td>
-        <td>Power BI DirectQuery + RLS</td>
-        <td>4 painéis interativos (Vistorias, NCs, Veículos, Operadores) sobre tabelas agregadas <code>agg_*_daily</code>.</td>
-      </tr>
-      <tr>
-        <td class="center mono">03</td>
-        <td><strong>Visão Histórica (180 dias)</strong></td>
-        <td>Power BI + DAX Time Intelligence</td>
-        <td>Evolução de Health Score da frota, Matriz dos 9 Itens Obrigatórios e comparativo entre unidades.</td>
-      </tr>
-      <tr>
-        <td class="center mono">04</td>
-        <td><strong>Dados da Operação</strong></td>
-        <td>Model-Driven Views + PCF Excel Grid</td>
-        <td>Explorador tabular avançado com filtros compostos estilo Excel e exportação sanitizada por DLP.</td>
-      </tr>
-      <tr>
-        <td class="center mono">05</td>
-        <td><strong>App Mobile de Vistoria (Offline)</strong></td>
-        <td>Power Apps Canvas + Offline Profile</td>
-        <td>Execução sem internet no pátio, compressão de fotos, GPS início/fim, assinatura e fila idempotente.</td>
-      </tr>
-      <tr>
-        <td class="center mono">06</td>
-        <td><strong>Central de Vistorias & Laudo PDF</strong></td>
-        <td>Model-Driven + Azure Function PDF</td>
-        <td>Listagem de inspeções, lightbox de fotos, mapa GPS, hash criptográfico SHA-256 e download de PDF.</td>
-      </tr>
-      <tr>
-        <td class="center mono">07</td>
-        <td><strong>Construtor de Templates (20 Tipos)</strong></td>
-        <td>PCF React Custom Control</td>
-        <td>Editor visual dos 20 subtipos de perguntas, salto condicional, atualização de odômetro e flag de Campo Sigiloso.</td>
-      </tr>
-      <tr>
-        <td class="center mono">08</td>
-        <td><strong>Não Conformidades (NCs)</strong></td>
-        <td>Model-Driven + Business Process Flow</td>
-        <td>Triagem por severidade, atribuição por setor, régua de estágios BPF, SLA e vínculo automático com OS.</td>
-      </tr>
-      <tr>
-        <td class="center mono">09</td>
-        <td><strong>Gestão Diária (Kanban)</strong></td>
-        <td>PCF Kanban Drag-and-Drop</td>
-        <td>Quadros customizáveis por operação, limites de WIP, tempo de permanência por coluna e ranking de ofensores.</td>
-      </tr>
-      <tr>
-        <td class="center mono">10</td>
-        <td><strong>Manutenção Preventiva</strong></td>
-        <td>Model-Driven + Function Timer</td>
-        <td>Planos por Km, horímetro ou tempo; motor diário calcula projeção de vencimento e abre alertas/OS.</td>
-      </tr>
-      <tr>
-        <td class="center mono">11</td>
-        <td><strong>Serviços e Ordens de Serviço (OS)</strong></td>
-        <td>Model-Driven + BPF Oficina</td>
-        <td>Gestão ponta a ponta de corretivas/preventivas, apontamento de peças/horas, MTTR/MTBF e desbloqueio de ativo.</td>
-      </tr>
-      <tr>
-        <td class="center mono">12</td>
-        <td><strong>Catálogo de Peças</strong></td>
-        <td>Model-Driven App (Dataverse/SQL)</td>
-        <td>Cadastro de SKUs, fabricantes, referências cruzadas, aplicação por modelo e custo médio ponderado.</td>
-      </tr>
-      <tr>
-        <td class="center mono">13</td>
-        <td><strong>Almoxarifado & Kardex</strong></td>
-        <td>Model-Driven + SQL Procedures</td>
-        <td>Saldo físico vs. reservado, Curva ABC, estoque mínimo e movimentações atômicas auditáveis.</td>
-      </tr>
-      <tr>
-        <td class="center mono">14</td>
-        <td><strong>Portal do Distribuidor</strong></td>
-        <td>Power Pages / Custom Page B2B</td>
-        <td>Consulta de disponibilidade regional de estoque de fornecedores homologados e lead time de entrega.</td>
-      </tr>
-      <tr>
-        <td class="center mono">15</td>
-        <td><strong>Aquisições P2P & Motor Best-Mix</strong></td>
-        <td>Model-Driven + Azure Function Solver</td>
-        <td>Requisição, cotação multi-fornecedor, algoritmo combinatório Best-Mix (menor preço vs. prazo) e Pedido (PO).</td>
-      </tr>
-      <tr>
-        <td class="center mono">16</td>
-        <td><strong>Conciliação Financeira (3-Way)</strong></td>
-        <td>Model-Driven + Document Intelligence</td>
-        <td>Auditoria automática <code>OS × Pedido de Compra × Nota Fiscal</code> com bloqueio de divergências financeiras.</td>
-      </tr>
-      <tr>
-        <td class="center mono">17</td>
-        <td><strong>Orquestrador de Robôs (DAG)</strong></td>
-        <td>Power Automate + Durable Functions</td>
-        <td>Automações baseadas em eventos (bloqueio imediato de veículo em NC crítica, abertura de OS, alertas Teams).</td>
-      </tr>
-      <tr>
-        <td class="center mono">18</td>
-        <td><strong>Inspeção por IA Visual</strong></td>
-        <td>Azure AI Custom Vision / ONNX</td>
-        <td>Detecção automática de desgaste de pneu (TWI), trincas e vazamentos em fotos com abertura de NC + OS.</td>
-      </tr>
-      <tr>
-        <td class="center mono">19</td>
-        <td><strong>5 Portais Externos Tokenizados</strong></td>
-        <td>Power Pages / Azure Static Web App</td>
-        <td>Checklist QR Code s/ login, Oficina Externa, Cotação Fornecedor, Aprovação 2FA (6 dígitos) e Timeline SHA-256.</td>
-      </tr>
-    </tbody>
-  </table>
+  <div class="block-keep">
+    <h3>2.3) Criação de Departamentos, Setores e/ou Empresas</h3>
+    <ul>
+      <li><strong>Estrutura Hierárquica de 4 Níveis com RLS (Row-Level Security):</strong>
+        <ol>
+          <li><strong>Grupo / Holding</strong> (visão consolidada da diretoria)</li>
+          <li><strong>Empresa / CNPJ (Tenant)</strong> (ex.: <em>TransNorte Logística</em>, <em>LogSul Transportes</em>)</li>
+          <li><strong>Departamento</strong> (ex.: <em>Operações Logísticas</em>, <em>Manutenção &amp; Engenharia</em>, <em>QSMS / Segurança do Trabalho</em>, <em>Jurídico / Compliance</em>)</li>
+          <li><strong>Setor / Unidade</strong> (ex.: <em>Portaria Recebimento</em>, <em>Pátio de Carregamento</em>, <em>Oficina Pesada</em>, <em>Almoxarifado Central</em>)</li>
+        </ol>
+      </li>
+      <li>Cada veículo, checklist, ordem de serviço, regra de alerta e painel de BI pode ser escopado por <strong>Empresa + Departamento + Setor</strong>.</li>
+    </ul>
+  </div>
 
-  <div class="page-break"></div>
+  <div class="block-keep">
+    <h3>2.4) Criação e Personalização de BIs com Inteligência para Ler Dados dos Checklists</h3>
+    <ul>
+      <li><strong>Self-Service BI Studio sobre os 20 Subtipos de Pergunta:</strong>
+        <ul>
+          <li>O gestor escolhe qualquer template de checklist e qualquer pergunta específica (ex.: <em>"Profundidade do Sulco TWI em mm"</em>, <em>"Teste de Freio de Serviço"</em>, <em>"Temperatura do Baú Refrigerado"</em>) e monta <em>widgets</em> personalizados (Barras, Linha Histórica, Heatmap de Reprovação por Setor, Pareto de Não Conformidades, KPI Card).</li>
+        </ul>
+      </li>
+      <li><strong>Camada de Inteligência Analítica:</strong>
+        <ul>
+          <li><strong>Consulta Inteligente (NLQ):</strong> Permite filtrar e gerar visões digitando consultas operacionais (ex.: <em>"Reprovações de freio por setor nos últimos 30 dias"</em>).</li>
+          <li><strong>Detecção Automática de Anomalias:</strong> Calcula desvios estatísticos nas respostas dos checklists (ex.: alerta automático quando um setor específico apresenta 100% de respostas "OK" preenchidas em menos de 15 segundos — fraude de preenchimento — ou pico anormal de avarias).</li>
+          <li><strong>Blindagem LGPD no BI:</strong> Perguntas marcadas como <code>Campo Sigiloso</code> nunca têm seu conteúdo textual ou pessoal exposto em rótulos, <em>tooltips</em> ou filtros de gráficos.</li>
+        </ul>
+      </li>
+    </ul>
+  </div>
 
-  <!-- SEÇÃO 4: OS 8 REQUISITOS CORPORATIVOS DE IAM, PERSONALIZAÇÃO, EXCEL GRIDS E LGPD -->
-  <h2>4. Especificação Técnica dos 8 Novos Pilares Corporativos (IAM, BI, Fluxo e LGPD)</h2>
+  <div class="block-keep">
+    <h3>2.5) Fluxo Flutuável Conectável para Sequenciar o Fazer dos Checklists</h3>
+    <ul>
+      <li><strong>Canvas Visual de Nós Flutuantes Conectáveis (Estilo <em>React Flow / n8n</em>):</strong>
+        <ul>
+          <li>Permite desenhar visualmente a <strong>sequência obrigatória de checklists</strong> que um veículo ou operação deve percorrer entre diferentes setores:
+            <ul>
+              <li><strong>Exemplo de Fluxo Conectado:</strong></li>
+              <li><strong>[Nó 1: Checklist de Portaria / Entrada]</strong> <em>(Setor: Portaria)</em></li>
+              <li>├── <strong>Conector <code>Se Aprovado</code></strong> &rarr; <strong>[Nó 2: Checklist Técnico Pré-Viagem]</strong> <em>(Setor: Pátio Operações)</em></li>
+              <li>└── <strong>Conector <code>Se Reprovado / NC Crítica</code></strong> &rarr; <strong>[Nó 2B: Checklist de Diagnóstico de Oficina]</strong> <em>(Setor: Manutenção — Bloqueia Veículo)</em> &rarr; <strong>[Nó 3: Checklist de Qualidade &amp; Liberação Final]</strong> <em>(Setor: QSMS)</em></li>
+            </ul>
+          </li>
+          <li>Cada nó é <strong>flutuável (arrastável no canvas)</strong>, possui portas de conexão de entrada/saída, define qual <strong>Departamento/Setor</strong> pode executar aquela etapa, qual o <strong>SLA máximo</strong> entre o término de um checklist e o início do próximo, e impede que a etapa seguinte seja iniciada fora de ordem.</li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+
+  <div class="block-keep">
+    <h3>3) Testes de Segurança (AppSec, IAM, RLS e DLP LGPD)</h3>
+    <ul>
+      <li><strong>Defesa em Profundidade + Bateria Executável de Segurança:</strong>
+        <ul>
+          <li><strong>Testes Automatizados no Pipeline (CI/CD + Runtime):</strong>
+            <ol>
+              <li><strong>Anti-Leak DLP Test:</strong> Garante matematicamente que nenhum campo com <code>is_confidential = true</code> saia em arquivos <code>PDF</code>, <code>XLSX</code> ou <code>CSV</code>.</li>
+              <li><strong>Cross-Tenant &amp; Cross-Department RLS Test:</strong> Tenta acessar checklists de outra Empresa/Departamento manipulando IDs (prevenção de IDOR / Broken Access Control — OWASP API1:2023).</li>
+              <li><strong>Crypto At-Rest Verification:</strong> Verifica que colunas sigilosas no banco contêm exclusivamente <em>ciphertext</em> <code>AES-256-GCM</code> autenticado (<code>v1:k1:&lt;nonce&gt;:&lt;ciphertext&gt;:&lt;tag&gt;</code>) e nunca texto claro.</li>
+              <li><strong>O365 JWT Signature &amp; Replay Test:</strong> Testa tokens expirados, assinatura inválida e revogação de sessão IAM.</li>
+              <li><strong>Payload Tampering Test (<code>SHA-256</code>):</strong> Verifica que a alteração de 1 byte em uma resposta de checklist invalida o hash criptográfico da vistoria.</li>
+            </ol>
+          </li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+
+  <div class="block-keep">
+    <h3>4, 5 &amp; 6) Grids Organizáveis Estilo Excel + Exportação (PDF, Excel, CSV) Somente com Dados "Não Sigilosos"</h3>
+    <ul>
+      <li><strong>Padronização <code>&lt;EnterpriseExcelGrid /&gt;</code>:</strong>
+        <ul>
+          <li><strong>Classificação e Ordenação:</strong> Clique simples ou múltiplo em qualquer coluna (<code>A&rarr;Z</code>, <code>Z&rarr;A</code>, numérico, cronológico).</li>
+          <li><strong>Filtros Estilo Planilha Excel:</strong> Filtro individual por coluna (busca por substring, operadores <code>=</code>, <code>&gt;</code>, <code>&lt;</code>, seleção de valores distintos da coluna), seletor de colunas visíveis/ocultas, ajuste de densidade e linha de resumo no rodapé.</li>
+          <li><strong>Motor de Exportação Unificado (<code>PDF</code>, <code>Excel .xlsx</code>, <code>CSV</code>) com Filtro DLP Obrigatório (Item 6):</strong>
+            <ul>
+              <li>Antes de serializar qualquer linha para <code>PDF</code>, <code>XLSX</code> ou <code>CSV</code>, os dados passam pelo filtro determinístico <code>dlpSanitizeRows()</code>:</li>
+              <li><strong>Campos Não Sigilosos:</strong> Exportados integralmente com formatação técnica.</li>
+              <li><strong>Campos Sigilosos (<code>is_confidential = true</code>):</strong> <strong>100% suprimidos ou substituídos por <code>[OMITIDO - DADO SIGILOSO LGPD]</code></strong> antes da geração do arquivo. Nunca saem da memória protegida do servidor para arquivos externos.</li>
+              <li><strong>Rodapé/Cabeçalho de Governança:</strong> Todo PDF/Excel/CSV exportado recebe metadado de rastreabilidade (<code>Exportado por: &lt;usuário O365&gt;</code>, <code>Data/Hora UTC</code>, <code>Hash do Relatório</code>, <code>Status DLP: Dados Sigilosos Suprimidos — LGPD</code>).</li>
+            </ul>
+          </li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+
+  <div class="block-keep">
+    <h3>7 &amp; 8) Salvar Dados Sigilosos + Função em Todos os Checklists de Informar Campo Sigiloso (LGPD)</h3>
+    <ul>
+      <li><strong>Duplo Nível de Marcação de Sigilo (Item 8):</strong>
+        <ol>
+          <li><strong>No Construtor do Checklist (Nível de Pergunta):</strong> O criador do template marca qualquer pergunta como <strong><code>Campo Sigiloso (LGPD)</code></strong> e define a base legal (<code>Dado Pessoal - Art. 5º</code>, <code>Dado Sensível - Art. 11</code>, ou <code>Segredo de Negócio / Carga</code>). Toda resposta dada àquela pergunta nasce automaticamente sigilosa.</li>
+          <li><strong>Na Execução do Checklist (Nível de Resposta Individual):</strong> Em <strong>todos os checklists</strong>, ao responder qualquer item ou preencher uma observação/evidência, o vistoriador possui o botão <strong><code>Marcar como Sigiloso (LGPD)</code></strong> (ícone de cadeado). Se o motorista ou inspetor relatar um dado pessoal, médico ou de segurança patrimonial em um campo comum, ele ativa o cadeado naquele item e o dado passa a receber tratamento de cofre sigiloso!</li>
+        </ol>
+      </li>
+      <li><strong>Armazenamento Seguro e Ciclo de Vida LGPD (Item 7):</strong>
+        <ul>
+          <li><strong>Criptografia de Envelope <code>AES-256-GCM</code>:</strong> O valor sigiloso é cifrado com chave de 256 bits (<code>FIELD_KEY_K1_B64</code>) e versão de chave (<code>k1</code>, permitindo rotação sem downtime para <code>k2</code>).</li>
+          <li><strong>Visualização Mascarada + <em>Break-Glass</em> Auditado:</strong> Na tela de detalhe do checklist, o campo sigiloso aparece como <code>•••••••••••• [Sigiloso LGPD]</code>. Apenas usuários com a <em>claim</em> IAM autorizada podem clicar em <strong><code>Revelar temporariamente</code></strong>, o que exige confirmação e grava registro imutável na <strong>Trilha de Auditoria LGPD</strong> (<code>quem revelou</code>, <code>qual campo</code>, <code>de qual checklist</code>, <code>quando</code>, <code>IP</code>).</li>
+          <li><strong>Expurgo Automático (Direito ao Esquecimento / Término de Tratamento — Art. 15 e 16 LGPD):</strong> Vinculado à política de retenção configurável por tenant.</li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+
+  <h2>3. Impacto no Esforço da Proposta Técnica (Pontos de Função, Horas e Prazo)</h2>
+
   <p>
-    Para atender integralmente às políticas internas de Segurança da Informação, IAM (Office 365) e à <strong>Lei Geral de Proteção de Dados (Lei nº 13.709/2018 — LGPD)</strong>, a arquitetura incorpora 8 requisitos mandatórios de nível enterprise:
+    Se o cliente exigir esses <strong>8 novos requisitos corporativos + LGPD</strong> na proposta técnica, veja a diferença brutal entre ter que construir isso no <strong>Power Apps</strong> (onde <em>Field-Level Security</em> dinâmico por resposta JSON, <em>DLP customizado de Excel</em> e <em>Canvas de Fluxo React Flow</em> exigem desenvolvimento pesado de <em>PCF Controls</em> e <em>Azure Functions</em>) versus na <strong>arquitetura KxFleet</strong>:
   </p>
 
-  <div class="pillar-grid">
-    <div class="pillar-card">
-      <h4><span>1 & 2.2) Plataforma Personalizável (Logo, Cores, Layout)</span> <span class="badge badge-orange">White-Label</span></h4>
-      <p>Motor de identidade visual por Empresa/Tenant com cores no espaço perceptual <code>OKLCH</code> (validação automática de contraste WCAG AA &ge; 4,5:1 nos temas claro e escuro), upload de logo com verificação criptográfica <code>SHA-256</code> e configuração de layout (densidade de tabela estilo planilha, modo da barra lateral e módulos ativos).</p>
-    </div>
-    <div class="pillar-card">
-      <h4><span>2.1) Acesso Integrado com Office 365 (Entra ID)</span> <span class="badge badge-blue">IAM / SSO</span></h4>
-      <p>Autenticação federada via <strong>OIDC (OAuth 2.0 PKCE)</strong> e <strong>SAML 2.0</strong> integrada ao Microsoft Entra ID do cliente, mais provisionamento <strong>SCIM 2.0</strong>. Respeita políticas de MFA e <em>Conditional Access</em> e mapeia grupos do O365 automaticamente para Empresas, Departamentos, Setores e permissões de sigilo LGPD.</p>
-    </div>
-    <div class="pillar-card">
-      <h4><span>2.3) Criação de Empresas, Departamentos e Setores</span> <span class="badge badge-blue">RBAC / ABAC</span></h4>
-      <p>Hierarquia organizacional completa em 4 níveis (<code>Grupo/Holding &rarr; Empresa/CNPJ &rarr; Departamento &rarr; Setor/Unidade</code>). Isolamento estrito de dados via <em>Row-Level Security</em> (RLS) no banco de dados, garantindo que cada departamento ou setor visualize apenas seus ativos, checklists e indicadores.</p>
-    </div>
-    <div class="pillar-card">
-      <h4><span>2.4) Construtor de BIs Inteligentes sobre Checklists</span> <span class="badge badge-green">Self-Service BI</span></h4>
-      <p>Estúdio analítico onde o usuário cria gráficos e tabelas dinâmicas lendo diretamente as respostas dos 20 subtipos de perguntas dos checklists, cruzando por Departamento/Setor, com consulta em linguagem natural (NLQ), detecção automática de anomalias (Z-Score) e bloqueio nativo de campos sigilosos.</p>
-    </div>
-    <div class="pillar-card">
-      <h4><span>2.5) Fluxo Flutuável Conectável de Checklists</span> <span class="badge badge-orange">Node Canvas DAG</span></h4>
-      <p>Canvas visual de nós flutuantes conectáveis (estilo <em>React Flow / n8n</em>) para sequenciar a execução de múltiplos checklists entre setores (ex.: Portaria &rarr; Pátio &rarr; Oficina &rarr; Liberação), definindo regras condicionais de transição, bloqueio de ativo e SLA máximo entre etapas.</p>
-    </div>
-    <div class="pillar-card">
-      <h4><span>3) Bateria & Console de Testes de Segurança</span> <span class="badge badge-red">AppSec / Pentest</span></h4>
-      <p>Suíte automatizada contínua (SAST, DAST, Anti-IDOR, Cross-Tenant RLS, SQLi/XSS, Validação JWKS O365, Integridade SHA-256 e Teste Anti-Vazamento DLP em Exportações), acompanhada de Console de Auditoria e Verificação de Segurança executável em tempo real.</p>
-    </div>
-    <div class="pillar-card">
-      <h4><span>4 & 5) Grids Estilo Excel + Exportação PDF, XLSX e CSV</span> <span class="badge badge-slate">Excel Grid</span></h4>
-      <p>Todas as listagens utilizam o componente padronizado <code>&lt;EnterpriseExcelGrid /&gt;</code> com classificação multicoluna, filtros por coluna estilo Excel, ocultação/reordenação de colunas, modo compacto de planilha, totalizadores e botões nativos de exportação para <strong>PDF, Excel (.xlsx) e CSV</strong>.</p>
-    </div>
-    <div class="pillar-card">
-      <h4><span>6, 7 & 8) Campo Sigiloso em Checklists & DLP (LGPD)</span> <span class="badge badge-green">LGPD Art. 46</span></h4>
-      <p><strong>(8)</strong> Chave <em>"Campo Sigiloso (LGPD)"</em> em todas as perguntas de template e em cada resposta de vistoria. <strong>(7)</strong> Gravação cifrada em repouso com <code>AES-256-GCM</code>, tarja <code>••••••••</code> em tela e revelação auditada (<em>Break-Glass</em>). <strong>(6)</strong> Supressão/redação de 100% dos dados sigilosos em todas as exportações PDF, Excel e CSV.</p>
-    </div>
-  </div>
-
-  <!-- DIAGRAMA DO FLUXO FLUTUÁVEL CONECTÁVEL E MOTOR DLP LGPD -->
-  <div class="diagram-box">
-    <div class="diagram-title">Arquitetura do Requisito 2.5 (Fluxo Flutuável Conectável de Checklists) & Requisitos 6, 7 e 8 (Pipeline DLP LGPD)</div>
-    <div class="flow-nodes">
-      <div class="flow-node">
-        <strong>Nó 1: Checklist Portaria</strong>
-        Setor: Recebimento / Segurança<br/>
-        <span class="badge badge-slate">SLA: 15 min</span>
-      </div>
-      <div class="flow-arrow">&rarr;</div>
-      <div class="flow-node highlight">
-        <strong>Nó 2: Vistoria Pré-Viagem</strong>
-        Setor: Operações Logísticas<br/>
-        <span class="badge badge-orange">Campo Sigiloso Ativo</span>
-      </div>
-      <div class="flow-arrow">&rarr;</div>
-      <div class="flow-node">
-        <strong>Nó 2B (Se NC Crítica): Oficina</strong>
-        Setor: Manutenção Pesada<br/>
-        <span class="badge badge-red">Bloqueia Veículo + Abre OS</span>
-      </div>
-      <div class="flow-arrow">&rarr;</div>
-      <div class="flow-node">
-        <strong>Nó 3: Checklist Liberação</strong>
-        Setor: Qualidade / QSMS<br/>
-        <span class="badge badge-green">Desbloqueia &amp; Gera Laudo</span>
-      </div>
-    </div>
-  </div>
-
-  <div class="callout-security">
-    <div class="callout-title">Garantia Matemática de Conformidade LGPD nas Exportações (Itens 6, 7 e 8)</div>
-    <p style="margin-bottom: 4px;">
-      <strong>Como funciona o Hard Gate DLP (Data Loss Prevention):</strong>
-      Quando qualquer item de checklist é marcado como <code>Campo Sigiloso (LGPD)</code> (seja no cadastro do template ou pelo inspetor durante a vistoria), o valor é cifrado com <strong>AES-256-GCM</strong> (chave rotacionável <code>k1/k2</code>). Na tela, aparece mascarado (<code>•••••••• [SIGILOSO LGPD]</code>) e exige permissão IAM + justificativa gravada no log imutável para leitura.
-    </p>
-    <p style="margin-bottom: 0;">
-      <strong>Na Exportação (PDF, Excel .xlsx, CSV) e no BI:</strong> O pipeline de exportação <strong>não possui acesso à rotina de decriptação</strong> de campos sigilosos. Qualquer coluna ou resposta com <code>is_confidential = true</code> é automaticamente substituída por <code>[OMITIDO - DADO SIGILOSO PROTEGIDO PELA LGPD]</code>, garantindo risco zero de vazamento em planilhas ou PDFs compartilhados externamente.
-    </p>
-  </div>
-
-  <!-- SEÇÃO 5: CÁLCULO DE ESFORÇO EM PONTOS DE FUNÇÃO (APF), HORAS E PRAZO -->
-  <h2>5. Memória de Cálculo: Pontos de Função (IFPUG 4.3.1), Horas e Prazo</h2>
-
-  <h3>5.1. Contagem do Escopo Base (19 Módulos Operacionais Rabbot v3 / KxFleet)</h3>
   <table>
     <thead>
       <tr>
-        <th>Bloco Arquitetural (19 Módulos Base)</th>
-        <th class="center">Dados (ALI/AIE)</th>
-        <th class="center">Transações (EE/SE/CE)</th>
-        <th class="center">PF Bruto</th>
-        <th class="center">PF Ajustado (1,24)</th>
-        <th class="right">Esforço Power Apps</th>
+        <th style="width: 26%;">Requisito Adicional (Itens 1 a 8 + LGPD)</th>
+        <th class="center" style="width: 10%;">PF Bruto (IFPUG)</th>
+        <th class="center" style="width: 11%;">PF Ajustado (VAF 1,24)</th>
+        <th class="center" style="width: 13%;">Esforço em Power Apps + Azure</th>
+        <th class="center" style="width: 12%;">Esforço na Stack KxFleet</th>
+        <th style="width: 28%;">Por que no Power Apps é muito mais complexo?</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <td><strong>1. Fundação, Azure SQL/Dataverse, Identidade Base, Cadastros e Retenção</strong></td>
-        <td class="center mono">71 PF</td>
-        <td class="center mono">174 PF</td>
-        <td class="center mono">245 PF</td>
-        <td class="center mono">304 PFA</td>
-        <td class="right mono">1.029 h</td>
+        <td><strong>2.1 Acesso Integrado O365 (OIDC/SAML/SCIM + Claims)</strong></td>
+        <td class="center">31 PF</td>
+        <td class="center">38 PF</td>
+        <td class="center">140 h</td>
+        <td class="center">64 h</td>
+        <td>Exige sincronização de <em>Security Groups</em> do Entra ID com <em>Dataverse Teams</em> e <em>Business Units</em>.</td>
       </tr>
       <tr>
-        <td><strong>2. App Mobile Vistoria Offline (Canvas) + Construtor 20 Subtipos (PCF) + NCs</strong></td>
-        <td class="center mono">90 PF</td>
-        <td class="center mono">190 PF</td>
-        <td class="center mono">280 PF</td>
-        <td class="center mono">347 PFA</td>
-        <td class="right mono">2.184 h</td>
+        <td><strong>1 &amp; 2.2 White-Label (Logo, Cores OKLCH, Layout)</strong></td>
+        <td class="center">26 PF</td>
+        <td class="center">32 PF</td>
+        <td class="center">156 h</td>
+        <td class="center">48 h</td>
+        <td><em>Model-Driven Apps</em> da Microsoft têm suporte rígido e limitado a temas e layouts customizados por tenant.</td>
       </tr>
       <tr>
-        <td><strong>3. Backoffice de Manutenção: Gestão Diária (Kanban PCF), Preventiva e OS</strong></td>
-        <td class="center mono">70 PF</td>
-        <td class="center mono">159 PF</td>
-        <td class="center mono">229 PF</td>
-        <td class="center mono">284 PFA</td>
-        <td class="right mono">1.099 h</td>
+        <td><strong>2.3 Empresas, Departamentos e Setores (ABAC/RLS)</strong></td>
+        <td class="center">56 PF</td>
+        <td class="center">69 PF</td>
+        <td class="center">268 h</td>
+        <td class="center">96 h</td>
+        <td>Requer árvore de <em>Business Units</em> no Dataverse + RLS espelhado no Azure SQL e Power BI.</td>
       </tr>
       <tr>
-        <td><strong>4. Suprimentos: Peças, Almoxarifado, Distribuidor, P2P Best-Mix e Conciliação NF</strong></td>
-        <td class="center mono">99 PF</td>
-        <td class="center mono">180 PF</td>
-        <td class="center mono">279 PF</td>
-        <td class="center mono">346 PFA</td>
-        <td class="right mono">1.562 h</td>
+        <td><strong>2.4 Construtor de BI Inteligente sobre Checklists</strong></td>
+        <td class="center">78 PF</td>
+        <td class="center">97 PF</td>
+        <td class="center">312 h</td>
+        <td class="center">120 h</td>
+        <td>No Power BI, criar <em>self-service builder</em> sobre 20 tipos de respostas dinâmicas sem expor campos sigilosos exige modelagem DAX complexa.</td>
       </tr>
       <tr>
-        <td><strong>5. Torre Hoje, Indicadores BI e Visão Histórica 180d (Power BI DirectQuery)</strong></td>
-        <td class="center mono">—</td>
-        <td class="center mono">138 PF</td>
-        <td class="center mono">138 PF</td>
-        <td class="center mono">171 PFA</td>
-        <td class="right mono">524 h</td>
+        <td><strong>2.5 Fluxo Flutuável Conectável de Checklists (DAG)</strong></td>
+        <td class="center">72 PF</td>
+        <td class="center">89 PF</td>
+        <td class="center">540 h</td>
+        <td class="center">110 h</td>
+        <td>O Power Apps <strong>não possui</strong> canvas nativo de nós flutuantes conectáveis; obriga a programar um componente React Flow inteiro dentro de um <em>PCF Control</em>.</td>
       </tr>
       <tr>
-        <td><strong>6. Orquestrador DAG, IA Visual e 5 Portais Externos Tokenizados (c/ 2FA)</strong></td>
-        <td class="center mono">84 PF</td>
-        <td class="center mono">128 PF</td>
-        <td class="center mono">212 PF</td>
-        <td class="center mono">263 PFA</td>
-        <td class="right mono">1.442 h</td>
-      </tr>
-      <tr class="subtotal-row">
-        <td><strong>SUBTOTAL — ESCOPO BASE (19 MÓDULOS)</strong></td>
-        <td class="center mono">414 PF</td>
-        <td class="center mono">969 PF</td>
-        <td class="center mono">1.383 PF</td>
-        <td class="center mono">1.715 PFA</td>
-        <td class="right mono">7.840 h (26 sem)</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <h3>5.2. Contagem Adicional dos 8 Novos Requisitos Corporativos (IAM O365, BI, Fluxo, Grids Excel e LGPD)</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Requisito Corporativo Adicional (Itens 1 a 8 + LGPD)</th>
-        <th class="center">Funções IFPUG</th>
-        <th class="center">PF Bruto</th>
-        <th class="center">PF Ajustado</th>
-        <th class="right">Horas em Power Apps</th>
-        <th class="right">Horas Stack KxFleet</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>2.1 Acesso Integrado Office 365 (OIDC/SAML/SCIM + Group Claims)</strong></td>
-        <td class="center">1 AIE + 4 EE + 2 CE</td>
-        <td class="center mono">+31 PF</td>
-        <td class="center mono">+38 PFA</td>
-        <td class="right mono">+140 h</td>
-        <td class="right mono">+64 h</td>
+        <td><strong>3. Bateria &amp; Console de Testes de Segurança (AppSec/DLP)</strong></td>
+        <td class="center">58 PF</td>
+        <td class="center">72 PF</td>
+        <td class="center">290 h</td>
+        <td class="center">88 h</td>
+        <td>Testes automatizados em Canvas/Model-Driven (Playwright/Test Engine) exigem instrumentação customizada.</td>
       </tr>
       <tr>
-        <td><strong>1 &amp; 2.2 White-Label Avançado (Logo, Cores OKLCH, Densidade/Layout)</strong></td>
-        <td class="center">1 ALI + 3 EE + 1 CE</td>
-        <td class="center mono">+26 PF</td>
-        <td class="center mono">+32 PFA</td>
-        <td class="right mono">+156 h</td>
-        <td class="right mono">+48 h</td>
+        <td><strong>4 &amp; 5. Grids Organizáveis Estilo Excel + Export PDF/XLSX/CSV</strong></td>
+        <td class="center">84 PF</td>
+        <td class="center">104 PF</td>
+        <td class="center">420 h</td>
+        <td class="center">95 h</td>
+        <td>O botão nativo <em>"Export to Excel"</em> do Power Apps exporta as colunas brutas da <em>View</em>; para gerar PDF/XLSX customizado em todos os grids é preciso substituir o botão nativo.</td>
       </tr>
       <tr>
-        <td><strong>2.3 Hierarquia de Empresas, Departamentos e Setores (ABAC/RLS)</strong></td>
-        <td class="center">2 ALI + 6 EE + 3 CE</td>
-        <td class="center mono">+56 PF</td>
-        <td class="center mono">+69 PFA</td>
-        <td class="right mono">+268 h</td>
-        <td class="right mono">+96 h</td>
+        <td><strong>6, 7 &amp; 8. Campo Sigiloso em Checklists + AES-256 + DLP Export</strong></td>
+        <td class="center">89 PF</td>
+        <td class="center">110 PF</td>
+        <td class="center">510 h</td>
+        <td class="center">115 h</td>
+        <td>O <em>Column-Level Security</em> do Dataverse só funciona em colunas físicas fixas de tabela, <strong>não</strong> em respostas individuais marcadas como sigilosas pelo motorista dentro de um checklist dinâmico. Exige motor criptográfico próprio em Azure Functions!</td>
       </tr>
-      <tr>
-        <td><strong>2.4 Construtor de BIs Inteligentes sobre Checklists (com DLP)</strong></td>
-        <td class="center">1 ALI + 4 EE + 6 SE + 3 CE</td>
-        <td class="center mono">+78 PF</td>
-        <td class="center mono">+97 PFA</td>
-        <td class="right mono">+312 h</td>
-        <td class="right mono">+120 h</td>
-      </tr>
-      <tr>
-        <td><strong>2.5 Fluxo Flutuável Conectável de Checklists (Node Flow Canvas)</strong></td>
-        <td class="center">2 ALI + 5 EE + 2 SE + 3 CE</td>
-        <td class="center mono">+72 PF</td>
-        <td class="center mono">+89 PFA</td>
-        <td class="right mono">+540 h</td>
-        <td class="right mono">+110 h</td>
-      </tr>
-      <tr>
-        <td><strong>3. Bateria Automatizada &amp; Console de Testes de Segurança (AppSec/DLP)</strong></td>
-        <td class="center">1 ALI + 3 EE + 4 SE + 2 CE</td>
-        <td class="center mono">+58 PF</td>
-        <td class="center mono">+72 PFA</td>
-        <td class="right mono">+290 h</td>
-        <td class="right mono">+88 h</td>
-      </tr>
-      <tr>
-        <td><strong>4 &amp; 5. Grids Organizáveis Estilo Excel + Exportação PDF, XLSX e CSV</strong></td>
-        <td class="center">3 EE + 9 SE + 6 CE</td>
-        <td class="center mono">+84 PF</td>
-        <td class="center mono">+104 PFA</td>
-        <td class="right mono">+420 h</td>
-        <td class="right mono">+95 h</td>
-      </tr>
-      <tr>
-        <td><strong>6, 7 &amp; 8. Campo Sigiloso em Checklists + Cofre AES-256 + DLP Export</strong></td>
-        <td class="center">2 ALI + 6 EE + 5 SE + 3 CE</td>
-        <td class="center mono">+89 PF</td>
-        <td class="center mono">+110 PFA</td>
-        <td class="right mono">+510 h</td>
-        <td class="right mono">+115 h</td>
-      </tr>
-      <tr class="subtotal-row">
-        <td><strong>SUBTOTAL — 8 REQUISITOS ENTERPRISE + LGPD</strong></td>
-        <td class="center mono">9 Dados / 63 Trans.</td>
-        <td class="center mono">+494 PF</td>
-        <td class="center mono">+611 PFA</td>
-        <td class="right mono">+2.636 h (+8 sem)</td>
-        <td class="right mono">+736 h (4 sem)</td>
+      <tr class="sum-row">
+        <td><strong>SOMA DOS 8 REQUISITOS ENTERPRISE + LGPD</strong></td>
+        <td class="center"><strong>+494 PF</strong></td>
+        <td class="center"><strong>+611 PF</strong></td>
+        <td class="center"><strong>+2.636 h</strong> <em>(+8 semanas)</em></td>
+        <td class="center"><strong>+736 h</strong></td>
+        <td>—</td>
       </tr>
       <tr class="total-row">
-        <td><strong>TOTAL GLOBAL CONSOLIDADO (19 MÓDULOS + 8 PILARES LGPD/IAM)</strong></td>
-        <td class="center mono">48 Dados / 253 Trans.</td>
-        <td class="center mono">1.877 PF</td>
-        <td class="center mono">2.326 PFA</td>
-        <td class="right mono">10.476 h (~8,5 meses)</td>
-        <td class="right mono">Core Pronto + 736 h</td>
+        <td><strong>TOTAL GERAL (19 Módulos + 8 Requisitos LGPD/IAM)</strong></td>
+        <td class="center"><strong>1.877 PF</strong></td>
+        <td class="center"><strong>2.326 PF</strong></td>
+        <td class="center"><strong>10.476 horas (~8,5 meses c/ 8 devs)</strong></td>
+        <td class="center"><strong>Implementável agora mesmo no KxFleet</strong></td>
+        <td>—</td>
       </tr>
     </tbody>
   </table>
 
-  <h3>5.3. Composição da Squad Recomendada e Alocação por Perfil</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Perfil Especialista</th>
-        <th class="center">Qtd</th>
-        <th class="right">Esforço Power Apps (Full)</th>
-        <th class="right">Esforço Stack KxFleet (+8 Pilares)</th>
-        <th>Atuação Principal no Projeto</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>Arquiteto Power Platform / Azure / IAM</strong></td>
-        <td class="center mono">1</td>
-        <td class="right mono">1.310 h</td>
-        <td class="right mono">110 h</td>
-        <td>Integração Entra ID (OIDC/SAML/SCIM), RLS Multi-Nível, Cofre AES-256 e Governança LGPD.</td>
-      </tr>
-      <tr>
-        <td><strong>Dev Sênior Power Apps (Canvas Offline &amp; Model-Driven)</strong></td>
-        <td class="center mono">2</td>
-        <td class="right mono">2.620 h</td>
-        <td class="right mono">—</td>
-        <td>App mobile offline, telas de backoffice e fluxos BPF (já 100% prontos no KxFleet).</td>
-      </tr>
-      <tr>
-        <td><strong>Engenheiro Full-Stack Pro-Code (React PCF / Go / .NET)</strong></td>
-        <td class="center mono">2</td>
-        <td class="right mono">2.620 h</td>
-        <td class="right mono">340 h</td>
-        <td>Fluxo Flutuável Conectável (DAG), Grids Estilo Excel, Exportador DLP PDF/XLSX/CSV e Portais.</td>
-      </tr>
-      <tr>
-        <td><strong>Especialista de Dados, BI Inteligente &amp; SQL</strong></td>
-        <td class="center mono">1</td>
-        <td class="right mono">1.310 h</td>
-        <td class="right mono">126 h</td>
-        <td>Construtor de BI Inteligente sobre Checklists, detecção de anomalias e agregados (&lt;15 ms).</td>
-      </tr>
-      <tr>
-        <td><strong>Engenheiro de Automação, IA Visual &amp; AppSec QA</strong></td>
-        <td class="center mono">2</td>
-        <td class="right mono">2.616 h</td>
-        <td class="right mono">160 h</td>
-        <td>Suíte de Testes de Segurança (SAST/DAST/DLP/IDOR), Orquestrador e Homologação Assistida.</td>
-      </tr>
-      <tr class="total-row">
-        <td><strong>TOTAL DE ALOCAÇÃO E PRAZO ESTIMADO</strong></td>
-        <td class="center mono">8</td>
-        <td class="right mono">10.476 h (34 sem / 8,5m)</td>
-        <td class="right mono">736 h (4 semanas)</td>
-        <td><strong>Economia de 9.740 horas e 7,5 meses de prazo utilizando a base pronta do KxFleet.</strong></td>
-      </tr>
-    </tbody>
-  </table>
-
-  <!-- SEÇÃO 6: RISCOS TÉCNICOS DO POWER APPS E QUADRO COMPARATIVO PARA TOMADA DE DECISÃO -->
-  <h2>6. Análise de Riscos Técnicos no Power Apps vs. Vantagens Estratégicas</h2>
-
-  <table>
-    <thead>
-      <tr>
-        <th style="width: 26%;">Risco / Limitação no Power Apps</th>
-        <th style="width: 37%;">Impacto Real na Operação &amp; LGPD</th>
-        <th style="width: 37%;">Como Mitigar / Por que a Arquitetura Híbrida ou KxFleet Vence</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>1. Sigilo Dinâmico por Resposta de Checklist (Itens 6, 7 e 8)</strong></td>
-        <td>O <em>Column-Level Security</em> do Dataverse só protege colunas físicas fixas de tabela. Ele <strong>não consegue</strong> proteger uma resposta individual marcada como sigilosa pelo motorista dentro de um JSON/item dinâmico, e o botão nativo <em>"Export to Excel"</em> do Power Apps exporta os dados brutos da View.</td>
-        <td>Obriga a desativar a exportação nativa do Power Apps e construir um motor de criptografia <code>AES-256-GCM</code> + gerador customizado de PDF/XLSX/CSV em Azure Functions (ou usar o motor nativo do KxFleet).</td>
-      </tr>
-      <tr>
-        <td><strong>2. Fluxo Flutuável Conectável de Checklists (Item 2.5)</strong></td>
-        <td>O Power Apps (Canvas ou Model-Driven) <strong>não possui</strong> componente nativo de grafo/fluxograma arrastável para conectar etapas de checklists entre setores.</td>
-        <td>Exige programar um componente completo em React/TypeScript (<em>PCF Control</em>) para embutir o canvas visual dentro do Power Apps (+540h de esforço).</td>
-      </tr>
-      <tr>
-        <td><strong>3. Limite de Delegação (2.000 linhas) e Throttling de API</strong></td>
-        <td>Operações de filtro estilo Excel, cálculo de indicadores e exportação sobre +120.000 checklists travam no limite de 2.000 registros do Canvas ou estouram a cota diária de chamadas de API do Power Automate.</td>
-        <td>Toda ordenação, filtragem, paginação, BI e exportação deve ocorrer diretamente sobre índices particionados no PostgreSQL / Azure SQL.</td>
-      </tr>
-      <tr>
-        <td><strong>4. Custo Recorrente de Licenças para Motoristas e Terceiros</strong></td>
-        <td>Licenciar 500 a 2.000 motoristas em <em>Power Apps Premium</em> + <em>Power Pages</em> para oficinas e fornecedores externos gera passivo mensal elevado em dólar.</td>
-        <td>A arquitetura KxFleet integra-se ao mesmo <strong>Microsoft Entra ID (O365 E3)</strong>, <strong>Azure SQL</strong> e <strong>Power BI</strong> do cliente com <strong>custo zero de licença por motorista ou fornecedor</strong>.</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <h2>7. Quadro Comparativo Final para Decisão Executiva</h2>
-  <table>
-    <thead>
-      <tr>
-        <th style="width: 28%;">Critério Executivo</th>
-        <th style="width: 36%;">Cenário 1: Reconstruir Tudo em Power Apps + PCF + Azure</th>
-        <th style="width: 36%;">Cenário 2 (Recomendado): KxFleet Integrado ao O365 E3 + Azure SQL + Power BI do Cliente</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>Volume Total de Pontos de Função</strong></td>
-        <td class="mono">1.877 PF Brutos (2.326 PF Ajustados)</td>
-        <td class="mono">1.383 PF já construídos + 494 PF (8 Pilares)</td>
-      </tr>
-      <tr>
-        <td><strong>Esforço Total em Horas Técnicas</strong></td>
-        <td class="mono">10.476 horas (7.840h Base + 2.636h IAM/LGPD)</td>
-        <td class="mono"><strong>736 horas</strong> (apenas acoplamento dos 8 novos pilares)</td>
-      </tr>
-      <tr>
-        <td><strong>Prazo de Entrega até Produção</strong></td>
-        <td><strong>34 Semanas (~8,5 Meses)</strong> com squad de 8 especialistas</td>
-        <td><strong>Imediato para os 19 módulos</strong> + <strong>4 Semanas</strong> para os 8 requisitos Enterprise/LGPD</td>
-      </tr>
-      <tr>
-        <td><strong>Integração com Microsoft 365 E3 (SSO, MFA, Entra ID, Teams e Power BI)</strong></td>
-        <td>Nativa (exige licenças Power Apps Premium adicionais para conectores SQL/Dataverse)</td>
-        <td><strong>100% Nativa via OIDC/SAML/SCIM + DirectQuery Power BI</strong> sem exigir licença Power Apps Premium por motorista</td>
-      </tr>
-      <tr>
-        <td><strong>Atendimento aos Itens 6, 7 e 8 (Campo Sigiloso + DLP Export PDF/XLSX/CSV)</strong></td>
-        <td>Complexo (requer substituir o <em>Export to Excel</em> nativo por Azure Functions customizadas)</td>
-        <td><strong>Nativo no Pipeline:</strong> cifragem <code>AES-256-GCM</code> por campo + supressão automática garantida em PDF, Excel e CSV</td>
-      </tr>
-      <tr>
-        <td><strong>Performance de Dashboards e Grids Estilo Excel</strong></td>
-        <td>Sujeito a limites de delegação e latência do player Power Apps</td>
-        <td><strong>&lt; 15 ms (p95)</strong> com atualização ao vivo via Server-Sent Events (SSE)</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <div class="footer-note">
-    <span><strong>KxFleet Enterprise Architecture</strong> · Estudo Técnico de Viabilidade, APF (IFPUG 4.3.1), Segurança IAM O365 &amp; Conformidade LGPD</span>
-    <span>Gerado em 06/11/2026 · Classificação: Proposta Técnica Executiva</span>
+  <div class="block-keep">
+    <h2>4. Próximo Passo — Entregas Prontas para Implementação no KxFleet</h2>
+    <ol>
+      <li><strong>Login e Federação Microsoft 365 (Entra ID) + Gestão de Empresas, Departamentos e Setores</strong>;</li>
+      <li><strong>Personalização completa de Marca, Cores OKLCH e Layout/Densidade</strong>;</li>
+      <li><strong>Fluxo Flutuável Conectável de Checklists</strong> (Canvas interativo onde você arrasta e conecta as etapas dos checklists entre setores);</li>
+      <li><strong>Construtor de BI Inteligente sobre os dados dos Checklists</strong> com proteção DLP;</li>
+      <li><strong>Componente <code>&lt;EnterpriseExcelGrid /&gt;</code> estilo Excel</strong> (filtros por coluna, ordenação, seletor de colunas e botões <strong>Exportar PDF, Excel <code>.xlsx</code> e CSV</strong>);</li>
+      <li><strong>Chave de "Campo Sigiloso (LGPD)" em todos os Checklists</strong> (no editor de templates e na hora de fazer a vistoria), salvando criptografado/mascarado (<code>•••••••• [SIGILOSO LGPD]</code>) com revelação auditada e <strong>garantindo que todas as exportações PDF, Excel e CSV saiam 100% limpas de dados sigilosos</strong>, mais o <strong>Console de Testes de Segurança Ao Vivo</strong>!</li>
+    </ol>
   </div>
 
 </body>
