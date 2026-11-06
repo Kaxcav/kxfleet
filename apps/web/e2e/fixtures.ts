@@ -163,6 +163,12 @@ export async function mockApi(page: Page): Promise<void> {
   await page.route("http://127.0.0.1:8080/v1/audit-log**", async (route) => {
     return route.fulfill({ json: { items: [{ id: 1, tenant_id: tenantTransnorte.id, actor_user_id: "user-1", actor_type: "user", action: "vehicle.blocked", target_type: "vehicle", target_id: vehicle.id, diff: { status: "blocked" }, ip: "127.0.0.1", user_agent: "Playwright", occurred_at: "2026-11-05T11:09:00Z" }], next_cursor: null } });
   });
+  await page.route("http://127.0.0.1:8080/v1/ops/**", async (route) => {
+    return route.fulfill({ status: 200, json: { __use_fallback: true } });
+  });
+  await page.route("http://127.0.0.1:8080/v1/public/ext/**", async (route) => {
+    return route.fulfill({ status: 200, json: { __use_fallback: true } });
+  });
 }
 
 /** EventSource determinístico para provar invalidação SSE sem depender de timing de rede. */

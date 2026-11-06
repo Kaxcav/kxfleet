@@ -12,16 +12,41 @@ import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { ErrorState, PageHeader, PageSkeleton } from "../shared/states";
 
 type ItemKind = "ok_nok_na" | "number" | "text" | "photo";
+type RabbotSubtype =
+  | "SINGLE_CHOICE"
+  | "MULTIPLE_CHOICE"
+  | "LIST"
+  | "NUMERIC"
+  | "DECIMAL"
+  | "CURRENCY"
+  | "HOUR_METER"
+  | "ODOMETER"
+  | "DATETIME"
+  | "PHOTO"
+  | "FILE"
+  | "SIGNATURE"
+  | "READ_LABEL"
+  | "CHASSI"
+  | "PLATE_OCR"
+  | "RATING"
+  | "BOOLEAN"
+  | "TEXT_SHORT"
+  | "TEXT_LONG"
+  | "GEO_PIN";
 type Severity = Schema["Severity"];
 interface EditorItem {
   id: string;
   code: string;
   label: string;
   kind: ItemKind;
+  subtype: RabbotSubtype;
   required: boolean;
   severity: Severity;
   photo_required_on_nok: boolean;
   blocks_vehicle_on_nok: boolean;
+  auto_open_os_on_nok: boolean;
+  target_question_code?: string;
+  update_custom_field_code?: string;
   nc_category_code?: string;
 }
 interface EditorSection {
@@ -39,22 +64,60 @@ interface SectionCallbacks {
 }
 
 const kindLabels: Record<ItemKind, string> = { ok_nok_na: "OK / Não OK / Não se aplica", number: "Número", text: "Texto", photo: "Foto" };
+const subtypeLabels: Record<RabbotSubtype, string> = {
+  SINGLE_CHOICE: "1. Escolha Única (OK/NOK/NA)",
+  MULTIPLE_CHOICE: "2. Múltipla Escolha (Checklist)",
+  LIST: "3. Lista Suspensa Dinâmica",
+  NUMERIC: "4. Numérico Inteiro",
+  DECIMAL: "5. Decimal de Precisão (Sulco mm)",
+  CURRENCY: "6. Moeda (R$)",
+  HOUR_METER: "7. Horímetro de Motor (h)",
+  ODOMETER: "8. Odômetro / Hodômetro (km)",
+  DATETIME: "9. Data e Hora",
+  PHOTO: "10. Evidência Fotográfica Câmera",
+  FILE: "11. Anexo / Laudo PDF",
+  SIGNATURE: "12. Assinatura Digital em Tela",
+  READ_LABEL: "13. Leitura QR Code / Código de Barras",
+  CHASSI: "14. Validador de Chassi VIN",
+  PLATE_OCR: "15. Leitura OCR de Placa Mercosul",
+  RATING: "16. Escala de Avaliação (1 a 5)",
+  BOOLEAN: "17. Chave Sim / Não",
+  TEXT_SHORT: "18. Texto Curto",
+  TEXT_LONG: "19. Observação Técnica Longa",
+  GEO_PIN: "20. Pino Georreferenciado GPS",
+};
+const customFieldTargets = [
+  { value: "none", label: "Não atualizar campo do ativo" },
+  { value: "horimetro_motor", label: "Atualizar: Horímetro do Motor (h)" },
+  { value: "odometer_km", label: "Atualizar: Odômetro Oficial (km)" },
+  { value: "fabricante_quinta_roda", label: "Atualizar: Fabricante da Quinta Roda" },
+  { value: "numero_lacre_bau", label: "Atualizar: Número do Lacre de Carga" },
+];
 const severityLabels: Record<Severity, string> = { low: "Baixa", medium: "Média", high: "Alta", critical: "Crítica" };
 let editorSequence = 0;
 function editorId(prefix: string): string { editorSequence += 1; return `${prefix}-${editorSequence}`; }
-function newItem(): EditorItem { return { id: editorId("item"), code: "", label: "", kind: "ok_nok_na", required: true, severity: "medium", photo_required_on_nok: false, blocks_vehicle_on_nok: false }; }
+function newItem(): EditorItem { return { id: editorId("item"), code: "", label: "", kind: "ok_nok_na", subtype: "SINGLE_CHOICE", required: true, severity: "medium", photo_required_on_nok: false, blocks_vehicle_on_nok: false, auto_open_os_on_nok: false }; }
 function newSection(): EditorSection { return { id: editorId("section"), code: "", label: "", items: [newItem()] }; }
 function itemKind(value: Schema["ItemType"]): ItemKind { return value === "number" || value === "text" || value === "photo" ? value : "ok_nok_na"; }
+function defaultSubtypeForKind(kind: ItemKind): RabbotSubtype {
+  if (kind === "number") return "ODOMETER";
+  if (kind === "text") return "TEXT_SHORT";
+  if (kind === "photo") return "PHOTO";
+  return "SINGLE_CHOICE";
+}
 function fromSchema(schema: Schema["TemplateSchema"]): EditorSection[] {
   return schema.sections.map((section) => ({
     id: editorId("section"),
     code: section.code,
     label: section.label,
-    items: section.items.map((item) => ({
-      id: editorId("item"), code: item.code, label: item.label, kind: itemKind(item.type), required: item.required,
-      severity: item.severity ?? "medium", photo_required_on_nok: item.photo_required_on_nok,
-      blocks_vehicle_on_nok: item.blocks_vehicle_on_nok, nc_category_code: item.nc_category_code,
-    })),
+    items: section.items.map((item) => {
+      const k = itemKind(item.type);
+      return {
+        id: editorId("item"), code: item.code, label: item.label, kind: k, subtype: defaultSubtypeForKind(k), required: item.required,
+        severity: item.severity ?? "medium", photo_required_on_nok: item.photo_required_on_nok,
+        blocks_vehicle_on_nok: item.blocks_vehicle_on_nok, auto_open_os_on_nok: item.blocks_vehicle_on_nok, nc_category_code: item.nc_category_code,
+      };
+    }),
   }));
 }
 function toSchema(sections: EditorSection[]): Schema["TemplateSchema"] {
@@ -78,12 +141,20 @@ function validationMessage(sections: EditorSection[]): string | undefined {
   return undefined;
 }
 
+function mapSubtypeToKind(subtype: RabbotSubtype): ItemKind {
+  if (subtype === "NUMERIC" || subtype === "DECIMAL" || subtype === "CURRENCY" || subtype === "HOUR_METER" || subtype === "ODOMETER" || subtype === "RATING") return "number";
+  if (subtype === "PHOTO" || subtype === "FILE" || subtype === "SIGNATURE") return "photo";
+  if (subtype === "TEXT_SHORT" || subtype === "TEXT_LONG" || subtype === "DATETIME" || subtype === "READ_LABEL" || subtype === "CHASSI" || subtype === "PLATE_OCR" || subtype === "GEO_PIN") return "text";
+  return "ok_nok_na";
+}
+
 function SortableItem({ item, sectionId, categories, disabled, callbacks }: { item: EditorItem; sectionId: string; categories: Schema["NCCategory"][]; disabled: boolean; callbacks: SectionCallbacks }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: item.id, disabled, data: { type: "item", sectionId } });
   return <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition: transition }} className="rounded-lg border bg-background p-4">
-    <div className="flex items-start gap-2"><Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0 cursor-grab" aria-label={`Reordenar item ${item.label || item.code || "sem nome"}`} disabled={disabled} {...attributes} {...listeners}><GripVertical aria-hidden="true" /></Button><div className="grid flex-1 gap-4 lg:grid-cols-2"><div><Label htmlFor={`${item.id}-code`}>Código do item</Label><Input id={`${item.id}-code`} className="mt-2 font-mono" disabled={disabled} value={item.code} onChange={(event) => callbacks.updateItem(sectionId, item.id, { code: event.target.value })} placeholder="freio_servico" /></div><div><Label htmlFor={`${item.id}-label`}>Descrição</Label><Input id={`${item.id}-label`} className="mt-2" disabled={disabled} value={item.label} onChange={(event) => callbacks.updateItem(sectionId, item.id, { label: event.target.value })} placeholder="Verificar freio de serviço" /></div></div><Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0" aria-label={`Remover item ${item.label || item.code || "sem nome"}`} disabled={disabled} onClick={() => callbacks.removeItem(sectionId, item.id)}><Trash2 aria-hidden="true" /></Button></div>
-    <div className="mt-4 grid gap-4 pl-0 sm:grid-cols-2 lg:grid-cols-4 lg:pl-11"><div><Label htmlFor={`${item.id}-kind`}>Tipo de resposta</Label><Select value={item.kind} disabled={disabled} onValueChange={(kind) => callbacks.updateItem(sectionId, item.id, { kind: kind as ItemKind })}><SelectTrigger id={`${item.id}-kind`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(kindLabels).map(([kind, label]) => <SelectItem key={kind} value={kind}>{label}</SelectItem>)}</SelectContent></Select></div><div><Label htmlFor={`${item.id}-severity`}>Severidade</Label><Select value={item.severity} disabled={disabled} onValueChange={(severity) => callbacks.updateItem(sectionId, item.id, { severity: severity as Severity })}><SelectTrigger id={`${item.id}-severity`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([severity, label]) => <SelectItem key={severity} value={severity}>{label}</SelectItem>)}</SelectContent></Select></div><div className="sm:col-span-2"><Label htmlFor={`${item.id}-category`}>Categoria de NC</Label><Select value={item.nc_category_code ?? "none"} disabled={disabled} onValueChange={(category) => callbacks.updateItem(sectionId, item.id, { nc_category_code: category === "none" ? undefined : category })}><SelectTrigger id={`${item.id}-category`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Sem categoria</SelectItem>{categories.map((category) => <SelectItem key={category.id} value={category.code}>{category.label} ({category.code})</SelectItem>)}</SelectContent></Select></div></div>
-    <div className="mt-4 grid gap-3 pl-0 text-sm lg:grid-cols-3 lg:pl-11"><label className="flex items-center gap-2"><Switch checked={item.required} disabled={disabled} onCheckedChange={(required) => callbacks.updateItem(sectionId, item.id, { required })} />Resposta obrigatória</label><label className="flex items-center gap-2"><Switch checked={item.photo_required_on_nok} disabled={disabled} onCheckedChange={(checked) => callbacks.updateItem(sectionId, item.id, { photo_required_on_nok: checked })} />Foto obrigatória em Não OK</label><label className="flex items-center gap-2"><Switch checked={item.blocks_vehicle_on_nok} disabled={disabled} onCheckedChange={(checked) => callbacks.updateItem(sectionId, item.id, { blocks_vehicle_on_nok: checked })} />Bloquear veículo em Não OK</label></div>
+    <div className="flex items-start gap-2"><Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0 cursor-grab" aria-label={`Reordenar item ${item.label || item.code || "sem nome"}`} disabled={disabled} {...attributes} {...listeners}><GripVertical aria-hidden="true" /></Button><div className="grid flex-1 gap-4 lg:grid-cols-2"><div><div className="flex items-center justify-between gap-2"><Label htmlFor={`${item.id}-code`}>Código do item</Label>{item.code ? <Badge variant="outline" className="font-mono text-[10px]" title="Variável de interpolação para templates de comunicação">#{item.code}#</Badge> : null}</div><Input id={`${item.id}-code`} className="mt-2 font-mono" disabled={disabled} value={item.code} onChange={(event) => callbacks.updateItem(sectionId, item.id, { code: event.target.value })} placeholder="freio_servico" /></div><div><Label htmlFor={`${item.id}-label`}>Descrição</Label><Input id={`${item.id}-label`} className="mt-2" disabled={disabled} value={item.label} onChange={(event) => callbacks.updateItem(sectionId, item.id, { label: event.target.value })} placeholder="Verificar freio de serviço" /></div></div><Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0" aria-label={`Remover item ${item.label || item.code || "sem nome"}`} disabled={disabled} onClick={() => callbacks.removeItem(sectionId, item.id)}><Trash2 aria-hidden="true" /></Button></div>
+    <div className="mt-4 grid gap-4 pl-0 sm:grid-cols-2 lg:grid-cols-4 lg:pl-11"><div><Label htmlFor={`${item.id}-kind`}>Tipo de resposta</Label><Select value={item.kind} disabled={disabled} onValueChange={(kind) => callbacks.updateItem(sectionId, item.id, { kind: kind as ItemKind, subtype: defaultSubtypeForKind(kind as ItemKind) })}><SelectTrigger id={`${item.id}-kind`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(kindLabels).map(([kind, label]) => <SelectItem key={kind} value={kind}>{label}</SelectItem>)}</SelectContent></Select></div><div><Label htmlFor={`${item.id}-subtype`}>Subtipo especializado (20 tipos)</Label><Select value={item.subtype} disabled={disabled} onValueChange={(subtype) => callbacks.updateItem(sectionId, item.id, { subtype: subtype as RabbotSubtype, kind: mapSubtypeToKind(subtype as RabbotSubtype) })}><SelectTrigger id={`${item.id}-subtype`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(subtypeLabels).map(([subtype, label]) => <SelectItem key={subtype} value={subtype}>{label}</SelectItem>)}</SelectContent></Select></div><div><Label htmlFor={`${item.id}-severity`}>Severidade</Label><Select value={item.severity} disabled={disabled} onValueChange={(severity) => callbacks.updateItem(sectionId, item.id, { severity: severity as Severity })}><SelectTrigger id={`${item.id}-severity`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([severity, label]) => <SelectItem key={severity} value={severity}>{label}</SelectItem>)}</SelectContent></Select></div><div><Label htmlFor={`${item.id}-category`}>Categoria de NC</Label><Select value={item.nc_category_code ?? "none"} disabled={disabled} onValueChange={(category) => callbacks.updateItem(sectionId, item.id, { nc_category_code: category === "none" ? undefined : category })}><SelectTrigger id={`${item.id}-category`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Sem categoria</SelectItem>{categories.map((category) => <SelectItem key={category.id} value={category.code}>{category.label} ({category.code})</SelectItem>)}</SelectContent></Select></div></div>
+    <div className="mt-4 grid gap-4 pl-0 sm:grid-cols-2 lg:pl-11"><div><Label htmlFor={`${item.id}-branch`}>Salto condicional se Não OK (targetQuestionId)</Label><Input id={`${item.id}-branch`} className="mt-2 font-mono text-xs" disabled={disabled} value={item.target_question_code ?? ""} onChange={(event) => callbacks.updateItem(sectionId, item.id, { target_question_code: event.target.value || undefined })} placeholder="Ex.: foto_detalhe_avaria (opcional)" /></div><div><Label htmlFor={`${item.id}-cf`}>Vínculo com campo customizado do ativo (updateCustomFieldId)</Label><Select value={item.update_custom_field_code ?? "none"} disabled={disabled} onValueChange={(val) => callbacks.updateItem(sectionId, item.id, { update_custom_field_code: val === "none" ? undefined : val })}><SelectTrigger id={`${item.id}-cf`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{customFieldTargets.map((cf) => <SelectItem key={cf.value} value={cf.value}>{cf.label}</SelectItem>)}</SelectContent></Select></div></div>
+    <div className="mt-4 grid gap-3 pl-0 text-sm sm:grid-cols-2 lg:grid-cols-4 lg:pl-11"><label className="flex items-center gap-2"><Switch checked={item.required} disabled={disabled} onCheckedChange={(required) => callbacks.updateItem(sectionId, item.id, { required })} />Resposta obrigatória</label><label className="flex items-center gap-2"><Switch checked={item.photo_required_on_nok} disabled={disabled} onCheckedChange={(checked) => callbacks.updateItem(sectionId, item.id, { photo_required_on_nok: checked })} />Foto obrigatória em Não OK</label><label className="flex items-center gap-2"><Switch checked={item.blocks_vehicle_on_nok} disabled={disabled} onCheckedChange={(checked) => callbacks.updateItem(sectionId, item.id, { blocks_vehicle_on_nok: checked })} />Bloquear veículo em Não OK</label><label className="flex items-center gap-2"><Switch checked={item.auto_open_os_on_nok} disabled={disabled} onCheckedChange={(checked) => callbacks.updateItem(sectionId, item.id, { auto_open_os_on_nok: checked })} />Abrir OS automática em Não OK</label></div>
   </div>;
 }
 

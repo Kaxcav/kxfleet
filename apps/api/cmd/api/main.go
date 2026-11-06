@@ -19,6 +19,7 @@ import (
 	"kxfleet/api/internal/identity"
 	"kxfleet/api/internal/metrics"
 	"kxfleet/api/internal/notifications"
+	"kxfleet/api/internal/ops"
 	"kxfleet/api/internal/platform/auth"
 	"kxfleet/api/internal/platform/config"
 	kxdb "kxfleet/api/internal/platform/db"
@@ -156,12 +157,14 @@ func run() error {
 		go metricsSvc.Hub().RunRedisBridge(shutdownCtx)
 	}
 
+	opsSvc := ops.NewService(pools)
 	handler, err := identity.NewMux(svc, identity.MuxDeps{
 		Catalog:       catalog.NewAPI(catSvc),
 		Checklist:     checklist.NewAPI(clSvc),
 		Metrics:       metricsAPI,
 		Notifications: notifAPI,
 		Demo:          demo.NewAPI(demoSvc, cfg.DemoMode),
+		Ops:           ops.NewAPI(opsSvc),
 		Stream:        metricsSvc.StreamHandler(),
 		Readyz:        metricsSvc.ReadyzHandler(),
 	})

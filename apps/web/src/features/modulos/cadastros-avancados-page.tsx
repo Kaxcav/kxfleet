@@ -1,0 +1,324 @@
+import { useState, type FormEvent } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Braces, CheckCircle2, ClipboardCheck, ExternalLink, FileClock, FileSpreadsheet, Link2, Mail, MessageSquareText, Plus, ShieldCheck, Truck, Upload, UsersRound, Wrench } from "lucide-react";
+import { toast } from "sonner";
+import {
+  Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, Dialog,
+  DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input,
+  KpiTile, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger,
+} from "ui";
+import { opsApi, type CommTemplate, type CustomFieldDef } from "../../lib/ops-api";
+import { ErrorState, formatDate, formatDateTime, PageSkeleton } from "../shared/states";
+import { ModuleHeader } from "./module-page";
+
+const registriesQueryKey = ["ops", "registries"] as const;
+type RegistriesData = Awaited<ReturnType<typeof opsApi.listRegistries>>;
+type DriverCategory = "AE" | "E";
+
+const entityLabels: Record<CustomFieldDef["entity"], string> = {
+  vehicle: "Veículos",
+  checklist: "Checklists",
+  service_order: "Ordens de serviço",
+  driver: "Condutores",
+};
+const fieldTypeLabels: Record<"TEXT" | "NUMERIC" | "CURRENCY" | "SINGLE_CHOICE", string> = {
+  TEXT: "Texto",
+  NUMERIC: "Numérico",
+  CURRENCY: "Moeda",
+  SINGLE_CHOICE: "Escolha única",
+};
+const driverStatusLabels = { active: "Ativo", vacation: "Férias", blocked: "Bloqueado" } as const;
+const textareaClassName = "min-h-28 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
+
+function formatCpfInput(value: string): string {
+  const digits = value.replace(/\D/g, "").slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+  if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+}
+
+function maskCpf(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  return `***.${digits.slice(3, 6)}.${digits.slice(6, 9)}-**`;
+}
+
+function slugify(value: string): string {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
+
+function DriverDialog({ onClose }: { onClose(): void }) {
+  const queryClient = useQueryClient();
+  const [validation, setValidation] = useState("");
+  const [form, setForm] = useState({ name: "", cpf: "", cnh_number: "", cnh_category: "AE" as DriverCategory, cnh_expires_at: "", unit_name: "São Bernardo/SP", phone: "" });
+  const create = useMutation({
+    mutationFn: (payload: Parameters<typeof opsApi.createDriver>[0]) => opsApi.createDriver(payload),
+    onSuccess: (driver) => {
+      queryClient.setQueryData<RegistriesData>(registriesQueryKey, (current) => current ? { ...current, drivers: [driver, ...current.drivers] } : current);
+      toast.success(`Condutor ${driver.name} cadastrado.`);
+      onClose();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (form.cpf.replace(/\D/g, "").length !== 11) {
+      setValidation("Informe os 11 dígitos do CPF. Somente a versão mascarada será enviada.");
+      return;
+    }
+    if (form.cnh_number.length !== 11) {
+      setValidation("Informe os 11 dígitos da CNH.");
+      return;
+    }
+    setValidation("");
+    create.mutate({
+      name: form.name.trim(),
+      cpf_masked: maskCpf(form.cpf),
+      cnh_number: form.cnh_number,
+      cnh_category: form.cnh_category,
+      cnh_expires_at: form.cnh_expires_at,
+      unit_name: form.unit_name.trim() || undefined,
+      phone: form.phone.trim() || undefined,
+    });
+  };
+
+  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogHeader><DialogTitle>Novo condutor</DialogTitle><DialogDescription>Cadastre o motorista e sua habilitação. O CPF é convertido para o formato mascarado antes do envio.</DialogDescription></DialogHeader>
+      <form className="space-y-4" onSubmit={submit}>
+        {validation ? <p className="text-sm text-status-fail" role="alert">{validation}</p> : null}
+        <div><Label htmlFor="new-driver-name">Nome completo</Label><Input id="new-driver-name" className="mt-2" required value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} /></div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><Label htmlFor="new-driver-cpf">CPF</Label><Input id="new-driver-cpf" className="mt-2 font-mono" required inputMode="numeric" autoComplete="off" maxLength={14} placeholder="000.000.000-00" value={form.cpf} onChange={(event) => setForm((current) => ({ ...current, cpf: formatCpfInput(event.target.value) }))} /><p className="mt-1 text-xs text-muted-foreground">Armazenamento: ***.000.000-**</p></div>
+          <div><Label htmlFor="new-driver-cnh">CNH</Label><Input id="new-driver-cnh" className="mt-2 font-mono" required inputMode="numeric" minLength={11} maxLength={11} pattern="[0-9]{11}" value={form.cnh_number} onChange={(event) => setForm((current) => ({ ...current, cnh_number: event.target.value.replace(/\D/g, "").slice(0, 11) }))} /></div>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><Label htmlFor="new-driver-category">Categoria</Label><Select value={form.cnh_category} onValueChange={(cnh_category) => setForm((current) => ({ ...current, cnh_category: cnh_category as DriverCategory }))}><SelectTrigger id="new-driver-category" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="AE">AE</SelectItem><SelectItem value="E">E</SelectItem></SelectContent></Select></div>
+          <div><Label htmlFor="new-driver-expiry">Validade da CNH</Label><Input id="new-driver-expiry" className="mt-2" required type="date" value={form.cnh_expires_at} onChange={(event) => setForm((current) => ({ ...current, cnh_expires_at: event.target.value }))} /></div>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><Label htmlFor="new-driver-unit">Unidade</Label><Input id="new-driver-unit" className="mt-2" value={form.unit_name} onChange={(event) => setForm((current) => ({ ...current, unit_name: event.target.value }))} /></div>
+          <div><Label htmlFor="new-driver-phone">Telefone</Label><Input id="new-driver-phone" className="mt-2" type="tel" placeholder="(11) 99999-0000" value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} /></div>
+        </div>
+        <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={create.isPending}><Plus aria-hidden="true" />{create.isPending ? "Cadastrando…" : "Cadastrar condutor"}</Button></DialogFooter>
+      </form>
+    </DialogContent>
+  </Dialog>;
+}
+
+function CustomFieldDialog({ onClose }: { onClose(): void }) {
+  const queryClient = useQueryClient();
+  const [validation, setValidation] = useState("");
+  const [form, setForm] = useState({ label: "", code: "", entity: "vehicle" as CustomFieldDef["entity"], group_name: "", field_type: "TEXT" as keyof typeof fieldTypeLabels, auto_updated_by_question: "", options: "", required: false });
+  const create = useMutation({
+    mutationFn: (payload: Parameters<typeof opsApi.createCustomField>[0]) => opsApi.createCustomField(payload),
+    onSuccess: (field) => {
+      queryClient.setQueryData<RegistriesData>(registriesQueryKey, (current) => current ? { ...current, custom_fields: [field, ...current.custom_fields] } : current);
+      toast.success(`Campo ${field.label} criado em ${entityLabels[field.entity]}.`);
+      onClose();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!/^[a-z][a-z0-9_]*$/.test(form.code)) {
+      setValidation("Use um código iniciado por letra, apenas com letras minúsculas, números e sublinhado.");
+      return;
+    }
+    setValidation("");
+    create.mutate({
+      label: form.label.trim(),
+      code: form.code,
+      entity: form.entity,
+      group_name: form.group_name.trim(),
+      field_type: form.field_type,
+      required: form.required,
+      options: form.field_type === "SINGLE_CHOICE" ? form.options.split(",").map((option) => option.trim()).filter(Boolean) : [],
+      auto_updated_by_question: form.auto_updated_by_question.trim() || undefined,
+    });
+  };
+
+  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogHeader><DialogTitle>Novo campo customizado</DialogTitle><DialogDescription>Configure o grupo dinâmico, a entidade e o vínculo opcional com uma pergunta de checklist.</DialogDescription></DialogHeader>
+      <form className="space-y-4" onSubmit={submit}>
+        {validation ? <p className="text-sm text-status-fail" role="alert">{validation}</p> : null}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><Label htmlFor="custom-field-label">Nome do campo</Label><Input id="custom-field-label" className="mt-2" required value={form.label} onChange={(event) => setForm((current) => ({ ...current, label: event.target.value, code: current.code || slugify(event.target.value) }))} /></div>
+          <div><Label htmlFor="custom-field-code">Código único</Label><Input id="custom-field-code" className="mt-2 font-mono" required placeholder="campo_personalizado" value={form.code} onChange={(event) => setForm((current) => ({ ...current, code: event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "") }))} /></div>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div><Label htmlFor="custom-field-entity">Entidade</Label><Select value={form.entity} onValueChange={(entity) => setForm((current) => ({ ...current, entity: entity as CustomFieldDef["entity"] }))}><SelectTrigger id="custom-field-entity" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(entityLabels).map(([entity, label]) => <SelectItem key={entity} value={entity}>{label}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label htmlFor="custom-field-type">Tipo</Label><Select value={form.field_type} onValueChange={(field_type) => setForm((current) => ({ ...current, field_type: field_type as keyof typeof fieldTypeLabels }))}><SelectTrigger id="custom-field-type" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(fieldTypeLabels).map(([type, label]) => <SelectItem key={type} value={type}>{label} ({type})</SelectItem>)}</SelectContent></Select></div>
+        </div>
+        <div><Label htmlFor="custom-field-group">Grupo dinâmico</Label><Input id="custom-field-group" className="mt-2" required placeholder="Ex.: Telemetria & Preventiva" value={form.group_name} onChange={(event) => setForm((current) => ({ ...current, group_name: event.target.value }))} /></div>
+        <div><Label htmlFor="custom-field-question">Pergunta de checklist para atualização automática</Label><Input id="custom-field-question" className="mt-2 font-mono" placeholder="Ex.: horimetro_atual" value={form.auto_updated_by_question} onChange={(event) => setForm((current) => ({ ...current, auto_updated_by_question: event.target.value }))} /><p className="mt-1 text-xs text-muted-foreground">Opcional. Informe o código da pergunta que alimentará este campo.</p></div>
+        {form.field_type === "SINGLE_CHOICE" ? <div><Label htmlFor="custom-field-options">Opções</Label><Input id="custom-field-options" className="mt-2" required placeholder="Jost, Fontaine, Maxion" value={form.options} onChange={(event) => setForm((current) => ({ ...current, options: event.target.value }))} /><p className="mt-1 text-xs text-muted-foreground">Separe as opções por vírgula.</p></div> : null}
+        <Label className="flex items-center gap-2 font-normal"><Checkbox checked={form.required} onCheckedChange={(checked) => setForm((current) => ({ ...current, required: checked === true }))} />Campo obrigatório</Label>
+        <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={create.isPending}><Plus aria-hidden="true" />{create.isPending ? "Criando…" : "Criar campo customizado"}</Button></DialogFooter>
+      </form>
+    </DialogContent>
+  </Dialog>;
+}
+
+const templateTokens = [
+  { token: "{{vehicle_plate}}", key: "vehicle_plate" },
+  { token: "#{{codeLabel}}#", key: "codeLabel" },
+  { token: "|form_web_url|", key: "form_web_url" },
+  { token: "|client_view_url|", key: "client_view_url" },
+  { token: "|document_url|", key: "document_url" },
+];
+const defaultPreviewValues: Record<string, string> = {
+  vehicle_plate: "ABC1D23",
+  unit_name: "São Bernardo/SP",
+  codeLabel: "NC-2026-0042",
+  supplier_name: "Diesel Norte",
+  acquisition_code: "ACQ-2026-019",
+  budget_code: "ORC-2026-0312",
+  total_amount: "R$ 1.980,00",
+  form_web_url: "https://app.kxfleet.local/checklist/aberto/ext-chk-demo",
+  client_view_url: "https://app.kxfleet.local/timeline-publica/ext-tl-abc1d23",
+  document_url: "https://app.kxfleet.local/os-externa/ext-os-0841-token",
+};
+
+function variableKey(variable: string): string {
+  return variable.replaceAll("|", "").replace(/[{}#]/g, "").trim();
+}
+
+function renderTemplate(template: string, values: Record<string, string>): string {
+  return template
+    .replace(/\{\{\s*([\w.]+)\s*\}\}/g, (match, key: string) => values[key] ?? match)
+    .replace(/\|([a-zA-Z0-9_]+)\|/g, (match, key: string) => values[key] ?? match);
+}
+
+function TemplateStudio({ templates }: { templates: CommTemplate[] }) {
+  const [selectedId, setSelectedId] = useState(templates[0]?.id ?? "");
+  const [subject, setSubject] = useState(templates[0]?.subject ?? "");
+  const [body, setBody] = useState(templates[0]?.body_template ?? "");
+  const [values, setValues] = useState<Record<string, string>>(defaultPreviewValues);
+  const selected = templates.find((template) => template.id === selectedId) ?? templates[0];
+
+  if (!selected) return <EmptyState icon={MessageSquareText} title="Nenhum template cadastrado" description="Os templates de WhatsApp e E-mail disponíveis para a operação aparecerão aqui." />;
+
+  const selectTemplate = (template: CommTemplate) => {
+    setSelectedId(template.id);
+    setSubject(template.subject);
+    setBody(template.body_template);
+    setValues(defaultPreviewValues);
+  };
+  const variables = Array.from(new Set([...selected.variables.map(variableKey), ...templateTokens.map((item) => item.key)]));
+  const renderedSubject = renderTemplate(subject, values);
+  const renderedBody = renderTemplate(body, values);
+
+  return <div className="grid items-start gap-6 xl:grid-cols-[280px_1fr]">
+    <div className="space-y-2" role="list" aria-label="Templates de comunicação">
+      {templates.map((template) => <button key={template.id} type="button" role="listitem" onClick={() => selectTemplate(template)} className={`w-full rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring ${template.id === selected.id ? "border-primary bg-accent" : "bg-card hover:bg-accent/50"}`} aria-pressed={template.id === selected.id}>
+        <span className="flex items-center justify-between gap-2"><strong className="text-sm">{template.name}</strong>{template.channel === "email" ? <Mail className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : <MessageSquareText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}</span>
+        <span className="mt-2 block text-xs text-muted-foreground">{template.channel === "email" ? "E-mail" : template.channel === "whatsapp" ? "WhatsApp" : template.channel} · {template.event_trigger}</span>
+      </button>)}
+    </div>
+    <div className="space-y-6">
+      <Card>
+        <CardHeader><CardTitle className="flex items-center gap-2"><Braces className="size-5" aria-hidden="true" />Editor e variáveis</CardTitle><CardDescription>Edite somente a prévia; o template salvo não é alterado. Atualizado em {formatDateTime(selected.updated_at)}.</CardDescription></CardHeader>
+        <CardContent className="space-y-4">
+          <div><Label htmlFor="template-subject">Assunto</Label><Input id="template-subject" className="mt-2" value={subject} onChange={(event) => setSubject(event.target.value)} /></div>
+          <div><Label htmlFor="template-body">Corpo do template</Label><textarea id="template-body" className={`${textareaClassName} mt-2 min-h-36 font-mono`} value={body} onChange={(event) => setBody(event.target.value)} /></div>
+          <div><span className="text-sm font-medium">Inserir variável</span><div className="mt-2 flex flex-wrap gap-2">{templateTokens.map((item) => <Button key={item.token} type="button" size="sm" variant="outline" onClick={() => setBody((current) => `${current}${current.endsWith(" ") || current.length === 0 ? "" : " "}${item.token}`)}><code>{item.token}</code></Button>)}</div></div>
+          <fieldset><legend className="text-sm font-medium">Valores do preview ao vivo</legend><div className="mt-3 grid gap-3 sm:grid-cols-2">{variables.map((variable) => <div key={variable}><Label htmlFor={`preview-${variable}`} className="font-mono text-xs">{variable}</Label><Input id={`preview-${variable}`} className="mt-1 text-xs" value={values[variable] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [variable]: event.target.value }))} /></div>)}</div></fieldset>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader><CardTitle>Preview renderizado ao vivo</CardTitle><CardDescription>{selected.channel === "whatsapp" ? "WhatsApp" : "E-mail"} · interpolação local com os valores acima.</CardDescription></CardHeader>
+        <CardContent><div className="rounded-lg border bg-muted/30 p-4"><p className="border-b pb-3 text-sm font-semibold">{renderedSubject || "Sem assunto"}</p><p className="whitespace-pre-wrap pt-4 text-sm leading-6">{renderedBody || "O conteúdo aparecerá aqui."}</p></div></CardContent>
+      </Card>
+    </div>
+  </div>;
+}
+
+const publicPortals = [
+  { title: "Checklist aberto", description: "Vistoria rápida do motorista no pátio.", href: "/checklist/aberto/ext-chk-demo", icon: ClipboardCheck },
+  { title: "OS externa", description: "Laudo, NF e conclusão pela oficina.", href: "/os-externa/ext-os-0841-token", icon: Wrench },
+  { title: "Cotação externa", description: "Oferta do fornecedor sem cadastro.", href: "/cotacao-externa/ext-quote-acq019-token", icon: Truck },
+  { title: "Aprovação de orçamento", description: "Decisão externa protegida por 2FA.", href: "/orcamento-aprovacao/ext-budget-0312-token", icon: ShieldCheck },
+  { title: "Timeline pública", description: "Histórico auditável do ativo.", href: "/timeline-publica/ext-tl-abc1d23", icon: FileClock },
+];
+
+function PublicPortalLinks() {
+  return <div>
+    <div className="mb-5 rounded-lg border bg-muted/20 p-4"><h3 className="flex items-center gap-2 font-semibold"><Link2 className="size-5" aria-hidden="true" />Central de Links Públicos Tokenizados (Sem Login)</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">Cada atalho abre um portal isolado por escopo e token temporário. Não compartilhe os links fora do destinatário autorizado.</p></div>
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{publicPortals.map((portal) => {
+      const Icon = portal.icon;
+      return <article key={portal.href} className="flex flex-col rounded-lg border bg-card p-4"><Icon className="size-6 text-muted-foreground" aria-hidden="true" /><h4 className="mt-3 font-semibold">{portal.title}</h4><p className="mt-1 text-sm text-muted-foreground">{portal.description}</p><code className="mt-3 break-all rounded bg-muted px-2 py-1 text-[10px] text-muted-foreground">{portal.href}</code><Button className="mt-4 w-full" variant="outline" asChild><a href={portal.href} target="_blank" rel="noreferrer">Testar portal<ExternalLink aria-hidden="true" /></a></Button></article>;
+    })}</div>
+  </div>;
+}
+
+export function CadastrosAvancadosPage() {
+  const [activeTab, setActiveTab] = useState("drivers");
+  const [driverDialogOpen, setDriverDialogOpen] = useState(false);
+  const [fieldDialogOpen, setFieldDialogOpen] = useState(false);
+  const query = useQuery({ queryKey: registriesQueryKey, queryFn: () => opsApi.listRegistries() });
+  const header = <ModuleHeader slug="cadastros-avancados" title="Cadastros avançados" description="Condutores, campos dinâmicos, comunicações, importações e acessos públicos da operação." actions={<Button onClick={() => setDriverDialogOpen(true)}><Plus aria-hidden="true" />Novo condutor</Button>} />;
+
+  if (query.isPending) return <>{header}<PageSkeleton cards={4} /></>;
+  if (query.error) return <>{header}<ErrorState error={query.error} onRetry={() => void query.refetch()} /></>;
+
+  const { drivers, custom_fields, comm_templates, uploads } = query.data;
+  const processedRows = uploads.reduce((total, upload) => total + upload.processed_rows, 0);
+
+  return <div>
+    {header}
+    <section aria-label="Resumo de cadastros avançados" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <KpiTile label="Condutores cadastrados" value={drivers.length} intent="neutral" />
+      <KpiTile label="Campos customizados" value={custom_fields.length} intent="neutral" />
+      <KpiTile label="Templates de comunicação" value={comm_templates.length} intent="neutral" />
+      <KpiTile label="Linhas importadas" value={processedRows} intent={uploads.some((upload) => upload.error_rows > 0) ? "warn" : "ok"} />
+    </section>
+
+    <Tabs className="mt-6" value={activeTab} onValueChange={setActiveTab}>
+      <TabsList className="h-auto w-full justify-start overflow-x-auto">
+        <TabsTrigger className="flex-none" value="drivers"><UsersRound aria-hidden="true" />Condutores</TabsTrigger>
+        <TabsTrigger className="flex-none" value="fields"><Braces aria-hidden="true" />Campos & grupos</TabsTrigger>
+        <TabsTrigger className="flex-none" value="templates"><MessageSquareText aria-hidden="true" />Templates & variáveis</TabsTrigger>
+        <TabsTrigger className="flex-none" value="uploads"><Upload aria-hidden="true" />Cargas CSV/XLSX</TabsTrigger>
+        <TabsTrigger className="flex-none" value="links"><Link2 aria-hidden="true" />Links públicos</TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="drivers" className="mt-4">
+        <Card>
+          <CardHeader><div className="flex flex-wrap items-start justify-between gap-3"><div><CardTitle className="flex items-center gap-2"><UsersRound className="size-5" aria-hidden="true" />Condutores (Motoristas)</CardTitle><CardDescription className="mt-2">Habilitação, segurança e histórico de vistorias dos motoristas.</CardDescription></div><Button variant="outline" onClick={() => setDriverDialogOpen(true)}><Plus aria-hidden="true" />Novo condutor</Button></div></CardHeader>
+          <CardContent>{drivers.length === 0 ? <EmptyState icon={UsersRound} title="Nenhum condutor cadastrado" description="Cadastre o primeiro motorista para acompanhar CNH e score de segurança." action={<Button onClick={() => setDriverDialogOpen(true)}><Plus aria-hidden="true" />Novo condutor</Button>} /> : <Table><TableHeader><TableRow><TableHead>Nome</TableHead><TableHead>CPF mascarado</TableHead><TableHead>CNH</TableHead><TableHead>Categoria</TableHead><TableHead>Validade CNH</TableHead><TableHead>Score de Segurança</TableHead><TableHead>Vistorias realizadas</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>{drivers.map((driver) => <TableRow key={driver.id}><TableCell><strong>{driver.name}</strong><span className="block text-xs text-muted-foreground">{driver.unit_name}</span></TableCell><TableCell className="font-mono text-xs">{driver.cpf_masked}</TableCell><TableCell className="font-mono text-xs">{driver.cnh_number}</TableCell><TableCell><Badge variant="outline">{driver.cnh_category}</Badge></TableCell><TableCell><time dateTime={driver.cnh_expires_at}>{formatDate(driver.cnh_expires_at)}</time></TableCell><TableCell><Badge variant={driver.score >= 90 ? "secondary" : driver.score >= 80 ? "outline" : "destructive"}>{driver.score}/100</Badge></TableCell><TableCell className="font-mono tabular-nums">{driver.inspections_count}</TableCell><TableCell><Badge variant={driver.status === "active" ? "secondary" : driver.status === "blocked" ? "destructive" : "outline"}>{driverStatusLabels[driver.status]}</Badge></TableCell></TableRow>)}</TableBody></Table>}</CardContent>
+        </Card>
+      </TabsContent>
+
+      <TabsContent value="fields" className="mt-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/20 p-4"><div><h3 className="font-semibold">Campos Customizados & Grupos Dinâmicos</h3><p className="mt-1 text-sm text-muted-foreground">Campos organizados por entidade, com atualização automática por respostas de checklist.</p></div><Button onClick={() => setFieldDialogOpen(true)}><Plus aria-hidden="true" />Novo campo customizado</Button></div>
+        {(Object.keys(entityLabels) as CustomFieldDef["entity"][]).map((entity) => {
+          const fields = custom_fields.filter((field) => field.entity === entity);
+          const groups = Array.from(new Set(fields.map((field) => field.group_name)));
+          return <Card key={entity}>
+            <CardHeader><div className="flex flex-wrap items-center justify-between gap-3"><div><CardTitle>{entityLabels[entity]}</CardTitle><CardDescription className="mt-2">{fields.length} campo(s) · entidade <code>{entity}</code></CardDescription></div><div className="flex flex-wrap gap-2">{groups.map((group) => <Badge key={group} variant="secondary">{group}</Badge>)}</div></div></CardHeader>
+            <CardContent>{fields.length === 0 ? <EmptyState title={`Nenhum campo para ${entityLabels[entity].toLowerCase()}`} description="Crie um campo customizado e selecione esta entidade para iniciar o grupo." action={<Button variant="outline" onClick={() => setFieldDialogOpen(true)}>Criar campo</Button>} /> : <Table><TableHeader><TableRow><TableHead>Campo</TableHead><TableHead>Grupo dinâmico</TableHead><TableHead>Tipo</TableHead><TableHead>Obrigatório</TableHead><TableHead>Opções</TableHead><TableHead>Atualização automática</TableHead></TableRow></TableHeader><TableBody>{fields.map((field) => <TableRow key={field.id}><TableCell><strong>{field.label}</strong><code className="mt-1 block text-xs text-muted-foreground">{field.code}</code></TableCell><TableCell>{field.group_name}</TableCell><TableCell><Badge variant="outline">{field.field_type}</Badge></TableCell><TableCell>{field.required ? <Badge variant="secondary">Sim</Badge> : "Não"}</TableCell><TableCell>{field.options.length > 0 ? <div className="flex max-w-56 flex-wrap gap-1">{field.options.map((option) => <Badge key={option} variant="outline">{option}</Badge>)}</div> : "—"}</TableCell><TableCell>{field.auto_updated_by_question ? <div><Badge variant="secondary"><CheckCircle2 aria-hidden="true" />Checklist vinculado</Badge><code className="mt-1 block text-xs">auto_updated_by_question: {field.auto_updated_by_question}</code></div> : <span className="text-muted-foreground">Manual</span>}</TableCell></TableRow>)}</TableBody></Table>}</CardContent>
+          </Card>;
+        })}
+      </TabsContent>
+
+      <TabsContent value="templates" className="mt-4"><TemplateStudio templates={comm_templates} /></TabsContent>
+
+      <TabsContent value="uploads" className="mt-4">
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2"><FileSpreadsheet className="size-5" aria-hidden="true" />Cargas em Massa (Uploads CSV/XLSX)</CardTitle><CardDescription>Histórico de lotes, linhas processadas e ocorrências de importação.</CardDescription></CardHeader>
+          <CardContent>{uploads.length === 0 ? <EmptyState icon={Upload} title="Nenhuma carga importada" description="O histórico de importações CSV e XLSX aparecerá aqui após o primeiro lote." /> : <Table><TableHeader><TableRow><TableHead>Arquivo</TableHead><TableHead>Entidade</TableHead><TableHead>Processamento</TableHead><TableHead>Total de linhas</TableHead><TableHead>Erros</TableHead><TableHead>Status</TableHead><TableHead>Importado em</TableHead></TableRow></TableHeader><TableBody>{uploads.map((upload) => {
+            const progress = upload.total_rows > 0 ? (upload.processed_rows / upload.total_rows) * 100 : 0;
+            return <TableRow key={upload.id}><TableCell><strong className="block max-w-72 truncate" title={upload.filename}>{upload.filename}</strong><code className="text-xs text-muted-foreground">{upload.id}</code></TableCell><TableCell><Badge variant="outline">{upload.entity}</Badge></TableCell><TableCell><div className="min-w-36"><span className="font-mono text-xs tabular-nums">{upload.processed_rows}/{upload.total_rows}</span><Progress className="mt-2" value={progress} aria-label={`${upload.processed_rows} de ${upload.total_rows} linhas processadas`} /></div></TableCell><TableCell className="font-mono tabular-nums">{upload.total_rows}</TableCell><TableCell><Badge variant={upload.error_rows > 0 ? "destructive" : "secondary"}>{upload.error_rows}</Badge></TableCell><TableCell><Badge variant={upload.status === "completed" ? "secondary" : upload.status === "failed" ? "destructive" : "outline"}>{upload.status === "completed" ? "Concluído" : upload.status === "failed" ? "Falhou" : "Processando"}</Badge></TableCell><TableCell><time dateTime={upload.created_at}>{formatDateTime(upload.created_at)}</time></TableCell></TableRow>;
+          })}</TableBody></Table>}</CardContent>
+        </Card>
+      </TabsContent>
+
+      <TabsContent value="links" className="mt-4"><PublicPortalLinks /></TabsContent>
+    </Tabs>
+    {driverDialogOpen ? <DriverDialog onClose={() => setDriverDialogOpen(false)} /> : null}
+    {fieldDialogOpen ? <CustomFieldDialog onClose={() => setFieldDialogOpen(false)} /> : null}
+  </div>;
+}

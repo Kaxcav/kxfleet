@@ -8,6 +8,7 @@ import {
   StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "ui";
 import { api } from "../../lib/api";
+import { opsApi } from "../../lib/ops-api";
 import {
   addCalendarDays, calendarDate, dateTimeEnd, dateTimeStart, unwrap, useBusinessContext,
   type Dashboard, type WidgetId,
@@ -88,6 +89,10 @@ export function VisaoHistoricaPage() {
       return { current, previous, recent: recent.items, monthly };
     },
   });
+  const boardsQuery = useQuery({
+    queryKey: ["visao-historica-ofensores", tenantId],
+    queryFn: opsApi.listBoards,
+  });
 
   const title = "Visão histórica";
   const description = "Disponibilidade, cadência e não conformidades da frota em perspectiva de longo prazo.";
@@ -122,6 +127,12 @@ export function VisaoHistoricaPage() {
   categories.sort((a, b) => rowNumber(b, "opened") - rowNumber(a, "opened"));
   const maxMonthlyIndex = Math.max(...monthly.map((month) => month.index), 0);
   const monthlyInsight = monthly.length > 0 ? `O índice mais recente é ${formatDecimal(monthly[monthly.length - 1]?.index ?? 0, 2)} NC por vistoria; o maior da janela é ${formatDecimal(maxMonthlyIndex, 2)}.` : "Não há meses com dados na janela.";
+  const offenders = [...(boardsQuery.data?.offenders ?? [])].sort((a, b) => b.breaches - a.breaches || b.mttr_hours - a.mttr_hours);
+  const totalBreaches = offenders.reduce((sum, offender) => sum + offender.breaches, 0);
+  const totalRecurrences = offenders.reduce((sum, offender) => sum + offender.recurrent_count, 0);
+  const averageDelay = offenders.length > 0 ? offenders.reduce((sum, offender) => sum + offender.avg_delay_hours, 0) / offenders.length : 0;
+  const averageMttr = offenders.length > 0 ? offenders.reduce((sum, offender) => sum + offender.mttr_hours, 0) / offenders.length : 0;
+  const recurrenceIndex = totalBreaches > 0 ? Math.min(100, (totalRecurrences / totalBreaches) * 100) : 0;
 
   return <div>
     <ModuleHeader slug="visao-historica" title={title} description={description} actions={<><Badge variant="outline"><History aria-hidden="true" />Agregados reais</Badge>{rangeSelector}</>} />
@@ -165,5 +176,27 @@ export function VisaoHistoricaPage() {
         </Card>
       </div>
     </>}
+
+    <Card className="mt-6">
+      <CardHeader><CardTitle className="flex items-center gap-2"><TriangleAlert className="size-5" aria-hidden="true" />Matriz Histórica de Ofensores de SLA &amp; MTTR por Categoria/Ativo</CardTitle><CardDescription>Consolidação do motor operacional por ativo e categoria, com violações, atraso médio, tempo médio de reparo e reincidência.</CardDescription></CardHeader>
+      <CardContent>
+        {boardsQuery.isPending ? <div className="rounded-lg border p-6 text-sm text-muted-foreground" role="status">Carregando a matriz histórica de ofensores...</div> : null}
+        {boardsQuery.error ? <EmptyState title="Não foi possível carregar os ofensores" description={boardsQuery.error.message} action={<Button onClick={() => void boardsQuery.refetch()}>Tentar novamente</Button>} /> : null}
+        {!boardsQuery.isPending && !boardsQuery.error && offenders.length === 0 ? <EmptyState icon={CheckCircle2} title="Nenhum ofensor histórico" description="O motor operacional não retornou violações de SLA ou recorrências para a matriz." /> : null}
+        {offenders.length > 0 ? <>
+          <dl className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-lg border p-3"><dt className="text-xs text-muted-foreground">Violações de SLA</dt><dd className="mt-1 font-mono text-xl font-semibold tabular-nums">{totalBreaches}</dd></div>
+            <div className="rounded-lg border p-3"><dt className="text-xs text-muted-foreground">Atraso médio</dt><dd className="mt-1 font-mono text-xl font-semibold tabular-nums">{formatDecimal(averageDelay, 1)} h</dd></div>
+            <div className="rounded-lg border p-3"><dt className="text-xs text-muted-foreground">MTTR médio</dt><dd className="mt-1 font-mono text-xl font-semibold tabular-nums">{formatDecimal(averageMttr, 1)} h</dd></div>
+            <div className="rounded-lg border p-3"><dt className="text-xs text-muted-foreground">Índice de reincidência</dt><dd className="mt-1 font-mono text-xl font-semibold tabular-nums">{formatPercent(recurrenceIndex)}</dd></div>
+          </dl>
+          <Table><TableHeader><TableRow><TableHead>Ativo</TableHead><TableHead>Categoria</TableHead><TableHead>Unidade</TableHead><TableHead>Violações de SLA</TableHead><TableHead>Atraso médio em horas</TableHead><TableHead>MTTR em horas</TableHead><TableHead>Índice de reincidência</TableHead></TableRow></TableHeader><TableBody>{offenders.map((offender) => {
+            const offenderRecurrence = offender.breaches > 0 ? Math.min(100, (offender.recurrent_count / offender.breaches) * 100) : 0;
+            return <TableRow key={`${offender.subject_id}-${offender.category}`}><TableCell className="font-medium">{offender.subject_label}</TableCell><TableCell><Badge variant="outline">{offender.category}</Badge></TableCell><TableCell>{offender.unit_name}</TableCell><TableCell><Badge variant={offender.breaches > 0 ? "destructive" : "secondary"}>{offender.breaches}</Badge></TableCell><TableCell className="font-mono tabular-nums">{formatDecimal(offender.avg_delay_hours, 1)} h</TableCell><TableCell className="font-mono tabular-nums">{formatDecimal(offender.mttr_hours, 1)} h</TableCell><TableCell><span className="font-mono font-medium tabular-nums">{formatPercent(offenderRecurrence)}</span><span className="block text-xs text-muted-foreground">{offender.recurrent_count} recorrência(s)</span></TableCell></TableRow>;
+          })}</TableBody></Table>
+          <p className="mt-3 text-xs text-muted-foreground">O índice de reincidência relaciona as recorrências às violações de SLA de cada ativo, limitado a 100%. Atraso e MTTR são exibidos em horas.</p>
+        </> : null}
+      </CardContent>
+    </Card>
   </div>;
 }

@@ -1,8 +1,8 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity, Bell, Boxes, Building2, ChartNoAxesCombined, ClipboardCheck,
+  Activity, Bell, Bot, Boxes, Building2, CalendarClock, ChartNoAxesCombined, ClipboardCheck,
   ClipboardList, Database, FileClock, History, LayoutDashboard, Package,
-  Palette, ScrollText, Settings2, ShieldCheck, Truck, Users, Warehouse,
+  Palette, Receipt, ScrollText, Settings2, ShieldCheck, SlidersHorizontal, Sparkles, ShoppingCart, Truck, Users, Warehouse,
   Wrench, TriangleAlert,
 } from "lucide-react";
 
@@ -22,6 +22,7 @@ export const navigation: NavigationGroup[] = [
     { to: "/cadastros/unidades", label: "Unidades", icon: Building2 },
     { to: "/cadastros/usuarios", label: "Usuários", icon: Users },
     { to: "/cadastros/templates", label: "Templates", icon: ClipboardList },
+    { to: "/cadastros/avancados", label: "Cadastros avançados", icon: SlidersHorizontal },
   ] },
   { label: "Configurações", items: [
     { to: "/configuracoes/marca", label: "Marca", icon: Palette },
@@ -31,12 +32,17 @@ export const navigation: NavigationGroup[] = [
   ] },
   { label: "Módulos", items: [
     { to: "/modulos/gestao-diaria", label: "Gestão diária", icon: Activity },
+    { to: "/preventiva", label: "Preventiva", icon: CalendarClock },
+    { to: "/modulos/servicos", label: "Serviços e OS", icon: Wrench },
+    { to: "/aquisicoes", label: "Aquisições (P2P)", icon: ShoppingCart },
     { to: "/modulos/pecas", label: "Peças", icon: Package },
     { to: "/modulos/almoxarifado", label: "Almoxarifado", icon: Warehouse },
+    { to: "/modulos/portal-distribuidor", label: "Portal distribuidor", icon: Boxes },
+    { to: "/financeiro", label: "Conciliação NF", icon: Receipt },
+    { to: "/orquestrador", label: "Orquestrador DAG", icon: Bot },
+    { to: "/ia", label: "IA Visual", icon: Sparkles },
     { to: "/modulos/dados-operacao", label: "Dados da operação", icon: Database },
     { to: "/modulos/visao-historica", label: "Visão histórica", icon: History },
-    { to: "/modulos/portal-distribuidor", label: "Portal distribuidor", icon: Boxes },
-    { to: "/modulos/servicos", label: "Serviços", icon: Wrench },
   ] },
 ];
 

@@ -43,6 +43,7 @@ export const api = createClient<paths>({ baseUrl: API_URL, credentials: "include
 api.use(middleware);
 
 export function setCsrfToken(token: string | undefined): void { csrfToken = token; }
+export function getCsrfToken(): string | undefined { return csrfToken; }
 export function setActiveTenant(tenantId: string | undefined): void { activeTenantId = tenantId; }
 export function getActiveTenant(): string | undefined { return activeTenantId; }
 export function setUnauthorizedListener(listener: (() => void) | undefined): void { unauthorizedListener = listener; }

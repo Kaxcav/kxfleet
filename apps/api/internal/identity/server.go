@@ -16,13 +16,14 @@ import (
 	genapi "kxfleet/api/internal/gen/api"
 	"kxfleet/api/internal/metrics"
 	"kxfleet/api/internal/notifications"
+	"kxfleet/api/internal/ops"
 	"kxfleet/api/internal/platform/httpx"
 	"kxfleet/api/internal/platform/observability"
 )
 
 // MuxDeps agrupa os módulos montados no router (Etapa 6: metrics,
 // notifications, stream SSE fora do strict e readyz operacional; Etapa 7:
-// demo seed/injetor).
+// demo seed/injetor; Fase 2: ops paridade Rabbot v3+).
 // Handlers ausentes (nil) caem no stub 501; Stream/Readyz nil não montam rota.
 type MuxDeps struct {
 	Catalog       *catalog.API
@@ -30,6 +31,7 @@ type MuxDeps struct {
 	Metrics       *metrics.API
 	Notifications *notifications.API
 	Demo          *demo.API
+	Ops           *ops.API
 	Stream        http.Handler // SSE /v1/stream (fora do strict: resposta é fluxo)
 	Readyz        http.Handler // GET /readyz (operacional, sem auth)
 }
@@ -77,6 +79,12 @@ func NewMux(svc *Service, d MuxDeps) (http.Handler, error) {
 			Get("/v1/stream", d.Stream.ServeHTTP)
 	}
 
+	v1 := chi.NewRouter()
+	if d.Ops != nil {
+		v1.Mount("/public/ext", d.Ops.PublicRoutes())
+		v1.With(svc.Authenticate, svc.ReadRateLimit).Mount("/ops", d.Ops.Routes())
+	}
+
 	vr := chi.NewRouter()
 	// RawBodyCache antes do validator: o payload_hash é recomputado sobre os
 	// bytes crus do body (o kin-openapi lê e restaura o body para o decode).
@@ -103,7 +111,8 @@ func NewMux(svc *Service, d MuxDeps) (http.Handler, error) {
 			},
 		})
 	genapi.HandlerWithOptions(strict, genapi.ChiServerOptions{BaseRouter: vr})
-	r.Mount("/v1", vr)
+	v1.Mount("/", vr)
+	r.Mount("/v1", v1)
 
 	return r, nil
 }

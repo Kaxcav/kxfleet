@@ -36,6 +36,13 @@ const DadosOperacaoPage = lazyRouteComponent(() => import("../features/modulos/d
 const VisaoHistoricaPage = lazyRouteComponent(() => import("../features/modulos/visao-historica-page"), "VisaoHistoricaPage");
 const PortalDistribuidorPage = lazyRouteComponent(() => import("../features/modulos/portal-distribuidor-page"), "PortalDistribuidorPage");
 const ServicosPage = lazyRouteComponent(() => import("../features/modulos/servicos-page"), "ServicosPage");
+const PreventivaPage = lazyRouteComponent(() => import("../features/modulos/preventiva-page"), "PreventivaPage");
+const AquisicoesPage = lazyRouteComponent(() => import("../features/modulos/aquisicoes-page"), "AquisicoesPage");
+const FinanceiroPage = lazyRouteComponent(() => import("../features/modulos/financeiro-page"), "FinanceiroPage");
+const OrquestradorPage = lazyRouteComponent(() => import("../features/modulos/orquestrador-page"), "OrquestradorPage");
+const CadastrosAvancadosPage = lazyRouteComponent(() => import("../features/modulos/cadastros-avancados-page"), "CadastrosAvancadosPage");
+const IaInspecaoPage = lazyRouteComponent(() => import("../features/modulos/ia-inspecao-page"), "IaInspecaoPage");
+const ExtPortalPage = lazyRouteComponent(() => import("../features/public/ext-portal-page"), "ExtPortalPage");
 
 export interface RouterContext { queryClient: QueryClient }
 export interface AppSearch {
@@ -96,6 +103,16 @@ const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login"
 const forgotRoute = createRoute({ getParentRoute: () => rootRoute, path: "/esqueci-senha", component: ForgotPage });
 function InviteRoute() { const { token } = useParams({ from: "/convite/$token" }); return <InvitePage token={token} />; }
 const inviteRoute = createRoute({ getParentRoute: () => rootRoute, path: "/convite/$token", component: InviteRoute });
+function ChecklistOpenExtRoute() { const { token } = useParams({ from: "/checklist/aberto/$token" }); return <ExtPortalPage scope="checklist_open" token={token} />; }
+function OsExtRoute() { const { token } = useParams({ from: "/os-externa/$token" }); return <ExtPortalPage scope="os_external" token={token} />; }
+function QuoteExtRoute() { const { token } = useParams({ from: "/cotacao-externa/$token" }); return <ExtPortalPage scope="quote_supplier" token={token} />; }
+function BudgetExtRoute() { const { token } = useParams({ from: "/orcamento-aprovacao/$token" }); return <ExtPortalPage scope="budget_approval_2fa" token={token} />; }
+function TimelineExtRoute() { const { token } = useParams({ from: "/timeline-publica/$token" }); return <ExtPortalPage scope="timeline_preview" token={token} />; }
+const checklistOpenExtRoute = createRoute({ getParentRoute: () => rootRoute, path: "/checklist/aberto/$token", component: ChecklistOpenExtRoute });
+const osExtRoute = createRoute({ getParentRoute: () => rootRoute, path: "/os-externa/$token", component: OsExtRoute });
+const quoteExtRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cotacao-externa/$token", component: QuoteExtRoute });
+const budgetExtRoute = createRoute({ getParentRoute: () => rootRoute, path: "/orcamento-aprovacao/$token", component: BudgetExtRoute });
+const timelineExtRoute = createRoute({ getParentRoute: () => rootRoute, path: "/timeline-publica/$token", component: TimelineExtRoute });
 const devRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/dev/ui", beforeLoad: () => { if (!import.meta.env.DEV) throw notFound(); }, component: lazyRouteComponent(() => import("../routes/dev-ui"), "DevUiPage") });
 const notFoundRoute = createRoute({ getParentRoute: () => rootRoute, path: "$", component: () => <div className="mx-auto flex min-h-screen max-w-xl items-center p-6"><EmptyState title="Página não encontrada" description="O endereço não existe ou não está disponível neste ambiente." action={<Button asChild><Link to="/">Ir para Hoje</Link></Button>} /></div> });
 
@@ -105,13 +122,23 @@ const featureRoutes = [
   feature("/alertas", AlertasPage), feature("/alertas/regras", AlertRulesPage),
   feature("/cadastros/unidades", UnidadesPage), feature("/cadastros/usuarios", UsuariosPage),
   feature("/cadastros/templates", TemplatesPage), feature("/cadastros/templates/$id", TemplateEditorPage),
+  feature("/cadastros/avancados", CadastrosAvancadosPage),
   feature("/configuracoes/marca", MarcaPage), feature("/configuracoes/notificacoes", NotificacoesPage),
   feature("/configuracoes/retencao", RetencaoPage), feature("/configuracoes/auditoria", AuditoriaPage),
   feature("/modulos/gestao-diaria", GestaoDiariaPage), feature("/modulos/pecas", PecasPage),
   feature("/modulos/almoxarifado", AlmoxarifadoPage), feature("/modulos/dados-operacao", DadosOperacaoPage),
   feature("/modulos/visao-historica", VisaoHistoricaPage), feature("/modulos/portal-distribuidor", PortalDistribuidorPage),
   feature("/modulos/servicos", ServicosPage),
+  feature("/preventiva", PreventivaPage), feature("/modulos/preventiva", PreventivaPage),
+  feature("/aquisicoes", AquisicoesPage), feature("/modulos/aquisicoes", AquisicoesPage),
+  feature("/financeiro", FinanceiroPage), feature("/modulos/financeiro", FinanceiroPage),
+  feature("/orquestrador", OrquestradorPage), feature("/modulos/orquestrador", OrquestradorPage),
+  feature("/ia", IaInspecaoPage), feature("/modulos/ia", IaInspecaoPage),
 ];
-const routeTree = rootRoute.addChildren([loginRoute, forgotRoute, inviteRoute, protectedRoute.addChildren([...featureRoutes, devRoute]), notFoundRoute]);
+const routeTree = rootRoute.addChildren([
+  loginRoute, forgotRoute, inviteRoute,
+  checklistOpenExtRoute, osExtRoute, quoteExtRoute, budgetExtRoute, timelineExtRoute,
+  protectedRoute.addChildren([...featureRoutes, devRoute]), notFoundRoute,
+]);
 export const router = createRouter({ routeTree, context: { queryClient: undefined as unknown as QueryClient }, defaultPreload: "intent", defaultPreloadStaleTime: 30_000 });
 declare module "@tanstack/react-router" { interface Register { router: typeof router } }
