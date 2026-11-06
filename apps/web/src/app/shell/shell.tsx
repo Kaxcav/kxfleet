@@ -75,7 +75,7 @@ export function Shell() {
 
   return (
     <div
-      className="min-h-screen bg-[#07120C] text-foreground"
+      className="min-h-screen bg-[#ECF2EE] text-foreground transition-colors duration-200 dark:bg-[#07120C]"
       data-density={enterpriseState.layout.density}
     >
       <a
@@ -105,14 +105,14 @@ export function Shell() {
         onLogout={doLogout}
       />
 
-      {/* 2026 Linear / Attio Floating Architectural Sheet */}
+      {/* 2026 Linear / Attio Floating Architectural Sheet (Daylight Sage-Alabaster & Obsidian-Forest) */}
       <div
         className={cn(
           "min-h-screen transition-[padding] duration-200 lg:py-2.5 lg:pr-2.5",
           collapsed ? "lg:pl-16" : "lg:pl-60"
         )}
       >
-        <div className="flex min-h-screen flex-col overflow-hidden bg-background shadow-[0_12px_48px_-12px_rgba(0,0,0,0.45)] lg:min-h-[calc(100vh-1.25rem)] lg:rounded-2xl lg:border lg:border-white/[0.08]">
+        <div className="flex min-h-screen flex-col overflow-hidden bg-background shadow-[0_10px_36px_-10px_rgba(12,48,28,0.09)] dark:shadow-[0_12px_48px_-12px_rgba(0,0,0,0.45)] lg:min-h-[calc(100vh-1.25rem)] lg:rounded-2xl lg:border lg:border-[#CFDFD5] dark:lg:border-white/[0.08]">
           <Topbar
             bootstrap={bootstrap}
             search={search}
@@ -130,7 +130,6 @@ export function Shell() {
               </AlertDescription>
             </Alert>
           )}
-          <GuidedTourBanner tourStep={search.tour} />
           <main
             id="conteudo"
             key={location.pathname}
@@ -142,6 +141,7 @@ export function Shell() {
                   : "p-5 md:p-7"
             }`}
           >
+            <GuidedTourBanner tourStep={search.tour} />
             <Outlet />
           </main>
         </div>

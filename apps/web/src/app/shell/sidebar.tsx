@@ -55,14 +55,14 @@ function Brand({ bootstrap, collapsed }: { bootstrap: Bootstrap; collapsed: bool
       {!collapsed && (
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-1.5">
-            <span className="truncate text-[15px] font-extrabold tracking-[-0.03em] text-white">
+            <span className="truncate text-[15px] font-extrabold tracking-[-0.03em] text-[#0D2116] dark:text-white">
               SADA
             </span>
-            <span className="truncate text-[13px] font-medium tracking-[-0.01em] text-emerald-400">
+            <span className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[#007A33] dark:text-emerald-400">
               {isLogistica ? "Logística" : "Transportes"}
             </span>
           </div>
-          <p className="truncate text-[11px] font-medium text-zinc-400">
+          <p className="truncate text-[11px] font-medium text-[#4A6656] dark:text-zinc-400">
             Frota Cegonheira & Zero-KM
           </p>
         </div>
@@ -79,7 +79,7 @@ export function SidebarContent({
   onLogout,
 }: SidebarContentProps) {
   return (
-    <div className="flex h-full flex-col bg-[#07120C] text-zinc-100 select-none">
+    <div className="flex h-full flex-col bg-[#ECF2EE] text-[#12261B] transition-colors duration-200 select-none dark:bg-[#07120C] dark:text-zinc-100">
       <Brand bootstrap={bootstrap} collapsed={collapsed} />
       <nav
         className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-3 py-3"
@@ -88,7 +88,7 @@ export function SidebarContent({
         {navigation.map((group) => (
           <div key={group.label}>
             {!collapsed && (
-              <p className="mb-1.5 px-2.5 text-[11px] font-semibold tracking-[0.04em] text-zinc-500">
+              <p className="mb-1.5 px-2.5 text-[11px] font-semibold tracking-[0.04em] text-[#52705F] dark:text-zinc-500">
                 {group.label}
               </p>
             )}
@@ -106,11 +106,11 @@ export function SidebarContent({
                       activeOptions={{ exact: item.to === "/" }}
                       activeProps={{
                         className:
-                          "bg-[#007A33] text-white font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.18)] [&_svg]:text-white",
+                          "bg-[#007A33] text-white font-semibold shadow-[0_2px_8px_-2px_rgba(0,122,51,0.35),inset_0_1px_0_rgba(255,255,255,0.2)] [&_svg]:text-white",
                       }}
                       inactiveProps={{
                         className:
-                          "text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100 [&_svg]:text-zinc-400 hover:[&_svg]:text-emerald-400",
+                          "text-[#2E4B3B] hover:bg-[#DCE9E1] hover:text-[#0B1E14] [&_svg]:text-[#466956] hover:[&_svg]:text-[#007A33] dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-zinc-100 dark:[&_svg]:text-zinc-400 dark:hover:[&_svg]:text-emerald-400",
                       }}
                       className="flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-all duration-150 focus-visible:outline-1 focus-visible:outline-emerald-500"
                     >
@@ -128,30 +128,30 @@ export function SidebarContent({
             to={developerItem.to}
             onClick={onNavigate}
             className={cn(
-              "flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100",
+              "flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-[#2E4B3B] hover:bg-[#DCE9E1] hover:text-[#0B1E14] dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-zinc-100",
               collapsed && "justify-center"
             )}
             aria-label={collapsed ? developerItem.label : undefined}
           >
-            <developerItem.icon className="size-4 text-zinc-400" aria-hidden="true" />
+            <developerItem.icon className="size-4 text-[#466956] dark:text-zinc-400" aria-hidden="true" />
             {!collapsed && developerItem.label}
           </Link>
         )}
       </nav>
       <div className="p-3">
         {!collapsed && (
-          <div className="mb-2 flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
-            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#007A33]/30 text-xs font-bold text-emerald-300">
+          <div className="mb-2 flex items-center gap-2.5 rounded-xl border border-[#CFDFD5] bg-white/75 px-3 py-2.5 shadow-2xs dark:border-white/[0.07] dark:bg-white/[0.03] dark:shadow-none">
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#007A33]/15 text-xs font-bold text-[#007A33] dark:bg-[#007A33]/30 dark:text-emerald-300">
               {bootstrap.user.name.slice(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-1">
-                <span className="truncate text-xs font-semibold text-zinc-100">
+                <span className="truncate text-xs font-semibold text-[#0D2116] dark:text-zinc-100">
                   {bootstrap.user.name}
                 </span>
-                <ShieldCheck className="size-3.5 shrink-0 text-emerald-400" />
+                <ShieldCheck className="size-3.5 shrink-0 text-[#007A33] dark:text-emerald-400" />
               </div>
-              <p className="truncate text-[11px] text-zinc-400">
+              <p className="truncate text-[11px] text-[#4A6656] dark:text-zinc-400">
                 Microsoft 365 · LGPD Ativo
               </p>
             </div>
@@ -161,7 +161,7 @@ export function SidebarContent({
           variant="ghost"
           size={collapsed ? "icon" : "sm"}
           className={cn(
-            "w-full text-zinc-400 hover:bg-white/[0.06] hover:text-white",
+            "w-full text-[#355242] hover:bg-[#DCE9E1] hover:text-[#0B1E14] dark:text-zinc-400 dark:hover:bg-white/[0.06] dark:hover:text-white",
             !collapsed && "justify-start text-xs font-medium"
           )}
           onClick={onLogout}
@@ -176,7 +176,7 @@ export function SidebarContent({
         <Button
           variant="ghost"
           size="icon"
-          className="absolute top-5 -right-3 hidden size-6 rounded-full border border-white/15 bg-[#0C1F15] text-zinc-300 shadow-sm hover:bg-[#133021] hover:text-white lg:inline-flex"
+          className="absolute top-5 -right-3 hidden size-6 rounded-full border border-[#C5D8CD] bg-white text-[#2E4B3B] shadow-xs hover:bg-[#E4EFE8] hover:text-[#0D2116] dark:border-white/15 dark:bg-[#0C1F15] dark:text-zinc-300 dark:hover:bg-[#133021] dark:hover:text-white lg:inline-flex"
           onClick={onCollapse}
           aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
         >
@@ -207,7 +207,7 @@ export function MobileSidebar({
 }: SidebarContentProps & { open: boolean; onOpenChange(open: boolean): void }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-72 border-white/[0.08] bg-[#07120C] p-0" showCloseButton>
+      <SheetContent side="left" className="w-72 border-[#CFDFD5] bg-[#ECF2EE] p-0 dark:border-white/[0.08] dark:bg-[#07120C]" showCloseButton>
         <SheetHeader className="sr-only">
           <SheetTitle>Navegação principal</SheetTitle>
           <SheetDescription>Módulos operacionais SADA Transportes</SheetDescription>

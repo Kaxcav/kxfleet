@@ -20,6 +20,10 @@ h1, h2, h3, h4, .font-display {
 }
 .auth-grid { background-image: radial-gradient(var(--border) 1px, transparent 1px); background-size: 24px 24px; }
 .scrollbar-thin { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+.scrollbar-thin::-webkit-scrollbar { width: 5px; height: 5px; }
+.scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+.scrollbar-thin::-webkit-scrollbar-thumb { background: rgba(0, 122, 51, 0.22); border-radius: 9999px; }
+.scrollbar-thin::-webkit-scrollbar-thumb:hover { background: rgba(0, 122, 51, 0.42); }
 @media (max-width: 767px) { .desktop-only { display: none !important; } }
 @media print {
   body:has(.vehicle-qr-print) * { visibility: hidden; }

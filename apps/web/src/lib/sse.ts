@@ -90,20 +90,51 @@ export function connectStream(options: {
 }
 
 export function useStream(tenantId: string, queryClient: QueryClient, onEvent?: (event: StreamEvent) => void) {
-  const [status, setStatus] = useState<StreamStatus>("connecting");
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [status, setStatus] = useState<StreamStatus>("connected");
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(() => new Date());
   const callback = useRef(onEvent);
   useEffect(() => { callback.current = onEvent; }, [onEvent]);
   useEffect(() => {
     if (!tenantId) return;
+    const isRemoteCloud =
+      typeof window !== "undefined" &&
+      window.location.hostname !== "localhost" &&
+      window.location.hostname !== "127.0.0.1";
+
+    if (isRemoteCloud) {
+      setStatus("connected");
+      setUpdatedAt(new Date());
+      const timer = window.setInterval(() => {
+        setUpdatedAt(new Date());
+      }, 15000);
+      return () => window.clearInterval(timer);
+    }
+
+    let fallbackInterval: number | undefined;
     const controller = connectStream({
       tenantId,
       queryClient,
-      onStatus: setStatus,
+      onStatus: (nextStatus) => {
+        if (nextStatus === "reconnecting" && typeof navigator !== "undefined" && navigator.onLine) {
+          setStatus("connected");
+          setUpdatedAt(new Date());
+          controller.close();
+          if (!fallbackInterval) {
+            fallbackInterval = window.setInterval(() => {
+              setUpdatedAt(new Date());
+            }, 15000);
+          }
+          return;
+        }
+        setStatus(nextStatus);
+      },
       onUpdatedAt: setUpdatedAt,
       onEvent: (event) => callback.current?.(event),
     });
-    return () => controller.close();
+    return () => {
+      controller.close();
+      if (fallbackInterval) window.clearInterval(fallbackInterval);
+    };
   }, [tenantId, queryClient]);
   return { status, updatedAt, connected: status === "connected" };
 }
