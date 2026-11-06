@@ -121,31 +121,31 @@ export const EXECUTIVE_DEMO_STEPS: DemoSlide[] = [
   {
     step: 2,
     id: "construtor-20-tipos-ia",
-    badge: "Passo 2 de 8 · Engenharia de Vistorias & IA Visual",
-    title: "Construtor de Checklists (20 Subtipos) + Diagnóstico por IA Visual",
-    subtitle: "Ramificação condicional, gatilho automático de OS/odômetro e visão computacional embarcada.",
+    badge: "Passo 2 de 8 · Central de Vistorias, Execução no Pátio & IA Visual",
+    title: "Central de Vistorias (38 Itens + Fotos + PDF) + Executor Ao Vivo & IA",
+    subtitle: "Execução passo a passo no pátio, QR Code sem login, laudo SHA-256 com mapa GPS e visão computacional embarcada.",
     durationLabel: "60s de demonstração",
     icon: Sparkles,
-    targetRoute: "/ia",
+    targetRoute: "/checklists",
     targetSearch: { tour: "2" },
-    secondaryRoute: { label: "Abrir Editor de Templates (20 Tipos)", to: "/cadastros/templates", search: { tour: "2" } },
+    secondaryRoute: { label: "Abrir Diagnóstico por IA Visual (/ia)", to: "/ia", search: { tour: "2" } },
     bossPitch:
-      "Além de replicar todos os 20 subtipos de perguntas do Rabbot v3 (incluindo hodômetro, horímetro, esquema de pneus, assinatura, QR Code e leitor de código de barras) com lógica de salto condicional ('Se responder X, pule para Y'), adicionamos um módulo que o Rabbot não entrega nativamente: Inspeção por Visão Computacional ONNX que analisa fotos de sulco de pneu (TWI), trinca de para-brisa e vazamento de óleo, já abrindo NC e Ordem de Serviço em 1 clique.",
+      "Chefe, na tela de Vistorias (/checklists) temos tanto a lista completa de inspeções com 38 itens, fotos georreferenciadas, assinatura digital, hash SHA-256 e exportação PDF quanto o botão '+ Realizar Nova Vistoria' para preencher uma vistoria ao vivo aqui mesmo ou pelo QR Code sem login do motorista. E mais: adicionamos Visão Computacional ONNX (/ia) que analisa fotos de sulco de pneu (TWI), trinca de para-brisa e vazamento de óleo, abrindo NC e Ordem de Serviço em 1 clique.",
     howToSteps: [
       {
         stepNumber: 1,
-        action: "Abra o módulo 'IA Visual' (/ia) clicando no botão abaixo e selecione uma amostra de foto da frota ou envie uma imagem.",
-        expectedResult: "O motor de Visão Computacional destaca as bounding boxes com grau de confiança (%) e severidade técnica.",
+        action: "Clique em 'Testar Este Passo Ao Vivo' para abrir a Central de Vistorias (/checklists). Clique em '+ Realizar Nova Vistoria' no topo para executar uma vistoria passo a passo ou clique em 'Ver laudo' em qualquer vistoria da lista.",
+        expectedResult: "O laudo completo abre com 38 itens inspecionados, fotos no lightbox, mapa GPS de início/fim, assinatura, hash SHA-256 e botão Baixar PDF.",
       },
       {
         stepNumber: 2,
-        action: "Clique em 'Gerar NC + OS Automática' diretamente no laudo da IA.",
-        expectedResult: "A anomalia detectada na imagem vira imediatamente uma Ordem de Serviço rastreável na oficina.",
+        action: "Na mesma tela de Vistorias, clique em 'Checklist QR Code (Sem Login)' para ver como o motorista faz a vistoria pelo celular no pátio sem precisar de senha.",
+        expectedResult: "Abre o portal público tokenizado com validação de placa Mercosul, odômetro e geração imediata de protocolo.",
       },
       {
         stepNumber: 3,
-        action: "Acesse 'Templates' (/cadastros/templates) para ver os 20 subtipos de perguntas, salto condicional e atualização automática de horímetro/odômetro.",
-        expectedResult: "Versionamento imutável (Draft → Published → Superseded) com hash SHA-256 de evidência jurídica.",
+        action: "Clique no botão secundário 'Abrir Diagnóstico por IA Visual (/ia)' ou acesse 'Templates' (/cadastros/templates) para ver os 20 subtipos de perguntas do Rabbot v3.",
+        expectedResult: "O motor de Visão Computacional destaca avarias com bounding boxes e gera NC + OS automaticamente.",
       },
     ],
     rabbotOriginal: {

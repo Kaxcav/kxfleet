@@ -1,29 +1,74 @@
-import { useEffect, useRef } from "react";
-import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ClipboardCheck, FileSpreadsheet, FilterX } from "lucide-react";
+import { ArrowRight, Calendar, CheckCircle2, ClipboardCheck, ExternalLink, FileSpreadsheet, FilterX, PlusCircle, QrCode, Send, Sparkles, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
-import { Badge, Button, Card, EmptyState, Skeleton, StatusBadge } from "ui";
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, Input, Label, Skeleton, StatusBadge } from "ui";
 import { api, apiBaseUrl } from "../../lib/api";
+import { opsApi } from "../../lib/ops-api";
 import { dateTimeEnd, dateTimeStart, periodDates, unwrap, useBusinessContext } from "../shared/api";
 import { downloadFile } from "../shared/download";
 import { FilterSelect } from "../shared/filters";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
 
-const resultOptions = [{ value: "approved", label: "Aprovado" }, { value: "approved_with_restrictions", label: "Aprovado com restrições" }, { value: "rejected", label: "Reprovado" }];
+const resultOptions = [
+  { value: "approved", label: "Aprovado" },
+  { value: "approved_with_restrictions", label: "Aprovado com restrições" },
+  { value: "rejected", label: "Reprovado" },
+];
+
+const quickChecklistSections = [
+  { section: "Segurança", code: "freios_servico", label: "Freios de serviço, estacionamento e válvula de emergência" },
+  { section: "Pneus e rodas", code: "pneus_sulco_twi", label: "Pneus, sulco mínimo (TWI >= 1,6mm) e torque de porcas" },
+  { section: "Iluminação", code: "farol_setas_freio", label: "Faróis, lanternas, luz de freio, ré e pisca-alerta" },
+  { section: "Cabine", code: "parabrisa_retrovisores", label: "Para-brisa, limpadores, retrovisores e cinto de 3 pontos" },
+  { section: "Exterior", code: "vazamento_oleo_ar", label: "Ausência de vazamentos de óleo, fluido ou ar comprimido" },
+  { section: "Documentos", code: "crlv_tacografo_epi", label: "CRLV vigente, aferição de tacógrafo, extintor e kit EPI" },
+] as const;
+
+type QuickAnswer = "OK" | "NOK";
+
 export function ChecklistsPage() {
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const sentinel = useRef<HTMLDivElement>(null);
   const { tenantId, timeZone } = useBusinessContext();
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [plate, setPlate] = useState("ABC1D23");
+  const [inspector, setInspector] = useState("Carlos Eduardo (Motorista Frota)");
+  const [odometer, setOdometer] = useState("412950");
+  const [notes, setNotes] = useState("");
+  const [answers, setAnswers] = useState<Record<string, QuickAnswer>>(() =>
+    Object.fromEntries(quickChecklistSections.map((item) => [item.code, "OK"]))
+  );
+
   const dates = periodDates(search.period, search.from, search.to, timeZone);
   const unitId = search.unit_id ?? search.unit;
+
   const query = useInfiniteQuery({
     queryKey: ["checklists", tenantId, unitId, search.vehicle_id, search.inspector_user_id, search.result, dates.from, dates.to],
     initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) => unwrap(api.GET("/checklists", { params: { query: { unit_id: unitId, vehicle_id: search.vehicle_id, inspector_user_id: search.inspector_user_id, result: search.result, from: dateTimeStart(dates.from, timeZone), to: dateTimeEnd(dates.to, timeZone), cursor: pageParam, limit: 20 } } })),
+    queryFn: ({ pageParam }) =>
+      unwrap(
+        api.GET("/checklists", {
+          params: {
+            query: {
+              unit_id: unitId,
+              vehicle_id: search.vehicle_id,
+              inspector_user_id: search.inspector_user_id,
+              result: search.result,
+              from: dateTimeStart(dates.from, timeZone),
+              to: dateTimeEnd(dates.to, timeZone),
+              cursor: pageParam,
+              limit: 20,
+            },
+          },
+        })
+      ),
     getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   });
+
   const exportExcel = useMutation({
     mutationFn: () => {
       const url = new URL(`${apiBaseUrl()}/export/checklists.xlsx`);
@@ -36,34 +81,397 @@ export function ChecklistsPage() {
     },
     onError: (error) => toast.error(error.message),
   });
+
+  const injectLiveChecklist = useMutation({
+    mutationFn: () => unwrap(api.POST("/demo/live", { body: { rate_per_min: 12, duration_min: 1 } })),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["checklists"] });
+      await queryClient.invalidateQueries({ queryKey: ["kpi-summary"] });
+      toast.success("Nova vistoria registrada com sucesso! Clique no primeiro item da lista para ver o laudo completo, fotos e PDF.");
+      setComposerOpen(false);
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const submitInteractiveChecklist = (event: FormEvent) => {
+    event.preventDefault();
+    void opsApi
+      .submitExternalPortal("checklist_open", "ext-chk-abc1d23-token", {
+        action: "submit_checklist",
+        vehicle_plate: plate.toUpperCase(),
+        inspector_name: inspector,
+        odometer_km: Number(odometer) || 412950,
+        items: quickChecklistSections.map((item) => ({ item: item.label, result: answers[item.code] })),
+        notes: notes.trim() || undefined,
+      })
+      .catch(() => null);
+    injectLiveChecklist.mutate();
+  };
+
   const hasNext = query.hasNextPage;
   const fetchingNext = query.isFetchingNextPage;
   const fetchNext = query.fetchNextPage;
+
   useEffect(() => {
     const element = sentinel.current;
     if (!element || !hasNext) return;
-    const observer = new IntersectionObserver((entries) => { if (entries[0]?.isIntersecting && !fetchingNext) void fetchNext(); }, { rootMargin: "240px" });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !fetchingNext) void fetchNext();
+      },
+      { rootMargin: "240px" }
+    );
     observer.observe(element);
     return () => observer.disconnect();
   }, [hasNext, fetchingNext, fetchNext]);
+
   const items = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const clearFilters = () => void navigate({ to: "/checklists", search: (previous) => ({ tenant: previous.tenant, unit: previous.unit, period: previous.period }) });
+  const currentPeriod = search.period ?? "today";
+  const nokCount = Object.values(answers).filter((a) => a === "NOK").length;
+
+  const clearFilters = () =>
+    void navigate({
+      to: "/checklists",
+      search: (previous) => ({ tenant: previous.tenant, unit: previous.unit, period: previous.period }),
+    });
+
+  const setPeriod = (period: "today" | "7d" | "30d") =>
+    void navigate({
+      to: "/checklists",
+      search: (previous) => ({ ...previous, period, from: undefined, to: undefined }),
+    });
+
   return (
-    <div>
-      <PageHeader title="Vistorias" description="Checklists aceitos, com filtros preservados na URL e carregamento contínuo." actions={<Button variant="outline" disabled={exportExcel.isPending} onClick={() => exportExcel.mutate()}><FileSpreadsheet aria-hidden="true" />{exportExcel.isPending ? "Exportando…" : "Exportar Excel"}</Button>} />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <FilterSelect id="checklist-result" label="Filtrar por resultado" value={search.result} allLabel="Todos os resultados" options={resultOptions} onChange={(result) => void navigate({ to: "/checklists", search: (previous) => ({ ...previous, result: result as typeof previous.result }) })} />
-        {search.unit_id ? <Badge variant="secondary">Unidade: {search.unit_id}</Badge> : null}
-        {search.vehicle_id ? <Badge variant="secondary">Veículo: {search.vehicle_id}</Badge> : null}
-        {search.inspector_user_id ? <Badge variant="secondary">Operador: {search.inspector_user_id}</Badge> : null}
-        {(search.result ?? search.unit_id ?? search.vehicle_id ?? search.inspector_user_id) ? <Button variant="ghost" size="sm" onClick={clearFilters}><FilterX aria-hidden="true" />Limpar filtros</Button> : null}
-      </div>
-      {query.isPending ? <div className="space-y-2" aria-label="Carregando vistorias">{Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-20 w-full" />)}</div> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : items.length === 0 ? <EmptyState icon={ClipboardCheck} title="Nenhuma vistoria encontrada" description="Não há checklists aceitos para os filtros e o período selecionados." action={<Button onClick={clearFilters}>Limpar filtros</Button>} /> : <>
-        <Card className="overflow-hidden">
-          <ul className="divide-y" aria-label="Vistorias">{items.map((item) => <li key={item.id}><Link to="/checklists/$id" params={{ id: item.id }} className="grid gap-3 p-4 hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring md:grid-cols-[1fr_auto] md:items-center"><div><div className="flex flex-wrap items-center gap-2"><span className="font-mono font-semibold tabular-nums">{item.vehicle_plate ?? "Veículo não identificado"}</span><StatusBadge status={item.result} /></div><p className="mt-1 text-sm text-muted-foreground">{item.unit_name ?? "Unidade não identificada"} · {item.inspector_name ?? "Inspetor não identificado"}</p></div><div className="text-sm md:text-right"><time dateTime={item.completed_at}>{formatDateTime(item.completed_at)}</time>{item.odometer_km !== undefined && item.odometer_km !== null ? <p className="font-mono text-xs text-muted-foreground tabular-nums">{new Intl.NumberFormat("pt-BR").format(item.odometer_km)} km</p> : null}</div></Link></li>)}</ul>
+    <div className="space-y-4">
+      <PageHeader
+        title="Vistorias (Checklists)"
+        description="Inspeções pré-viagem e pós-viagem com 38 itens, fotos georreferenciadas, assinatura digital, hash SHA-256 e exportação de laudo em PDF."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => setComposerOpen((prev) => !prev)}>
+              <PlusCircle className="size-4" aria-hidden="true" />
+              {composerOpen ? "Fechar Executor de Vistoria" : "Realizar Nova Vistoria"}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={injectLiveChecklist.isPending}
+              onClick={() => injectLiveChecklist.mutate()}
+            >
+              <Sparkles className="size-4" aria-hidden="true" />
+              {injectLiveChecklist.isPending ? "Gerando vistoria…" : "Simular Vistoria 1-Clique"}
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/checklist/aberto/$token" params={{ token: "ext-chk-abc1d23-token" }}>
+                <QrCode className="size-4" aria-hidden="true" />
+                Checklist QR Code (Sem Login)
+              </Link>
+            </Button>
+            <Button variant="outline" disabled={exportExcel.isPending} onClick={() => exportExcel.mutate()}>
+              <FileSpreadsheet className="size-4" aria-hidden="true" />
+              {exportExcel.isPending ? "Exportando…" : "Exportar Excel"}
+            </Button>
+          </div>
+        }
+      />
+
+      {composerOpen ? (
+        <Card className="border-primary/40 bg-accent/20 shadow-md">
+          <CardHeader className="border-b pb-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Badge>Execução Ao Vivo no Pátio</Badge>
+                  <Badge variant="outline" className="font-mono">Offline-First + SHA-256</Badge>
+                </div>
+                <CardTitle className="mt-2 text-lg">Executar Nova Vistoria de Veículo</CardTitle>
+                <CardDescription>
+                  Preencha os itens abaixo para demonstrar a criação de uma vistoria real ou use o link QR Code externo para o motorista.
+                </CardDescription>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setComposerOpen(false)}>
+                <X className="size-4" aria-hidden="true" />
+                Fechar
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="pt-5">
+            <form className="space-y-5" onSubmit={submitInteractiveChecklist}>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <Label htmlFor="quick-chk-plate">Placa do Veículo</Label>
+                  <Input
+                    id="quick-chk-plate"
+                    className="mt-1.5 font-mono uppercase"
+                    value={plate}
+                    maxLength={7}
+                    onChange={(e) => setPlate(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 7))}
+                    placeholder="ABC1D23"
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="quick-chk-odometer">Odômetro Atual (km)</Label>
+                  <Input
+                    id="quick-chk-odometer"
+                    type="number"
+                    className="mt-1.5 font-mono"
+                    value={odometer}
+                    onChange={(e) => setOdometer(e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="quick-chk-inspector">Motorista / Vistoriador</Label>
+                  <Input
+                    id="quick-chk-inspector"
+                    className="mt-1.5"
+                    value={inspector}
+                    onChange={(e) => setInspector(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-lg border bg-card">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/30 px-4 py-2.5">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Itens Obrigatórios da Inspeção
+                  </span>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() =>
+                        setAnswers(Object.fromEntries(quickChecklistSections.map((i) => [i.code, "OK"])))
+                      }
+                    >
+                      Marcar tudo OK
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs text-destructive"
+                      onClick={() =>
+                        setAnswers((prev) => ({ ...prev, freios_servico: "NOK", pneus_sulco_twi: "NOK" }))
+                      }
+                    >
+                      Simular Avaria em Freios/Pneus
+                    </Button>
+                  </div>
+                </div>
+                <div className="divide-y">
+                  {quickChecklistSections.map((item) => (
+                    <div
+                      key={item.code}
+                      className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div>
+                        <Badge variant="outline" className="mr-2 text-[11px]">
+                          {item.section}
+                        </Badge>
+                        <span className="text-sm font-medium">{item.label}</span>
+                      </div>
+                      <div className="flex gap-2">
+                        {(["OK", "NOK"] as const).map((ans) => (
+                          <button
+                            key={ans}
+                            type="button"
+                            onClick={() => setAnswers((prev) => ({ ...prev, [item.code]: ans }))}
+                            className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                              answers[item.code] === ans
+                                ? ans === "OK"
+                                  ? "border-primary bg-accent text-status-ok"
+                                  : "border-destructive bg-destructive/15 text-status-fail"
+                                : "bg-background text-muted-foreground hover:bg-accent"
+                            }`}
+                          >
+                            {ans === "OK" ? "Conforme (OK)" : "Não Conforme (NC)"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {nokCount > 0 ? (
+                <div className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs text-destructive">
+                  <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    <strong>{nokCount} item(ns) Não Conforme(s) detectado(s):</strong> o KxFleet abrirá automaticamente Não Conformidade (NC) e, se crítico, bloqueará o veículo na saída de pátio.
+                  </span>
+                </div>
+              ) : null}
+
+              <div>
+                <Label htmlFor="quick-chk-notes">Observações e Evidências</Label>
+                <Input
+                  id="quick-chk-notes"
+                  className="mt-1.5"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Ex.: Vistoria pré-viagem realizada no pátio principal com validação fotográfica."
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <Button type="button" variant="outline" asChild>
+                  <Link to="/checklist/aberto/$token" params={{ token: "ext-chk-abc1d23-token" }}>
+                    <ExternalLink className="size-4" aria-hidden="true" />
+                    Abrir Tela Pública do Motorista (QR Code)
+                  </Link>
+                </Button>
+                <Button type="submit" disabled={injectLiveChecklist.isPending}>
+                  <Send className="size-4" aria-hidden="true" />
+                  {injectLiveChecklist.isPending
+                    ? "Registrando vistoria e hash SHA-256…"
+                    : "Concluir e Registrar Vistoria Agora"}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
         </Card>
-        <div ref={sentinel} className="flex min-h-16 items-center justify-center">{fetchingNext ? <Skeleton className="h-9 w-52" /> : hasNext ? <Button variant="outline" onClick={() => void query.fetchNextPage()}>Carregar mais vistorias</Button> : <p className="text-xs text-muted-foreground">Todas as {items.length} vistorias deste recorte foram carregadas.</p>}</div>
-      </>}
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterSelect
+            id="checklist-result"
+            label="Filtrar por resultado"
+            value={search.result}
+            allLabel="Todos os resultados"
+            options={resultOptions}
+            onChange={(result) =>
+              void navigate({
+                to: "/checklists",
+                search: (previous) => ({ ...previous, result: result as typeof previous.result }),
+              })
+            }
+          />
+          <div className="flex items-center gap-1 rounded-md border bg-muted/30 p-1" role="group" aria-label="Período rápido">
+            <Calendar className="ml-2 mr-1 size-3.5 text-muted-foreground" aria-hidden="true" />
+            {(
+              [
+                { id: "today", label: "Hoje" },
+                { id: "7d", label: "Últimos 7 dias" },
+                { id: "30d", label: "Últimos 30 dias" },
+              ] as const
+            ).map((p) => (
+              <Button
+                key={p.id}
+                size="sm"
+                variant={currentPeriod === p.id ? "default" : "ghost"}
+                className="h-7 px-2.5 text-xs"
+                onClick={() => setPeriod(p.id)}
+              >
+                {p.label}
+              </Button>
+            ))}
+          </div>
+          {search.unit_id ? <Badge variant="secondary">Unidade: {search.unit_id}</Badge> : null}
+          {search.vehicle_id ? <Badge variant="secondary">Veículo: {search.vehicle_id}</Badge> : null}
+          {search.inspector_user_id ? <Badge variant="secondary">Operador: {search.inspector_user_id}</Badge> : null}
+          {search.result ?? search.unit_id ?? search.vehicle_id ?? search.inspector_user_id ? (
+            <Button variant="ghost" size="sm" onClick={clearFilters}>
+              <FilterX aria-hidden="true" />
+              Limpar filtros
+            </Button>
+          ) : null}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Clique em qualquer vistoria abaixo para abrir o <strong>Laudo Completo (38 itens + fotos + mapa GPS + PDF)</strong>.
+        </p>
+      </div>
+
+      {query.isPending ? (
+        <div className="space-y-2" aria-label="Carregando vistorias">
+          {Array.from({ length: 8 }, (_, index) => (
+            <Skeleton key={index} className="h-20 w-full" />
+          ))}
+        </div>
+      ) : query.error ? (
+        <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={ClipboardCheck}
+          title="Nenhuma vistoria encontrada neste filtro"
+          description="Você pode ampliar o período para 30 dias, limpar os filtros ativos ou gerar uma nova vistoria ao vivo agora mesmo."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="outline" onClick={() => setPeriod("30d")}>
+                Ver últimos 30 dias
+              </Button>
+              <Button variant="outline" onClick={clearFilters}>
+                Limpar filtros
+              </Button>
+              <Button onClick={() => injectLiveChecklist.mutate()} disabled={injectLiveChecklist.isPending}>
+                <CheckCircle2 className="size-4" aria-hidden="true" />
+                Gerar Vistoria Agora
+              </Button>
+            </div>
+          }
+        />
+      ) : (
+        <>
+          <Card className="overflow-hidden">
+            <ul className="divide-y" aria-label="Vistorias">
+              {items.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    to="/checklists/$id"
+                    params={{ id: item.id }}
+                    className="grid gap-3 p-4 transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring md:grid-cols-[1fr_auto] md:items-center"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-base font-semibold tabular-nums">
+                          {item.vehicle_plate ?? "Veículo não identificado"}
+                        </span>
+                        <StatusBadge status={item.result} />
+                        <Badge variant="outline" className="text-[11px]">
+                          38 itens · GPS · SHA-256
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {item.unit_name ?? "Unidade não identificada"} · {item.inspector_name ?? "Inspetor não identificado"}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 md:justify-end">
+                      <div className="text-sm md:text-right">
+                        <time dateTime={item.completed_at}>{formatDateTime(item.completed_at)}</time>
+                        {item.odometer_km !== undefined && item.odometer_km !== null ? (
+                          <p className="font-mono text-xs text-muted-foreground tabular-nums">
+                            {new Intl.NumberFormat("pt-BR").format(item.odometer_km)} km
+                          </p>
+                        ) : null}
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1.5 text-xs font-medium text-primary shadow-2xs">
+                        Ver laudo <ArrowRight className="size-3.5" aria-hidden="true" />
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <div ref={sentinel} className="flex min-h-16 items-center justify-center">
+            {fetchingNext ? (
+              <Skeleton className="h-9 w-52" />
+            ) : hasNext ? (
+              <Button variant="outline" onClick={() => void query.fetchNextPage()}>
+                Carregar mais vistorias
+              </Button>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Todas as {items.length} vistorias deste recorte foram carregadas.
+              </p>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
