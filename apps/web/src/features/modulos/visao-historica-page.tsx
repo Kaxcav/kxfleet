@@ -38,7 +38,7 @@ function assertWidgets(data: Dashboard, widgets: WidgetId[]): void {
 }
 
 async function queryDashboard(period: Period, unit: string | undefined, widgets: WidgetId[]): Promise<Dashboard> {
-  const data = await unwrap(api.POST("/dashboards/{id}/query", { params: { path: { id: "vistorias" } }, body: { ...period, unit_ids: unit ? [unit] : [], widgets } }));
+  const data = await unwrap(api.POST("/dashboards/{id}/query", { params: { path: { id: "00000000-0000-4000-8000-000000000101" } }, body: { ...period, unit_ids: unit ? [unit] : [], widgets } }));
   assertWidgets(data, widgets);
   return data;
 }

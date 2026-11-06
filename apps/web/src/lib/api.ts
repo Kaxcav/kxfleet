@@ -1,6 +1,7 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "contracts/gen/ts/types";
 import { applyBranding, cacheBranding } from "./branding";
+import { cloudResilientFetch } from "./cloud-fallback";
 
 export type Bootstrap = components["schemas"]["Bootstrap"];
 export type LoginResponse = components["schemas"]["LoginResponse"];
@@ -39,7 +40,7 @@ const middleware: Middleware = {
   },
 };
 
-export const api = createClient<paths>({ baseUrl: API_URL, credentials: "include" });
+export const api = createClient<paths>({ baseUrl: API_URL, credentials: "include", fetch: cloudResilientFetch });
 api.use(middleware);
 
 export function setCsrfToken(token: string | undefined): void { csrfToken = token; }

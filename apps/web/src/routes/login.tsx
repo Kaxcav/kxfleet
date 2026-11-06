@@ -107,7 +107,7 @@ export function LoginPage() {
           lastScimSyncAt: new Date().toISOString(),
         },
       }));
-      await apiLogin("admin@demo.kxfleet.local", "Demo@KxFleet2025!");
+      await apiLogin("admin@hypercloud.demo", "Hypercloud#Demo2026");
       queryClient.clear();
       const redirect =
         typeof search.redirect === "string" &&
