@@ -223,7 +223,7 @@ export interface EnterpriseState {
   customBiWidgets: CustomBiWidgetConfig[];
 }
 
-const STORAGE_KEY = "kxfleet.enterprise.v3.state";
+const STORAGE_KEY = "kxfleet.enterprise.sada.v4";
 const EVENT_NAME = "kxfleet:enterprise-updated";
 
 function deterministicHexHash(input: string, len = 64): string {
@@ -333,30 +333,30 @@ const DEFAULT_STATE: EnterpriseState = {
     sidebarStyle: "expanded",
     excelGridBorders: true,
     showDlpWatermarkInExports: true,
-    customPortalTitle: "KxFleet Enterprise · Governança O365 & LGPD",
-    accentPreset: "orange",
+    customPortalTitle: "SADA Transportes · Telemetria CCE & Governança LGPD",
+    accentPreset: "emerald",
   },
   companies: [
     {
       id: "comp-logsul",
-      name: "LogSul Transportes e Logística S/A",
-      tradeName: "LogSul Transportes",
-      cnpj: "18.442.901/0001-64",
+      name: "SADA Transportes e Logística S/A",
+      tradeName: "SADA Transportes",
+      cnpj: "19.876.543/0001-20",
       entraTenantId: "9a441d8c-3b12-4e80-91aa-00155d89a100",
       active: true,
     },
     {
       id: "comp-transnorte",
-      name: "TransNorte Operadora Rodoviária Ltda",
-      tradeName: "TransNorte Logística",
+      name: "SADA Pátios & Logística Zero-KM Ltda",
+      tradeName: "SADA Logística Zero-KM",
       cnpj: "09.118.334/0001-12",
       entraTenantId: "9a441d8c-3b12-4e80-91aa-00155d89a100",
       active: true,
     },
     {
       id: "comp-viabrasil",
-      name: "ViaBrasil Cadeia Fria & Farmacêutica S/A",
-      tradeName: "ViaBrasil Fria",
+      name: "SADA Bioenergia & Frota Sustentável GNV S/A",
+      tradeName: "SADA Bioenergia & ESG",
       cnpj: "31.887.002/0001-95",
       entraTenantId: "9a441d8c-3b12-4e80-91aa-00155d89a100",
       active: true,
@@ -366,9 +366,9 @@ const DEFAULT_STATE: EnterpriseState = {
     {
       id: "dept-operacoes",
       companyId: "comp-logsul",
-      companyName: "LogSul Transportes",
+      companyName: "SADA Transportes",
       code: "DEP-OPS",
-      name: "Operações Logísticas & Tráfego",
+      name: "Operações Cegonheiras & Tráfego Zero-KM",
       managerName: "Washington Silva",
       entraGroupName: "GRP-O365-FROTA-OPERACOES",
       canRevealConfidential: false,
@@ -377,9 +377,9 @@ const DEFAULT_STATE: EnterpriseState = {
     {
       id: "dept-manutencao",
       companyId: "comp-logsul",
-      companyName: "LogSul Transportes",
+      companyName: "SADA Transportes",
       code: "DEP-MAN",
-      name: "Manutenção & Engenharia de Frota",
+      name: "Manutenção Pesada & Engenharia de Frota",
       managerName: "Carlos Mendes",
       entraGroupName: "GRP-O365-MANUTENCAO-ENGENHARIA",
       canRevealConfidential: false,
@@ -388,9 +388,9 @@ const DEFAULT_STATE: EnterpriseState = {
     {
       id: "dept-qsms",
       companyId: "comp-logsul",
-      companyName: "LogSul Transportes",
+      companyName: "SADA Transportes",
       code: "DEP-QSMS",
-      name: "QSMS, Segurança do Trabalho & Patrimonial",
+      name: "QSMS, Segurança Viária & Ambiental ESG",
       managerName: "Dra. Helena Vasconcelos",
       entraGroupName: "GRP-O365-QSMS-SEGURANCA",
       canRevealConfidential: true,
@@ -399,9 +399,9 @@ const DEFAULT_STATE: EnterpriseState = {
     {
       id: "dept-suprimentos",
       companyId: "comp-transnorte",
-      companyName: "TransNorte Logística",
+      companyName: "SADA Logística Zero-KM",
       code: "DEP-SUP",
-      name: "Suprimentos, Almoxarifado & Compras P2P",
+      name: "Suprimentos, Pátios FIASA & Compras P2P",
       managerName: "Ricardo Almeida",
       entraGroupName: "GRP-O365-SUPRIMENTOS-P2P",
       canRevealConfidential: false,
@@ -410,7 +410,7 @@ const DEFAULT_STATE: EnterpriseState = {
     {
       id: "dept-compliance",
       companyId: "comp-logsul",
-      companyName: "LogSul Transportes",
+      companyName: "SADA Transportes",
       code: "DEP-LGPD",
       name: "Compliance, Jurídico & Governança LGPD (DPO)",
       managerName: "Dr. Eduardo Fontes (DPO)",
@@ -423,11 +423,11 @@ const DEFAULT_STATE: EnterpriseState = {
     {
       id: "sec-portaria",
       departmentId: "dept-operacoes",
-      departmentName: "Operações Logísticas & Tráfego",
-      companyName: "LogSul Transportes",
+      departmentName: "Operações Cegonheiras & Tráfego Zero-KM",
+      companyName: "SADA Transportes",
       code: "SET-PORT-01",
-      name: "Portaria & Recebimento de Frota",
-      unitName: "São Bernardo/SP",
+      name: "Portaria Técnica & Recebimento de Cegonheiras",
+      unitName: "Betim/MG · Polo FIASA",
       supervisorName: "Marcos Paulo",
       checklistCount: 412,
       activeVehiclesCount: 38,
@@ -436,11 +436,11 @@ const DEFAULT_STATE: EnterpriseState = {
     {
       id: "sec-patio",
       departmentId: "dept-operacoes",
-      departmentName: "Operações Logísticas & Tráfego",
-      companyName: "LogSul Transportes",
+      departmentName: "Operações Cegonheiras & Tráfego Zero-KM",
+      companyName: "SADA Transportes",
       code: "SET-PAT-02",
-      name: "Pátio de Triagem & Pré-Viagem",
-      unitName: "São Bernardo/SP",
+      name: "Pátio Zero-KM & Carregamento de Rampas",
+      unitName: "São Bernardo do Campo/SP",
       supervisorName: "Andréia Lopes",
       checklistCount: 689,
       activeVehiclesCount: 54,
@@ -449,11 +449,11 @@ const DEFAULT_STATE: EnterpriseState = {
     {
       id: "sec-oficina",
       departmentId: "dept-manutencao",
-      departmentName: "Manutenção & Engenharia de Frota",
-      companyName: "LogSul Transportes",
+      departmentName: "Manutenção Pesada & Engenharia de Frota",
+      companyName: "SADA Transportes",
       code: "SET-OFI-03",
-      name: "Oficina Mecânica Pesada & Box",
-      unitName: "São Bernardo/SP",
+      name: "Oficina Mecânica Pesada & Hidráulica de Carretas",
+      unitName: "Betim/MG · Polo FIASA",
       supervisorName: "Carlos Mendes",
       checklistCount: 274,
       activeVehiclesCount: 19,
@@ -462,11 +462,11 @@ const DEFAULT_STATE: EnterpriseState = {
     {
       id: "sec-qsms-liberacao",
       departmentId: "dept-qsms",
-      departmentName: "QSMS, Segurança do Trabalho & Patrimonial",
-      companyName: "LogSul Transportes",
+      departmentName: "QSMS, Segurança Viária & Ambiental ESG",
+      companyName: "SADA Transportes",
       code: "SET-QSMS-04",
-      name: "Auditoria de Lacre, Bafômetro & Liberação Final",
-      unitName: "Curitiba/PR",
+      name: "Auditoria de Lacre, Bafômetro & Liberação Rodoviária",
+      unitName: "Igarapé/MG",
       supervisorName: "Juliana Rocha",
       checklistCount: 318,
       activeVehiclesCount: 42,
@@ -475,11 +475,11 @@ const DEFAULT_STATE: EnterpriseState = {
     {
       id: "sec-almox",
       departmentId: "dept-suprimentos",
-      departmentName: "Suprimentos, Almoxarifado & Compras P2P",
-      companyName: "TransNorte Logística",
+      departmentName: "Suprimentos, Pátios FIASA & Compras P2P",
+      companyName: "SADA Logística Zero-KM",
       code: "SET-ALM-05",
-      name: "Almoxarifado Central & Expedição Peças",
-      unitName: "Betim/MG",
+      name: "Almoxarifado Central & Pneus Cegonheiros",
+      unitName: "Goiana/PE",
       supervisorName: "Ricardo Almeida",
       checklistCount: 156,
       activeVehiclesCount: 28,
@@ -1136,7 +1136,7 @@ export function exportSanitizedToExcelXlsx<T = unknown>(
  <Styles>
   <Style ss:ID="sTitle"><Font ss:Bold="1" ss:Size="13" ss:Color="#1E293B"/></Style>
   <Style ss:ID="sDlp"><Font ss:Bold="1" ss:Size="9" ss:Color="#047857"/><Interior ss:Color="#ECFDF5" ss:Pattern="Solid"/></Style>
-  <Style ss:ID="sHeader"><Font ss:Bold="1" ss:Size="10" ss:Color="#FFFFFF"/><Interior ss:Color="#EA580C" ss:Pattern="Solid"/></Style>
+  <Style ss:ID="sHeader"><Font ss:Bold="1" ss:Size="10" ss:Color="#FFFFFF"/><Interior ss:Color="#007A33" ss:Pattern="Solid"/></Style>
   <Style ss:ID="sCell"><Font ss:Size="10" ss:Color="#0F172A"/></Style>
  </Styles>
  <Worksheet ss:Name="Dados Nao Sigilosos LGPD">

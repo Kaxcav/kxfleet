@@ -252,7 +252,7 @@ export function AuditoriaPage() {
 
       {activeTab === "vault" && (
         <EnterpriseExcelGrid
-          title="Cofre Criptográfico de Campos Sigilosos dos Checklists (Requisito 7 — AES-256-GCM)"
+          title="Cofre Criptográfico de Campos Sigilosos dos Checklists (Requisito 7 - AES-256-GCM)"
           subtitle="Valores sigilosos aparecem mascarados por padrão. Clique em 'Break-Glass' para revelar mediante justificativa auditada. Ao exportar PDF/Excel/CSV, a coluna sigilosa é 100% expurgada pelo Hard Gate DLP."
           moduleName="Cofre-Campos-Sigilosos-LGPD"
           rows={enterpriseState.confidentialVault}

@@ -7,6 +7,9 @@ export const THEME_STORAGE_KEY = "kxfleet:theme";
 export const ACTIVE_TENANT_STORAGE_KEY = "kxfleet:active-tenant";
 const BRAND_PREFIX = "kxfleet:brand:";
 
+export const SADA_LIGHT_OKLCH = "oklch(0.50 0.155 152)";
+export const SADA_DARK_OKLCH = "oklch(0.68 0.17 152)";
+
 interface Oklch { l: number; c: number; h: number }
 
 export function parseOklch(value: string): Oklch | null {
@@ -18,6 +21,34 @@ export function parseOklch(value: string): Oklch | null {
   const h = Number(match[4]);
   if (l < 0 || l > 1 || !Number.isFinite(c) || !Number.isFinite(h)) return null;
   return { l, c, h };
+}
+
+function isLegacyOrangeOklch(value: string | undefined): boolean {
+  if (!value) return false;
+  const parsed = parseOklch(value);
+  if (!parsed) return false;
+  return parsed.h >= 30 && parsed.h <= 75;
+}
+
+export function normalizeSadaBranding(branding: Branding | undefined): Branding | undefined {
+  if (!branding) return undefined;
+  const rawName = branding.name ?? "";
+  const nextName =
+    rawName.toLowerCase().includes("logsul")
+      ? "SADA Logística & Pátios"
+      : rawName.toLowerCase().includes("transnorte")
+        ? "SADA Transportes"
+        : rawName || "SADA Transportes";
+  return {
+    ...branding,
+    name: nextName,
+    primary_oklch: isLegacyOrangeOklch(branding.primary_oklch)
+      ? SADA_LIGHT_OKLCH
+      : branding.primary_oklch ?? SADA_LIGHT_OKLCH,
+    primary_dark_oklch: isLegacyOrangeOklch(branding.primary_dark_oklch)
+      ? SADA_DARK_OKLCH
+      : branding.primary_dark_oklch ?? SADA_DARK_OKLCH,
+  };
 }
 
 export function oklchLuminance(value: string): number | null {
@@ -73,11 +104,12 @@ export function applyBranding(branding: Branding | undefined, target: StyleTarge
 
 export function cacheBranding(tenantId: string, branding: Branding | undefined, storage?: Storage): void {
   try {
+    const normalized = normalizeSadaBranding(branding);
     const target = storage ?? window.localStorage;
-    const lightPrimary = branding?.primary_oklch;
-    const darkPrimary = branding?.primary_dark_oklch ?? lightPrimary;
+    const lightPrimary = normalized?.primary_oklch;
+    const darkPrimary = normalized?.primary_dark_oklch ?? lightPrimary;
     const cached = {
-      ...branding,
+      ...normalized,
       ...(lightPrimary && parseOklch(lightPrimary) ? { foreground_light: primaryForeground(lightPrimary) } : {}),
       ...(darkPrimary && parseOklch(darkPrimary) ? { foreground_dark: primaryForeground(darkPrimary) } : {}),
     };
@@ -97,7 +129,7 @@ export function readCachedBranding(storage?: Storage): Branding | undefined {
     if (!raw) return undefined;
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
-    return parsed as Branding;
+    return normalizeSadaBranding(parsed as Branding);
   } catch {
     return undefined;
   }

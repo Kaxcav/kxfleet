@@ -55,7 +55,7 @@ const tabs: { id: ExtendedTab; label: string }[] = [
   { id: "bi-studio", label: "BI Studio Inteligente (LGPD)" },
   { id: "vistorias", label: "Vistorias" },
   { id: "nao-conformidades", label: "Não conformidades" },
-  { id: "veiculos", label: "Veículos" },
+  { id: "veiculos", label: "Veículos Cegonha" },
   { id: "operadores", label: "Operadores" },
 ];
 
@@ -207,7 +207,7 @@ export function IndicadoresPage() {
   const [isDlpWarningOpen, setIsDlpWarningOpen] = useState(false);
 
   const [wbTitle, setWbTitle] = useState("");
-  const [wbTemplate, setWbTemplate] = useState("Inspeção Técnica");
+  const [wbTemplate, setWbTemplate] = useState("Inspeção Técnica de Cegonha");
   const [wbQuestion, setWbQuestion] = useState("twi");
   const [wbMetric, setWbMetric] = useState<BiMetric>("rejection_rate");
   const [wbDimension, setWbDimension] = useState<BiDimension>("sector");
@@ -237,7 +237,7 @@ export function IndicadoresPage() {
       const newWidget: CustomBiWidgetConfig = {
         id: `bi-w-${generateId()}`,
         title: nlqQuery,
-        templateName: "Inspeção Técnica Cavalo + Carreta",
+        templateName: "Inspeção Técnica Cavalo + Carreta Cegonheira",
         questionCode: "ai_nlq_generated",
         questionLabel: "Cruzamento Automático de Subtipos de Checklist",
         questionSubtype: "NLQ_IA",
@@ -245,11 +245,11 @@ export function IndicadoresPage() {
         metric: "anomaly_zscore",
         chartType: "bar",
         isConfidentialBlocked: false,
-        insightText: `Análise preditiva gerada a partir de "${nlqQuery}". Forte concentração identificada no setor Pátio de Triagem (Z-Score +2.3).`,
+        insightText: `Análise preditiva gerada a partir de: "${nlqQuery}". Forte concentração identificada no Pátio Zero-KM Betim/MG (Z-Score +2.3).`,
         dataPoints: [
-          { label: "Pátio de Triagem", value: 45, department: "Operações Logísticas", anomaly: true },
-          { label: "Oficina Mecânica", value: 20, department: "Manutenção & Engenharia" },
-          { label: "Portaria Recebimento", value: 12, department: "Operações Logísticas" },
+          { label: "Pátio Zero-KM Betim/MG", value: 45, department: "Operações Cegonheira", anomaly: true },
+          { label: "Oficina São Bernardo/SP", value: 20, department: "Manutenção & Engenharia" },
+          { label: "Portaria Recebimento", value: 12, department: "Operações Cegonheira" },
         ],
       };
       update((p) => ({ ...p, customBiWidgets: [newWidget, ...p.customBiWidgets] }));
@@ -276,9 +276,9 @@ export function IndicadoresPage() {
       isConfidentialBlocked: false,
       insightText: "Análise processada com proteção DLP ativa. Nenhuma exposição de campos sigilosos (LGPD Art. 46).",
       dataPoints: [
-        { label: "Operações / Pátio", value: 34, department: "Operações Logísticas" },
-        { label: "Manutenção / Oficina", value: 21, department: "Manutenção & Engenharia" },
-        { label: "QSMS / Liberação", value: 9, department: "QSMS & Segurança" },
+        { label: "Pátio Zero-KM", value: 34, department: "Operações Cegonheira" },
+        { label: "Oficina Manutenção", value: 21, department: "Manutenção SADA" },
+        { label: "QSMS Liberação", value: 9, department: "QSMS & Segurança" },
       ],
     };
     update((p) => ({ ...p, customBiWidgets: [newWidget, ...p.customBiWidgets] }));
@@ -306,7 +306,7 @@ export function IndicadoresPage() {
       dimension: w.dimension,
       label: dp.label,
       value: dp.value,
-      dept: dp.department ?? "Corporativo",
+      dept: dp.department ?? "SADA Transportes",
       anomaly: dp.anomaly ? "Sim (Z-Score > 2.0)" : "Normal",
     }))
   );
@@ -324,8 +324,8 @@ export function IndicadoresPage() {
   return (
     <div className="pb-20">
       <PageHeader
-        title="Indicadores & Self-Service BI Inteligente"
-        description={`Análise de ${dates.from.split("-").reverse().join("/")} a ${dates.to.split("-").reverse().join("/")} · Leitura inteligente de subtipos de checklists com proteção DLP/LGPD.`}
+        title="Indicadores SADA Transportes & Self-Service BI"
+        description={`Análise de ${dates.from.split("-").reverse().join("/")} a ${dates.to.split("-").reverse().join("/")} · Leitura inteligente de subtipos de checklists cegonheiros com proteção DLP/LGPD.`}
       />
       <Tabs
         value={tab}
@@ -333,14 +333,14 @@ export function IndicadoresPage() {
           void navigate({ to: "/indicadores", search: (previous) => ({ ...previous, tab: value }) })
         }
       >
-        <TabsList className="mb-6 flex h-auto flex-wrap justify-start border-b-2 border-primary/20 pb-2">
+        <TabsList className="mb-6 flex h-auto flex-wrap justify-start border-b border-border pb-2">
           {tabs.map((item) => (
             <TabsTrigger
               key={item.id}
               value={item.id}
               className={
                 item.id === "bi-studio"
-                  ? "bg-primary/10 text-primary hover:bg-primary/20 font-bold"
+                  ? "bg-emerald-600/10 text-emerald-700 dark:text-emerald-500 hover:bg-emerald-600/20 font-bold"
                   : ""
               }
             >
@@ -352,18 +352,18 @@ export function IndicadoresPage() {
         <TabsContent value={tab}>
           {tab === "bi-studio" ? (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <Card className="bg-gradient-to-r from-primary/10 via-background to-background border-primary/20">
+              <Card className="bg-zinc-50 dark:bg-zinc-900 border-emerald-500/30">
                 <CardContent className="p-6">
                   <div className="flex flex-col md:flex-row gap-4 items-center">
                     <div className="flex-1 w-full space-y-2">
-                      <Label className="flex items-center text-primary font-semibold">
-                        <Lightbulb className="mr-1 size-4" /> Motor de Consulta em Linguagem Natural (IA sobre Respostas dos Checklists — Item 2.4)
+                      <Label className="flex items-center text-emerald-700 dark:text-emerald-500 font-semibold">
+                        <Lightbulb className="mr-1 size-4" /> Motor de Consulta em Linguagem Natural (IA sobre Respostas dos Checklists · Item 2.4)
                       </Label>
                       <form onSubmit={handleNlqSubmit} className="relative">
                         <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
                         <Input
                           placeholder='Ex: "Reprovações de freio por setor nos últimos 30 dias"'
-                          className="pl-9 h-10 text-sm shadow-sm"
+                          className="pl-9 h-10 text-sm shadow-sm focus-visible:ring-emerald-500"
                           value={nlqQuery}
                           onChange={(e) => setNlqQuery(e.target.value)}
                         />
@@ -377,7 +377,7 @@ export function IndicadoresPage() {
                           <Badge
                             key={s}
                             variant="secondary"
-                            className="cursor-pointer hover:bg-primary/20 transition-colors"
+                            className="cursor-pointer hover:bg-emerald-600/10 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors"
                             onClick={() => setNlqQuery(s)}
                           >
                             {s}
@@ -386,7 +386,7 @@ export function IndicadoresPage() {
                       </div>
                     </div>
                     <div className="flex shrink-0 w-full md:w-auto h-full items-end pt-6 md:pt-0">
-                      <Button onClick={() => handleNlqSubmit()} className="w-full md:w-auto">
+                      <Button onClick={() => handleNlqSubmit()} className="w-full md:w-auto bg-emerald-600 hover:bg-emerald-700 text-white">
                         <Sparkles className="mr-2 size-4" /> Gerar Insight BI
                       </Button>
                     </div>
@@ -398,33 +398,33 @@ export function IndicadoresPage() {
                 <h3 className="text-lg font-semibold flex items-center gap-2">
                   <BarChart3 className="size-5 text-muted-foreground" /> Meus Dashboards Personalizados (Empresas / Departamentos / Setores)
                 </h3>
-                <Button onClick={() => setIsWidgetBuilderOpen(true)}>
+                <Button onClick={() => setIsWidgetBuilderOpen(true)} variant="outline" className="border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-600/10">
                   <Plus className="mr-2 size-4" /> Construtor de Widget BI
                 </Button>
               </div>
 
               {customBiWidgets.length === 0 ? (
-                <div className="p-12 text-center rounded-xl border border-dashed text-muted-foreground">
+                <div className="p-12 text-center rounded-xl border border-dashed text-muted-foreground border-border">
                   Nenhum widget criado. Use a IA acima ou crie manualmente.
                 </div>
               ) : (
                 <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                   {customBiWidgets.map((w) => (
-                    <Card key={w.id} className="flex flex-col relative group hover:border-primary/50 transition-colors">
+                    <Card key={w.id} className="flex flex-col relative group hover:border-emerald-500/50 transition-colors border-border">
                       <CardHeader className="pb-3 pr-10">
                         <CardTitle className="text-sm line-clamp-2" title={w.title}>
                           {w.title}
                         </CardTitle>
-                        <Badge variant="outline" className="w-fit mt-1 text-[10px]">
+                        <Badge variant="outline" className="w-fit mt-1 text-[10px] text-muted-foreground border-border">
                           {w.dimension} | {w.metric} · {w.questionSubtype}
                         </Badge>
                       </CardHeader>
                       <CardContent className="flex-1 flex flex-col gap-3">
-                        <div className="h-40 rounded bg-muted/30 flex items-end gap-2 p-4 justify-around">
+                        <div className="h-40 rounded bg-zinc-100 dark:bg-zinc-800/50 flex items-end gap-2 p-4 justify-around">
                           {w.chartType === "table" ? (
                             <div className="w-full text-xs space-y-1">
                               {w.dataPoints.map((dp, i) => (
-                                <div key={i} className="flex justify-between border-b pb-1">
+                                <div key={i} className="flex justify-between border-b border-border pb-1">
                                   <span>{dp.label}</span>
                                   <span className="font-mono">{dp.value}</span>
                                 </div>
@@ -443,7 +443,7 @@ export function IndicadoresPage() {
                                   <span className="font-mono text-[10px] font-semibold">{dp.value}</span>
                                   <div
                                     className={`w-full max-w-[36px] rounded-t-sm transition-all ${
-                                      dp.anomaly ? "bg-destructive" : "bg-primary"
+                                      dp.anomaly ? "bg-red-600" : "bg-emerald-600"
                                     }`}
                                     style={{ height: h }}
                                   />
@@ -456,17 +456,17 @@ export function IndicadoresPage() {
                           )}
                         </div>
                         {w.insightText && (
-                          <div className="mt-auto rounded-md bg-sky-50 dark:bg-sky-950/20 p-2 text-xs text-sky-800 dark:text-sky-300 border border-sky-100 dark:border-sky-900 flex items-start gap-1.5">
+                          <div className="mt-auto rounded-md bg-slate-50 dark:bg-slate-900/50 p-2 text-xs text-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-800 flex items-start gap-1.5">
                             <Lightbulb className="size-3.5 mt-0.5 shrink-0" />
                             <span className="line-clamp-3">{w.insightText}</span>
                           </div>
                         )}
                       </CardContent>
-                      <div className="absolute top-3 right-3 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-card p-1 rounded border shadow-sm">
+                      <div className="absolute top-3 right-3 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-card p-1 rounded border border-border shadow-sm">
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="size-6 text-muted-foreground"
+                          className="size-6 text-muted-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800"
                           onClick={() => duplicateWidget(w)}
                           title="Duplicar"
                         >
@@ -475,7 +475,7 @@ export function IndicadoresPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="size-6 text-destructive hover:bg-destructive/10"
+                          className="size-6 text-red-600 hover:bg-red-600/10"
                           onClick={() => deleteWidget(w.id)}
                           title="Excluir"
                         >
@@ -538,7 +538,7 @@ export function IndicadoresPage() {
       </Tabs>
 
       <Dialog open={isWidgetBuilderOpen} onOpenChange={setIsWidgetBuilderOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl border-border">
           <DialogHeader>
             <DialogTitle>Construtor de Widget de BI Personalizado (Item 2.4)</DialogTitle>
           </DialogHeader>
@@ -549,18 +549,19 @@ export function IndicadoresPage() {
                 value={wbTitle}
                 onChange={(e) => setWbTitle(e.target.value)}
                 placeholder="Ex: Média de desgaste TWI por setor operacional"
+                className="focus-visible:ring-emerald-500"
               />
             </div>
 
             <div className="space-y-1.5">
               <Label>Template de Checklist</Label>
               <Select value={wbTemplate} onValueChange={setWbTemplate}>
-                <SelectTrigger>
+                <SelectTrigger className="focus:ring-emerald-500">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Inspeção Técnica">Inspeção Técnica Cavalo + Carreta</SelectItem>
-                  <SelectItem value="Portaria">Vistoria de Entrada (Portaria)</SelectItem>
+                  <SelectItem value="Inspeção Técnica">Inspeção Técnica Cavalo + Carreta Cegonheira</SelectItem>
+                  <SelectItem value="Portaria">Vistoria de Entrada (Portaria Betim)</SelectItem>
                   <SelectItem value="Auditoria">Auditoria QSMS</SelectItem>
                 </SelectContent>
               </Select>
@@ -569,14 +570,14 @@ export function IndicadoresPage() {
             <div className="space-y-1.5">
               <Label>Campo Analisado do Checklist</Label>
               <Select value={wbQuestion} onValueChange={setWbQuestion}>
-                <SelectTrigger>
+                <SelectTrigger className="focus:ring-emerald-500">
                   <SelectValue placeholder="Selecione o campo..." />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="twi">Profundidade TWI (Numérico Decimal)</SelectItem>
                   <SelectItem value="freios">Válvula de Freio (Escolha Única OK/NOK)</SelectItem>
                   <SelectItem value="sigiloso">
-                    <div className="flex items-center text-destructive">
+                    <div className="flex items-center text-red-600">
                       <ShieldAlert className="mr-1 size-3" /> CNH / Bafômetro do Motorista [SIGILOSO LGPD]
                     </div>
                   </SelectItem>
@@ -587,7 +588,7 @@ export function IndicadoresPage() {
             <div className="space-y-1.5">
               <Label>Métrica</Label>
               <Select value={wbMetric} onValueChange={(v) => setWbMetric(v as BiMetric)}>
-                <SelectTrigger>
+                <SelectTrigger className="focus:ring-emerald-500">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -602,7 +603,7 @@ export function IndicadoresPage() {
             <div className="space-y-1.5">
               <Label>Dimensão de Cruzamento</Label>
               <Select value={wbDimension} onValueChange={(v) => setWbDimension(v as BiDimension)}>
-                <SelectTrigger>
+                <SelectTrigger className="focus:ring-emerald-500">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -617,7 +618,7 @@ export function IndicadoresPage() {
             <div className="space-y-1.5">
               <Label>Tipo Visual</Label>
               <Select value={wbType} onValueChange={(v) => setWbType(v as BiChartType)}>
-                <SelectTrigger>
+                <SelectTrigger className="focus:ring-emerald-500">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -631,15 +632,15 @@ export function IndicadoresPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button onClick={handleCreateWidget}>Processar e Criar Widget</Button>
+            <Button onClick={handleCreateWidget} className="bg-emerald-600 hover:bg-emerald-700 text-white">Processar e Criar Widget</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={isDlpWarningOpen} onOpenChange={setIsDlpWarningOpen}>
-        <DialogContent className="border-destructive/50 bg-destructive/5 sm:max-w-md">
+        <DialogContent className="border-red-500/50 bg-red-500/5 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center text-destructive gap-2">
+            <DialogTitle className="flex items-center text-red-600 gap-2">
               <ShieldAlert className="size-5" />
               Bloqueio Preventivo DLP (LGPD Art. 46)
             </DialogTitle>
@@ -647,7 +648,7 @@ export function IndicadoresPage() {
           <div className="py-3">
             <p className="text-sm font-medium">
               Você tentou criar um cruzamento de BI expondo diretamente um campo classificado como{" "}
-              <strong className="text-destructive">Dado Pessoal / Sigiloso</strong>.
+              <strong className="text-red-600">Dado Pessoal / Sigiloso</strong>.
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
               Por políticas de conformidade (Privacy by Design), campos confidenciais não podem ser usados como eixos (dimensões) em gráficos abertos ou planilhas exportáveis de BI para evitar inferência e vazamento massivo.
@@ -661,7 +662,7 @@ export function IndicadoresPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDlpWarningOpen(false)}>
+            <Button variant="outline" onClick={() => setIsDlpWarningOpen(false)} className="border-border hover:bg-zinc-100 dark:hover:bg-zinc-800">
               Entendi, vou corrigir
             </Button>
           </DialogFooter>

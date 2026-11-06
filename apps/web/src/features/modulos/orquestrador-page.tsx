@@ -84,9 +84,9 @@ export function OrquestradorPage() {
 
   // Add Node State
   const [newNodeTitle, setNewNodeTitle] = useState("");
-  const [newNodeTemplate, setNewNodeTemplate] = useState("Vistoria Padrão");
-  const [newNodeDept, setNewNodeDept] = useState("Operações");
-  const [newNodeSector, setNewNodeSector] = useState("Pátio");
+  const [newNodeTemplate, setNewNodeTemplate] = useState("Vistoria Cegonheira Padrão");
+  const [newNodeDept, setNewNodeDept] = useState("Operações Cegonheira");
+  const [newNodeSector, setNewNodeSector] = useState("Pátio Zero-KM Betim/MG");
   const [newNodeSla, setNewNodeSla] = useState("15");
   const [newRequiresConfidential, setNewRequiresConfidential] = useState(false);
 
@@ -165,7 +165,7 @@ export function OrquestradorPage() {
   };
 
   // Simulator
-  const [simPlate, setSimPlate] = useState("ABC1D23");
+  const [simPlate, setSimPlate] = useState("SDA1D23");
   const [simResult, setSimResult] = useState("approved");
   const [simActiveNode, setSimActiveNode] = useState<string | null>(null);
   
@@ -174,7 +174,7 @@ export function OrquestradorPage() {
     const startNode = nodes.reduce((a, b) => a.stepOrder < b.stepOrder ? a : b);
     setSimActiveNode(startNode.id);
     
-    toast.success(`Iniciando simulação para veículo ${simPlate}...`, { duration: 1500 });
+    toast.success(`Iniciando simulação de telemetria para veículo ${simPlate}...`, { duration: 1500 });
     
     setTimeout(() => {
       let matchingEdges = edges.filter(e => e.fromNodeId === startNode.id);
@@ -193,7 +193,7 @@ export function OrquestradorPage() {
     }, 2000);
   };
 
-  const header = <ModuleHeader slug="orquestrador" title="Orquestrador de Fluxos & Automações" description="Sequencie a execução de checklists, defina gatilhos LGPD e simule roteamentos de veículos." />;
+  const header = <ModuleHeader slug="orquestrador" title="Orquestrador de Fluxos & Automações Industriais" description="Sequencie a execução de checklists, defina gatilhos LGPD e simule roteamentos de veículos da frota cegonheira." />;
   if (query.isPending) return <>{header}<PageSkeleton cards={4} /></>;
   if (query.error) return <>{header}<ErrorState error={query.error} onRetry={() => void query.refetch()} /></>;
 
@@ -224,26 +224,26 @@ export function OrquestradorPage() {
     <Card className="border-border">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Workflow className="size-5" />
+          <Workflow className="size-5 text-emerald-600" />
           Construtor Visual de Fluxo Flutuável (Canvas DAG)
         </CardTitle>
         <CardDescription>
-          Arraste e solte as etapas. Conecte saídas lógicas de checklists para direcionar veículos no pátio automaticamente.
+          Arraste e solte as etapas. Conecte saídas lógicas de checklists para direcionar veículos no pátio da SADA automaticamente.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="mb-4 flex flex-wrap gap-2">
-          <Button onClick={() => setIsNodeDialogOpen(true)} variant="default" size="sm">
+          <Button onClick={() => setIsNodeDialogOpen(true)} variant="default" size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
             <Plus className="mr-1 size-4"/> Nova Etapa
           </Button>
-          <Button onClick={() => setIsEdgeDialogOpen(true)} variant="outline" size="sm">
+          <Button onClick={() => setIsEdgeDialogOpen(true)} variant="outline" size="sm" className="border-emerald-500/30 text-emerald-700 dark:text-emerald-500 hover:bg-emerald-600/10">
             <ArrowRight className="mr-1 size-4"/> Conectar Etapas
           </Button>
         </div>
 
         <div 
           ref={canvasRef}
-          className="relative h-[600px] w-full overflow-hidden rounded-xl border bg-slate-50/50 shadow-inner dark:bg-slate-900/50"
+          className="relative h-[600px] w-full overflow-hidden rounded-xl border bg-slate-50/50 shadow-inner dark:bg-slate-900/50 border-border"
           onMouseMove={handlePointerMove}
           onMouseUp={handlePointerUp}
           onMouseLeave={handlePointerUp}
@@ -254,16 +254,16 @@ export function OrquestradorPage() {
           <svg className="pointer-events-none absolute inset-0 h-full w-full">
             <defs>
               <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#10b981" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#007A33" />
               </marker>
               <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#f59e0b" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#eab308" />
               </marker>
               <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#ef4444" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626" />
               </marker>
-              <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#8b5cf6" />
+              <marker id="arrow-carbon" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#08150E" />
               </marker>
             </defs>
             {edges.map(e => {
@@ -278,16 +278,16 @@ export function OrquestradorPage() {
               
               const d = `M ${startX} ${startY} C ${startX + 80} ${startY}, ${endX - 80} ${endY}, ${endX} ${endY}`;
               
-              let color = "#10b981";
+              let color = "#007A33"; // SADA Green
               let marker = "url(#arrow-green)";
-              if (e.condition === "on_restrictions") { color = "#f59e0b"; marker = "url(#arrow-amber)"; }
-              if (e.condition === "on_critical_nc") { color = "#ef4444"; marker = "url(#arrow-red)"; }
-              if (e.condition === "on_confidential_flag") { color = "#8b5cf6"; marker = "url(#arrow-purple)"; }
+              if (e.condition === "on_restrictions") { color = "#eab308"; marker = "url(#arrow-amber)"; }
+              if (e.condition === "on_critical_nc") { color = "#dc2626"; marker = "url(#arrow-red)"; }
+              if (e.condition === "on_confidential_flag") { color = "#08150E"; marker = "url(#arrow-carbon)"; }
               
               return (
                 <g key={e.id}>
                   <path d={d} fill="none" stroke={color} strokeWidth="3" markerEnd={marker} className="opacity-80 transition-all hover:opacity-100 hover:stroke-[4px]" style={{ pointerEvents: 'auto', cursor: 'pointer' }} onClick={() => handleDeleteEdge(e.id)} />
-                  <text x={(startX + endX)/2} y={(startY + endY)/2 - 10} fill={color} fontSize="12" textAnchor="middle" fontWeight="bold" className="pointer-events-none drop-shadow-md bg-white">{e.label}</text>
+                  <text x={(startX + endX)/2} y={(startY + endY)/2 - 10} fill={color} fontSize="12" textAnchor="middle" fontWeight="bold" className="pointer-events-none drop-shadow-md bg-white px-1">{e.label}</text>
                 </g>
               );
             })}
@@ -297,12 +297,12 @@ export function OrquestradorPage() {
             <div 
               key={n.id}
               onMouseDown={(e) => handlePointerDown(e, n.id, n.x, n.y)}
-              className={`absolute cursor-grab active:cursor-grabbing flex w-[280px] flex-col rounded-xl border bg-card p-4 shadow-lg transition-shadow hover:shadow-xl ${simActiveNode === n.id ? 'ring-4 ring-primary ring-offset-2 scale-105 transition-transform' : 'ring-1 ring-border'}`}
+              className={`absolute cursor-grab active:cursor-grabbing flex w-[280px] flex-col rounded-xl border bg-card p-4 shadow-lg transition-shadow hover:shadow-xl ${simActiveNode === n.id ? 'ring-4 ring-emerald-500 ring-offset-2 scale-105 transition-transform' : 'ring-1 ring-border'}`}
               style={{ left: n.x, top: n.y, zIndex: draggingNode === n.id ? 50 : 10 }}
             >
               <div className="flex items-center justify-between mb-2">
-                <Badge variant="outline" className="font-mono text-[10px]"><Move className="size-3 mr-1"/> Etapa {n.stepOrder}</Badge>
-                <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteNode(n.id)}>
+                <Badge variant="outline" className="font-mono text-[10px] border-border"><Move className="size-3 mr-1"/> Etapa {n.stepOrder}</Badge>
+                <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground hover:text-red-600 hover:bg-red-600/10" onClick={() => handleDeleteNode(n.id)}>
                   <Trash2 className="size-4"/>
                 </Button>
               </div>
@@ -311,13 +311,13 @@ export function OrquestradorPage() {
               
               <div className="mt-3 flex items-center justify-between">
                 <span className="flex items-center text-[10px] text-muted-foreground"><Clock3 className="mr-1 size-3"/> {n.slaMinutes} min</span>
-                {n.requiresConfidentialCheck && <Badge variant="secondary" className="bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 border-purple-200 text-[10px]"><ShieldAlert className="size-3 mr-1"/> LGPD</Badge>}
+                {n.requiresConfidentialCheck && <Badge variant="secondary" className="bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 text-[10px]"><ShieldAlert className="size-3 mr-1"/> LGPD</Badge>}
               </div>
               
               {/* Output Ports (visual) */}
-              <div className="absolute -right-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-slate-300 dark:bg-slate-600 shadow-sm" title="Conector de Saída" />
+              <div className="absolute -right-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-zinc-300 dark:bg-zinc-600 shadow-sm" title="Conector de Saída" />
               {/* Input Ports (visual) */}
-              <div className="absolute -left-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-slate-300 dark:bg-slate-600 shadow-sm" title="Conector de Entrada" />
+              <div className="absolute -left-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-zinc-300 dark:bg-zinc-600 shadow-sm" title="Conector de Entrada" />
             </div>
           ))}
         </div>
@@ -325,35 +325,35 @@ export function OrquestradorPage() {
     </Card>
 
     <div className="grid gap-6 lg:grid-cols-3">
-      <Card className="lg:col-span-1 border-primary/20 bg-primary/5">
+      <Card className="lg:col-span-1 bg-emerald-50 dark:bg-emerald-950/10 border-emerald-500/30">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><PlaySquare className="size-5"/> Simulador Ao Vivo</CardTitle>
-          <CardDescription>Teste o fluxo e veja para qual setor o veículo será roteado.</CardDescription>
+          <CardTitle className="flex items-center gap-2 text-emerald-800 dark:text-emerald-500"><PlaySquare className="size-5"/> Simulador de Telemetria</CardTitle>
+          <CardDescription>Teste o fluxo e veja para qual setor o veículo cegonha será roteado.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
-            <Label className="text-xs">Placa do Veículo</Label>
-            <Input value={simPlate} onChange={(e) => setSimPlate(e.target.value)} />
+            <Label className="text-xs">Placa do Veículo (SADA)</Label>
+            <Input value={simPlate} onChange={(e) => setSimPlate(e.target.value)} className="focus-visible:ring-emerald-500" />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">Resultado da Vistoria</Label>
             <Select value={simResult} onValueChange={setSimResult}>
-              <SelectTrigger><SelectValue/></SelectTrigger>
+              <SelectTrigger className="focus:ring-emerald-500"><SelectValue/></SelectTrigger>
               <SelectContent>
-                <SelectItem value="approved">Aprovado (Verde)</SelectItem>
+                <SelectItem value="approved">Aprovado (Verde SADA)</SelectItem>
                 <SelectItem value="critical">Reprovado c/ NC Crítica (Vermelho)</SelectItem>
-                <SelectItem value="confidential">Aprovado mas c/ Campo Sigiloso (Roxo)</SelectItem>
+                <SelectItem value="confidential">Aprovado mas c/ Campo Sigiloso (Carbono)</SelectItem>
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={handleSimulate} className="w-full mt-2"><PlayCircle className="mr-2 size-4"/> Simular Sequenciamento</Button>
+          <Button onClick={handleSimulate} className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white"><PlayCircle className="mr-2 size-4"/> Simular Sequenciamento</Button>
         </CardContent>
       </Card>
       
       <div className="lg:col-span-2">
         <EnterpriseExcelGrid 
-          title="Matriz de Etapas do Fluxo" 
-          subtitle="Lista completa de checklists orquestrados no pátio."
+          title="Matriz de Etapas do Fluxo SADA" 
+          subtitle="Lista completa de checklists orquestrados no Pátio Zero-KM e oficinas."
           moduleName="orquestrador" 
           rows={gridRows} 
           columns={gridColumns} 
@@ -364,20 +364,20 @@ export function OrquestradorPage() {
 
     {/* Legacy API Robots display as per requirement to merge with API */}
     {query.data && query.data.items.length > 0 && (
-      <Card>
+      <Card className="border-border">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Automações de API em Background (Legado/Ativos)</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Automações de API em Background (Integração Sistemas SADA)</CardTitle>
           <CardDescription>Integrações assíncronas do sistema.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 md:grid-cols-2">
             {query.data.items.map(robot => (
-              <div key={robot.id} className="rounded border p-4 shadow-sm flex justify-between items-center bg-card">
+              <div key={robot.id} className="rounded border p-4 shadow-sm flex justify-between items-center bg-card border-border">
                 <div>
                   <h4 className="font-semibold text-sm">{robot.name}</h4>
                   <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{robot.description}</p>
                 </div>
-                <Button size="sm" variant={robot.enabled ? "outline" : "default"} onClick={() => toggle.mutate(robot.id)}>
+                <Button size="sm" variant={robot.enabled ? "outline" : "default"} className={robot.enabled ? "border-border hover:bg-zinc-100" : "bg-emerald-600 hover:bg-emerald-700 text-white"} onClick={() => toggle.mutate(robot.id)}>
                   {robot.enabled ? "Pausar" : "Ativar"}
                 </Button>
               </div>
@@ -389,59 +389,59 @@ export function OrquestradorPage() {
 
     {/* Dialogs */}
     <Dialog open={isNodeDialogOpen} onOpenChange={setIsNodeDialogOpen}>
-      <DialogContent>
+      <DialogContent className="border-border">
         <DialogHeader><DialogTitle>Adicionar Etapa Flutuante</DialogTitle></DialogHeader>
         <div className="space-y-4 py-2">
-          <div className="space-y-1.5"><Label>Título da Etapa</Label><Input value={newNodeTitle} onChange={e=>setNewNodeTitle(e.target.value)} placeholder="Ex: Portaria Recebimento" /></div>
+          <div className="space-y-1.5"><Label>Título da Etapa</Label><Input value={newNodeTitle} onChange={e=>setNewNodeTitle(e.target.value)} placeholder="Ex: Portaria Recebimento" className="focus-visible:ring-emerald-500" /></div>
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5"><Label>Departamento</Label><Input value={newNodeDept} onChange={e=>setNewNodeDept(e.target.value)} /></div>
-            <div className="space-y-1.5"><Label>Setor</Label><Input value={newNodeSector} onChange={e=>setNewNodeSector(e.target.value)} /></div>
+            <div className="space-y-1.5"><Label>Departamento</Label><Input value={newNodeDept} onChange={e=>setNewNodeDept(e.target.value)} className="focus-visible:ring-emerald-500" /></div>
+            <div className="space-y-1.5"><Label>Setor</Label><Input value={newNodeSector} onChange={e=>setNewNodeSector(e.target.value)} className="focus-visible:ring-emerald-500" /></div>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5"><Label>SLA (minutos)</Label><Input type="number" value={newNodeSla} onChange={e=>setNewNodeSla(e.target.value)} /></div>
+            <div className="space-y-1.5"><Label>SLA (minutos)</Label><Input type="number" value={newNodeSla} onChange={e=>setNewNodeSla(e.target.value)} className="focus-visible:ring-emerald-500" /></div>
             <div className="flex items-center pt-6 space-x-2">
-              <input type="checkbox" id="conf" checked={newRequiresConfidential} onChange={e=>setNewRequiresConfidential(e.target.checked)} className="rounded border-border"/>
+              <input type="checkbox" id="conf" checked={newRequiresConfidential} onChange={e=>setNewRequiresConfidential(e.target.checked)} className="rounded border-border text-emerald-600 focus:ring-emerald-500"/>
               <Label htmlFor="conf">Validação Sigilosa LGPD</Label>
             </div>
           </div>
         </div>
-        <DialogFooter><Button onClick={handleAddNode}>Adicionar ao Canvas</Button></DialogFooter>
+        <DialogFooter><Button onClick={handleAddNode} className="bg-emerald-600 hover:bg-emerald-700 text-white">Adicionar ao Canvas</Button></DialogFooter>
       </DialogContent>
     </Dialog>
 
     <Dialog open={isEdgeDialogOpen} onOpenChange={setIsEdgeDialogOpen}>
-      <DialogContent>
+      <DialogContent className="border-border">
         <DialogHeader><DialogTitle>Conectar Etapas (Transição)</DialogTitle></DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
             <Label>Etapa de Origem</Label>
             <Select value={newEdgeFrom} onValueChange={setNewEdgeFrom}>
-              <SelectTrigger><SelectValue placeholder="Selecione..."/></SelectTrigger>
+              <SelectTrigger className="focus:ring-emerald-500"><SelectValue placeholder="Selecione..."/></SelectTrigger>
               <SelectContent>{nodes.map(n=><SelectItem key={n.id} value={n.id}>{n.title}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
             <Label>Condição de Saída</Label>
             <Select value={newEdgeCondition} onValueChange={(v) => setNewEdgeCondition(v as ChecklistFlowEdge["condition"])}>
-              <SelectTrigger><SelectValue/></SelectTrigger>
+              <SelectTrigger className="focus:ring-emerald-500"><SelectValue/></SelectTrigger>
               <SelectContent>
-                <SelectItem value="on_approved">Aprovado (Verde)</SelectItem>
+                <SelectItem value="on_approved">Aprovado (Verde SADA)</SelectItem>
                 <SelectItem value="on_restrictions">Com Restrições (Âmbar)</SelectItem>
                 <SelectItem value="on_critical_nc">Reprovado / NC Crítica (Vermelho)</SelectItem>
-                <SelectItem value="on_confidential_flag">Campo Sigiloso / Auditoria (Roxo)</SelectItem>
+                <SelectItem value="on_confidential_flag">Campo Sigiloso / Auditoria (Carbono)</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
             <Label>Etapa de Destino</Label>
             <Select value={newEdgeTo} onValueChange={setNewEdgeTo}>
-              <SelectTrigger><SelectValue placeholder="Selecione..."/></SelectTrigger>
+              <SelectTrigger className="focus:ring-emerald-500"><SelectValue placeholder="Selecione..."/></SelectTrigger>
               <SelectContent>{nodes.map(n=><SelectItem key={n.id} value={n.id}>{n.title}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5"><Label>Rótulo Visível (Opcional)</Label><Input value={newEdgeLabel} onChange={e=>setNewEdgeLabel(e.target.value)} placeholder="Ex: Bloqueia e envia para oficina" /></div>
+          <div className="space-y-1.5"><Label>Rótulo Visível (Opcional)</Label><Input value={newEdgeLabel} onChange={e=>setNewEdgeLabel(e.target.value)} placeholder="Ex: Bloqueia e envia para oficina" className="focus-visible:ring-emerald-500" /></div>
         </div>
-        <DialogFooter><Button onClick={handleAddEdge}>Criar Conexão</Button></DialogFooter>
+        <DialogFooter><Button onClick={handleAddEdge} className="bg-emerald-600 hover:bg-emerald-700 text-white">Criar Conexão</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   </div>;

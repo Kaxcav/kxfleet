@@ -88,7 +88,7 @@ export function UnidadesPage() {
   const [companyForm, setCompanyForm] = useState({
     name: "",
     cnpj: "",
-    holdingName: "Grupo KxFleet Participações S.A.",
+    holdingName: "Grupo SADA Participações S.A.",
     entraTenantDomain: "corp.kxfleet.com.br",
     taxRegime: "Lucro Real" as "Lucro Real" | "Lucro Presumido" | "Simples Nacional",
   });
@@ -108,7 +108,7 @@ export function UnidadesPage() {
     departmentId: enterpriseState.departments[0]?.id ?? "dept-operacoes",
     name: "",
     code: "",
-    unitName: "Garagem Matriz SP",
+    unitName: "Matriz Betim/MG FIASA",
     requiresDualSignOff: false,
     riskLevel: "Médio" as "Alto" | "Médio" | "Baixo",
   });
@@ -229,7 +229,7 @@ export function UnidadesPage() {
           id: `sec-${Date.now()}`,
           departmentId: sectorForm.departmentId,
           departmentName: dept?.name ?? "Operações Logísticas",
-          companyName: dept?.companyName ?? "LogSul Transportes",
+          companyName: dept?.companyName ?? "SADA Transportes",
           code: sectorForm.code.trim().toUpperCase(),
           name: sectorForm.name.trim(),
           unitName: sectorForm.unitName.trim(),
@@ -260,9 +260,9 @@ export function UnidadesPage() {
     const comp = enterpriseState.companies.find((c) => c.id === dept?.companyId);
     return {
       id: sector.id,
-      companyName: comp?.name ?? sector.companyName ?? "LogSul Transportes",
-      cnpj: comp?.cnpj ?? "14.289.102/0001-74",
-      holdingName: comp?.tradeName ?? "Grupo KxFleet Participações S.A.",
+      companyName: comp?.name ?? sector.companyName ?? "SADA Transportes e Logística S.A.",
+      cnpj: comp?.cnpj ?? "17.330.124/0001-90",
+      holdingName: comp?.tradeName ?? "Grupo SADA Participações S.A.",
       departmentName: dept?.name ?? sector.departmentName,
       departmentCode: dept?.code ?? "OPS-LOG",
       sectorName: sector.name,
@@ -628,6 +628,7 @@ export function UnidadesPage() {
                     required
                     value={sectorForm.unitName}
                     onChange={(e) => setSectorForm((p) => ({ ...p, unitName: e.target.value }))}
+                    placeholder="Ex: Matriz Betim/MG FIASA, São Bernardo do Campo/SP, Igarapé/MG, Goiana/PE"
                     className="mt-1"
                   />
                 </div>

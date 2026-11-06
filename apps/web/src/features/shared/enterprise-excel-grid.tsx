@@ -93,7 +93,7 @@ export function EnterpriseExcelGrid<Row>({
   defaultGroupByKey = "none",
   emptyMessage = "Nenhum registro encontrado para os filtros de planilha selecionados.",
   extraToolbarActions,
-  actorEmail = "gestor.frota@transnorte.com.br",
+  actorEmail = "gestor.frota@sadatransportes.com.br",
   actorRole = "Gestor Corporativo O365 (Entra ID)",
 }: EnterpriseExcelGridProps<Row>) {
   const { state, setDensity, registerConfidentialReveal } = useEnterpriseStore();
@@ -323,7 +323,7 @@ export function EnterpriseExcelGrid<Row>({
           const isRevealed = Boolean(revealedCells[cellKey]);
           const rawValue = col.getValue(row);
           const stringValue =
-            rawValue === null || rawValue === undefined || rawValue === "" ? "—" : String(rawValue);
+            rawValue === null || rawValue === undefined || rawValue === "" ? "·" : String(rawValue);
 
           const requestReveal = () => {
             setBreakGlassTarget({
@@ -346,14 +346,14 @@ export function EnterpriseExcelGrid<Row>({
                   <span
                     className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] ${
                       isRevealed
-                        ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
                         : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
                     }`}
                   >
                     <Lock className="size-3 shrink-0" />
                     {isRevealed ? stringValue : maskConfidentialString(stringValue)}
                   </span>
-                  <Badge variant="outline" className="text-[10px]">
+                  <Badge variant="outline" className="text-[10px] rounded-sm border-zinc-200 dark:border-zinc-800">
                     {cat.badge}
                   </Badge>
                   <Button
@@ -395,19 +395,19 @@ export function EnterpriseExcelGrid<Row>({
   };
 
   return (
-    <Card className="border-border/80 shadow-sm">
-      <CardContent className="space-y-3 p-4">
+    <Card className="border border-border shadow-sm rounded-lg overflow-hidden">
+      <CardContent className="space-y-3 p-4 bg-background">
         {/* Top Header: Title + Export Buttons (Item 4, 5, 6) */}
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-semibold tracking-tight">{title}</h3>
-              <Badge variant="secondary" className="gap-1 font-mono text-[11px]">
+              <h3 className="text-base font-semibold tracking-tight text-foreground">{title}</h3>
+              <Badge variant="secondary" className="gap-1 font-mono text-[11px] rounded-sm bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 border-0">
                 <FileSpreadsheet className="size-3" /> Grid Organizável Estilo Excel
               </Badge>
               <Badge
                 variant="outline"
-                className="gap-1 border-emerald-500/40 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-300"
+                className="gap-1 border-emerald-500/40 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-300 rounded-sm"
               >
                 <ShieldCheck className="size-3" /> DLP Ativo: Exportação 100% Não Sigilosa (LGPD)
               </Badge>
@@ -421,30 +421,33 @@ export function EnterpriseExcelGrid<Row>({
               type="button"
               size="sm"
               variant="outline"
+              className="rounded-sm border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
               onClick={() => handleExport("pdf")}
               title="Exporta apenas colunas e dados NÃO sigilosos com Carimbo Jurídico LGPD Art. 46"
             >
-              <FileText className="size-3.5 text-rose-600" />
+              <FileText className="size-3.5 mr-1" />
               Exportar PDF
             </Button>
             <Button
               type="button"
               size="sm"
               variant="outline"
+              className="rounded-sm border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
               onClick={() => handleExport("xlsx")}
               title="Exporta planilha Excel (.xlsx) contendo exclusivamente dados não sigilosos"
             >
-              <FileSpreadsheet className="size-3.5 text-emerald-600" />
+              <FileSpreadsheet className="size-3.5 text-emerald-600 mr-1" />
               Exportar Excel (.xlsx)
             </Button>
             <Button
               type="button"
               size="sm"
               variant="outline"
+              className="rounded-sm border-zinc-300 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
               onClick={() => handleExport("csv")}
               title="Exporta arquivo CSV UTF-8 BOM sanitizado sem dados sigilosos"
             >
-              <Download className="size-3.5 text-sky-600" />
+              <Download className="size-3.5 mr-1" />
               Exportar CSV
             </Button>
           </div>
@@ -452,7 +455,7 @@ export function EnterpriseExcelGrid<Row>({
 
         {/* DLP Export Confirmation Banner */}
         {exportStatusBanner && (
-          <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200">
+          <div className="flex items-center justify-between gap-2 rounded border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200">
             <div className="flex items-center gap-2">
               <ShieldCheck className="size-4 shrink-0" />
               <span>{exportStatusBanner}</span>
@@ -461,7 +464,7 @@ export function EnterpriseExcelGrid<Row>({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-6 px-2 text-xs"
+              className="h-6 px-2 text-xs hover:bg-emerald-500/20"
               onClick={() => setExportStatusBanner(null)}
             >
               Fechar
@@ -470,21 +473,21 @@ export function EnterpriseExcelGrid<Row>({
         )}
 
         {/* Excel Control Ribbon: Search, Group-By, Column Chooser, Density, Filter Reset */}
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/30 p-2">
+        <div className="flex flex-wrap items-center gap-2 rounded border border-border bg-zinc-50 dark:bg-zinc-900/50 p-2">
           <div className="relative min-w-56 flex-1">
             <Search className="pointer-events-none absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
             <Input
               value={globalSearch}
               onChange={(e) => setGlobalSearch(e.target.value)}
               placeholder="Filtro rápido estilo Excel em todas as colunas públicas..."
-              className="h-8 pl-8 text-xs"
+              className="h-8 pl-8 text-xs bg-background rounded-sm border-zinc-300 dark:border-zinc-700"
             />
           </div>
 
           <div className="flex items-center gap-1.5">
             <FolderTree className="size-3.5 text-muted-foreground" />
             <Select value={groupByKey} onValueChange={setGroupByKey}>
-              <SelectTrigger className="h-8 w-44 text-xs" aria-label="Agrupar por coluna">
+              <SelectTrigger className="h-8 w-44 text-xs bg-background rounded-sm border-zinc-300 dark:border-zinc-700" aria-label="Agrupar por coluna">
                 <SelectValue placeholder="Agrupar por..." />
               </SelectTrigger>
               <SelectContent>
@@ -506,7 +509,7 @@ export function EnterpriseExcelGrid<Row>({
               value={state.layout.density}
               onValueChange={(value) => setDensity(value as LayoutDensity)}
             >
-              <SelectTrigger className="h-8 w-44 text-xs" aria-label="Densidade da planilha">
+              <SelectTrigger className="h-8 w-44 text-xs bg-background rounded-sm border-zinc-300 dark:border-zinc-700" aria-label="Densidade da planilha">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -521,7 +524,7 @@ export function EnterpriseExcelGrid<Row>({
             type="button"
             size="sm"
             variant="outline"
-            className="h-8 text-xs"
+            className="h-8 text-xs bg-background rounded-sm border-zinc-300 text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
             onClick={() => setShowColumnChooser((v) => !v)}
           >
             <Columns3 className="size-3.5" />
@@ -533,7 +536,7 @@ export function EnterpriseExcelGrid<Row>({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-8 text-xs text-destructive"
+              className="h-8 text-xs text-destructive hover:bg-destructive/10"
               onClick={clearAllFilters}
             >
               <X className="size-3.5" />
@@ -544,9 +547,9 @@ export function EnterpriseExcelGrid<Row>({
 
         {/* Column Visibility Chooser Drawer */}
         {showColumnChooser && (
-          <div className="rounded-lg border bg-card p-3 text-xs shadow-sm">
+          <div className="rounded border border-border bg-card p-3 text-xs shadow-sm">
             <div className="mb-2 flex items-center justify-between">
-              <span className="font-semibold">Personalizar Colunas Visíveis na Planilha</span>
+              <span className="font-semibold text-foreground">Personalizar Colunas Visíveis na Planilha</span>
               <div className="flex gap-2">
                 <Button
                   type="button"
@@ -581,13 +584,13 @@ export function EnterpriseExcelGrid<Row>({
                         visible ? [...prev, col.key] : prev.filter((k) => k !== col.key),
                       );
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium transition ${
+                    className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-medium transition ${
                       visible
-                        ? "border-primary/40 bg-primary/10 text-foreground"
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-foreground"
                         : "border-border bg-muted/40 text-muted-foreground line-through"
                     }`}
                   >
-                    {visible && <Check className="size-3 text-primary" />}
+                    {visible && <Check className="size-3 text-emerald-600" />}
                     {col.label}
                     {col.confidential && (
                       <Lock className="size-3 text-rose-500" aria-label="Campo Sigiloso LGPD" />
@@ -601,15 +604,15 @@ export function EnterpriseExcelGrid<Row>({
 
         {/* Active Column Filter Popover Panel (Excel AutoFilter style) */}
         {activeFilterCol && (
-          <div className="rounded-lg border border-primary/40 bg-card p-3 text-xs shadow-md">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b pb-2">
+          <div className="rounded border border-emerald-500/40 bg-card p-3 text-xs shadow-sm">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
               <div className="flex items-center gap-2">
-                <Filter className="size-3.5 text-primary" />
-                <span className="font-semibold">
-                  Filtro e Classificação Excel — Coluna: {activeFilterCol.label}
+                <Filter className="size-3.5 text-emerald-600" />
+                <span className="font-semibold text-foreground">
+                  Filtro e Classificação Excel: {activeFilterCol.label}
                 </span>
                 {activeFilterCol.confidential && (
-                  <Badge variant="destructive" className="text-[10px]">
+                  <Badge variant="destructive" className="text-[10px] rounded-sm">
                     Coluna Sigilosa (Protegida por DLP)
                   </Badge>
                 )}
@@ -621,7 +624,7 @@ export function EnterpriseExcelGrid<Row>({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-7 text-xs"
+                      className="h-7 text-xs rounded-sm border-zinc-300 text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
                       onClick={() => setSortRules([{ key: activeFilterCol.key, direction: "asc" }])}
                     >
                       <ArrowDownAZ className="size-3.5" /> Ordenar A → Z
@@ -630,7 +633,7 @@ export function EnterpriseExcelGrid<Row>({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-7 text-xs"
+                      className="h-7 text-xs rounded-sm border-zinc-300 text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
                       onClick={() => setSortRules([{ key: activeFilterCol.key, direction: "desc" }])}
                     >
                       <ArrowUpAZ className="size-3.5" /> Ordenar Z → A
@@ -650,12 +653,12 @@ export function EnterpriseExcelGrid<Row>({
             </div>
 
             {activeFilterCol.confidential ? (
-              <p className="text-muted-foreground">
+              <p className="text-muted-foreground mt-2">
                 Por exigência de segurança e LGPD (Art. 46), colunas com dados sigilosos cifrados em{" "}
                 <code>AES-256-GCM</code> não permitem listagem de valores em claro ou ordenação por inferência.
               </p>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2 mt-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Input
                     value={columnSearchText[activeFilterCol.key] ?? ""}
@@ -666,7 +669,7 @@ export function EnterpriseExcelGrid<Row>({
                       }))
                     }
                     placeholder={`Contém texto em "${activeFilterCol.label}"...`}
-                    className="h-7 max-w-xs text-xs"
+                    className="h-7 max-w-xs text-xs rounded-sm border-zinc-300 dark:border-zinc-700"
                   />
                   <Button
                     type="button"
@@ -695,7 +698,7 @@ export function EnterpriseExcelGrid<Row>({
                   </Button>
                 </div>
 
-                <div className="max-h-40 overflow-y-auto rounded border bg-muted/20 p-2">
+                <div className="max-h-40 overflow-y-auto rounded border border-border bg-zinc-50 dark:bg-zinc-900/50 p-2">
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-4">
                     {(uniqueValuesByColumn[activeFilterCol.key] ?? []).map((val) => {
                       const excluded = (columnExcludedValues[activeFilterCol.key] ?? []).includes(val);
@@ -708,7 +711,7 @@ export function EnterpriseExcelGrid<Row>({
                             type="checkbox"
                             checked={!excluded}
                             onChange={() => toggleExcludedValue(activeFilterCol.key, val)}
-                            className="rounded border-border"
+                            className="rounded-sm border-border text-emerald-600 focus:ring-emerald-600"
                           />
                           <span className="truncate" title={val}>
                             {val}
@@ -724,10 +727,10 @@ export function EnterpriseExcelGrid<Row>({
         )}
 
         {/* Main Excel Data Grid */}
-        <div className="overflow-x-auto rounded-md border">
+        <div className="overflow-x-auto rounded border border-border">
           <Table>
             <TableHeader>
-              <TableRow className="bg-muted/50">
+              <TableRow className="bg-zinc-100 dark:bg-zinc-900 border-b border-border hover:bg-zinc-100 dark:hover:bg-zinc-900">
                 {visibleColumns.map((col) => {
                   const sortIndex = sortRules.findIndex((r) => r.key === col.key);
                   const sortRule = sortIndex >= 0 ? sortRules[sortIndex] : undefined;
@@ -736,19 +739,19 @@ export function EnterpriseExcelGrid<Row>({
                     Boolean(columnSearchText[col.key]?.trim());
 
                   return (
-                    <TableHead key={col.key} className="whitespace-nowrap">
+                    <TableHead key={col.key} className="whitespace-nowrap font-medium text-zinc-700 dark:text-zinc-300">
                       <div className="flex items-center justify-between gap-1">
                         <button
                           type="button"
                           onClick={(e) => toggleSort(col.key, e.shiftKey)}
-                          className="inline-flex items-center gap-1 font-semibold hover:text-primary"
+                          className="inline-flex items-center gap-1 font-semibold hover:text-emerald-600 dark:hover:text-emerald-400"
                           title="Clique para ordenar (Shift+Clique para ordenação multicoluna estilo Excel)"
                         >
                           <span>{col.label}</span>
                           {col.confidential ? (
                             <Lock className="size-3 text-rose-500" aria-label="Campo Sigiloso LGPD (Expurgado na Exportação)" />
                           ) : sortRule ? (
-                            <span className="inline-flex items-center text-[10px] text-primary">
+                            <span className="inline-flex items-center text-[10px] text-emerald-600 dark:text-emerald-400">
                               {sortRule.direction === "asc" ? (
                                 <ArrowDownAZ className="size-3.5" />
                               ) : (
@@ -768,7 +771,7 @@ export function EnterpriseExcelGrid<Row>({
                           }
                           className={`rounded p-1 transition hover:bg-muted ${
                             hasColFilter || activeFilterColKey === col.key
-                              ? "bg-primary/15 text-primary"
+                              ? "bg-emerald-600/10 text-emerald-600 dark:text-emerald-400"
                               : "text-muted-foreground"
                           }`}
                           title={`Filtrar valores da coluna ${col.label}`}
@@ -782,7 +785,7 @@ export function EnterpriseExcelGrid<Row>({
               </TableRow>
             </TableHeader>
 
-            <TableBody>
+            <TableBody className="divide-y divide-border">
               {sortedRows.length === 0 ? (
                 <TableRow>
                   <TableCell
@@ -795,122 +798,24 @@ export function EnterpriseExcelGrid<Row>({
               ) : groupedRows ? (
                 groupedRows.map(([groupLabel, groupItems]) => (
                   <>
-                    <TableRow key={`group-${groupLabel}`} className="bg-muted/70 font-semibold">
+                    <TableRow key={`group-${groupLabel}`} className="bg-zinc-50 dark:bg-zinc-900/30 font-semibold border-y border-border">
                       <TableCell colSpan={visibleColumns.length} className="py-1.5 text-xs">
                         <div className="flex items-center justify-between">
-                          <span>
-                            Grupo ({columns.find((c) => c.key === groupByKey)?.label}):{" "}
-                            <strong>{groupLabel}</strong>
-                          </span>
-                          <Badge variant="secondary">{groupItems.length} registro(s)</Badge>
+                          <span>{groupLabel}</span>
+                          <span className="text-muted-foreground font-normal">{groupItems.length} itens</span>
                         </div>
                       </TableCell>
                     </TableRow>
-                    {groupItems.map((row, idx) => renderDataRow(row, idx))}
+                    {groupItems.map((row, index) => renderDataRow(row, index))}
                   </>
                 ))
               ) : (
-                sortedRows.map((row, idx) => renderDataRow(row, idx))
+                sortedRows.map((row, index) => renderDataRow(row, index))
               )}
             </TableBody>
           </Table>
         </div>
-
-        {/* Excel Status Bar Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-          <div className="flex flex-wrap items-center gap-3">
-            <span>
-              Exibindo <strong className="text-foreground">{sortedRows.length}</strong> de{" "}
-              <strong className="text-foreground">{rows.length}</strong> registro(s)
-            </span>
-            <span>•</span>
-            <span>
-              Colunas na exportação pública:{" "}
-              <strong className="text-foreground">{dlpPreview.headers.length}</strong>
-            </span>
-            {dlpPreview.redactedColumnCount > 0 && (
-              <>
-                <span>•</span>
-                <span className="inline-flex items-center gap-1 font-medium text-rose-600 dark:text-rose-400">
-                  <ShieldAlert className="size-3.5" />
-                  {dlpPreview.redactedColumnCount} coluna(s) sigilosa(s) bloqueada(s) pelo Hard Gate DLP nas exportações PDF/XLSX/CSV
-                </span>
-              </>
-            )}
-          </div>
-          <div className="font-mono text-[11px]">
-            Dica: Shift + Clique no cabeçalho para ordenação multicoluna estilo Excel
-          </div>
-        </div>
       </CardContent>
-
-      {/* Audited Break-Glass Modal for Revealing Confidential Field on Screen (Item 7 & 8) */}
-      <Dialog
-        open={Boolean(breakGlassTarget)}
-        onOpenChange={(open) => {
-          if (!open) setBreakGlassTarget(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Lock className="size-4 text-rose-600" />
-              Acesso Auditado a Campo Sigiloso (Break-Glass LGPD)
-            </DialogTitle>
-            <DialogDescription>
-              Este campo está cifrado no cofre seguro (<code>AES-256-GCM</code>, chave <code>k1</code>).
-              A visualização em tela exige justificativa formal registrada na trilha imutável de auditoria
-              (LGPD Art. 37 e Art. 46). Mesmo após revelado em tela, este dado{" "}
-              <strong>jamais será incluído em exportações PDF, Excel ou CSV</strong>.
-            </DialogDescription>
-          </DialogHeader>
-
-          {breakGlassTarget && (
-            <div className="space-y-3 py-2 text-xs">
-              <div className="grid grid-cols-2 gap-2 rounded-md border bg-muted/40 p-2.5">
-                <div>
-                  <span className="text-muted-foreground">Módulo / Tabela:</span>
-                  <p className="font-semibold">{moduleName}</p>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Campo Sigiloso:</span>
-                  <p className="font-semibold">{breakGlassTarget.fieldLabel}</p>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Classificação Legal:</span>
-                  <p className="font-semibold">
-                    {LGPD_CATEGORIES[breakGlassTarget.classification].label}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-muted-foreground">Credencial Federada O365:</span>
-                  <p className="font-mono">{actorEmail}</p>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="break-glass-reason">Justificativa Obrigatória para Auditoria LGPD</Label>
-                <Input
-                  id="break-glass-reason"
-                  value={breakGlassReason}
-                  onChange={(e) => setBreakGlassReason(e.target.value)}
-                  placeholder="Informe o motivo operacional/jurídico para desenmascarar este campo..."
-                />
-              </div>
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setBreakGlassTarget(null)}>
-              Cancelar
-            </Button>
-            <Button type="button" onClick={confirmBreakGlassReveal}>
-              <Eye className="mr-1.5 size-4" />
-              Registrar Auditoria e Revelar em Tela
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </Card>
   );
 }

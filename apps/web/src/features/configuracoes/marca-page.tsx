@@ -48,11 +48,18 @@ interface CorporateThemePreset {
 
 const CORPORATE_PRESETS: readonly CorporateThemePreset[] = [
   {
-    id: "kxfleet-orange",
-    label: "Laranja Operacional KxFleet",
-    lightOklch: "oklch(0.65 0.2 40)",
-    darkOklch: "oklch(0.75 0.18 45)",
-    badge: "Padrão Frota",
+    id: "sada-green",
+    label: "Verde SADA Transportes",
+    lightOklch: "oklch(0.50 0.155 152)",
+    darkOklch: "oklch(0.68 0.17 152)",
+    badge: "SADA Oficial",
+  },
+  {
+    id: "sada-esg",
+    label: "SADA ESG & Bioenergia",
+    lightOklch: "oklch(0.55 0.16 145)",
+    darkOklch: "oklch(0.70 0.16 145)",
+    badge: "SADA Bio",
   },
   {
     id: "m365-azure",
@@ -62,25 +69,11 @@ const CORPORATE_PRESETS: readonly CorporateThemePreset[] = [
     badge: "Entra ID / O365",
   },
   {
-    id: "ecofrota-emerald",
-    label: "Verde EcoFrota & QSMS",
-    lightOklch: "oklch(0.58 0.15 152)",
-    darkOklch: "oklch(0.72 0.15 155)",
-    badge: "ESG / QSMS",
-  },
-  {
     id: "executive-slate",
-    label: "Grafite Executivo Blindado",
+    label: "Carbono SADA / Industrial",
     lightOklch: "oklch(0.42 0.05 250)",
     darkOklch: "oklch(0.68 0.05 250)",
-    badge: "Holding / Auditoria",
-  },
-  {
-    id: "amber-logistics",
-    label: "Âmbar Varejo & Distribuição",
-    lightOklch: "oklch(0.66 0.17 62)",
-    darkOklch: "oklch(0.76 0.17 65)",
-    badge: "Alta Visibilidade",
+    badge: "SADA Holding",
   },
 ];
 
