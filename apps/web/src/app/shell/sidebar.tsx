@@ -23,19 +23,10 @@ export function SadaEmblem({ className }: { className?: string }) {
       className={cn("size-8 shrink-0", className)}
       aria-hidden="true"
     >
-      <rect width="36" height="36" rx="5" fill="#007A33" />
-      <path
-        d="M7 24.5L13.8 11.5H19.4L12.6 24.5H7Z"
-        fill="#FFFFFF"
-      />
-      <path
-        d="M15.4 24.5L22.2 11.5H27.8L21 24.5H15.4Z"
-        fill="#6EE7B7"
-      />
-      <path
-        d="M23.8 24.5L27.2 18H30L26.6 24.5H23.8Z"
-        fill="#FFFFFF"
-      />
+      <rect width="36" height="36" rx="8" fill="#007A33" />
+      <path d="M7.5 24.5L14 11.5H19.2L12.7 24.5H7.5Z" fill="#FFFFFF" />
+      <path d="M15.6 24.5L22.1 11.5H27.3L20.8 24.5H15.6Z" fill="#86EFAC" />
+      <path d="M23.7 24.5L27 18H29.6L26.3 24.5H23.7Z" fill="#FFFFFF" />
     </svg>
   );
 }
@@ -43,40 +34,36 @@ export function SadaEmblem({ className }: { className?: string }) {
 function Brand({ bootstrap, collapsed }: { bootstrap: Bootstrap; collapsed: boolean }) {
   const branding = bootstrap.active_tenant.branding;
   const rawTitle = branding?.name ?? bootstrap.active_tenant.name;
-  const displayTitle = rawTitle.toLowerCase().includes("logsul")
-    ? "SADA Logística"
-    : rawTitle.toLowerCase().includes("transnorte")
-      ? "SADA Transportes"
-      : rawTitle;
+  const isLogistica = rawTitle.toLowerCase().includes("logsul") || rawTitle.toLowerCase().includes("logística");
 
   return (
     <div
       className={cn(
-        "flex h-16 items-center gap-3 border-b border-white/[0.08] bg-[#06100B] px-4",
+        "flex h-15 items-center gap-3 px-4",
         collapsed && "justify-center px-2"
       )}
     >
       {branding?.logo_url ? (
         <img
           src={branding.logo_url}
-          alt={`Logo ${displayTitle}`}
-          className="size-8 shrink-0 rounded object-contain"
+          alt={`Logo ${rawTitle}`}
+          className="size-8 shrink-0 rounded-lg object-contain"
         />
       ) : (
         <SadaEmblem />
       )}
       {!collapsed && (
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-bold tracking-tight text-white">
-              {displayTitle}
+          <div className="flex items-baseline gap-1.5">
+            <span className="truncate text-[15px] font-extrabold tracking-[-0.03em] text-white">
+              SADA
             </span>
-            <span className="rounded bg-[#007A33]/30 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-emerald-300 border border-emerald-500/30">
-              CCE
+            <span className="truncate text-[13px] font-medium tracking-[-0.01em] text-emerald-400">
+              {isLogistica ? "Logística" : "Transportes"}
             </span>
           </div>
-          <p className="truncate font-mono text-[10px] tracking-tight text-zinc-400">
-            GRUPO SADA · FROTA & ZERO-KM
+          <p className="truncate text-[11px] font-medium text-zinc-400">
+            Frota Cegonheira & Zero-KM
           </p>
         </div>
       )}
@@ -92,16 +79,16 @@ export function SidebarContent({
   onLogout,
 }: SidebarContentProps) {
   return (
-    <div className="flex h-full flex-col bg-[#08150E] text-zinc-100 select-none">
+    <div className="flex h-full flex-col bg-[#07120C] text-zinc-100 select-none">
       <Brand bootstrap={bootstrap} collapsed={collapsed} />
       <nav
-        className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-2.5 py-4"
+        className="scrollbar-thin flex-1 space-y-5 overflow-y-auto px-3 py-3"
         aria-label="Navegação principal"
       >
         {navigation.map((group) => (
           <div key={group.label}>
             {!collapsed && (
-              <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-400/70">
+              <p className="mb-1.5 px-2.5 text-[11px] font-semibold tracking-[0.04em] text-zinc-500">
                 {group.label}
               </p>
             )}
@@ -119,15 +106,15 @@ export function SidebarContent({
                       activeOptions={{ exact: item.to === "/" }}
                       activeProps={{
                         className:
-                          "bg-[#007A33]/25 text-white font-medium border-l-2 border-[#00C853] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]",
+                          "bg-[#007A33] text-white font-semibold shadow-[0_1px_2px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.18)] [&_svg]:text-white",
                       }}
                       inactiveProps={{
                         className:
-                          "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100 border-l-2 border-transparent",
+                          "text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100 [&_svg]:text-zinc-400 hover:[&_svg]:text-emerald-400",
                       }}
-                      className="flex h-8.5 items-center gap-2.5 rounded-r px-2.5 text-[13px] transition-colors focus-visible:outline-1 focus-visible:outline-emerald-500"
+                      className="flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13px] transition-all duration-150 focus-visible:outline-1 focus-visible:outline-emerald-500"
                     >
-                      <Icon className="size-4 shrink-0 text-emerald-400/90" aria-hidden="true" />
+                      <Icon className="size-4 shrink-0 transition-colors" aria-hidden="true" />
                       {!collapsed && <span className="truncate">{item.label}</span>}
                     </Link>
                   </li>
@@ -141,36 +128,41 @@ export function SidebarContent({
             to={developerItem.to}
             onClick={onNavigate}
             className={cn(
-              "flex h-8.5 items-center gap-2.5 rounded px-2.5 text-[13px] text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-100",
+              "flex h-8.5 items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-100",
               collapsed && "justify-center"
             )}
             aria-label={collapsed ? developerItem.label : undefined}
           >
-            <developerItem.icon className="size-4 text-emerald-400/80" aria-hidden="true" />
+            <developerItem.icon className="size-4 text-zinc-400" aria-hidden="true" />
             {!collapsed && developerItem.label}
           </Link>
         )}
       </nav>
-      <div className="border-t border-white/[0.08] bg-[#06100B] p-2.5">
+      <div className="p-3">
         {!collapsed && (
-          <div className="mb-2 rounded border border-white/[0.07] bg-white/[0.03] px-2.5 py-2">
-            <div className="flex items-center justify-between gap-1">
-              <span className="truncate text-xs font-medium text-zinc-100">
-                {bootstrap.user.name}
-              </span>
-              <ShieldCheck className="size-3.5 shrink-0 text-emerald-400" />
+          <div className="mb-2 flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#007A33]/30 text-xs font-bold text-emerald-300">
+              {bootstrap.user.name.slice(0, 2).toUpperCase()}
             </div>
-            <p className="mt-0.5 truncate font-mono text-[10px] text-zinc-400">
-              O365 SSO · DLP LGPD ATIVO
-            </p>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center justify-between gap-1">
+                <span className="truncate text-xs font-semibold text-zinc-100">
+                  {bootstrap.user.name}
+                </span>
+                <ShieldCheck className="size-3.5 shrink-0 text-emerald-400" />
+              </div>
+              <p className="truncate text-[11px] text-zinc-400">
+                Microsoft 365 · LGPD Ativo
+              </p>
+            </div>
           </div>
         )}
         <Button
           variant="ghost"
           size={collapsed ? "icon" : "sm"}
           className={cn(
-            "w-full text-zinc-300 hover:bg-white/[0.07] hover:text-white",
-            !collapsed && "justify-start text-xs"
+            "w-full text-zinc-400 hover:bg-white/[0.06] hover:text-white",
+            !collapsed && "justify-start text-xs font-medium"
           )}
           onClick={onLogout}
           aria-label="Sair da conta"
@@ -184,11 +176,11 @@ export function SidebarContent({
         <Button
           variant="ghost"
           size="icon"
-          className="absolute top-20 -right-3 hidden size-6 rounded border border-border bg-card text-foreground shadow-xs lg:inline-flex"
+          className="absolute top-5 -right-3 hidden size-6 rounded-full border border-white/15 bg-[#0C1F15] text-zinc-300 shadow-sm hover:bg-[#133021] hover:text-white lg:inline-flex"
           onClick={onCollapse}
           aria-label={collapsed ? "Expandir menu" : "Recolher menu"}
         >
-          {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+          {collapsed ? <PanelLeftOpen className="size-3.5" aria-hidden="true" /> : <PanelLeftClose className="size-3.5" aria-hidden="true" />}
         </Button>
       )}
     </div>
@@ -199,7 +191,7 @@ export function DesktopSidebar(props: SidebarContentProps) {
   return (
     <aside
       className={cn(
-        "relative fixed inset-y-0 left-0 z-30 hidden border-r border-white/[0.08] transition-[width] lg:block",
+        "relative fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-200 lg:block",
         props.collapsed ? "w-16" : "w-60"
       )}
     >
@@ -215,7 +207,7 @@ export function MobileSidebar({
 }: SidebarContentProps & { open: boolean; onOpenChange(open: boolean): void }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-72 border-white/[0.08] bg-[#08150E] p-0" showCloseButton>
+      <SheetContent side="left" className="w-72 border-white/[0.08] bg-[#07120C] p-0" showCloseButton>
         <SheetHeader className="sr-only">
           <SheetTitle>Navegação principal</SheetTitle>
           <SheetDescription>Módulos operacionais SADA Transportes</SheetDescription>

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   Bell,
   Building2,
   CalendarDays,
-  Lock,
+  ChevronRight,
   MapPin,
   Menu,
   Moon,
@@ -47,6 +47,7 @@ interface TopbarProps {
 
 export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
   const { theme, toggleTheme } = useTheme();
   const [commandOpen, setCommandOpen] = useState(false);
@@ -74,52 +75,27 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
     void navigate({ to: "/veiculos", search: (previous: AppSearch) => ({ ...previous, q: value }) });
   };
 
-  return (
-    <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
-      {/* Tier 1: SADA Industrial Telemetry Micro-Bar */}
-      <div className="hidden border-b border-white/[0.08] bg-[#06100B] px-4 py-1 text-[11px] text-zinc-300 md:flex md:items-center md:justify-between md:px-6">
-        <div className="flex items-center gap-3 font-mono">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-400">
-            <span className="size-1.5 rounded-full bg-emerald-400" />
-            GRUPO SADA · CENTRAL DE TELEMETRIA E VISTORIAS (CCE)
-          </span>
-          <span className="text-zinc-600">|</span>
-          <span className="text-zinc-400">
-            POLOS: BETIM FIASA · SÃO BERNARDO · IGARAPÉ · GOIANA
-          </span>
-        </div>
-        <div className="flex items-center gap-3 font-mono">
-          <Link
-            to="/configuracoes/auditoria"
-            className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-emerald-300 transition-colors"
-          >
-            <ShieldCheck className="size-3.5 text-emerald-400" />
-            <span>ENTRA ID (O365): {entState.o365Profile.email}</span>
-          </Link>
-          <span className="text-zinc-600">|</span>
-          <Link
-            to="/configuracoes/auditoria"
-            className="inline-flex items-center gap-1 text-emerald-400 hover:underline"
-          >
-            <Lock className="size-3" />
-            <span>DLP LGPD ART. 46 · AES-256-GCM ATIVO</span>
-          </Link>
-        </div>
-      </div>
+  const allNavItems = navigation.flatMap((g) => g.items);
+  const currentNav =
+    allNavItems.find((item) =>
+      item.to === "/" ? location.pathname === "/" : location.pathname.startsWith(item.to)
+    ) ?? { label: "Operação" };
 
-      {/* Tier 2: Precision Operational Controls */}
-      <div className="flex min-h-13 flex-wrap items-center gap-2 px-3 py-1.5 md:px-6">
+  return (
+    <header className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background/90 px-4 py-2 backdrop-blur-md md:px-6">
+      {/* Left: Contextual Breadcrumb & Tenant Switcher */}
+      <div className="flex items-center gap-2">
         <Button
           variant="ghost"
           size="icon"
-          className="lg:hidden"
+          className="size-8 lg:hidden"
           onClick={onOpenMenu}
           aria-label="Abrir navegação"
         >
-          <Menu aria-hidden="true" />
+          <Menu className="size-4" aria-hidden="true" />
         </Button>
 
-        {bootstrap.tenants.length > 1 && (
+        {bootstrap.tenants.length > 1 ? (
           <div>
             <Label htmlFor="tenant-selector" className="sr-only">
               Empresa SADA ativa
@@ -139,7 +115,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
               <SelectTrigger
                 id="tenant-selector"
                 aria-label="Selecionar tenant"
-                className="h-8 max-w-48 text-xs font-medium"
+                className="h-8 border-transparent bg-transparent px-2 text-[13px] font-semibold shadow-none hover:bg-muted/60"
               >
                 <SelectValue placeholder="Empresa" />
               </SelectTrigger>
@@ -152,8 +128,20 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
               </SelectContent>
             </Select>
           </div>
+        ) : (
+          <span className="text-[13px] font-semibold text-muted-foreground">
+            SADA Transportes
+          </span>
         )}
 
+        <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />
+        <span className="text-[13px] font-semibold tracking-[-0.015em] text-foreground">
+          {currentNav.label}
+        </span>
+      </div>
+
+      {/* Center: Unified Segmented Filter Bar (Linear / Attio Style) */}
+      <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border/80 bg-muted/35 p-1">
         <div>
           <Label htmlFor="unit-selector" className="sr-only">
             Unidade Operacional
@@ -165,10 +153,10 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
             <SelectTrigger
               id="unit-selector"
               aria-label="Selecionar unidade"
-              className="h-8 max-w-44 text-xs"
+              className="h-7 max-w-40 border-0 bg-transparent px-2.5 text-xs font-medium shadow-none hover:bg-background/80"
             >
               <MapPin className="size-3.5 text-primary" aria-hidden="true" />
-              <SelectValue placeholder="Todos os pátios" />
+              <SelectValue placeholder="Todos os polos" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os polos SADA</SelectItem>
@@ -181,7 +169,9 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
           </Select>
         </div>
 
-        <div className="hidden lg:flex items-center gap-1.5 border-l border-border pl-2.5">
+        <span className="hidden h-4 w-px bg-border lg:block" />
+
+        <div className="hidden lg:flex items-center gap-1">
           <Label htmlFor="dept-selector" className="sr-only">
             Departamento
           </Label>
@@ -191,7 +181,10 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
               updateEnt((prev) => ({ ...prev, activeDepartmentId: dept, activeSectorId: "all" }))
             }
           >
-            <SelectTrigger id="dept-selector" className="h-8 max-w-44 text-xs">
+            <SelectTrigger
+              id="dept-selector"
+              className="h-7 max-w-40 border-0 bg-transparent px-2.5 text-xs font-medium shadow-none hover:bg-background/80"
+            >
               <Building2 className="mr-1 size-3.5 text-muted-foreground" />
               <SelectValue placeholder="Departamento" />
             </SelectTrigger>
@@ -205,11 +198,13 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
             </SelectContent>
           </Select>
 
+          <span className="h-4 w-px bg-border" />
+
           <Select
             value={entState.activeSectorId}
             onValueChange={(sec) => updateEnt((prev) => ({ ...prev, activeSectorId: sec }))}
           >
-            <SelectTrigger className="h-8 max-w-44 text-xs">
+            <SelectTrigger className="h-7 max-w-38 border-0 bg-transparent px-2.5 text-xs font-medium shadow-none hover:bg-background/80">
               <SelectValue placeholder="Setor Ativo" />
             </SelectTrigger>
             <SelectContent>
@@ -229,7 +224,9 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
           </Select>
         </div>
 
-        <div className="desktop-only border-l border-border pl-2.5">
+        <span className="desktop-only h-4 w-px bg-border" />
+
+        <div className="desktop-only">
           <Label htmlFor="period-selector" className="sr-only">
             Período
           </Label>
@@ -246,91 +243,102 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
             <SelectTrigger
               id="period-selector"
               aria-label="Selecionar período"
-              className="h-8 text-xs"
+              className="h-7 border-0 bg-transparent px-2.5 text-xs font-medium shadow-none hover:bg-background/80"
             >
               <CalendarDays className="size-3.5 text-muted-foreground" aria-hidden="true" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="today">Turno de Hoje</SelectItem>
+              <SelectItem value="today">Hoje</SelectItem>
               <SelectItem value="7d">Últimos 7 dias</SelectItem>
               <SelectItem value="30d">Últimos 30 dias</SelectItem>
               <SelectItem value="month">Mês vigente</SelectItem>
             </SelectContent>
           </Select>
         </div>
+      </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          className="hidden h-8 min-w-52 justify-start text-xs text-muted-foreground xl:flex"
+      {/* Right: Spotlight Search, Governance Status & Executive Pitch */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
           onClick={() => setCommandOpen(true)}
+          className="hidden h-8 items-center gap-2.5 rounded-lg border border-border/80 bg-muted/25 px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground xl:inline-flex"
         >
           <Search className="size-3.5" aria-hidden="true" />
-          <span>Placa, chassi ou motorista</span>
-          <kbd className="ml-auto rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+          <span>Buscar frota ou módulo</span>
+          <kbd className="rounded bg-background px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground shadow-2xs border border-border/60">
             Ctrl K
           </kbd>
+        </button>
+
+        <Link
+          to="/configuracoes/auditoria"
+          className="hidden items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/12 dark:text-emerald-300 2xl:inline-flex"
+          title="Autenticação Microsoft 365 e Proteção DLP LGPD Ativas"
+        >
+          <ShieldCheck className="size-3.5 text-primary" />
+          <span>O365 · LGPD Ativo</span>
+        </Link>
+
+        <Button
+          size="sm"
+          variant="default"
+          className="hidden h-8 rounded-lg px-3 text-xs font-semibold shadow-xs sm:inline-flex"
+          onClick={() =>
+            void navigate({ to: "/apresentacao", search: (previous: AppSearch) => previous })
+          }
+        >
+          <Presentation className="size-3.5" aria-hidden="true" />
+          <span>Dossiê SADA</span>
         </Button>
 
-        <div className="ml-auto flex items-center gap-1.5">
-          <Button
-            size="sm"
-            variant="default"
-            className="hidden h-8 text-xs font-semibold sm:inline-flex"
-            onClick={() =>
-              void navigate({ to: "/apresentacao", search: (previous: AppSearch) => previous })
-            }
-          >
-            <Presentation className="size-3.5" aria-hidden="true" />
-            <span>Dossiê SADA · KxFleet vs. Power BI</span>
-          </Button>
-          <div className="desktop-only px-1">
-            <LiveIndicator
-              updatedAt={stream.updatedAt}
-              connected={stream.status === "connected"}
-            />
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8 xl:hidden"
-            onClick={() => setCommandOpen(true)}
-            aria-label="Abrir busca"
-          >
-            <Search className="size-4" aria-hidden="true" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            onClick={() =>
-              void navigate({ to: "/alertas", search: (previous: AppSearch) => previous })
-            }
-            aria-label="Abrir alertas e notificações"
-          >
-            <Bell className="size-4" aria-hidden="true" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
-          >
-            {theme === "dark" ? (
-              <Sun className="size-4" aria-hidden="true" />
-            ) : (
-              <Moon className="size-4" aria-hidden="true" />
-            )}
-          </Button>
+        <div className="desktop-only px-0.5">
+          <LiveIndicator
+            updatedAt={stream.updatedAt}
+            connected={stream.status === "connected"}
+          />
         </div>
+
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 rounded-lg xl:hidden"
+          onClick={() => setCommandOpen(true)}
+          aria-label="Abrir busca"
+        >
+          <Search className="size-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 rounded-lg"
+          onClick={() =>
+            void navigate({ to: "/alertas", search: (previous: AppSearch) => previous })
+          }
+          aria-label="Abrir alertas e notificações"
+        >
+          <Bell className="size-4" aria-hidden="true" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 rounded-lg"
+          onClick={toggleTheme}
+          aria-label={theme === "dark" ? "Ativar tema claro" : "Ativar tema escuro"}
+        >
+          {theme === "dark" ? (
+            <Sun className="size-4" aria-hidden="true" />
+          ) : (
+            <Moon className="size-4" aria-hidden="true" />
+          )}
+        </Button>
       </div>
 
       <CommandDialog
         open={commandOpen}
         onOpenChange={setCommandOpen}
-        title="Terminal de Comando SADA"
+        title="Navegação Rápida SADA"
         description="Busque por placa cegonheira, chassi ou operador, ou salte para qualquer módulo."
       >
         <CommandInput

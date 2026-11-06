@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, AlertDescription, AlertTitle, Badge, Button, Skeleton } from "ui";
-import { Building2, Lock, Network, ShieldCheck, WifiOff } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle, Button, Skeleton } from "ui";
+import { WifiOff } from "lucide-react";
+import { cn } from "cn";
 import { GuidedTourBanner } from "../../features/apresentacao/executive-carousel";
 import { bootstrapQueryOptions } from "../../lib/auth";
 import { logout, setActiveTenant } from "../../lib/api";
@@ -19,7 +20,9 @@ export function Shell() {
   const { state: enterpriseState, update } = useEnterpriseStore();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [online, setOnline] = useState(() => navigator.onLine);
-  const { data: bootstrap, isPending, error, refetch } = useQuery(bootstrapQueryOptions(search.tenant));
+  const { data: bootstrap, isPending, error, refetch } = useQuery(
+    bootstrapQueryOptions(search.tenant)
+  );
   const tenantId = bootstrap?.active_tenant.id ?? "";
   const stream = useStream(tenantId, queryClient);
 
@@ -70,10 +73,11 @@ export function Shell() {
     );
   }
 
-  const activeCompany = enterpriseState.companies[0];
-
   return (
-    <div className="min-h-screen bg-background" data-density={enterpriseState.layout.density}>
+    <div
+      className="min-h-screen bg-[#07120C] text-foreground"
+      data-density={enterpriseState.layout.density}
+    >
       <a
         href="#conteudo"
         className="fixed top-2 left-2 z-50 -translate-y-20 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:translate-y-0"
@@ -94,82 +98,53 @@ export function Shell() {
         }
         onLogout={doLogout}
       />
-      <MobileSidebar bootstrap={bootstrap} open={mobileOpen} onOpenChange={setMobileOpen} onLogout={doLogout} />
-      <div className={collapsed ? "lg:pl-16" : "lg:pl-60"}>
-        <Topbar bootstrap={bootstrap} search={search} stream={stream} onOpenMenu={() => setMobileOpen(true)} />
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/35 px-4 py-1.5 text-[11px] text-muted-foreground md:px-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 font-medium text-foreground">
-              <Building2 className="size-3.5 text-primary" />
-              {activeCompany
-                ? `${activeCompany.tradeName} • ${bootstrap.active_tenant.name} (${activeCompany.cnpj})`
-                : bootstrap.active_tenant.name}
-            </span>
-            <span>•</span>
-            <Badge variant="outline" className="h-5 gap-1 text-[10px]">
-              <Network className="size-3 text-sky-600" />
-              SSO O365 / Entra ID: {enterpriseState.o365Profile.email}
-            </Badge>
-            <Badge
-              variant="outline"
-              className="h-5 gap-1 border-emerald-500/40 bg-emerald-500/10 text-[10px] text-emerald-700 dark:text-emerald-300"
-            >
-              <ShieldCheck className="size-3" />
-              DLP LGPD Ativo ({enterpriseState.confidentialVault.length} campos sigilosos AES-256-GCM protegidos)
-            </Badge>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void navigate({ to: "/orquestrador", search: (prev) => prev })}
-              className="font-medium text-primary hover:underline"
-            >
-              Fluxo Conectável ({enterpriseState.checklistFlows.nodes.length} nós)
-            </button>
-            <span>•</span>
-            <button
-              type="button"
-              onClick={() => void navigate({ to: "/indicadores", search: (prev) => prev })}
-              className="font-medium text-primary hover:underline"
-            >
-              BI Inteligente ({enterpriseState.customBiWidgets.length} widgets)
-            </button>
-            <span>•</span>
-            <button
-              type="button"
-              onClick={() => void navigate({ to: "/configuracoes/auditoria", search: (prev) => prev })}
-              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-            >
-              <Lock className="size-3" />
-              Testes de Segurança (10/10)
-            </button>
-          </div>
-        </div>
-        {(!online || stream.status === "reconnecting") && (
-          <Alert className="rounded-none border-x-0 border-t-0" role="status">
-            <WifiOff aria-hidden="true" />
-            <AlertTitle>{online ? "Conexão ao vivo interrompida" : "Você está offline"}</AlertTitle>
-            <AlertDescription>
-              A navegação continua disponível. A reconexão e a retomada dos eventos acontecem automaticamente.
-            </AlertDescription>
-          </Alert>
+      <MobileSidebar
+        bootstrap={bootstrap}
+        open={mobileOpen}
+        onOpenChange={setMobileOpen}
+        onLogout={doLogout}
+      />
+
+      {/* 2026 Linear / Attio Floating Architectural Sheet */}
+      <div
+        className={cn(
+          "min-h-screen transition-[padding] duration-200 lg:py-2.5 lg:pr-2.5",
+          collapsed ? "lg:pl-16" : "lg:pl-60"
         )}
-        <main
-          id="conteudo"
-          className={`mx-auto max-w-[1600px] ${
-            enterpriseState.layout.density === "compact"
-              ? "p-2.5 md:p-4"
-              : enterpriseState.layout.density === "comfortable"
-                ? "p-5 md:p-8"
-                : "p-4 md:p-6"
-          }`}
-          tabIndex={-1}
-        >
+      >
+        <div className="flex min-h-screen flex-col overflow-hidden bg-background shadow-[0_12px_48px_-12px_rgba(0,0,0,0.45)] lg:min-h-[calc(100vh-1.25rem)] lg:rounded-2xl lg:border lg:border-white/[0.08]">
+          <Topbar
+            bootstrap={bootstrap}
+            search={search}
+            stream={stream}
+            onOpenMenu={() => setMobileOpen(true)}
+          />
+          {(!online || stream.status === "reconnecting") && (
+            <Alert className="rounded-none border-x-0 border-t-0" role="status">
+              <WifiOff aria-hidden="true" />
+              <AlertTitle>
+                {!online ? "Sem conexão com a internet" : "Reconectando à operação ao vivo"}
+              </AlertTitle>
+              <AlertDescription>
+                Os dados exibidos podem estar desatualizados até que a conexão seja restabelecida.
+              </AlertDescription>
+            </Alert>
+          )}
           <GuidedTourBanner tourStep={search.tour} />
-          <div key={location.pathname} className="animate-route-enter">
+          <main
+            id="conteudo"
+            key={location.pathname}
+            className={`animate-route-enter mx-auto w-full max-w-[1600px] flex-1 ${
+              enterpriseState.layout.density === "compact"
+                ? "p-3 md:p-4 text-xs"
+                : enterpriseState.layout.density === "comfortable"
+                  ? "p-6 md:p-8 text-base"
+                  : "p-5 md:p-7"
+            }`}
+          >
             <Outlet />
-          </div>
-        </main>
+          </main>
+        </div>
       </div>
     </div>
   );

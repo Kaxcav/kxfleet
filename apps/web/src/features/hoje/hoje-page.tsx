@@ -131,37 +131,32 @@ export function HojePage() {
     <div className="space-y-6">
       {!search.tour && <ExecutiveDemoCarousel compact initialStep={1} />}
 
-      <div className="flex flex-col justify-between gap-3 border-b border-border pb-4 md:flex-row md:items-end">
+      <div className="flex flex-col justify-between gap-3 border-b border-border/70 pb-4 md:flex-row md:items-end">
         <div>
-          <div className="flex items-center gap-2 font-mono text-[11px] font-semibold text-primary">
-            <span>SADA TRANSPORTES E LOGÍSTICA S.A.</span>
-            <span>·</span>
-            <span>TELEMETRIA DE PÁTIOS & FROTA CEGONHEIRA</span>
-          </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
-            Comando Diário de Operação
+          <h1 className="text-2xl font-bold tracking-[-0.025em] text-foreground">
+            Comando Diário da Frota
           </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             Monitoramento em tempo real de vistorias pré-viagem, bloqueios de rampa, desvios críticos e conformidade LGPD.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" asChild className="h-8 text-xs">
+          <Button size="sm" variant="outline" asChild className="h-8 rounded-lg text-xs font-medium">
             <Link to="/orquestrador">
               <Network className="size-3.5 text-primary" />
-              Fluxo DAG de Checklists
+              Fluxo Conectável
             </Link>
           </Button>
-          <Button size="sm" variant="outline" asChild className="h-8 text-xs">
+          <Button size="sm" variant="outline" asChild className="h-8 rounded-lg text-xs font-medium">
             <Link to="/configuracoes/auditoria">
               <Lock className="size-3.5 text-primary" />
-              Cofre LGPD & Testes DLP
+              Cofre LGPD & Testes
             </Link>
           </Button>
-          <Button size="sm" asChild className="h-8 text-xs font-semibold">
+          <Button size="sm" asChild className="h-8 rounded-lg text-xs font-semibold">
             <Link to="/checklists">
               <CheckCircle2 className="size-3.5" />
-              Executar Vistoria Técnica
+              Nova Vistoria Técnica
             </Link>
           </Button>
         </div>
@@ -169,107 +164,107 @@ export function HojePage() {
 
       <FreshnessWarning seconds={data.freshness_s} />
 
-      {/* 1px Architectural Hairline Telemetry Matrix (Anti-Slop Precision Grid) */}
+      {/* Architectural Bento Grid (Calm Density, Tabular Sans) */}
       <section
         aria-label="Indicadores de hoje"
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border xl:grid-cols-5"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/80 bg-border/80 xl:grid-cols-5"
       >
         <a
           href={routeWithSearch("/checklists", search, { period: "today", from: undefined, to: undefined })}
-          className="group bg-card p-4 transition-colors hover:bg-accent/40"
+          className="group bg-card p-5 transition-colors hover:bg-accent/40"
         >
-          <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-            <span>VISTORIAS NO TURNO</span>
-            <span className="text-primary">META DIÁRIA</span>
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>Vistorias no turno</span>
+            <span className="font-semibold text-primary">Meta diária</span>
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold tabular-nums tracking-tight text-foreground">
+          <div className="mt-2.5 text-3xl font-bold tabular-nums tracking-[-0.03em] text-foreground">
             {summary.checklists_today}
-            <span className="text-base font-normal text-muted-foreground">/{summary.expected}</span>
+            <span className="text-lg font-medium text-muted-foreground">/{summary.expected}</span>
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground group-hover:text-foreground">
-            Conjuntos inspecionados nos polos SADA →
+          <p className="mt-1.5 text-xs text-muted-foreground group-hover:text-foreground">
+            Conjuntos inspecionados hoje →
           </p>
         </a>
 
         <a
           href={routeWithSearch("/checklists", search, { result: "rejected", period: "today", from: undefined, to: undefined })}
-          className="group bg-card p-4 transition-colors hover:bg-accent/40"
+          className="group bg-card p-5 transition-colors hover:bg-accent/40"
         >
-          <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-            <span>LAUDOS REPROVADOS</span>
-            <span className={summary.rejected_today > 0 ? "text-destructive font-semibold" : "text-primary"}>
-              {summary.rejected_today > 0 ? "ATENÇÃO" : "NOMINAL"}
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>Laudos reprovados</span>
+            <span className={summary.rejected_today > 0 ? "font-semibold text-destructive" : "font-semibold text-primary"}>
+              {summary.rejected_today > 0 ? "Atenção" : "Nominal"}
             </span>
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold tabular-nums tracking-tight text-foreground">
+          <div className="mt-2.5 text-3xl font-bold tabular-nums tracking-[-0.03em] text-foreground">
             {summary.rejected_today}
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground group-hover:text-foreground">
-            Retidos em triagem técnica de pátio →
+          <p className="mt-1.5 text-xs text-muted-foreground group-hover:text-foreground">
+            Retidos em triagem de pátio →
           </p>
         </a>
 
         <a
           href={routeWithSearch("/nao-conformidades", search, { status: "open", severity: "critical" })}
-          className="group bg-card p-4 transition-colors hover:bg-accent/40"
+          className="group bg-card p-5 transition-colors hover:bg-accent/40"
         >
-          <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-            <span>NC CRÍTICAS ABERTAS</span>
-            <span className={summary.critical_nc_open > 0 ? "text-destructive font-semibold" : "text-primary"}>
-              SLA OFICINA
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>NC críticas abertas</span>
+            <span className={summary.critical_nc_open > 0 ? "font-semibold text-destructive" : "font-semibold text-primary"}>
+              SLA Oficina
             </span>
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold tabular-nums tracking-tight text-foreground">
+          <div className="mt-2.5 text-3xl font-bold tabular-nums tracking-[-0.03em] text-foreground">
             {summary.critical_nc_open}
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground group-hover:text-foreground">
-            Avarias severas exigindo O.S. imediata →
+          <p className="mt-1.5 text-xs text-muted-foreground group-hover:text-foreground">
+            Avarias exigindo O.S. imediata →
           </p>
         </a>
 
         <a
           href={routeWithSearch("/veiculos", search, { status: "blocked" })}
-          className="group bg-card p-4 transition-colors hover:bg-accent/40"
+          className="group bg-card p-5 transition-colors hover:bg-accent/40"
         >
-          <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-            <span>FROTA BLOQUEADA</span>
-            <span className="text-amber-600 dark:text-amber-400 font-semibold">TRAVA PORTARIA</span>
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>Frota bloqueada</span>
+            <span className="font-semibold text-amber-600 dark:text-amber-400">Portaria</span>
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold tabular-nums tracking-tight text-foreground">
+          <div className="mt-2.5 text-3xl font-bold tabular-nums tracking-[-0.03em] text-foreground">
             {summary.vehicles_blocked}
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground group-hover:text-foreground">
-            Impedidos de saída no portão fiscal →
+          <p className="mt-1.5 text-xs text-muted-foreground group-hover:text-foreground">
+            Impedidos de saída fiscal →
           </p>
         </a>
 
         <a
           href={routeWithSearch("/veiculos", search, { attention: "overdue" })}
-          className="group col-span-2 bg-card p-4 transition-colors hover:bg-accent/40 xl:col-span-1"
+          className="group col-span-2 bg-card p-5 transition-colors hover:bg-accent/40 xl:col-span-1"
         >
-          <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground">
-            <span>PENDENTES DE INSPEÇÃO</span>
-            <span className="text-muted-foreground">&gt; 48H</span>
+          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+            <span>Pendentes de inspeção</span>
+            <span className="text-muted-foreground">&gt; 48h</span>
           </div>
-          <div className="mt-2 font-mono text-2xl font-bold tabular-nums tracking-tight text-foreground">
+          <div className="mt-2.5 text-3xl font-bold tabular-nums tracking-[-0.03em] text-foreground">
             {summary.vehicles_overdue}
           </div>
-          <p className="mt-1 text-[11px] text-muted-foreground group-hover:text-foreground">
-            Cegonheiras aguardando checklist pré-viagem →
+          <p className="mt-1.5 text-xs text-muted-foreground group-hover:text-foreground">
+            Aguardando checklist pré-viagem →
           </p>
         </a>
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Card className="border-border shadow-none">
-          <CardHeader className="border-b border-border py-3.5">
+        <Card className="rounded-xl border-border/80 shadow-none">
+          <CardHeader className="border-b border-border/70 py-4">
             <CardTitle className="flex items-center justify-between text-sm font-semibold">
               <span className="flex items-center gap-2">
                 <AlertOctagon className="size-4 text-status-critical" aria-hidden="true" />
                 Fila de Intervenção Imediata (Pátio & Oficina)
               </span>
-              <span className="font-mono text-[11px] font-normal text-muted-foreground">
-                PRIORIDADE CRÍTICA
+              <span className="text-xs font-medium text-muted-foreground">
+                Prioridade crítica
               </span>
             </CardTitle>
           </CardHeader>
@@ -278,14 +273,14 @@ export function HojePage() {
           </CardContent>
         </Card>
 
-        <Card className="border-border shadow-none">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border py-3.5">
+        <Card className="rounded-xl border-border/80 shadow-none">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border/70 py-4">
             <CardTitle className="text-sm font-semibold">
-              Telemetria de Vistorias Recentes
+              Vistorias Recentes em Tempo Real
             </CardTitle>
-            <Button variant="ghost" size="sm" asChild className="h-7 text-xs">
+            <Button variant="ghost" size="sm" asChild className="h-7 text-xs font-medium">
               <a href={routeWithSearch("/checklists", search)}>
-                Abrir grade completa
+                Abrir todas
                 <ArrowRight className="size-3.5" aria-hidden="true" />
               </a>
             </Button>
@@ -299,13 +294,13 @@ export function HojePage() {
         </Card>
       </div>
 
-      <Card className="border-border shadow-none">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border py-3.5">
+      <Card className="rounded-xl border-border/80 shadow-none">
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border/70 py-4">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <BellRing className="size-4 text-primary" aria-hidden="true" />
             Alertas de Anomalia & Regras Operacionais SADA
           </CardTitle>
-          <Button variant="ghost" size="sm" asChild className="h-7 text-xs">
+          <Button variant="ghost" size="sm" asChild className="h-7 text-xs font-medium">
             <a href={routeWithSearch("/alertas", search, { status: "triggered" })}>
               Gerenciar regras
               <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -318,7 +313,7 @@ export function HojePage() {
               Nenhum desvio estatístico ativo. Todos os polos SADA operam dentro dos limites de SLA.
             </p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-border/70">
               {data.alerts_open.map((alert) => (
                 <li
                   key={alert.id}
@@ -327,23 +322,23 @@ export function HojePage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={alert.severity} />
-                      <strong className="text-xs font-semibold">
+                      <strong className="text-sm font-semibold">
                         {alert.rule_name ?? "Alerta operacional SADA"}
                       </strong>
                     </div>
-                    <p className="mt-1 font-mono text-xs text-muted-foreground">
+                    <p className="mt-1 text-xs tabular-nums text-muted-foreground">
                       {alert.subject_label ?? alert.subject_id} · observado{" "}
                       {alert.explanation.observed ?? "0"} · baseline{" "}
                       {alert.explanation.baseline ?? "0"}
                     </p>
-                    <time className="font-mono text-[11px] text-muted-foreground" dateTime={alert.triggered_at}>
+                    <time className="text-xs tabular-nums text-muted-foreground" dateTime={alert.triggered_at}>
                       {formatDateTime(alert.triggered_at)}
                     </time>
                   </div>
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-7 text-xs"
+                    className="h-8 rounded-lg text-xs font-medium"
                     disabled={acknowledge.isPending}
                     onClick={() => acknowledge.mutate(alert)}
                   >
