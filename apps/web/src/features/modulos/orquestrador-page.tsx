@@ -1,133 +1,20 @@
-import { useId, useMemo } from "react";
+import { useState, useRef, type MouseEvent as ReactMouseEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, CheckCircle2, Clock3, GitBranch, Pause, Play, SkipForward, TimerReset, Workflow, XCircle, Zap } from "lucide-react";
+import { 
+  Bot, Clock3, Workflow, Plus, Trash2, ArrowRight, PlayCircle, ShieldAlert, PlaySquare, Move
+} from "lucide-react";
 import { toast } from "sonner";
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, KpiTile } from "ui";
-import { opsApi, type AutomationRobot, type RobotNode } from "../../lib/ops-api";
-import { ErrorState, formatDateTime, PageSkeleton } from "../shared/states";
+import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Label, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "ui";
+import { opsApi, type AutomationRobot } from "../../lib/ops-api";
+import { ErrorState, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
-import { formatDecimal, formatPercent } from "./module-utils";
+import { useEnterpriseStore, type ChecklistFlowNode, type ChecklistFlowEdge } from "../../lib/enterprise-lgpd";
+import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 
 const robotsQueryKey = ["ops", "robots"] as const;
-const nodeWidth = 264;
-const nodeHeight = 164;
-const columnGap = 96;
-const rowGap = 24;
-const graphPadding = 24;
-const graphHeader = 52;
 
-const auditedNodeTypes: Record<string, string> = {
-  "trigger:form-answered": "Gatilho por formulário respondido",
-  "trigger:preventive": "Gatilho da calculadora preventiva",
-  "condition:form-answer": "Condição sobre resposta do checklist",
-  "action:update-field": "Atualização automática de campo",
-  "action:move-card": "Movimentação de card no Kanban",
-  "action:send-email": "Envio de comunicação",
-  "action:schedule-formanswer": "Agendamento de formulário e OS",
-};
-
-const statusLabels: Record<AutomationRobot["last_status"], string> = {
-  success: "Sucesso",
-  skipped: "Ignorada",
-  failed: "Falha",
-};
-
-interface NodePosition {
-  x: number;
-  y: number;
-}
-
-function RobotDag({ robot }: { robot: AutomationRobot }) {
-  const markerId = useId().replaceAll(":", "");
-  const layout = useMemo(() => {
-    const nodesByKey = new Map(robot.nodes.map((node) => [node.node_key, node]));
-    const depths = new Map<string, number>();
-    const visiting = new Set<string>();
-
-    function depthOf(node: RobotNode): number {
-      const cached = depths.get(node.node_key);
-      if (cached !== undefined) return cached;
-      if (visiting.has(node.node_key)) return 0;
-      visiting.add(node.node_key);
-      const parents = node.parent_keys.map((key) => nodesByKey.get(key)).filter((parent): parent is RobotNode => Boolean(parent));
-      const depth = parents.length === 0 ? 0 : Math.max(...parents.map(depthOf)) + 1;
-      visiting.delete(node.node_key);
-      depths.set(node.node_key, depth);
-      return depth;
-    }
-
-    const maxDepth = robot.nodes.reduce((maximum, node) => Math.max(maximum, depthOf(node)), 0);
-    const levels = Array.from({ length: maxDepth + 1 }, (_, depth) => robot.nodes.filter((node) => depthOf(node) === depth));
-    const maxRows = Math.max(1, ...levels.map((level) => level.length));
-    const positions = new Map<string, NodePosition>();
-
-    levels.forEach((level, depth) => {
-      const levelHeight = level.length * nodeHeight + Math.max(0, level.length - 1) * rowGap;
-      const fullHeight = maxRows * nodeHeight + Math.max(0, maxRows - 1) * rowGap;
-      const offsetY = (fullHeight - levelHeight) / 2;
-      level.forEach((node, index) => {
-        positions.set(node.node_key, {
-          x: graphPadding + depth * (nodeWidth + columnGap),
-          y: graphHeader + offsetY + index * (nodeHeight + rowGap),
-        });
-      });
-    });
-
-    return {
-      positions,
-      levels,
-      width: graphPadding * 2 + levels.length * nodeWidth + Math.max(0, levels.length - 1) * columnGap,
-      height: graphHeader + graphPadding + maxRows * nodeHeight + Math.max(0, maxRows - 1) * rowGap,
-    };
-  }, [robot.nodes]);
-
-  if (robot.nodes.length === 0) {
-    return <EmptyState icon={Workflow} title="DAG ainda não configurado" description="Este robô não possui gatilhos, condições ou ações para visualizar." />;
-  }
-
-  return <div className="overflow-x-auto rounded-lg border bg-muted/20 p-3" aria-label={`Grafo acíclico direcionado do robô ${robot.name}`}>
-    <div className="relative min-w-full" style={{ width: layout.width, height: layout.height }}>
-      {layout.levels.map((level, depth) => {
-        const kind = level[0]?.node_kind;
-        const label = kind === "trigger" ? "Trigger" : kind === "condition" ? "Condition" : "Actions";
-        return <div key={depth} className="absolute top-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground" style={{ left: graphPadding + depth * (nodeWidth + columnGap), width: nodeWidth }}>
-          <span className="grid size-6 place-items-center rounded-full border bg-background font-mono">{depth + 1}</span>{label}
-        </div>;
-      })}
-      <svg className="pointer-events-none absolute inset-0 text-muted-foreground" width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`} aria-hidden="true">
-        <defs>
-          <marker id={markerId} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
-            <path d="M0,0 L8,4 L0,8 Z" fill="currentColor" />
-          </marker>
-        </defs>
-        {robot.nodes.flatMap((node) => node.parent_keys.map((parentKey) => {
-          const source = layout.positions.get(parentKey);
-          const target = layout.positions.get(node.node_key);
-          if (!source || !target) return null;
-          const sourceX = source.x + nodeWidth;
-          const sourceY = source.y + nodeHeight / 2;
-          const targetX = target.x;
-          const targetY = target.y + nodeHeight / 2;
-          const curve = Math.max(36, (targetX - sourceX) / 2);
-          return <path key={`${parentKey}-${node.node_key}`} d={`M ${sourceX} ${sourceY} C ${sourceX + curve} ${sourceY}, ${targetX - curve} ${targetY}, ${targetX} ${targetY}`} fill="none" stroke="currentColor" strokeWidth="1.5" markerEnd={`url(#${markerId})`} opacity="0.65" />;
-        }))}
-      </svg>
-      {robot.nodes.map((node) => {
-        const position = layout.positions.get(node.node_key);
-        if (!position) return null;
-        const Icon = node.node_kind === "trigger" ? Zap : node.node_kind === "condition" ? GitBranch : Play;
-        const kindLabel = node.node_kind === "trigger" ? "Trigger" : node.node_kind === "condition" ? "Condition" : "Action";
-        return <article key={node.node_key} className="absolute flex flex-col rounded-lg border bg-card p-3 shadow-sm" style={{ left: position.x, top: position.y, width: nodeWidth, height: nodeHeight }}>
-          <div className="flex items-center justify-between gap-2">
-            <Badge variant={node.node_kind === "trigger" ? "secondary" : node.node_kind === "condition" ? "outline" : "default"}><Icon aria-hidden="true" />{kindLabel}</Badge>
-            <span className="font-mono text-[10px] text-muted-foreground">{node.node_key}</span>
-          </div>
-          <h4 className="mt-2 line-clamp-3 text-sm font-medium leading-5">{node.label}</h4>
-          <code className="mt-auto block truncate pt-2 font-mono text-[10px] text-muted-foreground" title={auditedNodeTypes[node.type] ?? node.type}>{node.type}</code>
-        </article>;
-      })}
-    </div>
-  </div>;
+function generateId() {
+  return Math.random().toString(36).substring(2, 9);
 }
 
 export function OrquestradorPage() {
@@ -137,7 +24,7 @@ export function OrquestradorPage() {
     mutationFn: (id: string) => opsApi.executeRobot(id),
     onSuccess: ({ robot }) => {
       queryClient.setQueryData<{ items: AutomationRobot[] }>(robotsQueryKey, (current) => current ? { items: current.items.map((item) => item.id === robot.id ? robot : item) } : current);
-      toast.success(`Disparo de “${robot.name}” executado com sucesso.`);
+      toast.success(`Disparo executado com sucesso.`);
     },
     onError: (error) => toast.error(error.message),
   });
@@ -150,66 +37,412 @@ export function OrquestradorPage() {
     onError: (error) => toast.error(error.message),
   });
 
-  const header = <ModuleHeader slug="orquestrador" title="Orquestrador de robôs" description="Automações auditáveis com gatilhos, condições e ações conectadas em um DAG visual." />;
+  const { state, update } = useEnterpriseStore();
+  const { nodes, edges } = state.checklistFlows;
+
+  const [draggingNode, setDraggingNode] = useState<string | null>(null);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  
+  const canvasRef = useRef<HTMLDivElement>(null);
+
+  const handlePointerDown = (e: ReactMouseEvent, id: string, x: number, y: number) => {
+    e.stopPropagation();
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+    setDragOffset({ x: clickX - x, y: clickY - y });
+    setDraggingNode(id);
+  };
+
+  const handlePointerMove = (e: ReactMouseEvent) => {
+    if (!draggingNode || !canvasRef.current) return;
+    const rect = canvasRef.current.getBoundingClientRect();
+    let newX = e.clientX - rect.left - dragOffset.x;
+    let newY = e.clientY - rect.top - dragOffset.y;
+    newX = Math.max(0, Math.min(newX, 1500));
+    newY = Math.max(0, Math.min(newY, 1500));
+
+    update((prev) => ({
+      ...prev,
+      checklistFlows: {
+        ...prev.checklistFlows,
+        nodes: prev.checklistFlows.nodes.map(n => 
+          n.id === draggingNode ? { ...n, x: newX, y: newY } : n
+        )
+      }
+    }));
+  };
+
+  const handlePointerUp = () => {
+    setDraggingNode(null);
+  };
+
+  // Dialog states
+  const [isNodeDialogOpen, setIsNodeDialogOpen] = useState(false);
+  const [isEdgeDialogOpen, setIsEdgeDialogOpen] = useState(false);
+
+  // Add Node State
+  const [newNodeTitle, setNewNodeTitle] = useState("");
+  const [newNodeTemplate, setNewNodeTemplate] = useState("Vistoria Padrão");
+  const [newNodeDept, setNewNodeDept] = useState("Operações");
+  const [newNodeSector, setNewNodeSector] = useState("Pátio");
+  const [newNodeSla, setNewNodeSla] = useState("15");
+  const [newRequiresConfidential, setNewRequiresConfidential] = useState(false);
+
+  const handleAddNode = () => {
+    const nextOrder = nodes.length > 0 ? Math.max(...nodes.map(n => n.stepOrder)) + 1 : 1;
+    const newNode: ChecklistFlowNode = {
+      id: `node-${generateId()}`,
+      stepOrder: nextOrder,
+      title: newNodeTitle || `Etapa ${nextOrder}`,
+      templateName: newNodeTemplate,
+      companyName: state.activeCompanyId,
+      departmentName: newNodeDept,
+      sectorName: newNodeSector,
+      x: 100,
+      y: 100,
+      slaMinutes: parseInt(newNodeSla, 10) || 15,
+      blocksVehicleOnNok: true,
+      requiresConfidentialCheck: newRequiresConfidential,
+      status: "idle",
+    };
+    update(prev => ({
+      ...prev,
+      checklistFlows: {
+        ...prev.checklistFlows,
+        nodes: [...prev.checklistFlows.nodes, newNode]
+      }
+    }));
+    setIsNodeDialogOpen(false);
+    toast.success("Nó flutuante adicionado ao Canvas.");
+  };
+
+  const handleDeleteNode = (id: string) => {
+    update(prev => ({
+      ...prev,
+      checklistFlows: {
+        nodes: prev.checklistFlows.nodes.filter(n => n.id !== id),
+        edges: prev.checklistFlows.edges.filter(e => e.fromNodeId !== id && e.toNodeId !== id)
+      }
+    }));
+  };
+
+  // Add Edge State
+  const [newEdgeFrom, setNewEdgeFrom] = useState("");
+  const [newEdgeTo, setNewEdgeTo] = useState("");
+  const [newEdgeCondition, setNewEdgeCondition] = useState<"on_approved" | "on_restrictions" | "on_critical_nc" | "on_confidential_flag">("on_approved");
+  const [newEdgeLabel, setNewEdgeLabel] = useState("");
+
+  const handleAddEdge = () => {
+    if (!newEdgeFrom || !newEdgeTo) return toast.error("Selecione origem e destino.");
+    const newEdge: ChecklistFlowEdge = {
+      id: `edge-${generateId()}`,
+      fromNodeId: newEdgeFrom,
+      toNodeId: newEdgeTo,
+      condition: newEdgeCondition,
+      label: newEdgeLabel || "Nova Conexão"
+    };
+    update(prev => ({
+      ...prev,
+      checklistFlows: {
+        ...prev.checklistFlows,
+        edges: [...prev.checklistFlows.edges, newEdge]
+      }
+    }));
+    setIsEdgeDialogOpen(false);
+    toast.success("Conexão criada.");
+  };
+
+  const handleDeleteEdge = (id: string) => {
+    update(prev => ({
+      ...prev,
+      checklistFlows: {
+        ...prev.checklistFlows,
+        edges: prev.checklistFlows.edges.filter(e => e.id !== id)
+      }
+    }));
+  };
+
+  // Simulator
+  const [simPlate, setSimPlate] = useState("ABC1D23");
+  const [simResult, setSimResult] = useState("approved");
+  const [simActiveNode, setSimActiveNode] = useState<string | null>(null);
+  
+  const handleSimulate = () => {
+    if (nodes.length === 0) return;
+    const startNode = nodes.reduce((a, b) => a.stepOrder < b.stepOrder ? a : b);
+    setSimActiveNode(startNode.id);
+    
+    toast.success(`Iniciando simulação para veículo ${simPlate}...`, { duration: 1500 });
+    
+    setTimeout(() => {
+      let matchingEdges = edges.filter(e => e.fromNodeId === startNode.id);
+      let targetCondition = "on_approved";
+      if (simResult === "critical") targetCondition = "on_critical_nc";
+      if (simResult === "confidential") targetCondition = "on_confidential_flag";
+      
+      const edge = matchingEdges.find(e => e.condition === targetCondition) || matchingEdges[0];
+      if (edge) {
+        setSimActiveNode(edge.toNodeId);
+        toast.info(`Condição atingida! Movendo para o próximo setor: ${nodes.find(n => n.id === edge.toNodeId)?.sectorName}`, { duration: 2500 });
+      } else {
+        setSimActiveNode(null);
+        toast.warning("Fim do fluxo atingido. Sem conexões correspondentes.");
+      }
+    }, 2000);
+  };
+
+  const header = <ModuleHeader slug="orquestrador" title="Orquestrador de Fluxos & Automações" description="Sequencie a execução de checklists, defina gatilhos LGPD e simule roteamentos de veículos." />;
   if (query.isPending) return <>{header}<PageSkeleton cards={4} /></>;
   if (query.error) return <>{header}<ErrorState error={query.error} onRetry={() => void query.refetch()} /></>;
 
-  const robots = query.data.items;
-  const activeRobots = robots.filter((robot) => robot.enabled).length;
-  const runs = robots.reduce((total, robot) => total + robot.runs_count, 0);
-  const successful = robots.filter((robot) => robot.last_status === "success").length;
-  const successRate = robots.length > 0 ? (successful / robots.length) * 100 : 0;
-  const savedHours = (runs * 12) / 60;
+  const gridRows = nodes.map(n => ({
+    id: n.id,
+    step: n.stepOrder,
+    title: n.title,
+    dept: n.departmentName,
+    sector: n.sectorName,
+    sla: n.slaMinutes,
+    confidential: n.requiresConfidentialCheck
+  }));
 
-  return <div>
+  type FlowGridRow = (typeof gridRows)[number];
+
+  const gridColumns: EnterpriseExcelGridColumn<FlowGridRow>[] = [
+    { key: "step", label: "Ordem", getValue: (r) => r.step },
+    { key: "title", label: "Título do Checklist", getValue: (r) => r.title },
+    { key: "dept", label: "Departamento", getValue: (r) => r.dept },
+    { key: "sector", label: "Setor", getValue: (r) => r.sector },
+    { key: "sla", label: "SLA (min)", getValue: (r) => r.sla },
+    { key: "confidential", label: "Trava Sigilo (LGPD)", getValue: (r) => r.confidential ? "Sim" : "Não" },
+  ];
+
+  return <div className="space-y-6 pb-20">
     {header}
-    <section aria-label="KPIs de automação" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <KpiTile label="Robôs ativos" value={`${activeRobots}/${robots.length}`} intent={activeRobots > 0 ? "ok" : "neutral"} />
-      <KpiTile label="Execuções no período" value={runs} intent="neutral" />
-      <KpiTile label="Taxa de sucesso" value={formatPercent(successRate)} intent={successRate >= 90 ? "ok" : "warn"} />
-      <KpiTile label="Tempo economizado" value={`${formatDecimal(savedHours, 1)} h`} intent="ok" />
-    </section>
-    <p className="mt-3 text-xs leading-5 text-muted-foreground">A taxa considera a última execução de cada robô. O tempo economizado é uma estimativa de 12 minutos de trabalho manual evitados por execução.</p>
+    
+    <Card className="border-border">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Workflow className="size-5" />
+          Construtor Visual de Fluxo Flutuável (Canvas DAG)
+        </CardTitle>
+        <CardDescription>
+          Arraste e solte as etapas. Conecte saídas lógicas de checklists para direcionar veículos no pátio automaticamente.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="mb-4 flex flex-wrap gap-2">
+          <Button onClick={() => setIsNodeDialogOpen(true)} variant="default" size="sm">
+            <Plus className="mr-1 size-4"/> Nova Etapa
+          </Button>
+          <Button onClick={() => setIsEdgeDialogOpen(true)} variant="outline" size="sm">
+            <ArrowRight className="mr-1 size-4"/> Conectar Etapas
+          </Button>
+        </div>
 
-    {robots.length === 0 ? <div className="mt-6"><EmptyState icon={Bot} title="Nenhum robô configurado" description="Quando uma automação for cadastrada, seus gatilhos e ações aparecerão aqui." action={<Button onClick={() => void query.refetch()}>Atualizar robôs</Button>} /></div> : <div className="mt-6 space-y-6">
-      {robots.map((robot) => {
-        const executing = execute.isPending && execute.variables === robot.id;
-        const toggling = toggle.isPending && toggle.variables === robot.id;
-        return <Card key={robot.id}>
-          <CardHeader>
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-              <div className="max-w-4xl">
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle className="flex items-center gap-2"><Bot className="size-5" aria-hidden="true" />{robot.name}</CardTitle>
-                  <Badge variant={robot.enabled ? "secondary" : "outline"}>{robot.enabled ? "Ativo" : "Pausado"}</Badge>
+        <div 
+          ref={canvasRef}
+          className="relative h-[600px] w-full overflow-hidden rounded-xl border bg-slate-50/50 shadow-inner dark:bg-slate-900/50"
+          onMouseMove={handlePointerMove}
+          onMouseUp={handlePointerUp}
+          onMouseLeave={handlePointerUp}
+        >
+          {/* Background grid */}
+          <div className="pointer-events-none absolute inset-0 opacity-[0.03] dark:opacity-[0.05]" style={{ backgroundImage: 'radial-gradient(#000 1px, transparent 1px)', backgroundSize: '24px 24px' }}></div>
+          
+          <svg className="pointer-events-none absolute inset-0 h-full w-full">
+            <defs>
+              <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#10b981" />
+              </marker>
+              <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#f59e0b" />
+              </marker>
+              <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#ef4444" />
+              </marker>
+              <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#8b5cf6" />
+              </marker>
+            </defs>
+            {edges.map(e => {
+              const source = nodes.find(n => n.id === e.fromNodeId);
+              const target = nodes.find(n => n.id === e.toNodeId);
+              if (!source || !target) return null;
+              
+              const startX = source.x + 280;
+              const startY = source.y + 70;
+              const endX = target.x;
+              const endY = target.y + 70;
+              
+              const d = `M ${startX} ${startY} C ${startX + 80} ${startY}, ${endX - 80} ${endY}, ${endX} ${endY}`;
+              
+              let color = "#10b981";
+              let marker = "url(#arrow-green)";
+              if (e.condition === "on_restrictions") { color = "#f59e0b"; marker = "url(#arrow-amber)"; }
+              if (e.condition === "on_critical_nc") { color = "#ef4444"; marker = "url(#arrow-red)"; }
+              if (e.condition === "on_confidential_flag") { color = "#8b5cf6"; marker = "url(#arrow-purple)"; }
+              
+              return (
+                <g key={e.id}>
+                  <path d={d} fill="none" stroke={color} strokeWidth="3" markerEnd={marker} className="opacity-80 transition-all hover:opacity-100 hover:stroke-[4px]" style={{ pointerEvents: 'auto', cursor: 'pointer' }} onClick={() => handleDeleteEdge(e.id)} />
+                  <text x={(startX + endX)/2} y={(startY + endY)/2 - 10} fill={color} fontSize="12" textAnchor="middle" fontWeight="bold" className="pointer-events-none drop-shadow-md bg-white">{e.label}</text>
+                </g>
+              );
+            })}
+          </svg>
+
+          {nodes.map(n => (
+            <div 
+              key={n.id}
+              onMouseDown={(e) => handlePointerDown(e, n.id, n.x, n.y)}
+              className={`absolute cursor-grab active:cursor-grabbing flex w-[280px] flex-col rounded-xl border bg-card p-4 shadow-lg transition-shadow hover:shadow-xl ${simActiveNode === n.id ? 'ring-4 ring-primary ring-offset-2 scale-105 transition-transform' : 'ring-1 ring-border'}`}
+              style={{ left: n.x, top: n.y, zIndex: draggingNode === n.id ? 50 : 10 }}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <Badge variant="outline" className="font-mono text-[10px]"><Move className="size-3 mr-1"/> Etapa {n.stepOrder}</Badge>
+                <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteNode(n.id)}>
+                  <Trash2 className="size-4"/>
+                </Button>
+              </div>
+              <h4 className="text-sm font-bold leading-tight">{n.title}</h4>
+              <p className="mt-1 text-xs text-muted-foreground line-clamp-1">{n.sectorName} ({n.departmentName})</p>
+              
+              <div className="mt-3 flex items-center justify-between">
+                <span className="flex items-center text-[10px] text-muted-foreground"><Clock3 className="mr-1 size-3"/> {n.slaMinutes} min</span>
+                {n.requiresConfidentialCheck && <Badge variant="secondary" className="bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 border-purple-200 text-[10px]"><ShieldAlert className="size-3 mr-1"/> LGPD</Badge>}
+              </div>
+              
+              {/* Output Ports (visual) */}
+              <div className="absolute -right-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-slate-300 dark:bg-slate-600 shadow-sm" title="Conector de Saída" />
+              {/* Input Ports (visual) */}
+              <div className="absolute -left-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-slate-300 dark:bg-slate-600 shadow-sm" title="Conector de Entrada" />
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+
+    <div className="grid gap-6 lg:grid-cols-3">
+      <Card className="lg:col-span-1 border-primary/20 bg-primary/5">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><PlaySquare className="size-5"/> Simulador Ao Vivo</CardTitle>
+          <CardDescription>Teste o fluxo e veja para qual setor o veículo será roteado.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-1.5">
+            <Label className="text-xs">Placa do Veículo</Label>
+            <Input value={simPlate} onChange={(e) => setSimPlate(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Resultado da Vistoria</Label>
+            <Select value={simResult} onValueChange={setSimResult}>
+              <SelectTrigger><SelectValue/></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="approved">Aprovado (Verde)</SelectItem>
+                <SelectItem value="critical">Reprovado c/ NC Crítica (Vermelho)</SelectItem>
+                <SelectItem value="confidential">Aprovado mas c/ Campo Sigiloso (Roxo)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <Button onClick={handleSimulate} className="w-full mt-2"><PlayCircle className="mr-2 size-4"/> Simular Sequenciamento</Button>
+        </CardContent>
+      </Card>
+      
+      <div className="lg:col-span-2">
+        <EnterpriseExcelGrid 
+          title="Matriz de Etapas do Fluxo" 
+          subtitle="Lista completa de checklists orquestrados no pátio."
+          moduleName="orquestrador" 
+          rows={gridRows} 
+          columns={gridColumns} 
+          getRowId={(r) => r.id} 
+        />
+      </div>
+    </div>
+
+    {/* Legacy API Robots display as per requirement to merge with API */}
+    {query.data && query.data.items.length > 0 && (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Automações de API em Background (Legado/Ativos)</CardTitle>
+          <CardDescription>Integrações assíncronas do sistema.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 md:grid-cols-2">
+            {query.data.items.map(robot => (
+              <div key={robot.id} className="rounded border p-4 shadow-sm flex justify-between items-center bg-card">
+                <div>
+                  <h4 className="font-semibold text-sm">{robot.name}</h4>
+                  <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{robot.description}</p>
                 </div>
-                <CardDescription className="mt-2 leading-6">{robot.description}</CardDescription>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate(robot.id)} aria-pressed={robot.enabled}>
-                  {robot.enabled ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}{toggling ? "Salvando…" : robot.enabled ? "Pausar" : "Ativar"}
-                </Button>
-                <Button disabled={execute.isPending} onClick={() => execute.mutate(robot.id)}>
-                  <Play aria-hidden="true" />{executing ? "Executando disparo…" : "Executar / Simular Disparo Agora"}
+                <Button size="sm" variant={robot.enabled ? "outline" : "default"} onClick={() => toggle.mutate(robot.id)}>
+                  {robot.enabled ? "Pausar" : "Ativar"}
                 </Button>
               </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+    )}
+
+    {/* Dialogs */}
+    <Dialog open={isNodeDialogOpen} onOpenChange={setIsNodeDialogOpen}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Adicionar Etapa Flutuante</DialogTitle></DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="space-y-1.5"><Label>Título da Etapa</Label><Input value={newNodeTitle} onChange={e=>setNewNodeTitle(e.target.value)} placeholder="Ex: Portaria Recebimento" /></div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5"><Label>Departamento</Label><Input value={newNodeDept} onChange={e=>setNewNodeDept(e.target.value)} /></div>
+            <div className="space-y-1.5"><Label>Setor</Label><Input value={newNodeSector} onChange={e=>setNewNodeSector(e.target.value)} /></div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5"><Label>SLA (minutos)</Label><Input type="number" value={newNodeSla} onChange={e=>setNewNodeSla(e.target.value)} /></div>
+            <div className="flex items-center pt-6 space-x-2">
+              <input type="checkbox" id="conf" checked={newRequiresConfidential} onChange={e=>setNewRequiresConfidential(e.target.checked)} className="rounded border-border"/>
+              <Label htmlFor="conf">Validação Sigilosa LGPD</Label>
             </div>
-          </CardHeader>
-          <CardContent>
-            <div className="mb-4 grid gap-3 rounded-lg border bg-muted/20 p-3 text-sm sm:grid-cols-3">
-              <div><span className="block text-xs text-muted-foreground">Gatilho configurado</span><code className="mt-1 block text-xs">{robot.trigger_summary}</code></div>
-              <div><span className="block text-xs text-muted-foreground">Execuções acumuladas</span><strong className="mt-1 block font-mono tabular-nums">{robot.runs_count}</strong></div>
-              <div><span className="block text-xs text-muted-foreground">Última execução</span><span className="mt-1 flex flex-wrap items-center gap-2"><Badge variant={robot.last_status === "success" ? "secondary" : robot.last_status === "failed" ? "destructive" : "outline"}>{robot.last_status === "success" ? <CheckCircle2 aria-hidden="true" /> : robot.last_status === "failed" ? <XCircle aria-hidden="true" /> : <SkipForward aria-hidden="true" />}{statusLabels[robot.last_status]}</Badge><time className="text-xs text-muted-foreground" dateTime={robot.last_run_at}>{formatDateTime(robot.last_run_at)}</time></span></div>
-            </div>
-            <div className="mb-3 flex items-center justify-between gap-3">
-              <h3 className="flex items-center gap-2 text-sm font-semibold"><Workflow className="size-4" aria-hidden="true" />DAG visual da automação</h3>
-              <span className="flex items-center gap-1 text-xs text-muted-foreground"><Clock3 aria-hidden="true" />Fluxo da esquerda para a direita</span>
-            </div>
-            <RobotDag robot={robot} />
-            <p className="mt-3 flex items-center gap-2 text-xs text-muted-foreground"><TimerReset className="size-3.5" aria-hidden="true" />As ramificações representam ações em paralelo; cada seta preserva a dependência configurada entre os nós.</p>
-          </CardContent>
-        </Card>;
-      })}
-    </div>}
+          </div>
+        </div>
+        <DialogFooter><Button onClick={handleAddNode}>Adicionar ao Canvas</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={isEdgeDialogOpen} onOpenChange={setIsEdgeDialogOpen}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Conectar Etapas (Transição)</DialogTitle></DialogHeader>
+        <div className="space-y-4 py-2">
+          <div className="space-y-1.5">
+            <Label>Etapa de Origem</Label>
+            <Select value={newEdgeFrom} onValueChange={setNewEdgeFrom}>
+              <SelectTrigger><SelectValue placeholder="Selecione..."/></SelectTrigger>
+              <SelectContent>{nodes.map(n=><SelectItem key={n.id} value={n.id}>{n.title}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Condição de Saída</Label>
+            <Select value={newEdgeCondition} onValueChange={(v) => setNewEdgeCondition(v as ChecklistFlowEdge["condition"])}>
+              <SelectTrigger><SelectValue/></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="on_approved">Aprovado (Verde)</SelectItem>
+                <SelectItem value="on_restrictions">Com Restrições (Âmbar)</SelectItem>
+                <SelectItem value="on_critical_nc">Reprovado / NC Crítica (Vermelho)</SelectItem>
+                <SelectItem value="on_confidential_flag">Campo Sigiloso / Auditoria (Roxo)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Etapa de Destino</Label>
+            <Select value={newEdgeTo} onValueChange={setNewEdgeTo}>
+              <SelectTrigger><SelectValue placeholder="Selecione..."/></SelectTrigger>
+              <SelectContent>{nodes.map(n=><SelectItem key={n.id} value={n.id}>{n.title}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5"><Label>Rótulo Visível (Opcional)</Label><Input value={newEdgeLabel} onChange={e=>setNewEdgeLabel(e.target.value)} placeholder="Ex: Bloqueia e envia para oficina" /></div>
+        </div>
+        <DialogFooter><Button onClick={handleAddEdge}>Criar Conexão</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>;
 }

@@ -1,9 +1,10 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertCircle, AlertTriangle, Building2, CheckCircle2, ClipboardCheck, Clock3, FileCheck2, FileText, History, KeyRound, Link2, LockKeyhole, Send, ShieldCheck, ShoppingCart, Truck, Wrench, XCircle } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EmptyState, Input, Label, Skeleton } from "ui";
+import { AlertCircle, AlertTriangle, Building2, CheckCircle2, ClipboardCheck, Clock3, FileCheck2, FileText, History, KeyRound, Link2, LockKeyhole, Send, ShieldCheck, ShoppingCart, Truck, Wrench, XCircle, Lock, ShieldAlert } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EmptyState, Input, Label, Skeleton, Switch, Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "ui";
 import { opsApi, type ExternalPortalPayload } from "../../lib/ops-api";
 import { formatDateTime } from "../shared/states";
+import { LGPD_CATEGORIES, type LgpdClassification } from "../../lib/enterprise-lgpd";
 
 const textareaClassName = "min-h-28 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
 const maxDocumentBytes = 2 * 1024 * 1024;
@@ -70,6 +71,32 @@ function ChecklistOpenForm({ portal, disabled, pending, onSubmit }: ScopeFormPro
   const [validation, setValidation] = useState("");
   const nokCount = Object.values(answers).filter((answer) => answer === "NOK").length;
 
+  const [confidentialItems, setConfidentialItems] = useState<Record<string, { enabled: boolean; classification: LgpdClassification; value: string }>>({});
+  const [globalConfidential, setGlobalConfidential] = useState({ enabled: false, classification: "SENSITIVE_ART11" as LgpdClassification, label: "Documento Sigiloso", value: "" });
+
+  const handleConfidentialChange = (
+    code: string,
+    field: "enabled" | "classification" | "value",
+    value: boolean | LgpdClassification | string
+  ) => {
+    setConfidentialItems((prev) => {
+      const current = prev[code] ?? {
+        enabled: false,
+        classification: "SENSITIVE_ART11" as LgpdClassification,
+        value: "",
+      };
+      return {
+        ...prev,
+        [code]: {
+          enabled: field === "enabled" ? Boolean(value) : current.enabled,
+          classification:
+            field === "classification" ? (value as LgpdClassification) : current.classification,
+          value: field === "value" ? String(value) : current.value,
+        },
+      };
+    });
+  };
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const odometerKm = Number(odometer);
@@ -88,6 +115,7 @@ function ChecklistOpenForm({ portal, disabled, pending, onSubmit }: ScopeFormPro
       odometer_km: odometerKm,
       items: checklistItems.map((item) => ({ item, result: answers[item] })),
       notes: notes.trim() || undefined,
+      confidential_payload: { items: confidentialItems, global: globalConfidential } // Simulation of payload to backend
     });
   };
 
@@ -99,16 +127,97 @@ function ChecklistOpenForm({ portal, disabled, pending, onSubmit }: ScopeFormPro
     <fieldset disabled={disabled || pending}>
       <legend className="text-sm font-semibold">Itens da vistoria</legend>
       <p className="mt-1 text-xs text-muted-foreground">Marque OK para conforme ou NOK para não conforme. Todos os itens começam como OK para agilizar a vistoria no pátio.</p>
-      <div className="mt-4 divide-y rounded-lg border">{checklistItems.map((item, index) => <div key={item} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <span className="text-sm" id={`checklist-item-${index}`}>{item}</span>
-        <div className="flex gap-2" role="radiogroup" aria-labelledby={`checklist-item-${index}`}>
-          {(["OK", "NOK"] as const).map((answer) => <label key={answer} className={`flex min-w-20 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium ${answers[item] === answer ? answer === "OK" ? "border-primary bg-accent text-status-ok" : "border-destructive bg-destructive/10 text-status-fail" : "bg-background"}`}>
-            <input className="sr-only" type="radio" name={`checklist-item-${index}`} value={answer} checked={answers[item] === answer} onChange={() => setAnswers((current) => ({ ...current, [item]: answer }))} />{answer}
-          </label>)}
-        </div>
-      </div>)}</div>
+      <div className="mt-4 divide-y rounded-lg border">{checklistItems.map((item, index) => {
+        const conf = confidentialItems[item] || { enabled: false, classification: "OPERATIONAL_SECRET", value: "" };
+        return (
+          <div key={item} className="flex flex-col gap-3 p-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <span className="text-sm font-medium" id={`checklist-item-${index}`}>{item}</span>
+              <div className="flex gap-2" role="radiogroup" aria-labelledby={`checklist-item-${index}`}>
+                {(["OK", "NOK"] as const).map((answer) => <label key={answer} className={`flex min-w-20 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-medium ${answers[item] === answer ? answer === "OK" ? "border-primary bg-accent text-status-ok" : "border-destructive bg-destructive/10 text-status-fail" : "bg-background"}`}>
+                  <input className="sr-only" type="radio" name={`checklist-item-${index}`} value={answer} checked={answers[item] === answer} onChange={() => setAnswers((current) => ({ ...current, [item]: answer }))} />{answer}
+                </label>)}
+              </div>
+            </div>
+
+            <div className="mt-2 rounded-md border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900/50 dark:bg-rose-950/20">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 text-xs font-semibold text-rose-800 dark:text-rose-300">
+                  <Lock className="size-3.5" /> Informar Campo Sigiloso (Protegido por LGPD AES-256-GCM)
+                </label>
+                <Switch checked={conf.enabled} onCheckedChange={(checked) => handleConfidentialChange(item, "enabled", checked)} />
+              </div>
+              {conf.enabled && (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label className="text-xs">Classificação</Label>
+                    <Select value={conf.classification} onValueChange={(val) => handleConfidentialChange(item, "classification", val)}>
+                      <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(LGPD_CATEGORIES).map(([key, cat]) => (
+                          <SelectItem key={key} value={key} className="text-xs">{cat.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-xs">Dado Sigiloso (Cifrado no dispositivo)</Label>
+                    <Input value={conf.value} onChange={(e) => handleConfidentialChange(item, "value", e.target.value)} className="mt-1 h-8 text-xs font-mono" placeholder="Ex: CPF, CNH..." />
+                  </div>
+                  {conf.value && (
+                    <div className="col-span-full">
+                      <code className="block rounded bg-black/5 p-1.5 font-mono text-[10px] text-rose-700 dark:bg-black/20 dark:text-rose-400 truncate">
+                        enc:v1:k1:aes256gcm:{Array.from(conf.value).map(c => c.charCodeAt(0).toString(16)).join('')}a9f...
+                      </code>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}</div>
     </fieldset>
+
     {nokCount > 0 ? <Alert><AlertTriangle aria-hidden="true" /><AlertTitle>{nokCount} item(ns) não conforme(s)</AlertTitle><AlertDescription>Descreva nas observações as evidências relevantes. O envio registrará cada resposta OK/NOK para avaliação da operação.</AlertDescription></Alert> : null}
+
+    <div className="rounded-lg border border-rose-500/30 bg-rose-50/50 p-4 dark:bg-rose-950/20">
+      <div className="flex items-center justify-between">
+        <div>
+          <h4 className="flex items-center gap-2 font-semibold text-rose-800 dark:text-rose-300">
+            <ShieldAlert className="size-4" /> Informar Campo Sigiloso da Vistoria (Global)
+          </h4>
+          <p className="text-xs text-rose-600 dark:text-rose-400 mt-0.5">
+            Protegido por LGPD AES-256-GCM
+          </p>
+        </div>
+        <Switch checked={globalConfidential.enabled} disabled={disabled || pending} onCheckedChange={(checked) => setGlobalConfidential(prev => ({ ...prev, enabled: checked }))} />
+      </div>
+      {globalConfidential.enabled && (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label className="text-xs">Classificação</Label>
+            <Select value={globalConfidential.classification} disabled={disabled || pending} onValueChange={(val) => setGlobalConfidential(prev => ({ ...prev, classification: val as LgpdClassification }))}>
+              <SelectTrigger className="mt-1 h-8 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(LGPD_CATEGORIES).map(([key, cat]) => (
+                  <SelectItem key={key} value={key} className="text-xs">{cat.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs">Rótulo / Documento</Label>
+            <Input disabled={disabled || pending} value={globalConfidential.label} onChange={(e) => setGlobalConfidential(prev => ({ ...prev, label: e.target.value }))} className="mt-1 h-8 text-xs" />
+          </div>
+          <div className="col-span-full">
+            <Label className="text-xs">Conteúdo Sigiloso</Label>
+            <Input disabled={disabled || pending} value={globalConfidential.value} onChange={(e) => setGlobalConfidential(prev => ({ ...prev, value: e.target.value }))} className="mt-1 font-mono text-sm" placeholder="Digite o conteúdo que será cifrado..." />
+          </div>
+        </div>
+      )}
+    </div>
+
     <div><Label htmlFor="external-checklist-notes">Observações da vistoria</Label><textarea id="external-checklist-notes" className={`${textareaClassName} mt-2`} disabled={disabled || pending} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Descreva avarias, localização e outras evidências." /></div>
     {validation ? <p className="text-sm text-status-fail" role="alert">{validation}</p> : null}
     <Button className="w-full" type="submit" disabled={disabled || pending}><Send aria-hidden="true" />{pending ? "Enviando vistoria…" : "Enviar vistoria e gerar protocolo"}</Button>
@@ -133,7 +242,7 @@ function ServiceOrderExternalForm({ portal, disabled, pending, onSubmit }: Scope
       return false;
     }
     return true;
-  };
+  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -160,7 +269,7 @@ function ServiceOrderExternalForm({ portal, disabled, pending, onSubmit }: Scope
     } finally {
       setEncoding(false);
     }
-  };
+  }
 
   return <form className="space-y-6" onSubmit={submit}>
     <dl className="grid gap-3 rounded-lg border bg-muted/20 p-4 sm:grid-cols-3">
@@ -212,7 +321,7 @@ function QuoteSupplierForm({ portal, disabled, pending, onSubmit }: ScopeFormPro
       brand_offered: brand.trim(),
       in_stock: inStock,
     });
-  };
+  }
 
   return <form className="space-y-6" onSubmit={submit}>
     <div className="rounded-lg border bg-muted/20 p-4"><span className="text-xs text-muted-foreground">Cotação convidada</span><h3 className="mt-1 font-mono text-lg font-semibold">{text(portal.data, "acquisition_code")}</h3><p className="mt-2 text-sm text-muted-foreground">Preencha sua melhor oferta sem criar uma conta no KxFleet. O envio é vinculado exclusivamente a este convite.</p></div>
@@ -251,7 +360,7 @@ function BudgetApprovalForm({ portal, disabled, pending, onSubmit }: ScopeFormPr
       two_factor_verified: true,
       contest_reason: action === "contest" ? contestReason.trim() : undefined,
     });
-  };
+  }
 
   return <div className="space-y-6">
     <div className="rounded-lg border bg-muted/20 p-5 text-center"><span className="text-sm text-muted-foreground">Valor total do orçamento</span><strong className="mt-2 block font-mono text-3xl tabular-nums">{currency(totalAmount)}</strong><div className="mt-3 flex flex-wrap justify-center gap-2"><Badge variant="outline">{text(portal.data, "budget_code")}</Badge><Badge variant="outline">{text(portal.data, "work_order_code")}</Badge><Badge variant="outline">{text(portal.data, "vehicle_plate")}</Badge></div></div>

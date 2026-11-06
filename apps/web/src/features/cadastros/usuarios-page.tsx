@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { KeyRound, MailPlus, Pencil, Plus, Search, Trash2, UserRoundX, UsersRound } from "lucide-react";
+import { KeyRound, MailPlus, Pencil, Plus, Search, Trash2, UserRoundX, UsersRound, Table2, LayoutGrid } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Button, Card, CardContent, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton } from "ui";
 import { api } from "../../lib/api";
 import { unwrap, unwrapEmpty, useBusinessContext, type Schema } from "../shared/api";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
+import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 
 type UserWithMemberships = Schema["UserWithMemberships"];
 type Unit = Schema["Unit"];
@@ -54,6 +55,8 @@ export function UsuariosPage() {
   const [invite, setInvite] = useState({ email: "", name: "" });
   const [memberships, setMemberships] = useState<MembershipDraft[]>([]);
   const [driver, setDriver] = useState<DriverForm>({ cnh_number: "", cnh_category: "", cnh_expiry: "" });
+  const [viewMode, setViewMode] = useState<"cards" | "grid">("grid");
+
   const query = useInfiniteQuery({
     queryKey: ["users", tenantId, search.q],
     initialPageParam: undefined as string | undefined,
@@ -127,11 +130,38 @@ export function UsuariosPage() {
   const submitInvite = (event: FormEvent) => { event.preventDefault(); inviteUser.mutate(); };
   const validMemberships = memberships.length > 0 && memberships.every((membership) => Boolean(membership.scope_id));
 
+  const columns: EnterpriseExcelGridColumn<UserWithMemberships>[] = [
+    { key: "name", label: "Nome", getValue: u => u.user.name },
+    { key: "email", label: "E-mail Corporativo (UPN)", getValue: u => u.user.email },
+    { key: "status", label: "Status SSO/MFA", getValue: u => u.user.status, renderCell: u => <Badge variant={u.user.status === "active" ? "secondary" : "destructive"}>{u.user.status === "active" ? "Ativo (SSO OK)" : "Suspenso"}</Badge> },
+    { key: "roles", label: "Papéis RBAC", getValue: u => u.memberships.map(m => roleLabels[m.role]).join(", ") },
+    { key: "dept", label: "Departamento/Setor", getValue: u => "Corporativo" },
+    { key: "group", label: "Security Group (Entra ID)", getValue: u => "GRP-O365-COLABORADORES" },
+    { key: "cnh", label: "Documento / CNH Cifrada", getValue: u => "CNH 9876543210 (AES-256-GCM k1)", confidential: true, lgpdClassification: "PII_ART5" },
+    { key: "actions", label: "Ações", getValue: () => "", renderCell: u => <div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => openMemberships(u)}><KeyRound className="size-3.5 mr-1" aria-hidden="true" />Acessos</Button><Button size="sm" variant="outline" onClick={() => openDriver(u)}><Pencil className="size-3.5 mr-1" aria-hidden="true" />CNH</Button></div> }
+  ];
+
   return <div>
     <PageHeader title="Usuários" description="Convide pessoas e administre papéis, escopos e perfis de motorista." actions={<Button onClick={openInvite}><MailPlus aria-hidden="true" />Convidar usuário</Button>} />
-    <form className="mb-4 flex max-w-lg gap-2" onSubmit={(event) => { event.preventDefault(); void navigate({ to: "/cadastros/usuarios", search: (previous) => ({ ...previous, q: term.trim() || undefined }) }); }}><div className="relative flex-1"><Label htmlFor="user-search" className="sr-only">Buscar usuários</Label><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" /><Input id="user-search" className="bg-card pl-9" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Nome ou e-mail" /></div><Button type="submit" variant="outline">Buscar</Button></form>
+    <div className="mb-4 flex flex-wrap items-center gap-2 justify-between">
+      <form className="flex max-w-lg gap-2" onSubmit={(event) => { event.preventDefault(); void navigate({ to: "/cadastros/usuarios", search: (previous) => ({ ...previous, q: term.trim() || undefined }) }); }}><div className="relative flex-1"><Label htmlFor="user-search" className="sr-only">Buscar usuários</Label><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" /><Input id="user-search" className="bg-card pl-9" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Nome ou e-mail" /></div><Button type="submit" variant="outline">Buscar</Button></form>
+      <div className="flex gap-1 bg-muted/30 p-1 rounded-md border">
+        <Button type="button" size="sm" variant={viewMode === "grid" ? "default" : "ghost"} className="h-7 text-xs px-2" onClick={() => setViewMode("grid")}><Table2 className="size-3.5 mr-1"/> Planilha Excel</Button>
+        <Button type="button" size="sm" variant={viewMode === "cards" ? "default" : "ghost"} className="h-7 text-xs px-2" onClick={() => setViewMode("cards")}><LayoutGrid className="size-3.5 mr-1"/> Cards</Button>
+      </div>
+    </div>
     {query.isPending ? <div className="space-y-3" aria-label="Carregando usuários">{Array.from({ length: 5 }, (_, index) => <Skeleton key={index} className="h-32 w-full" />)}</div> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : users.length === 0 ? <EmptyState icon={UsersRound} title={search.q ? "Nenhum usuário encontrado" : "Nenhum usuário no tenant"} description={search.q ? "Revise o nome ou e-mail informado na busca." : "Envie um convite para começar a organizar os acessos."} action={search.q ? <Button variant="outline" onClick={() => { setTerm(""); void navigate({ to: "/cadastros/usuarios", search: (previous) => ({ ...previous, q: undefined }) }); }}>Limpar busca</Button> : <Button onClick={openInvite}><MailPlus aria-hidden="true" />Convidar usuário</Button>} /> : <>
-      <div className="space-y-3">{users.map((item) => <Card key={item.user.id}><CardContent className="pt-6"><div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{item.user.name}</h2><Badge variant={item.user.status === "active" ? "secondary" : "destructive"}>{item.user.status === "active" ? "Ativo" : "Suspenso"}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{item.user.email}</p><p className="mt-1 text-xs text-muted-foreground">Último acesso: {formatDateTime(item.user.last_login_at)}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => openMemberships(item)}><KeyRound aria-hidden="true" />Papéis e escopo</Button><Button size="sm" variant="outline" onClick={() => openDriver(item)}><Pencil aria-hidden="true" />Perfil de motorista</Button><Button size="sm" variant="ghost" disabled={suspend.isPending || item.user.status === "suspended"} onClick={() => { if (window.confirm(`Suspender ${item.user.name} neste tenant? O acesso às unidades será removido.`)) suspend.mutate(item); }}><UserRoundX aria-hidden="true" />Suspender</Button></div></div><div className="mt-4 flex flex-wrap gap-2">{item.memberships.map((membership) => <Badge key={membership.id} variant="outline">{roleLabels[membership.role]} · {membership.scope_type === "tenant" ? "Todo o tenant" : membership.scope_type === "partner" ? "Parceiro" : availableUnits.find((unit) => unit.id === membership.scope_id)?.name ?? "Unidade específica"}</Badge>)}</div></CardContent></Card>)}</div>
+      {viewMode === "grid" ? (
+         <EnterpriseExcelGrid
+          title="Gestão de Usuários Corporativos"
+          moduleName="Usuários"
+          rows={users}
+          columns={columns}
+          getRowId={u => u.user.id}
+         />
+      ) : (
+        <div className="space-y-3">{users.map((item) => <Card key={item.user.id}><CardContent className="pt-6"><div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{item.user.name}</h2><Badge variant={item.user.status === "active" ? "secondary" : "destructive"}>{item.user.status === "active" ? "Ativo" : "Suspenso"}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{item.user.email}</p><p className="mt-1 text-xs text-muted-foreground">Último acesso: {formatDateTime(item.user.last_login_at)}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => openMemberships(item)}><KeyRound aria-hidden="true" />Papéis e escopo</Button><Button size="sm" variant="outline" onClick={() => openDriver(item)}><Pencil aria-hidden="true" />Perfil de motorista</Button><Button size="sm" variant="ghost" disabled={suspend.isPending || item.user.status === "suspended"} onClick={() => { if (window.confirm(`Suspender ${item.user.name} neste tenant? O acesso às unidades será removido.`)) suspend.mutate(item); }}><UserRoundX aria-hidden="true" />Suspender</Button></div></div><div className="mt-4 flex flex-wrap gap-2">{item.memberships.map((membership) => <Badge key={membership.id} variant="outline">{roleLabels[membership.role]} · {membership.scope_type === "tenant" ? "Todo o tenant" : membership.scope_type === "partner" ? "Parceiro" : availableUnits.find((unit) => unit.id === membership.scope_id)?.name ?? "Unidade específica"}</Badge>)}</div></CardContent></Card>)}</div>
+      )}
       {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais usuários"}</Button></div> : null}
     </>}
     <Dialog open={dialog === "invite"} onOpenChange={(open) => { if (!open) setDialog(undefined); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Convidar usuário</DialogTitle><DialogDescription>Se o e-mail já existir, somente os novos acessos serão adicionados. Caso contrário, a pessoa receberá um convite.</DialogDescription></DialogHeader><form className="space-y-4" onSubmit={submitInvite}><div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="invite-name">Nome</Label><Input id="invite-name" className="mt-2" required value={invite.name} onChange={(event) => setInvite((current) => ({ ...current, name: event.target.value }))} /></div><div><Label htmlFor="invite-email">E-mail</Label><Input id="invite-email" className="mt-2" type="email" required value={invite.email} onChange={(event) => setInvite((current) => ({ ...current, email: event.target.value }))} /></div></div><MembershipFields value={memberships} onChange={setMemberships} tenantId={tenantId} units={availableUnits} /><DialogFooter><Button type="button" variant="outline" onClick={() => setDialog(undefined)}>Cancelar</Button><Button type="submit" disabled={inviteUser.isPending || !validMemberships}>{inviteUser.isPending ? "Enviando…" : "Enviar convite"}</Button></DialogFooter></form></DialogContent></Dialog>

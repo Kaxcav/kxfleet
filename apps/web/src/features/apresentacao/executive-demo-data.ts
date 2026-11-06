@@ -66,6 +66,63 @@ export interface ModuleParityRow {
   routeLabel: string;
 }
 
+export const POWER_BI_COMPARISON = [
+  {
+    req: "1", title: "Personalizável (Cores e Fluxos)", 
+    pbi: "Temas de cores e logos existem, mas não pode alterar o fluxo de execução nem escrever dados de volta.",
+    kx: "Whitelabel completo (cores, logo, favicon) e construtor DAG onde o cliente edita os fluxos e salva de volta na base.",
+    route: "/configuracoes/marca"
+  },
+  {
+    req: "2.1", title: "SSO Office 365 / Entra ID", 
+    pbi: "Possui SSO, mas restrito ao portal do Power BI, não emite tokens para portais externos/públicos.",
+    kx: "OIDC/SAML2 nativo com bloqueios e sincronização SCIM. Até os acessos externos podem ter 2FA.",
+    route: "/login"
+  },
+  {
+    req: "2.2", title: "Logo/Cores/Layout (Whitelabel)", 
+    pbi: "Permite logo em relatórios, mas URL continua app.powerbi.com.",
+    kx: "Interface 100% white-label (cores, logo e portal).",
+    route: "/configuracoes/marca"
+  },
+  {
+    req: "2.3", title: "Empresas, Departamentos e Setores", 
+    pbi: "Apenas leitura de RLS; não permite criar ou gerenciar a estrutura da empresa.",
+    kx: "Cadastro ativo e hierárquico (Empresas > Departamentos > Setores) com isolamento nativo.",
+    route: "/cadastros/unidades"
+  },
+  {
+    req: "2.4", title: "BI Inteligente sobre Checklists", 
+    pbi: "Faz excelentes gráficos, mas é estático e lento (direct query/refresh agendado).",
+    kx: "BI em tempo real com agregados e SSE nativo (sem recarregar página) em <15ms.",
+    route: "/indicadores"
+  },
+  {
+    req: "2.5", title: "Fluxo Flutuável Conectável", 
+    pbi: "Impossível de fazer; Power BI é só visualização.",
+    kx: "Orquestrador Visual DAG (Arraste e Solte) conectando templates, automações e integrações.",
+    route: "/orquestrador"
+  },
+  {
+    req: "3", title: "Testes de Segurança & LGPD", 
+    pbi: "Depende da governança da Microsoft, o que é bom, mas o cliente não tem cofre específico por célula.",
+    kx: "Auditoria governamental, expurgo automático de DLP, e CNH/CPF cifrados em AES-256-GCM.",
+    route: "/configuracoes/auditoria"
+  },
+  {
+    req: "4/5", title: "Grids Estilo Excel Organizáveis (PDF/XLSX/CSV)", 
+    pbi: "Export Data do Power BI é simples, vaza dados ou exige desativar a exportação inteira.",
+    kx: "Grid nativo (colunas, filtros, agrupamentos) com exportação tratada por Hard Gate DLP que omite sigilo na hora.",
+    route: "/checklists"
+  },
+  {
+    req: "6/7/8", title: "Cofre de Dados Sigilosos + Hard Gate DLP", 
+    pbi: "Sem suporte nativo a criptografia GCM granular por célula em painéis.",
+    kx: "Cofre LGPD AES-256-GCM. Visualização auditada (Break-Glass) e PDF/Excel gerados já censurados.",
+    route: "/configuracoes/auditoria"
+  }
+];
+
 export const EXECUTIVE_DEMO_STEPS: DemoSlide[] = [
   {
     step: 1,

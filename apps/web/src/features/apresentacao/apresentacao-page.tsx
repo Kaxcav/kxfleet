@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight, CheckCircle2, Copy, ExternalLink, KeyRound, Play,
-  Presentation, Radio, Rocket, Search, ShieldCheck, Sparkles,
+  Presentation, Radio, Rocket, Search, ShieldCheck, Sparkles, AlertCircle
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -20,6 +20,7 @@ import {
   EXECUTIVE_PILLARS,
   EXTERNAL_PORTAL_DEMOS,
   RABBOT_VS_KXFLEET_MATRIX,
+  POWER_BI_COMPARISON,
   type ModuleParityRow,
 } from "./executive-demo-data";
 
@@ -150,6 +151,52 @@ export function ApresentacaoPage() {
           value="5 Portais + 2FA"
           intent="neutral"
         />
+      </section>
+
+      {/* 8 REQUISITOS ENTERPRISE - POWER BI VS KXFLEET */}
+      <section aria-label="KxFleet vs Power BI">
+        <Card className="border-emerald-500/30 bg-emerald-50/10 shadow-sm">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="size-5 text-emerald-600" />
+              <CardTitle className="text-base md:text-lg text-emerald-900 dark:text-emerald-300">
+                8 Requisitos Enterprise + LGPD: KxFleet Full-Stack vs. Proposta Puro Power BI
+              </CardTitle>
+            </div>
+            <CardDescription>
+              Comparativo direto e objetivo focado nas necessidades corporativas e por que um dashboard isolado não substitui o produto.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4">
+              {POWER_BI_COMPARISON.map((comp) => (
+                <div key={comp.req} className="flex flex-col lg:flex-row lg:items-start justify-between rounded-lg border bg-background p-4 shadow-sm gap-4">
+                  <div className="flex-1 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <Badge className="bg-emerald-600 font-mono text-[11px]">Req {comp.req}</Badge>
+                      <h4 className="font-semibold text-sm">{comp.title}</h4>
+                    </div>
+                    <div className="grid gap-2 mt-2 sm:grid-cols-2 text-xs">
+                      <div className="rounded-md bg-rose-50/50 p-2.5 border border-rose-100 dark:bg-rose-950/20 dark:border-rose-900/30">
+                        <strong className="text-rose-700 dark:text-rose-400 block mb-1 flex items-center gap-1"><AlertCircle className="size-3"/> Power BI Falha</strong>
+                        <p className="text-muted-foreground">{comp.pbi}</p>
+                      </div>
+                      <div className="rounded-md bg-emerald-50/50 p-2.5 border border-emerald-100 dark:bg-emerald-950/20 dark:border-emerald-900/30">
+                        <strong className="text-emerald-700 dark:text-emerald-400 block mb-1 flex items-center gap-1"><CheckCircle2 className="size-3"/> KxFleet Resolve</strong>
+                        <p className="text-muted-foreground">{comp.kx}</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="lg:w-48 lg:shrink-0 flex items-center pt-2 lg:pt-0">
+                     <Button size="sm" variant="default" className="w-full h-8" onClick={() => navigate({ to: comp.route, search: (p: AppSearch) => p })}>
+                        Testar Agora ao Vivo <ArrowRight className="size-3.5 ml-1"/>
+                     </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
       </section>
 
       <ExecutiveDemoCarousel compact={false} initialStep={1} />
@@ -345,7 +392,7 @@ export function ApresentacaoPage() {
               </span>
             </div>
             <Button size="sm" variant="default" onClick={startFullGuidedTour}>
-              Começar Apresentação Guiada (Slide 1/8)
+               Começar Apresentação Guiada (Slide 1/8)
               <ArrowRight className="size-3.5" aria-hidden="true" />
             </Button>
           </div>

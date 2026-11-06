@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { Bell, CalendarDays, MapPin, Menu, Moon, Presentation, Search, Sun } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { Bell, CalendarDays, MapPin, Menu, Moon, Presentation, Search, Sun, ShieldCheck, Building2 } from "lucide-react";
 import {
   Button, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem,
-  CommandList, Label, LiveIndicator, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  CommandList, Label, LiveIndicator, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Badge
 } from "ui";
 import type { Bootstrap } from "../../lib/api";
 import { applyBranding } from "../../lib/branding";
@@ -12,6 +12,7 @@ import { useTheme } from "../theme";
 import type { StreamStatus } from "../../lib/sse";
 import { navigation } from "./navigation";
 import type { AppSearch } from "../router";
+import { useEnterpriseStore } from "../../lib/enterprise-lgpd";
 
 interface TopbarProps {
   bootstrap: Bootstrap;
@@ -26,6 +27,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
   const { theme, toggleTheme } = useTheme();
   const [commandOpen, setCommandOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const { state: entState, update: updateEnt } = useEnterpriseStore();
 
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
@@ -80,7 +82,30 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
           </SelectContent>
         </Select>
       </div>
-      <div className="desktop-only">
+      <div className="hidden lg:flex items-center gap-2 border-l pl-3 ml-1">
+        <Label htmlFor="dept-selector" className="sr-only">Departamento</Label>
+        <Select 
+          value={entState.activeDepartmentId} 
+          onValueChange={(dept) => updateEnt((prev) => ({ ...prev, activeDepartmentId: dept, activeSectorId: "all" }))}
+        >
+          <SelectTrigger id="dept-selector" className="max-w-44 h-9 text-xs"><Building2 className="size-3.5 mr-1" /><SelectValue placeholder="Departamento" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos os Departamentos</SelectItem>
+            {entState.departments.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select 
+          value={entState.activeSectorId} 
+          onValueChange={(sec) => updateEnt((prev) => ({ ...prev, activeSectorId: sec }))}
+        >
+          <SelectTrigger className="max-w-44 h-9 text-xs"><SelectValue placeholder="Setor Ativo" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos os Setores</SelectItem>
+            {entState.sectors.filter(s => entState.activeDepartmentId === "all" || s.departmentId === entState.activeDepartmentId).map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="desktop-only border-l pl-3 ml-1">
         <Label htmlFor="period-selector" className="sr-only">Período</Label>
         <Select value={search.period ?? "today"} onValueChange={(period) => updateSearch({ period: period as AppSearch["period"], from: undefined, to: undefined })}>
           <SelectTrigger id="period-selector" aria-label="Selecionar período"><CalendarDays aria-hidden="true" /><SelectValue /></SelectTrigger>
@@ -90,10 +115,17 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
           </SelectContent>
         </Select>
       </div>
-      <Button variant="outline" className="hidden min-w-56 justify-start text-muted-foreground xl:flex" onClick={() => setCommandOpen(true)}>
+      <Button variant="outline" className="hidden min-w-56 justify-start text-muted-foreground xl:flex ml-2" onClick={() => setCommandOpen(true)}>
         <Search aria-hidden="true" />Buscar placa, frota ou motorista<kbd className="ml-auto text-xs">Ctrl K</kbd>
       </Button>
-      <div className="ml-auto flex items-center gap-1.5">
+      
+      <div className="ml-auto flex items-center gap-2">
+        <Link to="/configuracoes/auditoria" className="hidden 2xl:flex">
+          <Badge variant="outline" className="gap-1.5 border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300 py-1 hover:bg-blue-500/20 cursor-pointer">
+            <ShieldCheck className="size-3.5" />
+            <span className="text-[11px] font-medium leading-none">SSO Office 365 / Entra ID + DLP LGPD Ativo</span>
+          </Badge>
+        </Link>
         <Button
           size="sm"
           variant="default"

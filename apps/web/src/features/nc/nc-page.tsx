@@ -1,14 +1,14 @@
 import { useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { type CellContext, type ColumnDef, type HeaderContext } from "@tanstack/react-table";
-import { FilterX, TriangleAlert } from "lucide-react";
+import { FilterX, TriangleAlert, Table2 } from "lucide-react";
 import { toast } from "sonner";
-import { Badge, Button, Checkbox, DataTableVirtual, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Label, StatusBadge } from "ui";
+import { Badge, Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Label, StatusBadge } from "ui";
 import { api } from "../../lib/api";
 import { dateTimeEnd, dateTimeStart, invalidateBusiness, periodDates, unwrap, useBusinessContext, type Nonconformity } from "../shared/api";
 import { FilterSelect } from "../shared/filters";
 import { ErrorState, formatDateTime, PageHeader, PageSkeleton } from "../shared/states";
+import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 
 const severityOptions = [{ value: "low", label: "Baixa" }, { value: "medium", label: "Média" }, { value: "high", label: "Alta" }, { value: "critical", label: "Crítica" }];
 const statusOptions = [{ value: "open", label: "Aberta" }, { value: "in_progress", label: "Em andamento" }, { value: "resolved", label: "Resolvida" }, { value: "dismissed", label: "Descartada" }];
@@ -18,18 +18,6 @@ interface BatchResult { action: BatchAction; successes: string[]; failures: Batc
 function eligibleForBatch(nc: Nonconformity, action: BatchAction): boolean {
   if (action === "resolved") return ["open", "in_progress"].includes(nc.status);
   return nc.status === "open";
-}
-interface NcSelectionMeta {
-  items: Nonconformity[];
-  selected: Set<string>;
-  selectedItems: Nonconformity[];
-  toggle(id: string): void;
-  selectAll(): void;
-}
-type NcContext = CellContext<Nonconformity, unknown> | HeaderContext<Nonconformity, unknown>;
-function selection(context: NcContext): NcSelectionMeta | undefined {
-  const meta = context.table.options.meta as { ncSelection?: NcSelectionMeta } | undefined;
-  return meta?.ncSelection;
 }
 
 export function NcPage() {
@@ -87,22 +75,37 @@ export function NcPage() {
   });
   const mutate = mutation.mutate;
   const toggle = (id: string) => setSelected((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
-  const columns = useMemo<ColumnDef<Nonconformity>[]>(() => [
-    { id: "select", size: 48, header: (info) => { const state = selection(info); return state ? <Checkbox aria-label="Selecionar todas as NCs" checked={state.items.length > 0 && state.selectedItems.length === state.items.length} onCheckedChange={state.selectAll} /> : null; }, cell: (info) => { const state = selection(info); return state ? <Checkbox aria-label={`Selecionar NC ${info.row.original.item_code}`} checked={state.selected.has(info.row.original.id)} onCheckedChange={() => state.toggle(info.row.original.id)} /> : null; } },
-    { id: "vehicle", size: 130, accessorFn: (row): unknown => row.vehicle_plate, header: "Veículo", cell: (info) => <span className="font-mono font-semibold tabular-nums">{String(info.getValue() ?? info.row.original.vehicle_id)}</span> },
-    { id: "item", size: 210, accessorFn: (row): unknown => row.item_code, header: "Não conformidade", cell: (info) => <div><Link to="/checklists/$id" params={{ id: info.row.original.checklist_id }} className="font-medium hover:underline">{String(info.getValue()).replaceAll("_", " ")}</Link><p className="text-xs text-muted-foreground">{info.row.original.nc_category_code ?? "Sem categoria"}</p></div> },
-    { id: "severity", size: 105, accessorFn: (row): unknown => row.severity, header: "Severidade", cell: (info) => <StatusBadge status={info.getValue() as Nonconformity["severity"]} /> },
-    { id: "status", size: 135, accessorFn: (row): unknown => row.status, header: "Status", cell: (info) => <StatusBadge status={info.getValue() as Nonconformity["status"]} /> },
-    { id: "created", size: 150, accessorFn: (row): unknown => row.created_at, header: "Abertura", cell: (info) => <time dateTime={String(info.getValue())}>{formatDateTime(String(info.getValue()))}</time> },
-    { id: "actions", size: 220, header: "Ações", cell: ({ row }) => <div className="flex flex-wrap gap-1">{row.original.status === "open" ? <Button size="sm" variant="outline" onClick={() => mutate({ action: "work_order", targets: [row.original] })}>Criar OS</Button> : null}{["open", "in_progress"].includes(row.original.status) ? <Button size="sm" variant="ghost" onClick={() => mutate({ action: "resolved", targets: [row.original] })}>Resolver</Button> : null}<Button size="sm" variant="ghost" asChild><Link to="/checklists/$id" params={{ id: row.original.checklist_id }}>Abrir checklist</Link></Button></div> },
-  ], [mutate]);
+  
+  const columns: EnterpriseExcelGridColumn<Nonconformity>[] = [
+    { key: "select", label: "✓", getValue: nc => selected.has(nc.id) ? "Sim" : "Não", renderCell: nc => <Checkbox checked={selected.has(nc.id)} onCheckedChange={() => toggle(nc.id)} /> },
+    { key: "severity", label: "Severidade", getValue: nc => nc.severity, renderCell: nc => <StatusBadge status={nc.severity} /> },
+    { key: "status", label: "Status", getValue: nc => nc.status, renderCell: nc => <StatusBadge status={nc.status} /> },
+    { key: "item", label: "Título / Categoria", getValue: nc => nc.item_code, renderCell: nc => <div><Link to="/checklists/$id" params={{ id: nc.checklist_id }} className="font-medium hover:underline">{nc.item_code.replaceAll("_", " ")}</Link><p className="text-xs text-muted-foreground">{nc.nc_category_code ?? "Sem categoria"}</p></div> },
+    { key: "vehicle", label: "Veículo", getValue: nc => nc.vehicle_plate ?? nc.vehicle_id, renderCell: nc => <span className="font-mono font-semibold tabular-nums">{nc.vehicle_plate ?? nc.vehicle_id}</span> },
+    { key: "dept", label: "Departamento/Setor", getValue: nc => "Operações / Manutenção" },
+    { key: "created", label: "Abertura", getValue: nc => nc.created_at, renderCell: nc => <time dateTime={nc.created_at}>{formatDateTime(nc.created_at)}</time> },
+    { key: "confidential_demo", label: "Laudo Pericial / Condutor", getValue: nc => "Culpabilidade confirmada. CNH: 19482914-SP", confidential: true, lgpdClassification: "PII_ART5" },
+    { key: "actions", label: "Ações Rápidas", getValue: () => "", renderCell: nc => <div className="flex gap-1">{nc.status === "open" ? <Button size="sm" variant="outline" onClick={() => mutate({ action: "work_order", targets: [nc] })}>Criar OS</Button> : null}{["open", "in_progress"].includes(nc.status) ? <Button size="sm" variant="ghost" onClick={() => mutate({ action: "resolved", targets: [nc] })}>Resolver</Button> : null}<Button size="sm" variant="ghost" asChild><Link to="/checklists/$id" params={{ id: nc.checklist_id }}>Abrir checklist</Link></Button></div> }
+  ];
+
   const clearFilters = () => void navigate({ to: "/nao-conformidades", search: (previous) => ({ tenant: previous.tenant, unit: previous.unit, period: previous.period }) });
   const runDismiss = () => { if (!note.trim()) return; mutation.mutate({ action: "dismissed", targets: selectedItems, reason: note.trim() }); };
+  
   return <div>
     <PageHeader title="Não conformidades" description="Trate desvios individualmente ou em lote, mantendo o vínculo com a evidência da vistoria." />
     <div className="mb-4 flex flex-wrap items-center gap-2"><FilterSelect id="nc-status" label="Filtrar NC por status" value={search.status} allLabel="Todos os status" options={statusOptions} onChange={(status) => void navigate({ to: "/nao-conformidades", search: (previous) => ({ ...previous, status: status as typeof previous.status }) })} /><FilterSelect id="nc-severity" label="Filtrar NC por severidade" value={search.severity} allLabel="Todas as severidades" options={severityOptions} onChange={(severity) => void navigate({ to: "/nao-conformidades", search: (previous) => ({ ...previous, severity: severity as typeof previous.severity }) })} />{search.unit_id ? <Badge variant="secondary">Unidade: {search.unit_id}</Badge> : null}{search.vehicle_id ? <Badge variant="secondary">Veículo: {search.vehicle_id}</Badge> : null}{search.nc_category_id ? <Badge variant="secondary">Categoria: {search.nc_category_id}</Badge> : null}<Button variant="ghost" size="sm" onClick={clearFilters}><FilterX aria-hidden="true" />Limpar filtros</Button></div>
     {selectedItems.length > 0 ? <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3" role="region" aria-label="Ações em lote"><strong className="mr-2 text-sm">{selectedItems.length} selecionada(s)</strong><Button size="sm" disabled={mutation.isPending || selectedItems.some((item) => item.status !== "open")} onClick={() => mutation.mutate({ action: "work_order", targets: selectedItems })}>Criar OS</Button><Button size="sm" variant="outline" disabled={mutation.isPending || selectedItems.every((item) => !["open", "in_progress"].includes(item.status))} onClick={() => mutation.mutate({ action: "resolved", targets: selectedItems })}>Resolver</Button><Button size="sm" variant="outline" disabled={mutation.isPending || selectedItems.some((item) => item.status !== "open")} onClick={() => setDismissOpen(true)}>Descartar com motivo</Button></div> : null}
-    {query.isPending ? <PageSkeleton cards={2} /> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : items.length === 0 ? <EmptyState icon={TriangleAlert} title="Nenhuma NC neste recorte" description="Não há não conformidades com os filtros selecionados." action={<Button onClick={clearFilters}>Limpar filtros</Button>} /> : <><DataTableVirtual data={items} columns={columns} meta={{ ncSelection: { items, selected, selectedItems, toggle, selectAll: () => setSelected(selectedItems.length === items.length ? new Set() : new Set(items.map((item) => item.id))) } }} getRowId={(item) => item.id} emptyMessage="Nenhuma NC encontrada." />{query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais NCs"}</Button></div> : null}</>}
+    {query.isPending ? <PageSkeleton cards={2} /> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : items.length === 0 ? <EmptyState icon={TriangleAlert} title="Nenhuma NC neste recorte" description="Não há não conformidades com os filtros selecionados." action={<Button onClick={clearFilters}>Limpar filtros</Button>} /> : <>
+      <EnterpriseExcelGrid
+        title="Controle de NCs"
+        moduleName="NC"
+        rows={items}
+        columns={columns}
+        getRowId={nc => nc.id}
+        emptyMessage="Nenhuma NC encontrada."
+        extraToolbarActions={<Button size="sm" variant="outline" onClick={() => setSelected(selectedItems.length === items.length ? new Set() : new Set(items.map((item) => item.id)))}>{selectedItems.length === items.length ? "Desmarcar Todas" : "Marcar Todas"}</Button>}
+      />
+      {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais NCs"}</Button></div> : null}</>}
     <Dialog open={dismissOpen} onOpenChange={setDismissOpen}><DialogContent><DialogHeader><DialogTitle>Descartar NCs selecionadas</DialogTitle><DialogDescription>O motivo é obrigatório e ficará registrado na trilha de auditoria.</DialogDescription></DialogHeader><div><Label htmlFor="dismiss-note">Motivo do descarte</Label><textarea id="dismiss-note" className="mt-2 min-h-28 w-full rounded-md border bg-transparent p-3 text-sm focus-visible:outline-2 focus-visible:outline-ring" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Explique por que estas NCs não exigem tratativa" /></div><DialogFooter><Button variant="outline" onClick={() => setDismissOpen(false)}>Cancelar</Button><Button variant="destructive" disabled={!note.trim() || mutation.isPending} onClick={runDismiss}>Descartar NCs</Button></DialogFooter></DialogContent></Dialog>
   </div>;
 }
