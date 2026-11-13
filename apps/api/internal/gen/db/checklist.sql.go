@@ -258,6 +258,54 @@ func (q *Queries) GetChecklistPhotoByKey(ctx context.Context, objectKey string) 
 	return i, err
 }
 
+const getConfidentialItem = `-- name: GetConfidentialItem :one
+select id, checklist_id, completed_at, tenant_id, section_code, item_code, answer,
+       confidential, classification, value_enc, value_sha256, key_version
+from checklist_items
+where checklist_id = $1 and item_code = $2 and confidential = true
+limit 1
+`
+
+type GetConfidentialItemParams struct {
+	ChecklistID uuid.UUID `json:"checklist_id"`
+	ItemCode    string    `json:"item_code"`
+}
+
+type GetConfidentialItemRow struct {
+	ID             uuid.UUID          `json:"id"`
+	ChecklistID    uuid.UUID          `json:"checklist_id"`
+	CompletedAt    pgtype.Timestamptz `json:"completed_at"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	SectionCode    string             `json:"section_code"`
+	ItemCode       string             `json:"item_code"`
+	Answer         string             `json:"answer"`
+	Confidential   bool               `json:"confidential"`
+	Classification pgtype.Text        `json:"classification"`
+	ValueEnc       []byte             `json:"value_enc"`
+	ValueSha256    []byte             `json:"value_sha256"`
+	KeyVersion     pgtype.Text        `json:"key_version"`
+}
+
+func (q *Queries) GetConfidentialItem(ctx context.Context, arg GetConfidentialItemParams) (GetConfidentialItemRow, error) {
+	row := q.db.QueryRow(ctx, getConfidentialItem, arg.ChecklistID, arg.ItemCode)
+	var i GetConfidentialItemRow
+	err := row.Scan(
+		&i.ID,
+		&i.ChecklistID,
+		&i.CompletedAt,
+		&i.TenantID,
+		&i.SectionCode,
+		&i.ItemCode,
+		&i.Answer,
+		&i.Confidential,
+		&i.Classification,
+		&i.ValueEnc,
+		&i.ValueSha256,
+		&i.KeyVersion,
+	)
+	return i, err
+}
+
 const getNonconformity = `-- name: GetNonconformity :one
 
 select n.id, n.tenant_id, n.unit_id, n.checklist_id, n.completed_at, n.vehicle_id, n.item_code,
@@ -548,23 +596,31 @@ func (q *Queries) InsertChecklist(ctx context.Context, arg InsertChecklistParams
 
 const insertChecklistItem = `-- name: InsertChecklistItem :exec
 insert into checklist_items (id, checklist_id, completed_at, tenant_id, section_code, item_code,
-                             answer, value_number, value_text, severity)
+                             answer, value_number, value_text, severity,
+                             confidential, classification, value_enc, value_sha256, key_version)
 values ($1, $2, $3, $4,
         $5, $6, $7, $8,
-        $9, $10)
+        $9, $10,
+        $11, $12, $13,
+        $14, $15)
 `
 
 type InsertChecklistItemParams struct {
-	ID          uuid.UUID          `json:"id"`
-	ChecklistID uuid.UUID          `json:"checklist_id"`
-	CompletedAt pgtype.Timestamptz `json:"completed_at"`
-	TenantID    uuid.UUID          `json:"tenant_id"`
-	SectionCode string             `json:"section_code"`
-	ItemCode    string             `json:"item_code"`
-	Answer      string             `json:"answer"`
-	ValueNumber pgtype.Numeric     `json:"value_number"`
-	ValueText   pgtype.Text        `json:"value_text"`
-	Severity    pgtype.Text        `json:"severity"`
+	ID             uuid.UUID          `json:"id"`
+	ChecklistID    uuid.UUID          `json:"checklist_id"`
+	CompletedAt    pgtype.Timestamptz `json:"completed_at"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	SectionCode    string             `json:"section_code"`
+	ItemCode       string             `json:"item_code"`
+	Answer         string             `json:"answer"`
+	ValueNumber    pgtype.Numeric     `json:"value_number"`
+	ValueText      pgtype.Text        `json:"value_text"`
+	Severity       pgtype.Text        `json:"severity"`
+	Confidential   bool               `json:"confidential"`
+	Classification pgtype.Text        `json:"classification"`
+	ValueEnc       []byte             `json:"value_enc"`
+	ValueSha256    []byte             `json:"value_sha256"`
+	KeyVersion     pgtype.Text        `json:"key_version"`
 }
 
 func (q *Queries) InsertChecklistItem(ctx context.Context, arg InsertChecklistItemParams) error {
@@ -579,6 +635,11 @@ func (q *Queries) InsertChecklistItem(ctx context.Context, arg InsertChecklistIt
 		arg.ValueNumber,
 		arg.ValueText,
 		arg.Severity,
+		arg.Confidential,
+		arg.Classification,
+		arg.ValueEnc,
+		arg.ValueSha256,
+		arg.KeyVersion,
 	)
 	return err
 }
@@ -799,7 +860,7 @@ func (q *Queries) LinkNonconformityWorkOrder(ctx context.Context, arg LinkNoncon
 const listChecklistItems = `-- name: ListChecklistItems :many
 
 select id, checklist_id, completed_at, tenant_id, section_code, item_code, answer,
-       value_number, value_text, severity
+       value_number, value_text, severity, confidential, classification, value_sha256
 from checklist_items
 where checklist_id = $1 and completed_at = $2
 order by section_code, item_code
@@ -810,16 +871,32 @@ type ListChecklistItemsParams struct {
 	CompletedAt pgtype.Timestamptz `json:"completed_at"`
 }
 
+type ListChecklistItemsRow struct {
+	ID             uuid.UUID          `json:"id"`
+	ChecklistID    uuid.UUID          `json:"checklist_id"`
+	CompletedAt    pgtype.Timestamptz `json:"completed_at"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	SectionCode    string             `json:"section_code"`
+	ItemCode       string             `json:"item_code"`
+	Answer         string             `json:"answer"`
+	ValueNumber    pgtype.Numeric     `json:"value_number"`
+	ValueText      pgtype.Text        `json:"value_text"`
+	Severity       pgtype.Text        `json:"severity"`
+	Confidential   bool               `json:"confidential"`
+	Classification pgtype.Text        `json:"classification"`
+	ValueSha256    []byte             `json:"value_sha256"`
+}
+
 // checklist_items -------------------------------------------------------------
-func (q *Queries) ListChecklistItems(ctx context.Context, arg ListChecklistItemsParams) ([]ChecklistItem, error) {
+func (q *Queries) ListChecklistItems(ctx context.Context, arg ListChecklistItemsParams) ([]ListChecklistItemsRow, error) {
 	rows, err := q.db.Query(ctx, listChecklistItems, arg.ChecklistID, arg.CompletedAt)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ChecklistItem{}
+	items := []ListChecklistItemsRow{}
 	for rows.Next() {
-		var i ChecklistItem
+		var i ListChecklistItemsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.ChecklistID,
@@ -831,6 +908,9 @@ func (q *Queries) ListChecklistItems(ctx context.Context, arg ListChecklistItems
 			&i.ValueNumber,
 			&i.ValueText,
 			&i.Severity,
+			&i.Confidential,
+			&i.Classification,
+			&i.ValueSha256,
 		); err != nil {
 			return nil, err
 		}

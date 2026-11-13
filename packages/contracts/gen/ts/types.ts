@@ -725,6 +725,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/checklists/{id}/items/{itemCode}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revela (break-glass) o valor sigiloso de um item; exige permissão e justificativa */
+        post: operations["revealConfidentialItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/checklists/{id}/reveals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Histórico de break-glass (revelações de dados sigilosos) do checklist */
+        get: operations["listChecklistReveals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/nonconformities": {
         parameters: {
             query?: never;
@@ -970,6 +1004,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/export/checklists.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export CSV (UTF-8 BOM) de checklists já sanitizado pelo Hard Gate DLP */
+        get: operations["exportChecklistsCSV"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rum": {
         parameters: {
             query?: never;
@@ -1047,6 +1098,11 @@ export interface components {
         ItemType: "ok_nok" | "ok_nok_na" | "number" | "text" | "photo" | "signature";
         /** @enum {string} */
         Answer: "ok" | "nok" | "na";
+        /**
+         * @description Classificação legal do dado sigiloso (cofre LGPD)
+         * @enum {string}
+         */
+        LgpdClassification: "PII_ART5" | "SENSITIVE_ART11" | "OPERATIONAL_SECRET";
         /** @enum {string} */
         VehicleKind: "tractor" | "trailer" | "truck" | "van" | "utility" | "other";
         /** @enum {string} */
@@ -1453,6 +1509,12 @@ export interface components {
             photo_required_on_nok: boolean;
             /** @default false */
             blocks_vehicle_on_nok: boolean;
+            /**
+             * @description Marca o item como sigiloso (cofre LGPD); exige classification e type text/number/photo/signature
+             * @default false
+             */
+            confidential: boolean;
+            classification?: components["schemas"]["LgpdClassification"];
         };
         TemplateSectionDef: {
             code: string;
@@ -1540,6 +1602,9 @@ export interface components {
             value_number?: number | null;
             /** @description Itens text respondem ok + value_text */
             value_text?: string | null;
+            /** @description Marcação de sigilo em runtime pelo vistoriador (soma-se à do template) */
+            confidential?: boolean;
+            classification?: components["schemas"]["LgpdClassification"];
         };
         SyncPhoto: {
             /** Format: uuid */
@@ -1675,7 +1740,47 @@ export interface components {
             value_number?: number | null;
             value_text?: string | null;
             severity?: components["schemas"]["Severity"];
+            /**
+             * @description Item sigiloso (cofre LGPD); value_text/value_number vêm null e masked=true
+             * @default false
+             */
+            confidential: boolean;
+            classification?: components["schemas"]["LgpdClassification"];
+            /**
+             * @description true quando o valor sigiloso foi suprimido nesta resposta
+             * @default false
+             */
+            masked: boolean;
+            /** @description SHA-256 do valor em claro (prova de integridade sem revelar) */
+            value_sha256?: string;
             photos?: components["schemas"]["ChecklistPhoto"][];
+        };
+        RevealResult: {
+            value_text?: string | null;
+            value_number?: number | null;
+            classification: components["schemas"]["LgpdClassification"];
+            value_sha256?: string;
+            /** Format: date-time */
+            revealed_at: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        RevealInput: {
+            justification: string;
+        };
+        ConfidentialReveal: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            checklist_id: string;
+            item_code: string;
+            classification: components["schemas"]["LgpdClassification"];
+            /** Format: uuid */
+            actor_user_id: string;
+            justification?: string;
+            value_sha256?: string;
+            /** Format: date-time */
+            created_at: string;
         };
         ChecklistSummary: {
             /** Format: uuid */
@@ -2052,6 +2157,15 @@ export interface components {
         };
         /** @description Conflito de estado ou unicidade */
         Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Entidade não processável (ex.: justificativa ausente/curta) */
+        UnprocessableEntity: {
             headers: {
                 [name: string]: unknown;
             };
@@ -3488,6 +3602,66 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    revealConfidentialItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                itemCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevealInput"];
+            };
+        };
+        responses: {
+            /** @description Valor revelado (auditado) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevealResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["UnprocessableEntity"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listChecklistReveals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lista de revelações */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ConfidentialReveal"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Problem"];
+        };
+    };
     listNonconformities: {
         parameters: {
             query?: {
@@ -4027,6 +4201,37 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    exportChecklistsCSV: {
+        parameters: {
+            query?: {
+                /** @description Tenant ativo (alternativa ao header X-Tenant-Id; validado contra memberships) */
+                tenant?: components["parameters"]["TenantSelector"];
+                unit_id?: string;
+                vehicle_id?: string;
+                result?: components["schemas"]["ChecklistResult"];
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Arquivo CSV */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
             401: components["responses"]["Unauthorized"];

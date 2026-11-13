@@ -127,17 +127,27 @@ values (sqlc.arg(checklist_id), sqlc.arg(completed_at), sqlc.arg(vehicle_id), sq
 
 -- name: ListChecklistItems :many
 select id, checklist_id, completed_at, tenant_id, section_code, item_code, answer,
-       value_number, value_text, severity
+       value_number, value_text, severity, confidential, classification, value_sha256
 from checklist_items
 where checklist_id = sqlc.arg(checklist_id) and completed_at = sqlc.arg(completed_at)
 order by section_code, item_code;
 
 -- name: InsertChecklistItem :exec
 insert into checklist_items (id, checklist_id, completed_at, tenant_id, section_code, item_code,
-                             answer, value_number, value_text, severity)
+                             answer, value_number, value_text, severity,
+                             confidential, classification, value_enc, value_sha256, key_version)
 values (sqlc.arg(id), sqlc.arg(checklist_id), sqlc.arg(completed_at), sqlc.arg(tenant_id),
         sqlc.arg(section_code), sqlc.arg(item_code), sqlc.arg(answer), sqlc.arg(value_number),
-        sqlc.arg(value_text), sqlc.arg(severity));
+        sqlc.arg(value_text), sqlc.arg(severity),
+        sqlc.arg(confidential), sqlc.narg(classification), sqlc.narg(value_enc),
+        sqlc.narg(value_sha256), sqlc.narg(key_version));
+
+-- name: GetConfidentialItem :one
+select id, checklist_id, completed_at, tenant_id, section_code, item_code, answer,
+       confidential, classification, value_enc, value_sha256, key_version
+from checklist_items
+where checklist_id = sqlc.arg(checklist_id) and item_code = sqlc.arg(item_code) and confidential = true
+limit 1;
 
 -- checklist_photos ------------------------------------------------------------
 

@@ -1315,6 +1315,71 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
 
+  /checklists/{id}/items/{itemCode}/reveal:
+    post:
+      operationId: revealConfidentialItem
+      tags: [checklist]
+      summary: Revela (break-glass) o valor sigiloso de um item; exige permissão e justificativa
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+        - name: itemCode
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevealInput"
+      responses:
+        "200":
+          description: Valor revelado (auditado)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevealResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /checklists/{id}/reveals:
+    get:
+      operationId: listChecklistReveals
+      tags: [checklist]
+      summary: Histórico de break-glass (revelações de dados sigilosos) do checklist
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Lista de revelações
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ConfidentialReveal"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
   /nonconformities:
     get:
       operationId: listNonconformities
@@ -1843,6 +1908,52 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
 
+  /export/checklists.csv:
+    get:
+      operationId: exportChecklistsCSV
+      tags: [ops]
+      summary: Export CSV (UTF-8 BOM) de checklists já sanitizado pelo Hard Gate DLP
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+        - name: unit_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: vehicle_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: result
+          in: query
+          schema:
+            $ref: "#/components/schemas/ChecklistResult"
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Arquivo CSV
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
   /rum:
     post:
       operationId: ingestRUM
@@ -1987,6 +2098,12 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    UnprocessableEntity:
+      description: "Entidade não processável (ex.: justificativa ausente/curta)"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     TooManyRequests:
       description: Rate limit excedido (headers RateLimit-* e Retry-After)
       headers:
@@ -2048,6 +2165,10 @@ components:
     Answer:
       type: string
       enum: [ok, nok, na]
+    LgpdClassification:
+      type: string
+      description: Classificação legal do dado sigiloso (cofre LGPD)
+      enum: [PII_ART5, SENSITIVE_ART11, OPERATIONAL_SECRET]
     VehicleKind:
       type: string
       enum: [tractor, trailer, truck, van, utility, other]
@@ -2813,6 +2934,12 @@ components:
         blocks_vehicle_on_nok:
           type: boolean
           default: false
+        confidential:
+          type: boolean
+          default: false
+          description: Marca o item como sigiloso (cofre LGPD); exige classification e type text/number/photo/signature
+        classification:
+          $ref: "#/components/schemas/LgpdClassification"
     TemplateSectionDef:
       type: object
       required: [code, label, items]
@@ -2997,6 +3124,11 @@ components:
           type: string
           nullable: true
           description: Itens text respondem ok + value_text
+        confidential:
+          type: boolean
+          description: Marcação de sigilo em runtime pelo vistoriador (soma-se à do template)
+        classification:
+          $ref: "#/components/schemas/LgpdClassification"
     SyncPhoto:
       type: object
       required: [client_photo_id, sha256, bytes, content_type]
@@ -3274,10 +3406,76 @@ components:
           nullable: true
         severity:
           $ref: "#/components/schemas/Severity"
+        confidential:
+          type: boolean
+          default: false
+          description: Item sigiloso (cofre LGPD); value_text/value_number vêm null e masked=true
+        classification:
+          $ref: "#/components/schemas/LgpdClassification"
+        masked:
+          type: boolean
+          default: false
+          description: true quando o valor sigiloso foi suprimido nesta resposta
+        value_sha256:
+          type: string
+          pattern: "^[0-9a-f]{64}$"
+          description: SHA-256 do valor em claro (prova de integridade sem revelar)
         photos:
           type: array
           items:
             $ref: "#/components/schemas/ChecklistPhoto"
+    RevealResult:
+      type: object
+      required: [classification, revealed_at, expires_at]
+      properties:
+        value_text:
+          type: string
+          nullable: true
+        value_number:
+          type: number
+          nullable: true
+        classification:
+          $ref: "#/components/schemas/LgpdClassification"
+        value_sha256:
+          type: string
+        revealed_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+    RevealInput:
+      type: object
+      required: [justification]
+      properties:
+        justification:
+          type: string
+          minLength: 10
+          maxLength: 500
+    ConfidentialReveal:
+      type: object
+      required: [id, checklist_id, item_code, classification, actor_user_id, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        checklist_id:
+          type: string
+          format: uuid
+        item_code:
+          type: string
+        classification:
+          $ref: "#/components/schemas/LgpdClassification"
+        actor_user_id:
+          type: string
+          format: uuid
+        justification:
+          type: string
+        value_sha256:
+          type: string
+        created_at:
+          type: string
+          format: date-time
     ChecklistSummary:
       type: object
       required: [id, result, started_at, completed_at]

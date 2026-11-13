@@ -215,6 +215,23 @@ func (s *Service) GetChecklist(ctx context.Context, p httpx.Principal, id uuid.U
 				sev := genapi.Severity(it.Severity.String)
 				ci.Severity = &sev
 			}
+			// Cofre LGPD: valor sigiloso sai mascarado; nunca o claro (só via reveal).
+			if it.Confidential {
+				confidential := true
+				masked := true
+				ci.Confidential = &confidential
+				ci.Masked = &masked
+				ci.ValueText = nil
+				ci.ValueNumber = nil
+				if it.Classification.Valid {
+					cls := genapi.LgpdClassification(it.Classification.String)
+					ci.Classification = &cls
+				}
+				if len(it.ValueSha256) == 32 {
+					sha := hex.EncodeToString(it.ValueSha256)
+					ci.ValueSha256 = &sha
+				}
+			}
 			itemIdx[it.ItemCode] = len(detail.Items)
 			detail.Items = append(detail.Items, ci)
 		}
