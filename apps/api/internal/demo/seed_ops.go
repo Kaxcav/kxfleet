@@ -310,3 +310,51 @@ func purgeKanban(ctx context.Context, tx pgx.Tx, tenantIDs []uuid.UUID) error {
 	}
 	return nil
 }
+
+type seedCustomField struct {
+	code, label, entity, group, fieldType, autoBy string
+	required                                      bool
+	options                                       []string
+}
+
+var demoCustomFields = []seedCustomField{
+	{"horimetro_motor", "Horímetro do Motor (h)", "vehicle", "Telemetria & Preventiva", "NUMERIC", "horimetro_atual", true, nil},
+	{"fabricante_quinta_roda", "Fabricante da Quinta Roda", "vehicle", "Acoplamento & Implemento", "SINGLE_CHOICE", "", false, []string{"Jost", "Fontaine", "Maxion"}},
+	{"numero_lacre_bau", "Número do Lacre de Carga", "checklist", "Segurança Patrimonial", "TEXT", "", true, nil},
+	{"custo_hora_box", "Taxa Hora Técnica Homologada", "service_order", "Custos de Oficina", "CURRENCY", "", true, nil},
+}
+
+// seedCustomFields grava as definições de campo customizado por tenant
+// (idempotente na chave (tenant_id,code)). Roda na tx do worker (BYPASSRLS).
+func seedCustomFields(ctx context.Context, tx pgx.Tx, world *seedWorld) error {
+	for _, t := range world.tenants {
+		for _, f := range demoCustomFields {
+			options := f.options
+			if options == nil {
+				options = []string{}
+			}
+			if _, err := tx.Exec(ctx,
+				`insert into custom_field_defs
+				   (tenant_id, code, label, entity, group_name, field_type, required, options, auto_updated_by_question)
+				 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+				 on conflict (tenant_id, code) do nothing`,
+				t.id, f.code, f.label, f.entity, f.group, f.fieldType, f.required, options, f.autoBy,
+			); err != nil {
+				return fmt.Errorf("demo: seed campo custom %s: %w", f.code, err)
+			}
+		}
+	}
+	return nil
+}
+
+// purgeCustomFields apaga as definições de campo customizado dos tenants.
+func purgeCustomFields(ctx context.Context, tx pgx.Tx, tenantIDs []uuid.UUID) error {
+	ids := make([]string, len(tenantIDs))
+	for i, id := range tenantIDs {
+		ids[i] = id.String()
+	}
+	if _, err := tx.Exec(ctx, `delete from custom_field_defs where tenant_id = any($1::uuid[])`, ids); err != nil {
+		return fmt.Errorf("demo: purge custom_fields: %w", err)
+	}
+	return nil
+}

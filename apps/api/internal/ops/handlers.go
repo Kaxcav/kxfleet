@@ -648,10 +648,19 @@ func (a *API) reconcileInvoice(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) listRegistries(w http.ResponseWriter, r *http.Request) {
-	err := a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	customFields, err := a.svc.ListCustomFields(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	err = a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"drivers": state.Drivers, "service_centers": state.ServiceCenters, "distributors": state.Distributors,
-			"custom_fields": state.CustomFields, "comm_templates": state.CommTemplates,
+			"custom_fields": customFields, "comm_templates": state.CommTemplates,
 			"uploads": state.Uploads, "ml_models": state.MLModels,
 		})
 		return nil

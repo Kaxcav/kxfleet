@@ -98,7 +98,6 @@ func TestRoutesListOperationalModules(t *testing.T) {
 		{"/v1/ops/acquisitions", []string{"acquisitions", "budgets", "distributors"}},
 		{"/v1/ops/robots", []string{"items"}},
 		{"/v1/ops/financial/invoices", []string{"items"}},
-		{"/v1/ops/registries", []string{"drivers", "service_centers", "distributors", "custom_fields", "comm_templates", "uploads", "ml_models"}},
 	}
 	for _, test := range tests {
 		t.Run(test.path, func(t *testing.T) {

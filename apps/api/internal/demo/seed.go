@@ -245,6 +245,9 @@ func (s *Service) purge(ctx context.Context) ([]string, error) {
 		if err := purgeKanban(ctx, tx, tenantIDs); err != nil {
 			return err
 		}
+		if err := purgeCustomFields(ctx, tx, tenantIDs); err != nil {
+			return err
+		}
 		for _, del := range []func(context.Context, []uuid.UUID) error{
 			q.DeleteDemoNotifications, q.DeleteDemoAlerts, q.DeleteDemoAlertRules,
 			q.DeleteDemoWorkOrders, q.DeleteDemoNonconformities, q.DeleteDemoChecklistPhotos,
@@ -340,7 +343,10 @@ func (s *Service) buildCatalog(ctx context.Context, opts SeedOptions) (*seedWorl
 		if err := seedMaintenance(ctx, tx, world); err != nil {
 			return err
 		}
-		return seedKanban(ctx, tx, world)
+		if err := seedKanban(ctx, tx, world); err != nil {
+			return err
+		}
+		return seedCustomFields(ctx, tx, world)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("demo: catálogo: %w", err)
