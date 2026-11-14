@@ -18,7 +18,6 @@ import {
   type AttentionListItem,
 } from "ui";
 import { api } from "../../lib/api";
-import { ExecutiveDemoCarousel } from "../apresentacao/executive-carousel";
 import { invalidateBusiness, unwrap, useBusinessContext, type AlertItem, type Today } from "../shared/api";
 import { routeWithSearch } from "../shared/links";
 import { ErrorState, formatDateTime, FreshnessWarning, PageHeader, PageSkeleton } from "../shared/states";
@@ -129,8 +128,6 @@ export function HojePage() {
 
   return (
     <div className="space-y-6">
-      {!search.tour && <ExecutiveDemoCarousel compact initialStep={1} />}
-
       <div className="flex flex-col justify-between gap-3 border-b border-border/70 pb-4 md:flex-row md:items-end">
         <div>
           <h1 className="text-2xl font-bold tracking-[-0.025em] text-foreground">

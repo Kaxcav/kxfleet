@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AlertDescription, AlertTitle, Button, Skeleton } from "ui";
 import { WifiOff } from "lucide-react";
 import { cn } from "cn";
-import { GuidedTourBanner } from "../../features/apresentacao/executive-carousel";
 import { bootstrapQueryOptions } from "../../lib/auth";
 import { logout, setActiveTenant } from "../../lib/api";
 import { useEnterpriseStore } from "../../lib/enterprise-lgpd";
@@ -141,7 +140,6 @@ export function Shell() {
                   : "p-5 md:p-7"
             }`}
           >
-            <GuidedTourBanner tourStep={search.tour} />
             <Outlet />
           </main>
         </div>

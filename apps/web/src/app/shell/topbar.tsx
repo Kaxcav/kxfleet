@@ -9,7 +9,6 @@ import {
   MapPin,
   Menu,
   Moon,
-  Presentation,
   Search,
   ShieldCheck,
   Sun,
@@ -280,18 +279,6 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
           <ShieldCheck className="size-3.5 text-primary" />
           <span>O365 · LGPD Ativo</span>
         </Link>
-
-        <Button
-          size="sm"
-          variant="default"
-          className="hidden h-8 rounded-lg px-3 text-xs font-semibold shadow-xs sm:inline-flex"
-          onClick={() =>
-            void navigate({ to: "/apresentacao", search: (previous: AppSearch) => previous })
-          }
-        >
-          <Presentation className="size-3.5" aria-hidden="true" />
-          <span>Dossiê SADA</span>
-        </Button>
 
         <div className="desktop-only px-0.5">
           <LiveIndicator
