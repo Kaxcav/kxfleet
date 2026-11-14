@@ -26,6 +26,7 @@ const UsuariosPage = lazyRouteComponent(() => import("../features/cadastros/usua
 const TemplatesPage = lazyRouteComponent(() => import("../features/cadastros/templates-page"), "TemplatesPage");
 const TemplateEditorPage = lazyRouteComponent(() => import("../features/cadastros/template-editor-page"), "TemplateEditorPage");
 const MarcaPage = lazyRouteComponent(() => import("../features/configuracoes/marca-page"), "MarcaPage");
+const SsoPage = lazyRouteComponent(() => import("../features/configuracoes/sso-page"), "SsoPage");
 const NotificacoesPage = lazyRouteComponent(() => import("../features/configuracoes/notificacoes-page"), "NotificacoesPage");
 const RetencaoPage = lazyRouteComponent(() => import("../features/configuracoes/retencao-page"), "RetencaoPage");
 const AuditoriaPage = lazyRouteComponent(() => import("../features/configuracoes/auditoria-page"), "AuditoriaPage");
@@ -119,7 +120,7 @@ const featureRoutes = [
   feature("/alertas", AlertasPage), feature("/alertas/regras", AlertRulesPage),
   feature("/cadastros/unidades", UnidadesPage), feature("/cadastros/usuarios", UsuariosPage),
   feature("/cadastros/templates", TemplatesPage), feature("/cadastros/templates/$id", TemplateEditorPage),
-  feature("/configuracoes/marca", MarcaPage), feature("/configuracoes/notificacoes", NotificacoesPage),
+  feature("/configuracoes/marca", MarcaPage), feature("/configuracoes/sso", SsoPage), feature("/configuracoes/notificacoes", NotificacoesPage),
   feature("/configuracoes/retencao", RetencaoPage), feature("/configuracoes/auditoria", AuditoriaPage),
   feature("/modulos/gestao-diaria", GestaoDiariaPage), feature("/modulos/pecas", PecasPage),
   feature("/modulos/dados-operacao", DadosOperacaoPage),

@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Lock } from "lucide-react";
 import { Button, Input, Label } from "ui";
-import { authErrorMessage, login as apiLogin } from "../lib/api";
+import { apiBaseUrl, authErrorMessage, login as apiLogin } from "../lib/api";
 import { AuthLayout } from "./auth-layout";
 
 const schema = z.object({
@@ -19,6 +19,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const search = useSearch({ strict: false });
+  const [orgSlug, setOrgSlug] = useState(typeof search.tenant === "string" ? search.tenant : "");
   const [error, setError] = useState<string | null>(null);
 
   const form = useForm<LoginForm>({
@@ -48,7 +49,49 @@ export function LoginPage() {
       title="Acessar o KxFleet"
       description="Entre com suas credenciais corporativas para acessar o painel."
     >
-      <form onSubmit={submit} className="space-y-4" noValidate>
+      <div className="space-y-4">
+        <div className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="sso-org">Organização</Label>
+            <Input
+              id="sso-org"
+              type="text"
+              autoCapitalize="none"
+              autoCorrect="off"
+              placeholder="slug-da-empresa"
+              value={orgSlug}
+              onChange={(e) => setOrgSlug(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && orgSlug.trim() !== "") {
+                  e.preventDefault();
+                  window.location.href = `${apiBaseUrl()}/auth/entra/start?tenant=${encodeURIComponent(orgSlug.trim())}`;
+                }
+              }}
+            />
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            disabled={orgSlug.trim() === ""}
+            onClick={() => {
+              window.location.href = `${apiBaseUrl()}/auth/entra/start?tenant=${encodeURIComponent(orgSlug.trim())}`;
+            }}
+          >
+            Entrar com Microsoft 365
+          </Button>
+        </div>
+
+        <div className="relative my-4">
+          <div className="absolute inset-0 flex items-center">
+            <span className="w-full border-t border-border" />
+          </div>
+          <div className="relative flex justify-center text-xs uppercase">
+            <span className="bg-background px-2 text-muted-foreground">ou</span>
+          </div>
+        </div>
+
+        <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="space-y-1.5">
           <Label htmlFor="email">E-mail corporativo</Label>
           <Input
@@ -105,6 +148,7 @@ export function LoginPage() {
           {form.formState.isSubmitting ? "Validando credencial..." : "Entrar"}
         </Button>
       </form>
+      </div>
     </AuthLayout>
   );
 }

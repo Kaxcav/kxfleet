@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Activity, Bell, Building2, ChartNoAxesCombined, ClipboardCheck,
-  ClipboardList, Database, FileClock, History, LayoutDashboard, Package,
+  ClipboardList, Database, FileClock, History, KeyRound, LayoutDashboard, Package,
   Palette, ScrollText, Settings2, ShieldCheck, Truck, Users,
   Wrench, TriangleAlert,
 } from "lucide-react";
@@ -25,6 +25,7 @@ export const navigation: NavigationGroup[] = [
   ] },
   { label: "Configurações", items: [
     { to: "/configuracoes/marca", label: "Marca, Layout & O365", icon: Palette },
+    { to: "/configuracoes/sso", label: "SSO / Entra ID", icon: KeyRound },
     { to: "/configuracoes/notificacoes", label: "Notificações", icon: Settings2 },
     { to: "/configuracoes/retencao", label: "Retenção & LGPD", icon: ShieldCheck },
     { to: "/configuracoes/auditoria", label: "Auditoria & Segurança", icon: ScrollText },
