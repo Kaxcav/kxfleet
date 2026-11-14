@@ -41,6 +41,7 @@ const PortalDistribuidorPage = lazyRouteComponent(() => import("../features/modu
 const FinanceiroPage = lazyRouteComponent(() => import("../features/modulos/financeiro-page"), "FinanceiroPage");
 const IaInspecaoPage = lazyRouteComponent(() => import("../features/modulos/ia-inspecao-page"), "IaInspecaoPage");
 const AquisicoesPage = lazyRouteComponent(() => import("../features/modulos/aquisicoes-page"), "AquisicoesPage");
+const OrquestradorPage = lazyRouteComponent(() => import("../features/modulos/orquestrador-page"), "OrquestradorPage");
 const ExtPortalPage = lazyRouteComponent(() => import("../features/public/ext-portal-page"), "ExtPortalPage");
 
 export interface RouterContext { queryClient: QueryClient }
@@ -117,7 +118,6 @@ const devRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/dev
 const notFoundRoute = createRoute({ getParentRoute: () => rootRoute, path: "$", component: () => <div className="mx-auto flex min-h-screen max-w-xl items-center p-6"><EmptyState title="Página não encontrada" description="O endereço não existe ou não está disponível neste ambiente." action={<Button asChild><Link to="/">Ir para Hoje</Link></Button>} /></div> });
 const hiddenRoutes = [
   createRoute({ getParentRoute: () => protectedRoute, path: "/apresentacao", beforeLoad: () => { throw notFound(); } }),
-  createRoute({ getParentRoute: () => protectedRoute, path: "/orquestrador", beforeLoad: () => { throw notFound(); } }),
 ];
 
 const featureRoutes = [
@@ -135,6 +135,7 @@ const featureRoutes = [
   feature("/modulos/financeiro", FinanceiroPage),
   feature("/modulos/ia-inspecao", IaInspecaoPage),
   feature("/modulos/aquisicoes", AquisicoesPage),
+  feature("/modulos/orquestrador", OrquestradorPage),
   feature("/modulos/dados-operacao", DadosOperacaoPage),
   feature("/modulos/visao-historica", VisaoHistoricaPage),
   feature("/modulos/servicos", ServicosPage),

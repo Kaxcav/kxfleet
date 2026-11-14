@@ -310,16 +310,26 @@ export interface RobotNode {
   children_keys: string[];
 }
 
+export type RobotTriggerType = "nc_critical_to_os" | "stock_replenishment" | "overdue_os_alert";
+
 export interface AutomationRobot {
   id: string;
   name: string;
   description: string;
   enabled: boolean;
+  trigger_type: RobotTriggerType;
   trigger_summary: string;
   runs_count: number;
   last_run_at: string;
-  last_status: "success" | "skipped" | "failed";
+  last_status: "" | "success" | "skipped" | "failed";
   nodes: RobotNode[];
+}
+
+export interface RobotRunResult {
+  robot: AutomationRobot;
+  executed: boolean;
+  affected: number;
+  detail: string;
 }
 
 export interface FinancialInvoice {
@@ -468,41 +478,6 @@ const fallbackStore = {
     { id: "stk-05", part_id: "pneus", sku: "PN-29580-R225", name: "Pneu 295/80 R22.5 Michelin X Multi Z", unit_id: "unit-betim", unit_name: "Betim", aisle: "Rua D", shelf: "Porta-Pneus", bin: "Lote 12", abc_curve: "A", balance: 12, reserved: 4, minimum: 8, reorder_point: 12, unit_cost: 2380, qr_code: "KX-STK-PN29580-BTG", label_printed_at: new Date(Date.now() - 172800_000).toISOString() },
     { id: "stk-06", part_id: "oleo", sku: "OL-10W40-KIT", name: "Filtro + Óleo Motor 10W40 Sintético (40L)", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", aisle: "Rua B", shelf: "Prat. 04", bin: "Tambor 02", abc_curve: "B", balance: 30, reserved: 3, minimum: 20, reorder_point: 25, unit_cost: 735, qr_code: "KX-STK-OL10W40-SBC" },
   ] as StockInventoryItem[],
-  robots: [
-    {
-      id: "rob-01",
-      name: "Bloqueio Imediato + OS + Alerta em NC Crítica de Freio/Direção",
-      description: "Dispara ao receber vistoria reprovada com item crítico, move card para Triagem, abre OS corretiva e notifica gestor por WhatsApp/E-mail.",
-      enabled: true,
-      trigger_summary: "trigger:form-answered (Vistoria Pré-Viagem)",
-      runs_count: 142,
-      last_run_at: new Date(Date.now() - 300_000).toISOString(),
-      last_status: "success",
-      nodes: [
-        { node_key: "n-1", node_kind: "trigger", type: "trigger:form-answered", label: "Quando Vistoria Pré-Viagem é respondida", config: { template_kind: "pre_trip" }, parent_keys: [], children_keys: ["n-2"] },
-        { node_key: "n-2", node_kind: "condition", type: "condition:form-answer", label: "Se severidade == Crítica E categoria IN [Freios, Direção]", config: { operator: "in", values: ["freios", "direcao"], severity: "critical" }, parent_keys: ["n-1"], children_keys: ["n-3", "n-4", "n-5"] },
-        { node_key: "n-3", node_kind: "action", type: "action:update-field", label: "Bloquear veículo no pátio (status = blocked)", config: { field: "vehicle.status", value: "blocked" }, parent_keys: ["n-2"], children_keys: [] },
-        { node_key: "n-4", node_kind: "action", type: "action:move-card", label: "Criar/Mover Card no Kanban para '1. Triagem / Abertas'", config: { board_id: "board-manutencao", column_id: "col-triagem" }, parent_keys: ["n-2"], children_keys: [] },
-        { node_key: "n-5", node_kind: "action", type: "action:send-email", label: "Disparar Template 'Alerta Bloqueio Crítico' com |client_view_url|", config: { template_id: "tpl-bloqueio" }, parent_keys: ["n-2"], children_keys: [] },
-      ],
-    },
-    {
-      id: "rob-02",
-      name: "Gatilho Preventiva Automática + Cesta de Compras",
-      description: "Quando a calculadora preventiva detecta veículo a menos de 1.500 km da revisão, agenda OS preventiva e reserva kit no almoxarifado.",
-      enabled: true,
-      trigger_summary: "trigger:preventive (Calculadora Frota Pesada)",
-      runs_count: 68,
-      last_run_at: new Date(Date.now() - 1800_000).toISOString(),
-      last_status: "success",
-      nodes: [
-        { node_key: "p-1", node_kind: "trigger", type: "trigger:preventive", label: "Calculadora Preventiva atinge janela de atenção (1.500 km)", config: { calculator_id: "calc-01" }, parent_keys: [], children_keys: ["p-2"] },
-        { node_key: "p-2", node_kind: "condition", type: "condition:compare-fields", label: "Se veículo não possui OS Preventiva aberta", config: { field: "open_preventive_os", operator: "eq", value: 0 }, parent_keys: ["p-1"], children_keys: ["p-3", "p-4"] },
-        { node_key: "p-3", node_kind: "action", type: "action:schedule-formanswer", label: "Gerar OS Preventiva e vincular Checklist do Plano", config: { assign_workshop: "nearest_homologated" }, parent_keys: ["p-2"], children_keys: [] },
-        { node_key: "p-4", node_kind: "action", type: "action:add-tag", label: "Reservar Kit no Almoxarifado ou adicionar à Cesta de Compras", config: { tag: "Preventiva Programada" }, parent_keys: ["p-2"], children_keys: [] },
-      ],
-    },
-  ] as AutomationRobot[],
   drivers: [
     { id: "drv-01", name: "João Batista Ferreira", cpf_masked: "***.418.920-**", cnh_number: "04918273641", cnh_category: "AE", cnh_expires_at: "2028-04-15", unit_name: "São Bernardo/SP", phone: "(11) 98812-4401", status: "active", score: 96, inspections_count: 184 },
     { id: "drv-02", name: "Roberto Carlos Silveira", cpf_masked: "***.772.104-**", cnh_number: "03829104912", cnh_category: "AE", cnh_expires_at: "2027-09-22", unit_name: "Betim", phone: "(31) 99104-2280", status: "active", score: 92, inspections_count: 149 },
@@ -737,23 +712,13 @@ export const opsApi = {
     requestOpsStrict<BudgetApproval>("/ops/budgets", { method: "POST", body: JSON.stringify(payload) }),
   setBudgetStatus: (id: string, status: BudgetApproval["status"]) =>
     requestOpsStrict<BudgetApproval>(`/ops/budgets/${id}/status`, { method: "POST", body: JSON.stringify({ status }) }),
-  listRobots: () => requestOps("/ops/robots", undefined, () => ({ items: fallbackStore.robots })),
+  listRobots: () => requestOpsStrict<{ items: AutomationRobot[] }>("/ops/robots"),
+  createRobot: (payload: Partial<AutomationRobot>) =>
+    requestOpsStrict<AutomationRobot>("/ops/robots", { method: "POST", body: JSON.stringify(payload) }),
   executeRobot: (id: string) =>
-    requestOps(`/ops/robots/${id}/execute`, { method: "POST" }, () => {
-      const rob = fallbackStore.robots.find((r) => r.id === id);
-      if (rob) {
-        rob.runs_count += 1;
-        rob.last_run_at = new Date().toISOString();
-        rob.last_status = "success";
-      }
-      return { executed: true, robot: rob ?? firstItem(fallbackStore.robots) };
-    }),
+    requestOpsStrict<RobotRunResult>(`/ops/robots/${id}/execute`, { method: "POST" }),
   toggleRobot: (id: string) =>
-    requestOps(`/ops/robots/${id}/toggle`, { method: "POST" }, () => {
-      const rob = fallbackStore.robots.find((r) => r.id === id);
-      if (rob) rob.enabled = !rob.enabled;
-      return rob ?? firstItem(fallbackStore.robots);
-    }),
+    requestOpsStrict<AutomationRobot>(`/ops/robots/${id}/toggle`, { method: "POST" }),
   listFinancial: () => requestOpsStrict<{ items: FinancialInvoice[] }>("/ops/financial/invoices"),
   createFinancialInvoice: (payload: Partial<FinancialInvoice>) =>
     requestOpsStrict<FinancialInvoice>("/ops/financial/invoices", { method: "POST", body: JSON.stringify(payload) }),

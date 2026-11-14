@@ -5,13 +5,24 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Label, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "ui";
-import { opsApi, type AutomationRobot } from "../../lib/ops-api";
-import { ErrorState, PageSkeleton } from "../shared/states";
+import { opsApi, type AutomationRobot, type RobotTriggerType } from "../../lib/ops-api";
+import { ErrorState, formatDateTime, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
 import { useEnterpriseStore, type ChecklistFlowNode, type ChecklistFlowEdge } from "../../lib/enterprise-lgpd";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 
 const robotsQueryKey = ["ops", "robots"] as const;
+
+const robotTriggerLabels: Record<RobotTriggerType, string> = {
+  nc_critical_to_os: "NC crítica sem OS → abrir OS corretiva",
+  stock_replenishment: "Estoque abaixo do ponto → gerar aquisição",
+  overdue_os_alert: "OS fora do SLA → apontar atrasos",
+};
+const robotTriggerHelp: Record<RobotTriggerType, string> = {
+  nc_critical_to_os: "Varre as não conformidades críticas em aberto que ainda não têm OS e abre uma OS corretiva vinculada para cada uma.",
+  stock_replenishment: "Gera uma cesta de aquisição com os itens do almoxarifado cujo saldo está no ponto de reposição ou abaixo.",
+  overdue_os_alert: "Conta as ordens de serviço em aberto cujo prazo de SLA já venceu. Não altera nada, apenas aponta.",
+};
 
 function generateId() {
   return Math.random().toString(36).substring(2, 9);
@@ -27,6 +38,27 @@ export function OrquestradorPage() {
       toast.success(robot.enabled ? "Robô ativado." : "Robô pausado.");
     },
     onError: (error) => toast.error(error.message),
+  });
+  const execute = useMutation({
+    mutationFn: (id: string) => opsApi.executeRobot(id),
+    onSuccess: (result) => {
+      queryClient.setQueryData<{ items: AutomationRobot[] }>(robotsQueryKey, (current) => current ? { items: current.items.map((item) => item.id === result.robot.id ? result.robot : item) } : current);
+      if (!result.executed) toast.info("Robô desabilitado — ative antes de executar.");
+      else toast.success(`${result.robot.name}: ${result.detail}`);
+    },
+    onError: (error) => toast.error(`Falha ao executar o robô: ${error.message}`),
+  });
+  const [robotDialogOpen, setRobotDialogOpen] = useState(false);
+  const [robotForm, setRobotForm] = useState({ name: "", description: "", triggerType: "nc_critical_to_os" as RobotTriggerType });
+  const createRobot = useMutation({
+    mutationFn: (payload: Partial<AutomationRobot>) => opsApi.createRobot(payload),
+    onSuccess: (robot) => {
+      queryClient.setQueryData<{ items: AutomationRobot[] }>(robotsQueryKey, (current) => current ? { items: [...current.items, robot] } : { items: [robot] });
+      setRobotDialogOpen(false);
+      setRobotForm({ name: "", description: "", triggerType: "nc_critical_to_os" });
+      toast.success(`Robô ${robot.name} cadastrado.`);
+    },
+    onError: (error) => toast.error(`Não foi possível cadastrar o robô: ${error.message}`),
   });
 
   const { state, update } = useEnterpriseStore();
@@ -354,30 +386,70 @@ export function OrquestradorPage() {
       </div>
     </div>
 
-    {/* Legacy API Robots display as per requirement to merge with API */}
-    {query.data && query.data.items.length > 0 && (
-      <Card className="border-border">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Automações de API em Background (Integração de Sistemas)</CardTitle>
-          <CardDescription>Integrações assíncronas do sistema.</CardDescription>
-        </CardHeader>
-        <CardContent>
+    <Card className="border-border">
+      <CardHeader>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Robôs de automação</CardTitle>
+            <CardDescription>Cada robô age sobre dados reais da operação. Executar devolve quantos registros foram afetados — nada é simulado.</CardDescription>
+          </div>
+          <Button size="sm" onClick={() => setRobotDialogOpen(true)}>Novo robô</Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {query.data.items.length === 0 ? (
+          <div className="rounded-lg border border-dashed p-8 text-center">
+            <p className="text-sm font-medium">Nenhum robô cadastrado</p>
+            <p className="mt-1 text-sm text-muted-foreground">Cadastre um robô e escolha o gatilho: abrir OS para NC crítica sem OS, gerar ressuprimento do almoxarifado ou apontar OS fora do SLA.</p>
+            <Button className="mt-4" onClick={() => setRobotDialogOpen(true)}>Novo robô</Button>
+          </div>
+        ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {query.data.items.map(robot => (
-              <div key={robot.id} className="rounded border p-4 shadow-sm flex justify-between items-center bg-card border-border">
-                <div>
-                  <h4 className="font-semibold text-sm">{robot.name}</h4>
-                  <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{robot.description}</p>
+              <div key={robot.id} className="rounded border p-4 shadow-sm bg-card border-border">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h4 className="font-semibold text-sm">{robot.name}</h4>
+                    <p className="text-xs text-muted-foreground mt-1">{robot.description || "Sem descrição"}</p>
+                  </div>
+                  <Badge variant={robot.enabled ? "secondary" : "outline"}>{robot.enabled ? "Ativo" : "Pausado"}</Badge>
                 </div>
-                <Button size="sm" variant={robot.enabled ? "outline" : "default"} className={robot.enabled ? "border-border hover:bg-muted" : "bg-primary hover:bg-primary/90 text-primary-foreground"} onClick={() => toggle.mutate(robot.id)}>
-                  {robot.enabled ? "Pausar" : "Ativar"}
-                </Button>
+                <p className="mt-3 text-xs text-muted-foreground">Gatilho: <span className="font-medium text-foreground">{robotTriggerLabels[robot.trigger_type]}</span></p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {robot.runs_count} execução(ões){robot.last_run_at ? ` · última em ${formatDateTime(robot.last_run_at)}` : ""}
+                  {robot.last_status ? ` · ${robot.last_status === "success" ? "afetou registros" : robot.last_status === "skipped" ? "nada a fazer" : "falhou"}` : ""}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button size="sm" disabled={!robot.enabled || execute.isPending} onClick={() => execute.mutate(robot.id)}>
+                    {execute.isPending && execute.variables === robot.id ? "Executando..." : "Executar agora"}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => toggle.mutate(robot.id)}>
+                    {robot.enabled ? "Pausar" : "Ativar"}
+                  </Button>
+                </div>
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
-    )}
+        )}
+      </CardContent>
+    </Card>
+
+    <Dialog open={robotDialogOpen} onOpenChange={(open) => { setRobotDialogOpen(open); if (!open) setRobotForm({ name: "", description: "", triggerType: "nc_critical_to_os" }); }}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Novo robô de automação</DialogTitle></DialogHeader>
+        <div className="space-y-4">
+          <div><Label htmlFor="robot-name">Nome</Label><Input id="robot-name" value={robotForm.name} onChange={(event) => setRobotForm((prev) => ({ ...prev, name: event.target.value }))} placeholder="Ex.: Abrir OS para NC crítica" className="mt-2" /></div>
+          <div><Label htmlFor="robot-desc">Descrição</Label><Input id="robot-desc" value={robotForm.description} onChange={(event) => setRobotForm((prev) => ({ ...prev, description: event.target.value }))} placeholder="O que este robô faz" className="mt-2" /></div>
+          <div><Label htmlFor="robot-trigger">Gatilho</Label><Select value={robotForm.triggerType} onValueChange={(value) => setRobotForm((prev) => ({ ...prev, triggerType: value as RobotTriggerType }))}><SelectTrigger id="robot-trigger" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(robotTriggerLabels) as RobotTriggerType[]).map((value) => <SelectItem key={value} value={value}>{robotTriggerLabels[value]}</SelectItem>)}</SelectContent></Select><p className="mt-2 text-xs text-muted-foreground">{robotTriggerHelp[robotForm.triggerType]}</p></div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setRobotDialogOpen(false)}>Cancelar</Button>
+          <Button disabled={robotForm.name.trim().length === 0 || createRobot.isPending} onClick={() => createRobot.mutate({ name: robotForm.name.trim(), description: robotForm.description.trim(), trigger_type: robotForm.triggerType, trigger_summary: robotTriggerLabels[robotForm.triggerType], enabled: true })}>
+            {createRobot.isPending ? "Cadastrando..." : "Cadastrar robô"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
 
     {/* Dialogs */}
     <Dialog open={isNodeDialogOpen} onOpenChange={setIsNodeDialogOpen}>

@@ -139,7 +139,7 @@ export function HojePage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" asChild className="h-8 rounded-lg text-xs font-medium">
-            <Link to="/orquestrador">
+            <Link to="/modulos/orquestrador">
               <Network className="size-3.5 text-primary" />
               Fluxo Conectável
             </Link>

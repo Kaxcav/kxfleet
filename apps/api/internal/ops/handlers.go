@@ -51,6 +51,7 @@ func (a *API) Routes() http.Handler {
 	r.Post("/budgets", a.createBudget)
 	r.Post("/budgets/{id}/status", a.setBudgetStatus)
 	r.Get("/robots", a.listRobots)
+	r.Post("/robots", a.createRobot)
 	r.Post("/robots/{id}/execute", a.executeRobot)
 	r.Post("/robots/{id}/toggle", a.toggleRobot)
 	r.Get("/financial/invoices", a.listFinancialInvoices)
@@ -601,53 +602,59 @@ func (a *API) setBudgetStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) listRobots(w http.ResponseWriter, r *http.Request) {
-	err := a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		writeJSON(w, http.StatusOK, map[string]any{"items": state.Robots})
-		return nil
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	items, err := a.svc.ListRobots(r.Context(), p.Scope)
 	if err != nil {
 		writeServiceError(w, err)
+		return
 	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (a *API) createRobot(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in AutomationRobot
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateRobot(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
 }
 
 func (a *API) executeRobot(w http.ResponseWriter, r *http.Request) {
-	var robot AutomationRobot
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		for index := range state.Robots {
-			if state.Robots[index].ID == chi.URLParam(r, "id") {
-				state.Robots[index].RunsCount++
-				state.Robots[index].LastRunAt = nowISO()
-				state.Robots[index].LastStatus = "success"
-				robot = responseCopy(state.Robots[index])
-				return nil
-			}
-		}
-		return ErrNotFound
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	result, err := a.svc.ExecuteRobot(r.Context(), p.Scope, chi.URLParam(r, "id"))
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"executed": true, "robot": robot})
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (a *API) toggleRobot(w http.ResponseWriter, r *http.Request) {
-	var robot AutomationRobot
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		for index := range state.Robots {
-			if state.Robots[index].ID == chi.URLParam(r, "id") {
-				state.Robots[index].Enabled = !state.Robots[index].Enabled
-				robot = responseCopy(state.Robots[index])
-				return nil
-			}
-		}
-		return ErrNotFound
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	out, err := a.svc.ToggleRobot(r.Context(), p.Scope, chi.URLParam(r, "id"))
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, robot)
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (a *API) listFinancialInvoices(w http.ResponseWriter, r *http.Request) {

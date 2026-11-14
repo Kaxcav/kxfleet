@@ -510,7 +510,6 @@ type TenantOpsState struct {
 	PartRequests    []PartRequestItem      `json:"part_requests"`
 	StockItems      []StockInventoryItem   `json:"stock_items"`
 	StockMovements  []StockMovement        `json:"stock_movements"`
-	Robots          []AutomationRobot      `json:"robots"`
 	Drivers         []DriverRecord         `json:"drivers"`
 	CustomFields    []CustomFieldDef       `json:"custom_fields"`
 	CommTemplates   []CommTemplate         `json:"comm_templates"`
@@ -794,9 +793,6 @@ func normalizeState(state *TenantOpsState, tenantID string) {
 	if state.StockMovements == nil {
 		state.StockMovements = []StockMovement{}
 	}
-	if state.Robots == nil {
-		state.Robots = []AutomationRobot{}
-	}
 	if state.Drivers == nil {
 		state.Drivers = []DriverRecord{}
 	}
@@ -977,31 +973,6 @@ func newTenantSeed(tenantID string) *TenantOpsState {
 }
 
 func seedSupplyAndOperations(state *TenantOpsState, at func(time.Duration) string) {
-	state.Robots = []AutomationRobot{
-		{
-			ID: "rob-01", Name: "Bloqueio Imediato + OS + Alerta em NC Crítica de Freio/Direção",
-			Description: "Dispara ao receber vistoria reprovada com item crítico, move card para Triagem, abre OS corretiva e notifica gestor por WhatsApp/E-mail.",
-			Enabled:     true, TriggerSummary: "trigger:form-answered (Vistoria Pré-Viagem)", RunsCount: 142, LastRunAt: at(-5 * time.Minute), LastStatus: "success",
-			Nodes: []RobotNode{
-				{NodeKey: "n-1", NodeKind: "trigger", Type: "trigger:form-answered", Label: "Quando Vistoria Pré-Viagem é respondida", Config: map[string]any{"template_kind": "pre_trip"}, ParentKeys: []string{}, ChildrenKeys: []string{"n-2"}},
-				{NodeKey: "n-2", NodeKind: "condition", Type: "condition:form-answer", Label: "Se severidade == Crítica E categoria IN [Freios, Direção]", Config: map[string]any{"operator": "in", "values": []string{"freios", "direcao"}, "severity": "critical"}, ParentKeys: []string{"n-1"}, ChildrenKeys: []string{"n-3", "n-4", "n-5"}},
-				{NodeKey: "n-3", NodeKind: "action", Type: "action:update-field", Label: "Bloquear veículo no pátio (status = blocked)", Config: map[string]any{"field": "vehicle.status", "value": "blocked"}, ParentKeys: []string{"n-2"}, ChildrenKeys: []string{}},
-				{NodeKey: "n-4", NodeKind: "action", Type: "action:move-card", Label: "Criar/Mover Card no Kanban para '1. Triagem / Abertas'", Config: map[string]any{"board_id": "board-manutencao", "column_id": "col-triagem"}, ParentKeys: []string{"n-2"}, ChildrenKeys: []string{}},
-				{NodeKey: "n-5", NodeKind: "action", Type: "action:send-email", Label: "Disparar Template 'Alerta Bloqueio Crítico' com |client_view_url|", Config: map[string]any{"template_id": "tpl-bloqueio"}, ParentKeys: []string{"n-2"}, ChildrenKeys: []string{}},
-			},
-		},
-		{
-			ID: "rob-02", Name: "Gatilho Preventiva Automática + Cesta de Compras",
-			Description: "Quando a calculadora preventiva detecta veículo a menos de 1.500 km da revisão, agenda OS preventiva e reserva kit no almoxarifado.",
-			Enabled:     true, TriggerSummary: "trigger:preventive (Calculadora Frota Pesada)", RunsCount: 68, LastRunAt: at(-30 * time.Minute), LastStatus: "success",
-			Nodes: []RobotNode{
-				{NodeKey: "p-1", NodeKind: "trigger", Type: "trigger:preventive", Label: "Calculadora Preventiva atinge janela de atenção (1.500 km)", Config: map[string]any{"calculator_id": "calc-01"}, ParentKeys: []string{}, ChildrenKeys: []string{"p-2"}},
-				{NodeKey: "p-2", NodeKind: "condition", Type: "condition:compare-fields", Label: "Se veículo não possui OS Preventiva aberta", Config: map[string]any{"field": "open_preventive_os", "operator": "eq", "value": 0}, ParentKeys: []string{"p-1"}, ChildrenKeys: []string{"p-3", "p-4"}},
-				{NodeKey: "p-3", NodeKind: "action", Type: "action:schedule-formanswer", Label: "Gerar OS Preventiva e vincular Checklist do Plano", Config: map[string]any{"assign_workshop": "nearest_homologated"}, ParentKeys: []string{"p-2"}, ChildrenKeys: []string{}},
-				{NodeKey: "p-4", NodeKind: "action", Type: "action:add-tag", Label: "Reservar Kit no Almoxarifado ou adicionar à Cesta de Compras", Config: map[string]any{"tag": "Preventiva Programada"}, ParentKeys: []string{"p-2"}, ChildrenKeys: []string{}},
-			},
-		},
-	}
 	state.Drivers = []DriverRecord{
 		{ID: "drv-01", Name: "João Batista Ferreira", CPFMasked: "***.418.920-**", CNHNumber: "04918273641", CNHCategory: "AE", CNHExpiresAt: "2028-04-15", UnitName: "São Bernardo/SP", Phone: "(11) 98812-4401", Status: "active", Score: 96, InspectionsCount: 184},
 		{ID: "drv-02", Name: "Roberto Carlos Silveira", CPFMasked: "***.772.104-**", CNHNumber: "03829104912", CNHCategory: "AE", CNHExpiresAt: "2027-09-22", UnitName: "Betim", Phone: "(31) 99104-2280", Status: "active", Score: 92, InspectionsCount: 149},

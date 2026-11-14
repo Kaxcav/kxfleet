@@ -87,27 +87,10 @@ func TestComputeBestMix(t *testing.T) {
 	require.Equal(t, BestMixSingleSupplier{SupplierID: "s1", SupplierName: "Fornecedor Um", Total: 200, MaxLeadDays: 5}, result.SingleSupplierBest)
 }
 
-func TestRoutesListOperationalModules(t *testing.T) {
-	handler, _ := newTestHandler()
-	tests := []struct {
-		path string
-		keys []string
-	}{
-		{"/v1/ops/robots", []string{"items"}},
-	}
-	for _, test := range tests {
-		t.Run(test.path, func(t *testing.T) {
-			response := requestJSON(t, handler, http.MethodGet, test.path, nil, "tenant-routes")
-			require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-			require.Contains(t, response.Header().Get("Content-Type"), "application/json")
-			body := decodeBody[map[string]json.RawMessage](t, response)
-			for _, key := range test.keys {
-				require.Contains(t, body, key)
-				require.NotEqual(t, "null", string(body[key]), key)
-			}
-		})
-	}
-}
+// Todos os módulos operacionais passaram a exigir principal autenticado e a ler
+// do backend relacional por tenant (RLS), então o smoke test de rotas anônimas
+// perdeu objeto: a cobertura de cada módulo vive nos respectivos
+// *_acceptance_test.go (testcontainers + RLS).
 
 // Kanban/Gestão Diária migrou para o backend relacional (migration 0016); a
 // cobertura end-to-end vive em kanban_acceptance_test.go (testcontainers + RLS).
@@ -128,24 +111,15 @@ func TestRoutesListOperationalModules(t *testing.T) {
 // aquisicoes_acceptance_test.go (testcontainers + RLS). O cálculo puro do
 // Best-Mix continua coberto por TestComputeBestMix acima.
 
-func TestRobotAndRegistryMutations(t *testing.T) {
+// Orquestrador migrou para o backend relacional (migration 0025): os robôs são
+// cadastrados pelo cliente e executar um robô age sobre dados reais (NCs críticas
+// sem OS, estoque abaixo do ponto, OS fora do SLA). A cobertura end-to-end vive
+// em orquestrador_acceptance_test.go (testcontainers + RLS).
+
+func TestRegistryMutations(t *testing.T) {
 	handler, _ := newTestHandler()
 	tenant := "tenant-automation"
-	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/robots/rob-01/execute", nil, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	execution := decodeBody[struct {
-		Executed bool            `json:"executed"`
-		Robot    AutomationRobot `json:"robot"`
-	}](t, response)
-	require.True(t, execution.Executed)
-	require.Equal(t, 143, execution.Robot.RunsCount)
-	require.Equal(t, "success", execution.Robot.LastStatus)
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/robots/rob-01/toggle", nil, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	require.False(t, decodeBody[AutomationRobot](t, response).Enabled)
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/drivers", map[string]any{"name": "Motorista Teste"}, tenant)
+	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/drivers", map[string]any{"name": "Motorista Teste"}, tenant)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	require.Equal(t, "active", decodeBody[DriverRecord](t, response).Status)
 }
