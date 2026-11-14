@@ -244,10 +244,37 @@ Ordem recomendada (cada passo é verificável com `task check`):
 
 ---
 
-## 8. Pergunta aberta importante: bootstrap do primeiro tenant
+## 8. Bootstrap do primeiro parceiro/admin — RESOLVIDO
 
-Hoje o caminho prático de popular dados é o **seed de demo**. Sem ele (produção limpa), é preciso um
-caminho de **criação do primeiro parceiro + primeiro tenant + primeiro admin** (CLI de bootstrap,
-migration de provisionamento, ou tela de onboarding). Se esse caminho não existir fora da demo, ele
-é **o item nº 1 de "o que falta"** para um produto realmente plug-and-play. Confirmar antes de
-remover a Camada D.
+Agora existe `apps/api/cmd/bootstrap` (task `bootstrap`), o caminho de produção que antes só existia
+no seed de demo. Cria o primeiro parceiro + o primeiro `partner_admin` fora da demo, idempotente
+(reusa parceiro por slug; não sobrescreve senha sem `-reset-password`), com senha forte gerada e
+impressa uma vez quando não informada, e hashing argon2id compatível com o login. Conecta com
+`DATABASE_URL_MIGRATE`. Validado end-to-end em Postgres 17 limpo (migrations 0001–0011 + bootstrap).
+
+```sh
+task bootstrap -- -partner-slug acme -partner-name "ACME Frotas" \
+  -admin-email admin@acme.com -admin-name "Administrador"
+```
+
+A partir daí o `partner_admin` cria tenants (`POST /tenants`), unidades, usuários (convite por e-mail),
+veículos e templates pela própria UI/API — sem nenhum dado de demo.
+
+## 9. Estado da limpeza plug-and-play (progresso)
+
+- ✅ **Camada A** removida (`fix(web)` 134c506): fallback falso de nuvem + hardcode de cliente (SADA) fora.
+- ✅ **Camada B/C** (`feat(web)` f2a1d3e): pitch/demo removidos; módulos mock sem backend escondidos (roadmap).
+- ✅ **Cofre LGPD** server-side (`feat(lgpd)` 1af0a6a) + **UI de reveal/PDF** ligada ao backend (`feat(web)` 25ae51a).
+- ✅ **Bootstrap** de produção (`feat(api)` 885fbb4).
+- ⏳ Camada D (seed/DEMO_MODE): manter `DEMO_MODE=false` em produção; remoção total do pacote `demo` opcional.
+- ⏳ Toggle "campo sigiloso" no editor de template (autoria da marcação pela UI).
+
+## 10. Sequência de primeiro deploy (resumo acionável)
+
+1. Provisionar Postgres 17, Redis 7, bucket S3/R2 (ver §5.1) e preencher `DATABASE_URL*`, `REDIS_URL`, `S3_*`.
+2. Gerar segredos (§5.2): `SESSION_SECRET`, `JWT_PRIVATE_KEY_B64`, `FIELD_KEY_K1_B64`.
+3. E-mail (Resend) e push (Expo/FCM/APNs); DNS `api.`/`app.` no mesmo site; origens (§5.3–5.6).
+4. `task db:migrate` (sobe o schema 0001–0011).
+5. `task bootstrap -- ...` (cria o 1º parceiro + partner_admin). **Não** rodar `task seed` em produção.
+6. `DEMO_MODE=false`. Subir API (Railway) e web (Cloudflare Pages). `task check` verde.
+7. MDM: publicar o app e empurrar `EXPO_PUBLIC_API_URL` via App Config (§5.8). Backup `pg_dump`→R2 agendado.
