@@ -137,7 +137,6 @@ export function UsuariosPage() {
     { key: "roles", label: "Papéis RBAC", getValue: u => u.memberships.map(m => roleLabels[m.role]).join(", ") },
     { key: "dept", label: "Departamento/Setor", getValue: () => "Corporativo" },
     { key: "group", label: "Security Group (Entra ID)", getValue: () => "GRP-O365-COLABORADORES" },
-    { key: "cnh", label: "Documento / CNH Cifrada", getValue: () => "CNH 9876543210 (AES-256-GCM k1)", confidential: true, lgpdClassification: "PII_ART5" },
     { key: "actions", label: "Ações", getValue: () => "", renderCell: u => <div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => openMemberships(u)}><KeyRound className="size-3.5 mr-1" aria-hidden="true" />Acessos</Button><Button size="sm" variant="outline" onClick={() => openDriver(u)}><Pencil className="size-3.5 mr-1" aria-hidden="true" />CNH</Button></div> }
   ];
 

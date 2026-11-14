@@ -56,7 +56,6 @@ interface HierarchyRow {
   managerName: string;
   lgpdClearance: string;
   riskLevel: string;
-  internalCostCenterSecret: string;
 }
 
 const initialUnitForm: UnitForm = {
@@ -274,7 +273,6 @@ export function UnidadesPage() {
         ? "Autorizado Break-Glass (Art. 37)"
         : "Apenas Dados Públicos",
       riskLevel: sector.slaMinutes <= 15 ? "Alto" : sector.slaMinutes <= 30 ? "Médio" : "Baixo",
-      internalCostCenterSecret: `CC-CONF-${sector.code}-ORCAMENTO-R$480K`,
     };
   });
 
@@ -288,13 +286,6 @@ export function UnidadesPage() {
     { key: "managerName", label: "Gestor Responsável", getValue: (r) => r.managerName },
     { key: "riskLevel", label: "Risco Operacional", getValue: (r) => r.riskLevel },
     { key: "lgpdClearance", label: "Escopo LGPD", getValue: (r) => r.lgpdClearance },
-    {
-      key: "internalCostCenterSecret",
-      label: "Centro de Custo / Verba Sigilosa (LGPD)",
-      confidential: true,
-      lgpdClassification: "OPERATIONAL_SECRET",
-      getValue: (r) => r.internalCostCenterSecret,
-    },
   ];
 
   return (
@@ -346,7 +337,7 @@ export function UnidadesPage() {
       {activeTab === "hierarquia" && (
         <EnterpriseExcelGrid
           title="Matriz Hierárquica Corporativa (Holding ➔ Empresa ➔ Departamento ➔ Setor ➔ Unidade)"
-          subtitle="Filtre por coluna estilo Excel, agrupe por Empresa ou Departamento e exporte para PDF, Excel (.xlsx) ou CSV (a coluna de Centro de Custo Sigiloso é automaticamente expurgada pelo DLP)."
+          subtitle="Filtre por coluna estilo Excel, agrupe por Empresa ou Departamento e exporte para PDF, Excel (.xlsx) ou CSV."
           moduleName="Estrutura-Organizacional"
           rows={hierarchyRows}
           columns={hierarchyColumns}

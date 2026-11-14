@@ -10,7 +10,7 @@ import { dateTimeEnd, dateTimeStart, periodDates, unwrap, useBusinessContext } f
 import { downloadFile } from "../shared/download";
 import { FilterSelect } from "../shared/filters";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
-import { useEnterpriseStore, LGPD_CATEGORIES, type LgpdClassification, type EncryptedConfidentialRecord, createEncryptedRecord } from "../../lib/enterprise-lgpd";
+import { useEnterpriseStore, LGPD_CATEGORIES, type LgpdClassification } from "../../lib/enterprise-lgpd";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 
 const resultOptions = [
@@ -36,7 +36,7 @@ export function ChecklistsPage() {
   const queryClient = useQueryClient();
   const sentinel = useRef<HTMLDivElement>(null);
   const { tenantId, timeZone } = useBusinessContext();
-  const { state, update } = useEnterpriseStore();
+  const { state } = useEnterpriseStore();
 
   const [composerOpen, setComposerOpen] = useState(false);
   const [plate, setPlate] = useState("ABC1D23");
@@ -104,51 +104,6 @@ export function ChecklistsPage() {
 
   const submitInteractiveChecklist = (event: FormEvent) => {
     event.preventDefault();
-    const dept = state.departments.find(d => d.id === departmentId);
-    const sec = state.sectors.find(s => s.id === sectorId);
-
-    // Save confidential fields to store
-    const newRecords: EncryptedConfidentialRecord[] = [];
-    Object.entries(confidentialItems).forEach(([code, conf]) => {
-      if (conf.enabled && conf.value) {
-        const itemDef = quickChecklistSections.find(q => q.code === code);
-        if (itemDef) {
-          newRecords.push(createEncryptedRecord({
-            entityType: "checklist",
-            entityId: "live-demo",
-            itemCode: code,
-            itemLabel: itemDef.label,
-            plainValue: conf.value,
-            classification: conf.classification,
-            createdBy: inspector,
-            departmentName: dept?.name,
-            sectorName: sec?.name,
-          }));
-        }
-      }
-    });
-
-    if (globalConfidential.enabled && globalConfidential.value) {
-      newRecords.push(createEncryptedRecord({
-        entityType: "checklist",
-        entityId: "live-demo",
-        itemCode: "global_confidential_demo",
-        itemLabel: globalConfidential.label,
-        plainValue: globalConfidential.value,
-        classification: globalConfidential.classification,
-        createdBy: inspector,
-        departmentName: dept?.name,
-        sectorName: sec?.name,
-      }));
-    }
-
-    if (newRecords.length > 0) {
-      update((prev) => ({
-        ...prev,
-        confidentialVault: [...newRecords, ...prev.confidentialVault]
-      }));
-      toast.success(`${newRecords.length} campos sigilosos cifrados com AES-256-GCM e salvos no cofre.`);
-    }
 
     void opsApi
       .submitExternalPortal("checklist_open", "ext-chk-abc1d23-token", {
@@ -228,13 +183,6 @@ export function ChecklistsPage() {
     { key: "inspector", label: "Inspetor", getValue: (row) => row.inspector_name },
     { key: "completed_at", label: "Data", getValue: (row) => row.completed_at ? formatDateTime(row.completed_at) : null },
     { key: "odometer", label: "Odômetro", getValue: (row) => row.odometer_km, numericSummary: "avg" },
-    {
-      key: "sigiloso_demo",
-      label: "Dado Sensível do Condutor",
-      getValue: (row) => `CPF 123.456.789-00 - Exame Toxicológico OK - ${row.inspector_name}`,
-      confidential: true,
-      lgpdClassification: "SENSITIVE_ART11"
-    }
   ], []);
 
   return (

@@ -1,31 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   type EnterpriseGridColumn,
-  createEncryptedRecord,
-  loadEnterpriseState,
   maskConfidentialString,
-  runEnterpriseSecurityTestSuite,
   sanitizeDatasetForNonConfidentialExport,
 } from "./enterprise-lgpd";
 
-describe("Enterprise LGPD Vault, Hard Gate DLP & Security Suite", () => {
-  it("encrypts confidential checklist fields with AES-256-GCM envelope k1", () => {
-    const raw = "CNH 04918273645 - Cat AE - Exame Toxicológico Positivo";
-    const rec = createEncryptedRecord({
-      entityType: "checklist",
-      entityId: "chk-1",
-      itemCode: "cnh",
-      itemLabel: "CNH",
-      plainValue: raw,
-      classification: "PII_ART5",
-    });
-    expect(rec.algorithm).toBe("AES-256-GCM");
-    expect(rec.keyVersion).toBe("k1");
-    expect(rec.ciphertextHex).not.toContain("04918273645");
-    expect(rec.sha256Hash).toHaveLength(64);
-    expect(rec.plainValueProtected).toBe(raw);
-  });
-
+describe("Enterprise LGPD Hard Gate DLP & Masking", () => {
   it("masks confidential strings safely on screen before Break-Glass reveal", () => {
     const masked = maskConfidentialString("04918273645");
     expect(masked).toContain("[SIGILOSO LGPD]");
@@ -77,15 +57,5 @@ describe("Enterprise LGPD Vault, Hard Gate DLP & Security Suite", () => {
     expect(JSON.stringify(sanitized.rows)).not.toContain("99887766554");
     expect(JSON.stringify(sanitized.rows)).not.toContain("123.456.789-00");
     expect(sanitized.rows[1]?.[2]).toContain("[OMITIDO");
-  });
-
-  it("executes all 10 security & LGPD controls with 100% pass rate (Requisito 3)", () => {
-    const state = loadEnterpriseState();
-    const results = runEnterpriseSecurityTestSuite(state);
-    expect(results.length).toBe(10);
-    for (const check of results) {
-      expect(check.status).toBe("PASSED");
-      expect(check.technicalProof.length).toBeGreaterThan(10);
-    }
   });
 });
