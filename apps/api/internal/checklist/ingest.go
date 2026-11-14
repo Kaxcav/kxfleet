@@ -416,7 +416,7 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 				"unit_id": unitID, "vehicle_ids": vehicleIDs,
 				"inspector_user_id": p.UserID.String(), "result": result,
 				"completed_at": cl.CompletedAt.UTC().Format(time.RFC3339Nano),
-				"item_count": len(cl.Items), "nok_count": nokCount,
+				"item_count":   len(cl.Items), "nok_count": nokCount,
 				"days_since_prev": intPtrVal(daysSincePrev)},
 			ActorUserID: &p.UserID,
 		}); err != nil {

@@ -7,6 +7,7 @@ package dbgen
 
 import (
 	"context"
+	"net/netip"
 
 	uuid "github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -957,6 +958,51 @@ func (q *Queries) ListChecklistPhotos(ctx context.Context, checklistID uuid.UUID
 			&i.Status,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listChecklistReveals = `-- name: ListChecklistReveals :many
+select id, tenant_id, actor_user_id, target_id, diff, ip, created_at
+from audit_log
+where action = 'lgpd.reveal_confidential' and target_id = $1
+order by created_at desc
+`
+
+type ListChecklistRevealsRow struct {
+	ID          uuid.UUID          `json:"id"`
+	TenantID    *uuid.UUID         `json:"tenant_id"`
+	ActorUserID *uuid.UUID         `json:"actor_user_id"`
+	TargetID    *uuid.UUID         `json:"target_id"`
+	Diff        []byte             `json:"diff"`
+	Ip          *netip.Addr        `json:"ip"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) ListChecklistReveals(ctx context.Context, checklistID *uuid.UUID) ([]ListChecklistRevealsRow, error) {
+	rows, err := q.db.Query(ctx, listChecklistReveals, checklistID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListChecklistRevealsRow{}
+	for rows.Next() {
+		var i ListChecklistRevealsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.ActorUserID,
+			&i.TargetID,
+			&i.Diff,
+			&i.Ip,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -1509,11 +1509,8 @@ export interface components {
             photo_required_on_nok: boolean;
             /** @default false */
             blocks_vehicle_on_nok: boolean;
-            /**
-             * @description Marca o item como sigiloso (cofre LGPD); exige classification e type text/number/photo/signature
-             * @default false
-             */
-            confidential: boolean;
+            /** @description Marca o item como sigiloso (cofre LGPD); exige classification e type text/number/photo/signature */
+            confidential?: boolean;
             classification?: components["schemas"]["LgpdClassification"];
         };
         TemplateSectionDef: {
@@ -1740,17 +1737,11 @@ export interface components {
             value_number?: number | null;
             value_text?: string | null;
             severity?: components["schemas"]["Severity"];
-            /**
-             * @description Item sigiloso (cofre LGPD); value_text/value_number vêm null e masked=true
-             * @default false
-             */
-            confidential: boolean;
+            /** @description Item sigiloso (cofre LGPD); value_text/value_number vêm null e masked=true */
+            confidential?: boolean;
             classification?: components["schemas"]["LgpdClassification"];
-            /**
-             * @description true quando o valor sigiloso foi suprimido nesta resposta
-             * @default false
-             */
-            masked: boolean;
+            /** @description true quando o valor sigiloso foi suprimido nesta resposta */
+            masked?: boolean;
             /** @description SHA-256 do valor em claro (prova de integridade sem revelar) */
             value_sha256?: string;
             photos?: components["schemas"]["ChecklistPhoto"][];

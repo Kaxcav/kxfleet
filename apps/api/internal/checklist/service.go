@@ -62,18 +62,18 @@ type ObjectFetcher func(ctx context.Context, key string) ([]byte, string, error)
 
 // Deps do construtor — montadas em cmd/api/main.go e nos testes.
 type Deps struct {
-	Pools         *kxdb.Pools
-	S3            *s3.Client // nil → presign/leitura assinada indisponíveis (500)
-	ObjectFetcher ObjectFetcher
+	Pools           *kxdb.Pools
+	S3              *s3.Client // nil → presign/leitura assinada indisponíveis (500)
+	ObjectFetcher   ObjectFetcher
 	FieldKey        []byte // 32 bytes de FIELD_KEY_K1_B64 (cofre LGPD); nil → cofre indisponível
 	FieldKeyVersion string // vazio → k1
 }
 
 // Service implementa a interface checklist da Parte 8.4.
 type Service struct {
-	pools         *kxdb.Pools
-	s3            *s3.Client
-	ObjectFetcher ObjectFetcher
+	pools           *kxdb.Pools
+	s3              *s3.Client
+	ObjectFetcher   ObjectFetcher
 	fieldKey        []byte
 	fieldKeyVersion string
 }

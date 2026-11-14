@@ -2936,7 +2936,6 @@ components:
           default: false
         confidential:
           type: boolean
-          default: false
           description: Marca o item como sigiloso (cofre LGPD); exige classification e type text/number/photo/signature
         classification:
           $ref: "#/components/schemas/LgpdClassification"
@@ -3408,13 +3407,11 @@ components:
           $ref: "#/components/schemas/Severity"
         confidential:
           type: boolean
-          default: false
           description: Item sigiloso (cofre LGPD); value_text/value_number vêm null e masked=true
         classification:
           $ref: "#/components/schemas/LgpdClassification"
         masked:
           type: boolean
-          default: false
           description: true quando o valor sigiloso foi suprimido nesta resposta
         value_sha256:
           type: string

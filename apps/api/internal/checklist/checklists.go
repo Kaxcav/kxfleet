@@ -50,15 +50,15 @@ func (s *Service) ListChecklists(ctx context.Context, p httpx.Principal, params 
 		return nil, err
 	}
 	args := dbgen.ListChecklistsParams{
-		TenantID: p.ActiveTenantID,
-		UnitID:   params.UnitId,
-		Result:   pgtype.Text{},
-		FromTs:   pgTSOpt(params.From),
-		ToTs:     pgTSOpt(params.To),
+		TenantID:  p.ActiveTenantID,
+		UnitID:    params.UnitId,
+		Result:    pgtype.Text{},
+		FromTs:    pgTSOpt(params.From),
+		ToTs:      pgTSOpt(params.To),
 		VehicleID: params.VehicleId,
-		CursorTs: cursorTS,
-		CursorID: cursorID,
-		Lim:      int32(limit),
+		CursorTs:  cursorTS,
+		CursorID:  cursorID,
+		Lim:       int32(limit),
 	}
 	if params.Result != nil {
 		args.Result = pgtype.Text{String: string(*params.Result), Valid: true}
@@ -208,7 +208,7 @@ func (s *Service) GetChecklist(ctx context.Context, p httpx.Principal, id uuid.U
 		for _, it := range items {
 			ci := genapi.ChecklistItem{
 				SectionCode: it.SectionCode, ItemCode: it.ItemCode,
-				Answer: genapi.Answer(it.Answer),
+				Answer:      genapi.Answer(it.Answer),
 				ValueNumber: float32Ptr(it.ValueNumber), ValueText: textPtr(it.ValueText),
 			}
 			if it.Severity.Valid {

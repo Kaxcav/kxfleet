@@ -1156,7 +1156,7 @@ const TemplateItemDef: z.ZodType<TemplateItemDef> = z
     nc_category_code: z.string().optional(),
     photo_required_on_nok: z.boolean().optional().default(false),
     blocks_vehicle_on_nok: z.boolean().optional().default(false),
-    confidential: z.boolean().optional().default(false),
+    confidential: z.boolean().optional(),
     classification: LgpdClassification.optional(),
   })
   .passthrough();
@@ -1334,9 +1334,9 @@ const ChecklistItem: z.ZodType<ChecklistItem> = z
     value_number: z.number().nullish(),
     value_text: z.string().nullish(),
     severity: Severity.optional(),
-    confidential: z.boolean().optional().default(false),
+    confidential: z.boolean().optional(),
     classification: LgpdClassification.optional(),
-    masked: z.boolean().optional().default(false),
+    masked: z.boolean().optional(),
     value_sha256: z
       .string()
       .regex(/^[0-9a-f]{64}$/)

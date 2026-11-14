@@ -149,6 +149,12 @@ from checklist_items
 where checklist_id = sqlc.arg(checklist_id) and item_code = sqlc.arg(item_code) and confidential = true
 limit 1;
 
+-- name: ListChecklistReveals :many
+select id, tenant_id, actor_user_id, target_id, diff, ip, created_at
+from audit_log
+where action = 'lgpd.reveal_confidential' and target_id = sqlc.arg(checklist_id)
+order by created_at desc;
+
 -- checklist_photos ------------------------------------------------------------
 
 -- name: GetChecklistPhotoByKey :one

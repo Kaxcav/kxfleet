@@ -69,6 +69,14 @@ func (p Principal) HasRole(roles ...genapi.MembershipRole) bool {
 	return false
 }
 
+// CanRevealConfidential informa se o principal pode revelar dados sigilosos
+// (break-glass do cofre LGPD, req. 7). Mapeado hoje para papéis administrativos
+// (tenant_admin; partner_admin conta via HasRole); a amarração fina a uma claim
+// IAM O365 (lgpd:reveal_confidential) entra com o SSO/SCIM.
+func (p Principal) CanRevealConfidential() bool {
+	return p.HasRole(genapi.MembershipRoleTenantAdmin)
+}
+
 // IsPartnerAdmin informa se o usuário tem membership partner_admin.
 func (p Principal) IsPartnerAdmin() bool {
 	for _, m := range p.Memberships {

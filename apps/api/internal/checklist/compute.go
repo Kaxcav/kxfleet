@@ -26,9 +26,9 @@ type ItemRule struct {
 
 // NCPlan é a NC a abrir para um item nok.
 type NCPlan struct {
-	ItemCode     string
-	Severity     string
-	NcCategoryID string // uuid textual já resolvido pelo código ("" = sem categoria)
+	ItemCode      string
+	Severity      string
+	NcCategoryID  string // uuid textual já resolvido pelo código ("" = sem categoria)
 	BlocksVehicle bool
 }
 

@@ -184,16 +184,23 @@ func addPDFItems(m core.Maroto, items []genapi.ChecklistItem) {
 		if item.Severity != nil {
 			severity = string(*item.Severity)
 		}
+		// Hard Gate DLP: item sigiloso/mascarado nunca imprime o valor.
+		masked := (item.Confidential != nil && *item.Confidential) || (item.Masked != nil && *item.Masked)
 		number := "-"
 		if item.ValueNumber != nil {
 			number = strconv.FormatFloat(float64(*item.ValueNumber), 'f', -1, 32)
+		}
+		valueText := pdfString(item.ValueText)
+		if masked {
+			number = dlpItemValue(true, number)
+			valueText = dlpItemValue(true, valueText)
 		}
 		m.AddAutoRow(
 			text.NewCol(3, item.ItemCode, props.Text{Size: 7}),
 			text.NewCol(2, string(item.Answer), props.Text{Size: 7}),
 			text.NewCol(2, severity, props.Text{Size: 7}),
 			text.NewCol(2, number, props.Text{Size: 7}),
-			text.NewCol(3, pdfString(item.ValueText), props.Text{Size: 7}),
+			text.NewCol(3, valueText, props.Text{Size: 7}),
 		)
 	}
 }
