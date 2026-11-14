@@ -35,6 +35,7 @@ const PecasPage = lazyRouteComponent(() => import("../features/modulos/pecas-pag
 const DadosOperacaoPage = lazyRouteComponent(() => import("../features/modulos/dados-operacao-page"), "DadosOperacaoPage");
 const VisaoHistoricaPage = lazyRouteComponent(() => import("../features/modulos/visao-historica-page"), "VisaoHistoricaPage");
 const ServicosPage = lazyRouteComponent(() => import("../features/modulos/servicos-page"), "ServicosPage");
+const AlmoxarifadoPage = lazyRouteComponent(() => import("../features/modulos/almoxarifado-page"), "AlmoxarifadoPage");
 const ExtPortalPage = lazyRouteComponent(() => import("../features/public/ext-portal-page"), "ExtPortalPage");
 
 export interface RouterContext { queryClient: QueryClient }
@@ -123,6 +124,7 @@ const featureRoutes = [
   feature("/configuracoes/marca", MarcaPage), feature("/configuracoes/sso", SsoPage), feature("/configuracoes/notificacoes", NotificacoesPage),
   feature("/configuracoes/retencao", RetencaoPage), feature("/configuracoes/auditoria", AuditoriaPage),
   feature("/modulos/gestao-diaria", GestaoDiariaPage), feature("/modulos/pecas", PecasPage),
+  feature("/modulos/almoxarifado", AlmoxarifadoPage),
   feature("/modulos/dados-operacao", DadosOperacaoPage),
   feature("/modulos/visao-historica", VisaoHistoricaPage),
   feature("/modulos/servicos", ServicosPage),

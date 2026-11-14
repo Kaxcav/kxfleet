@@ -344,16 +344,23 @@ func (a *API) createPartRequest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) listStock(w http.ResponseWriter, r *http.Request) {
-	err := a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		writeJSON(w, http.StatusOK, map[string]any{"items": state.StockItems, "movements": state.StockMovements})
-		return nil
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	items, movements, err := a.svc.ListStock(r.Context(), p.Scope)
 	if err != nil {
 		writeServiceError(w, err)
+		return
 	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "movements": movements})
 }
 
 func (a *API) printStockLabels(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
 	var request struct {
 		ItemIDs []string `json:"item_ids"`
 		Format  string   `json:"format"`
@@ -361,27 +368,12 @@ func (a *API) printStockLabels(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	if request.Format == "" {
-		request.Format = "thermal_zebra"
-	}
-	generatedAt := nowISO()
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		selected := make(map[string]bool, len(request.ItemIDs))
-		for _, id := range request.ItemIDs {
-			selected[id] = true
-		}
-		for index := range state.StockItems {
-			if selected[state.StockItems[index].ID] {
-				state.StockItems[index].LabelPrintedAt = generatedAt
-			}
-		}
-		return nil
-	})
+	result, err := a.svc.PrintStockLabels(r.Context(), p.Scope, request.ItemIDs, request.Format)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"printed": len(request.ItemIDs), "format": request.Format, "generated_at": generatedAt})
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (a *API) generateReplenishment(w http.ResponseWriter, r *http.Request) {

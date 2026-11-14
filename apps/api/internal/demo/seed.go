@@ -238,7 +238,10 @@ func (s *Service) purge(ctx context.Context) ([]string, error) {
 		if err := q.NullDemoWorkOrderSourceNCs(ctx, tenantIDs); err != nil {
 			return err
 		}
-		// Núcleo de manutenção (0015) antes de vehicles/units por FK.
+		// Almoxarifado (0018) e manutenção (0015) antes de vehicles/units por FK.
+		if err := purgeStock(ctx, tx, tenantIDs); err != nil {
+			return err
+		}
 		if err := purgeMaintenance(ctx, tx, tenantIDs); err != nil {
 			return err
 		}
@@ -346,7 +349,10 @@ func (s *Service) buildCatalog(ctx context.Context, opts SeedOptions) (*seedWorl
 		if err := seedKanban(ctx, tx, world); err != nil {
 			return err
 		}
-		return seedCustomFields(ctx, tx, world)
+		if err := seedCustomFields(ctx, tx, world); err != nil {
+			return err
+		}
+		return seedStock(ctx, tx, world)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("demo: catálogo: %w", err)

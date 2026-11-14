@@ -94,7 +94,6 @@ func TestRoutesListOperationalModules(t *testing.T) {
 		keys []string
 	}{
 		{"/v1/ops/preventive", []string{"plans", "calculators", "ruler"}},
-		{"/v1/ops/stock", []string{"items", "movements"}},
 		{"/v1/ops/acquisitions", []string{"acquisitions", "budgets", "distributors"}},
 		{"/v1/ops/robots", []string{"items"}},
 		{"/v1/ops/financial/invoices", []string{"items"}},
@@ -118,6 +117,9 @@ func TestRoutesListOperationalModules(t *testing.T) {
 
 // OS e Peças migraram para o backend relacional (migration 0015); a cobertura
 // end-to-end vive em maintenance_acceptance_test.go (testcontainers + RLS).
+
+// Almoxarifado migrou para o backend relacional (migration 0018); a cobertura
+// end-to-end vive em stock_acceptance_test.go (testcontainers + RLS).
 
 func TestPreventivePlanAndCalculatorExecution(t *testing.T) {
 	handler, _ := newTestHandler()
@@ -145,13 +147,8 @@ func TestPreventivePlanAndCalculatorExecution(t *testing.T) {
 func TestStockReplenishmentQuotesAndBestMix(t *testing.T) {
 	handler, _ := newTestHandler()
 	tenant := "tenant-supply"
-	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/stock/print-labels", map[string]any{"item_ids": []string{"stk-02", "stk-03"}, "format": "thermal_zebra"}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	printed := decodeBody[map[string]any](t, response)
-	require.Equal(t, 2.0, printed["printed"])
-	require.Equal(t, "thermal_zebra", printed["format"])
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/stock/replenishment", nil, tenant)
+	// PrintStockLabels migrou para o backend relacional (stock_acceptance_test.go).
+	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/stock/replenishment", nil, tenant)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	replenishment := decodeBody[AcquisitionOrder](t, response)
 	require.Equal(t, "1_regulation", replenishment.Phase)

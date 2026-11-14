@@ -358,3 +358,150 @@ func purgeCustomFields(ctx context.Context, tx pgx.Tx, tenantIDs []uuid.UUID) er
 	}
 	return nil
 }
+
+type seedStockConfig struct {
+	aisle, shelf, bin                        string
+	balance, reserved, minimum, reorderPoint int
+}
+
+var demoStockConfigs = []seedStockConfig{
+	{"Rua A", "Prat. 01", "Pos. 01", 3, 1, 5, 8},
+	{"Rua A", "Prat. 02", "Pos. 04", 18, 2, 12, 16},
+	{"Rua B", "Prat. 01", "Pos. 09", 8, 1, 10, 14},
+	{"Rua B", "Prat. 04", "Tambor 02", 30, 3, 20, 25},
+	{"Rua C", "Prat. Vidros", "Box 02", 2, 1, 4, 6},
+	{"Rua D", "Porta-Pneus", "Lote 12", 12, 4, 8, 12},
+}
+
+// seedStock cria itens de estoque e movimentações de exemplo por tenant sobre parts_catalog
+// e units reais. Idempotente: só semeie se o tenant ainda não tem stock_items.
+func seedStock(ctx context.Context, tx pgx.Tx, world *seedWorld) error {
+	for _, t := range world.tenants {
+		var exists bool
+		if err := tx.QueryRow(ctx, `select true from stock_items where tenant_id = $1 limit 1`, t.id).Scan(&exists); err == nil && exists {
+			continue
+		}
+
+		partRows, err := tx.Query(ctx, `select id from parts_catalog where tenant_id = $1 order by sku`, t.id)
+		if err != nil {
+			return fmt.Errorf("demo: listar parts para stock %s: %w", t.id, err)
+		}
+		var partIDs []uuid.UUID
+		for partRows.Next() {
+			var pid uuid.UUID
+			if err := partRows.Scan(&pid); err != nil {
+				partRows.Close()
+				return err
+			}
+			partIDs = append(partIDs, pid)
+		}
+		partRows.Close()
+		if err := partRows.Err(); err != nil {
+			return err
+		}
+		if len(partIDs) == 0 {
+			continue
+		}
+
+		unitRows, err := tx.Query(ctx, `select id from units where tenant_id = $1 order by code limit 2`, t.id)
+		if err != nil {
+			return fmt.Errorf("demo: listar units para stock %s: %w", t.id, err)
+		}
+		var unitIDs []uuid.UUID
+		for unitRows.Next() {
+			var uid uuid.UUID
+			if err := unitRows.Scan(&uid); err != nil {
+				unitRows.Close()
+				return err
+			}
+			unitIDs = append(unitIDs, uid)
+		}
+		unitRows.Close()
+		if err := unitRows.Err(); err != nil {
+			return err
+		}
+		if len(unitIDs) == 0 {
+			continue
+		}
+
+		var vehicleID *uuid.UUID
+		var vID uuid.UUID
+		if err := tx.QueryRow(ctx, `select id from vehicles where tenant_id = $1 limit 1`, t.id).Scan(&vID); err == nil {
+			vehicleID = &vID
+		}
+
+		var insertedStockIDs []uuid.UUID
+		for i, partID := range partIDs {
+			if i >= len(demoStockConfigs) {
+				break
+			}
+			cfg := demoStockConfigs[i]
+			unitID := unitIDs[i%len(unitIDs)]
+			var stockID uuid.UUID
+			if err := tx.QueryRow(ctx, `
+				insert into stock_items
+				  (tenant_id, part_id, unit_id, aisle, shelf, bin, balance, reserved, minimum, reorder_point)
+				values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+				returning id`,
+				t.id, partID, unitID, cfg.aisle, cfg.shelf, cfg.bin, cfg.balance, cfg.reserved, cfg.minimum, cfg.reorderPoint,
+			).Scan(&stockID); err != nil {
+				return fmt.Errorf("demo: seed stock item %s: %w", t.id, err)
+			}
+			insertedStockIDs = append(insertedStockIDs, stockID)
+		}
+
+		if len(insertedStockIDs) > 0 {
+			type movDef struct {
+				stockIndex int
+				kind       string
+				stage      string
+				quantity   int
+				workOrder  string
+				actor      string
+				useVehicle bool
+			}
+			moves := []movDef{
+				{0, "reserve", "separated", 1, "OS-2026-0841", "Ricardo Almoxarife", true},
+				{min(1, len(insertedStockIDs)-1), "out", "applied", 2, "OS-2026-0842", "Ricardo Almoxarife", true},
+				{min(2, len(insertedStockIDs)-1), "in", "dispatched", 8, "", "Recebimento NF-88412", false},
+			}
+			for _, m := range moves {
+				stockItemID := insertedStockIDs[m.stockIndex]
+				var vehParam *uuid.UUID
+				if m.useVehicle && vehicleID != nil {
+					vehParam = vehicleID
+				}
+				var woParam *string
+				if m.workOrder != "" {
+					woParam = &m.workOrder
+				}
+				if _, err := tx.Exec(ctx, `
+					insert into stock_movements
+					  (tenant_id, stock_item_id, kind, stage, quantity, vehicle_id, work_order_code, actor_name)
+					values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+					t.id, stockItemID, m.kind, m.stage, m.quantity, vehParam, woParam, m.actor,
+				); err != nil {
+					return fmt.Errorf("demo: seed stock movement %s: %w", t.id, err)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// purgeStock apaga as movimentações e itens de almoxarifado dos tenants na ordem das FKs.
+func purgeStock(ctx context.Context, tx pgx.Tx, tenantIDs []uuid.UUID) error {
+	ids := make([]string, len(tenantIDs))
+	for i, id := range tenantIDs {
+		ids[i] = id.String()
+	}
+	for _, stmt := range []string{
+		`delete from stock_movements where tenant_id = any($1::uuid[])`,
+		`delete from stock_items where tenant_id = any($1::uuid[])`,
+	} {
+		if _, err := tx.Exec(ctx, stmt, ids); err != nil {
+			return fmt.Errorf("demo: purge stock: %w", err)
+		}
+	}
+	return nil
+}

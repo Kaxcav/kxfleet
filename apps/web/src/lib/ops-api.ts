@@ -485,11 +485,6 @@ const fallbackStore = {
     { id: "stk-05", part_id: "pneus", sku: "PN-29580-R225", name: "Pneu 295/80 R22.5 Michelin X Multi Z", unit_id: "unit-betim", unit_name: "Betim", aisle: "Rua D", shelf: "Porta-Pneus", bin: "Lote 12", abc_curve: "A", balance: 12, reserved: 4, minimum: 8, reorder_point: 12, unit_cost: 2380, qr_code: "KX-STK-PN29580-BTG", label_printed_at: new Date(Date.now() - 172800_000).toISOString() },
     { id: "stk-06", part_id: "oleo", sku: "OL-10W40-KIT", name: "Filtro + Óleo Motor 10W40 Sintético (40L)", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", aisle: "Rua B", shelf: "Prat. 04", bin: "Tambor 02", abc_curve: "B", balance: 30, reserved: 3, minimum: 20, reorder_point: 25, unit_cost: 735, qr_code: "KX-STK-OL10W40-SBC" },
   ] as StockInventoryItem[],
-  stockMovements: [
-    { id: "mov-01", stock_item_id: "stk-03", part_name: "Kit freio de serviço e válvula relé Knorr", sku: "FR-22-095", unit_name: "São Bernardo/SP", kind: "reserve", stage: "separated", quantity: 1, vehicle_plate: "ABC1D23", work_order_code: "OS-2026-0841", actor_name: "Ricardo Almoxarife", occurred_at: new Date(Date.now() - 3600_000).toISOString() },
-    { id: "mov-02", stock_item_id: "stk-01", part_name: "Kit contra-golpe quinta roda Jost", sku: "CG-290-01", unit_name: "São Bernardo/SP", kind: "out", stage: "applied", quantity: 1, vehicle_plate: "OLD1D23", work_order_code: "OS-2026-0842", actor_name: "Ricardo Almoxarife", occurred_at: new Date(Date.now() - 7200_000).toISOString() },
-    { id: "mov-03", stock_item_id: "stk-05", part_name: "Pneu 295/80 R22.5 Michelin X Multi Z", sku: "PN-29580-R225", unit_name: "Betim", kind: "in", stage: "applied", quantity: 8, actor_name: "Recebimento NF-88412", occurred_at: new Date(Date.now() - 86400_000).toISOString() },
-  ] as StockMovement[],
   acquisitions: [
     {
       id: "acq-01",
@@ -818,14 +813,11 @@ export const opsApi = {
   createPartRequest: (payload: { part_id: string; vehicle_id: string; vehicle_plate: string; unit_id?: string; unit_name?: string; quantity: number }) =>
     requestOpsStrict<PartRequestItem>("/ops/parts/requests", { method: "POST", body: JSON.stringify(payload) }),
   listStock: () =>
-    requestOps("/ops/stock", undefined, () => ({ items: fallbackStore.stockItems, movements: fallbackStore.stockMovements })),
+    requestOpsStrict<{ items: StockInventoryItem[]; movements: StockMovement[] }>("/ops/stock"),
   printStockLabels: (itemIds: string[], format: "thermal_zebra" | "a4_sheet") =>
-    requestOps("/ops/stock/print-labels", { method: "POST", body: JSON.stringify({ item_ids: itemIds, format }) }, () => {
-      const now = new Date().toISOString();
-      for (const item of fallbackStore.stockItems) {
-        if (itemIds.includes(item.id)) item.label_printed_at = now;
-      }
-      return { printed: itemIds.length, format, generated_at: now };
+    requestOpsStrict<{ printed: number; format: string; generated_at: string }>("/ops/stock/print-labels", {
+      method: "POST",
+      body: JSON.stringify({ item_ids: itemIds, format }),
     }),
   generateReplenishmentAcquisition: (unitId?: string) =>
     requestOps("/ops/stock/replenishment", { method: "POST", body: JSON.stringify({ unit_id: unitId }) }, () => {
