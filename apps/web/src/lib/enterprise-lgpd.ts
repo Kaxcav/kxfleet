@@ -517,7 +517,7 @@ const DEFAULT_STATE: EnterpriseState = {
       entityId: "all",
       itemCode: "codigo_lacre_escolta_carga",
       itemLabel: "Código do Lacre Eletrônico & Senha de Destravamento da Carga",
-      plainValue: "LACRE-BR-99481-X · Token Destravamento: #8841-90",
+      plainValue: "LACRE-BR-99481-X · Token Destravamento: 8841-90",
       classification: "OPERATIONAL_SECRET",
       createdBy: "Marcos Paulo (Supervisor Portaria)",
       departmentName: "Operações Logísticas & Tráfego",
@@ -1127,6 +1127,13 @@ export function exportSanitizedToExcelXlsx<T = unknown>(
     )
     .join("\n");
 
+  // Cores literais do arquivo exportado (SpreadsheetML nao aceita CSS var/token).
+  const xc = {
+    title: "#1E293B", // color-literal-ok
+    dlpFg: "#047857", dlpBg: "#ECFDF5", // color-literal-ok
+    headerFg: "#FFFFFF", headerBg: "#334155", // color-literal-ok (neutro, sem marca)
+    cell: "#0F172A", // color-literal-ok
+  };
   const workbookXml = `<?xml version="1.0" encoding="UTF-8"?>
 <?mso-application progid="Excel.Sheet"?>
 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
@@ -1134,10 +1141,10 @@ export function exportSanitizedToExcelXlsx<T = unknown>(
  xmlns:x="urn:schemas-microsoft-com:office:excel"
  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
  <Styles>
-  <Style ss:ID="sTitle"><Font ss:Bold="1" ss:Size="13" ss:Color="#1E293B"/></Style>
-  <Style ss:ID="sDlp"><Font ss:Bold="1" ss:Size="9" ss:Color="#047857"/><Interior ss:Color="#ECFDF5" ss:Pattern="Solid"/></Style>
-  <Style ss:ID="sHeader"><Font ss:Bold="1" ss:Size="10" ss:Color="#FFFFFF"/><Interior ss:Color="#007A33" ss:Pattern="Solid"/></Style>
-  <Style ss:ID="sCell"><Font ss:Size="10" ss:Color="#0F172A"/></Style>
+  <Style ss:ID="sTitle"><Font ss:Bold="1" ss:Size="13" ss:Color="${xc.title}"/></Style>
+  <Style ss:ID="sDlp"><Font ss:Bold="1" ss:Size="9" ss:Color="${xc.dlpFg}"/><Interior ss:Color="${xc.dlpBg}" ss:Pattern="Solid"/></Style>
+  <Style ss:ID="sHeader"><Font ss:Bold="1" ss:Size="10" ss:Color="${xc.headerFg}"/><Interior ss:Color="${xc.headerBg}" ss:Pattern="Solid"/></Style>
+  <Style ss:ID="sCell"><Font ss:Size="10" ss:Color="${xc.cell}"/></Style>
  </Styles>
  <Worksheet ss:Name="Dados Nao Sigilosos LGPD">
   <Table>

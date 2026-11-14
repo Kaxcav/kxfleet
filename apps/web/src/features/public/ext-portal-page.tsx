@@ -140,9 +140,9 @@ function ChecklistOpenForm({ portal, disabled, pending, onSubmit }: ScopeFormPro
               </div>
             </div>
 
-            <div className="mt-2 rounded-md border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900/50 dark:bg-rose-950/20">
+            <div className="mt-2 rounded-md border border-status-fail/30 bg-status-fail/10 p-3">
               <div className="flex items-center justify-between">
-                <label className="flex items-center gap-2 text-xs font-semibold text-rose-800 dark:text-rose-300">
+                <label className="flex items-center gap-2 text-xs font-semibold text-status-fail">
                   <Lock className="size-3.5" /> Informar Campo Sigiloso (Protegido por LGPD AES-256-GCM)
                 </label>
                 <Switch checked={conf.enabled} onCheckedChange={(checked) => handleConfidentialChange(item, "enabled", checked)} />
@@ -166,7 +166,7 @@ function ChecklistOpenForm({ portal, disabled, pending, onSubmit }: ScopeFormPro
                   </div>
                   {conf.value && (
                     <div className="col-span-full">
-                      <code className="block rounded bg-black/5 p-1.5 font-mono text-[10px] text-rose-700 dark:bg-black/20 dark:text-rose-400 truncate">
+                      <code className="block rounded bg-black/5 p-1.5 font-mono text-[10px] text-status-fail dark:bg-black/20 truncate">
                         enc:v1:k1:aes256gcm:{Array.from(conf.value).map(c => c.charCodeAt(0).toString(16)).join('')}a9f...
                       </code>
                     </div>
@@ -181,13 +181,13 @@ function ChecklistOpenForm({ portal, disabled, pending, onSubmit }: ScopeFormPro
 
     {nokCount > 0 ? <Alert><AlertTriangle aria-hidden="true" /><AlertTitle>{nokCount} item(ns) não conforme(s)</AlertTitle><AlertDescription>Descreva nas observações as evidências relevantes. O envio registrará cada resposta OK/NOK para avaliação da operação.</AlertDescription></Alert> : null}
 
-    <div className="rounded-lg border border-rose-500/30 bg-rose-50/50 p-4 dark:bg-rose-950/20">
+    <div className="rounded-lg border border-status-fail/30 bg-status-fail/10 p-4">
       <div className="flex items-center justify-between">
         <div>
-          <h4 className="flex items-center gap-2 font-semibold text-rose-800 dark:text-rose-300">
+          <h4 className="flex items-center gap-2 font-semibold text-status-fail">
             <ShieldAlert className="size-4" /> Informar Campo Sigiloso da Vistoria (Global)
           </h4>
-          <p className="text-xs text-rose-600 dark:text-rose-400 mt-0.5">
+          <p className="text-xs text-status-fail mt-0.5">
             Protegido por LGPD AES-256-GCM
           </p>
         </div>

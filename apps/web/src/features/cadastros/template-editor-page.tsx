@@ -174,15 +174,15 @@ function mapSubtypeToKind(subtype: RabbotSubtype): ItemKind {
 
 function SortableItem({ item, sectionId, categories, disabled, callbacks }: { item: EditorItem; sectionId: string; categories: Schema["NCCategory"][]; disabled: boolean; callbacks: SectionCallbacks }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: item.id, disabled, data: { type: "item", sectionId } });
-  return <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition: transition }} className={`rounded-lg border p-4 ${item.is_confidential ? "bg-rose-500/5 border-rose-500/30" : "bg-background"}`}>
+  return <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition: transition }} className={`rounded-lg border p-4 ${item.is_confidential ? "bg-status-fail/5 border-status-fail/30" : "bg-background"}`}>
     <div className="flex items-start gap-2"><Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0 cursor-grab" aria-label={`Reordenar item ${item.label || item.code || "sem nome"}`} disabled={disabled} {...attributes} {...listeners}><GripVertical aria-hidden="true" /></Button><div className="grid flex-1 gap-4 lg:grid-cols-2"><div><div className="flex items-center justify-between gap-2"><Label htmlFor={`${item.id}-code`}>Código do item</Label>{item.code ? <Badge variant="outline" className="font-mono text-[10px]" title="Variável de interpolação para templates de comunicação">#{item.code}#</Badge> : null}</div><Input id={`${item.id}-code`} className="mt-2 font-mono" disabled={disabled} value={item.code} onChange={(event) => callbacks.updateItem(sectionId, item.id, { code: event.target.value })} placeholder="freio_servico" /></div><div><Label htmlFor={`${item.id}-label`}>Descrição</Label><Input id={`${item.id}-label`} className="mt-2" disabled={disabled} value={item.label} onChange={(event) => callbacks.updateItem(sectionId, item.id, { label: event.target.value })} placeholder="Verificar freio de serviço" /></div></div><Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0" aria-label={`Remover item ${item.label || item.code || "sem nome"}`} disabled={disabled} onClick={() => callbacks.removeItem(sectionId, item.id)}><Trash2 aria-hidden="true" /></Button></div>
     <div className="mt-4 grid gap-4 pl-0 sm:grid-cols-2 lg:grid-cols-4 lg:pl-11"><div><Label htmlFor={`${item.id}-kind`}>Tipo de resposta</Label><Select value={item.kind} disabled={disabled} onValueChange={(kind) => callbacks.updateItem(sectionId, item.id, { kind: kind as ItemKind, subtype: defaultSubtypeForKind(kind as ItemKind) })}><SelectTrigger id={`${item.id}-kind`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(kindLabels).map(([kind, label]) => <SelectItem key={kind} value={kind}>{label}</SelectItem>)}</SelectContent></Select></div><div><Label htmlFor={`${item.id}-subtype`}>Subtipo especializado (20 tipos)</Label><Select value={item.subtype} disabled={disabled} onValueChange={(subtype) => callbacks.updateItem(sectionId, item.id, { subtype: subtype as RabbotSubtype, kind: mapSubtypeToKind(subtype as RabbotSubtype) })}><SelectTrigger id={`${item.id}-subtype`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(subtypeLabels).map(([subtype, label]) => <SelectItem key={subtype} value={subtype}>{label}</SelectItem>)}</SelectContent></Select></div><div><Label htmlFor={`${item.id}-severity`}>Severidade</Label><Select value={item.severity} disabled={disabled} onValueChange={(severity) => callbacks.updateItem(sectionId, item.id, { severity: severity as Severity })}><SelectTrigger id={`${item.id}-severity`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(severityLabels).map(([severity, label]) => <SelectItem key={severity} value={severity}>{label}</SelectItem>)}</SelectContent></Select></div><div><Label htmlFor={`${item.id}-category`}>Categoria de NC</Label><Select value={item.nc_category_code ?? "none"} disabled={disabled} onValueChange={(category) => callbacks.updateItem(sectionId, item.id, { nc_category_code: category === "none" ? undefined : category })}><SelectTrigger id={`${item.id}-category`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Sem categoria</SelectItem>{categories.map((category) => <SelectItem key={category.id} value={category.code}>{category.label} ({category.code})</SelectItem>)}</SelectContent></Select></div></div>
     <div className="mt-4 grid gap-4 pl-0 sm:grid-cols-2 lg:pl-11"><div><Label htmlFor={`${item.id}-branch`}>Salto condicional se Não OK (targetQuestionId)</Label><Input id={`${item.id}-branch`} className="mt-2 font-mono text-xs" disabled={disabled} value={item.target_question_code ?? ""} onChange={(event) => callbacks.updateItem(sectionId, item.id, { target_question_code: event.target.value || undefined })} placeholder="Ex.: foto_detalhe_avaria (opcional)" /></div><div><Label htmlFor={`${item.id}-cf`}>Vínculo com campo customizado do ativo (updateCustomFieldId)</Label><Select value={item.update_custom_field_code ?? "none"} disabled={disabled} onValueChange={(val) => callbacks.updateItem(sectionId, item.id, { update_custom_field_code: val === "none" ? undefined : val })}><SelectTrigger id={`${item.id}-cf`} className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{customFieldTargets.map((cf) => <SelectItem key={cf.value} value={cf.value}>{cf.label}</SelectItem>)}</SelectContent></Select></div></div>
     
     <div className="mt-4 grid gap-4 pl-0 sm:grid-cols-1 lg:pl-11 border-t pt-4">
-      <div className="flex flex-col gap-2 rounded-md border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900 dark:bg-rose-950/20">
+      <div className="flex flex-col gap-2 rounded-md border border-status-fail/30 bg-status-fail/10 p-3">
         <div className="flex items-center justify-between">
-          <label className="flex items-center gap-2 font-semibold text-rose-800 dark:text-rose-300">
+          <label className="flex items-center gap-2 font-semibold text-status-fail">
             <Lock className="size-4" />
             Campo Sigiloso (Proteção LGPD)
           </label>
@@ -190,7 +190,7 @@ function SortableItem({ item, sectionId, categories, disabled, callbacks }: { it
         </div>
         {item.is_confidential && (
           <div className="mt-2 space-y-3">
-            <Badge variant="outline" className="border-rose-300 bg-rose-100 text-rose-800 dark:border-rose-700 dark:bg-rose-900/50 dark:text-rose-200 text-xs">
+            <Badge variant="outline" className="border-status-fail/30 bg-status-fail/10 text-status-fail text-xs">
               <ShieldAlert className="mr-1 size-3" /> Cofre AES-256-GCM (k1) • Excluído de Exportações PDF/XLSX/CSV
             </Badge>
             <div>
@@ -302,13 +302,13 @@ function EditorWorkspace({ templateId, templateName, draft, categories, onNewDra
     <PageHeader title={templateName} description={`Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.`} actions={<>{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(problem) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || Boolean(problem)} onClick={() => save.mutate(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button>}</>} />
     
     <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Card className="border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/20">
+      <Card className="border-status-ok/30 bg-status-ok/10">
         <CardContent className="p-4 flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">Conformidade LGPD</p>
-            <p className="mt-1 font-mono text-2xl font-bold text-emerald-900 dark:text-emerald-100">{totalItems > 0 ? "100%" : "—"}</p>
+            <p className="text-xs font-semibold text-status-ok">Conformidade LGPD</p>
+            <p className="mt-1 font-mono text-2xl font-bold text-status-ok">{totalItems > 0 ? "100%" : "—"}</p>
           </div>
-          <ShieldCheck className="size-8 text-emerald-500 opacity-80" />
+          <ShieldCheck className="size-8 text-status-ok opacity-80" />
         </CardContent>
       </Card>
       <Card>
@@ -320,13 +320,13 @@ function EditorWorkspace({ templateId, templateName, draft, categories, onNewDra
           <ClipboardList className="size-8 text-muted-foreground opacity-30" />
         </CardContent>
       </Card>
-      <Card className="border-rose-500/30 bg-rose-50/50 dark:bg-rose-950/20 sm:col-span-2">
+      <Card className="border-status-fail/30 bg-status-fail/10 sm:col-span-2">
         <CardContent className="p-4 flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-rose-800 dark:text-rose-300">Itens Sigilosos (Cofre AES-256-GCM)</p>
-            <p className="mt-1 font-mono text-2xl font-bold text-rose-900 dark:text-rose-100">{confidentialCount}</p>
+            <p className="text-xs font-semibold text-status-fail">Itens Sigilosos (Cofre AES-256-GCM)</p>
+            <p className="mt-1 font-mono text-2xl font-bold text-status-fail">{confidentialCount}</p>
           </div>
-          <Lock className="size-8 text-rose-500 opacity-80" />
+          <Lock className="size-8 text-status-fail opacity-80" />
         </CardContent>
       </Card>
     </div>

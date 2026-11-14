@@ -27,3 +27,6 @@ k6/*.local.json
 
 # DB local da indexação (kaxcav-vortex MCP)
 ai-memory.db*
+
+# TS incremental build cache (artefato)
+*.tsbuildinfo

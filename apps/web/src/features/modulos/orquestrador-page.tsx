@@ -224,7 +224,7 @@ export function OrquestradorPage() {
     <Card className="border-border">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Workflow className="size-5 text-emerald-600" />
+          <Workflow className="size-5 text-primary" />
           Construtor Visual de Fluxo Flutuável (Canvas DAG)
         </CardTitle>
         <CardDescription>
@@ -233,37 +233,37 @@ export function OrquestradorPage() {
       </CardHeader>
       <CardContent>
         <div className="mb-4 flex flex-wrap gap-2">
-          <Button onClick={() => setIsNodeDialogOpen(true)} variant="default" size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white">
+          <Button onClick={() => setIsNodeDialogOpen(true)} variant="default" size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground">
             <Plus className="mr-1 size-4"/> Nova Etapa
           </Button>
-          <Button onClick={() => setIsEdgeDialogOpen(true)} variant="outline" size="sm" className="border-emerald-500/30 text-emerald-700 dark:text-emerald-500 hover:bg-emerald-600/10">
+          <Button onClick={() => setIsEdgeDialogOpen(true)} variant="outline" size="sm" className="border-primary/30 text-primary hover:bg-primary/10">
             <ArrowRight className="mr-1 size-4"/> Conectar Etapas
           </Button>
         </div>
 
         <div 
           ref={canvasRef}
-          className="relative h-[600px] w-full overflow-hidden rounded-xl border bg-slate-50/50 shadow-inner dark:bg-slate-900/50 border-border"
+          className="relative h-[600px] w-full overflow-hidden rounded-xl border bg-muted/50 shadow-inner border-border"
           onMouseMove={handlePointerMove}
           onMouseUp={handlePointerUp}
           onMouseLeave={handlePointerUp}
         >
           {/* Background grid */}
-          <div className="pointer-events-none absolute inset-0 opacity-[0.03] dark:opacity-[0.05]" style={{ backgroundImage: 'radial-gradient(#000 1px, transparent 1px)', backgroundSize: '24px 24px' }}></div>
+          <div className="pointer-events-none absolute inset-0 opacity-[0.03] dark:opacity-[0.05]" style={{ backgroundImage: 'radial-gradient(var(--foreground) 1px, transparent 1px)', backgroundSize: '24px 24px' }}></div>
           
           <svg className="pointer-events-none absolute inset-0 h-full w-full">
             <defs>
               <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#007A33" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--primary)" />
               </marker>
               <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#eab308" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--status-warn)" />
               </marker>
               <marker id="arrow-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc2626" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--status-fail)" />
               </marker>
               <marker id="arrow-carbon" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#08150E" />
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--foreground)" />
               </marker>
             </defs>
             {edges.map(e => {
@@ -278,11 +278,11 @@ export function OrquestradorPage() {
               
               const d = `M ${startX} ${startY} C ${startX + 80} ${startY}, ${endX - 80} ${endY}, ${endX} ${endY}`;
               
-              let color = "#007A33"; // SADA Green
+              let color = "var(--primary)";
               let marker = "url(#arrow-green)";
-              if (e.condition === "on_restrictions") { color = "#eab308"; marker = "url(#arrow-amber)"; }
-              if (e.condition === "on_critical_nc") { color = "#dc2626"; marker = "url(#arrow-red)"; }
-              if (e.condition === "on_confidential_flag") { color = "#08150E"; marker = "url(#arrow-carbon)"; }
+              if (e.condition === "on_restrictions") { color = "var(--status-warn)"; marker = "url(#arrow-amber)"; }
+              if (e.condition === "on_critical_nc") { color = "var(--status-fail)"; marker = "url(#arrow-red)"; }
+              if (e.condition === "on_confidential_flag") { color = "var(--foreground)"; marker = "url(#arrow-carbon)"; }
               
               return (
                 <g key={e.id}>
@@ -297,12 +297,12 @@ export function OrquestradorPage() {
             <div 
               key={n.id}
               onMouseDown={(e) => handlePointerDown(e, n.id, n.x, n.y)}
-              className={`absolute cursor-grab active:cursor-grabbing flex w-[280px] flex-col rounded-xl border bg-card p-4 shadow-lg transition-shadow hover:shadow-xl ${simActiveNode === n.id ? 'ring-4 ring-emerald-500 ring-offset-2 scale-105 transition-transform' : 'ring-1 ring-border'}`}
+              className={`absolute cursor-grab active:cursor-grabbing flex w-[280px] flex-col rounded-xl border bg-card p-4 shadow-lg transition-shadow hover:shadow-xl ${simActiveNode === n.id ? 'ring-4 ring-ring ring-offset-2 scale-105 transition-transform' : 'ring-1 ring-border'}`}
               style={{ left: n.x, top: n.y, zIndex: draggingNode === n.id ? 50 : 10 }}
             >
               <div className="flex items-center justify-between mb-2">
                 <Badge variant="outline" className="font-mono text-[10px] border-border"><Move className="size-3 mr-1"/> Etapa {n.stepOrder}</Badge>
-                <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground hover:text-red-600 hover:bg-red-600/10" onClick={() => handleDeleteNode(n.id)}>
+                <Button variant="ghost" size="sm" className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10" onClick={() => handleDeleteNode(n.id)}>
                   <Trash2 className="size-4"/>
                 </Button>
               </div>
@@ -311,13 +311,13 @@ export function OrquestradorPage() {
               
               <div className="mt-3 flex items-center justify-between">
                 <span className="flex items-center text-[10px] text-muted-foreground"><Clock3 className="mr-1 size-3"/> {n.slaMinutes} min</span>
-                {n.requiresConfidentialCheck && <Badge variant="secondary" className="bg-zinc-100 text-zinc-800 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 text-[10px]"><ShieldAlert className="size-3 mr-1"/> LGPD</Badge>}
+                {n.requiresConfidentialCheck && <Badge variant="secondary" className="bg-muted text-foreground border-border text-[10px]"><ShieldAlert className="size-3 mr-1"/> LGPD</Badge>}
               </div>
               
               {/* Output Ports (visual) */}
-              <div className="absolute -right-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-zinc-300 dark:bg-zinc-600 shadow-sm" title="Conector de Saída" />
+              <div className="absolute -right-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-muted shadow-sm" title="Conector de Saída" />
               {/* Input Ports (visual) */}
-              <div className="absolute -left-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-zinc-300 dark:bg-zinc-600 shadow-sm" title="Conector de Entrada" />
+              <div className="absolute -left-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-muted shadow-sm" title="Conector de Entrada" />
             </div>
           ))}
         </div>
@@ -325,20 +325,20 @@ export function OrquestradorPage() {
     </Card>
 
     <div className="grid gap-6 lg:grid-cols-3">
-      <Card className="lg:col-span-1 bg-emerald-50 dark:bg-emerald-950/10 border-emerald-500/30">
+      <Card className="lg:col-span-1 bg-status-ok/10 border-status-ok/30">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-emerald-800 dark:text-emerald-500"><PlaySquare className="size-5"/> Simulador de Telemetria</CardTitle>
+          <CardTitle className="flex items-center gap-2 text-status-ok"><PlaySquare className="size-5"/> Simulador de Telemetria</CardTitle>
           <CardDescription>Teste o fluxo e veja para qual setor o veículo cegonha será roteado.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
             <Label className="text-xs">Placa do Veículo (SADA)</Label>
-            <Input value={simPlate} onChange={(e) => setSimPlate(e.target.value)} className="focus-visible:ring-emerald-500" />
+            <Input value={simPlate} onChange={(e) => setSimPlate(e.target.value)} className="focus-visible:ring-ring" />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">Resultado da Vistoria</Label>
             <Select value={simResult} onValueChange={setSimResult}>
-              <SelectTrigger className="focus:ring-emerald-500"><SelectValue/></SelectTrigger>
+              <SelectTrigger className="focus:ring-ring"><SelectValue/></SelectTrigger>
               <SelectContent>
                 <SelectItem value="approved">Aprovado (Verde SADA)</SelectItem>
                 <SelectItem value="critical">Reprovado c/ NC Crítica (Vermelho)</SelectItem>
@@ -346,7 +346,7 @@ export function OrquestradorPage() {
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={handleSimulate} className="w-full mt-2 bg-emerald-600 hover:bg-emerald-700 text-white"><PlayCircle className="mr-2 size-4"/> Simular Sequenciamento</Button>
+          <Button onClick={handleSimulate} className="w-full mt-2 bg-primary hover:bg-primary/90 text-primary-foreground"><PlayCircle className="mr-2 size-4"/> Simular Sequenciamento</Button>
         </CardContent>
       </Card>
       
@@ -377,7 +377,7 @@ export function OrquestradorPage() {
                   <h4 className="font-semibold text-sm">{robot.name}</h4>
                   <p className="text-xs text-muted-foreground mt-1 line-clamp-1">{robot.description}</p>
                 </div>
-                <Button size="sm" variant={robot.enabled ? "outline" : "default"} className={robot.enabled ? "border-border hover:bg-zinc-100" : "bg-emerald-600 hover:bg-emerald-700 text-white"} onClick={() => toggle.mutate(robot.id)}>
+                <Button size="sm" variant={robot.enabled ? "outline" : "default"} className={robot.enabled ? "border-border hover:bg-muted" : "bg-primary hover:bg-primary/90 text-primary-foreground"} onClick={() => toggle.mutate(robot.id)}>
                   {robot.enabled ? "Pausar" : "Ativar"}
                 </Button>
               </div>
@@ -392,20 +392,20 @@ export function OrquestradorPage() {
       <DialogContent className="border-border">
         <DialogHeader><DialogTitle>Adicionar Etapa Flutuante</DialogTitle></DialogHeader>
         <div className="space-y-4 py-2">
-          <div className="space-y-1.5"><Label>Título da Etapa</Label><Input value={newNodeTitle} onChange={e=>setNewNodeTitle(e.target.value)} placeholder="Ex: Portaria Recebimento" className="focus-visible:ring-emerald-500" /></div>
+          <div className="space-y-1.5"><Label>Título da Etapa</Label><Input value={newNodeTitle} onChange={e=>setNewNodeTitle(e.target.value)} placeholder="Ex: Portaria Recebimento" className="focus-visible:ring-ring" /></div>
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5"><Label>Departamento</Label><Input value={newNodeDept} onChange={e=>setNewNodeDept(e.target.value)} className="focus-visible:ring-emerald-500" /></div>
-            <div className="space-y-1.5"><Label>Setor</Label><Input value={newNodeSector} onChange={e=>setNewNodeSector(e.target.value)} className="focus-visible:ring-emerald-500" /></div>
+            <div className="space-y-1.5"><Label>Departamento</Label><Input value={newNodeDept} onChange={e=>setNewNodeDept(e.target.value)} className="focus-visible:ring-ring" /></div>
+            <div className="space-y-1.5"><Label>Setor</Label><Input value={newNodeSector} onChange={e=>setNewNodeSector(e.target.value)} className="focus-visible:ring-ring" /></div>
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5"><Label>SLA (minutos)</Label><Input type="number" value={newNodeSla} onChange={e=>setNewNodeSla(e.target.value)} className="focus-visible:ring-emerald-500" /></div>
+            <div className="space-y-1.5"><Label>SLA (minutos)</Label><Input type="number" value={newNodeSla} onChange={e=>setNewNodeSla(e.target.value)} className="focus-visible:ring-ring" /></div>
             <div className="flex items-center pt-6 space-x-2">
-              <input type="checkbox" id="conf" checked={newRequiresConfidential} onChange={e=>setNewRequiresConfidential(e.target.checked)} className="rounded border-border text-emerald-600 focus:ring-emerald-500"/>
+              <input type="checkbox" id="conf" checked={newRequiresConfidential} onChange={e=>setNewRequiresConfidential(e.target.checked)} className="rounded border-border text-primary focus:ring-ring"/>
               <Label htmlFor="conf">Validação Sigilosa LGPD</Label>
             </div>
           </div>
         </div>
-        <DialogFooter><Button onClick={handleAddNode} className="bg-emerald-600 hover:bg-emerald-700 text-white">Adicionar ao Canvas</Button></DialogFooter>
+        <DialogFooter><Button onClick={handleAddNode} className="bg-primary hover:bg-primary/90 text-primary-foreground">Adicionar ao Canvas</Button></DialogFooter>
       </DialogContent>
     </Dialog>
 
@@ -416,14 +416,14 @@ export function OrquestradorPage() {
           <div className="space-y-1.5">
             <Label>Etapa de Origem</Label>
             <Select value={newEdgeFrom} onValueChange={setNewEdgeFrom}>
-              <SelectTrigger className="focus:ring-emerald-500"><SelectValue placeholder="Selecione..."/></SelectTrigger>
+              <SelectTrigger className="focus:ring-ring"><SelectValue placeholder="Selecione..."/></SelectTrigger>
               <SelectContent>{nodes.map(n=><SelectItem key={n.id} value={n.id}>{n.title}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
             <Label>Condição de Saída</Label>
             <Select value={newEdgeCondition} onValueChange={(v) => setNewEdgeCondition(v as ChecklistFlowEdge["condition"])}>
-              <SelectTrigger className="focus:ring-emerald-500"><SelectValue/></SelectTrigger>
+              <SelectTrigger className="focus:ring-ring"><SelectValue/></SelectTrigger>
               <SelectContent>
                 <SelectItem value="on_approved">Aprovado (Verde SADA)</SelectItem>
                 <SelectItem value="on_restrictions">Com Restrições (Âmbar)</SelectItem>
@@ -435,13 +435,13 @@ export function OrquestradorPage() {
           <div className="space-y-1.5">
             <Label>Etapa de Destino</Label>
             <Select value={newEdgeTo} onValueChange={setNewEdgeTo}>
-              <SelectTrigger className="focus:ring-emerald-500"><SelectValue placeholder="Selecione..."/></SelectTrigger>
+              <SelectTrigger className="focus:ring-ring"><SelectValue placeholder="Selecione..."/></SelectTrigger>
               <SelectContent>{nodes.map(n=><SelectItem key={n.id} value={n.id}>{n.title}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5"><Label>Rótulo Visível (Opcional)</Label><Input value={newEdgeLabel} onChange={e=>setNewEdgeLabel(e.target.value)} placeholder="Ex: Bloqueia e envia para oficina" className="focus-visible:ring-emerald-500" /></div>
+          <div className="space-y-1.5"><Label>Rótulo Visível (Opcional)</Label><Input value={newEdgeLabel} onChange={e=>setNewEdgeLabel(e.target.value)} placeholder="Ex: Bloqueia e envia para oficina" className="focus-visible:ring-ring" /></div>
         </div>
-        <DialogFooter><Button onClick={handleAddEdge} className="bg-emerald-600 hover:bg-emerald-700 text-white">Criar Conexão</Button></DialogFooter>
+        <DialogFooter><Button onClick={handleAddEdge} className="bg-primary hover:bg-primary/90 text-primary-foreground">Criar Conexão</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   </div>;

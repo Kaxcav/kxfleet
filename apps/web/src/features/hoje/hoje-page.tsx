@@ -225,7 +225,7 @@ export function HojePage() {
         >
           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
             <span>Frota bloqueada</span>
-            <span className="font-semibold text-amber-600 dark:text-amber-400">Portaria</span>
+            <span className="font-semibold text-status-warn">Portaria</span>
           </div>
           <div className="mt-2.5 text-3xl font-bold tabular-nums tracking-[-0.03em] text-foreground">
             {summary.vehicles_blocked}

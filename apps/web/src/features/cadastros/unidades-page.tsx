@@ -446,7 +446,7 @@ export function UnidadesPage() {
                     <Badge variant="secondary">{c.active ? "Ativa" : "Inativa"}</Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">Marca / Holding: {c.tradeName}</p>
-                  <div className="flex items-center gap-1.5 rounded bg-sky-500/10 px-2.5 py-1 font-mono text-xs text-sky-700 dark:text-sky-300">
+                  <div className="flex items-center gap-1.5 rounded bg-status-live/10 px-2.5 py-1 font-mono text-xs text-status-live">
                     <Network className="size-3.5" />
                     Tenant Entra ID: {c.entraTenantId}
                   </div>
@@ -564,7 +564,7 @@ export function UnidadesPage() {
                     </div>
                     <p className="text-xs text-muted-foreground">Gestor: {d.managerName}</p>
                     <div className="flex items-center gap-1.5 rounded bg-muted px-2.5 py-1 font-mono text-xs">
-                      <ShieldCheck className="size-3.5 text-emerald-600" />
+                      <ShieldCheck className="size-3.5 text-status-ok" />
                       {d.entraGroupName}
                     </div>
                   </CardContent>

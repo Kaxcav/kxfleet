@@ -128,7 +128,7 @@ export function LoginPage() {
       title="Acesso Operacional SADA"
       description="Autenticação federada Microsoft 365 (Entra ID / IAM) ou credencial técnica."
     >
-      <div className="mb-6 space-y-3 rounded-md border border-emerald-600/30 bg-emerald-500/[0.04] p-4">
+      <div className="mb-6 space-y-3 rounded-md border border-primary/30 bg-primary/[0.04] p-4">
         <div className="space-y-1">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -161,7 +161,7 @@ export function LoginPage() {
                     {persona.upn} · {persona.group}
                   </div>
                 </div>
-                <span className="shrink-0 rounded border border-emerald-600/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-800 dark:text-emerald-300">
+                <span className="shrink-0 rounded border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-medium text-primary">
                   {loading ? "Autenticando..." : persona.lgpdScope}
                 </span>
               </button>

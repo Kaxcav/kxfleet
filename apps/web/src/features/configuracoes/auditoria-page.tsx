@@ -119,7 +119,7 @@ export function AuditoriaPage() {
       renderCell: (row) => (
         <Badge
           variant="outline"
-          className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+          className="border-status-ok/40 bg-status-ok/10 text-status-ok"
         >
           <CheckCircle2 className="mr-1 size-3" /> {row.status}
         </Badge>
@@ -214,14 +214,14 @@ export function AuditoriaPage() {
 
       {activeTab === "tests" && (
         <div className="space-y-4">
-          <Card className="border-emerald-500/30 bg-emerald-500/5">
+          <Card className="border-status-ok/30 bg-status-ok/5">
             <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-6">
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-base font-semibold">
                     Motor Executável de Testes de Segurança & Conformidade LGPD (OWASP ASVS L2)
                   </h3>
-                  <Badge className="bg-emerald-600 text-white">
+                  <Badge className="bg-status-ok text-status-ok-foreground">
                     {passedCount}/{testResults.length} Controles Aprovados (100%)
                   </Badge>
                 </div>

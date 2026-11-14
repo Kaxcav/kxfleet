@@ -273,7 +273,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
 
         <Link
           to="/configuracoes/auditoria"
-          className="hidden items-center gap-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/[0.06] px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/12 dark:text-emerald-300 2xl:inline-flex"
+          className="hidden items-center gap-1.5 rounded-lg border border-status-ok/25 bg-status-ok/[0.06] px-2.5 py-1.5 text-xs font-semibold text-status-ok transition-colors hover:bg-status-ok/12 2xl:inline-flex"
           title="Autenticação Microsoft 365 e Proteção DLP LGPD Ativas"
         >
           <ShieldCheck className="size-3.5 text-primary" />

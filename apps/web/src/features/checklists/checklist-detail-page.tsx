@@ -78,9 +78,9 @@ export function ChecklistDetailPage() {
         <div className="space-y-6">
 
           {confidentialItems.length > 0 && (
-            <Card className="border-rose-500/30 bg-rose-50/50 dark:bg-rose-950/20">
-              <CardHeader className="pb-3 border-b border-rose-500/20 bg-rose-100/50 dark:bg-rose-900/30">
-                <CardTitle className="flex items-center gap-2 text-rose-800 dark:text-rose-300">
+            <Card className="border-status-fail/30 bg-status-fail/10">
+              <CardHeader className="pb-3 border-b border-status-fail/20 bg-status-fail/10">
+                <CardTitle className="flex items-center gap-2 text-status-fail">
                   <ShieldAlert className="size-5" /> Campos sigilosos (LGPD — AES-256-GCM, revelação auditada)
                 </CardTitle>
               </CardHeader>
@@ -89,14 +89,14 @@ export function ChecklistDetailPage() {
                   const cat = item.classification ? LGPD_CATEGORIES[item.classification] : undefined;
                   const value = revealed[item.item_code];
                   return (
-                    <div key={item.item_code} className="rounded-md border border-rose-200 bg-background p-3 shadow-sm dark:border-rose-800">
+                    <div key={item.item_code} className="rounded-md border border-status-fail/30 bg-background p-3 shadow-sm">
                       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                         <div className="min-w-0">
                           {cat && <Badge variant="outline" className="mb-1 text-[10px]">{cat.shortLabel}</Badge>}
                           <p className="text-sm font-semibold">{sectionLabels[item.section_code] ?? item.section_code} · {item.item_code}</p>
                           <div className="mt-1 flex items-center gap-2">
-                            <Lock className="size-3.5 text-rose-600 shrink-0" />
-                            <span className="font-mono text-xs font-medium text-rose-700 dark:text-rose-400 break-all">
+                            <Lock className="size-3.5 text-status-fail shrink-0" />
+                            <span className="font-mono text-xs font-medium text-status-fail break-all">
                               {value ?? MASK_PLACEHOLDER}
                             </span>
                           </div>
@@ -116,9 +116,9 @@ export function ChecklistDetailPage() {
           )}
 
           {breakGlassTarget && (
-            <Card className="border-amber-500/50 bg-amber-50/50 dark:bg-amber-950/20">
+            <Card className="border-status-warn/50 bg-status-warn/10">
               <CardContent className="p-4">
-                <h4 className="font-semibold text-amber-800 dark:text-amber-300">Justificativa obrigatória (Break-Glass)</h4>
+                <h4 className="font-semibold text-status-warn">Justificativa obrigatória (Break-Glass)</h4>
                 <p className="text-xs mt-1 mb-3 text-muted-foreground">O acesso ao campo sigiloso "{breakGlassTarget.section_code} · {breakGlassTarget.item_code}" será registrado de forma imutável na trilha de auditoria LGPD, com seu usuário.</p>
                 <Input
                   value={breakGlassReason}
@@ -131,7 +131,7 @@ export function ChecklistDetailPage() {
                   <Button
                     variant="default"
                     size="sm"
-                    className="bg-amber-600 hover:bg-amber-700"
+                    className="bg-status-warn hover:bg-status-warn/90"
                     disabled={breakGlassReason.trim().length < 10 || reveal.isPending}
                     onClick={() => reveal.mutate({ itemCode: breakGlassTarget.item_code, justification: breakGlassReason.trim() })}
                   >
