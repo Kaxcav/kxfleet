@@ -1,0 +1,165 @@
+package ops_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"kxfleet/api/internal/ops"
+	kxdb "kxfleet/api/internal/platform/db"
+)
+
+func TestPortalAcceptance(t *testing.T) {
+	ctx := context.Background()
+	env := newTestEnv(t)
+
+	var partnerID, tenantA, unitA, vehicleID uuid.UUID
+	var qrCode string
+
+	require.NoError(t, env.pools.Worker.QueryRow(ctx,
+		`insert into partners (slug, name) values ('partner-ptl', 'Parceiro Ptl') returning id`).Scan(&partnerID))
+	require.NoError(t, env.pools.Worker.QueryRow(ctx,
+		`insert into tenants (partner_id, slug, name) values ($1, 'tenant-ptl-a', 'Transportes Ptl') returning id`, partnerID).Scan(&tenantA))
+	require.NoError(t, env.pools.Worker.QueryRow(ctx,
+		`insert into units (tenant_id, code, name) values ($1, 'UND-PTL', 'Unidade Ptl') returning id`, tenantA).Scan(&unitA))
+	require.NoError(t, env.pools.Worker.QueryRow(ctx,
+		`insert into vehicles (tenant_id, unit_id, plate, kind, brand, model, odometer_km) values ($1, $2, 'PTL1A23', 'truck', 'Volvo', 'FH 460', 150000) returning id, qr_code`,
+		tenantA, unitA).Scan(&vehicleID, &qrCode))
+
+	scopeA := kxdb.Scope{TenantID: tenantA, UserID: uuid.New(), PartnerID: partnerID}
+
+	createdOS, err := env.svc.CreateServiceOrder(ctx, scopeA, ops.ServiceOrderItem{
+		Title:         "Troca de óleo",
+		VehicleID:     vehicleID.String(),
+		EstimatedCost: 1500,
+	})
+	require.NoError(t, err)
+	osCode := createdOS.Code
+	osToken := createdOS.ExternalToken
+
+	createdAcq, err := env.svc.CreateAcquisition(ctx, scopeA, ops.AcquisitionOrder{
+		Title: "Compra teste",
+		Items: []ops.AcquisitionItem{
+			{Name: "Filtro", Quantity: 2, ReferencePrice: 100},
+		},
+	})
+	require.NoError(t, err)
+	acqCode := createdAcq.Code
+	acqToken := createdAcq.ExternalSupplierToken
+	itemID := createdAcq.Items[0].ID
+
+	createdBudget, err := env.svc.CreateBudget(ctx, scopeA, ops.BudgetApproval{
+		TotalParts:  1000,
+		TotalLabor:  200,
+		Requires2FA: true,
+	}, "", vehicleID.String(), "")
+	require.NoError(t, err)
+	budgetCode := createdBudget.Code
+	budgetToken := createdBudget.ExternalToken
+
+	p1, err := env.svc.ResolveExternalPortal(ctx, "os_external", osToken)
+	require.NoError(t, err)
+	require.Equal(t, "Transportes Ptl", p1.TenantName)
+	require.Equal(t, osCode, p1.Data["work_order_code"])
+	require.Equal(t, "PTL1A23", p1.Data["vehicle_plate"])
+	require.Contains(t, p1.Data, "unit_name")
+
+	p2, err := env.svc.ResolveExternalPortal(ctx, "quote_supplier", acqToken)
+	require.NoError(t, err)
+	require.Equal(t, acqCode, p2.Data["acquisition_code"])
+	require.Equal(t, 1, p2.Data["item_count"])
+
+	p3, err := env.svc.ResolveExternalPortal(ctx, "budget_approval_2fa", budgetToken)
+	require.NoError(t, err)
+	require.True(t, p3.Requires2FA)
+	require.Equal(t, budgetCode, p3.Data["budget_code"])
+	require.InDelta(t, 1200.0, p3.Data["total_amount"], 0.01)
+	require.Equal(t, "pending_approval", p3.Status)
+
+	p4, err := env.svc.ResolveExternalPortal(ctx, "timeline_preview", qrCode)
+	require.NoError(t, err)
+	require.Equal(t, "PTL1A23", p4.Data["vehicle_plate"])
+	require.NotNil(t, p4.Data["events"])
+
+	p5, err := env.svc.ResolveExternalPortal(ctx, "checklist_open", qrCode)
+	require.NoError(t, err)
+	require.Equal(t, "PTL1A23", p5.Data["vehicle_plate"])
+
+	for _, scope := range []string{"os_external", "quote_supplier", "budget_approval_2fa", "checklist_open", "timeline_preview"} {
+		_, err := env.svc.ResolveExternalPortal(ctx, scope, "token-que-nao-existe")
+		require.Error(t, err)
+		require.True(t, errors.Is(err, ops.ErrNotFound))
+	}
+
+	_, err = env.svc.ResolveExternalPortal(ctx, "budget_approval_2fa", osToken)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrNotFound))
+
+	_, err = env.svc.ResolveExternalPortal(ctx, "foo", osToken)
+	require.Error(t, err)
+
+	resQuote, err := env.svc.SubmitExternalPortal(ctx, "quote_supplier", acqToken, map[string]any{
+		"supplier_name": "Fornecedor X",
+		"item_id":       itemID,
+		"unit_price":    float64(90),
+		"lead_days":     float64(2),
+		"brand_offered": "Mann",
+		"in_stock":      true,
+	})
+	require.NoError(t, err)
+	require.Equal(t, true, resQuote["accepted"])
+	require.Equal(t, acqCode, resQuote["acquisition_code"])
+
+	acqs, err := env.svc.ListAcquisitions(ctx, scopeA)
+	require.NoError(t, err)
+	require.Len(t, acqs, 1)
+	require.Len(t, acqs[0].Quotes, 1)
+	require.Equal(t, "Fornecedor X", acqs[0].Quotes[0].SupplierName)
+	require.InDelta(t, 90.0, acqs[0].Quotes[0].UnitPrice, 0.01)
+
+	_, err = env.svc.SubmitExternalPortal(ctx, "quote_supplier", acqToken, map[string]any{
+		"supplier_name": "Fornecedor X",
+		"item_id":       uuid.New().String(),
+		"unit_price":    float64(90),
+		"lead_days":     float64(2),
+		"brand_offered": "Mann",
+		"in_stock":      true,
+	})
+	require.Error(t, err)
+
+	_, err = env.svc.SubmitExternalPortal(ctx, "quote_supplier", acqToken, map[string]any{
+		"item_id":    itemID,
+		"unit_price": float64(90),
+	})
+	require.Error(t, err)
+
+	resBudget, err := env.svc.SubmitExternalPortal(ctx, "budget_approval_2fa", budgetToken, map[string]any{
+		"decision": "approve",
+		"otp_code": "123456",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "approved", resBudget["status"])
+	require.Equal(t, false, resBudget["second_factor_verified"])
+
+	budgets, err := env.svc.ListBudgets(ctx, scopeA)
+	require.NoError(t, err)
+	require.Len(t, budgets, 1)
+	require.Equal(t, "approved", budgets[0].Status)
+
+	_, err = env.svc.SubmitExternalPortal(ctx, "budget_approval_2fa", budgetToken, map[string]any{
+		"decision": "approve",
+	})
+	require.Error(t, err)
+
+	_, err = env.svc.SubmitExternalPortal(ctx, "budget_approval_2fa", budgetToken, map[string]any{
+		"decision": "invalid",
+		"otp_code": "123456",
+	})
+	require.Error(t, err)
+
+	_, err = env.svc.SubmitExternalPortal(ctx, "timeline_preview", qrCode, map[string]any{})
+	require.Error(t, err)
+}

@@ -362,7 +362,7 @@ export interface DriverRecord {
   cnh_expires_at: string;
   unit_name: string;
   phone: string;
-  status: "active" | "vacation" | "blocked";
+  status: "active" | "blocked" | "inactive";
   score: number;
   inspections_count: number;
 }
@@ -478,26 +478,12 @@ const fallbackStore = {
     { id: "stk-05", part_id: "pneus", sku: "PN-29580-R225", name: "Pneu 295/80 R22.5 Michelin X Multi Z", unit_id: "unit-betim", unit_name: "Betim", aisle: "Rua D", shelf: "Porta-Pneus", bin: "Lote 12", abc_curve: "A", balance: 12, reserved: 4, minimum: 8, reorder_point: 12, unit_cost: 2380, qr_code: "KX-STK-PN29580-BTG", label_printed_at: new Date(Date.now() - 172800_000).toISOString() },
     { id: "stk-06", part_id: "oleo", sku: "OL-10W40-KIT", name: "Filtro + Óleo Motor 10W40 Sintético (40L)", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", aisle: "Rua B", shelf: "Prat. 04", bin: "Tambor 02", abc_curve: "B", balance: 30, reserved: 3, minimum: 20, reorder_point: 25, unit_cost: 735, qr_code: "KX-STK-OL10W40-SBC" },
   ] as StockInventoryItem[],
-  drivers: [
-    { id: "drv-01", name: "João Batista Ferreira", cpf_masked: "***.418.920-**", cnh_number: "04918273641", cnh_category: "AE", cnh_expires_at: "2028-04-15", unit_name: "São Bernardo/SP", phone: "(11) 98812-4401", status: "active", score: 96, inspections_count: 184 },
-    { id: "drv-02", name: "Roberto Carlos Silveira", cpf_masked: "***.772.104-**", cnh_number: "03829104912", cnh_category: "AE", cnh_expires_at: "2027-09-22", unit_name: "Betim", phone: "(31) 99104-2280", status: "active", score: 92, inspections_count: 149 },
-    { id: "drv-03", name: "Antônio Marcos Souza", cpf_masked: "***.109.553-**", cnh_number: "02918374650", cnh_category: "E", cnh_expires_at: "2026-11-18", unit_name: "São Bernardo/SP", phone: "(11) 97411-8090", status: "active", score: 84, inspections_count: 112 },
-  ] as DriverRecord[],
   customFields: [
     { id: "cf-01", code: "horimetro_motor", label: "Horímetro do Motor (h)", entity: "vehicle", group_name: "Telemetria & Preventiva", field_type: "NUMERIC", required: true, options: [], auto_updated_by_question: "horimetro_atual" },
     { id: "cf-02", code: "fabricante_quinta_roda", label: "Fabricante da Quinta Roda", entity: "vehicle", group_name: "Acoplamento & Implemento", field_type: "SINGLE_CHOICE", required: false, options: ["Jost", "Fontaine", "Maxion"] },
     { id: "cf-03", code: "numero_lacre_bau", label: "Número do Lacre de Carga", entity: "checklist", group_name: "Segurança Patrimonial", field_type: "TEXT", required: true, options: [] },
     { id: "cf-04", code: "custo_hora_box", label: "Taxa Hora Técnica Homologada", entity: "service_order", group_name: "Custos de Oficina", field_type: "CURRENCY", required: true, options: [] },
   ] as CustomFieldDef[],
-  commTemplates: [
-    { id: "tpl-bloqueio", name: "Alerta de Bloqueio Crítico de Veículo", channel: "whatsapp", event_trigger: "vehicle.blocked", subject: "🚨 Bloqueio Preventivo — Placa {{vehicle_plate}}", body_template: "Veículo {{vehicle_plate}} bloqueado na unidade {{unit_name}} por NC crítica (#{{codeLabel}}#). Acesse a evidência: |client_view_url| ou OS: |document_url|", variables: ["vehicle_plate", "unit_name", "codeLabel", "|client_view_url|", "|document_url|"], updated_at: new Date(Date.now() - 86400_000).toISOString() },
-    { id: "tpl-cotacao", name: "Convite de Cotação para Fornecedor Homologado", channel: "email", event_trigger: "acquisition.quoting", subject: "Cotação Aberta {{acquisition_code}} — {{unit_name}}", body_template: "Olá {{supplier_name}}, responda à cotação {{acquisition_code}} sem necessidade de login pelo portal seguro: |form_web_url|", variables: ["supplier_name", "acquisition_code", "unit_name", "|form_web_url|"], updated_at: new Date(Date.now() - 172800_000).toISOString() },
-    { id: "tpl-orcamento-2fa", name: "Aprovação Externa de Orçamento (Com 2FA)", channel: "email", event_trigger: "budget.pending_approval", subject: "Aprovação de Orçamento {{budget_code}} — Veículo {{vehicle_plate}}", body_template: "Orçamento {{budget_code}} no valor de {{total_amount}} aguarda aprovação com token 2FA em: |client_view_url|", variables: ["budget_code", "vehicle_plate", "total_amount", "|client_view_url|"], updated_at: new Date(Date.now() - 259200_000).toISOString() },
-  ] as CommTemplate[],
-  uploads: [
-    { id: "up-01", entity: "vehicles", filename: "frota_transnorte_lote_nov2026.xlsx", total_rows: 450, processed_rows: 450, error_rows: 0, status: "completed", created_at: new Date(Date.now() - 172800_000).toISOString() },
-    { id: "up-02", entity: "parts", filename: "catalogo_pecas_curva_abc.csv", total_rows: 1280, processed_rows: 1278, error_rows: 2, status: "completed", created_at: new Date(Date.now() - 86400_000).toISOString() },
-  ] as BulkUploadJob[],
 };
 
 export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
@@ -725,35 +711,23 @@ export const opsApi = {
   reconcileInvoice: (id: string, action: "approve_match" | "contest_divergence", note?: string) =>
     requestOpsStrict<FinancialInvoice>(`/ops/financial/invoices/${id}/reconcile`, { method: "POST", body: JSON.stringify({ action, note }) }),
   listRegistries: () =>
-    requestOps("/ops/registries", undefined, () => ({
-      drivers: fallbackStore.drivers,
-      service_centers: fallbackStore.serviceCenters,
-      distributors: fallbackStore.distributors,
-      custom_fields: fallbackStore.customFields,
-      comm_templates: fallbackStore.commTemplates,
-      uploads: fallbackStore.uploads,
-      ml_models: [] as VisualAiModel[],
-    })),
+    requestOpsStrict<{
+      drivers: DriverRecord[];
+      service_centers: ServiceCenter[];
+      distributors: Distributor[];
+      custom_fields: CustomFieldDef[];
+      comm_templates: CommTemplate[];
+      uploads: BulkUploadJob[];
+      ml_models: VisualAiModel[];
+    }>("/ops/registries"),
   createCustomField: (payload: Partial<CustomFieldDef>) =>
     requestOpsStrict<CustomFieldDef>("/ops/custom-fields", { method: "POST", body: JSON.stringify(payload) }),
-  createDriver: (payload: Partial<DriverRecord>) =>
-    requestOps("/ops/drivers", { method: "POST", body: JSON.stringify(payload) }, () => {
-      const created: DriverRecord = {
-        id: `drv-${Date.now()}`,
-        name: payload.name ?? "Novo Condutor",
-        cpf_masked: payload.cpf_masked ?? "***.000.000-**",
-        cnh_number: payload.cnh_number ?? "00011122233",
-        cnh_category: payload.cnh_category ?? "AE",
-        cnh_expires_at: payload.cnh_expires_at ?? "2028-12-31",
-        unit_name: payload.unit_name ?? "São Bernardo/SP",
-        phone: payload.phone ?? "(11) 99999-0000",
-        status: "active",
-        score: 100,
-        inspections_count: 0,
-      };
-      fallbackStore.drivers = [created, ...fallbackStore.drivers];
-      return created;
-    }),
+  createDriver: (payload: Partial<DriverRecord> & { unit_id?: string }) =>
+    requestOpsStrict<DriverRecord>("/ops/drivers", { method: "POST", body: JSON.stringify(payload) }),
+  createCommTemplate: (payload: Partial<CommTemplate>) =>
+    requestOpsStrict<CommTemplate>("/ops/comm-templates", { method: "POST", body: JSON.stringify(payload) }),
+  createUploadJob: (payload: Partial<BulkUploadJob>) =>
+    requestOpsStrict<BulkUploadJob>("/ops/upload-jobs", { method: "POST", body: JSON.stringify(payload) }),
   listMLModels: () => requestOpsStrict<{ items: VisualAiModel[]; categories: NCCategoryOption[] }>("/ops/ml-models"),
   createMLModel: (payload: Partial<VisualAiModel>) =>
     requestOpsStrict<VisualAiModel>("/ops/ml-models", { method: "POST", body: JSON.stringify(payload) }),

@@ -6,11 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strings"
-	"time"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 
 	"kxfleet/api/internal/platform/httpx"
 )
@@ -60,6 +57,8 @@ func (a *API) Routes() http.Handler {
 	r.Get("/registries", a.listRegistries)
 	r.Post("/custom-fields", a.createCustomField)
 	r.Post("/drivers", a.createDriver)
+	r.Post("/comm-templates", a.createCommTemplate)
+	r.Post("/upload-jobs", a.createUploadJob)
 	r.Get("/ml-models", a.listMLModels)
 	r.Post("/ml-models", a.createMLModel)
 	r.Post("/ml-models/{id}/analyze", a.analyzeVisualModel)
@@ -73,16 +72,6 @@ func (a *API) PublicRoutes() http.Handler {
 	r.Get("/{scope}/{token}", a.getExternalPortal)
 	r.Post("/{scope}/{token}", a.submitExternalPortal)
 	return r
-}
-
-func activeTenant(r *http.Request) string {
-	if principal, ok := httpx.PrincipalFrom(r.Context()); ok && principal.ActiveTenantID != uuid.Nil {
-		return principal.ActiveTenantID.String()
-	}
-	if tenantID := strings.TrimSpace(r.Header.Get("X-Tenant-Id")); tenantID != "" {
-		return tenantID
-	}
-	return "tenant-transnorte"
 }
 
 func opsPrincipal(w http.ResponseWriter, r *http.Request) (httpx.Principal, bool) {
@@ -131,14 +120,6 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 
 func validationError(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrValidation, fmt.Sprintf(format, args...))
-}
-
-func responseCopy[T any](value T) T {
-	copy, err := cloneValue(value)
-	if err != nil {
-		return value
-	}
-	return copy
 }
 
 func (a *API) listBoards(w http.ResponseWriter, r *http.Request) {
@@ -722,17 +703,36 @@ func (a *API) listRegistries(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
-	err = a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		writeJSON(w, http.StatusOK, map[string]any{
-			"drivers": state.Drivers, "service_centers": state.ServiceCenters, "distributors": state.Distributors,
-			"custom_fields": customFields, "comm_templates": state.CommTemplates,
-			"uploads": state.Uploads, "ml_models": mlModels,
-		})
-		return nil
-	})
+	drivers, err := a.svc.ListDrivers(r.Context(), p.Scope)
 	if err != nil {
 		writeServiceError(w, err)
+		return
 	}
+	templates, err := a.svc.ListCommTemplates(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	uploads, err := a.svc.ListUploadJobs(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	distributors, err := a.svc.ListDistributors(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	_, serviceCenters, err := a.svc.ListMaintenance(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"drivers": drivers, "service_centers": serviceCenters, "distributors": distributors,
+		"custom_fields": customFields, "comm_templates": templates,
+		"uploads": uploads, "ml_models": mlModels,
+	})
 }
 
 func (a *API) createCustomField(w http.ResponseWriter, r *http.Request) {
@@ -753,44 +753,57 @@ func (a *API) createCustomField(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) createDriver(w http.ResponseWriter, r *http.Request) {
-	var driver DriverRecord
-	if !decodeJSON(w, r, &driver) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
 		return
 	}
-	driver.ID = newID("drv")
-	if driver.Name == "" {
-		driver.Name = "Novo Condutor"
+	var request struct {
+		DriverRecord
+		UnitID string `json:"unit_id"`
 	}
-	if driver.CPFMasked == "" {
-		driver.CPFMasked = "***.000.000-**"
+	if !decodeJSON(w, r, &request) {
+		return
 	}
-	if driver.CNHNumber == "" {
-		driver.CNHNumber = "00011122233"
-	}
-	if driver.CNHCategory == "" {
-		driver.CNHCategory = "AE"
-	}
-	if driver.CNHExpiresAt == "" {
-		driver.CNHExpiresAt = "2028-12-31"
-	}
-	if driver.UnitName == "" {
-		driver.UnitName = "São Bernardo/SP"
-	}
-	if driver.Phone == "" {
-		driver.Phone = "(11) 99999-0000"
-	}
-	driver.Status = "active"
-	driver.Score = 100
-	driver.InspectionsCount = 0
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		state.Drivers = append([]DriverRecord{driver}, state.Drivers...)
-		return nil
-	})
+	out, err := a.svc.CreateDriver(r.Context(), p.Scope, request.DriverRecord, request.UnitID)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, driver)
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) createCommTemplate(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in CommTemplate
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateCommTemplate(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) createUploadJob(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in BulkUploadJob
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateUploadJob(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
 }
 
 func (a *API) listMLModels(w http.ResponseWriter, r *http.Request) {
@@ -846,51 +859,16 @@ var externalScopes = map[string]bool{
 	"budget_approval_2fa": true, "timeline_preview": true,
 }
 
-func externalTitle(scope string) string {
-	switch scope {
-	case "checklist_open":
-		return "Vistoria Externa Sem Login (QR Code Pátio)"
-	case "os_external":
-		return "Portal Externo da Oficina Credenciada — OS-2026-0841"
-	case "quote_supplier":
-		return "Portal de Cotação do Fornecedor — ACQ-2026-019"
-	case "budget_approval_2fa":
-		return "Aprovação de Orçamento com Validação 2FA — ORC-2026-0312"
-	default:
-		return "Timeline Pública Auditável do Ativo — ABC1D23"
-	}
-}
-
 func (a *API) getExternalPortal(w http.ResponseWriter, r *http.Request) {
-	scope := chi.URLParam(r, "scope")
-	if !externalScopes[scope] {
-		writeServiceError(w, validationError("escopo externo inválido"))
+	payload, err := a.svc.ResolveExternalPortal(r.Context(), chi.URLParam(r, "scope"), chi.URLParam(r, "token"))
+	if err != nil {
+		writeServiceError(w, err)
 		return
 	}
-	token := chi.URLParam(r, "token")
-	if strings.TrimSpace(token) == "" {
-		writeServiceError(w, ErrNotFound)
-		return
-	}
-	writeJSON(w, http.StatusOK, ExternalPortalPayload{
-		Token: token, Scope: scope, TenantName: "TransNorte Logística S/A", Title: externalTitle(scope),
-		Subtitle: "Link seguro assinado com token temporário e trilha de auditoria IP/Timestamp",
-		Status:   "active", ExpiresAt: time.Now().UTC().Add(72 * time.Hour).Format(time.RFC3339Nano),
-		Requires2FA: scope == "budget_approval_2fa",
-		Data: map[string]any{
-			"vehicle_plate": "ABC1D23", "vehicle_model": "Volvo FH 460 6x2", "unit_name": "São Bernardo/SP",
-			"work_order_code": "OS-2026-0841", "acquisition_code": "ACQ-2026-019",
-			"budget_code": "ORC-2026-0312", "total_amount": 1980,
-		},
-	})
+	writeJSON(w, http.StatusOK, payload)
 }
 
 func (a *API) submitExternalPortal(w http.ResponseWriter, r *http.Request) {
-	scope := chi.URLParam(r, "scope")
-	if !externalScopes[scope] {
-		writeServiceError(w, validationError("escopo externo inválido"))
-		return
-	}
 	var payload map[string]any
 	if !decodeJSON(w, r, &payload) {
 		return
@@ -898,17 +876,12 @@ func (a *API) submitExternalPortal(w http.ResponseWriter, r *http.Request) {
 	if payload == nil {
 		payload = map[string]any{}
 	}
-	if scope == "budget_approval_2fa" {
-		otp, present := payload["otp_code"]
-		if !present || otp == nil || strings.TrimSpace(fmt.Sprint(otp)) == "" {
-			writeError(w, http.StatusBadRequest, "ops: otp_code é obrigatório para aprovação com 2FA")
-			return
-		}
+	result, err := a.svc.SubmitExternalPortal(r.Context(), chi.URLParam(r, "scope"), chi.URLParam(r, "token"), payload)
+	if err != nil {
+		writeServiceError(w, err)
+		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"accepted": true, "protocol": fmt.Sprintf("KX-EXT-%d", time.Now().UnixMilli()),
-		"submitted_at": nowISO(), "payload": payload,
-	})
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (a *API) listDistributors(w http.ResponseWriter, r *http.Request) {

@@ -2,18 +2,13 @@ package ops
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
-
-	"kxfleet/api/internal/platform/httpx"
 )
 
 func newTestHandler() (http.Handler, *Service) {
@@ -67,7 +62,9 @@ func TestComputeBestMix(t *testing.T) {
 			{SupplierID: "s3", SupplierName: "Fornecedor Três", ItemID: "a", UnitPrice: 70, LeadDays: 3},
 		},
 	}
-	original := responseCopy(acquisition)
+	original := acquisition
+	original.Items = append([]AcquisitionItem(nil), acquisition.Items...)
+	original.Quotes = append([]AcquisitionQuoteCell(nil), acquisition.Quotes...)
 	result := ComputeBestMix(acquisition)
 	require.Equal(t, original, acquisition, "o cálculo deve ser puro")
 	require.Equal(t, "acq-test", result.AcquisitionID)
@@ -116,14 +113,6 @@ func TestComputeBestMix(t *testing.T) {
 // sem OS, estoque abaixo do ponto, OS fora do SLA). A cobertura end-to-end vive
 // em orquestrador_acceptance_test.go (testcontainers + RLS).
 
-func TestRegistryMutations(t *testing.T) {
-	handler, _ := newTestHandler()
-	tenant := "tenant-automation"
-	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/drivers", map[string]any{"name": "Motorista Teste"}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	require.Equal(t, "active", decodeBody[DriverRecord](t, response).Status)
-}
-
 // IA de inspeção migrou para o backend relacional (migration 0023): o cliente
 // registra os modelos e a análise deriva das não conformidades reais da
 // categoria vinculada. A cobertura end-to-end vive em ia_acceptance_test.go
@@ -134,46 +123,14 @@ func TestRegistryMutations(t *testing.T) {
 // cobertura end-to-end vive em financeiro_acceptance_test.go (testcontainers +
 // RLS): match, divergência, pending sem OS, reconciliação e isolamento por tenant.
 
-func TestExternalPortalRequires2FA(t *testing.T) {
-	handler, _ := newTestHandler()
-	response := requestJSON(t, handler, http.MethodGet, "/v1/public/ext/budget_approval_2fa/ext-budget-0312-token", nil, "")
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	portal := decodeBody[ExternalPortalPayload](t, response)
-	require.Equal(t, "budget_approval_2fa", portal.Scope)
-	require.Equal(t, "ext-budget-0312-token", portal.Token)
-	require.True(t, portal.Requires2FA)
-	require.Equal(t, "ORC-2026-0312", portal.Data["budget_code"])
+// Condutores, templates de comunicação e jobs de importação migraram para o
+// backend relacional (migration 0026) e nascem vazios: a cobertura vive em
+// cadastros_acceptance_test.go (testcontainers + RLS).
 
-	response = requestJSON(t, handler, http.MethodPost, "/v1/public/ext/budget_approval_2fa/ext-budget-0312-token", map[string]any{"decision": "approved", "otp_code": "  "}, "")
-	require.Equal(t, http.StatusBadRequest, response.Code, response.Body.String())
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/public/ext/budget_approval_2fa/ext-budget-0312-token", map[string]any{"decision": "approved", "otp_code": "123456"}, "")
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	submission := decodeBody[struct {
-		Accepted    bool           `json:"accepted"`
-		Protocol    string         `json:"protocol"`
-		SubmittedAt string         `json:"submitted_at"`
-		Payload     map[string]any `json:"payload"`
-	}](t, response)
-	require.True(t, submission.Accepted)
-	require.True(t, strings.HasPrefix(submission.Protocol, "KX-EXT-"))
-	require.NotEmpty(t, submission.SubmittedAt)
-	require.Equal(t, "123456", submission.Payload["otp_code"])
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/public/ext/timeline_preview/public-token", map[string]any{"event": "viewed"}, "")
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-}
-
-func TestActiveTenantPrecedence(t *testing.T) {
-	req := httptest.NewRequest(http.MethodGet, "/v1/ops/boards", nil)
-	require.Equal(t, "tenant-transnorte", activeTenant(req))
-	req.Header.Set("X-Tenant-Id", "tenant-header")
-	require.Equal(t, "tenant-header", activeTenant(req))
-	tenantID := uuid.New()
-	principal := httpx.Principal{ActiveTenantID: tenantID}
-	ctx := httpx.WithPrincipal(context.Background(), principal)
-	require.Equal(t, tenantID.String(), activeTenant(req.WithContext(ctx)))
-}
+// Os portais públicos passaram a resolver o registro real pelo token (capability):
+// OS pelo external_token, cotação pelo external_supplier_token, orçamento pelo
+// external_token e vistoria/timeline pelo qr_code do veículo. A cobertura vive em
+// portal_acceptance_test.go (testcontainers), incluindo token desconhecido.
 
 func TestValidationAndNotFound(t *testing.T) {
 	handler, _ := newTestHandler()

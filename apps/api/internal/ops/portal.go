@@ -1,0 +1,343 @@
+package ops
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// portal.go — portais públicos sem login. A requisição é anônima, então o
+// tenant só é conhecido DEPOIS de resolver o token: o token É a credencial
+// (capability URL). Por isso a leitura roda no pool worker (BYPASSRLS) — não há
+// app.tenant_id para a policy avaliar. Em troca, cada consulta é amarrada ao
+// token exato, cada escopo só enxerga o seu próprio tipo de token e devolve
+// apenas os campos necessários àquela tela. Token desconhecido → ErrNotFound,
+// sem revelar se o escopo existe.
+//
+// Limitação conhecida e deliberada: estes tokens não têm expiração nem revogação
+// no schema atual, e o 2FA do orçamento não tem emissor/verificador de OTP — por
+// isso SubmitExternalPortal NÃO declara ter validado segundo fator.
+
+func externalTitle(scope string) string {
+	switch scope {
+	case "checklist_open":
+		return "Vistoria externa sem login"
+	case "os_external":
+		return "Portal externo da oficina credenciada"
+	case "quote_supplier":
+		return "Portal de cotação do fornecedor"
+	case "budget_approval_2fa":
+		return "Aprovação externa de orçamento"
+	default:
+		return "Timeline pública do ativo"
+	}
+}
+
+func externalSubtitle(scope string) string {
+	switch scope {
+	case "budget_approval_2fa":
+		return "Link seguro por token. A aprovação fica registrada na trilha de auditoria."
+	case "quote_supplier":
+		return "Envie sua proposta por item. O comparativo é recalculado a cada envio."
+	default:
+		return "Link seguro por token, limitado a este registro."
+	}
+}
+
+// ResolveExternalPortal devolve o conteúdo real por trás de um token público.
+func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string) (ExternalPortalPayload, error) {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return ExternalPortalPayload{}, ErrNotFound
+	}
+	if !externalScopes[scope] {
+		return ExternalPortalPayload{}, validationError("escopo externo inválido")
+	}
+
+	out := ExternalPortalPayload{
+		Token:    token,
+		Scope:    scope,
+		Title:    externalTitle(scope),
+		Subtitle: externalSubtitle(scope),
+		Status:   "active",
+		Data:     map[string]any{},
+	}
+
+	err := s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
+		switch scope {
+		case "os_external":
+			var (
+				code, plate, model, unitName, step, title string
+				estimated                                 float64
+				startedAt                                 time.Time
+			)
+			if err := tx.QueryRow(ctx, `
+			  select t.name, so.code, coalesce(v.plate,''), coalesce(v.model,''), coalesce(u.name,''),
+			         so.step, so.title, so.estimated_cost::float8, so.started_at
+			  from service_orders so
+			  join tenants t on t.id = so.tenant_id
+			  left join vehicles v on v.id = so.vehicle_id
+			  left join units u on u.id = so.unit_id
+			  where so.external_token = $1`, token).
+				Scan(&out.TenantName, &code, &plate, &model, &unitName, &step, &title, &estimated, &startedAt); err != nil {
+				return err
+			}
+			out.Data = map[string]any{
+				"work_order_code": code, "vehicle_plate": plate, "vehicle_model": model,
+				"unit_name": unitName, "step": step, "title": title,
+				"estimated_cost": estimated, "started_at": startedAt.UTC().Format(time.RFC3339),
+			}
+
+		case "quote_supplier":
+			var (
+				code, title, unitName, phase, priority string
+				itemCount                              int
+				createdAt                              time.Time
+			)
+			if err := tx.QueryRow(ctx, `
+			  select t.name, a.code, a.title, coalesce(u.name,''), a.phase, a.priority, a.created_at,
+			         (select count(*) from acquisition_items ai where ai.acquisition_id = a.id)::int
+			  from acquisitions a
+			  join tenants t on t.id = a.tenant_id
+			  left join units u on u.id = a.unit_id
+			  where a.external_supplier_token = $1`, token).
+				Scan(&out.TenantName, &code, &title, &unitName, &phase, &priority, &createdAt, &itemCount); err != nil {
+				return err
+			}
+			out.Data = map[string]any{
+				"acquisition_code": code, "title": title, "unit_name": unitName,
+				"phase": phase, "priority": priority, "item_count": itemCount,
+				"created_at": createdAt.UTC().Format(time.RFC3339),
+			}
+
+		case "budget_approval_2fa":
+			var (
+				code, osCode, plate, workshop, status string
+				parts, labor                          float64
+				createdAt                             time.Time
+			)
+			if err := tx.QueryRow(ctx, `
+			  select t.name, b.code, coalesce(so.code,''), coalesce(v.plate,''), coalesce(sc.name,''),
+			         b.total_parts::float8, b.total_labor::float8, b.status, b.requires_2fa, b.created_at
+			  from budgets b
+			  join tenants t on t.id = b.tenant_id
+			  left join service_orders so on so.id = b.service_order_id
+			  left join vehicles v on v.id = b.vehicle_id
+			  left join service_centers sc on sc.id = b.workshop_id
+			  where b.external_token = $1`, token).
+				Scan(&out.TenantName, &code, &osCode, &plate, &workshop, &parts, &labor, &status, &out.Requires2FA, &createdAt); err != nil {
+				return err
+			}
+			out.Status = status
+			out.Data = map[string]any{
+				"budget_code": code, "work_order_code": osCode, "vehicle_plate": plate,
+				"workshop_name": workshop, "total_parts": parts, "total_labor": labor,
+				"total_amount": parts + labor, "created_at": createdAt.UTC().Format(time.RFC3339),
+			}
+
+		default: // checklist_open e timeline_preview: capability por veículo (qr_code)
+			var (
+				vehicleID, plate, brand, model, unitName, kind string
+				odometer                                       *int
+			)
+			if err := tx.QueryRow(ctx, `
+			  select v.id::text, t.name, v.plate, coalesce(v.brand,''), coalesce(v.model,''),
+			         coalesce(u.name,''), v.kind, v.odometer_km
+			  from vehicles v
+			  join tenants t on t.id = v.tenant_id
+			  left join units u on u.id = v.unit_id
+			  where v.qr_code = $1`, token).
+				Scan(&vehicleID, &out.TenantName, &plate, &brand, &model, &unitName, &kind, &odometer); err != nil {
+				return err
+			}
+			out.Data = map[string]any{
+				"vehicle_plate": plate, "vehicle_model": strings.TrimSpace(brand + " " + model),
+				"unit_name": unitName, "vehicle_kind": kind,
+			}
+			if odometer != nil {
+				out.Data["odometer_km"] = *odometer
+			}
+
+			if scope == "timeline_preview" {
+				events, err := loadVehicleTimeline(ctx, tx, vehicleID)
+				if err != nil {
+					return err
+				}
+				out.Data["events"] = events
+				out.Data["timeline"] = events
+			}
+		}
+		return nil
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ExternalPortalPayload{}, ErrNotFound
+	}
+	if err != nil {
+		return ExternalPortalPayload{}, err
+	}
+	return out, nil
+}
+
+type timelineEvent struct {
+	At      string `json:"at"`
+	Kind    string `json:"kind"`
+	Label   string `json:"label"`
+	Detail  string `json:"detail"`
+	Outcome string `json:"outcome"`
+}
+
+// loadVehicleTimeline monta a linha do tempo pública a partir das OS e das não
+// conformidades reais do veículo. Nada é sintetizado.
+func loadVehicleTimeline(ctx context.Context, tx pgx.Tx, vehicleID string) ([]timelineEvent, error) {
+	events := []timelineEvent{}
+	rows, err := tx.Query(ctx, `
+	  select so.started_at, 'service_order', so.code, so.title, so.step
+	  from service_orders so where so.vehicle_id = $1::uuid
+	  union all
+	  select nc.completed_at, 'nonconformity', nc.item_code, coalesce(nc.note,''), nc.severity
+	  from nonconformities nc where nc.vehicle_id = $1::uuid
+	  order by 1 desc
+	  limit 50`, vehicleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			at time.Time
+			e  timelineEvent
+		)
+		if err := rows.Scan(&at, &e.Kind, &e.Label, &e.Detail, &e.Outcome); err != nil {
+			return nil, err
+		}
+		e.At = at.UTC().Format(time.RFC3339)
+		events = append(events, e)
+	}
+	return events, rows.Err()
+}
+
+// SubmitExternalPortal aplica o efeito real de um envio público.
+// Só os escopos com efeito definido escrevem: cotação do fornecedor e decisão
+// sobre o orçamento. Os demais são somente leitura.
+func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string, payload map[string]any) (map[string]any, error) {
+	if !externalScopes[scope] {
+		return nil, validationError("escopo externo inválido")
+	}
+	if strings.TrimSpace(token) == "" {
+		return nil, ErrNotFound
+	}
+
+	switch scope {
+	case "budget_approval_2fa":
+		decision, _ := payload["decision"].(string)
+		status := ""
+		switch decision {
+		case "approve":
+			status = "approved"
+		case "reject":
+			status = "rejected"
+		default:
+			return nil, validationError("decision deve ser approve ou reject")
+		}
+		// O schema marca requires_2fa, mas não existe emissor/verificador de OTP:
+		// exigimos o código e registramos a decisão sem AFIRMAR que houve segundo
+		// fator validado. Enquanto o OTP real não existir, trate este link como
+		// fator único.
+		if otp, ok := payload["otp_code"]; !ok || strings.TrimSpace(toText(otp)) == "" {
+			return nil, validationError("otp_code é obrigatório")
+		}
+		var code, newStatus string
+		err := s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `
+			  update budgets set status = $2, updated_at = now()
+			  where external_token = $1
+			  returning code, status`, token, status).Scan(&code, &newStatus)
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{
+			"accepted": true, "budget_code": code, "status": newStatus,
+			"second_factor_verified": false,
+			"submitted_at":           time.Now().UTC().Format(time.RFC3339),
+		}, nil
+
+	case "quote_supplier":
+		supplier := strings.TrimSpace(toText(payload["supplier_name"]))
+		itemID := strings.TrimSpace(toText(payload["item_id"]))
+		if supplier == "" || itemID == "" {
+			return nil, validationError("supplier_name e item_id são obrigatórios")
+		}
+		unitPrice := toFloat(payload["unit_price"])
+		leadDays := int(toFloat(payload["lead_days"]))
+		if unitPrice < 0 || leadDays < 0 {
+			return nil, validationError("unit_price e lead_days não podem ser negativos")
+		}
+		var code string
+		err := s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
+			var acquisitionID, tenantID string
+			if err := tx.QueryRow(ctx, `
+			  select id::text, tenant_id::text, code from acquisitions where external_supplier_token = $1`, token).
+				Scan(&acquisitionID, &tenantID, &code); err != nil {
+				return err
+			}
+			// O item precisa pertencer à aquisição do token.
+			var owned bool
+			if err := tx.QueryRow(ctx, `
+			  select exists (select 1 from acquisition_items where id = $1::uuid and acquisition_id = $2::uuid)`,
+				itemID, acquisitionID).Scan(&owned); err != nil {
+				return mapWriteError(err)
+			}
+			if !owned {
+				return validationError("item_id não pertence a esta cotação")
+			}
+			_, err := tx.Exec(ctx, `
+			  insert into acquisition_quotes
+			    (tenant_id, acquisition_id, item_id, supplier_name, unit_price, lead_days, brand_offered, in_stock)
+			  values ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8)
+			  on conflict (item_id, supplier_name) do update set
+			    unit_price = excluded.unit_price, lead_days = excluded.lead_days,
+			    brand_offered = excluded.brand_offered, in_stock = excluded.in_stock,
+			    updated_at = now()`,
+				tenantID, acquisitionID, itemID, supplier, unitPrice, leadDays,
+				toText(payload["brand_offered"]), payload["in_stock"] != false)
+			return mapWriteError(err)
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{
+			"accepted": true, "acquisition_code": code,
+			"submitted_at": time.Now().UTC().Format(time.RFC3339),
+		}, nil
+
+	default:
+		return nil, validationError("este portal é somente leitura")
+	}
+}
+
+func toText(v any) string {
+	if v == nil {
+		return ""
+	}
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return ""
+}
+
+func toFloat(v any) float64 {
+	if f, ok := v.(float64); ok {
+		return f
+	}
+	return 0
+}

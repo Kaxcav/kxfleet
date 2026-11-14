@@ -10,16 +10,27 @@ import (
 	kxdb "kxfleet/api/internal/platform/db"
 )
 
+// O orçamento da terceira ponta do match vem do módulo Aquisições: pega-se o
+// orçamento APROVADO mais recente da mesma OS. Orçamento pendente ou rejeitado
+// não é compromisso assumido, então não entra na conferência.
 const fiscalInvoiceSelect = `
   select fi.id::text, fi.nf_number, fi.nf_series, fi.access_key, fi.supplier_name,
          coalesce(u.name, ''), coalesce(so.code, ''),
          coalesce(fi.service_order_id::text, ''), coalesce(fi.unit_id::text, ''),
          coalesce(nullif(so.actual_cost, 0), so.estimated_cost, 0)::float8,
          fi.nf_amount::float8,
-         fi.reconcile_status, fi.issued_at, fi.due_at
+         fi.reconcile_status, fi.issued_at, fi.due_at,
+         coalesce(bud.code, ''), coalesce(bud.amount, 0)::float8
   from fiscal_invoices fi
   left join service_orders so on so.id = fi.service_order_id
-  left join units u on u.id = fi.unit_id`
+  left join units u on u.id = fi.unit_id
+  left join lateral (
+    select b.code, (b.total_parts + b.total_labor) as amount
+    from budgets b
+    where b.service_order_id = fi.service_order_id and b.status = 'approved'
+    order by b.created_at desc
+    limit 1
+  ) bud on true`
 
 func scanFiscalInvoice(row pgx.Row) (FinancialInvoice, error) {
 	var (
@@ -44,18 +55,18 @@ func scanFiscalInvoice(row pgx.Row) (FinancialInvoice, error) {
 		&reconcileStatus,
 		&issuedAt,
 		&dueAt,
+		&it.BudgetCode,
+		&it.BudgetAmount,
 	); err != nil {
 		return FinancialInvoice{}, err
 	}
 	it.OSAmount = osAmount
-	it.BudgetAmount = 0
-	it.BudgetCode = ""
 	if it.ServiceOrderID == "" {
 		it.DivergenceAmount = 0
 	} else {
 		it.DivergenceAmount = it.NFAmount - osAmount
 	}
-	it.MatchStatus = deriveMatchStatus(it.ServiceOrderID, reconcileStatus, it.DivergenceAmount)
+	it.MatchStatus = deriveMatchStatus(it.ServiceOrderID, reconcileStatus, it.DivergenceAmount, it.BudgetCode, it.NFAmount-it.BudgetAmount)
 	if issuedAt != nil {
 		it.IssuedAt = issuedAt.UTC().Format(time.RFC3339)
 	}
@@ -65,7 +76,13 @@ func scanFiscalInvoice(row pgx.Row) (FinancialInvoice, error) {
 	return it, nil
 }
 
-func deriveMatchStatus(serviceOrderID, reconcileStatus string, divergence float64) string {
+func nearZero(v float64) bool { return v < 0.01 && v > -0.01 }
+
+// deriveMatchStatus fecha o match. Sem OS vinculada não há o que conferir.
+// Com OS, a NF precisa bater com o executado; se houver orçamento aprovado para
+// a mesma OS, precisa bater com ele também (3-way). A decisão manual do operador
+// (reconcile_status) prevalece sobre a conferência automática.
+func deriveMatchStatus(serviceOrderID, reconcileStatus string, divergence float64, budgetCode string, budgetDivergence float64) string {
 	if reconcileStatus == "reconciled" {
 		return "reconciled"
 	}
@@ -75,10 +92,13 @@ func deriveMatchStatus(serviceOrderID, reconcileStatus string, divergence float6
 	if serviceOrderID == "" {
 		return "pending_nf"
 	}
-	if divergence < 0.01 && divergence > -0.01 {
-		return "matched"
+	if !nearZero(divergence) {
+		return "divergent"
 	}
-	return "divergent"
+	if budgetCode != "" && !nearZero(budgetDivergence) {
+		return "divergent"
+	}
+	return "matched"
 }
 
 func (s *Service) ListFinancialInvoices(ctx context.Context, scope kxdb.Scope) ([]FinancialInvoice, error) {

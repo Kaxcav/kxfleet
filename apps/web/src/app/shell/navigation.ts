@@ -3,7 +3,7 @@ import {
   Activity, Bell, Building2, ChartNoAxesCombined, ClipboardCheck,
   ClipboardList, Database, FileClock, History, KeyRound, LayoutDashboard, Package,
   Palette, ScrollText, Settings2, ShieldCheck, Store, Truck, Users,
-  Warehouse, Wrench, TriangleAlert, CalendarClock, Receipt, BrainCircuit, ShoppingCart, Workflow,
+  Warehouse, Wrench, TriangleAlert, CalendarClock, Receipt, BrainCircuit, ShoppingCart, Workflow, UsersRound,
 } from "lucide-react";
 
 export interface NavigationItem { to: string; label: string; icon: LucideIcon }
@@ -22,6 +22,7 @@ export const navigation: NavigationGroup[] = [
     { to: "/cadastros/unidades", label: "Empresas, Deptos & Setores", icon: Building2 },
     { to: "/cadastros/usuarios", label: "Usuários & IAM O365", icon: Users },
     { to: "/cadastros/templates", label: "Templates & Sigilo", icon: ClipboardList },
+    { to: "/modulos/cadastros-avancados", label: "Condutores & Comunicação", icon: UsersRound },
   ] },
   { label: "Configurações", items: [
     { to: "/configuracoes/marca", label: "Marca, Layout & O365", icon: Palette },

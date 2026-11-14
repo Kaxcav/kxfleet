@@ -176,7 +176,8 @@ func (s *Service) ListKanban(ctx context.Context, scope kxdb.Scope) ([]KanbanBoa
 			left join vehicles v on v.id = n.vehicle_id
 			left join units u on u.id = n.unit_id
 			left join nc_categories cat on cat.id = n.nc_category_id
-			where n.status in ('open', 'in_progress') and n.work_order_id is null
+			where n.status in ('open', 'in_progress')
+			  and not exists (select 1 from service_orders so where so.nc_id = n.id)
 			order by n.created_at desc
 			limit 100`)
 		if err != nil {
