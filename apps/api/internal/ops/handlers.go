@@ -54,6 +54,8 @@ func (a *API) Routes() http.Handler {
 	r.Post("/custom-fields", a.createCustomField)
 	r.Post("/drivers", a.createDriver)
 	r.Post("/ml-models/{id}/analyze", a.analyzeVisualModel)
+	r.Get("/distributors", a.listDistributors)
+	r.Post("/distributors", a.createDistributor)
 	return r
 }
 
@@ -849,4 +851,34 @@ func (a *API) submitExternalPortal(w http.ResponseWriter, r *http.Request) {
 		"accepted": true, "protocol": fmt.Sprintf("KX-EXT-%d", time.Now().UnixMilli()),
 		"submitted_at": nowISO(), "payload": payload,
 	})
+}
+
+func (a *API) listDistributors(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	items, err := a.svc.ListDistributors(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (a *API) createDistributor(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in Distributor
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateDistributor(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
 }

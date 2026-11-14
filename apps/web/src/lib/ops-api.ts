@@ -922,4 +922,7 @@ export const opsApi = {
       submitted_at: new Date().toISOString(),
       payload,
     })),
+  listDistributors: () => requestOpsStrict<{ items: Distributor[] }>("/ops/distributors"),
+  createDistributor: (payload: Partial<Distributor>) =>
+    requestOpsStrict<Distributor>("/ops/distributors", { method: "POST", body: JSON.stringify(payload) }),
 };
