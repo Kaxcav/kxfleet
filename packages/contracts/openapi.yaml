@@ -232,6 +232,13 @@ paths:
       tags: [auth]
       summary: Início do fluxo OIDC Entra ID (fase 2 — responde 501 na fase A)
       security: []
+      parameters:
+        - name: tenant
+          in: query
+          required: true
+          description: Slug do tenant cujo Entra ID federado será usado.
+          schema:
+            type: string
       responses:
         "302":
           description: Redirect para o autorizador do Entra ID
@@ -268,6 +275,56 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /tenant/sso:
+    get:
+      operationId: getTenantSSO
+      tags: [auth]
+      summary: Configuração SSO O365 (Entra ID) do tenant ativo — nunca retorna o client_secret
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+      responses:
+        "200":
+          description: Configuração SSO do tenant (sem client_secret; secret_set indica se há um)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSSOConfigView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: putTenantSSO
+      tags: [auth]
+      summary: Configura o SSO O365 (Entra ID) do tenant ativo (exige tenant_admin)
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenantSSOConfigInput"
+      responses:
+        "200":
+          description: Configuração salva (sem client_secret)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TenantSSOConfigView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
         default:
           $ref: "#/components/responses/Problem"
 
@@ -2270,6 +2327,68 @@ components:
         lng:
           type: number
           format: double
+    TenantSSORoleMapping:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [tenant_admin, manager, inspector, driver, viewer]
+        caps:
+          type: array
+          items:
+            type: string
+    TenantSSOConfigInput:
+      type: object
+      required: [entra_tenant_id, client_id, redirect_uri, enabled]
+      properties:
+        entra_tenant_id:
+          type: string
+        client_id:
+          type: string
+        client_secret:
+          type: string
+          description: Write-only; gravado (cifrado) apenas quando presente e não-vazio. Ausente/vazio mantém o secret atual.
+        redirect_uri:
+          type: string
+        issuer:
+          type: string
+        group_role_map:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/TenantSSORoleMapping"
+        allowed_email_domains:
+          type: array
+          items:
+            type: string
+        enabled:
+          type: boolean
+    TenantSSOConfigView:
+      type: object
+      required: [provider, entra_tenant_id, client_id, redirect_uri, group_role_map, allowed_email_domains, enabled, secret_set]
+      properties:
+        provider:
+          type: string
+        entra_tenant_id:
+          type: string
+        client_id:
+          type: string
+        redirect_uri:
+          type: string
+        issuer:
+          type: string
+        group_role_map:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/TenantSSORoleMapping"
+        allowed_email_domains:
+          type: array
+          items:
+            type: string
+        enabled:
+          type: boolean
+        secret_set:
+          type: boolean
     Branding:
       type: object
       description: Marca white-label (cores oklch; contraste ≥ 4.5:1 validado no PATCH)
