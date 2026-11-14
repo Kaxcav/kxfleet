@@ -338,6 +338,8 @@ export interface FinancialInvoice {
   match_status: "matched" | "divergent" | "pending_nf" | "reconciled";
   issued_at: string;
   due_at: string;
+  unit_id?: string;
+  service_order_id?: string;
 }
 
 export interface DriverRecord {
@@ -535,11 +537,6 @@ const fallbackStore = {
       ],
     },
   ] as AutomationRobot[],
-  invoices: [
-    { id: "inv-01", nf_number: "000.088.412", nf_series: "1", access_key: "31261119773104000188550010000884121004928114", supplier_name: "Pneus Forte Atacado", unit_name: "Betim", work_order_code: "OS-2026-0839", budget_code: "ORC-2026-0304", acquisition_code: "ACQ-2026-018", os_amount: 17680, budget_amount: 17680, nf_amount: 17680, divergence_amount: 0, match_status: "matched", issued_at: new Date(Date.now() - 86400_000).toISOString(), due_at: new Date(Date.now() + 20 * 86400_000).toISOString() },
-    { id: "inv-02", nf_number: "000.142.901", nf_series: "2", access_key: "35261114289102000190550020001429011008812390", supplier_name: "Oficina Central — Box 01", unit_name: "São Bernardo/SP", work_order_code: "OS-2026-0841", budget_code: "ORC-2026-0312", os_amount: 1980, budget_amount: 1980, nf_amount: 2190, divergence_amount: 210, match_status: "divergent", issued_at: new Date(Date.now() - 14400_000).toISOString(), due_at: new Date(Date.now() + 14 * 86400_000).toISOString() },
-    { id: "inv-03", nf_number: "000.055.118", nf_series: "1", access_key: "35261160891220000171550010000551181003341002", supplier_name: "Rodobens Comercial Pesados", unit_name: "São Bernardo/SP", work_order_code: "OS-2026-0842", budget_code: "ORC-2026-0311", os_amount: 2200, budget_amount: 2200, nf_amount: 2200, divergence_amount: 0, match_status: "reconciled", issued_at: new Date(Date.now() - 172800_000).toISOString(), due_at: new Date(Date.now() + 10 * 86400_000).toISOString() },
-  ] as FinancialInvoice[],
   drivers: [
     { id: "drv-01", name: "João Batista Ferreira", cpf_masked: "***.418.920-**", cnh_number: "04918273641", cnh_category: "AE", cnh_expires_at: "2028-04-15", unit_name: "São Bernardo/SP", phone: "(11) 98812-4401", status: "active", score: 96, inspections_count: 184 },
     { id: "drv-02", name: "Roberto Carlos Silveira", cpf_masked: "***.772.104-**", cnh_number: "03829104912", cnh_category: "AE", cnh_expires_at: "2027-09-22", unit_name: "Betim", phone: "(31) 99104-2280", status: "active", score: 92, inspections_count: 149 },
@@ -832,13 +829,11 @@ export const opsApi = {
       if (rob) rob.enabled = !rob.enabled;
       return rob ?? firstItem(fallbackStore.robots);
     }),
-  listFinancial: () => requestOps("/ops/financial/invoices", undefined, () => ({ items: fallbackStore.invoices })),
+  listFinancial: () => requestOpsStrict<{ items: FinancialInvoice[] }>("/ops/financial/invoices"),
+  createFinancialInvoice: (payload: Partial<FinancialInvoice>) =>
+    requestOpsStrict<FinancialInvoice>("/ops/financial/invoices", { method: "POST", body: JSON.stringify(payload) }),
   reconcileInvoice: (id: string, action: "approve_match" | "contest_divergence", note?: string) =>
-    requestOps(`/ops/financial/invoices/${id}/reconcile`, { method: "POST", body: JSON.stringify({ action, note }) }, () => {
-      const inv = fallbackStore.invoices.find((i) => i.id === id);
-      if (inv) inv.match_status = action === "approve_match" ? "reconciled" : "divergent";
-      return inv ?? firstItem(fallbackStore.invoices);
-    }),
+    requestOpsStrict<FinancialInvoice>(`/ops/financial/invoices/${id}/reconcile`, { method: "POST", body: JSON.stringify({ action, note }) }),
   listRegistries: () =>
     requestOps("/ops/registries", undefined, () => ({
       drivers: fallbackStore.drivers,

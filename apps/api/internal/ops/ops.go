@@ -413,6 +413,8 @@ type FinancialInvoice struct {
 	MatchStatus      string  `json:"match_status"`
 	IssuedAt         string  `json:"issued_at"`
 	DueAt            string  `json:"due_at"`
+	UnitID           string  `json:"unit_id,omitempty"`
+	ServiceOrderID   string  `json:"service_order_id,omitempty"`
 }
 
 type DriverRecord struct {
@@ -505,7 +507,6 @@ type TenantOpsState struct {
 	Acquisitions    []AcquisitionOrder     `json:"acquisitions"`
 	Budgets         []BudgetApproval       `json:"budgets"`
 	Robots          []AutomationRobot      `json:"robots"`
-	Invoices        []FinancialInvoice     `json:"invoices"`
 	Drivers         []DriverRecord         `json:"drivers"`
 	CustomFields    []CustomFieldDef       `json:"custom_fields"`
 	CommTemplates   []CommTemplate         `json:"comm_templates"`
@@ -799,9 +800,6 @@ func normalizeState(state *TenantOpsState, tenantID string) {
 	if state.Robots == nil {
 		state.Robots = []AutomationRobot{}
 	}
-	if state.Invoices == nil {
-		state.Invoices = []FinancialInvoice{}
-	}
 	if state.Drivers == nil {
 		state.Drivers = []DriverRecord{}
 	}
@@ -1049,11 +1047,6 @@ func seedSupplyAndOperations(state *TenantOpsState, at func(time.Duration) strin
 				{NodeKey: "p-4", NodeKind: "action", Type: "action:add-tag", Label: "Reservar Kit no Almoxarifado ou adicionar à Cesta de Compras", Config: map[string]any{"tag": "Preventiva Programada"}, ParentKeys: []string{"p-2"}, ChildrenKeys: []string{}},
 			},
 		},
-	}
-	state.Invoices = []FinancialInvoice{
-		{ID: "inv-01", NFNumber: "000.088.412", NFSeries: "1", AccessKey: "31261119773104000188550010000884121004928114", SupplierName: "Pneus Forte Atacado", UnitName: "Betim", WorkOrderCode: "OS-2026-0839", BudgetCode: "ORC-2026-0304", AcquisitionCode: "ACQ-2026-018", OSAmount: 17680, BudgetAmount: 17680, NFAmount: 17680, MatchStatus: "matched", IssuedAt: at(-24 * time.Hour), DueAt: at(20 * 24 * time.Hour)},
-		{ID: "inv-02", NFNumber: "000.142.901", NFSeries: "2", AccessKey: "35261114289102000190550020001429011008812390", SupplierName: "Oficina Central — Box 01", UnitName: "São Bernardo/SP", WorkOrderCode: "OS-2026-0841", BudgetCode: "ORC-2026-0312", OSAmount: 1980, BudgetAmount: 1980, NFAmount: 2190, DivergenceAmount: 210, MatchStatus: "divergent", IssuedAt: at(-4 * time.Hour), DueAt: at(14 * 24 * time.Hour)},
-		{ID: "inv-03", NFNumber: "000.055.118", NFSeries: "1", AccessKey: "35261160891220000171550010000551181003341002", SupplierName: "Rodobens Comercial Pesados", UnitName: "São Bernardo/SP", WorkOrderCode: "OS-2026-0842", BudgetCode: "ORC-2026-0311", OSAmount: 2200, BudgetAmount: 2200, NFAmount: 2200, MatchStatus: "reconciled", IssuedAt: at(-48 * time.Hour), DueAt: at(10 * 24 * time.Hour)},
 	}
 	state.Drivers = []DriverRecord{
 		{ID: "drv-01", Name: "João Batista Ferreira", CPFMasked: "***.418.920-**", CNHNumber: "04918273641", CNHCategory: "AE", CNHExpiresAt: "2028-04-15", UnitName: "São Bernardo/SP", Phone: "(11) 98812-4401", Status: "active", Score: 96, InspectionsCount: 184},

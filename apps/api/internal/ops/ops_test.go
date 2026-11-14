@@ -95,7 +95,6 @@ func TestRoutesListOperationalModules(t *testing.T) {
 	}{
 		{"/v1/ops/acquisitions", []string{"acquisitions", "budgets", "distributors"}},
 		{"/v1/ops/robots", []string{"items"}},
-		{"/v1/ops/financial/invoices", []string{"items"}},
 	}
 	for _, test := range tests {
 		t.Run(test.path, func(t *testing.T) {
@@ -186,24 +185,10 @@ func TestRobotAndRegistryMutations(t *testing.T) {
 	require.Equal(t, 97.4, diagnosis["confidence_pct"])
 }
 
-func TestFinancialThreeWayMatch(t *testing.T) {
-	handler, _ := newTestHandler()
-	tenant := "tenant-financial"
-	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/financial/invoices/inv-01/reconcile", map[string]string{"action": "approve_match", "note": "OS × orçamento × NF iguais"}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	matched := decodeBody[FinancialInvoice](t, response)
-	require.Equal(t, "reconciled", matched.MatchStatus)
-	require.Equal(t, matched.OSAmount, matched.BudgetAmount)
-	require.Equal(t, matched.BudgetAmount, matched.NFAmount)
-	require.Zero(t, matched.DivergenceAmount)
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/financial/invoices/inv-02/reconcile", map[string]string{"action": "contest_divergence", "note": "NF excede orçamento"}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	divergent := decodeBody[FinancialInvoice](t, response)
-	require.Equal(t, "divergent", divergent.MatchStatus)
-	require.Equal(t, 210.0, divergent.DivergenceAmount)
-	require.Equal(t, divergent.NFAmount-divergent.BudgetAmount, divergent.DivergenceAmount)
-}
+// Financeiro migrou para o backend relacional (migration 0022): a NF-e é lançada
+// pelo cliente e conciliada contra a OS real (service_orders.actual_cost). A
+// cobertura end-to-end vive em financeiro_acceptance_test.go (testcontainers +
+// RLS): match, divergência, pending sem OS, reconciliação e isolamento por tenant.
 
 func TestExternalPortalRequires2FA(t *testing.T) {
 	handler, _ := newTestHandler()

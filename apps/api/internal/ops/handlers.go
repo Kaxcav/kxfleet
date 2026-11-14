@@ -49,6 +49,7 @@ func (a *API) Routes() http.Handler {
 	r.Post("/robots/{id}/execute", a.executeRobot)
 	r.Post("/robots/{id}/toggle", a.toggleRobot)
 	r.Get("/financial/invoices", a.listFinancialInvoices)
+	r.Post("/financial/invoices", a.createFinancialInvoice)
 	r.Post("/financial/invoices/{id}/reconcile", a.reconcileInvoice)
 	r.Get("/registries", a.listRegistries)
 	r.Post("/custom-fields", a.createCustomField)
@@ -623,16 +624,40 @@ func (a *API) toggleRobot(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) listFinancialInvoices(w http.ResponseWriter, r *http.Request) {
-	err := a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		writeJSON(w, http.StatusOK, map[string]any{"items": state.Invoices})
-		return nil
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	items, err := a.svc.ListFinancialInvoices(r.Context(), p.Scope)
 	if err != nil {
 		writeServiceError(w, err)
+		return
 	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (a *API) createFinancialInvoice(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in FinancialInvoice
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateFinancialInvoice(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
 }
 
 func (a *API) reconcileInvoice(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
 	var request struct {
 		Action string `json:"action"`
 		Note   string `json:"note"`
@@ -640,25 +665,7 @@ func (a *API) reconcileInvoice(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	if request.Action != "approve_match" && request.Action != "contest_divergence" {
-		writeServiceError(w, validationError("action deve ser approve_match ou contest_divergence"))
-		return
-	}
-	var invoice FinancialInvoice
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		for index := range state.Invoices {
-			if state.Invoices[index].ID == chi.URLParam(r, "id") {
-				if request.Action == "approve_match" {
-					state.Invoices[index].MatchStatus = "reconciled"
-				} else {
-					state.Invoices[index].MatchStatus = "divergent"
-				}
-				invoice = state.Invoices[index]
-				return nil
-			}
-		}
-		return ErrNotFound
-	})
+	invoice, err := a.svc.ReconcileInvoice(r.Context(), p.Scope, chi.URLParam(r, "id"), request.Action)
 	if err != nil {
 		writeServiceError(w, err)
 		return
