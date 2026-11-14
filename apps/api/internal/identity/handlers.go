@@ -40,7 +40,8 @@ func problemOf(err error) genapi.Problem {
 		detail = "Token inexistente ou já utilizado"
 	case errors.Is(err, ErrTokenExpired):
 		status, code, title = 401, httpx.CodeTokenExpired, "Token expirado"
-	case errors.Is(err, ErrForbidden), errors.Is(err, ErrTenantNotAllowed), errors.Is(err, ErrUserNotProvisioned):
+	case errors.Is(err, ErrForbidden), errors.Is(err, ErrTenantNotAllowed), errors.Is(err, ErrUserNotProvisioned),
+		errors.Is(err, ErrNoRoleMapped), errors.Is(err, ErrProvisionConflict):
 		status, code, title = 403, httpx.CodeForbidden, "Acesso negado"
 	case errors.Is(err, ErrInvalidRequest):
 		status, code, title = 400, httpx.CodeValidationFailed, "Requisição inválida"

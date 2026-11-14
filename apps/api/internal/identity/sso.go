@@ -212,18 +212,15 @@ func (h *Handlers) EntraCallback(ctx context.Context, request genapi.EntraCallba
 		}, nil
 	}
 
-	userID, err := h.svc.resolveUserByEntra(ctx, cfg, claims.OID)
+	userID, err := h.svc.resolveOrProvision(ctx, cfg, claims)
 	if err != nil {
-		if errors.Is(err, ErrUserNotProvisioned) {
-			p := problemOf(ErrUserNotProvisioned)
-			d := "Usuário não provisionado no tenant"
-			p.Detail = &d
+		if errors.Is(err, ErrNoRoleMapped) || errors.Is(err, ErrProvisionConflict) || errors.Is(err, ErrUserNotProvisioned) {
 			return genapi.EntraCallbackdefaultApplicationProblemPlusJSONResponse{
 				StatusCode: 403,
-				Body:       p,
+				Body:       problemOf(err),
 			}, nil
 		}
-		return nil, fmt.Errorf("handler entra callback: resolver usuário: %w", err)
+		return nil, fmt.Errorf("handler entra callback: resolver ou provisionar usuário: %w", err)
 	}
 
 	parts := httpx.HTTPPartsFrom(ctx)

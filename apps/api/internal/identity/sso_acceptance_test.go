@@ -208,6 +208,10 @@ func (idp *mockIdP) registerToken(code, token string) {
 }
 
 func (idp *mockIdP) signIDToken(t *testing.T, aud, nonce, tid, oid string) string {
+	return idp.signIDTokenCustom(t, aud, nonce, tid, oid, "user@example.com", "Test SSO User", []string{"group-a", "group-b"})
+}
+
+func (idp *mockIdP) signIDTokenCustom(t *testing.T, aud, nonce, tid, oid, email, name string, groups []string) string {
 	t.Helper()
 	signingKey := jose.SigningKey{
 		Algorithm: jose.RS256,
@@ -230,10 +234,10 @@ func (idp *mockIdP) signIDToken(t *testing.T, aud, nonce, tid, oid string) strin
 		"nonce":          nonce,
 		"oid":            oid,
 		"tid":            tid,
-		"email":          "user@example.com",
+		"email":          email,
 		"email_verified": true,
-		"name":           "Test SSO User",
-		"groups":         []string{"group-a", "group-b"},
+		"name":           name,
+		"groups":         groups,
 	}
 
 	payloadBytes, err := json.Marshal(payload)
@@ -271,10 +275,11 @@ func TestSSOEntraFlow(t *testing.T) {
 	clientSecretEnc, err := identity.SealClientSecret(env.fieldKey, tenantID, clientID, clientSecret)
 	require.NoError(t, err)
 
+	groupRoleMapJSON := `{"group-a": {"role": "manager"}}`
 	_, err = env.admin.Exec(ctx,
 		`insert into tenant_sso_config (tenant_id, entra_tenant_id, client_id, client_secret_enc, key_version, redirect_uri, issuer, group_role_map, allowed_email_domains, enabled)
-		 values ($1, $2, $3, $4, 'k1', $5, $6, '{}'::jsonb, '{}', true)`,
-		tenantID, entraTenantID, clientID, clientSecretEnc, redirectURI, idp.server.URL)
+		 values ($1, $2, $3, $4, 'k1', $5, $6, $7::jsonb, array['transnorte.com.br', 'example.com'], true)`,
+		tenantID, entraTenantID, clientID, clientSecretEnc, redirectURI, idp.server.URL, groupRoleMapJSON)
 	require.NoError(t, err)
 
 	userOID := "user-oid-789"
@@ -368,32 +373,133 @@ func TestSSOEntraFlow(t *testing.T) {
 	defer respInvalidState.Body.Close()
 	require.Equal(t, http.StatusBadRequest, respInvalidState.StatusCode)
 
-	// (d) usuário sem provisionamento (sem membership/entra binding) -> 403
-	respStart2, err := client.Get(env.baseURL + "/v1/auth/entra/start?tenant=" + tenantSlug)
+	// (d) usuário NOVO cujo grupo mapeia para um papel -> JIT provisiona user + membership e retorna 302 com sessão
+	respStartNew, err := client.Get(env.baseURL + "/v1/auth/entra/start?tenant=" + tenantSlug)
 	require.NoError(t, err)
-	defer respStart2.Body.Close()
-	require.Equal(t, http.StatusFound, respStart2.StatusCode)
+	defer respStartNew.Body.Close()
+	require.Equal(t, http.StatusFound, respStartNew.StatusCode)
 
-	u2, err := url.Parse(respStart2.Header.Get("Location"))
+	uNew, err := url.Parse(respStartNew.Header.Get("Location"))
 	require.NoError(t, err)
-	state2 := u2.Query().Get("state")
-	require.NotEmpty(t, state2)
+	stateNew := uNew.Query().Get("state")
+	require.NotEmpty(t, stateNew)
 
-	rawState2, err := env.redis.Get(ctx, "sso:state:"+state2).Result()
+	rawStateNew, err := env.redis.Get(ctx, "sso:state:"+stateNew).Result()
 	require.NoError(t, err)
-	var st2 struct {
+	var stNew struct {
 		Nonce string `json:"nonce"`
 	}
-	require.NoError(t, json.Unmarshal([]byte(rawState2), &st2))
+	require.NoError(t, json.Unmarshal([]byte(rawStateNew), &stNew))
 
-	unprovisionedOID := "unprovisioned-user-oid-999"
-	code2 := "mock-auth-code-unprovisioned"
-	idToken2 := idp.signIDToken(t, clientID, st2.Nonce, entraTenantID, unprovisionedOID)
-	idp.registerToken(code2, idToken2)
+	newOID := "new-user-oid-456"
+	newEmail := "novo-usuario@transnorte.com.br"
+	newName := "Novo Usuário JIT"
+	codeNew := "mock-auth-code-new"
+	idTokenNew := idp.signIDTokenCustom(t, clientID, stNew.Nonce, entraTenantID, newOID, newEmail, newName, []string{"group-a"})
+	idp.registerToken(codeNew, idTokenNew)
 
-	callbackURL2 := fmt.Sprintf("%s/v1/auth/entra/callback?code=%s&state=%s", env.baseURL, url.QueryEscape(code2), url.QueryEscape(state2))
-	respUnprovisioned, err := client.Get(callbackURL2)
+	callbackURLNew := fmt.Sprintf("%s/v1/auth/entra/callback?code=%s&state=%s", env.baseURL, url.QueryEscape(codeNew), url.QueryEscape(stateNew))
+	respCbNew, err := client.Get(callbackURLNew)
 	require.NoError(t, err)
-	defer respUnprovisioned.Body.Close()
-	require.Equal(t, http.StatusForbidden, respUnprovisioned.StatusCode)
+	defer respCbNew.Body.Close()
+	require.Equal(t, http.StatusFound, respCbNew.StatusCode)
+	require.Equal(t, testWebOrigin, respCbNew.Header.Get("Location"))
+
+	var newSessionCookie *http.Cookie
+	for _, c := range respCbNew.Cookies() {
+		if c.Name == auth.SessionCookieName {
+			newSessionCookie = c
+			break
+		}
+	}
+	require.NotNil(t, newSessionCookie, "cookie kx_session deve existir para usuário provisionado JIT")
+	require.NotEmpty(t, newSessionCookie.Value)
+
+	// Verifica no banco que o user e a membership foram criados
+	var createdUserID uuid.UUID
+	var createdName string
+	var createdOID string
+	var createdTID string
+	err = env.admin.QueryRow(ctx,
+		`select id, name, auth->>'entra_oid', auth->>'entra_tenant_id' from users where email = $1`,
+		newEmail,
+	).Scan(&createdUserID, &createdName, &createdOID, &createdTID)
+	require.NoError(t, err)
+	require.Equal(t, newName, createdName)
+	require.Equal(t, newOID, createdOID)
+	require.Equal(t, entraTenantID, createdTID)
+
+	var createdRole string
+	err = env.admin.QueryRow(ctx,
+		`select role from memberships where user_id = $1 and tenant_id = $2`,
+		createdUserID, tenantID,
+	).Scan(&createdRole)
+	require.NoError(t, err)
+	require.Equal(t, "manager", createdRole)
+
+	// (e) usuário cujo id_token NÃO traz grupo mapeado (grupo desconhecido) -> 403 (deny-by-default)
+	respStartUnmapped, err := client.Get(env.baseURL + "/v1/auth/entra/start?tenant=" + tenantSlug)
+	require.NoError(t, err)
+	defer respStartUnmapped.Body.Close()
+	require.Equal(t, http.StatusFound, respStartUnmapped.StatusCode)
+
+	uUnmapped, err := url.Parse(respStartUnmapped.Header.Get("Location"))
+	require.NoError(t, err)
+	stateUnmapped := uUnmapped.Query().Get("state")
+	require.NotEmpty(t, stateUnmapped)
+
+	rawStateUnmapped, err := env.redis.Get(ctx, "sso:state:"+stateUnmapped).Result()
+	require.NoError(t, err)
+	var stUnmapped struct {
+		Nonce string `json:"nonce"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(rawStateUnmapped), &stUnmapped))
+
+	unmappedOID := "unmapped-user-oid-999"
+	codeUnmapped := "mock-auth-code-unmapped"
+	idTokenUnmapped := idp.signIDTokenCustom(t, clientID, stUnmapped.Nonce, entraTenantID, unmappedOID, "unmapped@transnorte.com.br", "Sem Grupo Mapeado", []string{"grupo-desconhecido"})
+	idp.registerToken(codeUnmapped, idTokenUnmapped)
+
+	callbackURLUnmapped := fmt.Sprintf("%s/v1/auth/entra/callback?code=%s&state=%s", env.baseURL, url.QueryEscape(codeUnmapped), url.QueryEscape(stateUnmapped))
+	respUnmapped, err := client.Get(callbackURLUnmapped)
+	require.NoError(t, err)
+	defer respUnmapped.Body.Close()
+	require.Equal(t, http.StatusForbidden, respUnmapped.StatusCode)
+
+	var existsUnmapped bool
+	err = env.admin.QueryRow(ctx,
+		`select exists(select 1 from users where auth->>'entra_oid' = $1)`,
+		unmappedOID,
+	).Scan(&existsUnmapped)
+	require.NoError(t, err)
+	require.False(t, existsUnmapped)
+
+	// (f) usuário cujo id_token traz groups vazio -> 403 (deny-by-default)
+	respStartEmpty, err := client.Get(env.baseURL + "/v1/auth/entra/start?tenant=" + tenantSlug)
+	require.NoError(t, err)
+	defer respStartEmpty.Body.Close()
+	require.Equal(t, http.StatusFound, respStartEmpty.StatusCode)
+
+	uEmpty, err := url.Parse(respStartEmpty.Header.Get("Location"))
+	require.NoError(t, err)
+	stateEmpty := uEmpty.Query().Get("state")
+	require.NotEmpty(t, stateEmpty)
+
+	rawStateEmpty, err := env.redis.Get(ctx, "sso:state:"+stateEmpty).Result()
+	require.NoError(t, err)
+	var stEmpty struct {
+		Nonce string `json:"nonce"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(rawStateEmpty), &stEmpty))
+
+	emptyOID := "empty-groups-oid-000"
+	codeEmpty := "mock-auth-code-empty"
+	idTokenEmpty := idp.signIDTokenCustom(t, clientID, stEmpty.Nonce, entraTenantID, emptyOID, "empty@transnorte.com.br", "Grupos Vazios", []string{})
+	idp.registerToken(codeEmpty, idTokenEmpty)
+
+	callbackURLEmpty := fmt.Sprintf("%s/v1/auth/entra/callback?code=%s&state=%s", env.baseURL, url.QueryEscape(codeEmpty), url.QueryEscape(stateEmpty))
+	respEmpty, err := client.Get(callbackURLEmpty)
+	require.NoError(t, err)
+	defer respEmpty.Body.Close()
+	require.Equal(t, http.StatusForbidden, respEmpty.StatusCode)
 }

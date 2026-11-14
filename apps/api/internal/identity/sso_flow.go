@@ -82,25 +82,3 @@ func (s *Service) loadSSOConfigBySlug(ctx context.Context, slug string) (*SSOCon
 		Enabled:             true,
 	}, nil
 }
-
-// resolveUserByEntra busca o user_id vinculado a (entra_tid, oid) com membership no tenant.
-func (s *Service) resolveUserByEntra(ctx context.Context, cfg *SSOConfig, oid string) (uuid.UUID, error) {
-	var (
-		userID uuid.UUID
-		status string
-	)
-	err := s.pools.API.QueryRow(ctx,
-		`select user_id, status from sso_user_lookup($1, $2, $3)`,
-		cfg.EntraTenantID, oid, cfg.TenantID,
-	).Scan(&userID, &status)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, ErrUserNotProvisioned
-	}
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("sso: buscar usuario entra: %w", err)
-	}
-	if status != "active" {
-		return uuid.Nil, ErrUserNotProvisioned
-	}
-	return userID, nil
-}
