@@ -93,7 +93,6 @@ func TestRoutesListOperationalModules(t *testing.T) {
 		path string
 		keys []string
 	}{
-		{"/v1/ops/acquisitions", []string{"acquisitions", "budgets", "distributors"}},
 		{"/v1/ops/robots", []string{"items"}},
 	}
 	for _, test := range tests {
@@ -122,39 +121,12 @@ func TestRoutesListOperationalModules(t *testing.T) {
 // Manutenção Preventiva migrou para o backend relacional (migration 0020); a
 // cobertura end-to-end vive em preventive_acceptance_test.go (testcontainers + RLS).
 
-func TestStockReplenishmentQuotesAndBestMix(t *testing.T) {
-	handler, _ := newTestHandler()
-	tenant := "tenant-supply"
-	// PrintStockLabels migrou para o backend relacional (stock_acceptance_test.go).
-	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/stock/replenishment", nil, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	replenishment := decodeBody[AcquisitionOrder](t, response)
-	require.Equal(t, "1_regulation", replenishment.Phase)
-	require.Len(t, replenishment.Items, 4)
-	require.Equal(t, "urgent", replenishment.Priority)
-
-	response = requestJSON(t, handler, http.MethodGet, "/v1/ops/acquisitions/acq-01/best-mix", nil, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	mix := decodeBody[BestMixResult](t, response)
-	require.Equal(t, 12170.0, mix.ReferenceTotal)
-	require.Equal(t, 10785.0, mix.LowestPriceMix.Total)
-	require.Equal(t, 1385.0, mix.LowestPriceMix.Savings)
-	require.Equal(t, 11125.0, mix.FastestDeliveryMix.Total)
-	require.Equal(t, "rodobens", mix.SingleSupplierBest.SupplierID)
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/acquisitions/acq-01/quotes", AcquisitionQuoteCell{
-		SupplierID: "diesel-norte", SupplierName: "Diesel Norte", ItemID: "item-freio", UnitPrice: 1100, LeadDays: 1, BrandOffered: "Knorr", InStock: true,
-	}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	updated := decodeBody[AcquisitionOrder](t, response)
-	require.Len(t, updated.Quotes, 9)
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/acquisitions/acq-01/phase", map[string]string{"phase": "4_purchase_orders"}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	purchased := decodeBody[AcquisitionOrder](t, response)
-	require.Equal(t, "4_purchase_orders", purchased.Phase)
-	require.True(t, strings.HasPrefix(purchased.PurchaseOrderCode, "PO-"))
-}
+// Aquisições (P2P), ressuprimento e orçamentos migraram para o backend relacional
+// (migration 0024): a cesta é cadastrada pelo cliente ou derivada do estoque real
+// abaixo do ponto de reposição, as cotações são enviadas pelos fornecedores e o
+// Best-Mix é calculado sobre elas. A cobertura end-to-end vive em
+// aquisicoes_acceptance_test.go (testcontainers + RLS). O cálculo puro do
+// Best-Mix continua coberto por TestComputeBestMix acima.
 
 func TestRobotAndRegistryMutations(t *testing.T) {
 	handler, _ := newTestHandler()

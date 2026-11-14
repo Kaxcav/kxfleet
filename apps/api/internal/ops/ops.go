@@ -304,6 +304,7 @@ type AcquisitionOrder struct {
 	Title                 string                 `json:"title"`
 	UnitID                string                 `json:"unit_id"`
 	UnitName              string                 `json:"unit_name"`
+	VehicleID             string                 `json:"vehicle_id,omitempty"`
 	VehiclePlate          string                 `json:"vehicle_plate,omitempty"`
 	WorkOrderCode         string                 `json:"work_order_code,omitempty"`
 	Phase                 string                 `json:"phase"`
@@ -389,6 +390,7 @@ type AutomationRobot struct {
 	Name           string      `json:"name"`
 	Description    string      `json:"description"`
 	Enabled        bool        `json:"enabled"`
+	TriggerType    string      `json:"trigger_type"`
 	TriggerSummary string      `json:"trigger_summary"`
 	RunsCount      int         `json:"runs_count"`
 	LastRunAt      string      `json:"last_run_at"`
@@ -508,8 +510,6 @@ type TenantOpsState struct {
 	PartRequests    []PartRequestItem      `json:"part_requests"`
 	StockItems      []StockInventoryItem   `json:"stock_items"`
 	StockMovements  []StockMovement        `json:"stock_movements"`
-	Acquisitions    []AcquisitionOrder     `json:"acquisitions"`
-	Budgets         []BudgetApproval       `json:"budgets"`
 	Robots          []AutomationRobot      `json:"robots"`
 	Drivers         []DriverRecord         `json:"drivers"`
 	CustomFields    []CustomFieldDef       `json:"custom_fields"`
@@ -794,12 +794,6 @@ func normalizeState(state *TenantOpsState, tenantID string) {
 	if state.StockMovements == nil {
 		state.StockMovements = []StockMovement{}
 	}
-	if state.Acquisitions == nil {
-		state.Acquisitions = []AcquisitionOrder{}
-	}
-	if state.Budgets == nil {
-		state.Budgets = []BudgetApproval{}
-	}
 	if state.Robots == nil {
 		state.Robots = []AutomationRobot{}
 	}
@@ -983,46 +977,6 @@ func newTenantSeed(tenantID string) *TenantOpsState {
 }
 
 func seedSupplyAndOperations(state *TenantOpsState, at func(time.Duration) string) {
-	state.Acquisitions = []AcquisitionOrder{
-		{
-			ID: "acq-01", Code: "ACQ-2026-019", Title: "Reposição Crítica Freios & Para-brisa Frota Pesada",
-			UnitID: "unit-sbc", UnitName: "São Bernardo/SP", VehiclePlate: "ABC1D23", WorkOrderCode: "OS-2026-0841",
-			Phase: "2_quoting", Priority: "critical_aog", CreatedAt: at(-4 * time.Hour), ExternalSupplierToken: "ext-quote-acq019-token",
-			Items: []AcquisitionItem{
-				{ID: "item-freio", PartID: "freio", SKU: "FR-22-095", Name: "Kit freio de serviço e válvula relé Knorr", Quantity: 4, ReferencePrice: 1280},
-				{ID: "item-parabrisa", PartID: "para-brisa", SKU: "PB-LAM-440", Name: "Para-brisa laminado verde degradê FH", Quantity: 2, ReferencePrice: 2190},
-				{ID: "item-contragolpe", PartID: "contra-golpe", SKU: "CG-290-01", Name: "Kit contra-golpe quinta roda Jost", Quantity: 3, ReferencePrice: 890},
-			},
-			Quotes: []AcquisitionQuoteCell{
-				{SupplierID: "diesel-norte", SupplierName: "Diesel Norte", ItemID: "item-freio", UnitPrice: 1140, LeadDays: 1, BrandOffered: "Knorr-Bremse Original", InStock: true, Selected: true},
-				{SupplierID: "rodobens", SupplierName: "Rodobens Comercial", ItemID: "item-freio", UnitPrice: 1265, LeadDays: 2, BrandOffered: "Knorr-Bremse", InStock: true},
-				{SupplierID: "pneus-forte", SupplierName: "Pneus Forte", ItemID: "item-freio", UnitPrice: 1290, LeadDays: 1, BrandOffered: "Wabco Equivalente", InStock: true},
-				{SupplierID: "diesel-norte", SupplierName: "Diesel Norte", ItemID: "item-parabrisa", UnitPrice: 2150, LeadDays: 3, BrandOffered: "Pilkington", InStock: true},
-				{SupplierID: "rodobens", SupplierName: "Rodobens Comercial", ItemID: "item-parabrisa", UnitPrice: 1920, LeadDays: 2, BrandOffered: "Pilkington OEM", InStock: true, Selected: true},
-				{SupplierID: "pneus-forte", SupplierName: "Pneus Forte", ItemID: "item-parabrisa", UnitPrice: 2090, LeadDays: 1, BrandOffered: "Fanavid", InStock: true},
-				{SupplierID: "diesel-norte", SupplierName: "Diesel Norte", ItemID: "item-contragolpe", UnitPrice: 870, LeadDays: 2, BrandOffered: "Jost", InStock: true},
-				{SupplierID: "rodobens", SupplierName: "Rodobens Comercial", ItemID: "item-contragolpe", UnitPrice: 795, LeadDays: 1, BrandOffered: "Jost Original", InStock: true, Selected: true},
-				{SupplierID: "pneus-forte", SupplierName: "Pneus Forte", ItemID: "item-contragolpe", UnitPrice: 840, LeadDays: 1, BrandOffered: "Jost", InStock: true},
-			},
-			Chats: []AcquisitionChat{
-				{ID: "ch-1", Channel: "supplier", Author: "Diesel Norte (Comercial)", Message: "Consigo manter R$ 1.140 no kit Knorr para faturamento hoje com entrega amanhã cedo em SBC.", CreatedAt: at(-2 * time.Hour)},
-				{ID: "ch-2", Channel: "internal", Author: "Carlos Mendes (Oficina)", Message: "Confirmado que o código FR-22-095 serve nos dois FH 460 parados.", CreatedAt: at(-90 * time.Minute)},
-				{ID: "ch-3", Channel: "approver", Author: "Diretoria Operações", Message: "Liberada compra fatiada (Best-Mix) entre Diesel Norte e Rodobens para maximizar economia.", CreatedAt: at(-30 * time.Minute)},
-			},
-		},
-		{
-			ID: "acq-02", Code: "ACQ-2026-018", Title: "Compra Programada Pneus 295/80 R22.5 — Lote Betim",
-			UnitID: "unit-betim", UnitName: "Betim", Phase: "4_purchase_orders", Priority: "normal", CreatedAt: at(-48 * time.Hour),
-			PurchaseOrderCode: "PO-2026-4410", NFNumber: "NF-88412", NFKey: "31261119773104000188550010000884121004928114", ExternalSupplierToken: "ext-quote-acq018-token",
-			Items:  []AcquisitionItem{{ID: "item-pneu", PartID: "pneus", SKU: "PN-29580-R225", Name: "Pneu 295/80 R22.5 Michelin X Multi Z", Quantity: 8, ReferencePrice: 2380}},
-			Quotes: []AcquisitionQuoteCell{{SupplierID: "pneus-forte", SupplierName: "Pneus Forte", ItemID: "item-pneu", UnitPrice: 2210, LeadDays: 1, BrandOffered: "Michelin X Multi Z", InStock: true, Selected: true}},
-			Chats:  []AcquisitionChat{},
-		},
-	}
-	state.Budgets = []BudgetApproval{
-		{ID: "bdg-01", Code: "ORC-2026-0312", WorkOrderCode: "OS-2026-0841", VehiclePlate: "ABC1D23", WorkshopName: "Oficina Central — Box 01", TotalParts: 1480, TotalLabor: 500, TotalAmount: 1980, Status: "pending_approval", Requires2FA: true, ExternalToken: "ext-budget-0312-token", CreatedAt: at(-90 * time.Minute)},
-		{ID: "bdg-02", Code: "ORC-2026-0311", WorkOrderCode: "OS-2026-0842", VehiclePlate: "OLD1D23", WorkshopName: "Oficina Central — Box 01", TotalParts: 1780, TotalLabor: 420, TotalAmount: 2200, Status: "approved", Requires2FA: true, ExternalToken: "ext-budget-0311-token", CreatedAt: at(-8 * time.Hour)},
-	}
 	state.Robots = []AutomationRobot{
 		{
 			ID: "rob-01", Name: "Bloqueio Imediato + OS + Alerta em NC Crítica de Freio/Direção",

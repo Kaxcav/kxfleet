@@ -42,9 +42,14 @@ func (a *API) Routes() http.Handler {
 	r.Post("/stock/print-labels", a.printStockLabels)
 	r.Post("/stock/replenishment", a.generateReplenishment)
 	r.Get("/acquisitions", a.listAcquisitions)
+	r.Post("/acquisitions", a.createAcquisition)
 	r.Get("/acquisitions/{id}/best-mix", a.getBestMix)
+	r.Post("/acquisitions/{id}/items", a.addAcquisitionItem)
+	r.Post("/acquisitions/{id}/chats", a.addAcquisitionChat)
 	r.Post("/acquisitions/{id}/phase", a.advanceAcquisitionPhase)
 	r.Post("/acquisitions/{id}/quotes", a.submitSupplierQuote)
+	r.Post("/budgets", a.createBudget)
+	r.Post("/budgets/{id}/status", a.setBudgetStatus)
 	r.Get("/robots", a.listRobots)
 	r.Post("/robots/{id}/execute", a.executeRobot)
 	r.Post("/robots/{id}/toggle", a.toggleRobot)
@@ -407,6 +412,10 @@ func (a *API) printStockLabels(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) generateReplenishment(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
 	var request struct {
 		UnitID string `json:"unit_id"`
 	}
@@ -415,42 +424,7 @@ func (a *API) generateReplenishment(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	var acquisition AcquisitionOrder
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		lowItems := make([]StockInventoryItem, 0)
-		for _, item := range state.StockItems {
-			if (request.UnitID == "" || item.UnitID == request.UnitID) && item.Balance <= item.ReorderPoint {
-				lowItems = append(lowItems, item)
-			}
-		}
-		unitID := request.UnitID
-		if unitID == "" {
-			unitID = "unit-sbc"
-		}
-		unitName := "São Bernardo/SP"
-		if unitID == "unit-betim" {
-			unitName = "Betim"
-		}
-		items := make([]AcquisitionItem, 0, len(lowItems))
-		for _, item := range lowItems {
-			quantity := item.ReorderPoint*2 - item.Balance
-			if quantity < 4 {
-				quantity = 4
-			}
-			items = append(items, AcquisitionItem{
-				ID: "item-" + item.ID, PartID: item.PartID, SKU: item.SKU, Name: item.Name,
-				Quantity: quantity, ReferencePrice: item.UnitCost,
-			})
-		}
-		acquisition = AcquisitionOrder{
-			ID: newID("acq"), Code: fmt.Sprintf("ACQ-%d-0%d", time.Now().Year(), 20+len(state.Acquisitions)),
-			Title:  fmt.Sprintf("Ressuprimento Automático Almoxarifado (%d itens abaixo do ponto)", len(lowItems)),
-			UnitID: unitID, UnitName: unitName, Phase: "1_regulation", Priority: "urgent", CreatedAt: nowISO(),
-			Items: items, Quotes: []AcquisitionQuoteCell{}, Chats: []AcquisitionChat{}, ExternalSupplierToken: newID("ext-quote"),
-		}
-		state.Acquisitions = append([]AcquisitionOrder{acquisition}, state.Acquisitions...)
-		return nil
-	})
+	acquisition, err := a.svc.GenerateReplenishment(r.Context(), p.Scope, request.UnitID)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -459,26 +433,89 @@ func (a *API) generateReplenishment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) listAcquisitions(w http.ResponseWriter, r *http.Request) {
-	err := a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		writeJSON(w, http.StatusOK, map[string]any{"acquisitions": state.Acquisitions, "budgets": state.Budgets, "distributors": state.Distributors})
-		return nil
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	acquisitions, err := a.svc.ListAcquisitions(r.Context(), p.Scope)
 	if err != nil {
 		writeServiceError(w, err)
+		return
 	}
+	budgets, err := a.svc.ListBudgets(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	distributors, err := a.svc.ListDistributors(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"acquisitions": acquisitions, "budgets": budgets, "distributors": distributors})
+}
+
+func (a *API) createAcquisition(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in AcquisitionOrder
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateAcquisition(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) addAcquisitionItem(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in AcquisitionItem
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.AddAcquisitionItem(r.Context(), p.Scope, chi.URLParam(r, "id"), in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) addAcquisitionChat(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		Channel string `json:"channel"`
+		Author  string `json:"author"`
+		Message string `json:"message"`
+	}
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	out, err := a.svc.AddAcquisitionChat(r.Context(), p.Scope, chi.URLParam(r, "id"), request.Channel, request.Author, request.Message)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
 }
 
 func (a *API) getBestMix(w http.ResponseWriter, r *http.Request) {
-	var result BestMixResult
-	err := a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		for _, acquisition := range state.Acquisitions {
-			if acquisition.ID == chi.URLParam(r, "id") {
-				result = ComputeBestMix(acquisition)
-				return nil
-			}
-		}
-		return ErrNotFound
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	result, err := a.svc.GetBestMix(r.Context(), p.Scope, chi.URLParam(r, "id"))
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -487,92 +524,80 @@ func (a *API) getBestMix(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) advanceAcquisitionPhase(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
 	var request struct {
 		Phase string `json:"phase"`
 	}
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	validPhases := map[string]bool{
-		"1_regulation": true, "2_quoting": true, "3_technical_approval": true,
-		"4_purchase_orders": true, "5_completed": true,
-	}
-	if !validPhases[request.Phase] {
-		writeServiceError(w, validationError("fase P2P inválida"))
-		return
-	}
-	var acquisition AcquisitionOrder
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		for index := range state.Acquisitions {
-			if state.Acquisitions[index].ID == chi.URLParam(r, "id") {
-				state.Acquisitions[index].Phase = request.Phase
-				if request.Phase == "4_purchase_orders" && state.Acquisitions[index].PurchaseOrderCode == "" {
-					state.Acquisitions[index].PurchaseOrderCode = fmt.Sprintf("PO-%d-%04d", time.Now().Year(), 1000+time.Now().UnixNano()%9000)
-				}
-				acquisition = responseCopy(state.Acquisitions[index])
-				return nil
-			}
-		}
-		return ErrNotFound
-	})
+	out, err := a.svc.AdvanceAcquisitionPhase(r.Context(), p.Scope, chi.URLParam(r, "id"), request.Phase)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, acquisition)
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (a *API) submitSupplierQuote(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
 	var quote AcquisitionQuoteCell
 	if !decodeJSON(w, r, &quote) {
 		return
 	}
-	if quote.SupplierID == "" || quote.ItemID == "" {
-		writeServiceError(w, validationError("supplier_id e item_id são obrigatórios"))
-		return
-	}
-	if quote.UnitPrice < 0 || quote.LeadDays < 0 {
-		writeServiceError(w, validationError("unit_price e lead_days não podem ser negativos"))
-		return
-	}
-	var acquisition AcquisitionOrder
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		for index := range state.Acquisitions {
-			if state.Acquisitions[index].ID != chi.URLParam(r, "id") {
-				continue
-			}
-			itemFound := false
-			for _, item := range state.Acquisitions[index].Items {
-				if item.ID == quote.ItemID {
-					itemFound = true
-					break
-				}
-			}
-			if !itemFound {
-				return validationError("item_id não pertence à aquisição")
-			}
-			updated := false
-			for quoteIndex := range state.Acquisitions[index].Quotes {
-				current := &state.Acquisitions[index].Quotes[quoteIndex]
-				if current.SupplierID == quote.SupplierID && current.ItemID == quote.ItemID {
-					*current = quote
-					updated = true
-					break
-				}
-			}
-			if !updated {
-				state.Acquisitions[index].Quotes = append(state.Acquisitions[index].Quotes, quote)
-			}
-			acquisition = responseCopy(state.Acquisitions[index])
-			return nil
-		}
-		return ErrNotFound
-	})
+	out, err := a.svc.SubmitSupplierQuote(r.Context(), p.Scope, chi.URLParam(r, "id"), quote)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, acquisition)
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) createBudget(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		BudgetApproval
+		ServiceOrderID string `json:"service_order_id"`
+		VehicleID      string `json:"vehicle_id"`
+		WorkshopID     string `json:"workshop_id"`
+	}
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	out, err := a.svc.CreateBudget(r.Context(), p.Scope, request.BudgetApproval, request.ServiceOrderID, request.VehicleID, request.WorkshopID)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) setBudgetStatus(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		Status string `json:"status"`
+	}
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	out, err := a.svc.SetBudgetStatus(r.Context(), p.Scope, chi.URLParam(r, "id"), request.Status)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (a *API) listRobots(w http.ResponseWriter, r *http.Request) {

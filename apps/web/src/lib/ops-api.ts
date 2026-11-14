@@ -251,6 +251,7 @@ export interface AcquisitionOrder {
   title: string;
   unit_id: string;
   unit_name: string;
+  vehicle_id?: string;
   vehicle_plate?: string;
   work_order_code?: string;
   phase: "1_regulation" | "2_quoting" | "3_technical_approval" | "4_purchase_orders" | "5_completed";
@@ -467,67 +468,6 @@ const fallbackStore = {
     { id: "stk-05", part_id: "pneus", sku: "PN-29580-R225", name: "Pneu 295/80 R22.5 Michelin X Multi Z", unit_id: "unit-betim", unit_name: "Betim", aisle: "Rua D", shelf: "Porta-Pneus", bin: "Lote 12", abc_curve: "A", balance: 12, reserved: 4, minimum: 8, reorder_point: 12, unit_cost: 2380, qr_code: "KX-STK-PN29580-BTG", label_printed_at: new Date(Date.now() - 172800_000).toISOString() },
     { id: "stk-06", part_id: "oleo", sku: "OL-10W40-KIT", name: "Filtro + Óleo Motor 10W40 Sintético (40L)", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", aisle: "Rua B", shelf: "Prat. 04", bin: "Tambor 02", abc_curve: "B", balance: 30, reserved: 3, minimum: 20, reorder_point: 25, unit_cost: 735, qr_code: "KX-STK-OL10W40-SBC" },
   ] as StockInventoryItem[],
-  acquisitions: [
-    {
-      id: "acq-01",
-      code: "ACQ-2026-019",
-      title: "Reposição Crítica Freios & Para-brisa Frota Pesada",
-      unit_id: "unit-sbc",
-      unit_name: "São Bernardo/SP",
-      vehicle_plate: "ABC1D23",
-      work_order_code: "OS-2026-0841",
-      phase: "2_quoting",
-      priority: "critical_aog",
-      created_at: new Date(Date.now() - 14400_000).toISOString(),
-      external_supplier_token: "ext-quote-acq019-token",
-      items: [
-        { id: "item-freio", part_id: "freio", sku: "FR-22-095", name: "Kit freio de serviço e válvula relé Knorr", quantity: 4, reference_price: 1280 },
-        { id: "item-parabrisa", part_id: "para-brisa", sku: "PB-LAM-440", name: "Para-brisa laminado verde degradê FH", quantity: 2, reference_price: 2190 },
-        { id: "item-contragolpe", part_id: "contra-golpe", sku: "CG-290-01", name: "Kit contra-golpe quinta roda Jost", quantity: 3, reference_price: 890 },
-      ],
-      quotes: [
-        { supplier_id: "diesel-norte", supplier_name: "Diesel Norte", item_id: "item-freio", unit_price: 1140, lead_days: 1, brand_offered: "Knorr-Bremse Original", in_stock: true, selected: true },
-        { supplier_id: "rodobens", supplier_name: "Rodobens Comercial", item_id: "item-freio", unit_price: 1265, lead_days: 2, brand_offered: "Knorr-Bremse", in_stock: true },
-        { supplier_id: "pneus-forte", supplier_name: "Pneus Forte", item_id: "item-freio", unit_price: 1290, lead_days: 1, brand_offered: "Wabco Equivalente", in_stock: true },
-        { supplier_id: "diesel-norte", supplier_name: "Diesel Norte", item_id: "item-parabrisa", unit_price: 2150, lead_days: 3, brand_offered: "Pilkington", in_stock: true },
-        { supplier_id: "rodobens", supplier_name: "Rodobens Comercial", item_id: "item-parabrisa", unit_price: 1920, lead_days: 2, brand_offered: "Pilkington OEM", in_stock: true, selected: true },
-        { supplier_id: "pneus-forte", supplier_name: "Pneus Forte", item_id: "item-parabrisa", unit_price: 2090, lead_days: 1, brand_offered: "Fanavid", in_stock: true },
-        { supplier_id: "diesel-norte", supplier_name: "Diesel Norte", item_id: "item-contragolpe", unit_price: 870, lead_days: 2, brand_offered: "Jost", in_stock: true },
-        { supplier_id: "rodobens", supplier_name: "Rodobens Comercial", item_id: "item-contragolpe", unit_price: 795, lead_days: 1, brand_offered: "Jost Original", in_stock: true, selected: true },
-        { supplier_id: "pneus-forte", supplier_name: "Pneus Forte", item_id: "item-contragolpe", unit_price: 840, lead_days: 1, brand_offered: "Jost", in_stock: true },
-      ],
-      chats: [
-        { id: "ch-1", channel: "supplier", author: "Diesel Norte (Comercial)", message: "Consigo manter R$ 1.140 no kit Knorr para faturamento hoje com entrega amanhã cedo em SBC.", created_at: new Date(Date.now() - 7200_000).toISOString() },
-        { id: "ch-2", channel: "internal", author: "Carlos Mendes (Oficina)", message: "Confirmado que o código FR-22-095 serve nos dois FH 460 parados.", created_at: new Date(Date.now() - 5400_000).toISOString() },
-        { id: "ch-3", channel: "approver", author: "Diretoria Operações", message: "Liberada compra fatiada (Best-Mix) entre Diesel Norte e Rodobens para maximizar economia.", created_at: new Date(Date.now() - 1800_000).toISOString() },
-      ],
-    },
-    {
-      id: "acq-02",
-      code: "ACQ-2026-018",
-      title: "Compra Programada Pneus 295/80 R22.5 — Lote Betim",
-      unit_id: "unit-betim",
-      unit_name: "Betim",
-      phase: "4_purchase_orders",
-      priority: "normal",
-      created_at: new Date(Date.now() - 172800_000).toISOString(),
-      purchase_order_code: "PO-2026-4410",
-      nf_number: "NF-88412",
-      nf_key: "31261119773104000188550010000884121004928114",
-      external_supplier_token: "ext-quote-acq018-token",
-      items: [
-        { id: "item-pneu", part_id: "pneus", sku: "PN-29580-R225", name: "Pneu 295/80 R22.5 Michelin X Multi Z", quantity: 8, reference_price: 2380 },
-      ],
-      quotes: [
-        { supplier_id: "pneus-forte", supplier_name: "Pneus Forte", item_id: "item-pneu", unit_price: 2210, lead_days: 1, brand_offered: "Michelin X Multi Z", in_stock: true, selected: true },
-      ],
-      chats: [],
-    },
-  ] as AcquisitionOrder[],
-  budgets: [
-    { id: "bdg-01", code: "ORC-2026-0312", work_order_code: "OS-2026-0841", vehicle_plate: "ABC1D23", workshop_name: "Oficina Central — Box 01", total_parts: 1480, total_labor: 500, total_amount: 1980, status: "pending_approval", requires_2fa: true, external_token: "ext-budget-0312-token", created_at: new Date(Date.now() - 5400_000).toISOString() },
-    { id: "bdg-02", code: "ORC-2026-0311", work_order_code: "OS-2026-0842", vehicle_plate: "OLD1D23", workshop_name: "Oficina Central — Box 01", total_parts: 1780, total_labor: 420, total_amount: 2200, status: "approved", requires_2fa: true, external_token: "ext-budget-0311-token", created_at: new Date(Date.now() - 28800_000).toISOString() },
-  ] as BudgetApproval[],
   robots: [
     {
       id: "rob-01",
@@ -780,59 +720,23 @@ export const opsApi = {
       body: JSON.stringify({ item_ids: itemIds, format }),
     }),
   generateReplenishmentAcquisition: (unitId?: string) =>
-    requestOps("/ops/stock/replenishment", { method: "POST", body: JSON.stringify({ unit_id: unitId }) }, () => {
-      const lowItems = fallbackStore.stockItems.filter((i) => (!unitId || i.unit_id === unitId) && i.balance <= i.reorder_point);
-      const created: AcquisitionOrder = {
-        id: `acq-${Date.now()}`,
-        code: `ACQ-2026-0${20 + fallbackStore.acquisitions.length}`,
-        title: `Ressuprimento Automático Almoxarifado (${lowItems.length} itens abaixo do ponto)`,
-        unit_id: unitId ?? "unit-sbc",
-        unit_name: "São Bernardo/SP",
-        phase: "1_regulation",
-        priority: "urgent",
-        created_at: new Date().toISOString(),
-        external_supplier_token: `ext-quote-${Date.now()}`,
-        items: lowItems.map((it) => ({
-          id: `item-${it.id}`,
-          part_id: it.part_id,
-          sku: it.sku,
-          name: it.name,
-          quantity: Math.max(4, it.reorder_point * 2 - it.balance),
-          reference_price: it.unit_cost,
-        })),
-        quotes: [],
-        chats: [],
-      };
-      fallbackStore.acquisitions = [created, ...fallbackStore.acquisitions];
-      return created;
-    }),
+    requestOpsStrict<AcquisitionOrder>("/ops/stock/replenishment", { method: "POST", body: JSON.stringify({ unit_id: unitId ?? "" }) }),
   listAcquisitions: () =>
-    requestOps("/ops/acquisitions", undefined, () => ({
-      acquisitions: fallbackStore.acquisitions,
-      budgets: fallbackStore.budgets,
-      distributors: fallbackStore.distributors,
-    })),
+    requestOpsStrict<{ acquisitions: AcquisitionOrder[]; budgets: BudgetApproval[]; distributors: Distributor[] }>("/ops/acquisitions"),
+  createAcquisition: (payload: Partial<AcquisitionOrder>) =>
+    requestOpsStrict<AcquisitionOrder>("/ops/acquisitions", { method: "POST", body: JSON.stringify(payload) }),
+  addAcquisitionItem: (acqId: string, payload: Partial<AcquisitionOrder["items"][number]>) =>
+    requestOpsStrict<AcquisitionOrder>(`/ops/acquisitions/${acqId}/items`, { method: "POST", body: JSON.stringify(payload) }),
+  addAcquisitionChat: (acqId: string, channel: AcquisitionOrder["chats"][number]["channel"], author: string, message: string) =>
+    requestOpsStrict<AcquisitionOrder>(`/ops/acquisitions/${acqId}/chats`, { method: "POST", body: JSON.stringify({ channel, author, message }) }),
   advanceAcquisitionPhase: (id: string, phase: AcquisitionOrder["phase"]) =>
-    requestOps(`/ops/acquisitions/${id}/phase`, { method: "POST", body: JSON.stringify({ phase }) }, () => {
-      const acq = fallbackStore.acquisitions.find((a) => a.id === id);
-      if (acq) {
-        acq.phase = phase;
-        if (phase === "4_purchase_orders" && !acq.purchase_order_code) {
-          acq.purchase_order_code = `PO-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-        }
-      }
-      return acq ?? firstItem(fallbackStore.acquisitions);
-    }),
+    requestOpsStrict<AcquisitionOrder>(`/ops/acquisitions/${id}/phase`, { method: "POST", body: JSON.stringify({ phase }) }),
   submitSupplierQuote: (acqId: string, cell: AcquisitionQuoteCell) =>
-    requestOps(`/ops/acquisitions/${acqId}/quotes`, { method: "POST", body: JSON.stringify(cell) }, () => {
-      const acq = fallbackStore.acquisitions.find((a) => a.id === acqId);
-      if (acq) {
-        const idx = acq.quotes.findIndex((q) => q.supplier_id === cell.supplier_id && q.item_id === cell.item_id);
-        if (idx >= 0) acq.quotes[idx] = cell;
-        else acq.quotes.push(cell);
-      }
-      return acq ?? firstItem(fallbackStore.acquisitions);
-    }),
+    requestOpsStrict<AcquisitionOrder>(`/ops/acquisitions/${acqId}/quotes`, { method: "POST", body: JSON.stringify(cell) }),
+  createBudget: (payload: Partial<BudgetApproval> & { service_order_id?: string; vehicle_id?: string; workshop_id?: string }) =>
+    requestOpsStrict<BudgetApproval>("/ops/budgets", { method: "POST", body: JSON.stringify(payload) }),
+  setBudgetStatus: (id: string, status: BudgetApproval["status"]) =>
+    requestOpsStrict<BudgetApproval>(`/ops/budgets/${id}/status`, { method: "POST", body: JSON.stringify({ status }) }),
   listRobots: () => requestOps("/ops/robots", undefined, () => ({ items: fallbackStore.robots })),
   executeRobot: (id: string) =>
     requestOps(`/ops/robots/${id}/execute`, { method: "POST" }, () => {
