@@ -266,6 +266,7 @@ veículos e templates pela própria UI/API — sem nenhum dado de demo.
 - ✅ **Camada B/C** (`feat(web)` f2a1d3e): pitch/demo removidos; módulos mock sem backend escondidos (roadmap).
 - ✅ **Cofre LGPD** server-side (`feat(lgpd)` 1af0a6a) + **UI de reveal/PDF** ligada ao backend (`feat(web)` 25ae51a).
 - ✅ **Bootstrap** de produção (`feat(api)` 885fbb4).
+- ✅ **Tokenização + de-SADA** da UI (`refactor(web)` 9af9a15): 181 cores cruas → tokens semânticos em 17 arquivos; emblema/cópia da sidebar e do hero de login deixam de ser SADA-específicos (dirigidos pelo branding do tenant via `--primary`). Destrava o `check-colors` no CI. Nota: a **paleta-base** dos tokens (`packages/ui`) ainda é verde (hue ~152); neutralizá-la por padrão (slate) é decisão de design à parte — hoje o verde só aparece sem branding de tenant.
 - ⏳ Camada D (seed/DEMO_MODE): manter `DEMO_MODE=false` em produção; remoção total do pacote `demo` opcional.
 - ⏳ Toggle "campo sigiloso" no editor de template (autoria da marcação pela UI).
 
