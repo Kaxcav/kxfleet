@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, useMemo } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowRight, Calendar, CheckCircle2, ClipboardCheck, ExternalLink, FileSpreadsheet, FilterX, PlusCircle, QrCode, Send, Sparkles, TriangleAlert, X, ShieldAlert, Lock, Check } from "lucide-react";
+import { ArrowRight, Calendar, CheckCircle2, ClipboardCheck, ExternalLink, FileSpreadsheet, FilterX, PlusCircle, QrCode, Send, Sparkles, TriangleAlert, X, ShieldAlert, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, Input, Label, Skeleton, StatusBadge, Switch, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Tabs, TabsList, TabsTrigger, TabsContent } from "ui";
 import { api, apiBaseUrl } from "../../lib/api";
@@ -261,6 +261,14 @@ export function ChecklistsPage() {
                 <QrCode className="size-4" aria-hidden="true" />
                 Checklist QR Code (Sem Login)
               </Link>
+            </Button>
+            <Button
+              variant="outline"
+              disabled={exportExcel.isPending}
+              onClick={() => exportExcel.mutate()}
+            >
+              <FileSpreadsheet className="size-4" aria-hidden="true" />
+              {exportExcel.isPending ? "Exportando…" : "Exportar Excel"}
             </Button>
           </div>
         }

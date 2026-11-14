@@ -20,14 +20,6 @@ function generateId() {
 export function OrquestradorPage() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: robotsQueryKey, queryFn: () => opsApi.listRobots() });
-  const execute = useMutation({
-    mutationFn: (id: string) => opsApi.executeRobot(id),
-    onSuccess: ({ robot }) => {
-      queryClient.setQueryData<{ items: AutomationRobot[] }>(robotsQueryKey, (current) => current ? { items: current.items.map((item) => item.id === robot.id ? robot : item) } : current);
-      toast.success(`Disparo executado com sucesso.`);
-    },
-    onError: (error) => toast.error(error.message),
-  });
   const toggle = useMutation({
     mutationFn: (id: string) => opsApi.toggleRobot(id),
     onSuccess: (robot) => {
@@ -84,7 +76,7 @@ export function OrquestradorPage() {
 
   // Add Node State
   const [newNodeTitle, setNewNodeTitle] = useState("");
-  const [newNodeTemplate, setNewNodeTemplate] = useState("Vistoria Cegonheira Padrão");
+  const [newNodeTemplate] = useState("Vistoria Cegonheira Padrão");
   const [newNodeDept, setNewNodeDept] = useState("Operações Cegonheira");
   const [newNodeSector, setNewNodeSector] = useState("Pátio Zero-KM Betim/MG");
   const [newNodeSla, setNewNodeSla] = useState("15");
@@ -177,7 +169,7 @@ export function OrquestradorPage() {
     toast.success(`Iniciando simulação de telemetria para veículo ${simPlate}...`, { duration: 1500 });
     
     setTimeout(() => {
-      let matchingEdges = edges.filter(e => e.fromNodeId === startNode.id);
+      const matchingEdges = edges.filter(e => e.fromNodeId === startNode.id);
       let targetCondition = "on_approved";
       if (simResult === "critical") targetCondition = "on_critical_nc";
       if (simResult === "confidential") targetCondition = "on_confidential_flag";

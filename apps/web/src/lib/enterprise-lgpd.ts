@@ -1231,8 +1231,9 @@ export function exportSanitizedToPdf<T = unknown>(
       "ET",
     ].join("\n");
 
-    const pageId = pageObjIds[idx]!;
-    const contentId = contentObjIds[idx]!;
+    const pageId = pageObjIds[idx];
+    const contentId = contentObjIds[idx];
+    if (pageId === undefined || contentId === undefined) return;
     objects.push(
       `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`
     );

@@ -10,7 +10,7 @@ import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, 
 import { api } from "../../lib/api";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { ErrorState, PageHeader, PageSkeleton } from "../shared/states";
-import { useEnterpriseStore, type LgpdClassification, LGPD_CATEGORIES } from "../../lib/enterprise-lgpd";
+import { type LgpdClassification, LGPD_CATEGORIES } from "../../lib/enterprise-lgpd";
 
 type ItemKind = "ok_nok_na" | "number" | "text" | "photo";
 type RabbotSubtype =

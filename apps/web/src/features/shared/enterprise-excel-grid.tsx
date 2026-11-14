@@ -6,15 +6,12 @@ import {
   Check,
   Columns3,
   Download,
-  Eye,
-  EyeOff,
   FileSpreadsheet,
   FileText,
   Filter,
   FolderTree,
   Lock,
   Search,
-  ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   X,
@@ -24,14 +21,7 @@ import {
   Button,
   Card,
   CardContent,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
   Input,
-  Label,
   Select,
   SelectContent,
   SelectItem,
@@ -48,17 +38,15 @@ import {
   type EnterpriseGridColumn,
   type LayoutDensity,
   LGPD_CATEGORIES,
-  type LgpdClassification,
   exportSanitizedToCsv,
   exportSanitizedToExcelXlsx,
   exportSanitizedToPdf,
   maskConfidentialString,
-  sanitizeDatasetForNonConfidentialExport,
   useEnterpriseStore,
 } from "../../lib/enterprise-lgpd";
 
 export interface EnterpriseExcelGridColumn<Row> extends EnterpriseGridColumn<Row> {
-  renderCell?: (row: Row, context: { isRevealed: boolean; requestReveal: () => void }) => ReactNode;
+  renderCell?: (row: Row) => ReactNode;
   numericSummary?: "sum" | "avg" | "count";
 }
 
@@ -73,8 +61,6 @@ export interface EnterpriseExcelGridProps<Row> {
   defaultGroupByKey?: string;
   emptyMessage?: string;
   extraToolbarActions?: ReactNode;
-  actorEmail?: string;
-  actorRole?: string;
 }
 
 interface SortRule {
@@ -93,10 +79,8 @@ export function EnterpriseExcelGrid<Row>({
   defaultGroupByKey = "none",
   emptyMessage = "Nenhum registro encontrado para os filtros de planilha selecionados.",
   extraToolbarActions,
-  actorEmail = "gestor.frota@sadatransportes.com.br",
-  actorRole = "Gestor Corporativo O365 (Entra ID)",
 }: EnterpriseExcelGridProps<Row>) {
-  const { state, setDensity, registerConfidentialReveal } = useEnterpriseStore();
+  const { state, setDensity } = useEnterpriseStore();
   const [globalSearch, setGlobalSearch] = useState("");
   const [sortRules, setSortRules] = useState<SortRule[]>([]);
   const [columnSearchText, setColumnSearchText] = useState<Record<string, string>>({});
@@ -106,18 +90,6 @@ export function EnterpriseExcelGrid<Row>({
   const [activeFilterColKey, setActiveFilterColKey] = useState<string | null>(null);
   const [showColumnChooser, setShowColumnChooser] = useState(false);
   const [exportStatusBanner, setExportStatusBanner] = useState<string | null>(null);
-
-  // Break-glass state for confidential fields
-  const [revealedCells, setRevealedCells] = useState<Record<string, boolean>>({});
-  const [breakGlassTarget, setBreakGlassTarget] = useState<{
-    cellKey: string;
-    fieldLabel: string;
-    targetId: string;
-    classification: LgpdClassification;
-  } | null>(null);
-  const [breakGlassReason, setBreakGlassReason] = useState(
-    "Auditoria operacional autorizada / Investigação de sinistro ou conformidade (LGPD Art. 7º / Art. 46)",
-  );
 
   const visibleColumns = useMemo(
     () => columns.filter((col) => !hiddenColumnKeys.includes(col.key)),
@@ -222,12 +194,6 @@ export function EnterpriseExcelGrid<Row>({
     return Array.from(groups.entries());
   }, [groupByKey, sortedRows, columns]);
 
-  // DLP sanitization preview for non-confidential export guarantee (Item 6)
-  const dlpPreview = useMemo(
-    () => sanitizeDatasetForNonConfidentialExport(sortedRows, visibleColumns),
-    [sortedRows, visibleColumns],
-  );
-
   const toggleSort = (colKey: string, multi: boolean) => {
     setSortRules((prev) => {
       const existing = prev.find((r) => r.key === colKey);
@@ -282,21 +248,6 @@ export function EnterpriseExcelGrid<Row>({
     );
   };
 
-  const confirmBreakGlassReveal = () => {
-    if (!breakGlassTarget) return;
-    registerConfidentialReveal({
-      actorEmail,
-      actorRole,
-      module: moduleName,
-      targetId: breakGlassTarget.targetId,
-      fieldLabel: breakGlassTarget.fieldLabel,
-      classification: breakGlassTarget.classification,
-      justification: breakGlassReason.trim() || "Verificação operacional autorizada",
-    });
-    setRevealedCells((prev) => ({ ...prev, [breakGlassTarget.cellKey]: true }));
-    setBreakGlassTarget(null);
-  };
-
   const densityPadding =
     state.layout.density === "compact"
       ? "px-2.5 py-1.5 text-xs"
@@ -319,20 +270,9 @@ export function EnterpriseExcelGrid<Row>({
         onClick={() => onRowClick?.(row)}
       >
         {visibleColumns.map((col) => {
-          const cellKey = `${rowId}:${col.key}`;
-          const isRevealed = Boolean(revealedCells[cellKey]);
           const rawValue = col.getValue(row);
           const stringValue =
             rawValue === null || rawValue === undefined || rawValue === "" ? "·" : String(rawValue);
-
-          const requestReveal = () => {
-            setBreakGlassTarget({
-              cellKey,
-              fieldLabel: col.label,
-              targetId: rowId,
-              classification: col.lgpdClassification ?? "OPERATIONAL_SECRET",
-            });
-          };
 
           if (col.confidential) {
             const cat = LGPD_CATEGORIES[col.lgpdClassification ?? "OPERATIONAL_SECRET"];
@@ -344,41 +284,15 @@ export function EnterpriseExcelGrid<Row>({
               >
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] ${
-                      isRevealed
-                        ? "border-status-ok/40 bg-status-ok/10 text-status-ok"
-                        : "border-status-fail/30 bg-status-fail/10 text-status-fail"
-                    }`}
+                    className="inline-flex items-center gap-1 rounded border border-status-fail/30 bg-status-fail/10 px-1.5 py-0.5 font-mono text-[11px] text-status-fail"
+                    title="Campo sigiloso (LGPD). Revelação auditada disponível no detalhe do checklist."
                   >
                     <Lock className="size-3 shrink-0" />
-                    {isRevealed ? stringValue : maskConfidentialString(stringValue)}
+                    {maskConfidentialString(stringValue)}
                   </span>
                   <Badge variant="outline" className="text-[10px] rounded-sm border-border">
                     {cat.badge}
                   </Badge>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="h-6 px-1.5 text-[11px]"
-                    onClick={() => {
-                      if (isRevealed) {
-                        setRevealedCells((prev) => ({ ...prev, [cellKey]: false }));
-                      } else {
-                        requestReveal();
-                      }
-                    }}
-                  >
-                    {isRevealed ? (
-                      <>
-                        <EyeOff className="mr-1 size-3" /> Ocultar
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="mr-1 size-3" /> Break-Glass
-                      </>
-                    )}
-                  </Button>
                 </div>
               </TableCell>
             );
@@ -386,7 +300,7 @@ export function EnterpriseExcelGrid<Row>({
 
           return (
             <TableCell key={col.key} className={densityPadding}>
-              {col.renderCell ? col.renderCell(row, { isRevealed, requestReveal }) : stringValue}
+              {col.renderCell ? col.renderCell(row) : stringValue}
             </TableCell>
           );
         })}

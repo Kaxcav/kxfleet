@@ -8,6 +8,11 @@ export default tseslint.config(
   {
     rules: {
       "@typescript-eslint/no-explicit-any": "error",
+      // Convenção: prefixo _ marca argumento/variável intencionalmente não usado.
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
+      ],
     },
   },
   { ignores: ["**/dist/**", "**/gen/**", "**/.expo/**", "**/node_modules/**"] },

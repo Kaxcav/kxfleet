@@ -102,8 +102,7 @@ export function useStream(tenantId: string, queryClient: QueryClient, onEvent?: 
       window.location.hostname !== "127.0.0.1";
 
     if (isRemoteCloud) {
-      setStatus("connected");
-      setUpdatedAt(new Date());
+      // Estado inicial já é "connected" + data atual; aqui só mantém o heartbeat.
       const timer = window.setInterval(() => {
         setUpdatedAt(new Date());
       }, 15000);
