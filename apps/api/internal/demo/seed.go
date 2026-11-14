@@ -340,19 +340,9 @@ func (s *Service) buildCatalog(ctx context.Context, opts SeedOptions) (*seedWorl
 		TenantTransnorte: trans, TenantLogsul: logsul,
 	}}
 	err = s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
-		if err := insertCatalog(ctx, dbgen.New(tx), world); err != nil {
-			return err
-		}
-		if err := seedMaintenance(ctx, tx, world); err != nil {
-			return err
-		}
-		if err := seedKanban(ctx, tx, world); err != nil {
-			return err
-		}
-		if err := seedCustomFields(ctx, tx, world); err != nil {
-			return err
-		}
-		return seedStock(ctx, tx, world)
+		// Módulos operacionais (OS, Peças, Almoxarifado, Kanban, campos custom)
+		// nascem vazios: o cliente cadastra os dados pelas próprias ferramentas.
+		return insertCatalog(ctx, dbgen.New(tx), world)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("demo: catálogo: %w", err)
