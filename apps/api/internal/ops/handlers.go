@@ -261,76 +261,47 @@ func (a *API) advanceServiceOrder(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) listPreventive(w http.ResponseWriter, r *http.Request) {
-	err := a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		writeJSON(w, http.StatusOK, map[string]any{"plans": state.PreventivePlans, "calculators": state.Calculators, "ruler": state.PreventiveRuler})
-		return nil
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	plans, calculators, ruler, err := a.svc.ListPreventive(r.Context(), p.Scope)
 	if err != nil {
 		writeServiceError(w, err)
+		return
 	}
+	writeJSON(w, http.StatusOK, map[string]any{"plans": plans, "calculators": calculators, "ruler": ruler})
 }
 
 func (a *API) createPreventivePlan(w http.ResponseWriter, r *http.Request) {
-	var plan PreventivePlan
-	if !decodeJSON(w, r, &plan) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
 		return
 	}
-	plan.ID = newID("plan")
-	if plan.Name == "" {
-		plan.Name = "Novo Plano Preventivo"
+	var in PreventivePlan
+	if !decodeJSON(w, r, &in) {
+		return
 	}
-	if plan.VehicleKind == "" {
-		plan.VehicleKind = "tractor"
-	}
-	if plan.BrandModel == "" {
-		plan.BrandModel = "Multimarca"
-	}
-	if plan.IntervalKM == 0 {
-		plan.IntervalKM = 15000
-	}
-	if plan.IntervalHours == 0 {
-		plan.IntervalHours = 300
-	}
-	if plan.IntervalDays == 0 {
-		plan.IntervalDays = 60
-	}
-	if plan.WarningKM == 0 {
-		plan.WarningKM = 1500
-	}
-	plan.ActiveVehicles = 12
-	plan.Enabled = true
-	if plan.SequenceSteps == nil {
-		plan.SequenceSteps = []PreventiveSequenceStep{{Order: 1, Label: "Preventiva Nível 1", Multiplier: 1, ChecklistTemplateName: "Checklist Preventiva", ItemsCount: 25}}
-	}
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		state.PreventivePlans = append([]PreventivePlan{plan}, state.PreventivePlans...)
-		return nil
-	})
+	plan, err := a.svc.CreatePreventivePlan(r.Context(), p.Scope, in)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, plan)
+	writeJSON(w, http.StatusCreated, plan)
 }
 
 func (a *API) executeCalculator(w http.ResponseWriter, r *http.Request) {
-	var calculator PreventiveCalculator
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		for index := range state.Calculators {
-			if state.Calculators[index].ID == chi.URLParam(r, "id") {
-				state.Calculators[index].LastRunAt = nowISO()
-				state.Calculators[index].TriggeredCount++
-				calculator = state.Calculators[index]
-				return nil
-			}
-		}
-		return ErrNotFound
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	id := chi.URLParam(r, "id")
+	out, err := a.svc.ExecuteCalculator(r.Context(), p.Scope, id)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"executed": true, "calculator": calculator, "generated_orders": 2})
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (a *API) listParts(w http.ResponseWriter, r *http.Request) {

@@ -431,52 +431,6 @@ const fallbackStore = {
     { id: "rodobens", name: "Rodobens Comercial Pesados", cnpj: "60.891.220/0001-71", city: "São Bernardo do Campo", state: "SP", lat: -23.6811, lng: -46.5502, distance_km: 3.1, rating: 4.8, categories: ["Suspensão", "Contra-golpe", "Cabine"], lead_days: 3, on_time_pct: 94.8, warranty_open: 1, homologated_since: "2022" },
     { id: "pneus-forte", name: "Pneus Forte Atacado", cnpj: "19.773.104/0001-88", city: "Betim", state: "MG", lat: -19.9512, lng: -44.1811, distance_km: 5.6, rating: 4.9, categories: ["Pneus", "Rodas", "Borracharia"], lead_days: 1, on_time_pct: 98.6, warranty_open: 0, homologated_since: "2024" },
   ] as Distributor[],
-  preventivePlans: [
-    {
-      id: "plan-pesados-20k",
-      name: "Plano Ouro Cavalos Mecânicos (Ciclo 10k/20k/40k/80k)",
-      vehicle_kind: "tractor",
-      brand_model: "Volvo FH / Scania R / DAF XF",
-      interval_km: 10000,
-      interval_hours: 250,
-      interval_days: 45,
-      warning_km: 1500,
-      active_vehicles: 42,
-      enabled: true,
-      sequence_steps: [
-        { order: 1, label: "Preventiva Nível 1 (10.000 km) — Lubrificação & Inspeção", multiplier: 1, checklist_template_name: "Preventiva 10k — Lubrificação", items_count: 24 },
-        { order: 2, label: "Preventiva Nível 2 (20.000 km) — Óleo Motor + Filtros + Freios", multiplier: 2, checklist_template_name: "Preventiva 20k — Motor e Freios", items_count: 42 },
-        { order: 3, label: "Preventiva Nível 3 (40.000 km) — Caixa, Diferencial & Secador APU", multiplier: 4, checklist_template_name: "Preventiva 40k — Transmissão", items_count: 58 },
-        { order: 4, label: "Preventiva Nível 4 (80.000 km) — Revisão Geral & Regulagem de Válvulas", multiplier: 8, checklist_template_name: "Preventiva 80k — Completa", items_count: 76 },
-      ],
-    },
-    {
-      id: "plan-carretas-15k",
-      name: "Plano Implementos & Carretas Sider/Graneleiro",
-      vehicle_kind: "trailer",
-      brand_model: "Randon / Guerra / Facchini",
-      interval_km: 15000,
-      interval_hours: 400,
-      interval_days: 60,
-      warning_km: 2000,
-      active_vehicles: 68,
-      enabled: true,
-      sequence_steps: [
-        { order: 1, label: "Revisão Eixos, Rolamentos e Lonas (15.000 km)", multiplier: 1, checklist_template_name: "Preventiva Carreta 15k", items_count: 30 },
-        { order: 2, label: "Revisão Pino Rei, Suspensão Pneumática e Freio ABS (30.000 km)", multiplier: 2, checklist_template_name: "Preventiva Carreta 30k", items_count: 46 },
-      ],
-    },
-  ] as PreventivePlan[],
-  calculators: [
-    { id: "calc-01", name: "Calculadora Horímetro & Odômetro Frota Pesada", plan_id: "plan-pesados-20k", plan_name: "Plano Ouro Cavalos Mecânicos (Ciclo 10k/20k/40k/80k)", trigger_mode: "hybrid", auto_open_os: true, enabled: true, last_run_at: new Date(Date.now() - 600_000).toISOString(), evaluated_vehicles: 42, triggered_count: 5 },
-    { id: "calc-02", name: "Calculadora Implementos Rodoviários", plan_id: "plan-carretas-15k", plan_name: "Plano Implementos & Carretas Sider/Graneleiro", trigger_mode: "odometer", auto_open_os: true, enabled: true, last_run_at: new Date(Date.now() - 1800_000).toISOString(), evaluated_vehicles: 68, triggered_count: 3 },
-  ] as PreventiveCalculator[],
-  preventiveRuler: [
-    { vehicle_id: "vehicle-e2e", vehicle_plate: "ABC1D23", fleet_number: "F-042", unit_name: "São Bernardo/SP", plan_name: "Plano Ouro Cavalos Mecânicos", current_km: 412880, last_service_km: 392000, next_service_km: 412000, remaining_km: -880, status: "vencida", next_step_label: "Preventiva Nível 2 (20.000 km)" },
-    { vehicle_id: "vehicle-overdue", vehicle_plate: "OLD1D23", fleet_number: "F-019", unit_name: "São Bernardo/SP", plan_name: "Plano Ouro Cavalos Mecânicos", current_km: 398900, last_service_km: 380000, next_service_km: 400000, remaining_km: 1100, status: "proxima", next_step_label: "Preventiva Nível 4 (80.000 km)" },
-    { vehicle_id: "veh-betim-01", vehicle_plate: "XYZ9K88", fleet_number: "F-108", unit_name: "Betim", plan_name: "Plano Ouro Cavalos Mecânicos", current_km: 214300, last_service_km: 210000, next_service_km: 220000, remaining_km: 5700, status: "em_dia", next_step_label: "Preventiva Nível 1 (10.000 km)" },
-    { vehicle_id: "veh-betim-02", vehicle_plate: "QWE4R56", fleet_number: "F-112", unit_name: "Betim", plan_name: "Plano Implementos & Carretas", current_km: 150200, last_service_km: 135000, next_service_km: 150000, remaining_km: -200, status: "em_atraso", next_step_label: "Revisão Eixos e Lonas (15.000 km)" },
-  ] as PreventiveStatusRow[],
   stockItems: [
     { id: "stk-01", part_id: "contra-golpe", sku: "CG-290-01", name: "Kit contra-golpe quinta roda Jost", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", aisle: "Rua A", shelf: "Prat. 02", bin: "Pos. 04", abc_curve: "A", balance: 18, reserved: 2, minimum: 12, reorder_point: 16, unit_cost: 890, qr_code: "KX-STK-CG29001-SBC", label_printed_at: new Date(Date.now() - 86400_000).toISOString() },
     { id: "stk-02", part_id: "borrachao", sku: "BR-UN-14", name: "Borrachão de para-lama reforçado", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", aisle: "Rua B", shelf: "Prat. 01", bin: "Pos. 09", abc_curve: "B", balance: 8, reserved: 1, minimum: 10, reorder_point: 14, unit_cost: 145.9, qr_code: "KX-STK-BRUN14-SBC" },
@@ -776,40 +730,22 @@ export const opsApi = {
   advanceServiceOrder: (id: string, step: ServiceOrderItem["step"]) =>
     requestOpsStrict<ServiceOrderItem>(`/ops/service-orders/${id}/step`, { method: "POST", body: JSON.stringify({ step }) }),
   listPreventive: () =>
-    requestOps("/ops/preventive", undefined, () => ({
-      plans: fallbackStore.preventivePlans,
-      calculators: fallbackStore.calculators,
-      ruler: fallbackStore.preventiveRuler,
-    })),
-  executeCalculator: (id: string) =>
-    requestOps(`/ops/preventive/calculators/${id}/execute`, { method: "POST" }, () => {
-      const calc = fallbackStore.calculators.find((c) => c.id === id);
-      if (calc) {
-        calc.last_run_at = new Date().toISOString();
-        calc.triggered_count += 1;
-      }
-      return { executed: true, calculator: calc ?? firstItem(fallbackStore.calculators), generated_orders: 2 };
-    }),
+    requestOpsStrict<{
+      plans: PreventivePlan[];
+      calculators: PreventiveCalculator[];
+      ruler: PreventiveStatusRow[];
+    }>("/ops/preventive"),
   createPreventivePlan: (payload: Partial<PreventivePlan>) =>
-    requestOps("/ops/preventive/plans", { method: "POST", body: JSON.stringify(payload) }, () => {
-      const plan: PreventivePlan = {
-        id: `plan-${Date.now()}`,
-        name: payload.name ?? "Novo Plano Preventivo",
-        vehicle_kind: payload.vehicle_kind ?? "tractor",
-        brand_model: payload.brand_model ?? "Multimarca",
-        interval_km: payload.interval_km ?? 15000,
-        interval_hours: payload.interval_hours ?? 300,
-        interval_days: payload.interval_days ?? 60,
-        warning_km: payload.warning_km ?? 1500,
-        active_vehicles: 12,
-        enabled: true,
-        sequence_steps: payload.sequence_steps ?? [
-          { order: 1, label: "Preventiva Nível 1", multiplier: 1, checklist_template_name: "Checklist Preventiva", items_count: 25 },
-        ],
-      };
-      fallbackStore.preventivePlans = [plan, ...fallbackStore.preventivePlans];
-      return plan;
+    requestOpsStrict<PreventivePlan>("/ops/preventive/plans", {
+      method: "POST",
+      body: JSON.stringify(payload),
     }),
+  executeCalculator: (id: string) =>
+    requestOpsStrict<{
+      executed: boolean;
+      calculator: PreventiveCalculator;
+      generated_orders: number;
+    }>(`/ops/preventive/calculators/${id}/execute`, { method: "POST" }),
   listPartsAndRequests: () =>
     requestOpsStrict<{ catalog: PartCatalogItem[]; requests: PartRequestItem[] }>("/ops/parts"),
   createPartCatalogItem: (payload: Partial<PartCatalogItem>) =>

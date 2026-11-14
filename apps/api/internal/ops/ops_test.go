@@ -93,7 +93,6 @@ func TestRoutesListOperationalModules(t *testing.T) {
 		path string
 		keys []string
 	}{
-		{"/v1/ops/preventive", []string{"plans", "calculators", "ruler"}},
 		{"/v1/ops/acquisitions", []string{"acquisitions", "budgets", "distributors"}},
 		{"/v1/ops/robots", []string{"items"}},
 		{"/v1/ops/financial/invoices", []string{"items"}},
@@ -121,28 +120,8 @@ func TestRoutesListOperationalModules(t *testing.T) {
 // Almoxarifado migrou para o backend relacional (migration 0018); a cobertura
 // end-to-end vive em stock_acceptance_test.go (testcontainers + RLS).
 
-func TestPreventivePlanAndCalculatorExecution(t *testing.T) {
-	handler, _ := newTestHandler()
-	tenant := "tenant-preventive"
-	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/preventive/plans", map[string]any{"name": "Plano Leves 10k"}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	plan := decodeBody[PreventivePlan](t, response)
-	require.Equal(t, "Plano Leves 10k", plan.Name)
-	require.True(t, plan.Enabled)
-	require.NotEmpty(t, plan.SequenceSteps)
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/preventive/calculators/calc-01/execute", nil, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	execution := decodeBody[struct {
-		Executed        bool                 `json:"executed"`
-		Calculator      PreventiveCalculator `json:"calculator"`
-		GeneratedOrders int                  `json:"generated_orders"`
-	}](t, response)
-	require.True(t, execution.Executed)
-	require.Equal(t, 6, execution.Calculator.TriggeredCount)
-	require.NotEmpty(t, execution.Calculator.LastRunAt)
-	require.Equal(t, 2, execution.GeneratedOrders)
-}
+// Manutenção Preventiva migrou para o backend relacional (migration 0020); a
+// cobertura end-to-end vive em preventive_acceptance_test.go (testcontainers + RLS).
 
 func TestStockReplenishmentQuotesAndBestMix(t *testing.T) {
 	handler, _ := newTestHandler()
