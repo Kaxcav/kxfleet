@@ -108,10 +108,7 @@ function defaultSubtypeForKind(kind: ItemKind): RabbotSubtype {
   if (kind === "photo") return "PHOTO";
   return "SINGLE_CHOICE";
 }
-type SchemaSectionItem = Schema["TemplateSchema"]["sections"][number]["items"][number] & {
-  is_confidential?: boolean;
-  lgpd_classification?: LgpdClassification;
-};
+type SchemaSectionItem = Schema["TemplateSchema"]["sections"][number]["items"][number];
 
 function fromSchema(schema: Schema["TemplateSchema"]): EditorSection[] {
   return schema.sections.map((section) => ({
@@ -124,8 +121,8 @@ function fromSchema(schema: Schema["TemplateSchema"]): EditorSection[] {
         id: editorId("item"), code: item.code, label: item.label, kind: k, subtype: defaultSubtypeForKind(k), required: item.required,
         severity: item.severity ?? "medium", photo_required_on_nok: item.photo_required_on_nok,
         blocks_vehicle_on_nok: item.blocks_vehicle_on_nok, auto_open_os_on_nok: item.blocks_vehicle_on_nok, nc_category_code: item.nc_category_code,
-        is_confidential: item.is_confidential ?? false,
-        lgpd_classification: item.lgpd_classification ?? "OPERATIONAL_SECRET",
+        is_confidential: item.confidential ?? false,
+        lgpd_classification: (item.classification as LgpdClassification | undefined) ?? "OPERATIONAL_SECRET",
       };
     }),
   }));
@@ -144,8 +141,8 @@ function toSchema(sections: EditorSection[]): Schema["TemplateSchema"] {
         photo_required_on_nok: item.photo_required_on_nok,
         blocks_vehicle_on_nok: item.blocks_vehicle_on_nok,
         nc_category_code: item.nc_category_code || undefined,
-        is_confidential: item.is_confidential,
-        lgpd_classification: item.lgpd_classification,
+        confidential: item.is_confidential,
+        classification: item.is_confidential ? item.lgpd_classification : undefined,
       })),
     })),
   };
