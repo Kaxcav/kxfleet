@@ -89,3 +89,8 @@ func FieldAAD(tenantID, checklistID, itemCode, classification string) []byte {
 	const us = "\x1f"
 	return []byte(tenantID + us + checklistID + us + itemCode + us + classification)
 }
+
+// SSOSecretAAD monta o AAD canônico para cifrar o client_secret de SSO, separador 0x1f (US).
+func SSOSecretAAD(tenantID, clientID string) []byte {
+	return []byte("sso" + "\x1f" + tenantID + "\x1f" + clientID)
+}
