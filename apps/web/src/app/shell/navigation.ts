@@ -3,7 +3,7 @@ import {
   Activity, Bell, Building2, ChartNoAxesCombined, ClipboardCheck,
   ClipboardList, Database, FileClock, History, KeyRound, LayoutDashboard, Package,
   Palette, ScrollText, Settings2, ShieldCheck, Store, Truck, Users,
-  Warehouse, Wrench, TriangleAlert, CalendarClock, Receipt,
+  Warehouse, Wrench, TriangleAlert, CalendarClock, Receipt, BrainCircuit,
 } from "lucide-react";
 
 export interface NavigationItem { to: string; label: string; icon: LucideIcon }
@@ -38,6 +38,7 @@ export const navigation: NavigationGroup[] = [
     { to: "/modulos/preventiva", label: "Preventiva", icon: CalendarClock },
     { to: "/modulos/portal-distribuidor", label: "Portal do distribuidor", icon: Store },
     { to: "/modulos/financeiro", label: "Financeiro", icon: Receipt },
+    { to: "/modulos/ia-inspecao", label: "IA de inspeção", icon: BrainCircuit },
     { to: "/modulos/dados-operacao", label: "Dados da operação", icon: Database },
     { to: "/modulos/visao-historica", label: "Visão histórica", icon: History },
   ] },

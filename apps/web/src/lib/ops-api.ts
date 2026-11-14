@@ -400,7 +400,33 @@ export interface VisualAiModel {
   inspections_analyzed: number;
   anomalies_detected: number;
   auto_block_on_critical: boolean;
-  status: "active" | "training";
+  status: "active" | "training" | "disabled";
+  provider: string;
+  nc_category_id?: string;
+  nc_category_label?: string;
+  last_run_at?: string;
+}
+
+export interface NCCategoryOption {
+  id: string;
+  code: string;
+  label: string;
+}
+
+export interface ModelAnalysisReport {
+  model_id: string;
+  model_name: string;
+  category_label: string;
+  total_open: number;
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+  affected_vehicles: number;
+  top_vehicles: { plate: string; count: number }[];
+  criticals: { plate: string; item_code: string }[];
+  auto_block: boolean;
+  evaluated_at: string;
 }
 
 export interface OperationAnswerFilter {
@@ -557,11 +583,6 @@ const fallbackStore = {
     { id: "up-01", entity: "vehicles", filename: "frota_transnorte_lote_nov2026.xlsx", total_rows: 450, processed_rows: 450, error_rows: 0, status: "completed", created_at: new Date(Date.now() - 172800_000).toISOString() },
     { id: "up-02", entity: "parts", filename: "catalogo_pecas_curva_abc.csv", total_rows: 1280, processed_rows: 1278, error_rows: 2, status: "completed", created_at: new Date(Date.now() - 86400_000).toISOString() },
   ] as BulkUploadJob[],
-  mlModels: [
-    { id: "ml-01", name: "Detector de Desgaste de Sulco & Deformação de Pneus", category: "Pneus", version: "v3.4-onnx", precision_pct: 96.8, recall_pct: 94.2, inspections_analyzed: 18420, anomalies_detected: 412, auto_block_on_critical: true, status: "active" },
-    { id: "ml-02", name: "Validador de Trinca em Para-brisa & Retrovisores", category: "Para-brisa", version: "v2.9-vision", precision_pct: 95.1, recall_pct: 92.7, inspections_analyzed: 14200, anomalies_detected: 189, auto_block_on_critical: false, status: "active" },
-    { id: "ml-03", name: "Classificador de Vazamento de Óleo / Fluido Pneumático", category: "Freio de serviço & Motor", version: "v3.1-vision", precision_pct: 94.4, recall_pct: 91.8, inspections_analyzed: 9850, anomalies_detected: 276, auto_block_on_critical: true, status: "active" },
-  ] as VisualAiModel[],
 };
 
 export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
@@ -842,7 +863,7 @@ export const opsApi = {
       custom_fields: fallbackStore.customFields,
       comm_templates: fallbackStore.commTemplates,
       uploads: fallbackStore.uploads,
-      ml_models: fallbackStore.mlModels,
+      ml_models: [] as VisualAiModel[],
     })),
   createCustomField: (payload: Partial<CustomFieldDef>) =>
     requestOpsStrict<CustomFieldDef>("/ops/custom-fields", { method: "POST", body: JSON.stringify(payload) }),
@@ -864,23 +885,11 @@ export const opsApi = {
       fallbackStore.drivers = [created, ...fallbackStore.drivers];
       return created;
     }),
-  runVisualAiSimulation: (modelId: string, vehiclePlate: string) =>
-    requestOps(`/ops/ml-models/${modelId}/analyze`, { method: "POST", body: JSON.stringify({ vehicle_plate: vehiclePlate }) }, () => {
-      const m = fallbackStore.mlModels.find((x) => x.id === modelId) ?? firstItem(fallbackStore.mlModels);
-      m.inspections_analyzed += 1;
-      m.anomalies_detected += 1;
-      return {
-        model_id: m.id,
-        model_name: m.name,
-        vehicle_plate: vehiclePlate,
-        confidence_pct: 97.4,
-        anomaly_found: true,
-        severity: "critical",
-        finding: `Anomalia detectada por visão computacional (${m.category}): sulco abaixo do limite TWI (1,4 mm) e desgaste irregular no ombro externo.`,
-        recommended_action: "Bloquear veículo preventivamente e abrir OS Corretiva de Borracharia.",
-        evaluated_at: new Date().toISOString(),
-      };
-    }),
+  listMLModels: () => requestOpsStrict<{ items: VisualAiModel[]; categories: NCCategoryOption[] }>("/ops/ml-models"),
+  createMLModel: (payload: Partial<VisualAiModel>) =>
+    requestOpsStrict<VisualAiModel>("/ops/ml-models", { method: "POST", body: JSON.stringify(payload) }),
+  runModelAnalysis: (modelId: string) =>
+    requestOpsStrict<ModelAnalysisReport>(`/ops/ml-models/${modelId}/analyze`, { method: "POST" }),
   getExternalPortal: (scope: ExternalPortalPayload["scope"], token: string) =>
     requestOps<ExternalPortalPayload>(`/public/ext/${scope}/${token}`, undefined, () => ({
       token,

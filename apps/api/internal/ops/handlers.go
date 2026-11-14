@@ -54,6 +54,8 @@ func (a *API) Routes() http.Handler {
 	r.Get("/registries", a.listRegistries)
 	r.Post("/custom-fields", a.createCustomField)
 	r.Post("/drivers", a.createDriver)
+	r.Get("/ml-models", a.listMLModels)
+	r.Post("/ml-models", a.createMLModel)
 	r.Post("/ml-models/{id}/analyze", a.analyzeVisualModel)
 	r.Get("/distributors", a.listDistributors)
 	r.Post("/distributors", a.createDistributor)
@@ -683,11 +685,16 @@ func (a *API) listRegistries(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, err)
 		return
 	}
+	mlModels, err := a.svc.ListMLModels(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
 	err = a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"drivers": state.Drivers, "service_centers": state.ServiceCenters, "distributors": state.Distributors,
 			"custom_fields": customFields, "comm_templates": state.CommTemplates,
-			"uploads": state.Uploads, "ml_models": state.MLModels,
+			"uploads": state.Uploads, "ml_models": mlModels,
 		})
 		return nil
 	})
@@ -754,40 +761,52 @@ func (a *API) createDriver(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, driver)
 }
 
-func (a *API) analyzeVisualModel(w http.ResponseWriter, r *http.Request) {
-	var request struct {
-		VehiclePlate string `json:"vehicle_plate"`
-	}
-	if !decodeJSON(w, r, &request) {
+func (a *API) listMLModels(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
 		return
 	}
-	if strings.TrimSpace(request.VehiclePlate) == "" {
-		writeServiceError(w, validationError("vehicle_plate é obrigatório"))
-		return
-	}
-	var model VisualAiModel
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		for index := range state.MLModels {
-			if state.MLModels[index].ID == chi.URLParam(r, "id") {
-				state.MLModels[index].InspectionsAnalyzed++
-				state.MLModels[index].AnomaliesDetected++
-				model = state.MLModels[index]
-				return nil
-			}
-		}
-		return ErrNotFound
-	})
+	items, err := a.svc.ListMLModels(r.Context(), p.Scope)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"model_id": model.ID, "model_name": model.Name, "vehicle_plate": request.VehiclePlate,
-		"confidence_pct": 97.4, "anomaly_found": true, "severity": "critical",
-		"finding":            fmt.Sprintf("Anomalia detectada por visão computacional (%s): sulco abaixo do limite TWI (1,4 mm) e desgaste irregular no ombro externo.", model.Category),
-		"recommended_action": "Bloquear veículo preventivamente e abrir OS Corretiva de Borracharia.",
-		"evaluated_at":       nowISO(),
-	})
+	categories, err := a.svc.ListNCCategories(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "categories": categories})
+}
+
+func (a *API) createMLModel(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in VisualAiModel
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateMLModel(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) analyzeVisualModel(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	report, err := a.svc.RunModelAnalysis(r.Context(), p.Scope, chi.URLParam(r, "id"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, report)
 }
 
 var externalScopes = map[string]bool{

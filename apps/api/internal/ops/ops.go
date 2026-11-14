@@ -476,6 +476,10 @@ type VisualAiModel struct {
 	AnomaliesDetected   int     `json:"anomalies_detected"`
 	AutoBlockOnCritical bool    `json:"auto_block_on_critical"`
 	Status              string  `json:"status"`
+	Provider            string  `json:"provider"`
+	NCCategoryID        string  `json:"nc_category_id,omitempty"`
+	NCCategoryLabel     string  `json:"nc_category_label,omitempty"`
+	LastRunAt           string  `json:"last_run_at,omitempty"`
 }
 
 type ExternalPortalPayload struct {
@@ -511,7 +515,6 @@ type TenantOpsState struct {
 	CustomFields    []CustomFieldDef       `json:"custom_fields"`
 	CommTemplates   []CommTemplate         `json:"comm_templates"`
 	Uploads         []BulkUploadJob        `json:"uploads"`
-	MLModels        []VisualAiModel        `json:"ml_models"`
 }
 
 type Service struct {
@@ -812,9 +815,6 @@ func normalizeState(state *TenantOpsState, tenantID string) {
 	if state.Uploads == nil {
 		state.Uploads = []BulkUploadJob{}
 	}
-	if state.MLModels == nil {
-		state.MLModels = []VisualAiModel{}
-	}
 }
 
 func newTenantSeed(tenantID string) *TenantOpsState {
@@ -1067,10 +1067,5 @@ func seedSupplyAndOperations(state *TenantOpsState, at func(time.Duration) strin
 	state.Uploads = []BulkUploadJob{
 		{ID: "up-01", Entity: "vehicles", Filename: "frota_transnorte_lote_nov2026.xlsx", TotalRows: 450, ProcessedRows: 450, Status: "completed", CreatedAt: at(-48 * time.Hour)},
 		{ID: "up-02", Entity: "parts", Filename: "catalogo_pecas_curva_abc.csv", TotalRows: 1280, ProcessedRows: 1278, ErrorRows: 2, Status: "completed", CreatedAt: at(-24 * time.Hour)},
-	}
-	state.MLModels = []VisualAiModel{
-		{ID: "ml-01", Name: "Detector de Desgaste de Sulco & Deformação de Pneus", Category: "Pneus", Version: "v3.4-onnx", PrecisionPct: 96.8, RecallPct: 94.2, InspectionsAnalyzed: 18420, AnomaliesDetected: 412, AutoBlockOnCritical: true, Status: "active"},
-		{ID: "ml-02", Name: "Validador de Trinca em Para-brisa & Retrovisores", Category: "Para-brisa", Version: "v2.9-vision", PrecisionPct: 95.1, RecallPct: 92.7, InspectionsAnalyzed: 14200, AnomaliesDetected: 189, Status: "active"},
-		{ID: "ml-03", Name: "Classificador de Vazamento de Óleo / Fluido Pneumático", Category: "Freio de serviço & Motor", Version: "v3.1-vision", PrecisionPct: 94.4, RecallPct: 91.8, InspectionsAnalyzed: 9850, AnomaliesDetected: 276, AutoBlockOnCritical: true, Status: "active"},
 	}
 }

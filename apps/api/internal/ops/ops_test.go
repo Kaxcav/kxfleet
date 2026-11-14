@@ -176,14 +176,12 @@ func TestRobotAndRegistryMutations(t *testing.T) {
 	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/drivers", map[string]any{"name": "Motorista Teste"}, tenant)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	require.Equal(t, "active", decodeBody[DriverRecord](t, response).Status)
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/ml-models/ml-01/analyze", map[string]string{"vehicle_plate": "ABC1D23"}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	diagnosis := decodeBody[map[string]any](t, response)
-	require.Equal(t, true, diagnosis["anomaly_found"])
-	require.Equal(t, "critical", diagnosis["severity"])
-	require.Equal(t, 97.4, diagnosis["confidence_pct"])
 }
+
+// IA de inspeção migrou para o backend relacional (migration 0023): o cliente
+// registra os modelos e a análise deriva das não conformidades reais da
+// categoria vinculada. A cobertura end-to-end vive em ia_acceptance_test.go
+// (testcontainers + RLS): derivação de métricas, análise e isolamento por tenant.
 
 // Financeiro migrou para o backend relacional (migration 0022): a NF-e é lançada
 // pelo cliente e conciliada contra a OS real (service_orders.actual_cost). A

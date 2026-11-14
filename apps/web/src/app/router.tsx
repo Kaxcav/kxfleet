@@ -39,6 +39,7 @@ const AlmoxarifadoPage = lazyRouteComponent(() => import("../features/modulos/al
 const PreventivaPage = lazyRouteComponent(() => import("../features/modulos/preventiva-page"), "PreventivaPage");
 const PortalDistribuidorPage = lazyRouteComponent(() => import("../features/modulos/portal-distribuidor-page"), "PortalDistribuidorPage");
 const FinanceiroPage = lazyRouteComponent(() => import("../features/modulos/financeiro-page"), "FinanceiroPage");
+const IaInspecaoPage = lazyRouteComponent(() => import("../features/modulos/ia-inspecao-page"), "IaInspecaoPage");
 const ExtPortalPage = lazyRouteComponent(() => import("../features/public/ext-portal-page"), "ExtPortalPage");
 
 export interface RouterContext { queryClient: QueryClient }
@@ -131,6 +132,7 @@ const featureRoutes = [
   feature("/modulos/preventiva", PreventivaPage),
   feature("/modulos/portal-distribuidor", PortalDistribuidorPage),
   feature("/modulos/financeiro", FinanceiroPage),
+  feature("/modulos/ia-inspecao", IaInspecaoPage),
   feature("/modulos/dados-operacao", DadosOperacaoPage),
   feature("/modulos/visao-historica", VisaoHistoricaPage),
   feature("/modulos/servicos", ServicosPage),
