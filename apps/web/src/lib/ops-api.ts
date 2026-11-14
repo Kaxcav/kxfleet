@@ -420,106 +420,6 @@ export interface ExternalPortalPayload {
 }
 
 const fallbackStore = {
-  boards: [
-    {
-      id: "board-manutencao",
-      tenant_id: "tenant-transnorte",
-      name: "Gestão Diária & Manutenção Pátio",
-      description: "Fluxo operacional em tempo real com SLA por etapa, tarefas e gatilhos de OS.",
-      kind: "maintenance",
-      columns: [
-        { id: "col-triagem", title: "1. Triagem / Abertas", position: 1, sla_hours: 2, wip_limit: 15 },
-        { id: "col-box", title: "2. Em Box / Execução", position: 2, sla_hours: 8, wip_limit: 10 },
-        { id: "col-pecas", title: "3. Aguardando Peças / Cotação", position: 3, sla_hours: 12, wip_limit: 8 },
-        { id: "col-qualidade", title: "4. Teste & Liberação", position: 4, sla_hours: 2, wip_limit: 10 },
-        { id: "col-concluido", title: "5. Liberado para Escala", position: 5, sla_hours: 0 },
-      ],
-      cards: [
-        {
-          id: "card-01",
-          board_id: "board-manutencao",
-          column_id: "col-triagem",
-          vehicle_id: "vehicle-e2e",
-          vehicle_plate: "ABC1D23",
-          unit_id: "unit-sbc",
-          unit_name: "São Bernardo/SP",
-          title: "Freio de serviço com pedal baixo e vazamento na cuíca traseira",
-          description: "Detectado na Vistoria Pré-Viagem. Veículo bloqueado automaticamente no pátio.",
-          priority: "critical",
-          sla_due_at: new Date(Date.now() - 3600_000).toISOString(),
-          sla_breached: true,
-          tags: ["Freios", "Bloqueio Crítico", "Segurança"],
-          assignee_name: "Carlos Mendes (Líder Oficina)",
-          work_order_id: "OS-2026-0841",
-          nc_id: "nc-e2e",
-          tasks: [
-            { id: "t-1", title: "Isolar conjunto pneumático e medir pressão da linha", done: true },
-            { id: "t-2", title: "Substituir kit reparo da válvula relé e cuíca 30x30", done: false },
-            { id: "t-3", title: "Anexar foto do manômetro após teste de estanqueidade", done: false },
-          ],
-          comments: [
-            { id: "c-1", author_name: "Washington Operações", body: "@carlos.mendes priorizar este cavalo para a rota sul das 18h.", mentions: ["carlos.mendes"], created_at: new Date(Date.now() - 5400_000).toISOString() },
-          ],
-          entered_stage_at: new Date(Date.now() - 10800_000).toISOString(),
-          created_at: new Date(Date.now() - 10800_000).toISOString(),
-        },
-        {
-          id: "card-02",
-          board_id: "board-manutencao",
-          column_id: "col-box",
-          vehicle_id: "vehicle-overdue",
-          vehicle_plate: "OLD1D23",
-          unit_id: "unit-sbc",
-          unit_name: "São Bernardo/SP",
-          title: "Substituição de kit contra-golpe e revisão de quinta roda",
-          description: "Folga excessiva identificada na inspeção de acoplamento.",
-          priority: "high",
-          sla_due_at: new Date(Date.now() + 7200_000).toISOString(),
-          sla_breached: false,
-          tags: ["Contra-golpe", "Acoplamento"],
-          assignee_name: "Marcos Ribeiro",
-          work_order_id: "OS-2026-0842",
-          tasks: [
-            { id: "t-4", title: "Desmontar castanha e pino rei", done: true },
-            { id: "t-5", title: "Aplicar kit contra-golpe CG-290-01 do almoxarifado", done: true },
-            { id: "t-6", title: "Calibrar torque com torquímetro", done: false },
-          ],
-          comments: [],
-          entered_stage_at: new Date(Date.now() - 7200_000).toISOString(),
-          created_at: new Date(Date.now() - 14400_000).toISOString(),
-        },
-        {
-          id: "card-03",
-          board_id: "board-manutencao",
-          column_id: "col-pecas",
-          vehicle_id: "vehicle-e2e",
-          vehicle_plate: "XYZ9K88",
-          unit_id: "unit-betim",
-          unit_name: "Betim",
-          title: "Troca de para-brisa laminado trincado por impacto de brita",
-          description: "Aguardando aprovação técnica da Cotação ACQ-2026-019.",
-          priority: "medium",
-          sla_due_at: new Date(Date.now() + 14400_000).toISOString(),
-          sla_breached: false,
-          tags: ["Cabine", "Para-brisa", "Cotação"],
-          assignee_name: "Fernanda Costa",
-          work_order_id: "OS-2026-0843",
-          tasks: [
-            { id: "t-7", title: "Solicitar cotação em 3 distribuidores", done: true },
-            { id: "t-8", title: "Aprovar Best-Mix e emitir pedido", done: false },
-          ],
-          comments: [],
-          entered_stage_at: new Date(Date.now() - 3600_000).toISOString(),
-          created_at: new Date(Date.now() - 18000_000).toISOString(),
-        },
-      ],
-    },
-  ] as KanbanBoard[],
-  offenders: [
-    { subject_id: "vehicle-e2e", subject_label: "ABC1D23 · Volvo FH 460", unit_name: "São Bernardo/SP", category: "Freio de serviço", breaches: 4, avg_delay_hours: 6.4, mttr_hours: 11.2, recurrent_count: 3 },
-    { subject_id: "vehicle-overdue", subject_label: "OLD1D23 · Scania R450", unit_name: "São Bernardo/SP", category: "Contra-golpe", breaches: 3, avg_delay_hours: 4.1, mttr_hours: 8.5, recurrent_count: 2 },
-    { subject_id: "veh-betim-01", subject_label: "XYZ9K88 · DAF XF 530", unit_name: "Betim", category: "Elétrica / Iluminação", breaches: 2, avg_delay_hours: 2.8, mttr_hours: 5.0, recurrent_count: 2 },
-  ] as OffenderMetric[],
   serviceCenters: [
     { id: "sc-01", name: "Oficina Central — Box 01", cnpj: "14.289.102/0001-90", city: "São Bernardo do Campo", state: "SP", lat: -23.6914, lng: -46.5646, distance_km: 1.8, rating: 4.9, segments: ["Motor", "Freios", "Suspensão", "Preventiva"], active_orders: 4, capacity_boxes: 6, phone: "(11) 4122-9000", homologated: true },
     { id: "sc-02", name: "Diesel Norte — Box 03", cnpj: "28.901.443/0001-12", city: "Guarulhos", state: "SP", lat: -23.4543, lng: -46.5337, distance_km: 24.5, rating: 4.7, segments: ["Elétrica", "Injeção Eletrônica", "Arrefecimento"], active_orders: 2, capacity_boxes: 4, phone: "(11) 2408-3310", homologated: true },
@@ -856,37 +756,21 @@ async function requestOpsStrict<T>(path: string, init?: RequestInit): Promise<T>
 }
 
 export const opsApi = {
-  listBoards: () => requestOps("/ops/boards", undefined, () => ({ items: fallbackStore.boards, offenders: fallbackStore.offenders })),
+  listBoards: () =>
+    requestOpsStrict<{ items: KanbanBoard[]; offenders: OffenderMetric[] }>("/ops/boards"),
   moveCard: (boardId: string, cardId: string, columnId: string) =>
-    requestOps(`/ops/boards/${boardId}/cards/${cardId}/move`, { method: "POST", body: JSON.stringify({ column_id: columnId }) }, () => {
-      for (const board of fallbackStore.boards) {
-        const card = board.cards.find((c) => c.id === cardId);
-        if (card) {
-          card.column_id = columnId;
-          card.entered_stage_at = new Date().toISOString();
-          return card;
-        }
-      }
-      return firstItem(firstItem(fallbackStore.boards).cards);
+    requestOpsStrict<KanbanCard>(`/ops/boards/${boardId}/cards/${cardId}/move`, {
+      method: "POST",
+      body: JSON.stringify({ column_id: columnId }),
     }),
   addCardComment: (boardId: string, cardId: string, body: string) =>
-    requestOps(`/ops/boards/${boardId}/cards/${cardId}/comments`, { method: "POST", body: JSON.stringify({ body }) }, () => {
-      const mentions = Array.from(body.matchAll(/@([a-zA-Z0-9._-]+)/g)).map((m) => m[1] ?? "");
-      const comment: KanbanComment = { id: `c-${Date.now()}`, author_name: "Operador Autenticado", body, mentions, created_at: new Date().toISOString() };
-      for (const board of fallbackStore.boards) {
-        const card = board.cards.find((c) => c.id === cardId);
-        if (card) card.comments.push(comment);
-      }
-      return comment;
+    requestOpsStrict<KanbanComment>(`/ops/boards/${boardId}/cards/${cardId}/comments`, {
+      method: "POST",
+      body: JSON.stringify({ body }),
     }),
   toggleCardTask: (boardId: string, cardId: string, taskId: string) =>
-    requestOps(`/ops/boards/${boardId}/cards/${cardId}/tasks/${taskId}/toggle`, { method: "POST" }, () => {
-      for (const board of fallbackStore.boards) {
-        const card = board.cards.find((c) => c.id === cardId);
-        const task = card?.tasks.find((t) => t.id === taskId);
-        if (task) task.done = !task.done;
-      }
-      return { ok: true };
+    requestOpsStrict<{ ok: boolean }>(`/ops/boards/${boardId}/cards/${cardId}/tasks/${taskId}/toggle`, {
+      method: "POST",
     }),
   listServiceOrders: () =>
     requestOpsStrict<{ items: ServiceOrderItem[]; service_centers: ServiceCenter[] }>("/ops/service-orders"),

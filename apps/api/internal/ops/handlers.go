@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
 
@@ -129,55 +128,30 @@ func responseCopy[T any](value T) T {
 }
 
 func (a *API) listBoards(w http.ResponseWriter, r *http.Request) {
-	err := a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		writeJSON(w, http.StatusOK, map[string]any{"items": state.Boards, "offenders": state.Offenders})
-		return nil
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	boards, offenders, err := a.svc.ListKanban(r.Context(), p.Scope)
 	if err != nil {
 		writeServiceError(w, err)
+		return
 	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": boards, "offenders": offenders})
 }
 
 func (a *API) moveCard(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
 	var request struct {
 		ColumnID string `json:"column_id"`
 	}
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	if strings.TrimSpace(request.ColumnID) == "" {
-		writeServiceError(w, validationError("column_id é obrigatório"))
-		return
-	}
-	var card KanbanCard
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		for boardIndex := range state.Boards {
-			board := &state.Boards[boardIndex]
-			if board.ID != chi.URLParam(r, "boardId") {
-				continue
-			}
-			columnFound := false
-			for _, column := range board.Columns {
-				if column.ID == request.ColumnID {
-					columnFound = true
-					break
-				}
-			}
-			if !columnFound {
-				return validationError("coluna %s não pertence ao quadro", request.ColumnID)
-			}
-			for cardIndex := range board.Cards {
-				if board.Cards[cardIndex].ID == chi.URLParam(r, "cardId") {
-					board.Cards[cardIndex].ColumnID = request.ColumnID
-					board.Cards[cardIndex].EnteredStageAt = nowISO()
-					card = responseCopy(board.Cards[cardIndex])
-					return nil
-				}
-			}
-			return ErrNotFound
-		}
-		return ErrNotFound
-	})
+	card, err := a.svc.MoveCard(r.Context(), p.Scope, chi.URLParam(r, "cardId"), request.ColumnID)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -185,44 +159,18 @@ func (a *API) moveCard(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, card)
 }
 
-var mentionPattern = regexp.MustCompile(`@([a-zA-Z0-9._-]+)`)
-
 func (a *API) addCardComment(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
 	var request struct {
 		Body string `json:"body"`
 	}
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	if strings.TrimSpace(request.Body) == "" {
-		writeServiceError(w, validationError("body é obrigatório"))
-		return
-	}
-	matches := mentionPattern.FindAllStringSubmatch(request.Body, -1)
-	mentions := make([]string, 0, len(matches))
-	for _, match := range matches {
-		mentions = append(mentions, match[1])
-	}
-	comment := KanbanComment{
-		ID: newID("c"), AuthorName: "Operador Autenticado", Body: request.Body,
-		Mentions: mentions, CreatedAt: nowISO(),
-	}
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		for boardIndex := range state.Boards {
-			board := &state.Boards[boardIndex]
-			if board.ID != chi.URLParam(r, "boardId") {
-				continue
-			}
-			for cardIndex := range board.Cards {
-				if board.Cards[cardIndex].ID == chi.URLParam(r, "cardId") {
-					board.Cards[cardIndex].Comments = append(board.Cards[cardIndex].Comments, comment)
-					return nil
-				}
-			}
-			return ErrNotFound
-		}
-		return ErrNotFound
-	})
+	comment, err := a.svc.AddCardComment(r.Context(), p.Scope, chi.URLParam(r, "cardId"), request.Body)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -231,34 +179,16 @@ func (a *API) addCardComment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) toggleCardTask(w http.ResponseWriter, r *http.Request) {
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		for boardIndex := range state.Boards {
-			board := &state.Boards[boardIndex]
-			if board.ID != chi.URLParam(r, "boardId") {
-				continue
-			}
-			for cardIndex := range board.Cards {
-				if board.Cards[cardIndex].ID != chi.URLParam(r, "cardId") {
-					continue
-				}
-				for taskIndex := range board.Cards[cardIndex].Tasks {
-					task := &board.Cards[cardIndex].Tasks[taskIndex]
-					if task.ID == chi.URLParam(r, "taskId") {
-						task.Done = !task.Done
-						return nil
-					}
-				}
-				return ErrNotFound
-			}
-			return ErrNotFound
-		}
-		return ErrNotFound
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	result, err := a.svc.ToggleCardTask(r.Context(), p.Scope, chi.URLParam(r, "taskId"))
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (a *API) listServiceOrders(w http.ResponseWriter, r *http.Request) {

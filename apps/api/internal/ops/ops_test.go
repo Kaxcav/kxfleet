@@ -93,7 +93,6 @@ func TestRoutesListOperationalModules(t *testing.T) {
 		path string
 		keys []string
 	}{
-		{"/v1/ops/boards", []string{"items", "offenders"}},
 		{"/v1/ops/preventive", []string{"plans", "calculators", "ruler"}},
 		{"/v1/ops/stock", []string{"items", "movements"}},
 		{"/v1/ops/acquisitions", []string{"acquisitions", "budgets", "distributors"}},
@@ -115,41 +114,8 @@ func TestRoutesListOperationalModules(t *testing.T) {
 	}
 }
 
-func TestKanbanCardWorkflow(t *testing.T) {
-	handler, _ := newTestHandler()
-	tenant := "tenant-kanban"
-
-	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/boards/board-manutencao/cards/card-01/move", map[string]string{"column_id": "col-qualidade"}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	moved := decodeBody[KanbanCard](t, response)
-	require.Equal(t, "col-qualidade", moved.ColumnID)
-	require.NotEmpty(t, moved.EnteredStageAt)
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/boards/board-manutencao/cards/card-01/comments", map[string]string{"body": "@maria.silva validar com @joao-01 antes da liberação"}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	comment := decodeBody[KanbanComment](t, response)
-	require.Equal(t, []string{"maria.silva", "joao-01"}, comment.Mentions)
-	require.Equal(t, "Operador Autenticado", comment.AuthorName)
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/boards/board-manutencao/cards/card-01/tasks/t-2/toggle", nil, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	require.Equal(t, map[string]bool{"ok": true}, decodeBody[map[string]bool](t, response))
-
-	response = requestJSON(t, handler, http.MethodGet, "/v1/ops/boards", nil, tenant)
-	boards := decodeBody[struct {
-		Items []KanbanBoard `json:"items"`
-	}](t, response)
-	card := boards.Items[0].Cards[0]
-	require.Equal(t, "col-qualidade", card.ColumnID)
-	require.True(t, card.Tasks[1].Done)
-	require.Len(t, card.Comments, 2)
-
-	response = requestJSON(t, handler, http.MethodGet, "/v1/ops/boards", nil, "tenant-other")
-	other := decodeBody[struct {
-		Items []KanbanBoard `json:"items"`
-	}](t, response)
-	require.Equal(t, "col-triagem", other.Items[0].Cards[0].ColumnID, "outro tenant deve receber seed independente")
-}
+// Kanban/Gestão Diária migrou para o backend relacional (migration 0016); a
+// cobertura end-to-end vive em kanban_acceptance_test.go (testcontainers + RLS).
 
 // OS e Peças migraram para o backend relacional (migration 0015); a cobertura
 // end-to-end vive em maintenance_acceptance_test.go (testcontainers + RLS).
@@ -311,8 +277,6 @@ func TestActiveTenantPrecedence(t *testing.T) {
 
 func TestValidationAndNotFound(t *testing.T) {
 	handler, _ := newTestHandler()
-	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/boards/board-manutencao/cards/card-01/move", map[string]string{"column_id": "missing"}, "tenant-errors")
-	require.Equal(t, http.StatusBadRequest, response.Code)
-	response = requestJSON(t, handler, http.MethodGet, "/v1/public/ext/invalid/token", nil, "")
+	response := requestJSON(t, handler, http.MethodGet, "/v1/public/ext/invalid/token", nil, "")
 	require.Equal(t, http.StatusBadRequest, response.Code)
 }

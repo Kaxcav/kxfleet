@@ -96,3 +96,217 @@ func purgeMaintenance(ctx context.Context, tx pgx.Tx, tenantIDs []uuid.UUID) err
 	}
 	return nil
 }
+
+// seedKanban cria o quadro de Gestão Diária com colunas e cards de exemplo
+// vinculados a veículos reais de cada tenant. Idempotente: pula tenants que já
+// possuem quadro.
+func seedKanban(ctx context.Context, tx pgx.Tx, world *seedWorld) error {
+	for _, t := range world.tenants {
+		var exists bool
+		if err := tx.QueryRow(ctx, `select true from kanban_boards where tenant_id = $1 limit 1`, t.id).Scan(&exists); err == nil && exists {
+			continue
+		}
+
+		var boardID uuid.UUID
+		if err := tx.QueryRow(ctx, `
+			insert into kanban_boards (tenant_id, name, description, kind)
+			values ($1, 'Gestão Diária & Manutenção Pátio', 'Fluxo operacional em tempo real com SLA por etapa, tarefas e gatilhos de OS.', 'maintenance')
+			returning id`, t.id).Scan(&boardID); err != nil {
+			return fmt.Errorf("demo: seed board %s: %w", t.id, err)
+		}
+
+		type colDef struct {
+			title    string
+			position int
+			slaHours int
+			wipLimit *int
+		}
+		wip15 := 15
+		wip10 := 10
+		wip8 := 8
+		cols := []colDef{
+			{"1. Triagem / Abertas", 1, 2, &wip15},
+			{"2. Em Box / Execução", 2, 8, &wip10},
+			{"3. Aguardando Peças / Cotação", 3, 12, &wip8},
+			{"4. Teste & Liberação", 4, 2, &wip10},
+			{"5. Liberado para Escala", 5, 0, nil},
+		}
+
+		colIDs := make(map[int]uuid.UUID)
+		for _, col := range cols {
+			var colID uuid.UUID
+			if err := tx.QueryRow(ctx, `
+				insert into kanban_columns (tenant_id, board_id, title, position, sla_hours, wip_limit)
+				values ($1, $2, $3, $4, $5, $6)
+				returning id`, t.id, boardID, col.title, col.position, col.slaHours, col.wipLimit).Scan(&colID); err != nil {
+				return fmt.Errorf("demo: seed coluna %s: %w", col.title, err)
+			}
+			colIDs[col.position] = colID
+		}
+
+		type vehRow struct {
+			id     uuid.UUID
+			unitID *uuid.UUID
+		}
+		rows, err := tx.Query(ctx, `select id, unit_id from vehicles where tenant_id = $1 order by plate limit 3`, t.id)
+		if err != nil {
+			return fmt.Errorf("demo: seed kanban veículos: %w", err)
+		}
+		var vehs []vehRow
+		for rows.Next() {
+			var vr vehRow
+			if err := rows.Scan(&vr.id, &vr.unitID); err != nil {
+				rows.Close()
+				return err
+			}
+			vehs = append(vehs, vr)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+
+		type demoCardSpec struct {
+			colPos      int
+			priority    string
+			title       string
+			description string
+			tags        []string
+			assignee    string
+			hoursSLA    int
+			woCode      string
+			tasks       []string
+			commentBody string
+			author      string
+			mentions    []string
+		}
+
+		cardSpecs := []demoCardSpec{
+			{
+				colPos:      1,
+				priority:    "critical",
+				title:       "Freio de serviço com pedal baixo e vazamento na cuíca traseira",
+				description: "Detectado na Vistoria Pré-Viagem. Veículo bloqueado automaticamente no pátio.",
+				tags:        []string{"Freios", "Bloqueio Crítico", "Segurança"},
+				assignee:    "Carlos Mendes (Líder Oficina)",
+				hoursSLA:    -1,
+				woCode:      "OS-2026-0841",
+				tasks: []string{
+					"Isolar conjunto pneumático e medir pressão da linha",
+					"Substituir kit reparo da válvula relé e cuíca 30x30",
+					"Anexar foto do manômetro após teste de estanqueidade",
+				},
+				commentBody: "@carlos.mendes priorizar este cavalo para a rota sul das 18h.",
+				author:      "Washington Operações",
+				mentions:    []string{"carlos.mendes"},
+			},
+			{
+				colPos:      2,
+				priority:    "high",
+				title:       "Substituição de kit contra-golpe e revisão de quinta roda",
+				description: "Folga excessiva identificada na inspeção de acoplamento.",
+				tags:        []string{"Contra-golpe", "Acoplamento"},
+				assignee:    "Marcos Ribeiro",
+				hoursSLA:    6,
+				woCode:      "OS-2026-0842",
+				tasks: []string{
+					"Desmontar castanha e pino rei",
+					"Aplicar kit contra-golpe CG-290-01 do almoxarifado",
+					"Calibrar torque com torquímetro",
+				},
+				commentBody: "@marcos.ribeiro peça já reservada no almoxarifado pelo código CG-290-01.",
+				author:      "Carlos Mendes",
+				mentions:    []string{"marcos.ribeiro"},
+			},
+			{
+				colPos:      3,
+				priority:    "medium",
+				title:       "Troca de para-brisa laminado trincado por impacto de brita",
+				description: "Aguardando aprovação técnica da Cotação ACQ-2026-019.",
+				tags:        []string{"Cabine", "Para-brisa", "Cotação"},
+				assignee:    "Fernanda Costa",
+				hoursSLA:    12,
+				woCode:      "OS-2026-0843",
+				tasks: []string{
+					"Solicitar cotação em 3 distribuidores",
+					"Aprovar Best-Mix e emitir pedido",
+				},
+				commentBody: "@compras cotação concluída aguardando liberação orçamentária.",
+				author:      "Fernanda Costa",
+				mentions:    []string{"compras"},
+			},
+		}
+
+		for i, vr := range vehs {
+			if i >= len(cardSpecs) {
+				break
+			}
+			spec := cardSpecs[i]
+			columnID, ok := colIDs[spec.colPos]
+			if !ok {
+				columnID = colIDs[1]
+			}
+
+			var cardID uuid.UUID
+			if err := tx.QueryRow(ctx, `
+				insert into kanban_cards
+				   (tenant_id, board_id, column_id, vehicle_id, unit_id,
+				    title, description, priority, sla_due_at, tags,
+				    assignee_name, work_order_code, entered_stage_at)
+				 values
+				   ($1, $2, $3, $4, $5,
+				    $6, $7, $8, now() + ($9 || ' hours')::interval, $10,
+				    $11, $12, now() - interval '2 hours')
+				 returning id`,
+				t.id, boardID, columnID, vr.id, vr.unitID,
+				spec.title, spec.description, spec.priority, fmt.Sprintf("%d", spec.hoursSLA), spec.tags,
+				spec.assignee, spec.woCode,
+			).Scan(&cardID); err != nil {
+				return fmt.Errorf("demo: seed card %d: %w", i, err)
+			}
+
+			for pos, taskTitle := range spec.tasks {
+				done := (pos == 0)
+				if _, err := tx.Exec(ctx, `
+					insert into kanban_tasks (tenant_id, card_id, title, done, position)
+					values ($1, $2, $3, $4, $5)`,
+					t.id, cardID, taskTitle, done, pos+1,
+				); err != nil {
+					return fmt.Errorf("demo: seed task %d card %s: %w", pos, cardID, err)
+				}
+			}
+
+			if spec.commentBody != "" {
+				if _, err := tx.Exec(ctx, `
+					insert into kanban_comments (tenant_id, card_id, author_name, body, mentions)
+					values ($1, $2, $3, $4, $5)`,
+					t.id, cardID, spec.author, spec.commentBody, spec.mentions,
+				); err != nil {
+					return fmt.Errorf("demo: seed comment card %s: %w", cardID, err)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+// purgeKanban apaga as linhas kanban dos tenants na ordem das FKs, antes de
+// vehicles/units serem removidos pelo purge principal.
+func purgeKanban(ctx context.Context, tx pgx.Tx, tenantIDs []uuid.UUID) error {
+	ids := make([]string, len(tenantIDs))
+	for i, id := range tenantIDs {
+		ids[i] = id.String()
+	}
+	for _, stmt := range []string{
+		`delete from kanban_comments where tenant_id = any($1::uuid[])`,
+		`delete from kanban_tasks where tenant_id = any($1::uuid[])`,
+		`delete from kanban_cards where tenant_id = any($1::uuid[])`,
+		`delete from kanban_columns where tenant_id = any($1::uuid[])`,
+		`delete from kanban_boards where tenant_id = any($1::uuid[])`,
+	} {
+		if _, err := tx.Exec(ctx, stmt, ids); err != nil {
+			return fmt.Errorf("demo: purge kanban: %w", err)
+		}
+	}
+	return nil
+}
