@@ -245,9 +245,6 @@ func (s *Service) purge(ctx context.Context) ([]string, error) {
 		if err := purgeMaintenance(ctx, tx, tenantIDs); err != nil {
 			return err
 		}
-		if err := purgeKanban(ctx, tx, tenantIDs); err != nil {
-			return err
-		}
 		if err := purgeCustomFields(ctx, tx, tenantIDs); err != nil {
 			return err
 		}

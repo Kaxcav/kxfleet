@@ -37,16 +37,6 @@ func purgeMaintenance(ctx context.Context, tx pgx.Tx, tenantIDs []uuid.UUID) err
 	})
 }
 
-func purgeKanban(ctx context.Context, tx pgx.Tx, tenantIDs []uuid.UUID) error {
-	return purgeByTenant(ctx, tx, tenantIDs, "kanban", []string{
-		`delete from kanban_comments where tenant_id = any($1::uuid[])`,
-		`delete from kanban_tasks where tenant_id = any($1::uuid[])`,
-		`delete from kanban_cards where tenant_id = any($1::uuid[])`,
-		`delete from kanban_columns where tenant_id = any($1::uuid[])`,
-		`delete from kanban_boards where tenant_id = any($1::uuid[])`,
-	})
-}
-
 func purgeCustomFields(ctx context.Context, tx pgx.Tx, tenantIDs []uuid.UUID) error {
 	return purgeByTenant(ctx, tx, tenantIDs, "custom_fields", []string{
 		`delete from custom_field_defs where tenant_id = any($1::uuid[])`,
