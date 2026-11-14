@@ -520,79 +520,6 @@ const fallbackStore = {
     { subject_id: "vehicle-overdue", subject_label: "OLD1D23 · Scania R450", unit_name: "São Bernardo/SP", category: "Contra-golpe", breaches: 3, avg_delay_hours: 4.1, mttr_hours: 8.5, recurrent_count: 2 },
     { subject_id: "veh-betim-01", subject_label: "XYZ9K88 · DAF XF 530", unit_name: "Betim", category: "Elétrica / Iluminação", breaches: 2, avg_delay_hours: 2.8, mttr_hours: 5.0, recurrent_count: 2 },
   ] as OffenderMetric[],
-  serviceOrders: [
-    {
-      id: "os-e2e",
-      code: "OS-2026-0841",
-      vehicle_id: "vehicle-e2e",
-      vehicle_plate: "ABC1D23",
-      unit_id: "unit-sbc",
-      unit_name: "São Bernardo/SP",
-      kind: "corrective",
-      category: "Freios",
-      step: "in_progress",
-      title: "Revisão completa de freio de serviço e válvula relé",
-      workshop_id: "sc-01",
-      workshop_name: "Oficina Central — Box 01",
-      odometer_km: 412880,
-      estimated_cost: 2170,
-      actual_cost: 1980,
-      sla_hours: 8,
-      started_at: new Date(Date.now() - 10800_000).toISOString(),
-      checklist_id: "checklist-e2e",
-      nc_id: "nc-e2e",
-      external_token: "ext-os-0841-token",
-      children_count: 1,
-      chat_messages: [
-        { id: "m-1", sender: "Oficina Central", role: "Oficina", text: "Cuíca desmontada. Reparo requisitado ao almoxarifado.", created_at: new Date(Date.now() - 7200_000).toISOString() },
-      ],
-    },
-    {
-      id: "os-child-01",
-      code: "OS-2026-0841-F1",
-      parent_id: "os-e2e",
-      vehicle_id: "vehicle-e2e",
-      vehicle_plate: "ABC1D23",
-      unit_id: "unit-sbc",
-      unit_name: "São Bernardo/SP",
-      kind: "corrective",
-      category: "Elétrica",
-      step: "open",
-      title: "OS Filha: Chicote do sensor ABS eixo traseiro",
-      workshop_id: "sc-02",
-      workshop_name: "Diesel Norte — Box 03",
-      odometer_km: 412880,
-      estimated_cost: 640,
-      actual_cost: 0,
-      sla_hours: 4,
-      started_at: new Date(Date.now() - 5400_000).toISOString(),
-      external_token: "ext-os-0841f1-token",
-      children_count: 0,
-      chat_messages: [],
-    },
-    {
-      id: "os-prev-01",
-      code: "OS-2026-0845",
-      vehicle_id: "vehicle-overdue",
-      vehicle_plate: "OLD1D23",
-      unit_id: "unit-sbc",
-      unit_name: "São Bernardo/SP",
-      kind: "preventive",
-      category: "Motor",
-      step: "waiting_parts",
-      title: "Revisão Preventiva 20.000 km — Plano Ouro Pesados",
-      workshop_id: "sc-01",
-      workshop_name: "Oficina Central — Box 01",
-      odometer_km: 398900,
-      estimated_cost: 1625,
-      actual_cost: 1625,
-      sla_hours: 6,
-      started_at: new Date(Date.now() - 18000_000).toISOString(),
-      external_token: "ext-os-0845-token",
-      children_count: 0,
-      chat_messages: [],
-    },
-  ] as ServiceOrderItem[],
   serviceCenters: [
     { id: "sc-01", name: "Oficina Central — Box 01", cnpj: "14.289.102/0001-90", city: "São Bernardo do Campo", state: "SP", lat: -23.6914, lng: -46.5646, distance_km: 1.8, rating: 4.9, segments: ["Motor", "Freios", "Suspensão", "Preventiva"], active_orders: 4, capacity_boxes: 6, phone: "(11) 4122-9000", homologated: true },
     { id: "sc-02", name: "Diesel Norte — Box 03", cnpj: "28.901.443/0001-12", city: "Guarulhos", state: "SP", lat: -23.4543, lng: -46.5337, distance_km: 24.5, rating: 4.7, segments: ["Elétrica", "Injeção Eletrônica", "Arrefecimento"], active_orders: 2, capacity_boxes: 4, phone: "(11) 2408-3310", homologated: true },
@@ -650,20 +577,6 @@ const fallbackStore = {
     { vehicle_id: "veh-betim-01", vehicle_plate: "XYZ9K88", fleet_number: "F-108", unit_name: "Betim", plan_name: "Plano Ouro Cavalos Mecânicos", current_km: 214300, last_service_km: 210000, next_service_km: 220000, remaining_km: 5700, status: "em_dia", next_step_label: "Preventiva Nível 1 (10.000 km)" },
     { vehicle_id: "veh-betim-02", vehicle_plate: "QWE4R56", fleet_number: "F-112", unit_name: "Betim", plan_name: "Plano Implementos & Carretas", current_km: 150200, last_service_km: 135000, next_service_km: 150000, remaining_km: -200, status: "em_atraso", next_step_label: "Revisão Eixos e Lonas (15.000 km)" },
   ] as PreventiveStatusRow[],
-  parts: [
-    { id: "contra-golpe", sku: "CG-290-01", name: "Kit contra-golpe quinta roda Jost", category: "Contra-golpe", brand: "Jost", unit_cost: 890, sla_hours: 4, supplier_name: "Rodobens Comercial", abc_curve: "A", nc_category_code: "contra_golpe" },
-    { id: "borrachao", sku: "BR-UN-14", name: "Borrachão de para-lama reforçado", category: "Borrachão", brand: "Randon Parts", unit_cost: 145.9, sla_hours: 8, supplier_name: "Caminhão Peças BR", abc_curve: "B", nc_category_code: "borrachao" },
-    { id: "freio", sku: "FR-22-095", name: "Kit freio de serviço e válvula relé Knorr", category: "Freio de serviço", brand: "Knorr-Bremse", unit_cost: 1280, sla_hours: 4, supplier_name: "Diesel Norte", abc_curve: "A", nc_category_code: "freios" },
-    { id: "para-brisa", sku: "PB-LAM-440", name: "Para-brisa laminado verde degradê FH", category: "Para-brisa", brand: "Pilkington", unit_cost: 2190, sla_hours: 12, supplier_name: "Vidros Estrada", abc_curve: "A", nc_category_code: "para_brisa" },
-    { id: "cabos", sku: "CA-ACO-08", name: "Jogo de cabos de aço 3/8 galvanizado", category: "Cabos de aço", brand: "Cimaf", unit_cost: 460, sla_hours: 8, supplier_name: "Implementos Sul", abc_curve: "C", nc_category_code: "cabos_aco" },
-    { id: "pneus", sku: "PN-29580-R225", name: "Pneu 295/80 R22.5 Michelin X Multi Z", category: "Pneus", brand: "Michelin", unit_cost: 2380, sla_hours: 6, supplier_name: "Pneus Forte", abc_curve: "A", nc_category_code: "pneus" },
-    { id: "oleo", sku: "OL-10W40-KIT", name: "Filtro + Óleo Motor 10W40 Sintético (40L)", category: "Óleo", brand: "Mobil Delvac", unit_cost: 735, sla_hours: 4, supplier_name: "Lubrificantes Centro", abc_curve: "B", nc_category_code: "oleo" },
-  ] as PartCatalogItem[],
-  partRequests: [
-    { id: "REQ-0001", code: "REQ-0001", part_id: "freio", part_name: "Kit freio de serviço e válvula relé Knorr", part_sku: "FR-22-095", vehicle_id: "vehicle-e2e", vehicle_plate: "ABC1D23", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", quantity: 1, unit_cost: 1280, total_cost: 1280, status: "pending", work_order_code: "OS-2026-0841", created_at: new Date(Date.now() - 3600_000).toISOString() },
-    { id: "REQ-0002", code: "REQ-0002", part_id: "contra-golpe", part_name: "Kit contra-golpe quinta roda Jost", part_sku: "CG-290-01", vehicle_id: "vehicle-overdue", vehicle_plate: "OLD1D23", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", quantity: 2, unit_cost: 890, total_cost: 1780, status: "approved", work_order_code: "OS-2026-0842", created_at: new Date(Date.now() - 7200_000).toISOString() },
-    { id: "REQ-0003", code: "REQ-0003", part_id: "pneus", part_name: "Pneu 295/80 R22.5 Michelin X Multi Z", part_sku: "PN-29580-R225", vehicle_id: "vehicle-e2e", vehicle_plate: "ABC1D23", unit_id: "unit-betim", unit_name: "Betim", quantity: 4, unit_cost: 2380, total_cost: 9520, status: "received", work_order_code: "OS-2026-0839", created_at: new Date(Date.now() - 86400_000).toISOString() },
-  ] as PartRequestItem[],
   stockItems: [
     { id: "stk-01", part_id: "contra-golpe", sku: "CG-290-01", name: "Kit contra-golpe quinta roda Jost", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", aisle: "Rua A", shelf: "Prat. 02", bin: "Pos. 04", abc_curve: "A", balance: 18, reserved: 2, minimum: 12, reorder_point: 16, unit_cost: 890, qr_code: "KX-STK-CG29001-SBC", label_printed_at: new Date(Date.now() - 86400_000).toISOString() },
     { id: "stk-02", part_id: "borrachao", sku: "BR-UN-14", name: "Borrachão de para-lama reforçado", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", aisle: "Rua B", shelf: "Prat. 01", bin: "Pos. 09", abc_curve: "B", balance: 8, reserved: 1, minimum: 10, reorder_point: 14, unit_cost: 145.9, qr_code: "KX-STK-BRUN14-SBC" },
@@ -916,6 +829,32 @@ function firstItem<T>(arr: T[]): T {
   return item;
 }
 
+// Módulos com backend relacional real (Serviços/OS e Peças, migration 0015): sem
+// fallback fictício. Um erro da API sobe para o ErrorState da página em vez de
+// mascarar com dados falsos.
+async function requestOpsStrict<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  headers.set("Content-Type", "application/json");
+  const tenant = getActiveTenant();
+  if (tenant) headers.set("X-Tenant-Id", tenant);
+  const csrf = getCsrfToken();
+  if (csrf && init?.method && init.method !== "GET" && init.method !== "HEAD") {
+    headers.set("X-CSRF-Token", csrf);
+  }
+  const response = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: "include" });
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    try {
+      const body = (await response.json()) as { error?: string };
+      if (body?.error) detail = body.error;
+    } catch {
+      /* resposta sem corpo JSON */
+    }
+    throw new Error(detail);
+  }
+  return (await response.json()) as T;
+}
+
 export const opsApi = {
   listBoards: () => requestOps("/ops/boards", undefined, () => ({ items: fallbackStore.boards, offenders: fallbackStore.offenders })),
   moveCard: (boardId: string, cardId: string, columnId: string) =>
@@ -949,44 +888,12 @@ export const opsApi = {
       }
       return { ok: true };
     }),
-  listServiceOrders: () => requestOps("/ops/service-orders", undefined, () => ({ items: fallbackStore.serviceOrders, service_centers: fallbackStore.serviceCenters })),
+  listServiceOrders: () =>
+    requestOpsStrict<{ items: ServiceOrderItem[]; service_centers: ServiceCenter[] }>("/ops/service-orders"),
   createServiceOrder: (payload: Partial<ServiceOrderItem>) =>
-    requestOps("/ops/service-orders", { method: "POST", body: JSON.stringify(payload) }, () => {
-      const created: ServiceOrderItem = {
-        id: `os-${Date.now()}`,
-        code: `OS-2026-${String(850 + fallbackStore.serviceOrders.length)}`,
-        parent_id: payload.parent_id,
-        vehicle_id: payload.vehicle_id ?? "vehicle-e2e",
-        vehicle_plate: payload.vehicle_plate ?? "ABC1D23",
-        unit_id: payload.unit_id ?? "unit-sbc",
-        unit_name: payload.unit_name ?? "São Bernardo/SP",
-        kind: payload.kind ?? "corrective",
-        category: payload.category ?? "Freios",
-        step: "open",
-        title: payload.title ?? "Nova Ordem de Serviço",
-        workshop_id: payload.workshop_id ?? "sc-01",
-        workshop_name: payload.workshop_name ?? "Oficina Central — Box 01",
-        odometer_km: payload.odometer_km ?? 412880,
-        estimated_cost: payload.estimated_cost ?? 950,
-        actual_cost: 0,
-        sla_hours: payload.sla_hours ?? 8,
-        started_at: new Date().toISOString(),
-        external_token: `ext-os-${Date.now()}`,
-        children_count: 0,
-        chat_messages: [],
-      };
-      fallbackStore.serviceOrders = [created, ...fallbackStore.serviceOrders];
-      return created;
-    }),
+    requestOpsStrict<ServiceOrderItem>("/ops/service-orders", { method: "POST", body: JSON.stringify(payload) }),
   advanceServiceOrder: (id: string, step: ServiceOrderItem["step"]) =>
-    requestOps(`/ops/service-orders/${id}/step`, { method: "POST", body: JSON.stringify({ step }) }, () => {
-      const order = fallbackStore.serviceOrders.find((o) => o.id === id);
-      if (order) {
-        order.step = step;
-        if (step === "completed") order.completed_at = new Date().toISOString();
-      }
-      return order ?? firstItem(fallbackStore.serviceOrders);
-    }),
+    requestOpsStrict<ServiceOrderItem>(`/ops/service-orders/${id}/step`, { method: "POST", body: JSON.stringify({ step }) }),
   listPreventive: () =>
     requestOps("/ops/preventive", undefined, () => ({
       plans: fallbackStore.preventivePlans,
@@ -1023,29 +930,9 @@ export const opsApi = {
       return plan;
     }),
   listPartsAndRequests: () =>
-    requestOps("/ops/parts", undefined, () => ({ catalog: fallbackStore.parts, requests: fallbackStore.partRequests })),
+    requestOpsStrict<{ catalog: PartCatalogItem[]; requests: PartRequestItem[] }>("/ops/parts"),
   createPartRequest: (payload: { part_id: string; vehicle_id: string; vehicle_plate: string; unit_id?: string; unit_name?: string; quantity: number }) =>
-    requestOps("/ops/parts/requests", { method: "POST", body: JSON.stringify(payload) }, () => {
-      const part = fallbackStore.parts.find((p) => p.id === payload.part_id) ?? firstItem(fallbackStore.parts);
-      const created: PartRequestItem = {
-        id: `REQ-${String(fallbackStore.partRequests.length + 1).padStart(4, "0")}`,
-        code: `REQ-${String(fallbackStore.partRequests.length + 1).padStart(4, "0")}`,
-        part_id: part.id,
-        part_name: part.name,
-        part_sku: part.sku,
-        vehicle_id: payload.vehicle_id,
-        vehicle_plate: payload.vehicle_plate,
-        unit_id: payload.unit_id ?? "unit-sbc",
-        unit_name: payload.unit_name ?? "São Bernardo/SP",
-        quantity: payload.quantity,
-        unit_cost: part.unit_cost,
-        total_cost: part.unit_cost * payload.quantity,
-        status: "pending",
-        created_at: new Date().toISOString(),
-      };
-      fallbackStore.partRequests = [created, ...fallbackStore.partRequests];
-      return created;
-    }),
+    requestOpsStrict<PartRequestItem>("/ops/parts/requests", { method: "POST", body: JSON.stringify(payload) }),
   listStock: () =>
     requestOps("/ops/stock", undefined, () => ({ items: fallbackStore.stockItems, movements: fallbackStore.stockMovements })),
   printStockLabels: (itemIds: string[], format: "thermal_zebra" | "a4_sheet") =>

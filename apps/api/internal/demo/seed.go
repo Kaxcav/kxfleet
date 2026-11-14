@@ -238,6 +238,10 @@ func (s *Service) purge(ctx context.Context) ([]string, error) {
 		if err := q.NullDemoWorkOrderSourceNCs(ctx, tenantIDs); err != nil {
 			return err
 		}
+		// Núcleo de manutenção (0015) antes de vehicles/units por FK.
+		if err := purgeMaintenance(ctx, tx, tenantIDs); err != nil {
+			return err
+		}
 		for _, del := range []func(context.Context, []uuid.UUID) error{
 			q.DeleteDemoNotifications, q.DeleteDemoAlerts, q.DeleteDemoAlertRules,
 			q.DeleteDemoWorkOrders, q.DeleteDemoNonconformities, q.DeleteDemoChecklistPhotos,
@@ -327,7 +331,10 @@ func (s *Service) buildCatalog(ctx context.Context, opts SeedOptions) (*seedWorl
 		TenantTransnorte: trans, TenantLogsul: logsul,
 	}}
 	err = s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
-		return insertCatalog(ctx, dbgen.New(tx), world)
+		if err := insertCatalog(ctx, dbgen.New(tx), world); err != nil {
+			return err
+		}
+		return seedMaintenance(ctx, tx, world)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("demo: catálogo: %w", err)

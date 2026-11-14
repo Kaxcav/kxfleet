@@ -94,9 +94,7 @@ func TestRoutesListOperationalModules(t *testing.T) {
 		keys []string
 	}{
 		{"/v1/ops/boards", []string{"items", "offenders"}},
-		{"/v1/ops/service-orders", []string{"items", "service_centers"}},
 		{"/v1/ops/preventive", []string{"plans", "calculators", "ruler"}},
-		{"/v1/ops/parts", []string{"catalog", "requests"}},
 		{"/v1/ops/stock", []string{"items", "movements"}},
 		{"/v1/ops/acquisitions", []string{"acquisitions", "budgets", "distributors"}},
 		{"/v1/ops/robots", []string{"items"}},
@@ -153,37 +151,8 @@ func TestKanbanCardWorkflow(t *testing.T) {
 	require.Equal(t, "col-triagem", other.Items[0].Cards[0].ColumnID, "outro tenant deve receber seed independente")
 }
 
-func TestServiceOrderParentChildAndStep(t *testing.T) {
-	handler, _ := newTestHandler()
-	tenant := "tenant-orders"
-	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/service-orders", map[string]any{
-		"parent_id": "os-e2e", "title": "OS Filha: teste de estanqueidade", "category": "Freios",
-	}, tenant)
-	require.Equal(t, http.StatusCreated, response.Code, response.Body.String())
-	created := decodeBody[ServiceOrderItem](t, response)
-	require.Equal(t, "os-e2e", created.ParentID)
-	require.Equal(t, "open", created.Step)
-	require.NotEmpty(t, created.ID)
-	require.NotEmpty(t, created.ExternalToken)
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/service-orders/"+created.ID+"/step", map[string]string{"step": "completed"}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	completed := decodeBody[ServiceOrderItem](t, response)
-	require.Equal(t, "completed", completed.Step)
-	require.NotEmpty(t, completed.CompletedAt)
-
-	response = requestJSON(t, handler, http.MethodGet, "/v1/ops/service-orders", nil, tenant)
-	orders := decodeBody[struct {
-		Items []ServiceOrderItem `json:"items"`
-	}](t, response)
-	for _, order := range orders.Items {
-		if order.ID == "os-e2e" {
-			require.Equal(t, 2, order.ChildrenCount)
-			return
-		}
-	}
-	t.Fatal("OS pai não encontrada")
-}
+// OS e Peças migraram para o backend relacional (migration 0015); a cobertura
+// end-to-end vive em maintenance_acceptance_test.go (testcontainers + RLS).
 
 func TestPreventivePlanAndCalculatorExecution(t *testing.T) {
 	handler, _ := newTestHandler()
@@ -211,16 +180,7 @@ func TestPreventivePlanAndCalculatorExecution(t *testing.T) {
 func TestStockReplenishmentQuotesAndBestMix(t *testing.T) {
 	handler, _ := newTestHandler()
 	tenant := "tenant-supply"
-	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/parts/requests", map[string]any{
-		"part_id": "freio", "vehicle_id": "vehicle-e2e", "vehicle_plate": "ABC1D23", "quantity": 2,
-	}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	partRequest := decodeBody[PartRequestItem](t, response)
-	require.Equal(t, "REQ-0004", partRequest.Code)
-	require.Equal(t, 2560.0, partRequest.TotalCost)
-	require.Equal(t, "pending", partRequest.Status)
-
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/stock/print-labels", map[string]any{"item_ids": []string{"stk-02", "stk-03"}, "format": "thermal_zebra"}, tenant)
+	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/stock/print-labels", map[string]any{"item_ids": []string{"stk-02", "stk-03"}, "format": "thermal_zebra"}, tenant)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	printed := decodeBody[map[string]any](t, response)
 	require.Equal(t, 2.0, printed["printed"])
@@ -351,11 +311,7 @@ func TestActiveTenantPrecedence(t *testing.T) {
 
 func TestValidationAndNotFound(t *testing.T) {
 	handler, _ := newTestHandler()
-	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/service-orders/missing/step", map[string]string{"step": "completed"}, "tenant-errors")
-	require.Equal(t, http.StatusNotFound, response.Code)
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/service-orders/os-e2e/step", map[string]string{"step": "invalid"}, "tenant-errors")
-	require.Equal(t, http.StatusBadRequest, response.Code)
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/boards/board-manutencao/cards/card-01/move", map[string]string{"column_id": "missing"}, "tenant-errors")
+	response := requestJSON(t, handler, http.MethodPost, "/v1/ops/boards/board-manutencao/cards/card-01/move", map[string]string{"column_id": "missing"}, "tenant-errors")
 	require.Equal(t, http.StatusBadRequest, response.Code)
 	response = requestJSON(t, handler, http.MethodGet, "/v1/public/ext/invalid/token", nil, "")
 	require.Equal(t, http.StatusBadRequest, response.Code)

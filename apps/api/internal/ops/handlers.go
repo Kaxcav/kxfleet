@@ -72,6 +72,15 @@ func activeTenant(r *http.Request) string {
 	return "tenant-transnorte"
 }
 
+func opsPrincipal(w http.ResponseWriter, r *http.Request) (httpx.Principal, bool) {
+	p, ok := httpx.PrincipalFrom(r.Context())
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "autenticação necessária"})
+		return httpx.Principal{}, false
+	}
+	return p, true
+}
+
 func writeJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
@@ -253,121 +262,52 @@ func (a *API) toggleCardTask(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) listServiceOrders(w http.ResponseWriter, r *http.Request) {
-	err := a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		writeJSON(w, http.StatusOK, map[string]any{"items": state.ServiceOrders, "service_centers": state.ServiceCenters})
-		return nil
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	orders, centers, err := a.svc.ListMaintenance(r.Context(), p.Scope)
 	if err != nil {
 		writeServiceError(w, err)
+		return
 	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": orders, "service_centers": centers})
 }
 
 func (a *API) createServiceOrder(w http.ResponseWriter, r *http.Request) {
-	var order ServiceOrderItem
-	if !decodeJSON(w, r, &order) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
 		return
 	}
-	order.ID = newID("os")
-	order.Code = fmt.Sprintf("OS-%d-%04d", time.Now().Year(), 0)
-	order.Step = "open"
-	order.ActualCost = 0
-	order.StartedAt = nowISO()
-	order.CompletedAt = ""
-	order.ExternalToken = newID("ext-os")
-	order.ChildrenCount = 0
-	order.ChatMessages = []ServiceOrderChatMessage{}
-	if order.VehicleID == "" {
-		order.VehicleID = "vehicle-e2e"
+	var in ServiceOrderItem
+	if !decodeJSON(w, r, &in) {
+		return
 	}
-	if order.VehiclePlate == "" {
-		order.VehiclePlate = "ABC1D23"
-	}
-	if order.UnitID == "" {
-		order.UnitID = "unit-sbc"
-	}
-	if order.UnitName == "" {
-		order.UnitName = "São Bernardo/SP"
-	}
-	if order.Kind == "" {
-		order.Kind = "corrective"
-	}
-	if order.Category == "" {
-		order.Category = "Freios"
-	}
-	if order.Title == "" {
-		order.Title = "Nova Ordem de Serviço"
-	}
-	if order.WorkshopID == "" {
-		order.WorkshopID = "sc-01"
-	}
-	if order.WorkshopName == "" {
-		order.WorkshopName = "Oficina Central — Box 01"
-	}
-	if order.OdometerKM == 0 {
-		order.OdometerKM = 412880
-	}
-	if order.EstimatedCost == 0 {
-		order.EstimatedCost = 950
-	}
-	if order.SLAHours == 0 {
-		order.SLAHours = 8
-	}
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		order.Code = fmt.Sprintf("OS-%d-%04d", time.Now().Year(), 850+len(state.ServiceOrders))
-		if order.ParentID != "" {
-			parentFound := false
-			for index := range state.ServiceOrders {
-				if state.ServiceOrders[index].ID == order.ParentID {
-					state.ServiceOrders[index].ChildrenCount++
-					parentFound = true
-					break
-				}
-			}
-			if !parentFound {
-				return ErrNotFound
-			}
-		}
-		state.ServiceOrders = append([]ServiceOrderItem{order}, state.ServiceOrders...)
-		return nil
-	})
+	out, err := a.svc.CreateServiceOrder(r.Context(), p.Scope, in)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, order)
+	writeJSON(w, http.StatusCreated, out)
 }
 
 func (a *API) advanceServiceOrder(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
 	var request struct {
 		Step string `json:"step"`
 	}
 	if !decodeJSON(w, r, &request) {
 		return
 	}
-	validSteps := map[string]bool{"open": true, "in_progress": true, "waiting_parts": true, "waiting_approval": true, "completed": true}
-	if !validSteps[request.Step] {
-		writeServiceError(w, validationError("step inválido"))
-		return
-	}
-	var order ServiceOrderItem
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		for index := range state.ServiceOrders {
-			if state.ServiceOrders[index].ID == chi.URLParam(r, "id") {
-				state.ServiceOrders[index].Step = request.Step
-				if request.Step == "completed" {
-					state.ServiceOrders[index].CompletedAt = nowISO()
-				}
-				order = responseCopy(state.ServiceOrders[index])
-				return nil
-			}
-		}
-		return ErrNotFound
-	})
+	out, err := a.svc.AdvanceServiceOrder(r.Context(), p.Scope, chi.URLParam(r, "id"), request.Step)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, order)
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (a *API) listPreventive(w http.ResponseWriter, r *http.Request) {
@@ -444,62 +384,33 @@ func (a *API) executeCalculator(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) listParts(w http.ResponseWriter, r *http.Request) {
-	err := a.svc.view(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		writeJSON(w, http.StatusOK, map[string]any{"catalog": state.Parts, "requests": state.PartRequests})
-		return nil
-	})
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	catalog, requests, err := a.svc.ListParts(r.Context(), p.Scope)
 	if err != nil {
 		writeServiceError(w, err)
+		return
 	}
+	writeJSON(w, http.StatusOK, map[string]any{"catalog": catalog, "requests": requests})
 }
 
 func (a *API) createPartRequest(w http.ResponseWriter, r *http.Request) {
-	var request PartRequestItem
-	if !decodeJSON(w, r, &request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
 		return
 	}
-	if request.PartID == "" {
-		writeServiceError(w, validationError("part_id é obrigatório"))
+	var in PartRequestItem
+	if !decodeJSON(w, r, &in) {
 		return
 	}
-	if request.Quantity <= 0 {
-		writeServiceError(w, validationError("quantity deve ser maior que zero"))
-		return
-	}
-	if request.UnitID == "" {
-		request.UnitID = "unit-sbc"
-	}
-	if request.UnitName == "" {
-		request.UnitName = "São Bernardo/SP"
-	}
-	request.Status = "pending"
-	request.CreatedAt = nowISO()
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		var part *PartCatalogItem
-		for index := range state.Parts {
-			if state.Parts[index].ID == request.PartID {
-				part = &state.Parts[index]
-				break
-			}
-		}
-		if part == nil {
-			return ErrNotFound
-		}
-		code := fmt.Sprintf("REQ-%04d", len(state.PartRequests)+1)
-		request.ID = code
-		request.Code = code
-		request.PartName = part.Name
-		request.PartSKU = part.SKU
-		request.UnitCost = part.UnitCost
-		request.TotalCost = part.UnitCost * float64(request.Quantity)
-		state.PartRequests = append([]PartRequestItem{request}, state.PartRequests...)
-		return nil
-	})
+	out, err := a.svc.CreatePartRequest(r.Context(), p.Scope, in)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, request)
+	writeJSON(w, http.StatusCreated, out)
 }
 
 func (a *API) listStock(w http.ResponseWriter, r *http.Request) {
