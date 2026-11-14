@@ -2160,6 +2160,13 @@ const endpoints = makeApi([
     path: "/auth/entra/start",
     alias: "entraStart",
     requestFormat: "json",
+    parameters: [
+      {
+        name: "tenant",
+        type: "Query",
+        schema: z.string(),
+      },
+    ],
     response: z.void(),
     errors: [
       {

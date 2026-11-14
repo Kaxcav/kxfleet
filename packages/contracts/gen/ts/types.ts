@@ -2420,7 +2420,10 @@ export interface operations {
     };
     entraStart: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Slug do tenant cujo Entra ID federado será usado. */
+                tenant: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

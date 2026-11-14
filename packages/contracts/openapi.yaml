@@ -232,6 +232,13 @@ paths:
       tags: [auth]
       summary: Início do fluxo OIDC Entra ID (fase 2 — responde 501 na fase A)
       security: []
+      parameters:
+        - name: tenant
+          in: query
+          required: true
+          description: Slug do tenant cujo Entra ID federado será usado.
+          schema:
+            type: string
       responses:
         "302":
           description: Redirect para o autorizador do Entra ID

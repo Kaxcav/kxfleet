@@ -40,11 +40,13 @@ func problemOf(err error) genapi.Problem {
 		detail = "Token inexistente ou já utilizado"
 	case errors.Is(err, ErrTokenExpired):
 		status, code, title = 401, httpx.CodeTokenExpired, "Token expirado"
-	case errors.Is(err, ErrForbidden), errors.Is(err, ErrTenantNotAllowed):
+	case errors.Is(err, ErrForbidden), errors.Is(err, ErrTenantNotAllowed), errors.Is(err, ErrUserNotProvisioned):
 		status, code, title = 403, httpx.CodeForbidden, "Acesso negado"
 	case errors.Is(err, ErrInvalidRequest):
 		status, code, title = 400, httpx.CodeValidationFailed, "Requisição inválida"
 		detail = err.Error()
+	case errors.Is(err, ErrSSONotConfigured):
+		status, code, title = 404, httpx.CodeNotFound, "SSO não configurado"
 	}
 	p := genapi.Problem{Type: "urn:kxfleet:" + code, Title: title, Status: status}
 	if detail != "" {
@@ -270,14 +272,7 @@ func (h *Handlers) AcceptInvite(ctx context.Context, request genapi.AcceptInvite
 	}, nil
 }
 
-// Entra ID — fase 2 (contrato reservado): 501 not_implemented.
-func (h *Handlers) EntraStart(_ context.Context, _ genapi.EntraStartRequestObject) (genapi.EntraStartResponseObject, error) {
-	return nil, errNotImplemented
-}
 
-func (h *Handlers) EntraCallback(_ context.Context, _ genapi.EntraCallbackRequestObject) (genapi.EntraCallbackResponseObject, error) {
-	return nil, errNotImplemented
-}
 
 // Bootstrap — quem é, em qual tenant, com quais permissões.
 func (h *Handlers) Bootstrap(ctx context.Context, request genapi.BootstrapRequestObject) (genapi.BootstrapResponseObject, error) {
