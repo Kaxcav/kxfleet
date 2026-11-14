@@ -80,20 +80,7 @@ func run() error {
 		Push:  notifications.NewExpoPushSender(cfg.ExpoAccessToken),
 	})
 
-	svc := identity.NewService(identity.Deps{
-		Pools:     pools,
-		Redis:     rdb,
-		Sessions:  auth.NewSessionStore(rdb, cfg.SessionSecret),
-		JWT:       signer,
-		MailQueue: notifSvc,
-		Cfg: identity.Config{
-			WebOrigin: cfg.WebOrigin,
-			DemoMode:  cfg.DemoMode,
-		},
-	})
-
-	// Etapa 4 — catálogo: chave de campo (CNH/documento) decodificada no boot
-	// (falha rápida, Parte 8.5) e cliente S3-compatível do presign de logo.
+	// Chave de campo (CNH/documento/SSO) decodificada no boot (falha rápida, Parte 8.5).
 	fieldKey, err := base64.StdEncoding.DecodeString(cfg.FieldKeyK1B64)
 	if err != nil || len(fieldKey) != 32 {
 		return errors.New("main: FIELD_KEY_K1_B64 deve ser base64 de 32 bytes")
@@ -101,6 +88,22 @@ func run() error {
 	if !auth.ValidFieldKeyVersion(cfg.FieldKeyVersion) {
 		return errors.New("main: FIELD_KEY_VERSION deve seguir o formato k1, k2, ...")
 	}
+
+	svc := identity.NewService(identity.Deps{
+		Pools:           pools,
+		Redis:           rdb,
+		Sessions:        auth.NewSessionStore(rdb, cfg.SessionSecret),
+		JWT:             signer,
+		MailQueue:       notifSvc,
+		FieldKey:        fieldKey,
+		FieldKeyVersion: cfg.FieldKeyVersion,
+		Cfg: identity.Config{
+			WebOrigin: cfg.WebOrigin,
+			DemoMode:  cfg.DemoMode,
+		},
+	})
+
+	// Etapa 4 — catálogo: cliente S3-compatível do presign de logo.
 	s3Client := kxs3.New(kxs3.Config{
 		Endpoint:  cfg.S3Endpoint,
 		Bucket:    cfg.S3Bucket,

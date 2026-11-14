@@ -43,33 +43,45 @@ type MailEnqueuer interface {
 
 // Service implementa a interface identity da Parte 8.4.
 type Service struct {
-	pools     *kxdb.Pools
-	limiter   *auth.Limiter
-	lockout   *auth.Lockout
-	sessions  *auth.SessionStore
-	jwt       *auth.JWTSigner
-	mailQueue MailEnqueuer
-	cfg       Config
+	pools           *kxdb.Pools
+	redis           *redis.Client
+	fieldKey        []byte
+	fieldKeyVersion string
+	limiter         *auth.Limiter
+	lockout         *auth.Lockout
+	sessions        *auth.SessionStore
+	jwt             *auth.JWTSigner
+	mailQueue       MailEnqueuer
+	cfg             Config
 }
 
 // Deps do construtor — montadas em cmd/api/main.go e nos testes.
 type Deps struct {
-	Pools     *kxdb.Pools
-	Redis     *redis.Client
-	Sessions  *auth.SessionStore
-	JWT       *auth.JWTSigner
-	MailQueue MailEnqueuer // fila de notifications (Etapa 6)
-	Cfg       Config
+	Pools           *kxdb.Pools
+	Redis           *redis.Client
+	Sessions        *auth.SessionStore
+	JWT             *auth.JWTSigner
+	MailQueue       MailEnqueuer // fila de notifications (Etapa 6)
+	FieldKey        []byte
+	FieldKeyVersion string
+	Cfg             Config
 }
 
 func NewService(d Deps) *Service {
+	fieldKeyVersion := d.FieldKeyVersion
+	if fieldKeyVersion == "" {
+		fieldKeyVersion = auth.FieldKeyVersion
+	}
 	return &Service{
-		pools:     d.Pools,
-		limiter:   auth.NewLimiter(d.Redis),
-		lockout:   auth.NewLockout(d.Redis),
-		sessions:  d.Sessions,
-		jwt:       d.JWT,
-		mailQueue: d.MailQueue,
-		cfg:       d.Cfg,
+		pools:           d.Pools,
+		redis:           d.Redis,
+		fieldKey:        d.FieldKey,
+		fieldKeyVersion: fieldKeyVersion,
+		limiter:         auth.NewLimiter(d.Redis),
+		lockout:         auth.NewLockout(d.Redis),
+		sessions:        d.Sessions,
+		jwt:             d.JWT,
+		mailQueue:       d.MailQueue,
+		cfg:             d.Cfg,
 	}
 }
