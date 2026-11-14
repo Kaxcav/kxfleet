@@ -1,7 +1,6 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "contracts/gen/ts/types";
-import { applyBranding, cacheBranding, normalizeSadaBranding } from "./branding";
-import { cloudResilientFetch } from "./cloud-fallback";
+import { applyBranding, cacheBranding } from "./branding";
 
 export type Bootstrap = components["schemas"]["Bootstrap"];
 export type LoginResponse = components["schemas"]["LoginResponse"];
@@ -40,7 +39,7 @@ const middleware: Middleware = {
   },
 };
 
-export const api = createClient<paths>({ baseUrl: API_URL, credentials: "include", fetch: cloudResilientFetch });
+export const api = createClient<paths>({ baseUrl: API_URL, credentials: "include" });
 api.use(middleware);
 
 export function setCsrfToken(token: string | undefined): void { csrfToken = token; }
@@ -53,15 +52,6 @@ export async function getBootstrap(tenant?: string): Promise<Bootstrap> {
   const { data, error, response } = await api.GET("/bootstrap", { params: { query: { tenant } } });
   if (error) throw errorFrom(response.status, error);
   if (!data) throw new ApiError(500);
-  data.active_tenant.name = data.active_tenant.name.toLowerCase().includes("logsul")
-    ? "SADA Logística & Pátios"
-    : "SADA Transportes";
-  data.active_tenant.branding = normalizeSadaBranding(data.active_tenant.branding) ?? data.active_tenant.branding;
-  data.tenants = data.tenants.map((t) => ({
-    ...t,
-    name: t.name.toLowerCase().includes("logsul") ? "SADA Logística & Pátios" : "SADA Transportes",
-    branding: normalizeSadaBranding(t.branding) ?? t.branding,
-  }));
   setCsrfToken(data.csrf_token);
   setActiveTenant(data.active_tenant.id);
   cacheBranding(data.active_tenant.id, data.active_tenant.branding);
