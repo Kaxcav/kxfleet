@@ -220,7 +220,7 @@ export function OrquestradorPage() {
           Construtor Visual de Fluxo Flutuável (Canvas DAG)
         </CardTitle>
         <CardDescription>
-          Arraste e solte as etapas. Conecte saídas lógicas de checklists para direcionar veículos no pátio da SADA automaticamente.
+          Arraste e solte as etapas. Conecte saídas lógicas de checklists para direcionar veículos no pátio automaticamente.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -324,7 +324,7 @@ export function OrquestradorPage() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
-            <Label className="text-xs">Placa do Veículo (SADA)</Label>
+            <Label className="text-xs">Placa do Veículo</Label>
             <Input value={simPlate} onChange={(e) => setSimPlate(e.target.value)} className="focus-visible:ring-ring" />
           </div>
           <div className="space-y-1.5">
@@ -332,7 +332,7 @@ export function OrquestradorPage() {
             <Select value={simResult} onValueChange={setSimResult}>
               <SelectTrigger className="focus:ring-ring"><SelectValue/></SelectTrigger>
               <SelectContent>
-                <SelectItem value="approved">Aprovado (Verde SADA)</SelectItem>
+                <SelectItem value="approved">Aprovado</SelectItem>
                 <SelectItem value="critical">Reprovado c/ NC Crítica (Vermelho)</SelectItem>
                 <SelectItem value="confidential">Aprovado mas c/ Campo Sigiloso (Carbono)</SelectItem>
               </SelectContent>
@@ -344,7 +344,7 @@ export function OrquestradorPage() {
       
       <div className="lg:col-span-2">
         <EnterpriseExcelGrid 
-          title="Matriz de Etapas do Fluxo SADA" 
+          title="Matriz de Etapas do Fluxo" 
           subtitle="Lista completa de checklists orquestrados no Pátio Zero-KM e oficinas."
           moduleName="orquestrador" 
           rows={gridRows} 
@@ -358,7 +358,7 @@ export function OrquestradorPage() {
     {query.data && query.data.items.length > 0 && (
       <Card className="border-border">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Automações de API em Background (Integração Sistemas SADA)</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Automações de API em Background (Integração de Sistemas)</CardTitle>
           <CardDescription>Integrações assíncronas do sistema.</CardDescription>
         </CardHeader>
         <CardContent>
@@ -417,7 +417,7 @@ export function OrquestradorPage() {
             <Select value={newEdgeCondition} onValueChange={(v) => setNewEdgeCondition(v as ChecklistFlowEdge["condition"])}>
               <SelectTrigger className="focus:ring-ring"><SelectValue/></SelectTrigger>
               <SelectContent>
-                <SelectItem value="on_approved">Aprovado (Verde SADA)</SelectItem>
+                <SelectItem value="on_approved">Aprovado</SelectItem>
                 <SelectItem value="on_restrictions">Com Restrições (Âmbar)</SelectItem>
                 <SelectItem value="on_critical_nc">Reprovado / NC Crítica (Vermelho)</SelectItem>
                 <SelectItem value="on_confidential_flag">Campo Sigiloso / Auditoria (Carbono)</SelectItem>

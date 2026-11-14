@@ -277,7 +277,7 @@ export function IndicadoresPage() {
       insightText: "Análise processada com proteção DLP ativa. Nenhuma exposição de campos sigilosos (LGPD Art. 46).",
       dataPoints: [
         { label: "Pátio Zero-KM", value: 34, department: "Operações Cegonheira" },
-        { label: "Oficina Manutenção", value: 21, department: "Manutenção SADA" },
+        { label: "Oficina Manutenção", value: 21, department: "Manutenção" },
         { label: "QSMS Liberação", value: 9, department: "QSMS & Segurança" },
       ],
     };
@@ -306,7 +306,7 @@ export function IndicadoresPage() {
       dimension: w.dimension,
       label: dp.label,
       value: dp.value,
-      dept: dp.department ?? "SADA Transportes",
+      dept: dp.department ?? "Operações",
       anomaly: dp.anomaly ? "Sim (Z-Score > 2.0)" : "Normal",
     }))
   );
@@ -324,7 +324,7 @@ export function IndicadoresPage() {
   return (
     <div className="pb-20">
       <PageHeader
-        title="Indicadores SADA Transportes & Self-Service BI"
+        title="Indicadores & Self-Service BI"
         description={`Análise de ${dates.from.split("-").reverse().join("/")} a ${dates.to.split("-").reverse().join("/")} · Leitura inteligente de subtipos de checklists cegonheiros com proteção DLP/LGPD.`}
       />
       <Tabs

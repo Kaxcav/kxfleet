@@ -97,7 +97,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
         {bootstrap.tenants.length > 1 ? (
           <div>
             <Label htmlFor="tenant-selector" className="sr-only">
-              Empresa SADA ativa
+              Empresa ativa
             </Label>
             <Select
               value={bootstrap.active_tenant.id}
@@ -129,7 +129,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
           </div>
         ) : (
           <span className="text-[13px] font-semibold text-muted-foreground">
-            SADA Transportes
+            {bootstrap.active_tenant.branding?.name ?? bootstrap.active_tenant.name}
           </span>
         )}
 
@@ -158,7 +158,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
               <SelectValue placeholder="Todos os polos" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Todos os polos SADA</SelectItem>
+              <SelectItem value="all">Todos os polos</SelectItem>
               {bootstrap.units.map((unit) => (
                 <SelectItem key={unit.id} value={unit.id}>
                   {unit.name}
@@ -325,7 +325,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
       <CommandDialog
         open={commandOpen}
         onOpenChange={setCommandOpen}
-        title="Navegação Rápida SADA"
+        title="Navegação Rápida"
         description="Busque por placa cegonheira, chassi ou operador, ou salte para qualquer módulo."
       >
         <CommandInput
@@ -338,8 +338,8 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
           aria-label="Buscar placa, frota ou motorista"
         />
         <CommandList>
-          <CommandEmpty>Pressione Enter para localizar veículos na frota SADA.</CommandEmpty>
-          <CommandGroup heading="Módulos Operacionais SADA">
+          <CommandEmpty>Pressione Enter para localizar veículos na frota.</CommandEmpty>
+          <CommandGroup heading="Módulos Operacionais">
             {navigation
               .flatMap((group) => group.items)
               .map((item) => (

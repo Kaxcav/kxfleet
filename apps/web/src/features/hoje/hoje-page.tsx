@@ -78,7 +78,7 @@ export function HojePage() {
     onSuccess: (_, variables) => {
       toast.success(
         variables.type === "create_work_order"
-          ? "Ordem de serviço criada na oficina SADA."
+          ? "Ordem de serviço criada na oficina."
           : variables.type === "block"
             ? "Conjunto cegonheiro bloqueado na portaria."
             : "Conjunto cegonheiro liberado para viagem."
@@ -100,7 +100,7 @@ export function HojePage() {
   if (query.error) {
     return (
       <>
-        <PageHeader title="Central de Operações SADA" />
+        <PageHeader title="Central de Operações" />
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       </>
     );
@@ -295,7 +295,7 @@ export function HojePage() {
         <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border/70 py-4">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <BellRing className="size-4 text-primary" aria-hidden="true" />
-            Alertas de Anomalia & Regras Operacionais SADA
+            Alertas de Anomalia & Regras Operacionais
           </CardTitle>
           <Button variant="ghost" size="sm" asChild className="h-7 text-xs font-medium">
             <a href={routeWithSearch("/alertas", search, { status: "triggered" })}>
@@ -307,7 +307,7 @@ export function HojePage() {
         <CardContent className="pt-4">
           {data.alerts_open.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              Nenhum desvio estatístico ativo. Todos os polos SADA operam dentro dos limites de SLA.
+              Nenhum desvio estatístico ativo. Todos os polos operam dentro dos limites de SLA.
             </p>
           ) : (
             <ul className="divide-y divide-border/70">
@@ -320,7 +320,7 @@ export function HojePage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={alert.severity} />
                       <strong className="text-sm font-semibold">
-                        {alert.rule_name ?? "Alerta operacional SADA"}
+                        {alert.rule_name ?? "Alerta operacional"}
                       </strong>
                     </div>
                     <p className="mt-1 text-xs tabular-nums text-muted-foreground">

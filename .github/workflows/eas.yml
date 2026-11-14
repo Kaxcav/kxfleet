@@ -34,31 +34,48 @@ jobs:
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
       EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Verifica segredos de build
+        id: guard
+        env:
+          EXPO_ACCESS_TOKEN: ${{ secrets.EXPO_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$EXPO_ACCESS_TOKEN" ] || [ -z "$EAS_PROJECT_ID" ] || [ -z "$EXPO_PUBLIC_API_URL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Build EAS pulado::Segredos ausentes (secret EXPO_ACCESS_TOKEN, vars EAS_PROJECT_ID e PUBLIC_API_URL). Configure-os em Settings → Secrets and variables → Actions para ativar o build mobile."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
 
-      - uses: pnpm/action-setup@v4
+      - if: steps.guard.outputs.configured == 'true'
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
+      - if: steps.guard.outputs.configured == 'true'
+        uses: pnpm/action-setup@v4
+
+      - if: steps.guard.outputs.configured == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
 
-      - uses: expo/expo-github-action@v8
+      - if: steps.guard.outputs.configured == 'true'
+        uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           packager: pnpm
           token: ${{ secrets.EXPO_ACCESS_TOKEN }}
 
       - name: pnpm install
+        if: steps.guard.outputs.configured == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Associa projeto EAS
+        if: steps.guard.outputs.configured == 'true'
         working-directory: apps/mobile
         run: |
-          : "${EAS_PROJECT_ID:?configure vars.EAS_PROJECT_ID}"
-          : "${EXPO_PUBLIC_API_URL:?configure vars.PUBLIC_API_URL}"
           eas init --id "$EAS_PROJECT_ID" --non-interactive
 
       - name: Build EAS preview ${{ matrix.platform }}
+        if: steps.guard.outputs.configured == 'true'
         working-directory: apps/mobile
         run: eas build --platform ${{ matrix.platform }} --profile preview --non-interactive
