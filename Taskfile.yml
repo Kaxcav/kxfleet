@@ -54,3 +54,8 @@ tasks:
     deps: [db:up]
     cmds:
       - cd apps/api && go run ./cmd/seed
+
+  bootstrap:
+    desc: "Provisiona o 1º parceiro + partner_admin em produção (sem demo). Env: DATABASE_URL_MIGRATE. Flags: -partner-slug, -partner-name, -admin-email, -admin-name [, -admin-password, -reset-password]. Ex.: task bootstrap -- -partner-slug acme -partner-name 'ACME' -admin-email admin@acme.com -admin-name Admin"
+    cmds:
+      - cd apps/api && go run ./cmd/bootstrap {{.CLI_ARGS}}
