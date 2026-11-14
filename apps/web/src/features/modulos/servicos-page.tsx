@@ -56,6 +56,55 @@ export function ServicosPage() {
   const [odometer, setOdometer] = useState(0);
   const [estimatedCost, setEstimatedCost] = useState(0);
   const [slaHours, setSlaHours] = useState(8);
+  const [centerDialogOpen, setCenterDialogOpen] = useState(false);
+  const [centerName, setCenterName] = useState("");
+  const [centerCnpj, setCenterCnpj] = useState("");
+  const [centerCity, setCenterCity] = useState("");
+  const [centerState, setCenterState] = useState("");
+  const [centerPhone, setCenterPhone] = useState("");
+  const [centerSegments, setCenterSegments] = useState("");
+  const [centerBoxes, setCenterBoxes] = useState(1);
+
+  const resetCenterForm = () => {
+    setCenterName("");
+    setCenterCnpj("");
+    setCenterCity("");
+    setCenterState("");
+    setCenterPhone("");
+    setCenterSegments("");
+    setCenterBoxes(1);
+  };
+
+  const createCenter = useMutation({
+    mutationFn: (payload: Partial<ServiceCenter>) => opsApi.createServiceCenter(payload),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ["servicos", tenantId, search.unit] });
+      setCenterDialogOpen(false);
+      resetCenterForm();
+      toast.success(`Oficina "${created.name}" cadastrada com sucesso.`);
+    },
+    onError: (error) => toast.error(`Não foi possível cadastrar a oficina: ${error.message}`),
+  });
+
+  const submitCenter = () => {
+    if (!centerName.trim()) {
+      toast.error("Informe o nome da oficina.");
+      return;
+    }
+    const segments = centerSegments
+      .split(",")
+      .map((segment) => segment.trim())
+      .filter(Boolean);
+    createCenter.mutate({
+      name: centerName.trim(),
+      cnpj: centerCnpj.trim(),
+      city: centerCity.trim(),
+      state: centerState.trim().toUpperCase(),
+      phone: centerPhone.trim(),
+      segments: segments.length > 0 ? segments : ["Geral"],
+      capacity_boxes: centerBoxes,
+    });
+  };
   const query = useQuery<ServicesData>({
     queryKey: ["servicos", tenantId, search.unit],
     queryFn: async () => {
@@ -150,7 +199,7 @@ export function ServicosPage() {
   };
 
   return <div>
-    <ModuleHeader slug="servicos" title="Serviços" description="OS Pai e Filha, execução por etapas, oficinas georreferenciadas e liberação da frota." actions={<><Badge variant="outline"><Wrench aria-hidden="true" />{ncs.length} NC(s) em andamento</Badge><Button onClick={() => openCreate()} disabled={vehicles.length === 0 || centers.length === 0}><Plus aria-hidden="true" />Nova OS</Button></>} />
+    <ModuleHeader slug="servicos" title="Serviços" description="OS Pai e Filha, execução por etapas, oficinas georreferenciadas e liberação da frota." actions={<><Badge variant="outline"><Wrench aria-hidden="true" />{ncs.length} NC(s) em andamento</Badge><Button onClick={() => setCenterDialogOpen(true)}><Plus aria-hidden="true" />Nova oficina</Button><Button onClick={() => openCreate()} disabled={vehicles.length === 0 || centers.length === 0}><Plus aria-hidden="true" />Nova OS</Button></>} />
     <section aria-label="Resumo de serviços" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <KpiTile label="OS corretivas em andamento" value={activeCorrective.length} intent={activeCorrective.length > 0 ? "warn" : "ok"} />
       <KpiTile label="Preventivas em andamento" value={preventive.length} intent="neutral" />
@@ -205,5 +254,50 @@ export function ServicosPage() {
     </div><DialogFooter><Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button><Button disabled={!title.trim() || !vehicleId || !workshopId || createOrder.isPending} onClick={submitOrder}><CheckCircle2 aria-hidden="true" />{createOrder.isPending ? "Criando..." : "Criar Ordem de Serviço"}</Button></DialogFooter></DialogContent></Dialog>
 
     <Dialog open={Boolean(chatOrder)} onOpenChange={(open) => { if (!open) setChatOrderId(undefined); }}><DialogContent><DialogHeader><DialogTitle>Histórico de chat da OS</DialogTitle><DialogDescription>{chatOrder?.code} · Mensagens trocadas com a oficina e a equipe interna.</DialogDescription></DialogHeader>{chatOrder?.chat_messages.length ? <ol className="max-h-96 space-y-4 overflow-y-auto">{chatOrder.chat_messages.map((message) => <li key={message.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{message.sender}</strong><Badge variant="outline">{message.role}</Badge></div><p className="mt-2 text-sm">{message.text}</p><time className="mt-2 block text-xs text-muted-foreground" dateTime={message.created_at}>{formatDateTime(message.created_at)}</time></li>)}</ol> : <EmptyState icon={MessageSquare} title="Nenhuma mensagem" description="O histórico desta OS ainda não possui mensagens." />}</DialogContent></Dialog>
+
+    <Dialog open={centerDialogOpen} onOpenChange={(open) => { setCenterDialogOpen(open); if (!open) resetCenterForm(); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Nova oficina</DialogTitle>
+          <DialogDescription>Cadastre uma oficina para compor a rede credenciada e receber ordens de serviço.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <Label htmlFor="center-name">Nome *</Label>
+            <Input id="center-name" value={centerName} onChange={(event) => setCenterName(event.target.value)} placeholder="Ex: Oficina Mecânica Central" className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="center-cnpj">CNPJ</Label>
+            <Input id="center-cnpj" value={centerCnpj} onChange={(event) => setCenterCnpj(event.target.value)} placeholder="00.000.000/0000-00" className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="center-phone">Telefone</Label>
+            <Input id="center-phone" value={centerPhone} onChange={(event) => setCenterPhone(event.target.value)} placeholder="(11) 99999-9999" className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="center-city">Cidade</Label>
+            <Input id="center-city" value={centerCity} onChange={(event) => setCenterCity(event.target.value)} placeholder="Ex: São Paulo" className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="center-state">UF (Estado)</Label>
+            <Input id="center-state" maxLength={2} value={centerState} onChange={(event) => setCenterState(event.target.value.toUpperCase())} placeholder="SP" className="mt-2" />
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="center-segments">Segmentos (separados por vírgula)</Label>
+            <Input id="center-segments" value={centerSegments} onChange={(event) => setCenterSegments(event.target.value)} placeholder="Ex: Freios, Suspensão, Motor" className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="center-boxes">Boxes</Label>
+            <Input id="center-boxes" type="number" min={1} value={centerBoxes} onChange={(event) => setCenterBoxes(Number.isFinite(event.target.valueAsNumber) ? Math.max(1, Math.trunc(event.target.valueAsNumber)) : 1)} className="mt-2" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => { setCenterDialogOpen(false); resetCenterForm(); }}>Cancelar</Button>
+          <Button disabled={!centerName.trim() || createCenter.isPending} onClick={submitCenter}>
+            <CheckCircle2 aria-hidden="true" />{createCenter.isPending ? "Salvando..." : "Salvar oficina"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>;
 }

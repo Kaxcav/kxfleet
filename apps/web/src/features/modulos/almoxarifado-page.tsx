@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDownToLine, Boxes, CheckCircle2, MapPin, Printer, QrCode, ShoppingBasket, Warehouse } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, Boxes, CheckCircle2, MapPin, Plus, Printer, QrCode, ShoppingBasket, Warehouse } from "lucide-react";
 import { toast } from "sonner";
 import {
-  Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EmptyState,
-  KpiTile, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Alert, AlertDescription, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox,
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState,
+  Input, KpiTile, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "ui";
 import { opsApi, type StockInventoryItem, type StockMovement } from "../../lib/ops-api";
@@ -32,6 +33,73 @@ export function AlmoxarifadoPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [labelFormat, setLabelFormat] = useState<LabelFormat>("thermal_zebra");
   const query = useQuery<StockData>({ queryKey: ["almoxarifado", tenantId], queryFn: () => opsApi.listStock() });
+  const partsQuery = useQuery({
+    queryKey: ["almoxarifado-parts", tenantId],
+    queryFn: () => opsApi.listPartsAndRequests(),
+  });
+  const catalog = partsQuery.data?.catalog ?? [];
+
+  const [stockDialogOpen, setStockDialogOpen] = useState(false);
+  const [stockPartId, setStockPartId] = useState("");
+  const [stockUnitId, setStockUnitId] = useState("none");
+  const [stockAisle, setStockAisle] = useState("");
+  const [stockShelf, setStockShelf] = useState("");
+  const [stockBin, setStockBin] = useState("");
+  const [stockBalance, setStockBalance] = useState(0);
+  const [stockReserved, setStockReserved] = useState(0);
+  const [stockMinimum, setStockMinimum] = useState(0);
+  const [stockReorderPoint, setStockReorderPoint] = useState(0);
+
+  const resetStockForm = () => {
+    setStockPartId("");
+    setStockUnitId("none");
+    setStockAisle("");
+    setStockShelf("");
+    setStockBin("");
+    setStockBalance(0);
+    setStockReserved(0);
+    setStockMinimum(0);
+    setStockReorderPoint(0);
+  };
+
+  const createStockItem = useMutation({
+    mutationFn: (payload: {
+      part_id: string;
+      unit_id?: string;
+      aisle: string;
+      shelf: string;
+      bin: string;
+      balance: number;
+      reserved: number;
+      minimum: number;
+      reorder_point: number;
+    }) => opsApi.createStockItem(payload),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ["almoxarifado", tenantId] });
+      setStockDialogOpen(false);
+      resetStockForm();
+      toast.success(`Item "${created.name ?? created.sku}" cadastrado no estoque.`);
+    },
+    onError: (error) => toast.error(`Não foi possível cadastrar o item no estoque: ${error.message}`),
+  });
+
+  const submitStockItem = () => {
+    if (!stockPartId) {
+      toast.error("Selecione uma peça do catálogo.");
+      return;
+    }
+    createStockItem.mutate({
+      part_id: stockPartId,
+      unit_id: stockUnitId && stockUnitId !== "none" ? stockUnitId : undefined,
+      aisle: stockAisle.trim(),
+      shelf: stockShelf.trim(),
+      bin: stockBin.trim(),
+      balance: stockBalance,
+      reserved: stockReserved,
+      minimum: stockMinimum,
+      reorder_point: stockReorderPoint,
+    });
+  };
   const printLabels = useMutation({
     mutationFn: ({ itemIds, format }: { itemIds: string[]; format: LabelFormat }) => opsApi.printStockLabels(itemIds, format),
     onSuccess: (result, variables) => {
@@ -73,6 +141,7 @@ export function AlmoxarifadoPage() {
 
   return <div>
     <ModuleHeader slug="almoxarifado" title="Almoxarifado" description="Endereçamento físico, etiquetas QR e ressuprimento P2P por unidade operacional." actions={<>
+      <Button onClick={() => setStockDialogOpen(true)}><Plus aria-hidden="true" />Novo item de estoque</Button>
       <Button variant="outline" disabled={filtered.length === 0 || printLabels.isPending} onClick={() => printLabels.mutate({ itemIds: printTargets, format: labelFormat })}><Printer aria-hidden="true" />{printLabels.isPending ? "Imprimindo..." : "Imprimir Etiquetas QR/Térmica"}</Button>
       <Button disabled={lowItems.length === 0 || replenishment.isPending} onClick={() => replenishment.mutate(unitId)}><ShoppingBasket aria-hidden="true" />{replenishment.isPending ? "Gerando..." : "Gerar Cesta de Ressuprimento"}</Button>
     </>} />
@@ -122,5 +191,98 @@ export function AlmoxarifadoPage() {
         })}</div></CardContent>
       </Card>
     </>}
+
+    <Dialog open={stockDialogOpen} onOpenChange={(open) => { setStockDialogOpen(open); if (!open) resetStockForm(); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Novo item de estoque</DialogTitle>
+          <DialogDescription>Cadastre a posição física e os níveis de estoque de uma peça no almoxarifado.</DialogDescription>
+        </DialogHeader>
+
+        {catalog.length === 0 ? (
+          <Alert>
+            <AlertTriangle className="size-4" aria-hidden="true" />
+            <AlertDescription>Cadastre uma peça no módulo Peças primeiro</AlertDescription>
+          </Alert>
+        ) : null}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <Label htmlFor="stock-part">Peça *</Label>
+            <Select value={stockPartId} onValueChange={setStockPartId} disabled={catalog.length === 0}>
+              <SelectTrigger id="stock-part" className="mt-2 w-full">
+                <SelectValue placeholder={catalog.length === 0 ? "Nenhuma peça disponível" : "Selecione uma peça"} />
+              </SelectTrigger>
+              <SelectContent>
+                {catalog.map((part) => (
+                  <SelectItem key={part.id} value={part.id}>
+                    {part.name} ({part.sku})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="sm:col-span-2">
+            <Label htmlFor="stock-unit-select">Unidade</Label>
+            <Select value={stockUnitId} onValueChange={setStockUnitId}>
+              <SelectTrigger id="stock-unit-select" className="mt-2 w-full">
+                <SelectValue placeholder="Selecione a unidade" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Sem unidade específica</SelectItem>
+                {units.map((unit) => (
+                  <SelectItem key={unit.id} value={unit.id}>
+                    {unit.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div>
+            <Label htmlFor="stock-aisle">Corredor</Label>
+            <Input id="stock-aisle" value={stockAisle} onChange={(event) => setStockAisle(event.target.value)} placeholder="Ex: A1" className="mt-2" />
+          </div>
+
+          <div>
+            <Label htmlFor="stock-shelf">Prateleira</Label>
+            <Input id="stock-shelf" value={stockShelf} onChange={(event) => setStockShelf(event.target.value)} placeholder="Ex: N1" className="mt-2" />
+          </div>
+
+          <div className="sm:col-span-2">
+            <Label htmlFor="stock-bin">Posição</Label>
+            <Input id="stock-bin" value={stockBin} onChange={(event) => setStockBin(event.target.value)} placeholder="Ex: P01" className="mt-2" />
+          </div>
+
+          <div>
+            <Label htmlFor="stock-balance">Saldo</Label>
+            <Input id="stock-balance" type="number" min={0} value={stockBalance} onChange={(event) => setStockBalance(Number.isFinite(event.target.valueAsNumber) ? Math.max(0, Math.trunc(event.target.valueAsNumber)) : 0)} className="mt-2" />
+          </div>
+
+          <div>
+            <Label htmlFor="stock-reserved">Reservado</Label>
+            <Input id="stock-reserved" type="number" min={0} value={stockReserved} onChange={(event) => setStockReserved(Number.isFinite(event.target.valueAsNumber) ? Math.max(0, Math.trunc(event.target.valueAsNumber)) : 0)} className="mt-2" />
+          </div>
+
+          <div>
+            <Label htmlFor="stock-minimum">Mínimo</Label>
+            <Input id="stock-minimum" type="number" min={0} value={stockMinimum} onChange={(event) => setStockMinimum(Number.isFinite(event.target.valueAsNumber) ? Math.max(0, Math.trunc(event.target.valueAsNumber)) : 0)} className="mt-2" />
+          </div>
+
+          <div>
+            <Label htmlFor="stock-reorder">Ponto de pedido</Label>
+            <Input id="stock-reorder" type="number" min={0} value={stockReorderPoint} onChange={(event) => setStockReorderPoint(Number.isFinite(event.target.valueAsNumber) ? Math.max(0, Math.trunc(event.target.valueAsNumber)) : 0)} className="mt-2" />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => { setStockDialogOpen(false); resetStockForm(); }}>Cancelar</Button>
+          <Button disabled={catalog.length === 0 || !stockPartId || createStockItem.isPending} onClick={submitStockItem}>
+            <CheckCircle2 aria-hidden="true" />{createStockItem.isPending ? "Salvando..." : "Salvar item de estoque"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>;
 }

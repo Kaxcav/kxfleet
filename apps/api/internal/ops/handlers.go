@@ -29,13 +29,16 @@ func (a *API) Routes() http.Handler {
 	r.Post("/boards/{boardId}/cards/{cardId}/tasks/{taskId}/toggle", a.toggleCardTask)
 	r.Get("/service-orders", a.listServiceOrders)
 	r.Post("/service-orders", a.createServiceOrder)
+	r.Post("/service-centers", a.createServiceCenter)
 	r.Post("/service-orders/{id}/step", a.advanceServiceOrder)
 	r.Get("/preventive", a.listPreventive)
 	r.Post("/preventive/plans", a.createPreventivePlan)
 	r.Post("/preventive/calculators/{id}/execute", a.executeCalculator)
 	r.Get("/parts", a.listParts)
+	r.Post("/parts-catalog", a.createPartCatalogItem)
 	r.Post("/parts/requests", a.createPartRequest)
 	r.Get("/stock", a.listStock)
+	r.Post("/stock-items", a.createStockItem)
 	r.Post("/stock/print-labels", a.printStockLabels)
 	r.Post("/stock/replenishment", a.generateReplenishment)
 	r.Get("/acquisitions", a.listAcquisitions)
@@ -221,6 +224,23 @@ func (a *API) createServiceOrder(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, out)
 }
 
+func (a *API) createServiceCenter(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in ServiceCenter
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateServiceCenter(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
 func (a *API) advanceServiceOrder(w http.ResponseWriter, r *http.Request) {
 	p, ok := opsPrincipal(w, r)
 	if !ok {
@@ -343,6 +363,23 @@ func (a *API) createPartRequest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, out)
 }
 
+func (a *API) createPartCatalogItem(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in PartCatalogItem
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreatePartCatalogItem(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
 func (a *API) listStock(w http.ResponseWriter, r *http.Request) {
 	p, ok := opsPrincipal(w, r)
 	if !ok {
@@ -354,6 +391,23 @@ func (a *API) listStock(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "movements": movements})
+}
+
+func (a *API) createStockItem(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in StockInventoryItem
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateStockItem(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
 }
 
 func (a *API) printStockLabels(w http.ResponseWriter, r *http.Request) {
@@ -663,38 +717,20 @@ func (a *API) listRegistries(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) createCustomField(w http.ResponseWriter, r *http.Request) {
-	var field CustomFieldDef
-	if !decodeJSON(w, r, &field) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
 		return
 	}
-	field.ID = newID("cf")
-	if field.Code == "" {
-		field.Code = "campo_" + uuid.NewString()
+	var in CustomFieldDef
+	if !decodeJSON(w, r, &in) {
+		return
 	}
-	if field.Label == "" {
-		field.Label = "Novo Campo Customizado"
-	}
-	if field.Entity == "" {
-		field.Entity = "vehicle"
-	}
-	if field.GroupName == "" {
-		field.GroupName = "Geral"
-	}
-	if field.FieldType == "" {
-		field.FieldType = "TEXT"
-	}
-	if field.Options == nil {
-		field.Options = []string{}
-	}
-	err := a.svc.update(r.Context(), activeTenant(r), func(state *TenantOpsState) error {
-		state.CustomFields = append([]CustomFieldDef{field}, state.CustomFields...)
-		return nil
-	})
+	out, err := a.svc.CreateCustomField(r.Context(), p.Scope, in)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, field)
+	writeJSON(w, http.StatusCreated, out)
 }
 
 func (a *API) createDriver(w http.ResponseWriter, r *http.Request) {

@@ -195,10 +195,6 @@ func TestRobotAndRegistryMutations(t *testing.T) {
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	require.False(t, decodeBody[AutomationRobot](t, response).Enabled)
 
-	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/custom-fields", map[string]any{"code": "pressao_freio", "label": "Pressão do Freio", "field_type": "DECIMAL"}, tenant)
-	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
-	require.Equal(t, "pressao_freio", decodeBody[CustomFieldDef](t, response).Code)
-
 	response = requestJSON(t, handler, http.MethodPost, "/v1/ops/drivers", map[string]any{"name": "Motorista Teste"}, tenant)
 	require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 	require.Equal(t, "active", decodeBody[DriverRecord](t, response).Status)

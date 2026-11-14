@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
 import { Activity, CheckCircle2, ClipboardCheck, Filter, Fuel, Gauge, Plus, Timer, Trash2, Truck, Wrench } from "lucide-react";
+import { toast } from "sonner";
 import {
-  Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState,
+  Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox,
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState,
   Input, KpiTile, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "ui";
@@ -164,11 +166,61 @@ function matchesAll(values: FilterValues, filters: OperationAnswerFilter[]): boo
 
 export function DadosOperacaoPage() {
   const search = useSearch({ strict: false });
+  const queryClient = useQueryClient();
   const { tenantId } = useBusinessContext();
   const [filters, setFilters] = useState<OperationAnswerFilter[]>([]);
   const [draftField, setDraftField] = useState("asset.plate");
   const [draftOperator, setDraftOperator] = useState<FilterOperator>("eq");
   const [draftValue, setDraftValue] = useState("");
+  const [fieldDialogOpen, setFieldDialogOpen] = useState(false);
+  const [fieldCode, setFieldCode] = useState("");
+  const [fieldLabel, setFieldLabel] = useState("");
+  const [fieldEntity, setFieldEntity] = useState<CustomFieldDef["entity"]>("vehicle");
+  const [fieldGroupName, setFieldGroupName] = useState("");
+  const [fieldType, setFieldType] = useState<CustomFieldDef["field_type"]>("TEXT");
+  const [fieldRequired, setFieldRequired] = useState(false);
+  const [fieldOptions, setFieldOptions] = useState("");
+
+  const resetFieldForm = () => {
+    setFieldCode("");
+    setFieldLabel("");
+    setFieldEntity("vehicle");
+    setFieldGroupName("");
+    setFieldType("TEXT");
+    setFieldRequired(false);
+    setFieldOptions("");
+  };
+
+  const createField = useMutation({
+    mutationFn: (payload: Partial<CustomFieldDef>) => opsApi.createCustomField(payload),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ["dados-operacao", tenantId, search.unit] });
+      setFieldDialogOpen(false);
+      resetFieldForm();
+      toast.success(`Campo "${created.label}" cadastrado com sucesso.`);
+    },
+    onError: (error) => toast.error(`Não foi possível cadastrar o campo: ${error.message}`),
+  });
+
+  const submitField = () => {
+    if (!fieldCode.trim() || !fieldLabel.trim()) {
+      toast.error("Informe o código e o rótulo do campo.");
+      return;
+    }
+    const options = fieldOptions
+      .split(",")
+      .map((opt) => opt.trim())
+      .filter(Boolean);
+    createField.mutate({
+      code: fieldCode.trim(),
+      label: fieldLabel.trim(),
+      entity: fieldEntity,
+      group_name: fieldGroupName.trim(),
+      field_type: fieldType,
+      required: fieldRequired,
+      options,
+    });
+  };
   const query = useQuery({
     queryKey: ["dados-operacao", tenantId, search.unit],
     queryFn: async () => {
@@ -228,7 +280,10 @@ export function DadosOperacaoPage() {
   };
 
   return <div>
-    <ModuleHeader slug="dados-operacao" title="Dados da operação" description="Telemetria de vistoria cruzada com o cadastro real de veículos do tenant." actions={<Badge variant="outline"><Activity aria-hidden="true" />{checklists.length} de {sourceChecklists.length} vistorias analisadas</Badge>} />
+    <ModuleHeader slug="dados-operacao" title="Dados da operação" description="Telemetria de vistoria cruzada com o cadastro real de veículos do tenant." actions={<>
+      <Badge variant="outline"><Activity aria-hidden="true" />{checklists.length} de {sourceChecklists.length} vistorias analisadas</Badge>
+      <Button onClick={() => setFieldDialogOpen(true)}><Plus aria-hidden="true" />Novo campo</Button>
+    </>} />
 
     <Card className="mb-6">
       <CardHeader><CardTitle className="flex items-center gap-2"><Filter className="size-5" aria-hidden="true" />Construtor de Filtros Avançados por Resposta de Pergunta (10 Operadores Rabbot v3+)</CardTitle><CardDescription>Combine critérios de ativos, vistorias, campos dinâmicos e qualquer resposta carregada. Os resultados e indicadores são atualizados em tempo real.</CardDescription></CardHeader>
@@ -278,5 +333,71 @@ export function DadosOperacaoPage() {
         </Card>
       </div>
     </>}
+
+    <Dialog open={fieldDialogOpen} onOpenChange={(open) => { setFieldDialogOpen(open); if (!open) resetFieldForm(); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Novo campo</DialogTitle>
+          <DialogDescription>Cadastre um campo personalizado para a operação.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="field-code">Código *</Label>
+            <Input id="field-code" value={fieldCode} onChange={(event) => setFieldCode(event.target.value)} placeholder="Ex: horimetro_motor" className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="field-label">Rótulo *</Label>
+            <Input id="field-label" value={fieldLabel} onChange={(event) => setFieldLabel(event.target.value)} placeholder="Ex: Horímetro do Motor" className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="field-entity">Entidade</Label>
+            <Select value={fieldEntity} onValueChange={(val) => setFieldEntity(val as CustomFieldDef["entity"])}>
+              <SelectTrigger id="field-entity" className="mt-2 w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="vehicle">Veículo (vehicle)</SelectItem>
+                <SelectItem value="checklist">Vistoria (checklist)</SelectItem>
+                <SelectItem value="service_order">Ordem de Serviço (service_order)</SelectItem>
+                <SelectItem value="driver">Motorista (driver)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="field-group">Grupo</Label>
+            <Input id="field-group" value={fieldGroupName} onChange={(event) => setFieldGroupName(event.target.value)} placeholder="Ex: Telemetria" className="mt-2" />
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="field-type">Tipo</Label>
+            <Select value={fieldType} onValueChange={(val) => setFieldType(val as CustomFieldDef["field_type"])}>
+              <SelectTrigger id="field-type" className="mt-2 w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="TEXT">Texto (TEXT)</SelectItem>
+                <SelectItem value="NUMERIC">Numérico inteiro (NUMERIC)</SelectItem>
+                <SelectItem value="DECIMAL">Decimal (DECIMAL)</SelectItem>
+                <SelectItem value="CURRENCY">Moeda (CURRENCY)</SelectItem>
+                <SelectItem value="DATETIME">Data e hora (DATETIME)</SelectItem>
+                <SelectItem value="SINGLE_CHOICE">Escolha única (SINGLE_CHOICE)</SelectItem>
+                <SelectItem value="MULTIPLE_CHOICE">Múltipla escolha (MULTIPLE_CHOICE)</SelectItem>
+                <SelectItem value="BOOLEAN">Booleano (BOOLEAN)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex items-center space-x-2 sm:col-span-2">
+            <Checkbox id="field-required" checked={fieldRequired} onCheckedChange={(checked) => setFieldRequired(checked === true)} />
+            <Label htmlFor="field-required" className="cursor-pointer text-sm font-medium leading-none">Obrigatório</Label>
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="field-options">Opções (separadas por vírgula)</Label>
+            <Input id="field-options" value={fieldOptions} onChange={(event) => setFieldOptions(event.target.value)} placeholder="Opção 1, Opção 2, Opção 3" className="mt-2" />
+            <p className="mt-1 text-xs text-muted-foreground">Relevante para SINGLE_CHOICE e MULTIPLE_CHOICE.</p>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => { setFieldDialogOpen(false); resetFieldForm(); }}>Cancelar</Button>
+          <Button disabled={!fieldCode.trim() || !fieldLabel.trim() || createField.isPending} onClick={submitField}>
+            <CheckCircle2 aria-hidden="true" />{createField.isPending ? "Salvando..." : "Salvar campo"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>;
 }

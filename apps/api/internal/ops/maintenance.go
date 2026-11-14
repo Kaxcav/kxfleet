@@ -73,6 +73,26 @@ func loadChatByOrder(ctx context.Context, tx pgx.Tx) (map[string][]ServiceOrderC
 	return byOrder, rows.Err()
 }
 
+const serviceCenterSelect = `
+  select sc.id::text, sc.name, sc.cnpj, sc.city, sc.state, sc.lat, sc.lng,
+         sc.distance_km::float8, sc.rating::float8, sc.segments, sc.capacity_boxes,
+         sc.phone, sc.homologated,
+         (select count(*) from service_orders o where o.workshop_id = sc.id and o.step <> 'completed')::int
+  from service_centers sc`
+
+func scanServiceCenter(row pgx.Row) (ServiceCenter, error) {
+	var c ServiceCenter
+	if err := row.Scan(&c.ID, &c.Name, &c.CNPJ, &c.City, &c.State, &c.Lat, &c.Lng,
+		&c.DistanceKM, &c.Rating, &c.Segments, &c.CapacityBoxes, &c.Phone, &c.Homologated,
+		&c.ActiveOrders); err != nil {
+		return ServiceCenter{}, err
+	}
+	if c.Segments == nil {
+		c.Segments = []string{}
+	}
+	return c, nil
+}
+
 // ListMaintenance devolve as OS (com chat e contagem de filhas) e as oficinas do
 // tenant (com ocupação de boxes calculada pelas OS abertas).
 func (s *Service) ListMaintenance(ctx context.Context, scope kxdb.Scope) ([]ServiceOrderItem, []ServiceCenter, error) {
@@ -105,21 +125,14 @@ func (s *Service) ListMaintenance(ctx context.Context, scope kxdb.Scope) ([]Serv
 			}
 		}
 
-		centerRows, err := tx.Query(ctx, `
-		  select sc.id::text, sc.name, sc.cnpj, sc.city, sc.state, sc.lat, sc.lng,
-		         sc.distance_km::float8, sc.rating::float8, sc.segments, sc.capacity_boxes,
-		         sc.phone, sc.homologated,
-		         (select count(*) from service_orders o where o.workshop_id = sc.id and o.step <> 'completed')::int
-		  from service_centers sc order by sc.name`)
+		centerRows, err := tx.Query(ctx, serviceCenterSelect+` order by sc.name`)
 		if err != nil {
 			return err
 		}
 		defer centerRows.Close()
 		for centerRows.Next() {
-			var c ServiceCenter
-			if err := centerRows.Scan(&c.ID, &c.Name, &c.CNPJ, &c.City, &c.State, &c.Lat, &c.Lng,
-				&c.DistanceKM, &c.Rating, &c.Segments, &c.CapacityBoxes, &c.Phone, &c.Homologated,
-				&c.ActiveOrders); err != nil {
+			c, err := scanServiceCenter(centerRows)
+			if err != nil {
 				return err
 			}
 			centers = append(centers, c)
@@ -127,6 +140,39 @@ func (s *Service) ListMaintenance(ctx context.Context, scope kxdb.Scope) ([]Serv
 		return centerRows.Err()
 	})
 	return orders, centers, err
+}
+
+// CreateServiceCenter cadastra uma nova oficina credenciada para o tenant e
+// devolve a linha completa com active_orders = 0.
+func (s *Service) CreateServiceCenter(ctx context.Context, scope kxdb.Scope, in ServiceCenter) (ServiceCenter, error) {
+	if in.Name == "" {
+		return ServiceCenter{}, validationError("name é obrigatório")
+	}
+	segments := in.Segments
+	if segments == nil {
+		segments = []string{}
+	}
+	var out ServiceCenter
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		var id string
+		err := tx.QueryRow(ctx, `
+		  insert into service_centers
+		    (tenant_id, name, cnpj, city, state, lat, lng, distance_km, rating, segments, capacity_boxes, phone, homologated)
+		  values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		  returning id::text`,
+			scope.TenantID.String(), in.Name, in.CNPJ, in.City, in.State, in.Lat, in.Lng,
+			in.DistanceKM, in.Rating, segments, in.CapacityBoxes, in.Phone, in.Homologated,
+		).Scan(&id)
+		if err != nil {
+			return mapWriteError(err)
+		}
+		out, err = scanServiceCenter(tx.QueryRow(ctx, serviceCenterSelect+` where sc.id = $1::uuid`, id))
+		return err
+	})
+	if err != nil {
+		return ServiceCenter{}, err
+	}
+	return out, nil
 }
 
 // CreateServiceOrder insere uma OS na etapa 'open' e devolve a linha completa já
@@ -249,6 +295,42 @@ func (s *Service) ListParts(ctx context.Context, scope kxdb.Scope) ([]PartCatalo
 	return catalog, requests, err
 }
 
+// CreatePartCatalogItem cadastra uma nova peça no catálogo técnico do tenant.
+func (s *Service) CreatePartCatalogItem(ctx context.Context, scope kxdb.Scope, in PartCatalogItem) (PartCatalogItem, error) {
+	if in.SKU == "" {
+		return PartCatalogItem{}, validationError("sku é obrigatório")
+	}
+	if in.Name == "" {
+		return PartCatalogItem{}, validationError("name é obrigatório")
+	}
+	abcCurve := in.ABCCurve
+	if abcCurve != "A" && abcCurve != "B" && abcCurve != "C" {
+		abcCurve = "C"
+	}
+	slaHours := in.SLAHours
+	if slaHours <= 0 {
+		slaHours = 8
+	}
+	var out PartCatalogItem
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `
+		  insert into parts_catalog
+		    (tenant_id, sku, name, category, brand, unit_cost, sla_hours, supplier_name, abc_curve, nc_category_code)
+		  values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		  returning id::text, sku, name, category, brand, unit_cost::float8, sla_hours, supplier_name, abc_curve, nc_category_code`,
+			scope.TenantID.String(), in.SKU, in.Name, in.Category, in.Brand, in.UnitCost, slaHours, in.SupplierName, abcCurve, in.NCCategoryCode,
+		).Scan(&out.ID, &out.SKU, &out.Name, &out.Category, &out.Brand, &out.UnitCost, &out.SLAHours, &out.SupplierName, &out.ABCCurve, &out.NCCategoryCode)
+		if err != nil {
+			return mapWriteError(err)
+		}
+		return nil
+	})
+	if err != nil {
+		return PartCatalogItem{}, err
+	}
+	return out, nil
+}
+
 const partRequestSelect = `
   select pr.id::text, pr.code, pr.part_id::text, coalesce(pc.name, ''), coalesce(pc.sku, ''),
          pr.vehicle_id::text, coalesce(v.plate, ''), coalesce(pr.unit_id::text, ''), coalesce(u.name, ''),
@@ -321,6 +403,8 @@ func mapWriteError(err error) error {
 		return validationError("identificador inválido")
 	case strings.Contains(msg, "violates foreign key constraint"):
 		return validationError("referência inexistente (veículo, oficina ou peça)")
+	case strings.Contains(msg, "violates unique constraint"):
+		return validationError("registro duplicado")
 	default:
 		return err
 	}

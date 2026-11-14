@@ -160,6 +160,35 @@ func (s *Service) ListStock(ctx context.Context, scope kxdb.Scope) ([]StockInven
 	return items, movements, nil
 }
 
+// CreateStockItem cadastra um item no estoque do tenant e devolve a linha
+// completa com os dados do catálogo associado e QR code gerado.
+func (s *Service) CreateStockItem(ctx context.Context, scope kxdb.Scope, in StockInventoryItem) (StockInventoryItem, error) {
+	if in.PartID == "" {
+		return StockInventoryItem{}, validationError("part_id é obrigatório")
+	}
+	var out StockInventoryItem
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		var id string
+		err := tx.QueryRow(ctx, `
+		  insert into stock_items
+		    (tenant_id, part_id, unit_id, aisle, shelf, bin, balance, reserved, minimum, reorder_point)
+		  values ($1::uuid, $2::uuid, nullif($3,'')::uuid, $4, $5, $6, $7, $8, $9, $10)
+		  returning id::text`,
+			scope.TenantID.String(), in.PartID, in.UnitID, in.Aisle, in.Shelf, in.Bin,
+			in.Balance, in.Reserved, in.Minimum, in.ReorderPoint,
+		).Scan(&id)
+		if err != nil {
+			return mapWriteError(err)
+		}
+		out, err = scanStockItem(tx.QueryRow(ctx, stockItemsSelect+` where si.id = $1::uuid`, id))
+		return err
+	})
+	if err != nil {
+		return StockInventoryItem{}, err
+	}
+	return out, nil
+}
+
 // PrintStockLabels marca os itens de estoque informados como impressos e retorna
 // a contagem de etiquetas geradas.
 func (s *Service) PrintStockLabels(ctx context.Context, scope kxdb.Scope, itemIDs []string, format string) (map[string]any, error) {

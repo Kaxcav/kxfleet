@@ -769,6 +769,8 @@ export const opsApi = {
     }),
   listServiceOrders: () =>
     requestOpsStrict<{ items: ServiceOrderItem[]; service_centers: ServiceCenter[] }>("/ops/service-orders"),
+  createServiceCenter: (payload: Partial<ServiceCenter>) =>
+    requestOpsStrict<ServiceCenter>("/ops/service-centers", { method: "POST", body: JSON.stringify(payload) }),
   createServiceOrder: (payload: Partial<ServiceOrderItem>) =>
     requestOpsStrict<ServiceOrderItem>("/ops/service-orders", { method: "POST", body: JSON.stringify(payload) }),
   advanceServiceOrder: (id: string, step: ServiceOrderItem["step"]) =>
@@ -810,10 +812,14 @@ export const opsApi = {
     }),
   listPartsAndRequests: () =>
     requestOpsStrict<{ catalog: PartCatalogItem[]; requests: PartRequestItem[] }>("/ops/parts"),
+  createPartCatalogItem: (payload: Partial<PartCatalogItem>) =>
+    requestOpsStrict<PartCatalogItem>("/ops/parts-catalog", { method: "POST", body: JSON.stringify(payload) }),
   createPartRequest: (payload: { part_id: string; vehicle_id: string; vehicle_plate: string; unit_id?: string; unit_name?: string; quantity: number }) =>
     requestOpsStrict<PartRequestItem>("/ops/parts/requests", { method: "POST", body: JSON.stringify(payload) }),
   listStock: () =>
     requestOpsStrict<{ items: StockInventoryItem[]; movements: StockMovement[] }>("/ops/stock"),
+  createStockItem: (payload: Partial<StockInventoryItem>) =>
+    requestOpsStrict<StockInventoryItem>("/ops/stock-items", { method: "POST", body: JSON.stringify(payload) }),
   printStockLabels: (itemIds: string[], format: "thermal_zebra" | "a4_sheet") =>
     requestOpsStrict<{ printed: number; format: string; generated_at: string }>("/ops/stock/print-labels", {
       method: "POST",
@@ -908,21 +914,7 @@ export const opsApi = {
       ml_models: fallbackStore.mlModels,
     })),
   createCustomField: (payload: Partial<CustomFieldDef>) =>
-    requestOps("/ops/custom-fields", { method: "POST", body: JSON.stringify(payload) }, () => {
-      const created: CustomFieldDef = {
-        id: `cf-${Date.now()}`,
-        code: payload.code ?? `campo_${Date.now()}`,
-        label: payload.label ?? "Novo Campo Customizado",
-        entity: payload.entity ?? "vehicle",
-        group_name: payload.group_name ?? "Geral",
-        field_type: payload.field_type ?? "TEXT",
-        required: Boolean(payload.required),
-        options: payload.options ?? [],
-        auto_updated_by_question: payload.auto_updated_by_question,
-      };
-      fallbackStore.customFields = [created, ...fallbackStore.customFields];
-      return created;
-    }),
+    requestOpsStrict<CustomFieldDef>("/ops/custom-fields", { method: "POST", body: JSON.stringify(payload) }),
   createDriver: (payload: Partial<DriverRecord>) =>
     requestOps("/ops/drivers", { method: "POST", body: JSON.stringify(payload) }, () => {
       const created: DriverRecord = {

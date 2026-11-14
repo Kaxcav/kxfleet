@@ -40,3 +40,56 @@ func (s *Service) ListCustomFields(ctx context.Context, scope kxdb.Scope) ([]Cus
 	})
 	return out, err
 }
+
+// CreateCustomField cadastra um novo campo customizado para a entidade indicada.
+func (s *Service) CreateCustomField(ctx context.Context, scope kxdb.Scope, in CustomFieldDef) (CustomFieldDef, error) {
+	if in.Code == "" {
+		return CustomFieldDef{}, validationError("code é obrigatório")
+	}
+	if in.Label == "" {
+		return CustomFieldDef{}, validationError("label é obrigatório")
+	}
+	if in.Entity == "" {
+		return CustomFieldDef{}, validationError("entity é obrigatório")
+	}
+	if in.FieldType == "" {
+		return CustomFieldDef{}, validationError("field_type é obrigatório")
+	}
+	switch in.Entity {
+	case "vehicle", "checklist", "service_order", "driver":
+	default:
+		return CustomFieldDef{}, validationError("entity inválida")
+	}
+	switch in.FieldType {
+	case "TEXT", "NUMERIC", "DECIMAL", "CURRENCY", "DATETIME", "SINGLE_CHOICE", "MULTIPLE_CHOICE", "BOOLEAN":
+	default:
+		return CustomFieldDef{}, validationError("field_type inválido")
+	}
+	options := in.Options
+	if options == nil {
+		options = []string{}
+	}
+	var out CustomFieldDef
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		var id string
+		err := tx.QueryRow(ctx, `
+		  insert into custom_field_defs
+		    (tenant_id, code, label, entity, group_name, field_type, required, options, auto_updated_by_question)
+		  values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9)
+		  returning id::text`,
+			scope.TenantID.String(), in.Code, in.Label, in.Entity, in.GroupName,
+			in.FieldType, in.Required, options, in.AutoUpdatedByQuestion,
+		).Scan(&id)
+		if err != nil {
+			return mapWriteError(err)
+		}
+		out = in
+		out.ID = id
+		out.Options = options
+		return nil
+	})
+	if err != nil {
+		return CustomFieldDef{}, err
+	}
+	return out, nil
+}
