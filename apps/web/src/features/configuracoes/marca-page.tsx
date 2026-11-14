@@ -49,17 +49,17 @@ interface CorporateThemePreset {
 const CORPORATE_PRESETS: readonly CorporateThemePreset[] = [
   {
     id: "sada-green",
-    label: "Verde SADA Transportes",
+    label: "Verde Esmeralda",
     lightOklch: "oklch(0.50 0.155 152)",
     darkOklch: "oklch(0.68 0.17 152)",
-    badge: "SADA Oficial",
+    badge: "Padrão",
   },
   {
     id: "sada-esg",
-    label: "SADA ESG & Bioenergia",
+    label: "Verde ESG",
     lightOklch: "oklch(0.55 0.16 145)",
     darkOklch: "oklch(0.70 0.16 145)",
-    badge: "SADA Bio",
+    badge: "ESG",
   },
   {
     id: "m365-azure",
@@ -70,10 +70,10 @@ const CORPORATE_PRESETS: readonly CorporateThemePreset[] = [
   },
   {
     id: "executive-slate",
-    label: "Carbono SADA / Industrial",
+    label: "Carbono Industrial",
     lightOklch: "oklch(0.42 0.05 250)",
     darkOklch: "oklch(0.68 0.05 250)",
-    badge: "SADA Holding",
+    badge: "Industrial",
   },
 ];
 

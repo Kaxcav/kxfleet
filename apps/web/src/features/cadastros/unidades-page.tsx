@@ -87,7 +87,7 @@ export function UnidadesPage() {
   const [companyForm, setCompanyForm] = useState({
     name: "",
     cnpj: "",
-    holdingName: "Grupo SADA Participações S.A.",
+    holdingName: "Holding",
     entraTenantDomain: "corp.kxfleet.com.br",
     taxRegime: "Lucro Real" as "Lucro Real" | "Lucro Presumido" | "Simples Nacional",
   });
@@ -107,7 +107,7 @@ export function UnidadesPage() {
     departmentId: enterpriseState.departments[0]?.id ?? "dept-operacoes",
     name: "",
     code: "",
-    unitName: "Matriz Betim/MG FIASA",
+    unitName: "Matriz",
     requiresDualSignOff: false,
     riskLevel: "Médio" as "Alto" | "Médio" | "Baixo",
   });
@@ -228,7 +228,7 @@ export function UnidadesPage() {
           id: `sec-${Date.now()}`,
           departmentId: sectorForm.departmentId,
           departmentName: dept?.name ?? "Operações Logísticas",
-          companyName: dept?.companyName ?? "SADA Transportes",
+          companyName: dept?.companyName ?? "Minha Empresa",
           code: sectorForm.code.trim().toUpperCase(),
           name: sectorForm.name.trim(),
           unitName: sectorForm.unitName.trim(),
@@ -259,9 +259,9 @@ export function UnidadesPage() {
     const comp = enterpriseState.companies.find((c) => c.id === dept?.companyId);
     return {
       id: sector.id,
-      companyName: comp?.name ?? sector.companyName ?? "SADA Transportes e Logística S.A.",
+      companyName: comp?.name ?? sector.companyName ?? "Minha Empresa Ltda",
       cnpj: comp?.cnpj ?? "17.330.124/0001-90",
-      holdingName: comp?.tradeName ?? "Grupo SADA Participações S.A.",
+      holdingName: comp?.tradeName ?? "Holding",
       departmentName: dept?.name ?? sector.departmentName,
       departmentCode: dept?.code ?? "OPS-LOG",
       sectorName: sector.name,
@@ -619,7 +619,7 @@ export function UnidadesPage() {
                     required
                     value={sectorForm.unitName}
                     onChange={(e) => setSectorForm((p) => ({ ...p, unitName: e.target.value }))}
-                    placeholder="Ex: Matriz Betim/MG FIASA, São Bernardo do Campo/SP, Igarapé/MG, Goiana/PE"
+                    placeholder="Ex: Matriz, Filial Sul, Centro de Distribuição"
                     className="mt-1"
                   />
                 </div>
