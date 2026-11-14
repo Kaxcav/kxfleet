@@ -130,16 +130,21 @@ type Checklist struct {
 }
 
 type ChecklistItem struct {
-	ID          uuid.UUID          `json:"id"`
-	ChecklistID uuid.UUID          `json:"checklist_id"`
-	CompletedAt pgtype.Timestamptz `json:"completed_at"`
-	TenantID    uuid.UUID          `json:"tenant_id"`
-	SectionCode string             `json:"section_code"`
-	ItemCode    string             `json:"item_code"`
-	Answer      string             `json:"answer"`
-	ValueNumber pgtype.Numeric     `json:"value_number"`
-	ValueText   pgtype.Text        `json:"value_text"`
-	Severity    pgtype.Text        `json:"severity"`
+	ID             uuid.UUID          `json:"id"`
+	ChecklistID    uuid.UUID          `json:"checklist_id"`
+	CompletedAt    pgtype.Timestamptz `json:"completed_at"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	SectionCode    string             `json:"section_code"`
+	ItemCode       string             `json:"item_code"`
+	Answer         string             `json:"answer"`
+	ValueNumber    pgtype.Numeric     `json:"value_number"`
+	ValueText      pgtype.Text        `json:"value_text"`
+	Severity       pgtype.Text        `json:"severity"`
+	Confidential   bool               `json:"confidential"`
+	Classification pgtype.Text        `json:"classification"`
+	ValueEnc       []byte             `json:"value_enc"`
+	ValueSha256    []byte             `json:"value_sha256"`
+	KeyVersion     pgtype.Text        `json:"key_version"`
 }
 
 type ChecklistItemsDefault struct {
@@ -239,6 +244,19 @@ type ChecklistsDefault struct {
 	SyncedAt          pgtype.Timestamptz `json:"synced_at"`
 	Metadata          []byte             `json:"metadata"`
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+}
+
+type ConfidentialReveal struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       *uuid.UUID         `json:"tenant_id"`
+	ActorUserID    *uuid.UUID         `json:"actor_user_id"`
+	ChecklistID    *uuid.UUID         `json:"checklist_id"`
+	ItemCode       interface{}        `json:"item_code"`
+	Classification interface{}        `json:"classification"`
+	Justification  interface{}        `json:"justification"`
+	ValueSha256    interface{}        `json:"value_sha256"`
+	Ip             *netip.Addr        `json:"ip"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
 }
 
 type ConsumerApplied struct {

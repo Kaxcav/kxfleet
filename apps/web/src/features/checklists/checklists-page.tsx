@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, useMemo } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowRight, Calendar, CheckCircle2, ClipboardCheck, ExternalLink, FileSpreadsheet, FilterX, PlusCircle, QrCode, Send, Sparkles, TriangleAlert, X, ShieldAlert, Lock, Check } from "lucide-react";
+import { ArrowRight, Calendar, CheckCircle2, ClipboardCheck, ExternalLink, FileSpreadsheet, FilterX, PlusCircle, QrCode, Send, Sparkles, TriangleAlert, X, ShieldAlert, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, Input, Label, Skeleton, StatusBadge, Switch, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Tabs, TabsList, TabsTrigger, TabsContent } from "ui";
 import { api, apiBaseUrl } from "../../lib/api";
@@ -10,7 +10,7 @@ import { dateTimeEnd, dateTimeStart, periodDates, unwrap, useBusinessContext } f
 import { downloadFile } from "../shared/download";
 import { FilterSelect } from "../shared/filters";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
-import { useEnterpriseStore, LGPD_CATEGORIES, type LgpdClassification, type EncryptedConfidentialRecord, createEncryptedRecord } from "../../lib/enterprise-lgpd";
+import { useEnterpriseStore, LGPD_CATEGORIES, type LgpdClassification } from "../../lib/enterprise-lgpd";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 
 const resultOptions = [
@@ -36,7 +36,7 @@ export function ChecklistsPage() {
   const queryClient = useQueryClient();
   const sentinel = useRef<HTMLDivElement>(null);
   const { tenantId, timeZone } = useBusinessContext();
-  const { state, update } = useEnterpriseStore();
+  const { state } = useEnterpriseStore();
 
   const [composerOpen, setComposerOpen] = useState(false);
   const [plate, setPlate] = useState("ABC1D23");
@@ -104,51 +104,6 @@ export function ChecklistsPage() {
 
   const submitInteractiveChecklist = (event: FormEvent) => {
     event.preventDefault();
-    const dept = state.departments.find(d => d.id === departmentId);
-    const sec = state.sectors.find(s => s.id === sectorId);
-
-    // Save confidential fields to store
-    const newRecords: EncryptedConfidentialRecord[] = [];
-    Object.entries(confidentialItems).forEach(([code, conf]) => {
-      if (conf.enabled && conf.value) {
-        const itemDef = quickChecklistSections.find(q => q.code === code);
-        if (itemDef) {
-          newRecords.push(createEncryptedRecord({
-            entityType: "checklist",
-            entityId: "live-demo",
-            itemCode: code,
-            itemLabel: itemDef.label,
-            plainValue: conf.value,
-            classification: conf.classification,
-            createdBy: inspector,
-            departmentName: dept?.name,
-            sectorName: sec?.name,
-          }));
-        }
-      }
-    });
-
-    if (globalConfidential.enabled && globalConfidential.value) {
-      newRecords.push(createEncryptedRecord({
-        entityType: "checklist",
-        entityId: "live-demo",
-        itemCode: "global_confidential_demo",
-        itemLabel: globalConfidential.label,
-        plainValue: globalConfidential.value,
-        classification: globalConfidential.classification,
-        createdBy: inspector,
-        departmentName: dept?.name,
-        sectorName: sec?.name,
-      }));
-    }
-
-    if (newRecords.length > 0) {
-      update((prev) => ({
-        ...prev,
-        confidentialVault: [...newRecords, ...prev.confidentialVault]
-      }));
-      toast.success(`${newRecords.length} campos sigilosos cifrados com AES-256-GCM e salvos no cofre.`);
-    }
 
     void opsApi
       .submitExternalPortal("checklist_open", "ext-chk-abc1d23-token", {
@@ -228,13 +183,6 @@ export function ChecklistsPage() {
     { key: "inspector", label: "Inspetor", getValue: (row) => row.inspector_name },
     { key: "completed_at", label: "Data", getValue: (row) => row.completed_at ? formatDateTime(row.completed_at) : null },
     { key: "odometer", label: "Odômetro", getValue: (row) => row.odometer_km, numericSummary: "avg" },
-    {
-      key: "sigiloso_demo",
-      label: "Dado Sensível do Condutor",
-      getValue: (row) => `CPF 123.456.789-00 - Exame Toxicológico OK - ${row.inspector_name}`,
-      confidential: true,
-      lgpdClassification: "SENSITIVE_ART11"
-    }
   ], []);
 
   return (
@@ -261,6 +209,14 @@ export function ChecklistsPage() {
                 <QrCode className="size-4" aria-hidden="true" />
                 Checklist QR Code (Sem Login)
               </Link>
+            </Button>
+            <Button
+              variant="outline"
+              disabled={exportExcel.isPending}
+              onClick={() => exportExcel.mutate()}
+            >
+              <FileSpreadsheet className="size-4" aria-hidden="true" />
+              {exportExcel.isPending ? "Exportando…" : "Exportar Excel"}
             </Button>
           </div>
         }
@@ -404,9 +360,9 @@ export function ChecklistsPage() {
                           </div>
                         </div>
 
-                        <div className="mt-2 rounded-md border border-rose-200 bg-rose-50/50 p-3 dark:border-rose-900/50 dark:bg-rose-950/20">
+                        <div className="mt-2 rounded-md border border-status-fail/30 bg-status-fail/10 p-3">
                           <div className="flex items-center justify-between">
-                            <label className="flex items-center gap-2 text-xs font-semibold text-rose-800 dark:text-rose-300">
+                            <label className="flex items-center gap-2 text-xs font-semibold text-status-fail">
                               <Lock className="size-3.5" /> Informar Campo Sigiloso (LGPD)
                             </label>
                             <Switch checked={conf.enabled} onCheckedChange={(checked) => handleConfidentialChange(item.code, "enabled", checked)} />
@@ -431,7 +387,7 @@ export function ChecklistsPage() {
                               {conf.value && (
                                 <div className="col-span-full">
                                   <p className="text-[10px] text-muted-foreground mb-1">Preview do Envelope Criptográfico:</p>
-                                  <code className="block rounded bg-black/5 p-1.5 font-mono text-[10px] text-rose-700 dark:bg-black/20 dark:text-rose-400 truncate">
+                                  <code className="block rounded bg-black/5 p-1.5 font-mono text-[10px] text-status-fail dark:bg-black/20 truncate">
                                     enc:v1:k1:aes256gcm:{Array.from(conf.value).map(c => c.charCodeAt(0).toString(16)).join('')}a9f...
                                   </code>
                                 </div>
@@ -456,14 +412,14 @@ export function ChecklistsPage() {
               ) : null}
 
               {/* Seção dedicada "Adicionar Dado Sigiloso da Vistoria" */}
-              <div className="rounded-lg border border-rose-500/30 bg-rose-50/50 p-4 dark:bg-rose-950/20">
+              <div className="rounded-lg border border-status-fail/30 bg-status-fail/10 p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h4 className="flex items-center gap-2 font-semibold text-rose-800 dark:text-rose-300">
+                    <h4 className="flex items-center gap-2 font-semibold text-status-fail">
                       <ShieldAlert className="size-4" />
                       Adicionar Dado Sigiloso da Vistoria (Global)
                     </h4>
-                    <p className="text-xs text-rose-600 dark:text-rose-400 mt-0.5">
+                    <p className="text-xs text-status-fail mt-0.5">
                       Para CNH, B.O., Exames ou Avarias Confidenciais (Cofre AES-256-GCM)
                     </p>
                   </div>
@@ -490,7 +446,7 @@ export function ChecklistsPage() {
                       <Label className="text-xs">Conteúdo Sigiloso</Label>
                       <Input value={globalConfidential.value} onChange={(e) => setGlobalConfidential(prev => ({ ...prev, value: e.target.value }))} className="mt-1 font-mono text-sm" placeholder="Digite o conteúdo que será cifrado..." />
                       {globalConfidential.value && (
-                        <code className="mt-2 block rounded bg-black/5 p-2 font-mono text-xs text-rose-700 dark:bg-black/20 dark:text-rose-400 truncate">
+                        <code className="mt-2 block rounded bg-black/5 p-2 font-mono text-xs text-status-fail dark:bg-black/20 truncate">
                           enc:v1:k1:aes256gcm:{Array.from(globalConfidential.value).map(c => c.charCodeAt(0).toString(16)).join('')}d4e...
                         </code>
                       )}

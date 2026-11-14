@@ -304,12 +304,30 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 				nokCount++
 				severity = pgtype.Text{String: rule.Severity, Valid: true}
 			}
-			if err := q.InsertChecklistItem(ctx, dbgen.InsertChecklistItemParams{
+			params := dbgen.InsertChecklistItemParams{
 				ID: itemID, ChecklistID: checklistID, CompletedAt: pgTS(cl.CompletedAt),
 				TenantID: tenantID, SectionCode: it.SectionCode, ItemCode: it.ItemCode,
 				Answer: string(it.Answer), ValueNumber: pgNumeric(it.ValueNumber),
 				ValueText: pgText(it.ValueText), Severity: severity,
-			}); err != nil {
+			}
+			// Cofre LGPD: item sigiloso com valor → cifra e derruba o claro.
+			if plan := planConfidential(rule, it); plan.confidential {
+				if s.fieldKey == nil {
+					return fmt.Errorf("ingest: cofre LGPD indisponível (FIELD_KEY ausente)")
+				}
+				enc, sha, err := s.seal(tenantID.String(), checklistID.String(), it.ItemCode, plan)
+				if err != nil {
+					return fmt.Errorf("ingest: cifrar item sigiloso: %w", err)
+				}
+				params.Confidential = true
+				params.Classification = pgtype.Text{String: plan.classification, Valid: true}
+				params.ValueEnc = enc
+				params.ValueSha256 = sha
+				params.KeyVersion = pgtype.Text{String: s.fieldKeyVersion, Valid: true}
+				params.ValueNumber = pgNumeric(nil)
+				params.ValueText = pgText(nil)
+			}
+			if err := q.InsertChecklistItem(ctx, params); err != nil {
 				return fmt.Errorf("ingest: inserir item: %w", err)
 			}
 		}
@@ -398,7 +416,7 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 				"unit_id": unitID, "vehicle_ids": vehicleIDs,
 				"inspector_user_id": p.UserID.String(), "result": result,
 				"completed_at": cl.CompletedAt.UTC().Format(time.RFC3339Nano),
-				"item_count": len(cl.Items), "nok_count": nokCount,
+				"item_count":   len(cl.Items), "nok_count": nokCount,
 				"days_since_prev": intPtrVal(daysSincePrev)},
 			ActorUserID: &p.UserID,
 		}); err != nil {

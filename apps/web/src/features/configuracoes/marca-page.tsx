@@ -574,7 +574,7 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                 </span>
                 {enterpriseState.o365Profile.groups.map((group) => (
                   <Badge key={group} variant="secondary" className="font-mono text-[10px]">
-                    <ShieldCheck className="mr-1 size-3 text-emerald-600" />
+                    <ShieldCheck className="mr-1 size-3 text-status-ok" />
                     {group}
                   </Badge>
                 ))}

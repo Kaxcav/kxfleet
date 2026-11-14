@@ -168,6 +168,27 @@ func (c combinedHandlers) ExportChecklistsXLSX(ctx context.Context, request gena
 	return c.cl.ExportChecklistsXLSX(ctx, request)
 }
 
+func (c combinedHandlers) ExportChecklistsCSV(ctx context.Context, request genapi.ExportChecklistsCSVRequestObject) (genapi.ExportChecklistsCSVResponseObject, error) {
+	if c.cl == nil {
+		return nil, errNotImplemented
+	}
+	return c.cl.ExportChecklistsCSV(ctx, request)
+}
+
+func (c combinedHandlers) RevealConfidentialItem(ctx context.Context, request genapi.RevealConfidentialItemRequestObject) (genapi.RevealConfidentialItemResponseObject, error) {
+	if c.cl == nil {
+		return nil, errNotImplemented
+	}
+	return c.cl.RevealConfidentialItem(ctx, request)
+}
+
+func (c combinedHandlers) ListChecklistReveals(ctx context.Context, request genapi.ListChecklistRevealsRequestObject) (genapi.ListChecklistRevealsResponseObject, error) {
+	if c.cl == nil {
+		return nil, errNotImplemented
+	}
+	return c.cl.ListChecklistReveals(ctx, request)
+}
+
 func (c combinedHandlers) ListNonconformities(ctx context.Context, request genapi.ListNonconformitiesRequestObject) (genapi.ListNonconformitiesResponseObject, error) {
 	if c.cl == nil {
 		return nil, errNotImplemented

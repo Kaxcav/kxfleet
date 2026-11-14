@@ -17,3 +17,16 @@ k6/*.local.json
 
 # artefatos locais de agentes
 .playwright-mcp/
+
+# Binários de build dos cmd Go (ex.: go build ./cmd/bootstrap)
+/apps/api/api
+/apps/api/bootstrap
+/apps/api/seed
+/apps/api/migrate
+/apps/api/rotate-field-key
+
+# DB local da indexação (kaxcav-vortex MCP)
+ai-memory.db*
+
+# TS incremental build cache (artefato)
+*.tsbuildinfo

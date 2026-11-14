@@ -340,7 +340,7 @@ export function IndicadoresPage() {
               value={item.id}
               className={
                 item.id === "bi-studio"
-                  ? "bg-emerald-600/10 text-emerald-700 dark:text-emerald-500 hover:bg-emerald-600/20 font-bold"
+                  ? "bg-primary/10 text-primary hover:bg-primary/20 font-bold"
                   : ""
               }
             >
@@ -352,18 +352,18 @@ export function IndicadoresPage() {
         <TabsContent value={tab}>
           {tab === "bi-studio" ? (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <Card className="bg-zinc-50 dark:bg-zinc-900 border-emerald-500/30">
+              <Card className="bg-muted/50 border-primary/30">
                 <CardContent className="p-6">
                   <div className="flex flex-col md:flex-row gap-4 items-center">
                     <div className="flex-1 w-full space-y-2">
-                      <Label className="flex items-center text-emerald-700 dark:text-emerald-500 font-semibold">
+                      <Label className="flex items-center text-primary font-semibold">
                         <Lightbulb className="mr-1 size-4" /> Motor de Consulta em Linguagem Natural (IA sobre Respostas dos Checklists · Item 2.4)
                       </Label>
                       <form onSubmit={handleNlqSubmit} className="relative">
                         <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
                         <Input
                           placeholder='Ex: "Reprovações de freio por setor nos últimos 30 dias"'
-                          className="pl-9 h-10 text-sm shadow-sm focus-visible:ring-emerald-500"
+                          className="pl-9 h-10 text-sm shadow-sm focus-visible:ring-ring"
                           value={nlqQuery}
                           onChange={(e) => setNlqQuery(e.target.value)}
                         />
@@ -377,7 +377,7 @@ export function IndicadoresPage() {
                           <Badge
                             key={s}
                             variant="secondary"
-                            className="cursor-pointer hover:bg-emerald-600/10 hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors"
+                            className="cursor-pointer hover:bg-primary/10 hover:text-primary transition-colors"
                             onClick={() => setNlqQuery(s)}
                           >
                             {s}
@@ -386,7 +386,7 @@ export function IndicadoresPage() {
                       </div>
                     </div>
                     <div className="flex shrink-0 w-full md:w-auto h-full items-end pt-6 md:pt-0">
-                      <Button onClick={() => handleNlqSubmit()} className="w-full md:w-auto bg-emerald-600 hover:bg-emerald-700 text-white">
+                      <Button onClick={() => handleNlqSubmit()} className="w-full md:w-auto bg-primary hover:bg-primary/90 text-primary-foreground">
                         <Sparkles className="mr-2 size-4" /> Gerar Insight BI
                       </Button>
                     </div>
@@ -398,7 +398,7 @@ export function IndicadoresPage() {
                 <h3 className="text-lg font-semibold flex items-center gap-2">
                   <BarChart3 className="size-5 text-muted-foreground" /> Meus Dashboards Personalizados (Empresas / Departamentos / Setores)
                 </h3>
-                <Button onClick={() => setIsWidgetBuilderOpen(true)} variant="outline" className="border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-600/10">
+                <Button onClick={() => setIsWidgetBuilderOpen(true)} variant="outline" className="border-primary/30 text-primary hover:bg-primary/10">
                   <Plus className="mr-2 size-4" /> Construtor de Widget BI
                 </Button>
               </div>
@@ -410,7 +410,7 @@ export function IndicadoresPage() {
               ) : (
                 <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                   {customBiWidgets.map((w) => (
-                    <Card key={w.id} className="flex flex-col relative group hover:border-emerald-500/50 transition-colors border-border">
+                    <Card key={w.id} className="flex flex-col relative group hover:border-primary/50 transition-colors border-border">
                       <CardHeader className="pb-3 pr-10">
                         <CardTitle className="text-sm line-clamp-2" title={w.title}>
                           {w.title}
@@ -420,7 +420,7 @@ export function IndicadoresPage() {
                         </Badge>
                       </CardHeader>
                       <CardContent className="flex-1 flex flex-col gap-3">
-                        <div className="h-40 rounded bg-zinc-100 dark:bg-zinc-800/50 flex items-end gap-2 p-4 justify-around">
+                        <div className="h-40 rounded bg-muted flex items-end gap-2 p-4 justify-around">
                           {w.chartType === "table" ? (
                             <div className="w-full text-xs space-y-1">
                               {w.dataPoints.map((dp, i) => (
@@ -443,7 +443,7 @@ export function IndicadoresPage() {
                                   <span className="font-mono text-[10px] font-semibold">{dp.value}</span>
                                   <div
                                     className={`w-full max-w-[36px] rounded-t-sm transition-all ${
-                                      dp.anomaly ? "bg-red-600" : "bg-emerald-600"
+                                      dp.anomaly ? "bg-status-fail" : "bg-status-ok"
                                     }`}
                                     style={{ height: h }}
                                   />
@@ -456,7 +456,7 @@ export function IndicadoresPage() {
                           )}
                         </div>
                         {w.insightText && (
-                          <div className="mt-auto rounded-md bg-slate-50 dark:bg-slate-900/50 p-2 text-xs text-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-800 flex items-start gap-1.5">
+                          <div className="mt-auto rounded-md bg-muted p-2 text-xs text-foreground border border-border flex items-start gap-1.5">
                             <Lightbulb className="size-3.5 mt-0.5 shrink-0" />
                             <span className="line-clamp-3">{w.insightText}</span>
                           </div>
@@ -466,7 +466,7 @@ export function IndicadoresPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="size-6 text-muted-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                          className="size-6 text-muted-foreground hover:bg-muted"
                           onClick={() => duplicateWidget(w)}
                           title="Duplicar"
                         >
@@ -475,7 +475,7 @@ export function IndicadoresPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="size-6 text-red-600 hover:bg-red-600/10"
+                          className="size-6 text-destructive hover:bg-destructive/10"
                           onClick={() => deleteWidget(w.id)}
                           title="Excluir"
                         >
@@ -549,14 +549,14 @@ export function IndicadoresPage() {
                 value={wbTitle}
                 onChange={(e) => setWbTitle(e.target.value)}
                 placeholder="Ex: Média de desgaste TWI por setor operacional"
-                className="focus-visible:ring-emerald-500"
+                className="focus-visible:ring-ring"
               />
             </div>
 
             <div className="space-y-1.5">
               <Label>Template de Checklist</Label>
               <Select value={wbTemplate} onValueChange={setWbTemplate}>
-                <SelectTrigger className="focus:ring-emerald-500">
+                <SelectTrigger className="focus:ring-ring">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -570,14 +570,14 @@ export function IndicadoresPage() {
             <div className="space-y-1.5">
               <Label>Campo Analisado do Checklist</Label>
               <Select value={wbQuestion} onValueChange={setWbQuestion}>
-                <SelectTrigger className="focus:ring-emerald-500">
+                <SelectTrigger className="focus:ring-ring">
                   <SelectValue placeholder="Selecione o campo..." />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="twi">Profundidade TWI (Numérico Decimal)</SelectItem>
                   <SelectItem value="freios">Válvula de Freio (Escolha Única OK/NOK)</SelectItem>
                   <SelectItem value="sigiloso">
-                    <div className="flex items-center text-red-600">
+                    <div className="flex items-center text-destructive">
                       <ShieldAlert className="mr-1 size-3" /> CNH / Bafômetro do Motorista [SIGILOSO LGPD]
                     </div>
                   </SelectItem>
@@ -588,7 +588,7 @@ export function IndicadoresPage() {
             <div className="space-y-1.5">
               <Label>Métrica</Label>
               <Select value={wbMetric} onValueChange={(v) => setWbMetric(v as BiMetric)}>
-                <SelectTrigger className="focus:ring-emerald-500">
+                <SelectTrigger className="focus:ring-ring">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -603,7 +603,7 @@ export function IndicadoresPage() {
             <div className="space-y-1.5">
               <Label>Dimensão de Cruzamento</Label>
               <Select value={wbDimension} onValueChange={(v) => setWbDimension(v as BiDimension)}>
-                <SelectTrigger className="focus:ring-emerald-500">
+                <SelectTrigger className="focus:ring-ring">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -618,7 +618,7 @@ export function IndicadoresPage() {
             <div className="space-y-1.5">
               <Label>Tipo Visual</Label>
               <Select value={wbType} onValueChange={(v) => setWbType(v as BiChartType)}>
-                <SelectTrigger className="focus:ring-emerald-500">
+                <SelectTrigger className="focus:ring-ring">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -632,15 +632,15 @@ export function IndicadoresPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button onClick={handleCreateWidget} className="bg-emerald-600 hover:bg-emerald-700 text-white">Processar e Criar Widget</Button>
+            <Button onClick={handleCreateWidget} className="bg-primary hover:bg-primary/90 text-primary-foreground">Processar e Criar Widget</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={isDlpWarningOpen} onOpenChange={setIsDlpWarningOpen}>
-        <DialogContent className="border-red-500/50 bg-red-500/5 sm:max-w-md">
+        <DialogContent className="border-destructive/50 bg-destructive/5 sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center text-red-600 gap-2">
+            <DialogTitle className="flex items-center text-destructive gap-2">
               <ShieldAlert className="size-5" />
               Bloqueio Preventivo DLP (LGPD Art. 46)
             </DialogTitle>
@@ -648,13 +648,13 @@ export function IndicadoresPage() {
           <div className="py-3">
             <p className="text-sm font-medium">
               Você tentou criar um cruzamento de BI expondo diretamente um campo classificado como{" "}
-              <strong className="text-red-600">Dado Pessoal / Sigiloso</strong>.
+              <strong className="text-destructive">Dado Pessoal / Sigiloso</strong>.
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
               Por políticas de conformidade (Privacy by Design), campos confidenciais não podem ser usados como eixos (dimensões) em gráficos abertos ou planilhas exportáveis de BI para evitar inferência e vazamento massivo.
             </p>
             <div className="mt-4 rounded bg-background p-3 text-xs border border-border flex items-start gap-2">
-              <Lightbulb className="size-4 text-emerald-600 mt-0.5 shrink-0" />
+              <Lightbulb className="size-4 text-primary mt-0.5 shrink-0" />
               <span>
                 <strong>Sugestão Segura:</strong> Ao invés de expor a CNH/CPF, cruze pela dimensão de{" "}
                 <strong>&quot;Setor&quot;</strong> ou <strong>&quot;Departamento&quot;</strong> para analisar o volume de falhas em uma visão agregada e anonimizada.
@@ -662,7 +662,7 @@ export function IndicadoresPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsDlpWarningOpen(false)} className="border-border hover:bg-zinc-100 dark:hover:bg-zinc-800">
+            <Button variant="outline" onClick={() => setIsDlpWarningOpen(false)} className="border-border hover:bg-muted">
               Entendi, vou corrigir
             </Button>
           </DialogFooter>

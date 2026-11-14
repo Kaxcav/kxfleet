@@ -115,8 +115,10 @@ func run() error {
 
 	// Etapa 5 — checklist: ingestão de sync batches, fotos e NCs (mesmo S3).
 	clSvc := checklist.NewService(checklist.Deps{
-		Pools: pools,
-		S3:    s3Client,
+		Pools:           pools,
+		S3:              s3Client,
+		FieldKey:        fieldKey,
+		FieldKeyVersion: cfg.FieldKeyVersion,
 	})
 
 	// Etapa 7 — demo: seed realista e injetor ao vivo (reutilizam a ingestão).

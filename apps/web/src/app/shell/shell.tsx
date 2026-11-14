@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, AlertDescription, AlertTitle, Button, Skeleton } from "ui";
 import { WifiOff } from "lucide-react";
 import { cn } from "cn";
-import { GuidedTourBanner } from "../../features/apresentacao/executive-carousel";
 import { bootstrapQueryOptions } from "../../lib/auth";
 import { logout, setActiveTenant } from "../../lib/api";
 import { useEnterpriseStore } from "../../lib/enterprise-lgpd";
@@ -75,7 +74,7 @@ export function Shell() {
 
   return (
     <div
-      className="min-h-screen bg-[#ECF2EE] text-foreground transition-colors duration-200 dark:bg-[#07120C]"
+      className="min-h-screen bg-sidebar text-foreground transition-colors duration-200"
       data-density={enterpriseState.layout.density}
     >
       <a
@@ -112,7 +111,7 @@ export function Shell() {
           collapsed ? "lg:pl-16" : "lg:pl-60"
         )}
       >
-        <div className="flex min-h-screen flex-col overflow-hidden bg-background shadow-[0_10px_36px_-10px_rgba(12,48,28,0.09)] dark:shadow-[0_12px_48px_-12px_rgba(0,0,0,0.45)] lg:min-h-[calc(100vh-1.25rem)] lg:rounded-2xl lg:border lg:border-[#CFDFD5] dark:lg:border-white/[0.08]">
+        <div className="flex min-h-screen flex-col overflow-hidden bg-background shadow-[0_10px_36px_-10px_rgba(12,48,28,0.09)] dark:shadow-[0_12px_48px_-12px_rgba(0,0,0,0.45)] lg:min-h-[calc(100vh-1.25rem)] lg:rounded-2xl lg:border lg:border-sidebar-border">
           <Topbar
             bootstrap={bootstrap}
             search={search}
@@ -141,7 +140,6 @@ export function Shell() {
                   : "p-5 md:p-7"
             }`}
           >
-            <GuidedTourBanner tourStep={search.tour} />
             <Outlet />
           </main>
         </div>

@@ -3,9 +3,12 @@ package checklist
 import (
 	"bytes"
 	"context"
+	"encoding/csv"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -53,8 +56,43 @@ func (h *API) ExportChecklistsXLSX(ctx context.Context, request genapi.ExportChe
 		Body: bytes.NewReader(xlsxBytes), ContentLength: int64(len(xlsxBytes))}, nil
 }
 
+// ExportChecklistsCSV devolve o CSV sanitizado (Hard Gate DLP) com os mesmos
+// filtros e escopo da lista (req. 4/5/6).
+func (h *API) ExportChecklistsCSV(ctx context.Context, request genapi.ExportChecklistsCSVRequestObject) (genapi.ExportChecklistsCSVResponseObject, error) {
+	p, ok := httpx.PrincipalFrom(ctx)
+	if !ok {
+		return genapi.ExportChecklistsCSV401ApplicationProblemPlusJSONResponse{
+			UnauthorizedApplicationProblemPlusJSONResponse: genapi.UnauthorizedApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	csvBytes, _, err := h.svc.ExportCSV(ctx, p, request.Params)
+	if err != nil {
+		var validationErr *ValidationError
+		if errors.As(err, &validationErr) {
+			return genapi.ExportChecklistsCSVdefaultApplicationProblemPlusJSONResponse{
+				StatusCode: 400, Body: problemOf(validationErr)}, nil
+		}
+		return nil, fmt.Errorf("handler export checklists csv: %w", err)
+	}
+	return genapi.ExportChecklistsCSV200TextcsvResponse{
+		Body: bytes.NewReader(csvBytes), ContentLength: int64(len(csvBytes))}, nil
+}
+
 // ExportXLSX reutiliza a lista keyset e limita o arquivo a mil checklists.
 func (s *Service) ExportXLSX(ctx context.Context, p httpx.Principal, params genapi.ExportChecklistsXLSXParams) ([]byte, error) {
+	rows, err := s.collectExportRows(ctx, p, genapi.ListChecklistsParams{
+		UnitId: params.UnitId, VehicleId: params.VehicleId, Result: params.Result,
+		From: params.From, To: params.To,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return writeChecklistsXLSX(rows)
+}
+
+// collectExportRows resolve as linhas de export (resumo + metadados) com os
+// filtros/escopo da lista, teto de mil checklists. Reusado por XLSX e CSV.
+func (s *Service) collectExportRows(ctx context.Context, p httpx.Principal, filters genapi.ListChecklistsParams) ([]checklistExportRow, error) {
 	summaries := make([]genapi.ChecklistSummary, 0, maxChecklistExportRows)
 	var cursor *string
 	for len(summaries) < maxChecklistExportRows {
@@ -62,10 +100,9 @@ func (s *Service) ExportXLSX(ctx context.Context, p httpx.Principal, params gena
 		if remaining := maxChecklistExportRows - len(summaries); remaining < limit {
 			limit = remaining
 		}
-		page, err := s.ListChecklists(ctx, p, genapi.ListChecklistsParams{
-			UnitId: params.UnitId, VehicleId: params.VehicleId, Result: params.Result,
-			From: params.From, To: params.To, Limit: &limit, Cursor: cursor,
-		})
+		filters.Limit = &limit
+		filters.Cursor = cursor
+		page, err := s.ListChecklists(ctx, p, filters)
 		if err != nil {
 			return nil, err
 		}
@@ -88,7 +125,84 @@ func (s *Service) ExportXLSX(ctx context.Context, p httpx.Principal, params gena
 			daysSincePrev: intPtr(meta.daysSincePrev), ncCount: meta.ncCount,
 		})
 	}
-	return writeChecklistsXLSX(rows)
+	return rows, nil
+}
+
+// exportColumns são os cabeçalhos comuns do export de checklists (XLSX e CSV).
+var exportColumns = []string{
+	"ID", "Veículo (Placa)", "Unidade", "Inspetor", "Resultado",
+	"Concluído em (UTC)", "Odômetro (km)", "Dias desde anterior", "Qtd NCs", "Payload Hash (SHA-256)",
+}
+
+// exportRowValues achata uma linha para texto na ordem de exportColumns. O
+// export é por RESUMO (sem valores de item), então não há célula sigilosa aqui;
+// ainda assim passa pelo sanitizador DLP central (dlpRedactRow) por defesa em
+// profundidade e paridade com o grid.
+func exportRowValues(r checklistExportRow) []string {
+	s := r.summary
+	odometer := ""
+	if s.OdometerKm != nil {
+		odometer = strconv.Itoa(*s.OdometerKm)
+	}
+	days := ""
+	if r.daysSincePrev != nil {
+		days = strconv.Itoa(*r.daysSincePrev)
+	}
+	return []string{
+		s.Id.String(), pdfString(s.VehiclePlate), pdfString(s.UnitName), pdfString(s.InspectorName),
+		string(s.Result), s.CompletedAt.UTC().Format(time.RFC3339), odometer, days,
+		strconv.Itoa(r.ncCount), r.payloadHash,
+	}
+}
+
+// ExportCSV gera o CSV (UTF-8 BOM) com as mesmas linhas do XLSX, já sanitizado,
+// e grava o carimbo de auditoria lgpd.export_sanitized. Devolve o CSV e a
+// contagem de linhas.
+func (s *Service) ExportCSV(ctx context.Context, p httpx.Principal, params genapi.ExportChecklistsCSVParams) ([]byte, int, error) {
+	rows, err := s.collectExportRows(ctx, p, genapi.ListChecklistsParams{
+		UnitId: params.UnitId, VehicleId: params.VehicleId, Result: params.Result,
+		From: params.From, To: params.To,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	csvBytes, err := writeChecklistsCSV(rows)
+	if err != nil {
+		return nil, 0, err
+	}
+	if err := s.stampExportAudit(ctx, p, "csv", len(rows)); err != nil {
+		return nil, 0, err
+	}
+	return csvBytes, len(rows), nil
+}
+
+// stampExportAudit grava o carimbo de rastreabilidade da exportação (req. 6:
+// "carimbo de rastreabilidade do usuário exportador").
+func (s *Service) stampExportAudit(ctx context.Context, p httpx.Principal, format string, rowCount int) error {
+	return s.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "lgpd.export_sanitized",
+			"checklist", uuid.Nil, map[string]any{"format": format, "rows": rowCount}, remoteIP(ctx))
+	})
+}
+
+// writeChecklistsCSV escreve o CSV UTF-8 com BOM e o sanitizador DLP por linha.
+func writeChecklistsCSV(rows []checklistExportRow) ([]byte, error) {
+	var buf bytes.Buffer
+	buf.WriteString("\ufeff") // BOM para Excel abrir UTF-8 corretamente
+	w := csv.NewWriter(&buf)
+	if err := w.Write(exportColumns); err != nil {
+		return nil, fmt.Errorf("csv: cabeçalho: %w", err)
+	}
+	for _, r := range rows {
+		if err := w.Write(dlpRedactRow(exportRowValues(r), nil)); err != nil {
+			return nil, fmt.Errorf("csv: linha: %w", err)
+		}
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		return nil, fmt.Errorf("csv: flush: %w", err)
+	}
+	return buf.Bytes(), nil
 }
 
 func (s *Service) loadChecklistExportMetadata(ctx context.Context, p httpx.Principal, summaries []genapi.ChecklistSummary) (map[uuid.UUID]checklistExportMetadata, error) {

@@ -26,6 +26,51 @@ type rotationProfile struct {
 	documentEnc  []byte
 }
 
+type rotationItem struct {
+	id          uuid.UUID
+	completedAt time.Time
+	valueEnc    []byte
+}
+
+// collectConfidentialItems lê (e, com apply, reencripta) os itens sigilosos com
+// key_version=oldVersion, recompondo o AAD canônico de cada item.
+func collectConfidentialItems(ctx context.Context, tx pgx.Tx, oldKey, newKey []byte, oldVersion string, apply bool) ([]rotationItem, error) {
+	rows, err := tx.Query(ctx, `select id, completed_at, tenant_id, checklist_id, item_code,
+		coalesce(classification, ''), value_enc
+		from checklist_items where confidential = true and key_version = $1
+		order by id for update`, oldVersion)
+	if err != nil {
+		return nil, fmt.Errorf("listar checklist_items sigilosos: %w", err)
+	}
+	defer rows.Close()
+	var items []rotationItem
+	for rows.Next() {
+		var (
+			it          rotationItem
+			tenantID    uuid.UUID
+			checklistID uuid.UUID
+			itemCode    string
+			class       string
+		)
+		if err := rows.Scan(&it.id, &it.completedAt, &tenantID, &checklistID, &itemCode, &class, &it.valueEnc); err != nil {
+			return nil, fmt.Errorf("ler checklist_item: %w", err)
+		}
+		aad := auth.FieldAAD(tenantID.String(), checklistID.String(), itemCode, class)
+		if apply {
+			if it.valueEnc, err = rotateValueAAD(oldKey, newKey, it.valueEnc, aad); err != nil {
+				return nil, fmt.Errorf("item %s: %w", it.id, err)
+			}
+		} else if err := validateValueAAD(oldKey, it.valueEnc, aad); err != nil {
+			return nil, fmt.Errorf("item %s: %w", it.id, err)
+		}
+		items = append(items, it)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterar checklist_items: %w", err)
+	}
+	return items, nil
+}
+
 func main() {
 	apply := flag.Bool("apply", false, "aplica a reencriptação; sem esta flag apenas valida")
 	flag.Parse()
@@ -110,11 +155,21 @@ func run(apply bool) error {
 		return fmt.Errorf("iterar driver_profiles: %w", err)
 	}
 	rows.Close()
-	if len(profiles) == 0 {
-		return fmt.Errorf("nenhum driver_profile com key_version=%s", oldVersion)
+
+	// Itens de checklist sigilosos (cofre LGPD) cifrados com AAD canônico. Em
+	// volume muito grande, preferir rotação em lotes por partição; aqui, tx
+	// única por paridade com driver_profiles (ferramenta de manutenção).
+	items, err := collectConfidentialItems(ctx, tx, oldKey, newKey, oldVersion, apply)
+	if err != nil {
+		return err
+	}
+
+	if len(profiles) == 0 && len(items) == 0 {
+		return fmt.Errorf("nada com key_version=%s (driver_profiles e checklist_items)", oldVersion)
 	}
 	if !apply {
-		log.Printf("validação concluída sem escrita: profiles=%d key_version=%s", len(profiles), oldVersion)
+		log.Printf("validação concluída sem escrita: profiles=%d items=%d key_version=%s",
+			len(profiles), len(items), oldVersion)
 		return nil
 	}
 
@@ -130,8 +185,20 @@ func run(apply bool) error {
 			return fmt.Errorf("perfil %s mudou durante a rotação", profile.userID)
 		}
 	}
+	for _, it := range items {
+		result, err := tx.Exec(ctx, `update checklist_items
+			set key_version = $3, value_enc = $4
+			where id = $1 and completed_at = $2 and key_version = $5`,
+			it.id, it.completedAt, newVersion, it.valueEnc, oldVersion)
+		if err != nil {
+			return fmt.Errorf("atualizar item %s: %w", it.id, err)
+		}
+		if result.RowsAffected() != 1 {
+			return fmt.Errorf("item %s mudou durante a rotação", it.id)
+		}
+	}
 	diff, _ := json.Marshal(map[string]any{
-		"from": oldVersion, "to": newVersion, "profiles": len(profiles),
+		"from": oldVersion, "to": newVersion, "profiles": len(profiles), "checklist_items": len(items),
 	})
 	if _, err := tx.Exec(ctx, `insert into audit_log (action, target_type, diff)
 		values ('security.field_key_rotate', 'field_key', $1::jsonb)`, diff); err != nil {
@@ -160,6 +227,25 @@ func validateValue(key, value []byte) error {
 		return nil
 	}
 	_, err := auth.DecryptField(key, value)
+	return err
+}
+
+func rotateValueAAD(oldKey, newKey, value, aad []byte) ([]byte, error) {
+	if value == nil {
+		return nil, nil
+	}
+	plain, err := auth.DecryptFieldAAD(oldKey, value, aad)
+	if err != nil {
+		return nil, err
+	}
+	return auth.EncryptFieldAAD(newKey, plain, aad)
+}
+
+func validateValueAAD(key, value, aad []byte) error {
+	if value == nil {
+		return nil
+	}
+	_, err := auth.DecryptFieldAAD(key, value, aad)
 	return err
 }
 

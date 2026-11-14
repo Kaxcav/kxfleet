@@ -265,6 +265,8 @@ type TemplateItemDef = {
   nc_category_code?: string | undefined;
   photo_required_on_nok?: boolean | undefined;
   blocks_vehicle_on_nok?: boolean | undefined;
+  confidential?: boolean | undefined;
+  classification?: LgpdClassification | undefined;
 };
 type ItemType =
   | "ok_nok"
@@ -274,6 +276,7 @@ type ItemType =
   | "photo"
   | "signature";
 type Severity = "low" | "medium" | "high" | "critical";
+type LgpdClassification = "PII_ART5" | "SENSITIVE_ART11" | "OPERATIONAL_SECRET";
 type TemplateSectionDef = {
   code: string;
   label: string;
@@ -346,6 +349,8 @@ type SyncItem = {
   answer: Answer;
   value_number?: (number | null) | undefined;
   value_text?: (string | null) | undefined;
+  confidential?: boolean | undefined;
+  classification?: LgpdClassification | undefined;
 };
 type Answer = "ok" | "nok" | "na";
 type SyncPhoto = {
@@ -449,7 +454,29 @@ type ChecklistItem = {
   value_number?: (number | null) | undefined;
   value_text?: (string | null) | undefined;
   severity?: Severity | undefined;
+  confidential?: boolean | undefined;
+  classification?: LgpdClassification | undefined;
+  masked?: boolean | undefined;
+  value_sha256?: string | undefined;
   photos?: Array<ChecklistPhoto> | undefined;
+};
+type RevealResult = {
+  value_text?: (string | null) | undefined;
+  value_number?: (number | null) | undefined;
+  classification: LgpdClassification;
+  value_sha256?: string | undefined;
+  revealed_at: string;
+  expires_at: string;
+};
+type ConfidentialReveal = {
+  id: string;
+  checklist_id: string;
+  item_code: string;
+  classification: LgpdClassification;
+  actor_user_id: string;
+  justification?: string | undefined;
+  value_sha256?: string | undefined;
+  created_at: string;
 };
 type ChecklistDetail = {
   checklist: ChecklistSummary &
@@ -1114,6 +1141,11 @@ const ItemType = z.enum([
   "photo",
   "signature",
 ]);
+const LgpdClassification = z.enum([
+  "PII_ART5",
+  "SENSITIVE_ART11",
+  "OPERATIONAL_SECRET",
+]);
 const TemplateItemDef: z.ZodType<TemplateItemDef> = z
   .object({
     code: z.string(),
@@ -1124,6 +1156,8 @@ const TemplateItemDef: z.ZodType<TemplateItemDef> = z
     nc_category_code: z.string().optional(),
     photo_required_on_nok: z.boolean().optional().default(false),
     blocks_vehicle_on_nok: z.boolean().optional().default(false),
+    confidential: z.boolean().optional(),
+    classification: LgpdClassification.optional(),
   })
   .passthrough();
 const TemplateSectionDef: z.ZodType<TemplateSectionDef> = z
@@ -1188,6 +1222,8 @@ const SyncItem: z.ZodType<SyncItem> = z
     answer: Answer,
     value_number: z.number().nullish(),
     value_text: z.string().nullish(),
+    confidential: z.boolean().optional(),
+    classification: LgpdClassification.optional(),
   })
   .passthrough();
 const SyncPhoto: z.ZodType<SyncPhoto> = z
@@ -1298,6 +1334,13 @@ const ChecklistItem: z.ZodType<ChecklistItem> = z
     value_number: z.number().nullish(),
     value_text: z.string().nullish(),
     severity: Severity.optional(),
+    confidential: z.boolean().optional(),
+    classification: LgpdClassification.optional(),
+    masked: z.boolean().optional(),
+    value_sha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
     photos: z.array(ChecklistPhoto).optional(),
   })
   .passthrough();
@@ -1341,6 +1384,31 @@ const ChecklistDetail: z.ZodType<ChecklistDetail> = z
     items: z.array(ChecklistItem),
     photos: z.array(ChecklistPhoto),
     nonconformities: z.array(Nonconformity),
+  })
+  .passthrough();
+const RevealInput = z
+  .object({ justification: z.string().min(10).max(500) })
+  .passthrough();
+const RevealResult: z.ZodType<RevealResult> = z
+  .object({
+    value_text: z.string().nullish(),
+    value_number: z.number().nullish(),
+    classification: LgpdClassification,
+    value_sha256: z.string().optional(),
+    revealed_at: z.string().datetime({ offset: true }),
+    expires_at: z.string().datetime({ offset: true }),
+  })
+  .passthrough();
+const ConfidentialReveal: z.ZodType<ConfidentialReveal> = z
+  .object({
+    id: z.string().uuid(),
+    checklist_id: z.string().uuid(),
+    item_code: z.string(),
+    classification: LgpdClassification,
+    actor_user_id: z.string().uuid(),
+    justification: z.string().optional(),
+    value_sha256: z.string().optional(),
+    created_at: z.string().datetime({ offset: true }),
   })
   .passthrough();
 const NonconformityPage: z.ZodType<NonconformityPage> = z
@@ -1654,6 +1722,7 @@ export const schemas = {
   TemplateInput,
   TemplateVersionStatus,
   ItemType,
+  LgpdClassification,
   TemplateItemDef,
   TemplateSectionDef,
   TemplateSchema,
@@ -1686,6 +1755,9 @@ export const schemas = {
   NCStatus,
   Nonconformity,
   ChecklistDetail,
+  RevealInput,
+  RevealResult,
+  ConfidentialReveal,
   NonconformityPage,
   NCPatch,
   WorkOrderInput,
@@ -2398,6 +2470,54 @@ const endpoints = makeApi([
     ],
   },
   {
+    method: "post",
+    path: "/checklists/:id/items/:itemCode/reveal",
+    alias: "revealConfidentialItem",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "body",
+        type: "Body",
+        schema: z
+          .object({ justification: z.string().min(10).max(500) })
+          .passthrough(),
+      },
+      {
+        name: "id",
+        type: "Path",
+        schema: z.string().uuid(),
+      },
+      {
+        name: "itemCode",
+        type: "Path",
+        schema: z.string(),
+      },
+    ],
+    response: RevealResult,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+      {
+        status: 404,
+        description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+      {
+        status: 422,
+        description: `Entidade não processável (ex.: justificativa ausente/curta)`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
     method: "get",
     path: "/checklists/:id/pdf",
     alias: "getChecklistPDF",
@@ -2414,6 +2534,37 @@ const endpoints = makeApi([
       {
         status: 401,
         description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 404,
+        description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "get",
+    path: "/checklists/:id/reveals",
+    alias: "listChecklistReveals",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "id",
+        type: "Path",
+        schema: z.string().uuid(),
+      },
+    ],
+    response: z.object({ items: z.array(ConfidentialReveal) }).passthrough(),
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
         schema: z.void(),
       },
       {
@@ -2531,6 +2682,59 @@ const endpoints = makeApi([
       {
         status: 401,
         description: `Não autenticado`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "get",
+    path: "/export/checklists.csv",
+    alias: "exportChecklistsCSV",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "tenant",
+        type: "Query",
+        schema: z.string().uuid().optional(),
+      },
+      {
+        name: "unit_id",
+        type: "Query",
+        schema: z.string().uuid().optional(),
+      },
+      {
+        name: "vehicle_id",
+        type: "Query",
+        schema: z.string().uuid().optional(),
+      },
+      {
+        name: "result",
+        type: "Query",
+        schema: z
+          .enum(["approved", "approved_with_restrictions", "rejected"])
+          .optional(),
+      },
+      {
+        name: "from",
+        type: "Query",
+        schema: z.string().datetime({ offset: true }).optional(),
+      },
+      {
+        name: "to",
+        type: "Query",
+        schema: z.string().datetime({ offset: true }).optional(),
+      },
+    ],
+    response: z.void(),
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
         schema: z.void(),
       },
     ],

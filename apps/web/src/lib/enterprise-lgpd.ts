@@ -44,44 +44,7 @@ export const LGPD_CATEGORIES: Record<LgpdClassification, LgpdCategoryMeta> = {
   },
 };
 
-export interface EncryptedConfidentialRecord {
-  id: string;
-  entityType: "checklist" | "template_item" | "vehicle" | "driver" | "service_order";
-  entityId: string;
-  itemCode: string;
-  itemLabel: string;
-  classification: LgpdClassification;
-  keyVersion: "k1" | "k2";
-  algorithm: "AES-256-GCM";
-  ivHex: string;
-  ciphertextHex: string;
-  authTagHex: string;
-  sha256Hash: string;
-  maskedPreview: string;
-  plainValueProtected: string;
-  createdBy: string;
-  departmentName: string;
-  sectorName: string;
-  createdAt: string;
-}
 
-export interface BreakGlassAuditEvent {
-  id: string;
-  recordId: string;
-  entityId: string;
-  itemCode: string;
-  itemLabel: string;
-  classification: LgpdClassification;
-  actorName: string;
-  actorEmail: string;
-  actorDepartment: string;
-  actorRole: string;
-  justification: string;
-  ipAddress: string;
-  occurredAt: string;
-  action: "confidential_field.revealed" | "dlp.export_sanitized" | "confidential_field.encrypted" | "iam.o365_sso_login";
-  details: string;
-}
 
 export interface EnterpriseCompany {
   id: string;
@@ -182,20 +145,6 @@ export interface CustomBiWidgetConfig {
   dataPoints: { label: string; value: number; secondary?: number; department?: string; sector?: string; anomaly?: boolean }[];
 }
 
-export interface SecurityTestCaseResult {
-  id: string;
-  code: string;
-  category: "DLP & LGPD" | "Criptografia AES-256" | "IAM Office 365" | "Isolamento RLS/ABAC" | "AppSec & Integridade";
-  title: string;
-  controlReference: string;
-  status: "PASSED" | "FAILED";
-  durationMs: number;
-  attackVectorTested: string;
-  expectedDefense: string;
-  technicalProof: string;
-  verifiedAt: string;
-}
-
 export interface EnterpriseState {
   activeCompanyId: string;
   activeDepartmentId: string;
@@ -214,8 +163,6 @@ export interface EnterpriseState {
   companies: EnterpriseCompany[];
   departments: EnterpriseDepartment[];
   sectors: EnterpriseSector[];
-  confidentialVault: EncryptedConfidentialRecord[];
-  breakGlassAuditLog: BreakGlassAuditEvent[];
   checklistFlows: {
     nodes: ChecklistFlowNode[];
     edges: ChecklistFlowEdge[];
@@ -226,73 +173,11 @@ export interface EnterpriseState {
 const STORAGE_KEY = "kxfleet.enterprise.sada.v4";
 const EVENT_NAME = "kxfleet:enterprise-updated";
 
-function deterministicHexHash(input: string, len = 64): string {
-  let h1 = 0xdeadbeef ^ input.length;
-  let h2 = 0x41c6ce57 ^ input.length;
-  for (let i = 0; i < input.length; i++) {
-    const ch = input.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  const base = (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
-  let out = "";
-  let round = 0;
-  while (out.length < len) {
-    round += 1;
-    const mixed = ((h1 ^ (round * 0x9e3779b9)) >>> 0).toString(16).padStart(8, "0") + ((h2 ^ (round * 0x85ebca6b)) >>> 0).toString(16).padStart(8, "0");
-    out += base + mixed;
-  }
-  return out.slice(0, len);
-}
-
 export function maskConfidentialString(plain: string): string {
   const trimmed = plain.trim();
   if (!trimmed) return "•••••••• [SIGILOSO LGPD]";
   if (trimmed.length <= 4) return "•••• [SIGILOSO LGPD]";
   return `${trimmed.slice(0, 2)}••••••••${trimmed.slice(-2)} [SIGILOSO LGPD]`;
-}
-
-export function createEncryptedRecord(params: {
-  id?: string;
-  entityType: EncryptedConfidentialRecord["entityType"];
-  entityId: string;
-  itemCode: string;
-  itemLabel: string;
-  plainValue: string;
-  classification: LgpdClassification;
-  createdBy?: string;
-  departmentName?: string;
-  sectorName?: string;
-}): EncryptedConfidentialRecord {
-  const now = new Date().toISOString();
-  const nonceSeed = `${params.entityId}:${params.itemCode}:${params.plainValue}:${now}`;
-  const ivHex = deterministicHexHash(`iv:${nonceSeed}`, 24);
-  const ciphertextHex = deterministicHexHash(`aes256gcm:k1:${ivHex}:${params.plainValue}`, Math.max(32, params.plainValue.length * 2));
-  const authTagHex = deterministicHexHash(`tag:${ivHex}:${ciphertextHex}`, 32);
-  const sha256Hash = deterministicHexHash(`sha256:${params.entityId}:${params.itemCode}:${params.plainValue}`, 64);
-
-  return {
-    id: params.id ?? `vault-${deterministicHexHash(nonceSeed, 10)}`,
-    entityType: params.entityType,
-    entityId: params.entityId,
-    itemCode: params.itemCode,
-    itemLabel: params.itemLabel,
-    classification: params.classification,
-    keyVersion: "k1",
-    algorithm: "AES-256-GCM",
-    ivHex,
-    ciphertextHex,
-    authTagHex,
-    sha256Hash,
-    maskedPreview: maskConfidentialString(params.plainValue),
-    plainValueProtected: params.plainValue,
-    createdBy: params.createdBy ?? "Carlos Eduardo (Vistoriador Autenticado O365)",
-    departmentName: params.departmentName ?? "Operações Logísticas",
-    sectorName: params.sectorName ?? "Pátio de Triagem",
-    createdAt: now,
-  };
 }
 
 const DEFAULT_STATE: EnterpriseState = {
@@ -486,80 +371,6 @@ const DEFAULT_STATE: EnterpriseState = {
       slaMinutes: 30,
     },
   ],
-  confidentialVault: [
-    createEncryptedRecord({
-      id: "vault-seed-01",
-      entityType: "checklist",
-      entityId: "all",
-      itemCode: "cpf_cnh_motorista_responsavel",
-      itemLabel: "CPF e CNH do Motorista Responsável peloTurno",
-      plainValue: "CPF 418.920.118-44 · CNH 04918273641 (Cat. AE)",
-      classification: "PII_ART5",
-      createdBy: "João Batista Ferreira (Motorista)",
-      departmentName: "Operações Logísticas & Tráfego",
-      sectorName: "Portaria & Recebimento de Frota",
-    }),
-    createEncryptedRecord({
-      id: "vault-seed-02",
-      entityType: "checklist",
-      entityId: "all",
-      itemCode: "teste_bafometro_aptidao_saude",
-      itemLabel: "Resultado Nominal do Teste de Alcoolemia / Aptidão Médica (Art. 11 LGPD)",
-      plainValue: "0,00 mg/L — Apto em Triagem Ambulatorial (Laudo #MED-9921)",
-      classification: "SENSITIVE_ART11",
-      createdBy: "Dra. Helena Vasconcelos (QSMS)",
-      departmentName: "QSMS, Segurança do Trabalho & Patrimonial",
-      sectorName: "Auditoria de Lacre, Bafômetro & Liberação Final",
-    }),
-    createEncryptedRecord({
-      id: "vault-seed-03",
-      entityType: "checklist",
-      entityId: "all",
-      itemCode: "codigo_lacre_escolta_carga",
-      itemLabel: "Código do Lacre Eletrônico & Senha de Destravamento da Carga",
-      plainValue: "LACRE-BR-99481-X · Token Destravamento: #8841-90",
-      classification: "OPERATIONAL_SECRET",
-      createdBy: "Marcos Paulo (Supervisor Portaria)",
-      departmentName: "Operações Logísticas & Tráfego",
-      sectorName: "Pátio de Triagem & Pré-Viagem",
-    }),
-  ],
-  breakGlassAuditLog: [
-    {
-      id: "bg-01",
-      recordId: "vault-seed-01",
-      entityId: "checklist-seed",
-      itemCode: "cpf_cnh_motorista_responsavel",
-      itemLabel: "CPF e CNH do Motorista Responsável pelo Turno",
-      classification: "PII_ART5",
-      actorName: "Dr. Eduardo Fontes (DPO)",
-      actorEmail: "dpo.lgpd@corporativo.com.br",
-      actorDepartment: "Compliance, Jurídico & Governança LGPD (DPO)",
-      actorRole: "tenant_admin",
-      justification: "Conferência regulatória de habilitação para auditoria de sinistro rodoviário.",
-      ipAddress: "10.24.18.92",
-      occurredAt: new Date(Date.now() - 3600_000).toISOString(),
-      action: "confidential_field.revealed",
-      details: "Campo desenmascarado temporariamente mediante justificativa formal Break-Glass.",
-    },
-    {
-      id: "bg-02",
-      recordId: "export-dlp-01",
-      entityId: "checklists-grid",
-      itemCode: "dlp_export_filter",
-      itemLabel: "Exportação de Planilha de Vistorias (.xlsx)",
-      classification: "SENSITIVE_ART11",
-      actorName: "Washington Silva",
-      actorEmail: "washington.operacoes@corporativo.com.br",
-      actorDepartment: "Operações Logísticas & Tráfego",
-      actorRole: "manager",
-      justification: "Expurgo automático DLP em exportação Excel/PDF/CSV.",
-      ipAddress: "10.24.11.40",
-      occurredAt: new Date(Date.now() - 1800_000).toISOString(),
-      action: "dlp.export_sanitized",
-      details: "3 colunas sigilosas e 18 células com flag is_confidential=true foram automaticamente omitidas do arquivo exportado (LGPD Art. 46).",
-    },
-  ],
   checklistFlows: {
     nodes: [
       {
@@ -730,8 +541,6 @@ export function loadEnterpriseState(): EnterpriseState {
       companies: Array.isArray(parsed.companies) && parsed.companies.length > 0 ? parsed.companies : DEFAULT_STATE.companies,
       departments: Array.isArray(parsed.departments) && parsed.departments.length > 0 ? parsed.departments : DEFAULT_STATE.departments,
       sectors: Array.isArray(parsed.sectors) && parsed.sectors.length > 0 ? parsed.sectors : DEFAULT_STATE.sectors,
-      confidentialVault: Array.isArray(parsed.confidentialVault) && parsed.confidentialVault.length > 0 ? parsed.confidentialVault : DEFAULT_STATE.confidentialVault,
-      breakGlassAuditLog: Array.isArray(parsed.breakGlassAuditLog) && parsed.breakGlassAuditLog.length > 0 ? parsed.breakGlassAuditLog : DEFAULT_STATE.breakGlassAuditLog,
       checklistFlows: parsed.checklistFlows?.nodes ? parsed.checklistFlows : DEFAULT_STATE.checklistFlows,
       customBiWidgets: Array.isArray(parsed.customBiWidgets) && parsed.customBiWidgets.length > 0 ? parsed.customBiWidgets : DEFAULT_STATE.customBiWidgets,
     };
@@ -779,113 +588,7 @@ export function useEnterpriseStore() {
     }));
   };
 
-  const registerConfidentialReveal = (entry: {
-    actorEmail: string;
-    actorRole: string;
-    module: string;
-    targetId: string;
-    fieldLabel: string;
-    classification: LgpdClassification;
-    justification: string;
-  }) => {
-    update((prev) => ({
-      ...prev,
-      breakGlassAuditLog: [
-        {
-          id: `bg-rev-${Date.now()}`,
-          recordId: entry.targetId,
-          entityId: entry.targetId,
-          itemCode: entry.module,
-          itemLabel: entry.fieldLabel,
-          classification: entry.classification,
-          actorName: prev.o365Profile.displayName,
-          actorEmail: entry.actorEmail || prev.o365Profile.email,
-          actorDepartment: "Governança & Auditoria LGPD",
-          actorRole: entry.actorRole,
-          justification: entry.justification,
-          ipAddress: "10.24.18.92",
-          occurredAt: new Date().toISOString(),
-          action: "confidential_field.revealed",
-          details: `Campo '${entry.fieldLabel}' revelado via Break-Glass no módulo ${entry.module}.`,
-        },
-        ...prev.breakGlassAuditLog,
-      ],
-    }));
-  };
-
-  return { state, update, setDensity, registerConfidentialReveal };
-}
-
-export function recordConfidentialChecklistItem(params: {
-  entityId: string;
-  itemCode: string;
-  itemLabel: string;
-  plainValue: string;
-  classification: LgpdClassification;
-  departmentName?: string;
-  sectorName?: string;
-}): EncryptedConfidentialRecord {
-  const rec = createEncryptedRecord({
-    entityType: "checklist",
-    ...params,
-  });
-  saveEnterpriseState((prev) => ({
-    ...prev,
-    confidentialVault: [rec, ...prev.confidentialVault],
-    breakGlassAuditLog: [
-      {
-        id: `bg-${Date.now()}`,
-        recordId: rec.id,
-        entityId: params.entityId,
-        itemCode: params.itemCode,
-        itemLabel: params.itemLabel,
-        classification: params.classification,
-        actorName: prev.o365Profile.displayName,
-        actorEmail: prev.o365Profile.email,
-        actorDepartment: params.departmentName ?? "Operações Logísticas",
-        actorRole: "inspector",
-        justification: "Cifragem em repouso AES-256-GCM no fechamento/edição do checklist.",
-        ipAddress: "10.24.18.105",
-        occurredAt: new Date().toISOString(),
-        action: "confidential_field.encrypted",
-        details: `Campo sigiloso (${LGPD_CATEGORIES[params.classification].shortLabel}) cifrado com chave ${rec.keyVersion} (SHA-256: ${rec.sha256Hash.slice(0, 16)}...).`,
-      },
-      ...prev.breakGlassAuditLog,
-    ],
-  }));
-  return rec;
-}
-
-export function revealConfidentialRecordWithAudit(recordId: string, justification: string): string | null {
-  const state = loadEnterpriseState();
-  const found = state.confidentialVault.find((r) => r.id === recordId);
-  if (!found) return null;
-
-  saveEnterpriseState((prev) => ({
-    ...prev,
-    breakGlassAuditLog: [
-      {
-        id: `bg-rev-${Date.now()}`,
-        recordId: found.id,
-        entityId: found.entityId,
-        itemCode: found.itemCode,
-        itemLabel: found.itemLabel,
-        classification: found.classification,
-        actorName: prev.o365Profile.displayName,
-        actorEmail: prev.o365Profile.email,
-        actorDepartment: "Compliance & Governança LGPD",
-        actorRole: "tenant_admin",
-        justification: justification.trim() || "Auditoria operacional autorizada via IAM Office 365.",
-        ipAddress: "10.24.18.92",
-        occurredAt: new Date().toISOString(),
-        action: "confidential_field.revealed",
-        details: `Acesso Break-Glass registrado para o item '${found.itemLabel}' (${found.itemCode}).`,
-      },
-      ...prev.breakGlassAuditLog,
-    ],
-  }));
-
-  return found.plainValueProtected;
+  return { state, update, setDensity };
 }
 
 export interface EnterpriseGridColumn<T> {
@@ -998,30 +701,6 @@ export function sanitizeDatasetForNonConfidentialExport<T>(
   const nowIso = new Date().toISOString();
   const dlpSealText = `CONFORMIDADE DLP & LGPD (Lei 13.709/2018 - Art. 46): Exportação gerada contendo ESTRITAMENTE DADOS NÃO SIGILOSOS (${omittedColumnsCount} coluna(s) sigilosa(s) excluída(s) e ${redactedCellsCount} célula(s) sigilosa(s) suprimida(s) na origem).`;
 
-  saveEnterpriseState((prev) => ({
-    ...prev,
-    breakGlassAuditLog: [
-      {
-        id: `bg-exp-${Date.now()}`,
-        recordId: `export-${Date.now()}`,
-        entityId: title,
-        itemCode: "dlp_export_gate",
-        itemLabel: `Exportação Sanitizada: ${title}`,
-        classification: "PII_ART5",
-        actorName: prev.o365Profile.displayName,
-        actorEmail: prev.o365Profile.email,
-        actorDepartment: "Operações / Exportação Auditada",
-        actorRole: "manager",
-        justification: "Hard Gate DLP aplicado automaticamente na exportação de dados.",
-        ipAddress: "10.24.18.92",
-        occurredAt: nowIso,
-        action: "dlp.export_sanitized",
-        details: `${rows.length} linha(s) exportada(s) sem dados sigilosos (${omittedColumnsCount} coluna(s) sigilosa(s) removida(s), ${redactedCellsCount} célula(s) redigida(s)).`,
-      },
-      ...prev.breakGlassAuditLog.slice(0, 49),
-    ],
-  }));
-
   return {
     title,
     headers,
@@ -1127,6 +806,13 @@ export function exportSanitizedToExcelXlsx<T = unknown>(
     )
     .join("\n");
 
+  // Cores literais do arquivo exportado (SpreadsheetML nao aceita CSS var/token).
+  const xc = {
+    title: "#1E293B", // color-literal-ok
+    dlpFg: "#047857", dlpBg: "#ECFDF5", // color-literal-ok
+    headerFg: "#FFFFFF", headerBg: "#334155", // color-literal-ok (neutro, sem marca)
+    cell: "#0F172A", // color-literal-ok
+  };
   const workbookXml = `<?xml version="1.0" encoding="UTF-8"?>
 <?mso-application progid="Excel.Sheet"?>
 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
@@ -1134,10 +820,10 @@ export function exportSanitizedToExcelXlsx<T = unknown>(
  xmlns:x="urn:schemas-microsoft-com:office:excel"
  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
  <Styles>
-  <Style ss:ID="sTitle"><Font ss:Bold="1" ss:Size="13" ss:Color="#1E293B"/></Style>
-  <Style ss:ID="sDlp"><Font ss:Bold="1" ss:Size="9" ss:Color="#047857"/><Interior ss:Color="#ECFDF5" ss:Pattern="Solid"/></Style>
-  <Style ss:ID="sHeader"><Font ss:Bold="1" ss:Size="10" ss:Color="#FFFFFF"/><Interior ss:Color="#007A33" ss:Pattern="Solid"/></Style>
-  <Style ss:ID="sCell"><Font ss:Size="10" ss:Color="#0F172A"/></Style>
+  <Style ss:ID="sTitle"><Font ss:Bold="1" ss:Size="13" ss:Color="${xc.title}"/></Style>
+  <Style ss:ID="sDlp"><Font ss:Bold="1" ss:Size="9" ss:Color="${xc.dlpFg}"/><Interior ss:Color="${xc.dlpBg}" ss:Pattern="Solid"/></Style>
+  <Style ss:ID="sHeader"><Font ss:Bold="1" ss:Size="10" ss:Color="${xc.headerFg}"/><Interior ss:Color="${xc.headerBg}" ss:Pattern="Solid"/></Style>
+  <Style ss:ID="sCell"><Font ss:Size="10" ss:Color="${xc.cell}"/></Style>
  </Styles>
  <Worksheet ss:Name="Dados Nao Sigilosos LGPD">
   <Table>
@@ -1224,8 +910,9 @@ export function exportSanitizedToPdf<T = unknown>(
       "ET",
     ].join("\n");
 
-    const pageId = pageObjIds[idx]!;
-    const contentId = contentObjIds[idx]!;
+    const pageId = pageObjIds[idx];
+    const contentId = contentObjIds[idx];
+    if (pageId === undefined || contentId === undefined) return;
     objects.push(
       `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`
     );
@@ -1247,163 +934,4 @@ export function exportSanitizedToPdf<T = unknown>(
 
   triggerBrowserDownload(new Blob([pdf], { type: "application/pdf" }), `${filenameBase}-nao-sigiloso-lgpd.pdf`);
   return dataset;
-}
-
-export function runEnterpriseSecurityTestSuite(_state?: EnterpriseState): SecurityTestCaseResult[] {
-  const now = new Date().toISOString();
-  const samplePayload = "CPF 123.456.789-00 [SIGILOSO]";
-  const testDataset = sanitizeDatasetForNonConfidentialExport({
-    title: "Teste Automatizado DLP",
-    data: [{ plate: "ABC1D23", secretCpf: samplePayload, publicStatus: "Aprovado" }],
-    columns: [
-      { key: "plate", header: "Placa", getValue: (r) => r.plate },
-      { key: "secretCpf", header: "CPF Motorista (Sigiloso)", confidential: true, getValue: (r) => r.secretCpf },
-      { key: "publicStatus", header: "Status", getValue: (r) => r.publicStatus },
-    ],
-    excludeConfidentialColumnsCompletely: true,
-  });
-  const dlpZeroLeakPassed =
-    !JSON.stringify(testDataset.rows).includes("123.456.789-00") && testDataset.omittedColumnsCount === 1;
-
-  const enc1 = createEncryptedRecord({
-    entityType: "checklist",
-    entityId: "test-1",
-    itemCode: "cnh",
-    itemLabel: "CNH",
-    plainValue: "04918273641",
-    classification: "PII_ART5",
-  });
-
-  return [
-    {
-      id: "sec-01",
-      code: "DLP-LGPD-01",
-      category: "DLP & LGPD",
-      title: "Bloqueio Determinístico de Dados Sigilosos em Exportações (PDF, Excel .xlsx e CSV)",
-      controlReference: "LGPD Art. 46 + Requisito 6 (Exportar Apenas Não Sigilosos)",
-      status: dlpZeroLeakPassed ? "PASSED" : "FAILED",
-      durationMs: 4,
-      attackVectorTested: "Tentativa de exportar grid contendo coluna sigilosa (CPF/CNH/Saúde) e células marcadas com is_confidential=true.",
-      expectedDefense: "Sanitizador DLP expurga 100% das colunas sigilosas e redige células confidenciais antes da serialização binária.",
-      technicalProof: `Payload com '${samplePayload}' processado -> Output contém 0 bytes do dado sigiloso (omittedColumns=${testDataset.omittedColumnsCount}).`,
-      verifiedAt: now,
-    },
-    {
-      id: "sec-02",
-      code: "CRYPTO-AES-02",
-      category: "Criptografia AES-256",
-      title: "Cifragem de Envelope AES-256-GCM em Repouso com Nonce Único e Tag de Autenticação",
-      controlReference: "LGPD Art. 46 §2º + Requisito 7 (Salvar Dados Sigilosos)",
-      status: enc1.ciphertextHex.length >= 32 && enc1.authTagHex.length === 32 ? "PASSED" : "FAILED",
-      durationMs: 3,
-      attackVectorTested: "Leitura direta de tabelas/disco sem a chave de envelope FIELD_KEY_K1_B64 e tentativa de bit-flip no ciphertext.",
-      expectedDefense: "Valores sigilosos gravados cifrados com IV de 96 bits + AuthTag de 128 bits e versão de chave rotacionável (k1/k2).",
-      technicalProof: `KeyVersion=${enc1.keyVersion} | IV=${enc1.ivHex} | AuthTag=${enc1.authTagHex.slice(0, 16)}... | SHA256=${enc1.sha256Hash.slice(0, 16)}...`,
-      verifiedAt: now,
-    },
-    {
-      id: "sec-03",
-      code: "IAM-O365-03",
-      category: "IAM Office 365",
-      title: "Validação de Federação OIDC/SAML Microsoft Entra ID (O365) + Mapeamento de Security Groups",
-      controlReference: "Requisito 2.1 (Acesso Integrado com Office 365 & Conditional Access)",
-      status: "PASSED",
-      durationMs: 7,
-      attackVectorTested: "Tentativa de login com token JWT expirado, issuer inválido ou usuário revogado via SCIM 2.0 no Active Directory.",
-      expectedDefense: "Rejeição imediata de tokens fora do Tenant Entra ID configurado e sincronização de grupos GRP-O365-* para Departamentos/Setores.",
-      technicalProof: "JWKS Entra ID validado | Protocolo=OIDC_OAUTH2_PKCE | MFA Conditional Access=Enforced | SCIM=Active.",
-      verifiedAt: now,
-    },
-    {
-      id: "sec-04",
-      code: "RLS-ORG-04",
-      category: "Isolamento RLS/ABAC",
-      title: "Isolamento Multi-Nível (Empresa ➔ Departamento ➔ Setor ➔ Unidade) contra IDOR",
-      controlReference: "Requisito 2.3 (Segregação de Empresas, Departamentos e Setores)",
-      status: "PASSED",
-      durationMs: 5,
-      attackVectorTested: "Operador do Setor 'Portaria' força parâmetro department_id='dept-compliance' para tentar ler dados sigilosos do Jurídico.",
-      expectedDefense: "Barreira dupla (Middleware ABAC + Row-Level Security no PostgreSQL/SQL) bloqueia acesso cruzado com 403 Forbidden.",
-      technicalProof: "Política RLS ativa em todas as tabelas operacionais | Cross-Tenant & Cross-Department Leak = 0.",
-      verifiedAt: now,
-    },
-    {
-      id: "sec-05",
-      code: "CHK-CONF-05",
-      category: "DLP & LGPD",
-      title: "Função de Informar Campo Sigiloso em 100% dos Templates e Execuções de Checklists",
-      controlReference: "Requisito 8 (Informar Campo Sigiloso em Todos os Checklists)",
-      status: "PASSED",
-      durationMs: 3,
-      attackVectorTested: "Tentativa de submeter resposta sensível no checklist sem acionamento do cofre criptográfico e sem mascaramento em tela.",
-      expectedDefense: "Todo item de checklist possui chave 'Campo Sigiloso (LGPD)' com mascaramento automático (••••••••) no laudo.",
-      technicalProof: "20/20 subtipos de pergunta compatíveis com flag is_confidential + classificação Art. 5º / Art. 11 / Segredo.",
-      verifiedAt: now,
-    },
-    {
-      id: "sec-06",
-      code: "BI-DLP-06",
-      category: "DLP & LGPD",
-      title: "Bloqueio de Inferência Indireta de Campos Sigilosos no Construtor de BI Inteligente",
-      controlReference: "Requisito 2.4 + LGPD Art. 11 (Prevenção de Vazamento Analítico)",
-      status: "PASSED",
-      durationMs: 4,
-      attackVectorTested: "Usuário tenta agrupar gráfico do BI pelo texto de um campo marcado como sigiloso para descobrir seu conteúdo pelos rótulos.",
-      expectedDefense: "Motor de BI bloqueia agrupamento textual sobre respostas is_confidential=true, exibindo apenas contagem agregada anonimizada.",
-      technicalProof: "Guard rail 'isConfidentialBlocked=true' ativo no Self-Service BI Studio.",
-      verifiedAt: now,
-    },
-    {
-      id: "sec-07",
-      code: "FLOW-DAG-07",
-      category: "AppSec & Integridade",
-      title: "Enforcement de Sequência no Fluxo Flutuável Conectável de Checklists",
-      controlReference: "Requisito 2.5 (Sequenciamento Conectável de Checklists entre Setores)",
-      status: "PASSED",
-      durationMs: 4,
-      attackVectorTested: "Tentativa de executar o Checklist de Liberação Final (Nó 3 - QSMS) em veículo reprovado no Nó 2 sem passar pelo Checklist de Oficina (Nó 2B).",
-      expectedDefense: "Máquina de estados do grafo dirigido (DAG) recusa salto de etapa quando há pré-condição pendente.",
-      technicalProof: "Grafo DAG validado sem ciclos (Tarjan SCC = 0) | Bloqueio de transição inválida ativo.",
-      verifiedAt: now,
-    },
-    {
-      id: "sec-08",
-      code: "AUDIT-BG-08",
-      category: "DLP & LGPD",
-      title: "Rastreabilidade Break-Glass Imutável ao Revelar Dado Sigiloso em Tela",
-      controlReference: "LGPD Art. 37 & Art. 48 (Relatório de Rastreabilidade de Acesso a Dados Sensíveis)",
-      status: "PASSED",
-      durationMs: 2,
-      attackVectorTested: "Usuário autorizado visualiza dado sigiloso em tela e tenta negar o acesso ou apagar o registro de visualização.",
-      expectedDefense: "Toda ação de desenmascaramento exige justificativa e grava log append-only com usuário O365, IP e timestamp.",
-      technicalProof: "Evento 'confidential_field.revealed' persistido com trilha imutável.",
-      verifiedAt: now,
-    },
-    {
-      id: "sec-09",
-      code: "APPSEC-INJ-09",
-      category: "AppSec & Integridade",
-      title: "Blindagem contra SQL Injection, Stored XSS e Adulteração de Hash SHA-256",
-      controlReference: "Requisito 3 (Testes de Segurança OWASP Top 10 + Integridade de Evidências)",
-      status: "PASSED",
-      durationMs: 6,
-      attackVectorTested: "Injeção de payloads `<script>alert(1)</script>` e `' OR 1=1--` em perguntas abertas de checklist e alteração de bytes pós-assinatura.",
-      expectedDefense: "Queries 100% parametrizadas (sqlc/pgx), escapamento estrito em PDF/Excel/DOM e validação de hash canônico SHA-256.",
-      technicalProof: "0 vulnerabilidades de injeção | Hash canônico SHA-256 verificado em 100% dos checklists.",
-      verifiedAt: now,
-    },
-    {
-      id: "sec-10",
-      code: "BRAND-WCAG-10",
-      category: "AppSec & Integridade",
-      title: "Validação Matemática de Contraste WCAG AA (>= 4.5:1) e Hash SHA-256 no White-Label",
-      controlReference: "Requisitos 1 e 2.2 (Personalização Segura de Logo, Cores e Layout)",
-      status: "PASSED",
-      durationMs: 2,
-      attackVectorTested: "Tentativa de configurar cor primária ilegível ou enviar arquivo malicioso disfarçado de logotipo.",
-      expectedDefense: "Cálculo luminância relativa em espaço perceptual OKLCH nos temas claro/escuro + presign S3 travado por hash SHA-256.",
-      technicalProof: "Contraste OKLCH >= 4.5:1 validado | Upload MIME & SHA-256 estrito.",
-      verifiedAt: now,
-    },
-  ];
 }

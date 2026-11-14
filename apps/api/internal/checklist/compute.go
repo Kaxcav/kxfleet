@@ -19,13 +19,16 @@ type ItemRule struct {
 	// PhotoRequiredOnNok/BlocksVehicleOnNok — flags da Parte 8.3.
 	PhotoRequiredOnNok bool
 	BlocksVehicleOnNok bool
+	// Confidential/Classification — cofre LGPD (req. 8, nível 1: template).
+	Confidential   bool
+	Classification string
 }
 
 // NCPlan é a NC a abrir para um item nok.
 type NCPlan struct {
-	ItemCode     string
-	Severity     string
-	NcCategoryID string // uuid textual já resolvido pelo código ("" = sem categoria)
+	ItemCode      string
+	Severity      string
+	NcCategoryID  string // uuid textual já resolvido pelo código ("" = sem categoria)
 	BlocksVehicle bool
 }
 
@@ -65,6 +68,12 @@ func SchemaRules(schemaJSON []byte, ncCategoryIDs map[string]string) (map[string
 			}
 			if item.BlocksVehicleOnNok != nil {
 				rule.BlocksVehicleOnNok = *item.BlocksVehicleOnNok
+			}
+			if item.Confidential != nil && *item.Confidential {
+				rule.Confidential = true
+				if item.Classification != nil {
+					rule.Classification = string(*item.Classification)
+				}
 			}
 			rules[schemaKey(sec.Code, item.Code)] = rule
 		}

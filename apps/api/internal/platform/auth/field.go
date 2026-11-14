@@ -43,6 +43,19 @@ func gcm(key []byte) (cipher.AEAD, error) {
 
 // EncryptField cifra com nonce aleatório prefixado (GCM padrão 12 bytes).
 func EncryptField(key, plaintext []byte) ([]byte, error) {
+	return EncryptFieldAAD(key, plaintext, nil)
+}
+
+// DecryptField abre nonce‖ciphertext (usado em export/depuração futura).
+func DecryptField(key, data []byte) ([]byte, error) {
+	return DecryptFieldAAD(key, data, nil)
+}
+
+// EncryptFieldAAD cifra vinculando o ciphertext a dados autenticados adicionais
+// (contexto canônico do cofre LGPD: tenant|checklist|item|classification). O AAD
+// não é guardado — é recomposto no reveal; blob movido para outro contexto falha
+// na autenticação GCM (anti confused-deputy).
+func EncryptFieldAAD(key, plaintext, aad []byte) ([]byte, error) {
 	g, err := gcm(key)
 	if err != nil {
 		return nil, err
@@ -51,11 +64,11 @@ func EncryptField(key, plaintext []byte) ([]byte, error) {
 	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
 		return nil, fmt.Errorf("auth: nonce: %w", err)
 	}
-	return g.Seal(nonce, nonce, plaintext, nil), nil
+	return g.Seal(nonce, nonce, plaintext, aad), nil
 }
 
-// DecryptField abre nonce‖ciphertext (usado em export/depuração futura).
-func DecryptField(key, data []byte) ([]byte, error) {
+// DecryptFieldAAD abre nonce‖ciphertext verificando o mesmo AAD usado ao cifrar.
+func DecryptFieldAAD(key, data, aad []byte) ([]byte, error) {
 	g, err := gcm(key)
 	if err != nil {
 		return nil, err
@@ -64,9 +77,15 @@ func DecryptField(key, data []byte) ([]byte, error) {
 		return nil, errors.New("auth: campo cifrado truncado")
 	}
 	nonce, ct := data[:g.NonceSize()], data[g.NonceSize():]
-	plain, err := g.Open(nil, nonce, ct, nil)
+	plain, err := g.Open(nil, nonce, ct, aad)
 	if err != nil {
 		return nil, fmt.Errorf("auth: decifrar campo: %w", err)
 	}
 	return plain, nil
+}
+
+// FieldAAD monta o AAD canônico do cofre de respostas, separador 0x1f (US).
+func FieldAAD(tenantID, checklistID, itemCode, classification string) []byte {
+	const us = "\x1f"
+	return []byte(tenantID + us + checklistID + us + itemCode + us + classification)
 }

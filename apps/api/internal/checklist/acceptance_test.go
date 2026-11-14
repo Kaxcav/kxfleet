@@ -204,7 +204,8 @@ func newTestEnv(t *testing.T) *testEnv {
 		FieldKey:  mustDecodeKey(t),
 		Cfg:       catalog.Config{WebOrigin: testWebOrigin, DemoMode: true},
 	})
-	clSvc := checklist.NewService(checklist.Deps{Pools: pools, S3: kxs3.New(s3Cfg)})
+	clSvc := checklist.NewService(checklist.Deps{Pools: pools, S3: kxs3.New(s3Cfg),
+		FieldKey: mustDecodeKey(t), FieldKeyVersion: "k1"})
 	mux, err := identity.NewMux(idSvc, identity.MuxDeps{
 		Catalog:   catalog.NewAPI(catSvc),
 		Checklist: checklist.NewAPI(clSvc),

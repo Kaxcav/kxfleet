@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { FilterX, TriangleAlert, Table2 } from "lucide-react";
+import { FilterX, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Label, StatusBadge } from "ui";
 import { api } from "../../lib/api";
@@ -82,9 +82,8 @@ export function NcPage() {
     { key: "status", label: "Status", getValue: nc => nc.status, renderCell: nc => <StatusBadge status={nc.status} /> },
     { key: "item", label: "Título / Categoria", getValue: nc => nc.item_code, renderCell: nc => <div><Link to="/checklists/$id" params={{ id: nc.checklist_id }} className="font-medium hover:underline">{nc.item_code.replaceAll("_", " ")}</Link><p className="text-xs text-muted-foreground">{nc.nc_category_code ?? "Sem categoria"}</p></div> },
     { key: "vehicle", label: "Veículo", getValue: nc => nc.vehicle_plate ?? nc.vehicle_id, renderCell: nc => <span className="font-mono font-semibold tabular-nums">{nc.vehicle_plate ?? nc.vehicle_id}</span> },
-    { key: "dept", label: "Departamento/Setor", getValue: nc => "Operações / Manutenção" },
+    { key: "dept", label: "Departamento/Setor", getValue: () => "Operações / Manutenção" },
     { key: "created", label: "Abertura", getValue: nc => nc.created_at, renderCell: nc => <time dateTime={nc.created_at}>{formatDateTime(nc.created_at)}</time> },
-    { key: "confidential_demo", label: "Laudo Pericial / Condutor", getValue: nc => "Culpabilidade confirmada. CNH: 19482914-SP", confidential: true, lgpdClassification: "PII_ART5" },
     { key: "actions", label: "Ações Rápidas", getValue: () => "", renderCell: nc => <div className="flex gap-1">{nc.status === "open" ? <Button size="sm" variant="outline" onClick={() => mutate({ action: "work_order", targets: [nc] })}>Criar OS</Button> : null}{["open", "in_progress"].includes(nc.status) ? <Button size="sm" variant="ghost" onClick={() => mutate({ action: "resolved", targets: [nc] })}>Resolver</Button> : null}<Button size="sm" variant="ghost" asChild><Link to="/checklists/$id" params={{ id: nc.checklist_id }}>Abrir checklist</Link></Button></div> }
   ];
 

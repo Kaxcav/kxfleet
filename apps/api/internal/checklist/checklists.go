@@ -50,15 +50,15 @@ func (s *Service) ListChecklists(ctx context.Context, p httpx.Principal, params 
 		return nil, err
 	}
 	args := dbgen.ListChecklistsParams{
-		TenantID: p.ActiveTenantID,
-		UnitID:   params.UnitId,
-		Result:   pgtype.Text{},
-		FromTs:   pgTSOpt(params.From),
-		ToTs:     pgTSOpt(params.To),
+		TenantID:  p.ActiveTenantID,
+		UnitID:    params.UnitId,
+		Result:    pgtype.Text{},
+		FromTs:    pgTSOpt(params.From),
+		ToTs:      pgTSOpt(params.To),
 		VehicleID: params.VehicleId,
-		CursorTs: cursorTS,
-		CursorID: cursorID,
-		Lim:      int32(limit),
+		CursorTs:  cursorTS,
+		CursorID:  cursorID,
+		Lim:       int32(limit),
 	}
 	if params.Result != nil {
 		args.Result = pgtype.Text{String: string(*params.Result), Valid: true}
@@ -208,12 +208,29 @@ func (s *Service) GetChecklist(ctx context.Context, p httpx.Principal, id uuid.U
 		for _, it := range items {
 			ci := genapi.ChecklistItem{
 				SectionCode: it.SectionCode, ItemCode: it.ItemCode,
-				Answer: genapi.Answer(it.Answer),
+				Answer:      genapi.Answer(it.Answer),
 				ValueNumber: float32Ptr(it.ValueNumber), ValueText: textPtr(it.ValueText),
 			}
 			if it.Severity.Valid {
 				sev := genapi.Severity(it.Severity.String)
 				ci.Severity = &sev
+			}
+			// Cofre LGPD: valor sigiloso sai mascarado; nunca o claro (só via reveal).
+			if it.Confidential {
+				confidential := true
+				masked := true
+				ci.Confidential = &confidential
+				ci.Masked = &masked
+				ci.ValueText = nil
+				ci.ValueNumber = nil
+				if it.Classification.Valid {
+					cls := genapi.LgpdClassification(it.Classification.String)
+					ci.Classification = &cls
+				}
+				if len(it.ValueSha256) == 32 {
+					sha := hex.EncodeToString(it.ValueSha256)
+					ci.ValueSha256 = &sha
+				}
 			}
 			itemIdx[it.ItemCode] = len(detail.Items)
 			detail.Items = append(detail.Items, ci)
