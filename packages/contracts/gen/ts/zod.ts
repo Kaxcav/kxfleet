@@ -13,6 +13,31 @@ type FieldError = {
   field: string;
   message: string;
 };
+type TenantSSOConfigInput = {
+  entra_tenant_id: string;
+  client_id: string;
+  client_secret?: string | undefined;
+  redirect_uri: string;
+  issuer?: string | undefined;
+  group_role_map?: {} | undefined;
+  allowed_email_domains?: Array<string> | undefined;
+  enabled: boolean;
+};
+type TenantSSORoleMapping = {
+  role: "tenant_admin" | "manager" | "inspector" | "driver" | "viewer";
+  caps?: Array<string> | undefined;
+};
+type TenantSSOConfigView = {
+  provider: string;
+  entra_tenant_id: string;
+  client_id: string;
+  redirect_uri: string;
+  issuer?: string | undefined;
+  group_role_map: {};
+  allowed_email_domains: Array<string>;
+  enabled: boolean;
+  secret_set: boolean;
+};
 type LoginRequest = {
   email: string;
   password: string;
@@ -788,6 +813,37 @@ const InviteInfo: z.ZodType<InviteInfo> = z
   .passthrough();
 const AcceptInviteRequest = z
   .object({ name: z.string(), password: z.string() })
+  .passthrough();
+const TenantSSORoleMapping: z.ZodType<TenantSSORoleMapping> = z
+  .object({
+    role: z.enum(["tenant_admin", "manager", "inspector", "driver", "viewer"]),
+    caps: z.array(z.string()).optional(),
+  })
+  .passthrough();
+const TenantSSOConfigView: z.ZodType<TenantSSOConfigView> = z
+  .object({
+    provider: z.string(),
+    entra_tenant_id: z.string(),
+    client_id: z.string(),
+    redirect_uri: z.string(),
+    issuer: z.string().optional(),
+    group_role_map: z.record(TenantSSORoleMapping),
+    allowed_email_domains: z.array(z.string()),
+    enabled: z.boolean(),
+    secret_set: z.boolean(),
+  })
+  .passthrough();
+const TenantSSOConfigInput: z.ZodType<TenantSSOConfigInput> = z
+  .object({
+    entra_tenant_id: z.string(),
+    client_id: z.string(),
+    client_secret: z.string().optional(),
+    redirect_uri: z.string(),
+    issuer: z.string().optional(),
+    group_role_map: z.record(TenantSSORoleMapping).optional(),
+    allowed_email_domains: z.array(z.string()).optional(),
+    enabled: z.boolean(),
+  })
   .passthrough();
 const Branding: z.ZodType<Branding> = z
   .object({
@@ -1676,6 +1732,9 @@ export const schemas = {
   MembershipInput,
   InviteInfo,
   AcceptInviteRequest,
+  TenantSSORoleMapping,
+  TenantSSOConfigView,
+  TenantSSOConfigInput,
   Branding,
   TenantSummary,
   TenantSettings,
@@ -3556,6 +3615,73 @@ const endpoints = makeApi([
       {
         status: 403,
         description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "get",
+    path: "/tenant/sso",
+    alias: "getTenantSSO",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "tenant",
+        type: "Query",
+        schema: z.string().uuid().optional(),
+      },
+    ],
+    response: TenantSSOConfigView,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+      {
+        status: 404,
+        description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "put",
+    path: "/tenant/sso",
+    alias: "putTenantSSO",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "body",
+        type: "Body",
+        schema: TenantSSOConfigInput,
+      },
+      {
+        name: "tenant",
+        type: "Query",
+        schema: z.string().uuid().optional(),
+      },
+    ],
+    response: TenantSSOConfigView,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+      {
+        status: 422,
+        description: `Entidade não processável (ex.: justificativa ausente/curta)`,
         schema: z.void(),
       },
     ],

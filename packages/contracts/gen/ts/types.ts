@@ -158,6 +158,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tenant/sso": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Configuração SSO O365 (Entra ID) do tenant ativo — nunca retorna o client_secret */
+        get: operations["getTenantSSO"];
+        /** Configura o SSO O365 (Entra ID) do tenant ativo (exige tenant_admin) */
+        put: operations["putTenantSSO"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bootstrap": {
         parameters: {
             query?: never;
@@ -1165,6 +1183,37 @@ export interface components {
             lat: number;
             /** Format: double */
             lng: number;
+        };
+        TenantSSORoleMapping: {
+            /** @enum {string} */
+            role: "tenant_admin" | "manager" | "inspector" | "driver" | "viewer";
+            caps?: string[];
+        };
+        TenantSSOConfigInput: {
+            entra_tenant_id: string;
+            client_id: string;
+            /** @description Write-only; gravado (cifrado) apenas quando presente e não-vazio. Ausente/vazio mantém o secret atual. */
+            client_secret?: string;
+            redirect_uri: string;
+            issuer?: string;
+            group_role_map?: {
+                [key: string]: components["schemas"]["TenantSSORoleMapping"];
+            };
+            allowed_email_domains?: string[];
+            enabled: boolean;
+        };
+        TenantSSOConfigView: {
+            provider: string;
+            entra_tenant_id: string;
+            client_id: string;
+            redirect_uri: string;
+            issuer?: string;
+            group_role_map: {
+                [key: string]: components["schemas"]["TenantSSORoleMapping"];
+            };
+            allowed_email_domains: string[];
+            enabled: boolean;
+            secret_set: boolean;
         };
         /** @description Marca white-label (cores oklch; contraste ≥ 4.5:1 validado no PATCH) */
         Branding: {
@@ -2477,6 +2526,64 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTenantSSO: {
+        parameters: {
+            query?: {
+                /** @description Tenant ativo (alternativa ao header X-Tenant-Id; validado contra memberships) */
+                tenant?: components["parameters"]["TenantSelector"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Configuração SSO do tenant (sem client_secret; secret_set indica se há um) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSSOConfigView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putTenantSSO: {
+        parameters: {
+            query?: {
+                /** @description Tenant ativo (alternativa ao header X-Tenant-Id; validado contra memberships) */
+                tenant?: components["parameters"]["TenantSelector"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantSSOConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Configuração salva (sem client_secret) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantSSOConfigView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["UnprocessableEntity"];
             default: components["responses"]["Problem"];
         };
     };

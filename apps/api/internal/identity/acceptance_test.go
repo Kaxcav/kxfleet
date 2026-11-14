@@ -158,12 +158,17 @@ func newTestEnv(t *testing.T) *testEnv {
 	signer, err := auth.NewJWTSigner(testJWTSeedB64)
 	require.NoError(t, err)
 	mailer := &fakeMailQueue{}
+	fieldKey := make([]byte, 32)
+	for i := range fieldKey {
+		fieldKey[i] = byte(i + 1)
+	}
 	svc := identity.NewService(identity.Deps{
 		Pools:     pools,
 		Redis:     rdb,
 		Sessions:  auth.NewSessionStore(rdb, testSessionSecret),
 		JWT:       signer,
 		MailQueue: mailer,
+		FieldKey:  fieldKey,
 		Cfg:       identity.Config{WebOrigin: testWebOrigin, DemoMode: true},
 	})
 	mux, err := identity.NewMux(svc, identity.MuxDeps{})
