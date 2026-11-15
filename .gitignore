@@ -33,3 +33,6 @@ ai-memory.db*
 
 # Firebase hosting deploy cache (artefato local)
 .firebase/
+
+# Material de engenharia reversa do site antigo (NUNCA versionar)
+Engenharia-Reversa-Site-Antigo-Rabbot/
