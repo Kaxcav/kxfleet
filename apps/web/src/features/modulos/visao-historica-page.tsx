@@ -24,7 +24,6 @@ import {
 const currentWidgets: WidgetId[] = ["kpi_total", "kpi_rejected", "kpi_nc_index", "kpi_days_between", "by_unit", "nc_by_type", "nc_by_period"];
 const comparisonWidgets: WidgetId[] = ["kpi_total", "kpi_rejected", "kpi_nc_index", "kpi_days_between"];
 const monthlyWidgets: WidgetId[] = ["kpi_total", "kpi_nc", "kpi_nc_index"];
-const requiredCategories = ["Contra-golpe", "Borrachão", "Laudo de opacidade", "Proteção EVA", "Selo de vistoria", "Óleo", "Para-brisa", "Cabos de aço", "Pneus"];
 
 interface Period { from: string; to: string }
 interface MonthlyIndex extends Period { index: number; total: number; opened: number }
@@ -62,9 +61,6 @@ function monthLabel(date: string): string {
   return new Intl.DateTimeFormat("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`)).replace(".", "");
 }
 
-function categoryKey(value: string): string {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");
-}
 
 export function VisaoHistoricaPage() {
   const search = useSearch({ strict: false });
@@ -112,21 +108,16 @@ export function VisaoHistoricaPage() {
   const daysBetween = widgetNumber(current.results.kpi_days_between);
   const previousDaysBetween = widgetNumber(previous.results.kpi_days_between);
   const units = widgetRows(current.results.by_unit).map((row) => ({ row, total: rowNumber(row, "total"), rejected: rowNumber(row, "rejected") })).sort((a, b) => b.total - a.total);
-  const sourceCategories = widgetRows(current.results.nc_by_type);
-  const matchedCategories = new Set<number>();
-  const categories = requiredCategories.map((label) => {
-    const index = sourceCategories.findIndex((row) => categoryKey(rowText(row, "label", "")) === categoryKey(label));
-    const match = sourceCategories[index];
-    if (index >= 0 && match) {
-      matchedCategories.add(index);
-      return match;
-    }
-    return { label, opened: 0, resolved: 0, critical: 0, nc_category_id: "" };
-  });
-  categories.push(...sourceCategories.filter((_, index) => !matchedCategories.has(index)));
-  categories.sort((a, b) => rowNumber(b, "opened") - rowNumber(a, "opened"));
+  // O ranking mostra as categorias que a operação REALMENTE registrou. Antes,
+  // nove categorias fixas de carreta/cavalo eram inseridas com contadores
+  // zerados, inventando uma taxonomia para quem roda van, ônibus ou leve — e as
+  // linhas sintéticas vinham sem nc_category_id, de modo que "Ver NCs" não
+  // filtrava nada.
+  const categories = [...widgetRows(current.results.nc_by_type)]
+    .sort((a, b) => rowNumber(b, "opened") - rowNumber(a, "opened"));
   const maxMonthlyIndex = Math.max(...monthly.map((month) => month.index), 0);
-  const monthlyInsight = monthly.length > 0 ? `O índice mais recente é ${formatDecimal(monthly[monthly.length - 1]?.index ?? 0, 2)} NC por vistoria; o maior da janela é ${formatDecimal(maxMonthlyIndex, 2)}.` : "Não há meses com dados na janela.";
+  const hasMonthlyVolume = monthly.some((month) => month.total > 0);
+  const monthlyInsight = hasMonthlyVolume ? `O índice mais recente é ${formatDecimal(monthly[monthly.length - 1]?.index ?? 0, 2)} NC por vistoria; o maior da janela é ${formatDecimal(maxMonthlyIndex, 2)}.` : "Não há meses com dados na janela.";
   const offenders = [...(boardsQuery.data?.offenders ?? [])].sort((a, b) => b.breaches - a.breaches || b.mttr_hours - a.mttr_hours);
   const totalBreaches = offenders.reduce((sum, offender) => sum + offender.breaches, 0);
   const totalRecurrences = offenders.reduce((sum, offender) => sum + offender.recurrent_count, 0);
