@@ -8,6 +8,7 @@ import { CircleX } from "lucide-react";
 import { ApiError } from "../lib/api";
 import { bootstrapQueryOptions } from "../lib/auth";
 import { Shell } from "./shell/shell";
+import type { AppSearch } from "../features/shared/search";
 
 const LoginPage = lazyRouteComponent(() => import("../routes/login"), "LoginPage");
 const ForgotPage = lazyRouteComponent(() => import("../routes/forgot"), "ForgotPage");
@@ -47,26 +48,10 @@ const CadastrosAvancadosPage = lazyRouteComponent(() => import("../features/modu
 const ExtPortalPage = lazyRouteComponent(() => import("../features/public/ext-portal-page"), "ExtPortalPage");
 
 export interface RouterContext { queryClient: QueryClient }
-export interface AppSearch {
-  tenant?: string;
-  unit?: string;
-  period?: "today" | "7d" | "30d" | "month";
-  from?: string;
-  to?: string;
-  q?: string;
-  redirect?: string;
-  token?: string;
-  tab?: string;
-  result?: "approved" | "approved_with_restrictions" | "rejected";
-  status?: "open" | "in_progress" | "resolved" | "dismissed" | "active" | "blocked" | "maintenance" | "inactive" | "triggered" | "acknowledged";
-  severity?: "low" | "medium" | "high" | "critical";
-  vehicle_id?: string;
-  inspector_user_id?: string;
-  unit_id?: string;
-  nc_category_id?: string;
-  attention?: string;
-  tour?: string;
-}
+// AppSearch foi extraído para o módulo folha features/shared/search.ts para
+// quebrar o ciclo roteador <-> features/shell (ADR-001). Reexportado aqui para
+// preservar a superfície pública histórica do roteador.
+export type { AppSearch } from "../features/shared/search";
 
 function text(value: unknown): string | undefined { return typeof value === "string" && value.length > 0 ? value : undefined; }
 function choice<const T extends string>(value: unknown, values: readonly T[]): T | undefined { return values.includes(value as T) ? value as T : undefined; }

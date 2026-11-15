@@ -1,5 +1,6 @@
 import { tokens } from "ui/tokens";
 import type { components } from "contracts/gen/ts/types";
+import { ignore } from "./ignore";
 
 export type Branding = components["schemas"]["Branding"];
 export type Theme = "light" | "dark";
@@ -84,8 +85,9 @@ export function cacheBranding(tenantId: string, branding: Branding | undefined, 
     };
     target.setItem(ACTIVE_TENANT_STORAGE_KEY, tenantId);
     target.setItem(`${BRAND_PREFIX}${tenantId}`, JSON.stringify(cached));
-  } catch {
+  } catch (error) {
     // Navegação privada pode bloquear storage; bootstrap continua funcional.
+    ignore(error);
   }
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ignore } from "./ignore";
 
 export type LgpdClassification =
   | "PII_ART5"
@@ -256,8 +257,9 @@ export function saveEnterpriseState(updater: EnterpriseState | ((prev: Enterpris
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       window.dispatchEvent(new CustomEvent(EVENT_NAME));
-    } catch {
-      // Ignore quota errors
+    } catch (error) {
+      // cota de localStorage estourada: o estado volta ao default sem quebrar a UI
+      ignore(error);
     }
   }
   return next;

@@ -1,4 +1,4 @@
-import type { AppSearch } from "../../app/router";
+import type { AppSearch } from "./search";
 
 export function routeWithSearch(path: string, current: AppSearch, patch: Record<string, string | undefined> = {}): string {
   const params = new URLSearchParams();

@@ -46,7 +46,7 @@ export default function RootLayout() {
       const online = useAppStore.getState().online;
       if (!online || useAppStore.getState().syncing || !getActiveScope()) return;
       setSyncing(true);
-      try { await synchronize(online, reference); } catch { /* telas exibem o estado persistido e permitem retry */ }
+      try { await synchronize(online, reference); } catch (error) { void error; /* telas exibem o estado persistido e permitem retry */ }
       if (mounted) {
         setSyncing(false);
         await refreshQueue();

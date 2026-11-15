@@ -1,0 +1,37 @@
+{
+  "allow": [
+    {
+      "rule": "db_uri",
+      "paths": [".env.example"],
+      "reason": "Template de variaveis de ambiente com valores dummy (DATABASE_URL de exemplo, senha 'trocar'); o .env real e gitignored e nunca versionado."
+    },
+    {
+      "rule": "db_uri",
+      "paths": ["**/*_test.go"],
+      "reason": "DSN de PostgreSQL efemero criado por testcontainers dentro dos testes de aceitacao; nao e segredo real nem persiste."
+    },
+    {
+      "rule": "pii_cpf_cnpj",
+      "paths": ["**/*_test.go", "**/*.test.ts"],
+      "reason": "CPF/CNPJ sinteticos usados como fixtures inline nos testes de aceitacao (vault, cadastros, distribuidores, org, LGPD); nao sao dados de pessoas reais."
+    },
+    {
+      "rule": "pii_cpf_cnpj",
+      "paths": ["apps/api/internal/ops/import.go"],
+      "reason": "Linha-exemplo sintetica do template CSV de importacao de motoristas (CPF de exemplo em formato valido) exibida ao usuario para indicar o layout do arquivo; nao e PII real."
+    },
+    {
+      "rule": "pii_cpf_cnpj",
+      "paths": [
+        "apps/web/src/features/cadastros/unidades-page.tsx",
+        "apps/web/src/features/modulos/portal-distribuidor-page.tsx"
+      ],
+      "reason": "Placeholder de mascara de input de CNPJ (string de formato com digitos zerados) nos formularios; e dica visual de formato, nao PII real."
+    },
+    {
+      "rule": "generic_secret",
+      "paths": ["docs/**/*.md"],
+      "reason": "Exemplos de documentacao (nomes de variaveis de ambiente e chaves ilustrativas) no design doc; nao sao segredos reais em uso."
+    }
+  ]
+}

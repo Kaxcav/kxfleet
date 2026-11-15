@@ -34,7 +34,7 @@ import { applyBranding } from "../../lib/branding";
 import { useTheme } from "../theme";
 import type { StreamStatus } from "../../lib/sse";
 import { navigation } from "./navigation";
-import type { AppSearch } from "../router";
+import type { AppSearch } from "../../features/shared/search";
 import { useEnterpriseStore } from "../../lib/enterprise-lgpd";
 
 interface TopbarProps {

@@ -1,4 +1,5 @@
 import { API_URL, getActiveTenant, getCsrfToken } from "./api";
+import { ignore } from "./ignore";
 
 export interface KanbanColumn {
   id: string;
@@ -624,8 +625,8 @@ async function requestOpsStrict<T>(path: string, init?: RequestInit): Promise<T>
     try {
       const body = (await response.json()) as { error?: string };
       if (body?.error) detail = body.error;
-    } catch {
-      /* resposta sem corpo JSON */
+    } catch (error) {
+      ignore(error); // resposta sem corpo JSON: mantém detail = HTTP status
     }
     throw new Error(detail);
   }
@@ -644,8 +645,8 @@ async function postMultipart<T>(path: string, form: FormData): Promise<T> {
     try {
       const body = (await response.json()) as { error?: string };
       if (body?.error) detail = body.error;
-    } catch {
-      /* resposta sem corpo JSON */
+    } catch (error) {
+      ignore(error); // resposta sem corpo JSON: mantém detail = HTTP status
     }
     throw new Error(detail);
   }

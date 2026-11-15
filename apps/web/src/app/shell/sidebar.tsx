@@ -4,7 +4,7 @@ import { Button, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle 
 import { cn } from "cn";
 import type { Bootstrap } from "../../lib/api";
 import { developerItem, navigation } from "./navigation";
-import type { AppSearch } from "../router";
+import type { AppSearch } from "../../features/shared/search";
 
 interface SidebarContentProps {
   bootstrap: Bootstrap;

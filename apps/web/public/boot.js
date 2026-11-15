@@ -3,7 +3,7 @@
   try {
     var saved = localStorage.getItem("kxfleet:theme");
     if (saved === "light" || saved === "dark") theme = saved;
-  } catch {}
+  } catch (e) { void e; /* storage indisponível: usa tema default */ }
   var root = document.documentElement;
   root.classList.toggle("dark", theme === "dark");
   root.style.colorScheme = theme;
@@ -23,5 +23,5 @@
       foreground = darkText ? "oklch(0.17 0.02 260)" : "oklch(0.99 0 0)";
     }
     root.style.setProperty("--primary-foreground", foreground);
-  } catch {}
+  } catch (e) { void e; /* branding opcional: segue sem override de marca */ }
 })();

@@ -4,8 +4,9 @@
 // com backoff exponencial (visibility timeout + Mark* em txs curtas) e os
 // handlers /notifications do próprio usuário.
 //
-// Canais: email (Resend ou log em demo), push (Expo ou log sem token), inapp
-// (a linha da tabela É a entrega — o app lê via API), whatsapp/teams (stub log).
+// Canais: email (Resend ou log em demo), push (Expo ou log sem token) e inapp
+// (a linha da tabela É a entrega — o app lê via API). Os canais sem entrega real
+// (whatsapp/teams) foram removidos do schema na migration 0032.
 // O e-mail transacional da Etapa 3/4 (forgot/reset/invite) também passa por
 // aqui via EnqueueEmail (decisão #30).
 package notifications

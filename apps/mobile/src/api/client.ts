@@ -3,7 +3,7 @@ import createClient from "openapi-fetch";
 import { Platform } from "react-native";
 
 import type { ApiPaths } from "../types";
-import { getSession, refreshSession, validSession } from "./session";
+import { sessionTokens } from "./token-provider";
 
 const configured = Constants.expoConfig?.extra?.apiUrl ?? process.env.EXPO_PUBLIC_API_URL;
 export const API_URL = typeof configured === "string" ? configured.replace(/\/$/, "") : "";
@@ -22,7 +22,7 @@ const requestClones = new WeakMap<Request, Request>();
 api.use({
   async onRequest({ request }) {
     const authEndpoint = request.url.includes("/auth/login") || request.url.includes("/auth/refresh");
-    const session = authEndpoint ? getSession() : await validSession();
+    const session = authEndpoint ? sessionTokens.getSession() : await sessionTokens.validSession();
     if (session?.accessToken && !authEndpoint) {
       request.headers.set("Authorization", `Bearer ${session.accessToken}`);
     }
@@ -36,7 +36,7 @@ api.use({
     if (response.status !== 401 || !retry || request.url.includes("/auth/login") || request.url.includes("/auth/refresh")) {
       return response;
     }
-    const refreshed = await refreshSession();
+    const refreshed = await sessionTokens.refreshSession();
     if (!refreshed) return response;
     retry.headers.set("Authorization", `Bearer ${refreshed.accessToken}`);
     return fetch(retry);

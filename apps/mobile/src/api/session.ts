@@ -5,6 +5,7 @@ import { useAppStore } from "../store/app";
 import type { SessionUser, StoredSession } from "../types";
 import { api, apiError, deviceInput, requireApiUrl } from "./client";
 import { resetPin } from "./pin";
+import { setSessionTokenProvider } from "./token-provider";
 
 const SESSION_KEY = "kxfleet.session.v2";
 let currentSession: StoredSession | undefined;
@@ -142,6 +143,9 @@ export async function clearSession(): Promise<void> {
 }
 
 export async function logout(): Promise<void> {
-  try { await api.POST("/auth/logout"); } catch { /* a sessão local sempre é removida */ }
+  try { await api.POST("/auth/logout"); } catch (error) { void error; /* a sessão local sempre é removida em clearSession() abaixo */ }
   await clearSession();
 }
+
+// Registra o provedor de token para o cliente HTTP sem criar ciclo client <-> session.
+setSessionTokenProvider({ getSession, validSession, refreshSession });
