@@ -66,4 +66,7 @@ ficar verde.
   `pre-commit`/`pre-push` já instalados).
 - Qualquer nova aresta que viole `forbidden_edges` ou qualquer ciclo novo bloqueia
   o commit, preservando o isolamento de camadas e RLS/DLP.
-- A allowlist de DLP concentra a decisão de risco em um ponto auditável.
+- O DLP permanece 100% ativo: os valores sintéticos benignos são escritos em
+  forma de placeholder reconhecido pelo próprio scanner (sem allowlist nem
+  supressão), então qualquer segredo/PII real futuro continua sendo detectado e
+  bloqueia o commit.
