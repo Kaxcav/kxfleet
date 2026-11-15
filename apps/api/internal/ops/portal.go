@@ -97,20 +97,26 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 				itemCount                              int
 				createdAt                              time.Time
 			)
+			// O token é do CONVITE, não da aquisição: ele identifica qual
+			// fornecedor está cotando. Convite revogado não abre.
+			var supplier string
 			if err := tx.QueryRow(ctx, `
 			  select t.name, a.code, a.title, coalesce(u.name,''), a.phase, a.priority, a.created_at,
-			         (select count(*) from acquisition_items ai where ai.acquisition_id = a.id)::int
-			  from acquisitions a
+			         (select count(*) from acquisition_items ai where ai.acquisition_id = a.id)::int,
+			         i.supplier_name
+			  from acquisition_invites i
+			  join acquisitions a on a.id = i.acquisition_id
 			  join tenants t on t.id = a.tenant_id
 			  left join units u on u.id = a.unit_id
-			  where a.external_supplier_token = $1`, token).
-				Scan(&out.TenantName, &code, &title, &unitName, &phase, &priority, &createdAt, &itemCount); err != nil {
+			  where i.token = $1 and i.revoked_at is null`, token).
+				Scan(&out.TenantName, &code, &title, &unitName, &phase, &priority, &createdAt, &itemCount, &supplier); err != nil {
 				return err
 			}
 			out.Data = map[string]any{
 				"acquisition_code": code, "title": title, "unit_name": unitName,
 				"phase": phase, "priority": priority, "item_count": itemCount,
-				"created_at": createdAt.UTC().Format(time.RFC3339),
+				"supplier_name": supplier,
+				"created_at":    createdAt.UTC().Format(time.RFC3339),
 			}
 
 		case "budget_approval_2fa":
@@ -269,10 +275,9 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 		}, nil
 
 	case "quote_supplier":
-		supplier := strings.TrimSpace(toText(payload["supplier_name"]))
 		itemID := strings.TrimSpace(toText(payload["item_id"]))
-		if supplier == "" || itemID == "" {
-			return nil, validationError("supplier_name e item_id são obrigatórios")
+		if itemID == "" {
+			return nil, validationError("item_id é obrigatório")
 		}
 		unitPrice := toFloat(payload["unit_price"])
 		leadDays := int(toFloat(payload["lead_days"]))
@@ -281,10 +286,15 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 		}
 		var code string
 		err := s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
-			var acquisitionID, tenantID string
+			// A identidade do fornecedor vem do CONVITE. Aceitar supplier_name do
+			// payload deixava um convidado sobrescrever a proposta de outro.
+			var acquisitionID, tenantID, supplier string
 			if err := tx.QueryRow(ctx, `
-			  select id::text, tenant_id::text, code from acquisitions where external_supplier_token = $1`, token).
-				Scan(&acquisitionID, &tenantID, &code); err != nil {
+			  select a.id::text, a.tenant_id::text, a.code, i.supplier_name
+			  from acquisition_invites i
+			  join acquisitions a on a.id = i.acquisition_id
+			  where i.token = $1 and i.revoked_at is null`, token).
+				Scan(&acquisitionID, &tenantID, &code, &supplier); err != nil {
 				return err
 			}
 			// O item precisa pertencer à aquisição do token.

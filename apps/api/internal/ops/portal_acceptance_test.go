@@ -48,8 +48,14 @@ func TestPortalAcceptance(t *testing.T) {
 	})
 	require.NoError(t, err)
 	acqCode := createdAcq.Code
-	acqToken := createdAcq.ExternalSupplierToken
 	itemID := createdAcq.Items[0].ID
+
+	// O token de cotação é o do CONVITE: identifica QUAL fornecedor está cotando.
+	invite, err := env.svc.CreateAcquisitionInvite(ctx, scopeA, createdAcq.ID, ops.AcquisitionInvite{SupplierName: "Fornecedor X"})
+	require.NoError(t, err)
+	require.NotEmpty(t, invite.Token)
+	require.False(t, invite.Revoked)
+	acqToken := invite.Token
 
 	createdBudget, err := env.svc.CreateBudget(ctx, scopeA, ops.BudgetApproval{
 		TotalParts:  1000,
@@ -102,7 +108,6 @@ func TestPortalAcceptance(t *testing.T) {
 	require.Error(t, err)
 
 	resQuote, err := env.svc.SubmitExternalPortal(ctx, "quote_supplier", acqToken, map[string]any{
-		"supplier_name": "Fornecedor X",
 		"item_id":       itemID,
 		"unit_price":    float64(90),
 		"lead_days":     float64(2),
@@ -121,7 +126,6 @@ func TestPortalAcceptance(t *testing.T) {
 	require.InDelta(t, 90.0, acqs[0].Quotes[0].UnitPrice, 0.01)
 
 	_, err = env.svc.SubmitExternalPortal(ctx, "quote_supplier", acqToken, map[string]any{
-		"supplier_name": "Fornecedor X",
 		"item_id":       uuid.New().String(),
 		"unit_price":    float64(90),
 		"lead_days":     float64(2),
@@ -131,8 +135,38 @@ func TestPortalAcceptance(t *testing.T) {
 	require.Error(t, err)
 
 	_, err = env.svc.SubmitExternalPortal(ctx, "quote_supplier", acqToken, map[string]any{
-		"item_id":    itemID,
 		"unit_price": float64(90),
+	})
+	require.Error(t, err)
+
+	// SEGURANÇA: o nome do fornecedor é imposto pelo convite. Mandar o nome de um
+	// concorrente no payload NÃO sobrescreve a proposta dele.
+	inviteB, err := env.svc.CreateAcquisitionInvite(ctx, scopeA, createdAcq.ID, ops.AcquisitionInvite{SupplierName: "Concorrente Y"})
+	require.NoError(t, err)
+	_, err = env.svc.SubmitExternalPortal(ctx, "quote_supplier", inviteB.Token, map[string]any{
+		"item_id":       itemID,
+		"supplier_name": "Fornecedor X",
+		"unit_price":    float64(1),
+		"lead_days":     float64(0),
+	})
+	require.NoError(t, err)
+	afterSpoof, err := env.svc.ListAcquisitions(ctx, scopeA)
+	require.NoError(t, err)
+	require.Len(t, afterSpoof[0].Quotes, 2, "a tentativa deve criar a cotação do próprio convite, não sobrescrever a do outro")
+	for _, q := range afterSpoof[0].Quotes {
+		if q.SupplierName == "Fornecedor X" {
+			require.InDelta(t, 90.0, q.UnitPrice, 0.01, "a proposta do concorrente não pode ter sido adulterada")
+		}
+	}
+
+	// Convite revogado não abre nem grava.
+	revoked, err := env.svc.RevokeAcquisitionInvite(ctx, scopeA, inviteB.ID)
+	require.NoError(t, err)
+	require.True(t, revoked.Revoked)
+	_, err = env.svc.ResolveExternalPortal(ctx, "quote_supplier", inviteB.Token)
+	require.Error(t, err)
+	_, err = env.svc.SubmitExternalPortal(ctx, "quote_supplier", inviteB.Token, map[string]any{
+		"item_id": itemID, "unit_price": float64(5),
 	})
 	require.Error(t, err)
 

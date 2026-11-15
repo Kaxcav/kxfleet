@@ -344,11 +344,17 @@ type BestMixSingleSupplier struct {
 }
 
 type BestMixResult struct {
-	AcquisitionID      string                `json:"acquisition_id"`
-	ReferenceTotal     float64               `json:"reference_total"`
-	LowestPriceMix     BestMixPrice          `json:"lowest_price_mix"`
-	FastestDeliveryMix BestMixDelivery       `json:"fastest_delivery_mix"`
-	SingleSupplierBest BestMixSingleSupplier `json:"single_supplier_best"`
+	AcquisitionID string `json:"acquisition_id"`
+	// ReferenceTotal é a cesta inteira; QuotedReferenceTotal é só a parte que
+	// recebeu proposta — a economia é calculada sobre esta, senão item sem
+	// cotação viraria "economia". ItemCount/QuotedItemCount expõem a cobertura.
+	ReferenceTotal       float64               `json:"reference_total"`
+	QuotedReferenceTotal float64               `json:"quoted_reference_total"`
+	ItemCount            int                   `json:"item_count"`
+	QuotedItemCount      int                   `json:"quoted_item_count"`
+	LowestPriceMix       BestMixPrice          `json:"lowest_price_mix"`
+	FastestDeliveryMix   BestMixDelivery       `json:"fastest_delivery_mix"`
+	SingleSupplierBest   BestMixSingleSupplier `json:"single_supplier_best"`
 }
 
 type BudgetApproval struct {
@@ -500,8 +506,10 @@ func ComputeBestMix(acq AcquisitionOrder) BestMixResult {
 	result.LowestPriceMix.Allocations = make([]BestMixAllocation, 0, len(acq.Items))
 	result.FastestDeliveryMix.Allocations = make([]BestMixAllocation, 0, len(acq.Items))
 
+	result.ItemCount = len(acq.Items)
 	for _, item := range acq.Items {
-		result.ReferenceTotal += item.ReferencePrice * float64(item.Quantity)
+		itemReference := item.ReferencePrice * float64(item.Quantity)
+		result.ReferenceTotal += itemReference
 		var cheapest, fastest *AcquisitionQuoteCell
 		for i := range acq.Quotes {
 			quote := &acq.Quotes[i]
@@ -521,6 +529,10 @@ func ComputeBestMix(acq AcquisitionOrder) BestMixResult {
 			allocation := bestMixAllocation(item, *cheapest)
 			result.LowestPriceMix.Allocations = append(result.LowestPriceMix.Allocations, allocation)
 			result.LowestPriceMix.Total += allocation.TotalPrice
+			// Só o que foi efetivamente cotado entra na base de comparação da
+			// economia: item sem proposta não é economia, é item sem proposta.
+			result.QuotedReferenceTotal += itemReference
+			result.QuotedItemCount++
 			if allocation.LeadDays > result.LowestPriceMix.MaxLeadDays {
 				result.LowestPriceMix.MaxLeadDays = allocation.LeadDays
 			}
@@ -535,11 +547,11 @@ func ComputeBestMix(acq AcquisitionOrder) BestMixResult {
 		}
 	}
 
-	result.LowestPriceMix.Savings = savings(result.ReferenceTotal, result.LowestPriceMix.Total)
-	if result.ReferenceTotal > 0 {
-		result.LowestPriceMix.SavingsPct = result.LowestPriceMix.Savings / result.ReferenceTotal * 100
+	result.LowestPriceMix.Savings = savings(result.QuotedReferenceTotal, result.LowestPriceMix.Total)
+	if result.QuotedReferenceTotal > 0 {
+		result.LowestPriceMix.SavingsPct = result.LowestPriceMix.Savings / result.QuotedReferenceTotal * 100
 	}
-	result.FastestDeliveryMix.Savings = savings(result.ReferenceTotal, result.FastestDeliveryMix.Total)
+	result.FastestDeliveryMix.Savings = savings(result.QuotedReferenceTotal, result.FastestDeliveryMix.Total)
 
 	suppliers := make(map[string]string)
 	quotesBySupplierItem := make(map[string]map[string]AcquisitionQuoteCell)

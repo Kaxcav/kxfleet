@@ -43,6 +43,9 @@ func (a *API) Routes() http.Handler {
 	r.Get("/acquisitions/{id}/best-mix", a.getBestMix)
 	r.Post("/acquisitions/{id}/items", a.addAcquisitionItem)
 	r.Post("/acquisitions/{id}/chats", a.addAcquisitionChat)
+	r.Get("/acquisitions/{id}/invites", a.listAcquisitionInvites)
+	r.Post("/acquisitions/{id}/invites", a.createAcquisitionInvite)
+	r.Post("/acquisition-invites/{id}/revoke", a.revokeAcquisitionInvite)
 	r.Post("/acquisitions/{id}/phase", a.advanceAcquisitionPhase)
 	r.Post("/acquisitions/{id}/quotes", a.submitSupplierQuote)
 	r.Post("/budgets", a.createBudget)
@@ -490,6 +493,49 @@ func (a *API) addAcquisitionChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) listAcquisitionInvites(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	items, err := a.svc.ListAcquisitionInvites(r.Context(), p.Scope, chi.URLParam(r, "id"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (a *API) createAcquisitionInvite(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in AcquisitionInvite
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateAcquisitionInvite(r.Context(), p.Scope, chi.URLParam(r, "id"), in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) revokeAcquisitionInvite(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	out, err := a.svc.RevokeAcquisitionInvite(r.Context(), p.Scope, chi.URLParam(r, "id"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (a *API) getBestMix(w http.ResponseWriter, r *http.Request) {

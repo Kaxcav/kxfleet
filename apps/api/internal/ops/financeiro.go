@@ -10,6 +10,11 @@ import (
 	kxdb "kxfleet/api/internal/platform/db"
 )
 
+// O valor da OS é o executado (actual_cost) quando ela já foi concluída — mesmo
+// que seja zero, que é o caso legítimo do serviço em garantia. Enquanto não
+// concluída, vale o estimado. Tratar zero como "não informado" fazia a OS em
+// garantia reportar o orçado em vez do que de fato custou.
+//
 // O orçamento da terceira ponta do match vem do módulo Aquisições: pega-se o
 // orçamento APROVADO mais recente da mesma OS. Orçamento pendente ou rejeitado
 // não é compromisso assumido, então não entra na conferência.
@@ -17,7 +22,7 @@ const fiscalInvoiceSelect = `
   select fi.id::text, fi.nf_number, fi.nf_series, fi.access_key, fi.supplier_name,
          coalesce(u.name, ''), coalesce(so.code, ''),
          coalesce(fi.service_order_id::text, ''), coalesce(fi.unit_id::text, ''),
-         coalesce(nullif(so.actual_cost, 0), so.estimated_cost, 0)::float8,
+         coalesce(case when so.completed_at is not null then so.actual_cost else so.estimated_cost end, 0)::float8,
          fi.nf_amount::float8,
          fi.reconcile_status, fi.issued_at, fi.due_at,
          coalesce(bud.code, ''), coalesce(bud.amount, 0)::float8

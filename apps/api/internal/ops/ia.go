@@ -42,13 +42,20 @@ type ModelAnalysisReport struct {
 	EvaluatedAt      string           `json:"evaluated_at"`
 }
 
+// Os contadores do card usam o MESMO recorte da análise (NCs abertas ou em
+// andamento). Contar o histórico inteiro aqui e só as abertas no laudo fazia o
+// card anunciar anomalias que já tinham sido resolvidas.
 const mlModelSelect = `
   select m.id::text, m.name, m.category, m.version, m.provider,
          m.precision_pct::float8, m.recall_pct::float8,
          coalesce(m.nc_category_id::text, ''), coalesce(c.label, ''),
          m.auto_block_on_critical, m.status, m.last_run_at,
-         coalesce((select count(distinct nc.checklist_id) from nonconformities nc where nc.nc_category_id = m.nc_category_id), 0)::int,
-         coalesce((select count(*) from nonconformities nc where nc.nc_category_id = m.nc_category_id), 0)::int
+         coalesce((select count(distinct nc.checklist_id) from nonconformities nc
+                   where nc.nc_category_id = m.nc_category_id
+                     and nc.status in ('open','in_progress')), 0)::int,
+         coalesce((select count(*) from nonconformities nc
+                   where nc.nc_category_id = m.nc_category_id
+                     and nc.status in ('open','in_progress')), 0)::int
   from ml_models m
   left join nc_categories c on c.id = m.nc_category_id`
 

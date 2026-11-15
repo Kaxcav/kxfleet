@@ -394,7 +394,8 @@ func (s *Service) GenerateReplenishment(ctx context.Context, scope kxdb.Scope, u
 		qRows, err := tx.Query(ctx, `
 			select si.part_id::text, pc.sku, pc.name, si.balance, si.reorder_point, pc.unit_cost::float8, coalesce(si.unit_id::text,'')
 			from stock_items si join parts_catalog pc on pc.id = si.part_id
-			where si.balance <= si.reorder_point and ($1 = '' or si.unit_id = nullif($1,'')::uuid)
+			where si.reorder_point > 0 and si.balance <= si.reorder_point
+			  and ($1 = '' or si.unit_id = nullif($1,'')::uuid)
 			order by pc.name`, unitID)
 		if err != nil {
 			return err
@@ -584,4 +585,110 @@ func isUUID(s string) bool {
 		}
 	}
 	return true
+}
+
+// AcquisitionInvite é a credencial de UM fornecedor numa cotação. Antes existia
+// um único token por aquisição, compartilhado com todos os convidados, e o nome
+// do fornecedor vinha do corpo da requisição anônima — qualquer convidado podia
+// sobrescrever a proposta de um concorrente. Agora cada convite tem seu token e
+// a identidade do fornecedor é lida do convite, nunca do payload.
+type AcquisitionInvite struct {
+	ID            string `json:"id"`
+	AcquisitionID string `json:"acquisition_id"`
+	SupplierName  string `json:"supplier_name"`
+	DistributorID string `json:"distributor_id,omitempty"`
+	Token         string `json:"token"`
+	Revoked       bool   `json:"revoked"`
+	CreatedAt     string `json:"created_at"`
+}
+
+const acquisitionInviteSelect = `
+  select id::text, acquisition_id::text, supplier_name, coalesce(distributor_id::text,''),
+         token, (revoked_at is not null), created_at
+  from acquisition_invites`
+
+func scanAcquisitionInvite(row pgx.Row) (AcquisitionInvite, error) {
+	var (
+		it        AcquisitionInvite
+		createdAt time.Time
+	)
+	if err := row.Scan(&it.ID, &it.AcquisitionID, &it.SupplierName, &it.DistributorID,
+		&it.Token, &it.Revoked, &createdAt); err != nil {
+		return AcquisitionInvite{}, err
+	}
+	it.CreatedAt = createdAt.UTC().Format(time.RFC3339)
+	return it, nil
+}
+
+// ListAcquisitionInvites devolve os convites de uma aquisição do tenant.
+func (s *Service) ListAcquisitionInvites(ctx context.Context, scope kxdb.Scope, acquisitionID string) ([]AcquisitionInvite, error) {
+	items := []AcquisitionInvite{}
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, acquisitionInviteSelect+` where acquisition_id = $1::uuid order by supplier_name`, acquisitionID)
+		if err != nil {
+			return mapWriteError(err)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			it, err := scanAcquisitionInvite(rows)
+			if err != nil {
+				return err
+			}
+			items = append(items, it)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// CreateAcquisitionInvite gera o link de cotação de um fornecedor específico.
+func (s *Service) CreateAcquisitionInvite(ctx context.Context, scope kxdb.Scope, acquisitionID string, in AcquisitionInvite) (AcquisitionInvite, error) {
+	supplier := strings.TrimSpace(in.SupplierName)
+	if supplier == "" {
+		return AcquisitionInvite{}, validationError("supplier_name é obrigatório")
+	}
+	var out AcquisitionInvite
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		var id string
+		err := tx.QueryRow(ctx, `
+		  insert into acquisition_invites (tenant_id, acquisition_id, supplier_name, distributor_id)
+		  values ($1::uuid, $2::uuid, $3, nullif($4,'')::uuid)
+		  returning id::text`,
+			scope.TenantID.String(), acquisitionID, supplier, in.DistributorID,
+		).Scan(&id)
+		if err != nil {
+			return mapWriteError(err)
+		}
+		out, err = scanAcquisitionInvite(tx.QueryRow(ctx, acquisitionInviteSelect+` where id = $1::uuid`, id))
+		return err
+	})
+	if err != nil {
+		return AcquisitionInvite{}, err
+	}
+	return out, nil
+}
+
+// RevokeAcquisitionInvite invalida o link de um fornecedor sem apagar a trilha.
+func (s *Service) RevokeAcquisitionInvite(ctx context.Context, scope kxdb.Scope, id string) (AcquisitionInvite, error) {
+	var out AcquisitionInvite
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `
+		  update acquisition_invites set revoked_at = now()
+		  where id = $1::uuid and revoked_at is null`, id)
+		if err != nil {
+			return mapWriteError(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		out, err = scanAcquisitionInvite(tx.QueryRow(ctx, acquisitionInviteSelect+` where id = $1::uuid`, id))
+		return err
+	})
+	if err != nil {
+		return AcquisitionInvite{}, err
+	}
+	return out, nil
 }

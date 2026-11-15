@@ -190,6 +190,7 @@ func (s *Service) ExecuteRobot(ctx context.Context, scope kxdb.Scope, id string)
 			  where nc.severity = 'critical'
 			    and nc.status in ('open', 'in_progress')
 			    and not exists (select 1 from service_orders so where so.nc_id = nc.id)
+			  order by nc.completed_at asc, nc.id asc
 			  limit 50`)
 			if err != nil {
 				return err
@@ -210,17 +211,22 @@ func (s *Service) ExecuteRobot(ctx context.Context, scope kxdb.Scope, id string)
 			rows.Close()
 
 			for _, r := range list {
-				var orderID string
 				title := "NC crítica: " + r.itemCode
-				err := tx.QueryRow(ctx, `
+				// on conflict do nothing + índice único parcial em nc_id: duas
+				// execuções simultâneas do robô não abrem duas OS para a mesma NC.
+				// Só conta como afetada a NC cuja OS esta execução realmente abriu.
+				tag, err := tx.Exec(ctx, `
 				  insert into service_orders
 				    (tenant_id, vehicle_id, unit_id, kind, category, title, nc_id, sla_hours)
 				  values ($1::uuid, $2::uuid, nullif($3,'')::uuid, 'corrective', 'Automação', $4, $5::uuid, 8)
-				  returning id::text`,
+				  on conflict (nc_id) where nc_id is not null do nothing`,
 					scope.TenantID.String(), r.vehicleID, r.unitID, title, r.id,
-				).Scan(&orderID)
+				)
 				if err != nil {
 					return mapWriteError(err)
+				}
+				if tag.RowsAffected() == 0 {
+					continue
 				}
 
 				// O vínculo NC↔OS do módulo vive em service_orders.nc_id:

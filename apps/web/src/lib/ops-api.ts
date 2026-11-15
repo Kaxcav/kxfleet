@@ -280,6 +280,9 @@ export interface BestMixAllocation {
 export interface BestMixResult {
   acquisition_id: string;
   reference_total: number;
+  quoted_reference_total: number;
+  item_count: number;
+  quoted_item_count: number;
   lowest_price_mix: { total: number; max_lead_days: number; savings: number; savings_pct: number; allocations: BestMixAllocation[] };
   fastest_delivery_mix: { total: number; max_lead_days: number; savings: number; allocations: BestMixAllocation[] };
   single_supplier_best: { supplier_id: string; supplier_name: string; total: number; max_lead_days: number };
@@ -488,6 +491,8 @@ const fallbackStore = {
 
 export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
   const referenceTotal = acq.items.reduce((sum, item) => sum + item.reference_price * item.quantity, 0);
+  let quotedReferenceTotal = 0;
+  let quotedItemCount = 0;
   const lowestAllocations: BestMixAllocation[] = [];
   const fastestAllocations: BestMixAllocation[] = [];
 
@@ -496,6 +501,8 @@ export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
     const cheapest = [...candidates].sort((a, b) => a.unit_price - b.unit_price || a.lead_days - b.lead_days)[0];
     const fastest = [...candidates].sort((a, b) => a.lead_days - b.lead_days || a.unit_price - b.unit_price)[0];
     if (cheapest) {
+      quotedReferenceTotal += item.reference_price * item.quantity;
+      quotedItemCount += 1;
       lowestAllocations.push({
         item_id: item.id,
         item_name: item.name,
@@ -527,7 +534,7 @@ export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
   const fastestMaxLead = fastestAllocations.reduce((max, a) => Math.max(max, a.lead_days), 0);
 
   const supplierIds = Array.from(new Set(acq.quotes.map((q) => q.supplier_id)));
-  let singleBest = { supplier_id: "diesel-norte", supplier_name: "Diesel Norte", total: referenceTotal, max_lead_days: 3 };
+  let singleBest = { supplier_id: "", supplier_name: "", total: 0, max_lead_days: 0 };
   let bestSingleTotal = Number.POSITIVE_INFINITY;
   for (const sid of supplierIds) {
     const quotes = acq.quotes.filter((q) => q.supplier_id === sid);
@@ -544,21 +551,26 @@ export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
     }
   }
 
-  const savings = Math.max(0, referenceTotal - lowestTotal);
+  // Economia só faz sentido contra o que recebeu proposta: item sem cotação não
+  // é economia. Sem isso, uma cesta pela metade mostrava economia enorme.
+  const savings = Math.max(0, quotedReferenceTotal - lowestTotal);
   return {
     acquisition_id: acq.id,
     reference_total: referenceTotal,
+    quoted_reference_total: quotedReferenceTotal,
+    item_count: acq.items.length,
+    quoted_item_count: quotedItemCount,
     lowest_price_mix: {
       total: lowestTotal,
       max_lead_days: lowestMaxLead,
       savings,
-      savings_pct: referenceTotal > 0 ? (savings / referenceTotal) * 100 : 0,
+      savings_pct: quotedReferenceTotal > 0 ? (savings / quotedReferenceTotal) * 100 : 0,
       allocations: lowestAllocations,
     },
     fastest_delivery_mix: {
       total: fastestTotal,
       max_lead_days: fastestMaxLead,
-      savings: Math.max(0, referenceTotal - fastestTotal),
+      savings: Math.max(0, quotedReferenceTotal - fastestTotal),
       allocations: fastestAllocations,
     },
     single_supplier_best: singleBest,
