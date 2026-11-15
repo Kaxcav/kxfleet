@@ -112,11 +112,17 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 				Scan(&out.TenantName, &code, &title, &unitName, &phase, &priority, &createdAt, &itemCount, &supplier); err != nil {
 				return err
 			}
+			// O fornecedor precisa saber O QUE cotar: sem os itens, o formulário
+			// não tinha como mandar item_id e nenhuma proposta era aceita.
+			items, err := loadQuoteItems(ctx, tx, token)
+			if err != nil {
+				return err
+			}
 			out.Data = map[string]any{
 				"acquisition_code": code, "title": title, "unit_name": unitName,
 				"phase": phase, "priority": priority, "item_count": itemCount,
-				"supplier_name": supplier,
-				"created_at":    createdAt.UTC().Format(time.RFC3339),
+				"supplier_name": supplier, "items": items,
+				"created_at": createdAt.UTC().Format(time.RFC3339),
 			}
 
 		case "budget_approval_2fa":
@@ -350,4 +356,41 @@ func toFloat(v any) float64 {
 		return f
 	}
 	return 0
+}
+
+type quoteItem struct {
+	ID       string  `json:"id"`
+	Name     string  `json:"name"`
+	SKU      string  `json:"sku"`
+	Quantity int     `json:"quantity"`
+	MyPrice  float64 `json:"my_price"`
+	MyLead   int     `json:"my_lead_days"`
+	Quoted   bool    `json:"quoted"`
+}
+
+// loadQuoteItems lista os itens da cotação junto com a proposta JÁ enviada por
+// ESTE convite — o fornecedor revisa a própria oferta e não enxerga a dos outros.
+func loadQuoteItems(ctx context.Context, tx pgx.Tx, inviteToken string) ([]quoteItem, error) {
+	items := []quoteItem{}
+	rows, err := tx.Query(ctx, `
+	  select ai.id::text, ai.name, ai.sku, ai.quantity,
+	         coalesce(q.unit_price, 0)::float8, coalesce(q.lead_days, 0), (q.id is not null)
+	  from acquisition_invites i
+	  join acquisition_items ai on ai.acquisition_id = i.acquisition_id
+	  left join acquisition_quotes q
+	         on q.item_id = ai.id and q.supplier_name = i.supplier_name
+	  where i.token = $1 and i.revoked_at is null
+	  order by ai.created_at`, inviteToken)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var it quoteItem
+		if err := rows.Scan(&it.ID, &it.Name, &it.SKU, &it.Quantity, &it.MyPrice, &it.MyLead, &it.Quoted); err != nil {
+			return nil, err
+		}
+		items = append(items, it)
+	}
+	return items, rows.Err()
 }

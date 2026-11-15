@@ -53,6 +53,7 @@ export function AquisicoesPage() {
   const [itemOpen, setItemOpen] = useState(false);
   const [newItem, setNewItem] = useState(emptyNewItem);
   const [chatDraft, setChatDraft] = useState("");
+  const [inviteName, setInviteName] = useState("");
   const query = useQuery<AcquisitionsData>({ queryKey: ["aquisicoes", tenantId], queryFn: () => opsApi.listAcquisitions() });
   const unitsQuery = useQuery({ queryKey: ["aquisicoes-units", tenantId], queryFn: () => unwrap(api.GET("/units", { params: { query: { limit: 100 } } })) });
   const units = unitsQuery.data?.items ?? [];
@@ -88,6 +89,30 @@ export function AquisicoesPage() {
       toast.success(`Item incluído em ${updated.code}.`);
     },
     onError: (error) => toast.error(`Não foi possível incluir o item: ${error.message}`),
+  });
+  const shownAcquisitionId = selectedId || query.data?.acquisitions[0]?.id || "";
+  const invitesQuery = useQuery({
+    queryKey: ["aquisicoes-invites", shownAcquisitionId, tenantId],
+    queryFn: () => opsApi.listAcquisitionInvites(shownAcquisitionId),
+    enabled: shownAcquisitionId.length > 0,
+  });
+  const invites = invitesQuery.data?.items ?? [];
+  const createInvite = useMutation({
+    mutationFn: ({ id, supplier }: { id: string; supplier: string }) => opsApi.createAcquisitionInvite(id, { supplier_name: supplier }),
+    onSuccess: () => {
+      setInviteName("");
+      void queryClient.invalidateQueries({ queryKey: ["aquisicoes-invites"] });
+      toast.success("Convite gerado. Cada fornecedor recebe o seu link.");
+    },
+    onError: (error) => toast.error(`Não foi possível gerar o convite: ${error.message}`),
+  });
+  const revokeInvite = useMutation({
+    mutationFn: (inviteId: string) => opsApi.revokeAcquisitionInvite(inviteId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["aquisicoes-invites"] });
+      toast.success("Convite revogado — aquele link deixa de abrir.");
+    },
+    onError: (error) => toast.error(`Não foi possível revogar: ${error.message}`),
   });
   const sendChat = useMutation({
     mutationFn: ({ id, channel, message }: { id: string; channel: AcquisitionOrder["chats"][number]["channel"]; message: string }) => opsApi.addAcquisitionChat(id, channel, "Comprador", message),
@@ -165,13 +190,27 @@ export function AquisicoesPage() {
     {!selected ? <Card className="mt-6"><CardContent><EmptyState icon={ShoppingCart} title="Nenhuma aquisição cadastrada" description="Crie uma cesta de compra ou gere o ressuprimento automático a partir dos itens do almoxarifado que estão abaixo do ponto de reposição." action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => { setNewAcquisition(emptyNewAcquisition); setCreateOpen(true); }}><Plus aria-hidden="true" />Nova aquisição</Button><Button variant="outline" disabled={replenish.isPending} onClick={() => replenish.mutate()}><PackagePlus aria-hidden="true" />Gerar ressuprimento</Button></div>} /></CardContent></Card> : <>
       <Card className="mt-6">
         <CardHeader><div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div><CardTitle>{selected.code} · {selected.title}</CardTitle><CardDescription>{selected.unit_name}{selected.vehicle_plate ? ` · ${selected.vehicle_plate}` : ""}{selected.work_order_code ? ` · ${selected.work_order_code}` : ""} · aberta em {formatDateTime(selected.created_at)}</CardDescription></div><Badge variant={selected.priority === "critical_aog" ? "destructive" : "secondary"}>{priorityLabels[selected.priority]}</Badge></div></CardHeader>
-        <CardContent><div className="flex flex-col gap-3 sm:flex-row sm:items-end"><div className="min-w-64 flex-1"><Label htmlFor="acquisition-selector">Aquisição em análise</Label><Select value={selected.id} onValueChange={setSelectedId}><SelectTrigger id="acquisition-selector" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{acquisitions.map((acquisition) => <SelectItem key={acquisition.id} value={acquisition.id}>{acquisition.code} · {acquisition.title}</SelectItem>)}</SelectContent></Select></div><Button variant="outline" asChild><a href={`/cotacao-externa/${selected.external_supplier_token}`} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Portal externo de cotação</a></Button></div></CardContent>
+        <CardContent><div className="flex flex-col gap-3 sm:flex-row sm:items-end"><div className="min-w-64 flex-1"><Label htmlFor="acquisition-selector">Aquisição em análise</Label><Select value={selected.id} onValueChange={setSelectedId}><SelectTrigger id="acquisition-selector" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{acquisitions.map((acquisition) => <SelectItem key={acquisition.id} value={acquisition.id}>{acquisition.code} · {acquisition.title}</SelectItem>)}</SelectContent></Select></div><div className="text-xs text-muted-foreground">O link de cotação é por fornecedor, logo abaixo.</div></div></CardContent>
       </Card>
 
       <Card className="mt-6">
         <CardHeader><CardTitle>5 Fases do P2P</CardTitle><CardDescription>Fluxo auditável da regulação da demanda ao recebimento da nota fiscal.</CardDescription></CardHeader>
         <CardContent><ol className="grid gap-3 md:grid-cols-5">{phases.map((phase, index) => <li key={phase.id} aria-current={index === phaseIndex ? "step" : undefined} className={`rounded-lg border p-3 ${index === phaseIndex ? "border-primary" : ""}`}><div className="flex items-center gap-2">{index < phaseIndex ? <CheckCircle2 className="size-5 shrink-0 text-status-ok" aria-hidden="true" /> : <span className={`flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-xs ${index === phaseIndex ? "border-primary" : ""}`}>{index + 1}</span>}<span className={`text-sm font-medium ${index <= phaseIndex ? "" : "text-muted-foreground"}`}>{phase.label}</span></div></li>)}</ol>
           <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="text-sm text-muted-foreground">{selected.purchase_order_code ? <span className="mr-4">PO: <strong className="font-mono text-foreground">{selected.purchase_order_code}</strong></span> : null}{selected.nf_number ? <span>NF: <strong className="font-mono text-foreground">{selected.nf_number}</strong></span> : null}{!selected.purchase_order_code && !selected.nf_number ? `Fase atual: ${phases[phaseIndex]?.label ?? selected.phase}` : null}</div><Button disabled={!nextPhase || advancePhase.isPending} onClick={() => { if (nextPhase) advancePhase.mutate({ id: selected.id, phase: nextPhase.id }); }}>{advancePhase.isPending ? "Avançando..." : nextPhase ? <>Avançar para {nextPhase.label}<ArrowRight aria-hidden="true" /></> : <><CheckCircle2 aria-hidden="true" />P2P concluído</>}</Button></div>
+        </CardContent>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader><CardTitle className="flex items-center gap-2"><ExternalLink className="size-5" aria-hidden="true" />Convites de cotação</CardTitle><CardDescription>Cada fornecedor recebe um link próprio. O nome que entra na proposta vem do convite, então um convidado não consegue enviar nem alterar a proposta de outro. Revogar fecha aquele link.</CardDescription></CardHeader>
+        <CardContent>
+          <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); if (inviteName.trim().length === 0) return; createInvite.mutate({ id: selected.id, supplier: inviteName.trim() }); }}>
+            <Input aria-label="Nome do fornecedor" value={inviteName} onChange={(event) => setInviteName(event.target.value)} placeholder="Nome do fornecedor a convidar" />
+            <Button type="submit" disabled={inviteName.trim().length === 0 || createInvite.isPending}><Plus aria-hidden="true" />{createInvite.isPending ? "Gerando..." : "Gerar convite"}</Button>
+          </form>
+          {invites.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">Nenhum fornecedor convidado ainda.</p> : <ul className="mt-4 space-y-2">{invites.map((invite) => <li key={invite.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+            <div className="min-w-0"><strong className="text-sm">{invite.supplier_name}</strong>{invite.revoked ? <Badge className="ml-2" variant="outline">Revogado</Badge> : null}<code className="mt-1 block break-all font-mono text-xs text-muted-foreground">/cotacao-externa/{invite.token}</code></div>
+            <div className="flex gap-2">{invite.revoked ? null : <><Button size="sm" variant="outline" asChild><a href={`/cotacao-externa/${invite.token}`} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Abrir</a></Button><Button size="sm" variant="ghost" disabled={revokeInvite.isPending} onClick={() => revokeInvite.mutate(invite.id)}>Revogar</Button></>}</div>
+          </li>)}</ul>}
         </CardContent>
       </Card>
 

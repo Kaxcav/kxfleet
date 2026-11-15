@@ -277,6 +277,16 @@ export interface BestMixAllocation {
   lead_days: number;
 }
 
+export interface AcquisitionInvite {
+  id: string;
+  acquisition_id: string;
+  supplier_name: string;
+  distributor_id?: string;
+  token: string;
+  revoked: boolean;
+  created_at: string;
+}
+
 export interface BestMixResult {
   acquisition_id: string;
   reference_total: number;
@@ -706,6 +716,12 @@ export const opsApi = {
     requestOpsStrict<AcquisitionOrder>(`/ops/acquisitions/${id}/phase`, { method: "POST", body: JSON.stringify({ phase }) }),
   submitSupplierQuote: (acqId: string, cell: AcquisitionQuoteCell) =>
     requestOpsStrict<AcquisitionOrder>(`/ops/acquisitions/${acqId}/quotes`, { method: "POST", body: JSON.stringify(cell) }),
+  listAcquisitionInvites: (acqId: string) =>
+    requestOpsStrict<{ items: AcquisitionInvite[] }>(`/ops/acquisitions/${acqId}/invites`),
+  createAcquisitionInvite: (acqId: string, payload: Partial<AcquisitionInvite>) =>
+    requestOpsStrict<AcquisitionInvite>(`/ops/acquisitions/${acqId}/invites`, { method: "POST", body: JSON.stringify(payload) }),
+  revokeAcquisitionInvite: (inviteId: string) =>
+    requestOpsStrict<AcquisitionInvite>(`/ops/acquisition-invites/${inviteId}/revoke`, { method: "POST" }),
   createBudget: (payload: Partial<BudgetApproval> & { service_order_id?: string; vehicle_id?: string; workshop_id?: string }) =>
     requestOpsStrict<BudgetApproval>("/ops/budgets", { method: "POST", body: JSON.stringify(payload) }),
   setBudgetStatus: (id: string, status: BudgetApproval["status"]) =>
@@ -745,42 +761,16 @@ export const opsApi = {
     requestOpsStrict<VisualAiModel>("/ops/ml-models", { method: "POST", body: JSON.stringify(payload) }),
   runModelAnalysis: (modelId: string) =>
     requestOpsStrict<ModelAnalysisReport>(`/ops/ml-models/${modelId}/analyze`, { method: "POST" }),
+  // Portais públicos NÃO têm fallback: um token inválido, revogado ou de outro
+  // escopo precisa falhar à vista. Dados de exemplo aqui faziam a tela montar um
+  // portal convincente para um link que o servidor recusou.
   getExternalPortal: (scope: ExternalPortalPayload["scope"], token: string) =>
-    requestOps<ExternalPortalPayload>(`/public/ext/${scope}/${token}`, undefined, () => ({
-      token,
-      scope,
-      tenant_name: "TransNorte Logística S/A",
-      title:
-        scope === "checklist_open"
-          ? "Vistoria Externa Sem Login (QR Code Pátio)"
-          : scope === "os_external"
-            ? "Portal Externo da Oficina Credenciada — OS-2026-0841"
-            : scope === "quote_supplier"
-              ? "Portal de Cotação do Fornecedor — ACQ-2026-019"
-              : scope === "budget_approval_2fa"
-                ? "Aprovação de Orçamento com Validação 2FA — ORC-2026-0312"
-                : "Timeline Pública Auditável do Ativo — ABC1D23",
-      subtitle: "Link seguro assinado com token temporário e trilha de auditoria IP/Timestamp",
-      status: "active",
-      expires_at: new Date(Date.now() + 72 * 3600_000).toISOString(),
-      requires_2fa: scope === "budget_approval_2fa",
-      data: {
-        vehicle_plate: "ABC1D23",
-        vehicle_model: "Volvo FH 460 6x2",
-        unit_name: "São Bernardo/SP",
-        work_order_code: "OS-2026-0841",
-        acquisition_code: "ACQ-2026-019",
-        budget_code: "ORC-2026-0312",
-        total_amount: 1980,
-      },
-    })),
+    requestOpsStrict<ExternalPortalPayload>(`/public/ext/${scope}/${token}`),
   submitExternalPortal: (scope: ExternalPortalPayload["scope"], token: string, payload: Record<string, unknown>) =>
-    requestOps(`/public/ext/${scope}/${token}`, { method: "POST", body: JSON.stringify(payload) }, () => ({
-      accepted: true,
-      protocol: `KX-EXT-${Date.now()}`,
-      submitted_at: new Date().toISOString(),
-      payload,
-    })),
+    requestOpsStrict<{ accepted: boolean; submitted_at: string } & Record<string, unknown>>(
+      `/public/ext/${scope}/${token}`,
+      { method: "POST", body: JSON.stringify(payload) },
+    ),
   listDistributors: () => requestOpsStrict<{ items: Distributor[] }>("/ops/distributors"),
   createDistributor: (payload: Partial<Distributor>) =>
     requestOpsStrict<Distributor>("/ops/distributors", { method: "POST", body: JSON.stringify(payload) }),
