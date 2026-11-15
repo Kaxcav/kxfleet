@@ -164,6 +164,7 @@ func run() error {
 	}
 
 	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion, emailSender)
+	opsSvc.SetPhotoFetcher(s3Client.GetBytes)
 	handler, err := identity.NewMux(svc, identity.MuxDeps{
 		Catalog:       catalog.NewAPI(catSvc),
 		Checklist:     checklist.NewAPI(clSvc),

@@ -921,6 +921,27 @@ type VehicleState struct {
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
 }
 
+type VisionDetection struct {
+	ID          uuid.UUID          `json:"id"`
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	ChecklistID uuid.UUID          `json:"checklist_id"`
+	CompletedAt pgtype.Timestamptz `json:"completed_at"`
+	PhotoID     uuid.UUID          `json:"photo_id"`
+	ItemCode    string             `json:"item_code"`
+	ModelID     *uuid.UUID         `json:"model_id"`
+	Provider    string             `json:"provider"`
+	Label       string             `json:"label"`
+	Score       pgtype.Numeric     `json:"score"`
+	Severity    string             `json:"severity"`
+	Bbox        []byte             `json:"bbox"`
+	Status      string             `json:"status"`
+	NcID        *uuid.UUID         `json:"nc_id"`
+	ReviewedBy  *uuid.UUID         `json:"reviewed_by"`
+	ReviewedAt  pgtype.Timestamptz `json:"reviewed_at"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
 type WorkOrder struct {
 	ID         uuid.UUID          `json:"id"`
 	TenantID   uuid.UUID          `json:"tenant_id"`

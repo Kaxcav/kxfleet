@@ -504,7 +504,13 @@ type Service struct {
 	fieldKey        []byte
 	fieldKeyVersion string
 	email           EmailSender
+	photos          PhotoFetcher
 }
+
+// SetPhotoFetcher injeta o leitor de objetos do storage (S3/R2) usado pela IA
+// Visual para ler os bytes reais das fotos. Opcional: sem ele, a análise de
+// visão responde com erro claro em vez de inventar resultado.
+func (s *Service) SetPhotoFetcher(f PhotoFetcher) { s.photos = f }
 
 func NewService(pools *kxdb.Pools, fieldKey []byte, fieldKeyVersion string, email EmailSender) *Service {
 	if fieldKeyVersion == "" {

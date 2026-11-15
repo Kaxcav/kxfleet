@@ -8,7 +8,7 @@ import {
   Input, KpiTile, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger,
   SelectValue, Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "ui";
-import { opsApi, type ModelAnalysisReport, type NCCategoryOption, type VisualAiModel } from "../../lib/ops-api";
+import { opsApi, type ModelAnalysisReport, type NCCategoryOption, type NlqResponse, type VisualAiModel } from "../../lib/ops-api";
 import { useBusinessContext } from "../shared/api";
 import { ErrorState, formatDateTime, formatNumber, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
@@ -25,6 +25,8 @@ export function IaInspecaoPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [report, setReport] = useState<ModelAnalysisReport | undefined>();
+  const [nlqQuestion, setNlqQuestion] = useState("");
+  const [nlqResult, setNlqResult] = useState<NlqResponse | undefined>();
 
   const query = useQuery<ModelsData>({ queryKey: ["ia-inspecao", tenantId], queryFn: () => opsApi.listMLModels() });
 
@@ -46,6 +48,12 @@ export function IaInspecaoPage() {
       void queryClient.invalidateQueries({ queryKey: ["ia-inspecao", tenantId] });
     },
     onError: (error) => toast.error(`Não foi possível rodar a análise: ${error.message}`),
+  });
+
+  const askNlq = useMutation({
+    mutationFn: (question: string) => opsApi.answerNlq(question),
+    onSuccess: setNlqResult,
+    onError: (error) => toast.error(`Não foi possível responder: ${error.message}`),
   });
 
   const header = <ModuleHeader slug="ia-inspecao" title="IA de inspeção" description="Registre os modelos de visão/ML que operam e rode a análise contra as não conformidades reais da frota — nenhum número inventado." actions={<Button size="sm" onClick={() => { setForm(emptyForm); setDialogOpen(true); }}><Plus aria-hidden="true" />Registrar modelo</Button>} />;
@@ -89,6 +97,23 @@ export function IaInspecaoPage() {
       <KpiTile label="Modelos com bloqueio automático" value={autoBlockModels} intent={autoBlockModels > 0 ? "neutral" : "ok"} />
     </section>
     <p className="mt-3 text-xs leading-5 text-muted-foreground">Inspeções e anomalias derivam das não conformidades reais da categoria vinculada a cada modelo. Precisão/recall são os valores do model card informados no cadastro.</p>
+    <Card className="mt-4">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base"><ScanSearch aria-hidden="true" className="size-4" />Consulta em linguagem natural (NLQ)</CardTitle>
+        <CardDescription className="leading-6">Pergunte sobre os checklists em português. A pergunta é traduzida para uma consulta agregada segura — só métricas e dimensões conhecidas, sem SQL livre, respeitando o isolamento por tenant.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); const question = nlqQuestion.trim(); if (question) askNlq.mutate(question); }}>
+          <input value={nlqQuestion} onChange={(event) => setNlqQuestion(event.target.value)} placeholder="Ex.: taxa de reprovação por unidade nos últimos 30 dias" aria-label="Pergunta em linguagem natural" className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm" />
+          <Button type="submit" disabled={askNlq.isPending || nlqQuestion.trim().length === 0}>{askNlq.isPending ? "Consultando…" : "Perguntar"}</Button>
+        </form>
+        {nlqResult ? <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">Interpretado como <span className="font-medium text-foreground">{nlqResult.interpretation.metricLabel} {nlqResult.interpretation.dimensionLabel} ({nlqResult.interpretation.windowLabel})</span></p>
+          <p className="text-sm">{nlqResult.answer}</p>
+          {nlqResult.dataPoints.length > 0 ? <ul className="divide-y rounded-md border text-sm">{nlqResult.dataPoints.slice(0, 8).map((point) => <li key={point.label} className="flex items-center justify-between gap-3 px-3 py-2"><span className="truncate">{point.label}</span><span className="flex items-center gap-2 font-medium tabular-nums">{nlqResult.interpretation.metric === "rejection_rate" ? formatPercent(point.value) : formatNumber(point.value)}{point.anomaly ? <span className="rounded bg-warning/15 px-1.5 py-0.5 text-xs text-warning">anomalia</span> : null}</span></li>)}</ul> : null}
+        </div> : null}
+      </CardContent>
+    </Card>
 
     {models.length === 0 ? <div className="mt-6"><EmptyState icon={BrainCircuit} title="Nenhum modelo registrado" description="Cadastre um modelo de visão/ML e vincule-o a uma categoria de não conformidade para derivar métricas e rodar a análise contra a frota real." action={<Button onClick={() => { setForm(emptyForm); setDialogOpen(true); }}><Plus aria-hidden="true" />Registrar modelo</Button>} /></div> : <section className="mt-6" aria-labelledby="models-title">
       <div className="mb-4"><h2 id="models-title" className="flex items-center gap-2 text-lg font-semibold"><Cpu className="size-5" aria-hidden="true" />Modelos registrados</h2><p className="mt-1 text-sm text-muted-foreground">Desempenho declarado, categoria de NC vinculada e política de bloqueio por modelo.</p></div>

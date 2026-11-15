@@ -653,6 +653,63 @@ async function postMultipart<T>(path: string, form: FormData): Promise<T> {
   return (await response.json()) as T;
 }
 
+export interface NlqInterpretation {
+  metric: string;
+  metricLabel: string;
+  dimension: string;
+  dimensionLabel: string;
+  windowDays: number;
+  windowLabel: string;
+  from?: string;
+  to?: string;
+}
+
+export interface NlqDataPoint {
+  label: string;
+  value: number;
+  count: number;
+  zscore: number;
+  anomaly: boolean;
+}
+
+export interface NlqResponse {
+  question: string;
+  interpretation: NlqInterpretation;
+  dataPoints: NlqDataPoint[];
+  answer: string;
+}
+
+export interface VisionBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface VisionDetection {
+  id: string;
+  checklistId: string;
+  photoId: string;
+  itemCode: string;
+  modelId?: string;
+  provider: string;
+  label: string;
+  score: number;
+  severity: "low" | "medium" | "high" | "critical";
+  bbox?: VisionBox;
+  status: "pending" | "confirmed" | "rejected";
+  ncId?: string;
+  createdAt: string;
+}
+
+export interface VisionAnalysisReport {
+  checklistId: string;
+  provider: string;
+  photosAnalyzed: number;
+  detections: VisionDetection[];
+  blocked: boolean;
+}
+
 export const opsApi = {
   listBoards: () =>
     requestOpsStrict<{ items: KanbanBoard[]; offenders: OffenderMetric[] }>("/ops/boards"),
@@ -811,4 +868,18 @@ export const opsApi = {
   enrollBudget2fa: () => requestOpsStrict<{ secret: string; otpauth_uri: string }>("/ops/budget-2fa/enroll", { method: "POST" }),
   activateBudget2fa: (code: string) => requestOpsStrict<{ ok: boolean }>("/ops/budget-2fa/activate", { method: "POST", body: JSON.stringify({ code }) }),
   disableBudget2fa: () => requestOpsStrict<{ ok: boolean }>("/ops/budget-2fa/disable", { method: "POST" }),
+  answerNlq: (question: string) =>
+    requestOpsStrict<NlqResponse>("/ops/bi/nlq", { method: "POST", body: JSON.stringify({ question }) }),
+  analyzeChecklistVision: (checklistId: string, modelId?: string) =>
+    requestOpsStrict<VisionAnalysisReport>(
+      `/ops/vision/checklists/${checklistId}/analyze${modelId ? `?modelId=${encodeURIComponent(modelId)}` : ""}`,
+      { method: "POST" },
+    ),
+  listVisionDetections: (checklistId: string) =>
+    requestOpsStrict<{ detections: VisionDetection[] }>(`/ops/vision/checklists/${checklistId}`),
+  reviewVisionDetection: (detectionId: string, decision: "confirm" | "reject") =>
+    requestOpsStrict<VisionDetection>(`/ops/vision/detections/${detectionId}/review`, {
+      method: "POST",
+      body: JSON.stringify({ decision }),
+    }),
 };

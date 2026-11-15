@@ -77,6 +77,10 @@ func (a *API) Routes() http.Handler {
 	r.Get("/ml-models", a.listMLModels)
 	r.Post("/ml-models", a.createMLModel)
 	r.Post("/ml-models/{id}/analyze", a.analyzeVisualModel)
+	r.Post("/bi/nlq", a.answerNLQ)
+	r.Post("/vision/checklists/{checklistId}/analyze", a.analyzeChecklistVision)
+	r.Get("/vision/checklists/{checklistId}", a.listVisionDetections)
+	r.Post("/vision/detections/{id}/review", a.reviewVisionDetection)
 	r.Get("/distributors", a.listDistributors)
 	r.Post("/distributors", a.createDistributor)
 	r.Post("/bi/aggregate", a.aggregateBi)
@@ -1073,6 +1077,70 @@ func (a *API) analyzeVisualModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, report)
+}
+
+func (a *API) answerNLQ(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Question string `json:"question"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.AnswerNLQ(r.Context(), p.Scope, in.Question)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) analyzeChecklistVision(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	report, err := a.svc.AnalyzeChecklistVision(r.Context(), p.Scope, chi.URLParam(r, "checklistId"), r.URL.Query().Get("modelId"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, report)
+}
+
+func (a *API) listVisionDetections(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	items, err := a.svc.ListVisionDetections(r.Context(), p.Scope, chi.URLParam(r, "checklistId"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"detections": items})
+}
+
+func (a *API) reviewVisionDetection(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Decision string `json:"decision"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.ReviewVisionDetection(r.Context(), p.Scope, chi.URLParam(r, "id"), in.Decision)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 var externalScopes = map[string]bool{
