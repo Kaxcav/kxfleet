@@ -323,7 +323,7 @@ export function EnterpriseExcelGrid<Row>({
                 variant="outline"
                 className="gap-1 border-status-ok/40 bg-status-ok/10 text-[11px] text-status-ok rounded-sm"
               >
-                <ShieldCheck className="size-3" /> DLP Ativo: Exportação 100% Não Sigilosa (LGPD)
+                <ShieldCheck className="size-3" /> A exportação exclui as colunas marcadas como sigilosas
               </Badge>
             </div>
             {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
@@ -348,7 +348,7 @@ export function EnterpriseExcelGrid<Row>({
               variant="outline"
               className="rounded-sm border-border text-foreground hover:bg-muted"
               onClick={() => handleExport("xlsx")}
-              title="Exporta planilha Excel (.xlsx) contendo exclusivamente dados não sigilosos"
+              title="Exporta planilha Excel (.xlsx) sem as colunas marcadas como sigilosas"
             >
               <FileSpreadsheet className="size-3.5 text-status-ok mr-1" />
               Exportar Excel (.xlsx)
