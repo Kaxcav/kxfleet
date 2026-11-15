@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -50,6 +51,10 @@ func (a *API) Routes() http.Handler {
 	r.Post("/acquisitions/{id}/quotes", a.submitSupplierQuote)
 	r.Post("/budgets", a.createBudget)
 	r.Post("/budgets/{id}/status", a.setBudgetStatus)
+	r.Get("/budget-2fa", a.getBudget2FAStatus)
+	r.Post("/budget-2fa/enroll", a.enrollBudget2FA)
+	r.Post("/budget-2fa/activate", a.activateBudget2FA)
+	r.Post("/budget-2fa/disable", a.disableBudget2FA)
 	r.Post("/portals/revoke", a.revokePortalToken)
 	r.Get("/robots", a.listRobots)
 	r.Post("/robots", a.createRobot)
@@ -647,6 +652,73 @@ func (a *API) revokePortalToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.svc.RevokePortalToken(r.Context(), p.Scope, in.Kind, in.ID); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (a *API) enrollBudget2FA(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	secret, uri, err := a.svc.EnrollBudget2FA(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{
+		"secret":      secret,
+		"otpauth_uri": uri,
+	})
+}
+
+func (a *API) activateBudget2FA(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Code string `json:"code"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if err := a.svc.ActivateBudget2FA(r.Context(), p.Scope, in.Code); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (a *API) getBudget2FAStatus(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	enabled, activatedAt, err := a.svc.Budget2FAStatus(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	var activatedAtStr *string
+	if activatedAt != nil {
+		formatted := activatedAt.UTC().Format(time.RFC3339)
+		activatedAtStr = &formatted
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"enabled":      enabled,
+		"activated_at": activatedAtStr,
+	})
+}
+
+func (a *API) disableBudget2FA(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	if err := a.svc.DisableBudget2FA(r.Context(), p.Scope); err != nil {
 		writeServiceError(w, err)
 		return
 	}

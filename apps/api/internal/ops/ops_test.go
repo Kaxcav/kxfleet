@@ -12,7 +12,7 @@ import (
 )
 
 func newTestHandler() (http.Handler, *Service) {
-	svc := NewService(nil)
+	svc := NewService(nil, nil, "")
 	api := NewAPI(svc)
 	router := chi.NewRouter()
 	router.Mount("/v1/ops", api.Routes())

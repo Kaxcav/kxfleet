@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"kxfleet/api/internal/platform/auth"
 	kxdb "kxfleet/api/internal/platform/db"
 )
 
@@ -21,10 +22,10 @@ import (
 // apenas os campos necessários àquela tela. Token desconhecido, revogado ou
 // expirado → ErrNotFound, sem revelar se o escopo ou o registro existem.
 //
-// Limitação conhecida e deliberada: o 2FA do orçamento não tem
-// emissor/verificador de OTP — por isso SubmitExternalPortal NÃO declara ter
-// validado segundo fator. Os tokens de OS e orçamento expiram por padrão em 30
-// dias e podem ser revogados via RevokePortalToken.
+// Os tokens de OS e orçamento expiram por padrão em 30 dias e podem ser
+// revogados via RevokePortalToken. Quando requires_2fa é true no orçamento,
+// SubmitExternalPortal valida o código TOTP (RFC 6238) configurado pelo tenant
+// em tenant_budget_2fa com proteção anti-replay.
 
 func externalTitle(scope string) string {
 	switch scope {
@@ -264,21 +265,79 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 		default:
 			return nil, validationError("decision deve ser approve ou reject")
 		}
-		// O schema marca requires_2fa, mas não existe emissor/verificador de OTP:
-		// exigimos o código e registramos a decisão sem AFIRMAR que houve segundo
-		// fator validado. Enquanto o OTP real não existir, trate este link como
-		// fator único.
-		if otp, ok := payload["otp_code"]; !ok || strings.TrimSpace(toText(otp)) == "" {
-			return nil, validationError("otp_code é obrigatório")
-		}
-		var code, newStatus string
+		otpCode := strings.TrimSpace(toText(payload["otp_code"]))
+		var (
+			code                 string
+			newStatus            string
+			secondFactorVerified bool
+		)
 		err := s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, `
-			  update budgets set status = $2, updated_at = now()
+			var (
+				budgetID    string
+				tenantID    string
+				requires2FA bool
+			)
+			if err := tx.QueryRow(ctx, `
+			  select id::text, tenant_id::text, requires_2fa
+			  from budgets
 			  where external_token = $1
 			    and external_token_revoked_at is null
 			    and (external_token_expires_at is null or external_token_expires_at > now())
-			  returning code, status`, token, status).Scan(&code, &newStatus)
+			  for update`, token).Scan(&budgetID, &tenantID, &requires2FA); err != nil {
+				return err
+			}
+
+			if requires2FA {
+				if otpCode == "" {
+					return validationError("otp_code é obrigatório")
+				}
+				if len(s.fieldKey) == 0 {
+					return errors.New("cofre indisponível")
+				}
+
+				var (
+					secretEnc    []byte
+					enabled      bool
+					lastUsedStep int64
+				)
+				err := tx.QueryRow(ctx, `
+				  select secret_enc, enabled, last_used_step
+				  from tenant_budget_2fa
+				  where tenant_id = $1::uuid
+				  for update`, tenantID).Scan(&secretEnc, &enabled, &lastUsedStep)
+				if errors.Is(err, pgx.ErrNoRows) || (err == nil && !enabled) {
+					return validationError("2FA exigido mas não configurado pelo tenant")
+				}
+				if err != nil {
+					return err
+				}
+
+				rawSecret, err := auth.DecryptFieldAAD(s.fieldKey, secretEnc, budget2FAAAD(tenantID))
+				if err != nil {
+					return fmt.Errorf("ops: decifrar segredo totp: %w", err)
+				}
+
+				step, ok := verifyTotp(rawSecret, otpCode, time.Now().UTC(), totpDefaultWin)
+				if !ok {
+					return validationError("código 2FA inválido")
+				}
+				if step <= lastUsedStep {
+					return validationError("código 2FA já utilizado")
+				}
+
+				if _, err := tx.Exec(ctx, `
+				  update tenant_budget_2fa
+				  set last_used_step = $2, updated_at = now()
+				  where tenant_id = $1::uuid`, tenantID, step); err != nil {
+					return err
+				}
+				secondFactorVerified = true
+			}
+
+			return tx.QueryRow(ctx, `
+			  update budgets set status = $2, updated_at = now()
+			  where id = $1::uuid
+			  returning code, status`, budgetID, status).Scan(&code, &newStatus)
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
@@ -288,7 +347,7 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 		}
 		return map[string]any{
 			"accepted": true, "budget_code": code, "status": newStatus,
-			"second_factor_verified": false,
+			"second_factor_verified": secondFactorVerified,
 			"submitted_at":           time.Now().UTC().Format(time.RFC3339),
 		}, nil
 

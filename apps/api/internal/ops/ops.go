@@ -3,6 +3,7 @@ package ops
 import (
 	"errors"
 
+	"kxfleet/api/internal/platform/auth"
 	kxdb "kxfleet/api/internal/platform/db"
 )
 
@@ -494,11 +495,20 @@ type ExternalPortalPayload struct {
 }
 
 type Service struct {
-	pools *kxdb.Pools
+	pools           *kxdb.Pools
+	fieldKey        []byte
+	fieldKeyVersion string
 }
 
-func NewService(pools *kxdb.Pools) *Service {
-	return &Service{pools: pools}
+func NewService(pools *kxdb.Pools, fieldKey []byte, fieldKeyVersion string) *Service {
+	if fieldKeyVersion == "" {
+		fieldKeyVersion = auth.FieldKeyVersion
+	}
+	return &Service{
+		pools:           pools,
+		fieldKey:        fieldKey,
+		fieldKeyVersion: fieldKeyVersion,
+	}
 }
 
 func ComputeBestMix(acq AcquisitionOrder) BestMixResult {

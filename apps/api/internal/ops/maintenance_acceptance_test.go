@@ -1,6 +1,7 @@
 package ops_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"net/url"
@@ -89,7 +90,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	require.NoError(t, err)
 	t.Cleanup(pools.Close)
 
-	svc := ops.NewService(pools)
+	svc := ops.NewService(pools, bytes.Repeat([]byte("k"), 32), "k1")
 	return &testEnv{
 		adminURL: adminURL,
 		pools:    pools,

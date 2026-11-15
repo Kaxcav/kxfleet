@@ -176,18 +176,19 @@ func TestPortalAcceptance(t *testing.T) {
 	})
 	require.Error(t, err)
 
-	resBudget, err := env.svc.SubmitExternalPortal(ctx, "budget_approval_2fa", budgetToken, map[string]any{
+	// Orçamento exige 2FA e o tenant não tem TOTP cadastrado: a aprovação é
+	// bloqueada (o fluxo completo de enrollment+aprovação vive em
+	// budget_2fa_acceptance_test.go). Um otp_code qualquer não basta.
+	_, err = env.svc.SubmitExternalPortal(ctx, "budget_approval_2fa", budgetToken, map[string]any{
 		"decision": "approve",
 		"otp_code": "123456",
 	})
-	require.NoError(t, err)
-	require.Equal(t, "approved", resBudget["status"])
-	require.Equal(t, false, resBudget["second_factor_verified"])
+	require.Error(t, err, "sem 2FA cadastrado no tenant, a aprovação não completa")
 
 	budgets, err := env.svc.ListBudgets(ctx, scopeA)
 	require.NoError(t, err)
 	require.Len(t, budgets, 1)
-	require.Equal(t, "approved", budgets[0].Status)
+	require.NotEqual(t, "approved", budgets[0].Status, "o orçamento não pode ter sido aprovado sem 2FA")
 
 	_, err = env.svc.SubmitExternalPortal(ctx, "budget_approval_2fa", budgetToken, map[string]any{
 		"decision": "approve",
