@@ -1,6 +1,6 @@
 # 🏛️ Organograma Estrutural Vivo — kxfleet
 
-> **Revisão:** `13` · **Estado Global CMMI:** `PlannedAndLocked` · **Fonte Canônica:** `docs/cmmi/organograma.json`
+> **Revisão:** `16` · **Estado Global CMMI:** `PlannedAndLocked` · **Fonte Canônica:** `docs/cmmi/organograma.json`
 
 ## 1. Plano 1 — Arquitetura do Software (WBS)
 
@@ -20,7 +20,7 @@ flowchart TD
     N_sub_packages_ui["Subsystem: packages/ui<br/>[ui]"]
     N_sub_root_files["Subsystem: root-files<br/>[domain]"]
     N_sub_scripts["Subsystem: scripts<br/>[domain]"]
-    N_wbs_kxf_dlp["Component: WBS · Allowlist DLP auditavel<br/>@REQ-KXF-003"]
+    N_wbs_kxf_dlp["Component: WBS · DLP saneado (sem supressão)<br/>@REQ-KXF-003"]
     N_wbs_kxf_gate["TestSuite: WBS · Regressao + gate verde + verificacao cega<br/>@REQ-KXF-005"]
     N_wbs_kxf_api["Component: WBS · Limpeza comentario morto (notificacoes)<br/>@REQ-KXF-004"]
     N_wbs_kxf_mobile["Component: WBS · Mobile zero-slop + quebra de ciclo<br/>@REQ-KXF-001, @REQ-KXF-002"]
@@ -67,14 +67,14 @@ flowchart TD
 | `@REQ-011` | `sub-root-files` | `domain` | `*` | `PlannedAndLocked` | `green` |
 | `@REQ-KXF-003` | `sub-root-files` | `domain` | `*` | `PlannedAndLocked` | `green` |
 | `@REQ-012` | `sub-scripts` | `domain` | `scripts/**` | `PlannedAndLocked` | `green` |
-| `@REQ-KXF-003` | `wbs-kxf-dlp` | `domain` | `.fabrica-dlp-allow.json` | `PlannedAndLocked` | `untested` |
+| `@REQ-KXF-003` | `wbs-kxf-dlp` | `domain` | `.env.example` | `PlannedAndLocked` | `untested` |
 | `@REQ-KXF-005` | `wbs-kxf-gate` | `domain` | `docs/cmmi/**` | `PlannedAndLocked` | `untested` |
 | `@REQ-KXF-004` | `wbs-kxf-api` | `domain` | `apps/api/internal/notifications/**` | `PlannedAndLocked` | `untested` |
 | `@REQ-KXF-001` | `wbs-kxf-mobile` | `domain` | `apps/mobile/**` | `PlannedAndLocked` | `untested` |
 | `@REQ-KXF-002` | `wbs-kxf-mobile` | `domain` | `apps/mobile/**` | `PlannedAndLocked` | `untested` |
-| `@REQ-KXF-001` | `wbs-kxf-web` | `ui` | `apps/web/**` | `PlannedAndLocked` | `untested` |
-| `@REQ-KXF-002` | `wbs-kxf-web` | `ui` | `apps/web/**` | `PlannedAndLocked` | `untested` |
-| `@REQ-KXF-003` | `wbs-kxf-web` | `ui` | `apps/web/**` | `PlannedAndLocked` | `untested` |
+| `@REQ-KXF-001` | `wbs-kxf-web` | `ui` | `apps/web/**` | `BlindVerification` | `untested` |
+| `@REQ-KXF-002` | `wbs-kxf-web` | `ui` | `apps/web/**` | `BlindVerification` | `untested` |
+| `@REQ-KXF-003` | `wbs-kxf-web` | `ui` | `apps/web/**` | `BlindVerification` | `untested` |
 
 ## 3. Plano 2 — Agentes CMMI Ativos (`WorkforcePlane`)
 
