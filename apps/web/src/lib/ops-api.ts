@@ -709,6 +709,8 @@ export const opsApi = {
     requestOpsStrict<BudgetApproval>("/ops/budgets", { method: "POST", body: JSON.stringify(payload) }),
   setBudgetStatus: (id: string, status: BudgetApproval["status"]) =>
     requestOpsStrict<BudgetApproval>(`/ops/budgets/${id}/status`, { method: "POST", body: JSON.stringify({ status }) }),
+  revokePortalToken: (kind: "os" | "budget", id: string) =>
+    requestOpsStrict<{ ok: boolean }>("/ops/portals/revoke", { method: "POST", body: JSON.stringify({ kind, id }) }),
   listRobots: () => requestOpsStrict<{ items: AutomationRobot[] }>("/ops/robots"),
   createRobot: (payload: Partial<AutomationRobot>) =>
     requestOpsStrict<AutomationRobot>("/ops/robots", { method: "POST", body: JSON.stringify(payload) }),

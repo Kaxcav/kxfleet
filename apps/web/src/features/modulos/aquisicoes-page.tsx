@@ -7,10 +7,10 @@ import {
   Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog,
   DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState,
   Input, KpiTile, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger,
+  Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger,
 } from "ui";
-import { api } from "../../lib/api";
-import { computeBestMix, opsApi, type AcquisitionOrder, type BudgetApproval, type Distributor } from "../../lib/ops-api";
+import { api, ApiError, errorFrom } from "../../lib/api";
+import { computeBestMix, opsApi, type AcquisitionOrder, type BudgetApproval, type Distributor, type ServiceOrderItem } from "../../lib/ops-api";
 import { unwrap, useBusinessContext } from "../shared/api";
 import { ErrorState, formatDateTime, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
@@ -36,6 +36,12 @@ const chatChannels: { id: AcquisitionOrder["chats"][number]["channel"]; label: s
   { id: "approver", label: "Aprovadores" },
 ];
 
+function budgetErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return errorFrom(500, error).message;
+}
+
 export function AquisicoesPage() {
   const queryClient = useQueryClient();
   const { tenantId } = useBusinessContext();
@@ -54,7 +60,15 @@ export function AquisicoesPage() {
   const [newItem, setNewItem] = useState(emptyNewItem);
   const [chatDraft, setChatDraft] = useState("");
   const [inviteName, setInviteName] = useState("");
+  const [selectedOs, setSelectedOs] = useState<ServiceOrderItem | null>(null);
+  const [selectedWorkshopId, setSelectedWorkshopId] = useState("");
+  const [budgetParts, setBudgetParts] = useState("");
+  const [budgetLabor, setBudgetLabor] = useState("");
+  const [requires2fa, setRequires2fa] = useState(true);
   const query = useQuery<AcquisitionsData>({ queryKey: ["aquisicoes", tenantId], queryFn: () => opsApi.listAcquisitions() });
+  const soQuery = useQuery({ queryKey: ["service-orders", tenantId], queryFn: () => opsApi.listServiceOrders() });
+  const items = soQuery.data?.items ?? [];
+  const workshops = soQuery.data?.service_centers ?? [];
   const unitsQuery = useQuery({ queryKey: ["aquisicoes-units", tenantId], queryFn: () => unwrap(api.GET("/units", { params: { query: { limit: 100 } } })) });
   const units = unitsQuery.data?.items ?? [];
   const updateAcquisition = (updated: AcquisitionOrder) => queryClient.setQueryData<AcquisitionsData>(["aquisicoes", tenantId], (current) => current ? { ...current, acquisitions: current.acquisitions.map((acquisition) => acquisition.id === updated.id ? updated : acquisition) } : current);
@@ -138,6 +152,55 @@ export function AquisicoesPage() {
       toast.success(`Cotação atualizada em ${updated.code}. O Best-Mix foi recalculado.`);
     },
     onError: (error) => toast.error(`Não foi possível salvar a cotação: ${error.message}`),
+  });
+  const createBudget = useMutation({
+    mutationFn: () => {
+      if (!selectedOs || !selectedWorkshopId) {
+        throw new Error("Selecione uma Ordem de Serviço e uma oficina.");
+      }
+      return opsApi.createBudget({
+        total_parts: Math.max(0, Number(budgetParts) || 0),
+        total_labor: Math.max(0, Number(budgetLabor) || 0),
+        requires_2fa: requires2fa,
+        service_order_id: selectedOs.id,
+        vehicle_id: selectedOs.vehicle_id,
+        workshop_id: selectedWorkshopId,
+      });
+    },
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ["aquisicoes", tenantId] });
+      setSelectedOs(null);
+      setSelectedWorkshopId("");
+      setBudgetParts("");
+      setBudgetLabor("");
+      setRequires2fa(true);
+      toast.success(`Orçamento ${created.code} criado.`);
+    },
+    onError: (error) => toast.error(`Não foi possível criar o orçamento: ${budgetErrorMessage(error)}`),
+  });
+  const revokeBudgetLink = useMutation({
+    mutationFn: (budgetId: string) => opsApi.revokePortalToken("budget", budgetId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["aquisicoes", tenantId] });
+      toast.success("Link de aprovação revogado");
+    },
+    onError: (error) => toast.error(`Não foi possível revogar o link: ${budgetErrorMessage(error)}`),
+  });
+  const contestBudget = useMutation({
+    mutationFn: (budgetId: string) => opsApi.setBudgetStatus(budgetId, "contested"),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["aquisicoes", tenantId] });
+      toast.success("Orçamento marcado como contestado.");
+    },
+    onError: (error) => toast.error(`Não foi possível contestar o orçamento: ${budgetErrorMessage(error)}`),
+  });
+  const rejectBudget = useMutation({
+    mutationFn: (budgetId: string) => opsApi.setBudgetStatus(budgetId, "rejected"),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["aquisicoes", tenantId] });
+      toast.success("Orçamento rejeitado.");
+    },
+    onError: (error) => toast.error(`Não foi possível rejeitar o orçamento: ${budgetErrorMessage(error)}`),
   });
 
   if (query.isPending) return <><ModuleHeader slug="aquisicoes" title="Aquisições e cotações" description="P2P, comparação de propostas e otimização Best-Mix." /><PageSkeleton cards={4} /></>;
@@ -247,7 +310,192 @@ export function AquisicoesPage() {
           </TabsContent>;
         })}</Tabs></CardContent></Card>
 
-        <Card><CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5" aria-hidden="true" />Orçamentos com Aprovação 2FA</CardTitle><CardDescription>Acesso direto e seguro à aprovação externa dos orçamentos vinculados às OS.</CardDescription></CardHeader><CardContent>{budgets.length === 0 ? <EmptyState title="Nenhum orçamento" description="Não há orçamentos aguardando aprovação." /> : <div className="space-y-4">{budgets.map((budget) => <article key={budget.id} className="rounded-lg border p-4"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm">{budget.code}</strong><Badge variant={budget.status === "approved" ? "secondary" : budget.status === "pending_approval" ? "destructive" : "outline"}>{budgetStatusLabels[budget.status]}</Badge></div><p className="mt-2 text-sm">{budget.workshop_name}</p><p className="mt-1 text-xs text-muted-foreground">{budget.work_order_code} · {budget.vehicle_plate} · {formatDateTime(budget.created_at)}</p><dl className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><dt className="text-muted-foreground">Peças</dt><dd className="mt-1 font-mono">{formatCurrency(budget.total_parts)}</dd></div><div><dt className="text-muted-foreground">Mão de obra</dt><dd className="mt-1 font-mono">{formatCurrency(budget.total_labor)}</dd></div><div><dt className="text-muted-foreground">Total</dt><dd className="mt-1 font-mono font-semibold">{formatCurrency(budget.total_amount)}</dd></div></dl><div className="mt-3 flex items-center justify-between gap-2">{budget.requires_2fa ? <Badge variant="outline"><ShieldCheck aria-hidden="true" />2FA obrigatório</Badge> : <Badge variant="outline">Sem 2FA</Badge>}<Button size="sm" variant="outline" asChild><a href={`/orcamento-aprovacao/${budget.external_token}`} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Abrir aprovação</a></Button></div></article>)}</div>}</CardContent></Card>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><Plus className="size-5" aria-hidden="true" />Novo orçamento</CardTitle>
+              <CardDescription>Crie um orçamento vinculado a uma Ordem de Serviço e oficina para aprovação.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {!soQuery.isPending && (items.length === 0 || workshops.length === 0) ? (
+                <p role="alert" className="mb-4 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
+                  Cadastre Ordens de Serviço e Oficinas em Serviços/OS primeiro
+                </p>
+              ) : null}
+              <form
+                className="space-y-4"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!selectedOs || !selectedWorkshopId) return;
+                  createBudget.mutate();
+                }}
+              >
+                <div>
+                  <Label htmlFor="budget-os">Ordem de Serviço</Label>
+                  <Select
+                    value={selectedOs?.id ?? ""}
+                    onValueChange={(value) => setSelectedOs(items.find((os) => os.id === value) ?? null)}
+                    disabled={items.length === 0 || workshops.length === 0 || createBudget.isPending}
+                  >
+                    <SelectTrigger id="budget-os" className="mt-2 w-full">
+                      <SelectValue placeholder="Selecione a Ordem de Serviço" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {items.map((os) => (
+                        <SelectItem key={os.id} value={os.id}>
+                          {os.code} · {os.vehicle_plate}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label htmlFor="budget-workshop">Oficina</Label>
+                  <Select
+                    value={selectedWorkshopId}
+                    onValueChange={setSelectedWorkshopId}
+                    disabled={items.length === 0 || workshops.length === 0 || createBudget.isPending}
+                  >
+                    <SelectTrigger id="budget-workshop" className="mt-2 w-full">
+                      <SelectValue placeholder="Selecione a oficina" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {workshops.map((workshop) => (
+                        <SelectItem key={workshop.id} value={workshop.id}>
+                          {workshop.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="budget-parts">Peças (R$)</Label>
+                    <Input
+                      id="budget-parts"
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={budgetParts}
+                      onChange={(event) => setBudgetParts(event.target.value)}
+                      placeholder="0.00"
+                      disabled={items.length === 0 || workshops.length === 0 || createBudget.isPending}
+                      className="mt-2 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="budget-labor">Mão de obra (R$)</Label>
+                    <Input
+                      id="budget-labor"
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={budgetLabor}
+                      onChange={(event) => setBudgetLabor(event.target.value)}
+                      placeholder="0.00"
+                      disabled={items.length === 0 || workshops.length === 0 || createBudget.isPending}
+                      className="mt-2 font-mono"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                  <Label htmlFor="budget-requires-2fa" className="cursor-pointer">Exige 2FA na aprovação</Label>
+                  <Switch
+                    id="budget-requires-2fa"
+                    checked={requires2fa}
+                    onCheckedChange={setRequires2fa}
+                    disabled={items.length === 0 || workshops.length === 0 || createBudget.isPending}
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={items.length === 0 || workshops.length === 0 || !selectedOs || !selectedWorkshopId || createBudget.isPending}
+                >
+                  <Plus aria-hidden="true" />
+                  {createBudget.isPending ? "Criando..." : "Criar orçamento"}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5" aria-hidden="true" />Orçamentos com Aprovação 2FA</CardTitle>
+              <CardDescription>Acesso direto e seguro à aprovação externa dos orçamentos vinculados às OS.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {budgets.length === 0 ? (
+                <EmptyState title="Nenhum orçamento" description="Não há orçamentos aguardando aprovação." />
+              ) : (
+                <div className="space-y-4">
+                  {budgets.map((budget) => (
+                    <article key={budget.id} className="rounded-lg border p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <strong className="font-mono text-sm">{budget.code}</strong>
+                        <Badge variant={budget.status === "approved" ? "secondary" : budget.status === "pending_approval" ? "destructive" : "outline"}>
+                          {budgetStatusLabels[budget.status]}
+                        </Badge>
+                      </div>
+                      <p className="mt-2 text-sm">{budget.workshop_name}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{budget.work_order_code} · {budget.vehicle_plate} · {formatDateTime(budget.created_at)}</p>
+                      <dl className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                        <div><dt className="text-muted-foreground">Peças</dt><dd className="mt-1 font-mono">{formatCurrency(budget.total_parts)}</dd></div>
+                        <div><dt className="text-muted-foreground">Mão de obra</dt><dd className="mt-1 font-mono">{formatCurrency(budget.total_labor)}</dd></div>
+                        <div><dt className="text-muted-foreground">Total</dt><dd className="mt-1 font-mono font-semibold">{formatCurrency(budget.total_amount)}</dd></div>
+                      </dl>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                        {budget.requires_2fa ? <Badge variant="outline"><ShieldCheck aria-hidden="true" />2FA obrigatório</Badge> : <Badge variant="outline">Sem 2FA</Badge>}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button size="sm" variant="outline" asChild>
+                            <a href={`/orcamento-aprovacao/${budget.external_token}`} target="_blank" rel="noreferrer">
+                              <ExternalLink aria-hidden="true" />Abrir aprovação
+                            </a>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={revokeBudgetLink.isPending}
+                            onClick={() => {
+                              if (window.confirm(`Revogar o link externo de aprovação do orçamento ${budget.code}? O link enviado ao aprovador deixará de funcionar.`)) {
+                                revokeBudgetLink.mutate(budget.id);
+                              }
+                            }}
+                          >
+                            {revokeBudgetLink.isPending ? "Revogando..." : "Revogar link"}
+                          </Button>
+                          {budget.status === "pending_approval" ? (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={contestBudget.isPending}
+                                onClick={() => contestBudget.mutate(budget.id)}
+                              >
+                                {contestBudget.isPending ? "Contestando..." : "Contestar"}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="destructive"
+                                disabled={rejectBudget.isPending}
+                                onClick={() => rejectBudget.mutate(budget.id)}
+                              >
+                                {rejectBudget.isPending ? "Rejeitando..." : "Rejeitar"}
+                              </Button>
+                            </>
+                          ) : null}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </>}
 
