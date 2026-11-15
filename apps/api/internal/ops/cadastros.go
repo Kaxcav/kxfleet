@@ -152,7 +152,7 @@ func (s *Service) CreateCommTemplate(ctx context.Context, scope kxdb.Scope, in C
 		return CommTemplate{}, validationError("name é obrigatório")
 	}
 	channel := in.Channel
-	if channel != "whatsapp" && channel != "email" && channel != "sms" && channel != "push" {
+	if channel != "email" && channel != "sms" && channel != "push" {
 		channel = "email"
 	}
 	variables := in.Variables

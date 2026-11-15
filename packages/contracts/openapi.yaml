@@ -2267,7 +2267,7 @@ components:
       enum: [vehicle, unit, category]
     NotificationChannel:
       type: string
-      enum: [push, email, whatsapp, inapp, teams]
+      enum: [push, email, inapp]
     NotificationStatus:
       type: string
       enum: [queued, sent, failed, read]

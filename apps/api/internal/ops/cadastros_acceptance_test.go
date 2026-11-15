@@ -80,7 +80,7 @@ func TestCadastrosAcceptance(t *testing.T) {
 
 	tpl1, err := env.svc.CreateCommTemplate(ctx, scopeA, ops.CommTemplate{
 		Name:         "Alerta de bloqueio",
-		Channel:      "whatsapp",
+		Channel:      "sms",
 		EventTrigger: "vehicle.blocked",
 		Subject:      "Bloqueio",
 		BodyTemplate: "Veículo {{plate}} bloqueado",
@@ -88,7 +88,7 @@ func TestCadastrosAcceptance(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, tpl1.ID)
-	require.Equal(t, "whatsapp", tpl1.Channel)
+	require.Equal(t, "sms", tpl1.Channel)
 	require.Len(t, tpl1.Variables, 1)
 	require.NotEmpty(t, tpl1.UpdatedAt)
 

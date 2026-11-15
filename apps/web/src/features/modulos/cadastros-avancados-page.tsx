@@ -206,7 +206,7 @@ function TemplateStudio({ templates }: { templates: CommTemplate[] }) {
   const [values, setValues] = useState<Record<string, string>>(defaultPreviewValues);
   const selected = templates.find((template) => template.id === selectedId) ?? templates[0];
 
-  if (!selected) return <EmptyState icon={MessageSquareText} title="Nenhum template cadastrado" description="Os templates de WhatsApp e E-mail disponíveis para a operação aparecerão aqui." />;
+  if (!selected) return <EmptyState icon={MessageSquareText} title="Nenhum template cadastrado" description="Os templates de comunicação cadastrados para a operação aparecerão aqui." />;
 
   const selectTemplate = (template: CommTemplate) => {
     setSelectedId(template.id);
@@ -222,7 +222,7 @@ function TemplateStudio({ templates }: { templates: CommTemplate[] }) {
     <div className="space-y-2" role="list" aria-label="Templates de comunicação">
       {templates.map((template) => <button key={template.id} type="button" role="listitem" onClick={() => selectTemplate(template)} className={`w-full rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring ${template.id === selected.id ? "border-primary bg-accent" : "bg-card hover:bg-accent/50"}`} aria-pressed={template.id === selected.id}>
         <span className="flex items-center justify-between gap-2"><strong className="text-sm">{template.name}</strong>{template.channel === "email" ? <Mail className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : <MessageSquareText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}</span>
-        <span className="mt-2 block text-xs text-muted-foreground">{template.channel === "email" ? "E-mail" : template.channel === "whatsapp" ? "WhatsApp" : template.channel} · {template.event_trigger}</span>
+        <span className="mt-2 block text-xs text-muted-foreground">{template.channel === "email" ? "E-mail" : template.channel} · {template.event_trigger}</span>
       </button>)}
     </div>
     <div className="space-y-6">
@@ -236,7 +236,7 @@ function TemplateStudio({ templates }: { templates: CommTemplate[] }) {
         </CardContent>
       </Card>
       <Card>
-        <CardHeader><CardTitle>Preview renderizado ao vivo</CardTitle><CardDescription>{selected.channel === "whatsapp" ? "WhatsApp" : "E-mail"} · interpolação local com os valores acima.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Preview renderizado ao vivo</CardTitle><CardDescription>{selected.channel === "email" ? "E-mail" : selected.channel} · interpolação local com os valores acima.</CardDescription></CardHeader>
         <CardContent><div className="rounded-lg border bg-muted/30 p-4"><p className="border-b pb-3 text-sm font-semibold">{renderedSubject || "Sem assunto"}</p><p className="whitespace-pre-wrap pt-4 text-sm leading-6">{renderedBody || "O conteúdo aparecerá aqui."}</p></div></CardContent>
       </Card>
     </div>
