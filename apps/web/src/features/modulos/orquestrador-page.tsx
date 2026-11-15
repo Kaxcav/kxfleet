@@ -70,21 +70,31 @@ export function OrquestradorPage() {
   });
 
   const orgQuery = useQuery({ queryKey: orgQueryKey, queryFn: () => opsApi.listOrg() });
-  const companies = orgQuery.data?.companies ?? [];
-  const departments = orgQuery.data?.departments ?? [];
-  const sectors = orgQuery.data?.sectors ?? [];
+  const companies = useMemo(() => orgQuery.data?.companies ?? [], [orgQuery.data]);
+  const departments = useMemo(() => orgQuery.data?.departments ?? [], [orgQuery.data]);
+  const sectors = useMemo(() => orgQuery.data?.sectors ?? [], [orgQuery.data]);
   const orgIncomplete =
     !orgQuery.isPending &&
     !orgQuery.isError &&
     (companies.length === 0 || departments.length === 0 || sectors.length === 0);
 
   const { state, update } = useEnterpriseStore();
-  const rawFlows = state.checklistFlows as unknown as {
-    nodes?: ChecklistFlowNode[];
-    edges?: ChecklistFlowEdge[];
-  };
-  const nodes: ChecklistFlowNode[] = Array.isArray(rawFlows?.nodes) ? rawFlows.nodes : [];
-  const edges: ChecklistFlowEdge[] = Array.isArray(rawFlows?.edges) ? rawFlows.edges : [];
+  const rawFlows = useMemo(
+    () =>
+      state.checklistFlows as unknown as {
+        nodes?: ChecklistFlowNode[];
+        edges?: ChecklistFlowEdge[];
+      },
+    [state.checklistFlows],
+  );
+  const nodes = useMemo<ChecklistFlowNode[]>(
+    () => (Array.isArray(rawFlows?.nodes) ? rawFlows.nodes : []),
+    [rawFlows],
+  );
+  const edges = useMemo<ChecklistFlowEdge[]>(
+    () => (Array.isArray(rawFlows?.edges) ? rawFlows.edges : []),
+    [rawFlows],
+  );
 
   const updateFlows = (
     updater: (prev: { nodes: ChecklistFlowNode[]; edges: ChecklistFlowEdge[] }) => {
