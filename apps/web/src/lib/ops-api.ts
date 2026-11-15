@@ -762,4 +762,8 @@ export const opsApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  budget2faStatus: () => requestOpsStrict<{ enabled: boolean; activated_at: string | null }>("/ops/budget-2fa"),
+  enrollBudget2fa: () => requestOpsStrict<{ secret: string; otpauth_uri: string }>("/ops/budget-2fa/enroll", { method: "POST" }),
+  activateBudget2fa: (code: string) => requestOpsStrict<{ ok: boolean }>("/ops/budget-2fa/activate", { method: "POST", body: JSON.stringify({ code }) }),
+  disableBudget2fa: () => requestOpsStrict<{ ok: boolean }>("/ops/budget-2fa/disable", { method: "POST" }),
 };

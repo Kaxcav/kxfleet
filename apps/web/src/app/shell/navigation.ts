@@ -27,6 +27,7 @@ export const navigation: NavigationGroup[] = [
   { label: "Configurações", items: [
     { to: "/configuracoes/marca", label: "Marca, Layout & O365", icon: Palette },
     { to: "/configuracoes/sso", label: "SSO / Entra ID", icon: KeyRound },
+    { to: "/configuracoes/budget-2fa", label: "2FA de Orçamento", icon: ShieldCheck },
     { to: "/configuracoes/notificacoes", label: "Notificações", icon: Settings2 },
     { to: "/configuracoes/retencao", label: "Retenção & LGPD", icon: ShieldCheck },
     { to: "/configuracoes/auditoria", label: "Auditoria & Segurança", icon: ScrollText },
