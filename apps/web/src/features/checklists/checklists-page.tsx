@@ -39,7 +39,9 @@ export function ChecklistsPage() {
   const { state } = useEnterpriseStore();
 
   const [composerOpen, setComposerOpen] = useState(false);
-  const [plate, setPlate] = useState("ABC1D23");
+  // Sem placa pré-preenchida: o campo alimenta a CRIAÇÃO da vistoria, e um
+  // valor de exemplo abre a porta para registrar vistoria na placa errada.
+  const [plate, setPlate] = useState("");
   const [inspector, setInspector] = useState("Carlos Eduardo (Motorista Frota)");
   const [odometer, setOdometer] = useState("412950");
   const [notes, setNotes] = useState("");

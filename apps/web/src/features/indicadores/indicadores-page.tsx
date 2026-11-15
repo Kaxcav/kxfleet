@@ -28,7 +28,7 @@ import {
 } from "ui";
 import { api } from "../../lib/api";
 import { periodDates, unwrap, useBusinessContext, type Dashboard, type WidgetId } from "../shared/api";
-import { FreshnessWarning, PageHeader, WidgetSkeleton } from "../shared/states";
+import { ErrorState, FreshnessWarning, PageHeader, WidgetSkeleton } from "../shared/states";
 import { drillTarget, normalizeWidget, widgetsByTab, type DashboardTab } from "./widgets";
 import { Sparkles, BarChart3, Plus, ShieldAlert, Lightbulb, Search, Trash2, Copy } from "lucide-react";
 import { toast } from "sonner";
@@ -66,80 +66,6 @@ const DASHBOARD_TAB_UUID: Record<DashboardTab, string> = {
   operadores: "00000000-0000-4000-8000-000000000104",
 };
 
-const FALLBACK_DASHBOARD_RESULTS: Dashboard["results"] = {
-  kpi_total: { type: "kpi", data: { value: 184 } as unknown as Record<string, never> },
-  kpi_approved: { type: "kpi", data: { value: 149 } as unknown as Record<string, never> },
-  kpi_rejected: { type: "kpi", data: { value: 35 } as unknown as Record<string, never> },
-  kpi_days_between: { type: "kpi", data: { value: 1.4 } as unknown as Record<string, never> },
-  kpi_nc: { type: "kpi", data: { value: 42 } as unknown as Record<string, never> },
-  kpi_nc_month: { type: "kpi", data: { value: 68 } as unknown as Record<string, never> },
-  kpi_nc_index: { type: "kpi", data: { value: 0.23 } as unknown as Record<string, never> },
-  by_unit: {
-    type: "series",
-    data: {
-      rows: [
-        { unit_name: "São Bernardo/SP", total: 78 },
-        { unit_name: "Curitiba/PR", total: 61 },
-        { unit_name: "Betim/MG", total: 45 },
-      ],
-    } as unknown as Record<string, never>,
-  },
-  result_breakdown: {
-    type: "series",
-    data: {
-      rows: [
-        { result: "approved", n: 128 },
-        { result: "approved_with_restrictions", n: 21 },
-        { result: "rejected", n: 35 },
-      ],
-    } as unknown as Record<string, never>,
-  },
-  by_inspector: {
-    type: "series",
-    data: {
-      rows: [
-        { inspector_name: "João Batista Ferreira", total: 54 },
-        { inspector_name: "Marcos Paulo", total: 48 },
-        { inspector_name: "Andréia Lopes", total: 44 },
-        { inspector_name: "Carlos Mendes", total: 38 },
-      ],
-    } as unknown as Record<string, never>,
-  },
-  nc_by_type: {
-    type: "series",
-    data: {
-      rows: [
-        { label: "Sistema de Freios & Válvula Relé", opened: 16, resolved: 12 },
-        { label: "Pneus & Sulco TWI (< 1.6mm)", opened: 11, resolved: 9 },
-        { label: "Iluminação & Sinalização", opened: 9, resolved: 8 },
-        { label: "Documentação & Lacre", opened: 6, resolved: 5 },
-      ],
-    } as unknown as Record<string, never>,
-  },
-  nc_by_period: {
-    type: "series",
-    data: {
-      rows: [
-        { day: "2026-11-02", opened: 9, resolved: 7 },
-        { day: "2026-11-03", opened: 11, resolved: 9 },
-        { day: "2026-11-04", opened: 8, resolved: 8 },
-        { day: "2026-11-05", opened: 7, resolved: 6 },
-        { day: "2026-11-06", opened: 7, resolved: 5 },
-      ],
-    } as unknown as Record<string, never>,
-  },
-  nc_index_by_vehicle: {
-    type: "table",
-    data: {
-      rows: [
-        { plate: "RBT2A19", index: 0.42, nc_opened: 5 },
-        { plate: "KXF9C88", index: 0.31, nc_opened: 4 },
-        { plate: "LOG4D71", index: 0.22, nc_opened: 3 },
-      ],
-    } as unknown as Record<string, never>,
-  },
-};
-
 function validTab(value: string | undefined): ExtendedTab {
   return tabs.some((tab) => tab.id === value) ? (value as ExtendedTab) : "bi-studio";
 }
@@ -168,33 +94,20 @@ export function IndicadoresPage() {
         };
       }
       const dashTab = tab as DashboardTab;
-      try {
-        const res = await unwrap(
-          api.POST("/dashboards/{id}/query", {
-            params: { path: { id: DASHBOARD_TAB_UUID[dashTab] } },
-            body: {
-              ...dates,
-              unit_ids: search.unit ? [search.unit] : [],
-              widgets: widgetsByTab[dashTab].map((widget) => widget.id),
-            },
-          })
-        );
-        const kpiTotalVal = (res.results?.kpi_total?.data as { value?: number } | undefined)?.value ?? 0;
-        if (kpiTotalVal === 0 && Object.keys(res.results ?? {}).length > 0) {
-          return {
-            ...res,
-            results: { ...FALLBACK_DASHBOARD_RESULTS, ...res.results },
-          };
-        }
-        return res;
-      } catch {
-        return {
-          freshness_s: 2,
-          data_version: 1,
-          generated_at: new Date().toISOString(),
-          results: FALLBACK_DASHBOARD_RESULTS,
-        };
-      }
+      // Painel de indicadores NÃO inventa número: zero vistorias é o estado
+      // normal de um cliente novo, e falha de consulta precisa aparecer como
+      // falha. Antes, zero e exceção eram substituídos por valores fictícios
+      // carimbados com generated_at de agora.
+      return unwrap(
+        api.POST("/dashboards/{id}/query", {
+          params: { path: { id: DASHBOARD_TAB_UUID[dashTab] } },
+          body: {
+            ...dates,
+            unit_ids: search.unit ? [search.unit] : [],
+            widgets: widgetsByTab[dashTab].map((widget) => widget.id),
+          },
+        })
+      );
     },
     enabled: tab !== "bi-studio",
   });
@@ -500,7 +413,9 @@ export function IndicadoresPage() {
             </div>
           ) : (
             <>
-              {query.isPending ? (
+              {query.error ? (
+                <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+              ) : query.isPending ? (
                 <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                   {widgetsByTab[activeDashTab].map((widget) => (
                     <WidgetSkeleton key={widget.id} />
@@ -511,7 +426,7 @@ export function IndicadoresPage() {
                   <FreshnessWarning seconds={query.data?.freshness_s ?? 0} />
                   <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
                     {widgetsByTab[activeDashTab].map((definition) => {
-                      const resultsMap = (query.data?.results ?? FALLBACK_DASHBOARD_RESULTS) as Record<
+                      const resultsMap = (query.data?.results ?? {}) as Record<
                         string,
                         Dashboard["results"][string] | undefined
                       >;
