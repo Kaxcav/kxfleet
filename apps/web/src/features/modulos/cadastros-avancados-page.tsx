@@ -173,17 +173,20 @@ const templateTokens = [
   { token: "|client_view_url|", key: "client_view_url" },
   { token: "|document_url|", key: "document_url" },
 ];
+// Valores de exemplo usados só para pré-visualizar a interpolação do template.
+// São rótulos genéricos (não registros reais) e os links apontam para um host
+// de exemplo — o link real é gerado quando a mensagem é efetivamente enviada.
 const defaultPreviewValues: Record<string, string> = {
-  vehicle_plate: "ABC1D23",
-  unit_name: "São Bernardo/SP",
-  codeLabel: "NC-2026-0042",
-  supplier_name: "Diesel Norte",
-  acquisition_code: "ACQ-2026-019",
-  budget_code: "ORC-2026-0312",
-  total_amount: "R$ 1.980,00",
-  form_web_url: "https://app.kxfleet.local/checklist/aberto/ext-chk-demo",
-  client_view_url: "https://app.kxfleet.local/timeline-publica/ext-tl-abc1d23",
-  document_url: "https://app.kxfleet.local/os-externa/ext-os-0841-token",
+  vehicle_plate: "(placa)",
+  unit_name: "(unidade)",
+  codeLabel: "(código)",
+  supplier_name: "(fornecedor)",
+  acquisition_code: "(aquisição)",
+  budget_code: "(orçamento)",
+  total_amount: "(valor)",
+  form_web_url: "https://exemplo.kxfleet/checklist/aberto/{token}",
+  client_view_url: "https://exemplo.kxfleet/timeline-publica/{token}",
+  document_url: "https://exemplo.kxfleet/os-externa/{token}",
 };
 
 function variableKey(variable: string): string {
