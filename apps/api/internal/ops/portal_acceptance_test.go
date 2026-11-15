@@ -1,15 +1,21 @@
 package ops_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 
 	"kxfleet/api/internal/ops"
 	kxdb "kxfleet/api/internal/platform/db"
+	"kxfleet/api/internal/platform/httpx"
 )
 
 func TestPortalAcceptance(t *testing.T) {
@@ -196,4 +202,140 @@ func TestPortalAcceptance(t *testing.T) {
 
 	_, err = env.svc.SubmitExternalPortal(ctx, "timeline_preview", qrCode, map[string]any{})
 	require.Error(t, err)
+
+	// (a) OS com token resolve normalmente; após RevokePortalToken(kind "os") o resolve do mesmo token FALHA.
+	require.NoError(t, env.svc.RevokePortalToken(ctx, scopeA, "os", createdOS.ID))
+	_, err = env.svc.ResolveExternalPortal(ctx, "os_external", osToken)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrNotFound))
+	// Segunda revogação do mesmo registro devolve ErrNotFound.
+	err = env.svc.RevokePortalToken(ctx, scopeA, "os", createdOS.ID)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrNotFound))
+
+	// (b) OS com external_token_expires_at no passado NÃO resolve.
+	expiredOS, err := env.svc.CreateServiceOrder(ctx, scopeA, ops.ServiceOrderItem{
+		Title:         "OS token expirado",
+		VehicleID:     vehicleID.String(),
+		EstimatedCost: 500,
+	})
+	require.NoError(t, err)
+	_, err = env.svc.ResolveExternalPortal(ctx, "os_external", expiredOS.ExternalToken)
+	require.NoError(t, err)
+	require.NoError(t, env.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
+		_, execErr := tx.Exec(ctx,
+			`update service_orders set external_token_expires_at = now() - interval '1 hour' where id = $1::uuid`,
+			expiredOS.ID)
+		return execErr
+	}))
+	_, err = env.svc.ResolveExternalPortal(ctx, "os_external", expiredOS.ExternalToken)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrNotFound))
+
+	// (c) Orçamento (kind "budget"): revogado e expirado não resolvem nem aceitam envio.
+	budgetToRevoke, err := env.svc.CreateBudget(ctx, scopeA, ops.BudgetApproval{
+		TotalParts:  300,
+		TotalLabor:  150,
+		Requires2FA: true,
+	}, "", vehicleID.String(), "")
+	require.NoError(t, err)
+	_, err = env.svc.ResolveExternalPortal(ctx, "budget_approval_2fa", budgetToRevoke.ExternalToken)
+	require.NoError(t, err)
+	require.NoError(t, env.svc.RevokePortalToken(ctx, scopeA, "budget", budgetToRevoke.ID))
+	_, err = env.svc.ResolveExternalPortal(ctx, "budget_approval_2fa", budgetToRevoke.ExternalToken)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrNotFound))
+	_, err = env.svc.SubmitExternalPortal(ctx, "budget_approval_2fa", budgetToRevoke.ExternalToken, map[string]any{
+		"decision": "approve",
+		"otp_code": "123456",
+	})
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrNotFound))
+
+	expiredBudget, err := env.svc.CreateBudget(ctx, scopeA, ops.BudgetApproval{
+		TotalParts:  400,
+		TotalLabor:  100,
+		Requires2FA: true,
+	}, "", vehicleID.String(), "")
+	require.NoError(t, err)
+	_, err = env.svc.ResolveExternalPortal(ctx, "budget_approval_2fa", expiredBudget.ExternalToken)
+	require.NoError(t, err)
+	require.NoError(t, env.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
+		_, execErr := tx.Exec(ctx,
+			`update budgets set external_token_expires_at = now() - interval '1 hour' where id = $1::uuid`,
+			expiredBudget.ID)
+		return execErr
+	}))
+	_, err = env.svc.ResolveExternalPortal(ctx, "budget_approval_2fa", expiredBudget.ExternalToken)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrNotFound))
+	_, err = env.svc.SubmitExternalPortal(ctx, "budget_approval_2fa", expiredBudget.ExternalToken, map[string]any{
+		"decision": "approve",
+		"otp_code": "123456",
+	})
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrNotFound))
+
+	// (d) RevokePortalToken com kind inválido e id inválido retornam ErrValidation.
+	err = env.svc.RevokePortalToken(ctx, scopeA, "invalid", createdOS.ID)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrValidation))
+
+	err = env.svc.RevokePortalToken(ctx, scopeA, "", createdOS.ID)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrValidation))
+
+	err = env.svc.RevokePortalToken(ctx, scopeA, "os", "nao-eh-uuid")
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrValidation))
+
+	err = env.svc.RevokePortalToken(ctx, scopeA, "budget", "")
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrValidation))
+
+	// Isolamento por tenant (RLS): outro tenant não revoga OS do tenant A.
+	var tenantB uuid.UUID
+	require.NoError(t, env.pools.Worker.QueryRow(ctx,
+		`insert into tenants (partner_id, slug, name) values ($1, 'tenant-ptl-b', 'Transportes Ptl B') returning id`, partnerID).Scan(&tenantB))
+	scopeB := kxdb.Scope{TenantID: tenantB, UserID: uuid.New(), PartnerID: partnerID}
+	httpOS, err := env.svc.CreateServiceOrder(ctx, scopeA, ops.ServiceOrderItem{
+		Title:         "OS revogação HTTP",
+		VehicleID:     vehicleID.String(),
+		EstimatedCost: 250,
+	})
+	require.NoError(t, err)
+	err = env.svc.RevokePortalToken(ctx, scopeB, "os", httpOS.ID)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrNotFound))
+
+	// Rota HTTP autenticada POST /portals/revoke.
+	routes := ops.NewAPI(env.svc).Routes()
+	doRevokeReq := func(withAuth bool, payload map[string]string) *httptest.ResponseRecorder {
+		raw, marshalErr := json.Marshal(payload)
+		require.NoError(t, marshalErr)
+		req := httptest.NewRequest(http.MethodPost, "/portals/revoke", bytes.NewReader(raw))
+		req.Header.Set("Content-Type", "application/json")
+		if withAuth {
+			req = req.WithContext(httpx.WithPrincipal(req.Context(), httpx.Principal{Scope: scopeA}))
+		}
+		rec := httptest.NewRecorder()
+		routes.ServeHTTP(rec, req)
+		return rec
+	}
+
+	unauthRec := doRevokeReq(false, map[string]string{"kind": "os", "id": httpOS.ID})
+	require.Equal(t, http.StatusUnauthorized, unauthRec.Code)
+
+	invalidRec := doRevokeReq(true, map[string]string{"kind": "invalid", "id": httpOS.ID})
+	require.Equal(t, http.StatusBadRequest, invalidRec.Code)
+
+	okRec := doRevokeReq(true, map[string]string{"kind": "os", "id": httpOS.ID})
+	require.Equal(t, http.StatusOK, okRec.Code)
+	var okBody map[string]bool
+	require.NoError(t, json.Unmarshal(okRec.Body.Bytes(), &okBody))
+	require.True(t, okBody["ok"])
+
+	_, err = env.svc.ResolveExternalPortal(ctx, "os_external", httpOS.ExternalToken)
+	require.Error(t, err)
+	require.True(t, errors.Is(err, ops.ErrNotFound))
 }

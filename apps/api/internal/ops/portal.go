@@ -3,10 +3,14 @@ package ops
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	kxdb "kxfleet/api/internal/platform/db"
 )
 
 // portal.go — portais públicos sem login. A requisição é anônima, então o
@@ -14,12 +18,13 @@ import (
 // (capability URL). Por isso a leitura roda no pool worker (BYPASSRLS) — não há
 // app.tenant_id para a policy avaliar. Em troca, cada consulta é amarrada ao
 // token exato, cada escopo só enxerga o seu próprio tipo de token e devolve
-// apenas os campos necessários àquela tela. Token desconhecido → ErrNotFound,
-// sem revelar se o escopo existe.
+// apenas os campos necessários àquela tela. Token desconhecido, revogado ou
+// expirado → ErrNotFound, sem revelar se o escopo ou o registro existem.
 //
-// Limitação conhecida e deliberada: estes tokens não têm expiração nem revogação
-// no schema atual, e o 2FA do orçamento não tem emissor/verificador de OTP — por
-// isso SubmitExternalPortal NÃO declara ter validado segundo fator.
+// Limitação conhecida e deliberada: o 2FA do orçamento não tem
+// emissor/verificador de OTP — por isso SubmitExternalPortal NÃO declara ter
+// validado segundo fator. Os tokens de OS e orçamento expiram por padrão em 30
+// dias e podem ser revogados via RevokePortalToken.
 
 func externalTitle(scope string) string {
 	switch scope {
@@ -81,7 +86,9 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 			  join tenants t on t.id = so.tenant_id
 			  left join vehicles v on v.id = so.vehicle_id
 			  left join units u on u.id = so.unit_id
-			  where so.external_token = $1`, token).
+			  where so.external_token = $1
+			    and so.external_token_revoked_at is null
+			    and (so.external_token_expires_at is null or so.external_token_expires_at > now())`, token).
 				Scan(&out.TenantName, &code, &plate, &model, &unitName, &step, &title, &estimated, &startedAt); err != nil {
 				return err
 			}
@@ -139,7 +146,9 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 			  left join service_orders so on so.id = b.service_order_id
 			  left join vehicles v on v.id = b.vehicle_id
 			  left join service_centers sc on sc.id = b.workshop_id
-			  where b.external_token = $1`, token).
+			  where b.external_token = $1
+			    and b.external_token_revoked_at is null
+			    and (b.external_token_expires_at is null or b.external_token_expires_at > now())`, token).
 				Scan(&out.TenantName, &code, &osCode, &plate, &workshop, &parts, &labor, &status, &out.Requires2FA, &createdAt); err != nil {
 				return err
 			}
@@ -238,7 +247,8 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 	if !externalScopes[scope] {
 		return nil, validationError("escopo externo inválido")
 	}
-	if strings.TrimSpace(token) == "" {
+	token = strings.TrimSpace(token)
+	if token == "" {
 		return nil, ErrNotFound
 	}
 
@@ -266,6 +276,8 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 			return tx.QueryRow(ctx, `
 			  update budgets set status = $2, updated_at = now()
 			  where external_token = $1
+			    and external_token_revoked_at is null
+			    and (external_token_expires_at is null or external_token_expires_at > now())
 			  returning code, status`, token, status).Scan(&code, &newStatus)
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -339,6 +351,42 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 	default:
 		return nil, validationError("este portal é somente leitura")
 	}
+}
+
+var portalRevokeTables = map[string]string{
+	"os":     "service_orders",
+	"budget": "budgets",
+}
+
+// RevokePortalToken invalida o token público de uma OS ou orçamento do tenant,
+// preservando o registro e a trilha existentes.
+func (s *Service) RevokePortalToken(ctx context.Context, scope kxdb.Scope, kind, id string) error {
+	kind = strings.TrimSpace(kind)
+	table, ok := portalRevokeTables[kind]
+	if !ok {
+		return validationError("kind inválido: use 'os' ou 'budget'")
+	}
+	id = strings.TrimSpace(id)
+	if _, err := uuid.Parse(id); err != nil {
+		return validationError("id inválido")
+	}
+
+	query := fmt.Sprintf(
+		`update %s set external_token_revoked_at = now(), updated_at = now()
+		 where id = $1::uuid and external_token_revoked_at is null`,
+		table,
+	)
+
+	return s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, query, id)
+		if err != nil {
+			return mapWriteError(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 func toText(v any) string {

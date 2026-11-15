@@ -50,6 +50,7 @@ func (a *API) Routes() http.Handler {
 	r.Post("/acquisitions/{id}/quotes", a.submitSupplierQuote)
 	r.Post("/budgets", a.createBudget)
 	r.Post("/budgets/{id}/status", a.setBudgetStatus)
+	r.Post("/portals/revoke", a.revokePortalToken)
 	r.Get("/robots", a.listRobots)
 	r.Post("/robots", a.createRobot)
 	r.Post("/robots/{id}/execute", a.executeRobot)
@@ -631,6 +632,25 @@ func (a *API) setBudgetStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) revokePortalToken(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Kind string `json:"kind"`
+		ID   string `json:"id"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	if err := a.svc.RevokePortalToken(r.Context(), p.Scope, in.Kind, in.ID); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (a *API) listRobots(w http.ResponseWriter, r *http.Request) {
