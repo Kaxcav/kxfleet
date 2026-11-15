@@ -3,8 +3,8 @@
   "software_id": "kxfleet",
   "software_name": "kxfleet",
   "repo_root_hint": "/home/kaxcav/projects/kxfleet",
-  "revision": 1,
-  "updated_at": "2026-11-15T14:20:55.989854493+00:00",
+  "revision": 11,
+  "updated_at": "2026-11-15T14:38:50.060817119+00:00",
   "architecture_plane": {
     "nodes": [
       {
@@ -21,8 +21,33 @@
         "requirement_ids": [
           "@REQ-ROOT-001"
         ],
-        "public_symbols": [],
-        "cmmi_state": "PlannedAndLocked",
+        "public_symbols": [
+          "type Branding = components[\"schemas\"][\"Branding\"]",
+          "type Theme = \"light\" | \"dark\"",
+          "const THEME_STORAGE_KEY = \"kxfleet:theme\"",
+          "const ACTIVE_TENANT_STORAGE_KEY = \"kxfleet:active-tenant\"",
+          "function parseOklch(value: string): Oklch | null",
+          "function oklchLuminance(value: string): number | null",
+          "function contrastRatio(first: string, second: string): number | null",
+          "function primaryForeground(primary: string): string",
+          "interface StyleTarget",
+          "function applyBranding(branding: Branding | undefined, target: StyleTarget, theme?: Theme): void",
+          "function cacheBranding(tenantId: string, branding: Branding | undefined, storage?: Storage): void",
+          "function readCachedBranding(storage?: Storage): Branding | undefined",
+          "type Bootstrap = components[\"schemas\"][\"Bootstrap\"]",
+          "type LoginResponse = components[\"schemas\"][\"LoginResponse\"]",
+          "type Problem = components[\"schemas\"][\"Problem\"]",
+          "type RUMSample = components[\"schemas\"][\"RUMSample\"]",
+          "const API_URL = `$",
+          "function apiBaseUrl(): string",
+          "class ApiError extends Error",
+          "constructor(public readonly status: number, public readonly problem?: Problem)",
+          "function errorFrom(status: number, error: unknown): ApiError",
+          "const api = createClient<paths>(",
+          "function setCsrfToken(token: string | undefined): void",
+          "function getCsrfToken(): string | undefined"
+        ],
+        "cmmi_state": "RequirementsSpecified",
         "health": {
           "slop_count": 0,
           "cycle_count": 0,
@@ -38,7 +63,7 @@
       },
       {
         "id": "sub-github",
-        "parent_id": "root-kxfleet",
+        "parent_id": "29c77a13-42ab-4070-b285-8df216dec675",
         "order": "a0",
         "kind": "Subsystem",
         "label": ".github",
@@ -108,7 +133,25 @@
         "requirement_ids": [
           "@REQ-003"
         ],
-        "public_symbols": [],
+        "public_symbols": [
+          "create table partners (",
+          "create table tenants (",
+          "create table units (",
+          "create table users (",
+          "create table memberships (",
+          "create index on memberships (user_id);",
+          "create index on memberships (tenant_id);",
+          "create table driver_profiles (",
+          "create table devices (",
+          "create table auth_tokens (",
+          "create table refresh_tokens (",
+          "create table audit_log (",
+          "create table nc_categories (",
+          "create table vehicles (",
+          "create index on vehicles (tenant_id, unit_id, status);",
+          "create table checklist_templates (",
+          "create table checklist_template_versions ("
+        ],
         "cmmi_state": "PlannedAndLocked",
         "health": {
           "slop_count": 0,
@@ -137,7 +180,32 @@
         "requirement_ids": [
           "@REQ-004"
         ],
-        "public_symbols": [],
+        "public_symbols": [
+          "type ApiPaths = import(\"contracts/gen/ts/types\").paths",
+          "type Vehicle = components[\"schemas\"][\"Vehicle\"]",
+          "type Unit = components[\"schemas\"][\"Unit\"]",
+          "type ReferenceDelta = components[\"schemas\"][\"ReferenceDelta\"]",
+          "type ReferenceTemplate = components[\"schemas\"][\"ReferenceTemplate\"]",
+          "type TemplateSchema = components[\"schemas\"][\"TemplateSchema\"]",
+          "type TemplateSection = components[\"schemas\"][\"TemplateSectionDef\"]",
+          "type TemplateItem = components[\"schemas\"][\"TemplateItemDef\"]",
+          "type SyncChecklist = components[\"schemas\"][\"SyncChecklist\"]",
+          "type SyncItem = components[\"schemas\"][\"SyncItem\"]",
+          "type SyncPhoto = components[\"schemas\"][\"SyncPhoto\"]",
+          "type SyncSignature = components[\"schemas\"][\"SyncSignature\"]",
+          "const tokens =",
+          "type ColorTokens = (typeof tokens)[keyof Pick<typeof tokens, \"light\" | \"dark\">]",
+          "function useColors(): ColorTokens",
+          "interface DataScope",
+          "function scopeFromSession(session: StoredSession | undefined): DataScope",
+          "function setActiveScope(session: StoredSession): DataScope",
+          "function clearActiveScope(): void",
+          "function getActiveScope(): DataScope | undefined",
+          "function requireScope(): DataScope",
+          "function sameScope(left: DataScope, right: DataScope): boolean",
+          "interface LastAlert",
+          "const useAppStore = create<AppState>((set) => ("
+        ],
         "cmmi_state": "PlannedAndLocked",
         "health": {
           "slop_count": 0,
@@ -166,7 +234,32 @@
         "requirement_ids": [
           "@REQ-005"
         ],
-        "public_symbols": [],
+        "public_symbols": [
+          "type Branding = components[\"schemas\"][\"Branding\"]",
+          "type Theme = \"light\" | \"dark\"",
+          "const THEME_STORAGE_KEY = \"kxfleet:theme\"",
+          "const ACTIVE_TENANT_STORAGE_KEY = \"kxfleet:active-tenant\"",
+          "function parseOklch(value: string): Oklch | null",
+          "function oklchLuminance(value: string): number | null",
+          "function contrastRatio(first: string, second: string): number | null",
+          "function primaryForeground(primary: string): string",
+          "interface StyleTarget",
+          "function applyBranding(branding: Branding | undefined, target: StyleTarget, theme?: Theme): void",
+          "function cacheBranding(tenantId: string, branding: Branding | undefined, storage?: Storage): void",
+          "function readCachedBranding(storage?: Storage): Branding | undefined",
+          "type Bootstrap = components[\"schemas\"][\"Bootstrap\"]",
+          "type LoginResponse = components[\"schemas\"][\"LoginResponse\"]",
+          "type Problem = components[\"schemas\"][\"Problem\"]",
+          "type RUMSample = components[\"schemas\"][\"RUMSample\"]",
+          "const API_URL = `$",
+          "function apiBaseUrl(): string",
+          "class ApiError extends Error",
+          "constructor(public readonly status: number, public readonly problem?: Problem)",
+          "function errorFrom(status: number, error: unknown): ApiError",
+          "const api = createClient<paths>(",
+          "function setCsrfToken(token: string | undefined): void",
+          "function getCsrfToken(): string | undefined"
+        ],
         "cmmi_state": "PlannedAndLocked",
         "health": {
           "slop_count": 0,
@@ -311,7 +404,10 @@
         "requirement_ids": [
           "@REQ-010"
         ],
-        "public_symbols": [],
+        "public_symbols": [
+          "type DomainStatus =",
+          "function StatusBadge({ status, className }: { status: DomainStatus; className?: string })"
+        ],
         "cmmi_state": "PlannedAndLocked",
         "health": {
           "slop_count": 0,
@@ -340,7 +436,32 @@
         "requirement_ids": [
           "@REQ-011"
         ],
-        "public_symbols": [],
+        "public_symbols": [
+          "type Branding = components[\"schemas\"][\"Branding\"]",
+          "type Theme = \"light\" | \"dark\"",
+          "const THEME_STORAGE_KEY = \"kxfleet:theme\"",
+          "const ACTIVE_TENANT_STORAGE_KEY = \"kxfleet:active-tenant\"",
+          "function parseOklch(value: string): Oklch | null",
+          "function oklchLuminance(value: string): number | null",
+          "function contrastRatio(first: string, second: string): number | null",
+          "function primaryForeground(primary: string): string",
+          "interface StyleTarget",
+          "function applyBranding(branding: Branding | undefined, target: StyleTarget, theme?: Theme): void",
+          "function cacheBranding(tenantId: string, branding: Branding | undefined, storage?: Storage): void",
+          "function readCachedBranding(storage?: Storage): Branding | undefined",
+          "type Bootstrap = components[\"schemas\"][\"Bootstrap\"]",
+          "type LoginResponse = components[\"schemas\"][\"LoginResponse\"]",
+          "type Problem = components[\"schemas\"][\"Problem\"]",
+          "type RUMSample = components[\"schemas\"][\"RUMSample\"]",
+          "const API_URL = `$",
+          "function apiBaseUrl(): string",
+          "class ApiError extends Error",
+          "constructor(public readonly status: number, public readonly problem?: Problem)",
+          "function errorFrom(status: number, error: unknown): ApiError",
+          "const api = createClient<paths>(",
+          "function setCsrfToken(token: string | undefined): void",
+          "function getCsrfToken(): string | undefined"
+        ],
         "cmmi_state": "PlannedAndLocked",
         "health": {
           "slop_count": 0,
@@ -383,11 +504,261 @@
           "duration_ms": 0,
           "defect_count": 0
         }
+      },
+      {
+        "id": "29c77a13-42ab-4070-b285-8df216dec675",
+        "parent_id": "root-kxfleet",
+        "order": "a0",
+        "kind": "Subsystem",
+        "label": "Novo Gestor",
+        "summary": "",
+        "layer": "domain",
+        "write_globs": [],
+        "requirement_ids": [],
+        "public_symbols": [],
+        "cmmi_state": "Intake",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "untested"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "wbs-kxf-web",
+        "parent_id": "sub-apps-web",
+        "order": "b00",
+        "kind": "Component",
+        "label": "WBS · Web zero-slop + quebra de ciclo",
+        "summary": "Eliminar 8 empty-catch em apps/web e quebrar o ciclo Tarjan shell/router/shared-links extraindo constantes de rota para modulo folha.",
+        "layer": "ui",
+        "write_globs": [
+          "apps/web/**"
+        ],
+        "requirement_ids": [
+          "@REQ-KXF-001",
+          "@REQ-KXF-002"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "untested"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "wbs-kxf-mobile",
+        "parent_id": "sub-apps-mobile",
+        "order": "b01",
+        "kind": "Component",
+        "label": "WBS · Mobile zero-slop + quebra de ciclo",
+        "summary": "Eliminar 2 empty-catch em apps/mobile e quebrar o ciclo client.ts<->session.ts por inversao de dependencia do token.",
+        "layer": "domain",
+        "write_globs": [
+          "apps/mobile/**"
+        ],
+        "requirement_ids": [
+          "@REQ-KXF-001",
+          "@REQ-KXF-002"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "untested"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "wbs-kxf-api",
+        "parent_id": "sub-apps-api",
+        "order": "b02",
+        "kind": "Component",
+        "label": "WBS · Limpeza comentario morto (notificacoes)",
+        "summary": "Remover comentario morto whatsapp/teams em notifications/service.go apos migration 0032.",
+        "layer": "domain",
+        "write_globs": [
+          "apps/api/internal/notifications/**"
+        ],
+        "requirement_ids": [
+          "@REQ-KXF-004"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "untested"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "wbs-kxf-dlp",
+        "parent_id": "root-kxfleet",
+        "order": "b03",
+        "kind": "Component",
+        "label": "WBS · Allowlist DLP auditavel",
+        "summary": "Criar .fabrica-dlp-allow.json com reasons auditaveis para os 19 falsos-positivos (templates .env.example, fixtures de teste, exemplos de doc, mascaras CNPJ, linha-exemplo CSV).",
+        "layer": "domain",
+        "write_globs": [
+          ".fabrica-dlp-allow.json"
+        ],
+        "requirement_ids": [
+          "@REQ-KXF-003"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "untested"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "wbs-kxf-gate",
+        "parent_id": "root-kxfleet",
+        "order": "b04",
+        "kind": "TestSuite",
+        "label": "WBS · Regressao + gate verde + verificacao cega",
+        "summary": "Rodar regressao completa (go test, pnpm lint/typecheck/test/build, sqlc), fabrica gates --scope tudo verde e verificacao cega segregada.",
+        "layer": "domain",
+        "write_globs": [
+          "docs/cmmi/**"
+        ],
+        "requirement_ids": [
+          "@REQ-KXF-005"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "untested"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
       }
     ],
     "edges": []
   },
   "workforce_plane": {
-    "agents": []
+    "agents": [
+      {
+        "agent_id": "coord-opus-main",
+        "role": "Orchestrator",
+        "provider": "claude_ultra",
+        "model": "claude-opus-4-6",
+        "bound_org_node_id": "root-fabrica-v4",
+        "worktree_path": "/home/kaxcav/dev/fabrica-kaxcav",
+        "status": "active",
+        "tokens_used": 9420,
+        "started_at": "2026-11-15T02:11:00Z"
+      },
+      {
+        "agent_id": "analyst-reqm-01",
+        "role": "Analyst",
+        "provider": "google_ai_ultra",
+        "model": "gemini-2.5-pro",
+        "bound_org_node_id": "root-fabrica-v4",
+        "worktree_path": "/home/kaxcav/dev/fabrica-kaxcav/docs/cmmi/specs",
+        "status": "completed",
+        "tokens_used": 3840,
+        "started_at": "2026-11-15T02:12:10Z"
+      },
+      {
+        "agent_id": "builder-vortex-01",
+        "role": "Builder",
+        "provider": "claude_ultra",
+        "model": "claude-sonnet-4-6",
+        "bound_org_node_id": "sub-vortex-core",
+        "worktree_path": "/home/kaxcav/dev/fabrica-kaxcav/.worktrees/unit-vortex-core",
+        "status": "active",
+        "tokens_used": 18400,
+        "started_at": "2026-11-15T02:14:00Z"
+      },
+      {
+        "agent_id": "builder-ui-01",
+        "role": "Builder",
+        "provider": "google_ai_ultra",
+        "model": "antigravity-gemini-2.5-pro",
+        "bound_org_node_id": "sub-ui-organograma",
+        "worktree_path": "/home/kaxcav/dev/fabrica-kaxcav/.worktrees/unit-ui-organograma",
+        "status": "active",
+        "tokens_used": 12800,
+        "started_at": "2026-11-15T02:17:29Z"
+      },
+      {
+        "agent_id": "verifier-cmmi-qa",
+        "role": "BlindVerifier",
+        "provider": "google_ai_ultra",
+        "model": "gemini-2.5-pro",
+        "bound_org_node_id": "sub-fabrica-cmmi",
+        "worktree_path": "/home/kaxcav/dev/fabrica-kaxcav/.worktrees/qa-fabrica-cmmi",
+        "status": "verifying",
+        "tokens_used": 6150,
+        "started_at": "2026-11-15T02:16:00Z"
+      },
+      {
+        "agent_id": "cm-guard-01",
+        "role": "ConfigGuard",
+        "provider": "claude_ultra",
+        "model": "claude-haiku-4-5",
+        "bound_org_node_id": "root-fabrica-v4",
+        "worktree_path": "/home/kaxcav/dev/fabrica-kaxcav",
+        "status": "idle",
+        "tokens_used": 1290,
+        "started_at": "2026-11-15T02:11:30Z"
+      },
+      {
+        "agent_id": "auditor-ppqa-01",
+        "role": "ProcessAuditor",
+        "provider": "google_ai_ultra",
+        "model": "gemini-2.5-pro",
+        "bound_org_node_id": "root-fabrica-v4",
+        "worktree_path": "/home/kaxcav/dev/fabrica-kaxcav/docs/cmmi/audits",
+        "status": "idle",
+        "tokens_used": 1850,
+        "started_at": "2026-11-15T02:11:45Z"
+      }
+    ]
   }
 }
