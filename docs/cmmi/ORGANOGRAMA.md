@@ -1,12 +1,12 @@
 # 🏛️ Organograma Estrutural Vivo — kxfleet
 
-> **Revisão:** `11` · **Estado Global CMMI:** `RequirementsSpecified` · **Fonte Canônica:** `docs/cmmi/organograma.json`
+> **Revisão:** `13` · **Estado Global CMMI:** `PlannedAndLocked` · **Fonte Canônica:** `docs/cmmi/organograma.json`
 
 ## 1. Plano 1 — Arquitetura do Software (WBS)
 
 ```mermaid
 flowchart TD
-    N_root_kxfleet["ProductRoot: kxfleet<br/>[RequirementsSpecified]"]
+    N_root_kxfleet["ProductRoot: kxfleet<br/>[PlannedAndLocked]"]
     N_sub_github["Subsystem: .github<br/>[domain]"]
     N_29c77a13_42ab_4070_b285_8df216dec675["Subsystem: Novo Gestor<br/>[domain]"]
     N_sub_team["Subsystem: .team<br/>[domain]"]
@@ -24,7 +24,7 @@ flowchart TD
     N_wbs_kxf_gate["TestSuite: WBS · Regressao + gate verde + verificacao cega<br/>@REQ-KXF-005"]
     N_wbs_kxf_api["Component: WBS · Limpeza comentario morto (notificacoes)<br/>@REQ-KXF-004"]
     N_wbs_kxf_mobile["Component: WBS · Mobile zero-slop + quebra de ciclo<br/>@REQ-KXF-001, @REQ-KXF-002"]
-    N_wbs_kxf_web["Component: WBS · Web zero-slop + quebra de ciclo<br/>@REQ-KXF-001, @REQ-KXF-002"]
+    N_wbs_kxf_web["Component: WBS · Web zero-slop + quebra de ciclo<br/>@REQ-KXF-001, @REQ-KXF-002, @REQ-KXF-003"]
 
     N_29c77a13_42ab_4070_b285_8df216dec675 --> N_sub_github
     N_root_kxfleet --> N_29c77a13_42ab_4070_b285_8df216dec675
@@ -50,19 +50,22 @@ flowchart TD
 
 | Requisito (`@REQ-*`) | Nó do Organograma | Camada | `write_globs` Autorizados | Estado CMMI | Testes |
 |---|---|---|---|---|---|
-| `@REQ-ROOT-001` | `root-kxfleet` | `domain` | `**` | `RequirementsSpecified` | `green` |
+| `@REQ-ROOT-001` | `root-kxfleet` | `domain` | `**` | `PlannedAndLocked` | `green` |
 | `@REQ-001` | `sub-github` | `domain` | `.github/**` | `PlannedAndLocked` | `green` |
 | `-` | `29c77a13-42ab-4070-b285-8df216dec675` | `domain` |  | `Intake` | `untested` |
 | `@REQ-002` | `sub-team` | `domain` | `.team/**` | `PlannedAndLocked` | `green` |
 | `@REQ-003` | `sub-apps-api` | `domain` | `apps/api/**` | `PlannedAndLocked` | `green` |
+| `@REQ-KXF-003` | `sub-apps-api` | `domain` | `apps/api/**` | `PlannedAndLocked` | `green` |
 | `@REQ-004` | `sub-apps-mobile` | `domain` | `apps/mobile/**` | `PlannedAndLocked` | `green` |
 | `@REQ-005` | `sub-apps-web` | `ui` | `apps/web/**` | `PlannedAndLocked` | `green` |
 | `@REQ-006` | `sub-docs` | `domain` | `docs/**` | `PlannedAndLocked` | `green` |
+| `@REQ-KXF-003` | `sub-docs` | `domain` | `docs/**` | `PlannedAndLocked` | `green` |
 | `@REQ-007` | `sub-k6` | `domain` | `k6/**` | `PlannedAndLocked` | `green` |
 | `@REQ-008` | `sub-packages-config` | `domain` | `packages/config/**` | `PlannedAndLocked` | `green` |
 | `@REQ-009` | `sub-packages-contracts` | `domain` | `packages/contracts/**` | `PlannedAndLocked` | `green` |
 | `@REQ-010` | `sub-packages-ui` | `ui` | `packages/ui/**` | `PlannedAndLocked` | `green` |
 | `@REQ-011` | `sub-root-files` | `domain` | `*` | `PlannedAndLocked` | `green` |
+| `@REQ-KXF-003` | `sub-root-files` | `domain` | `*` | `PlannedAndLocked` | `green` |
 | `@REQ-012` | `sub-scripts` | `domain` | `scripts/**` | `PlannedAndLocked` | `green` |
 | `@REQ-KXF-003` | `wbs-kxf-dlp` | `domain` | `.fabrica-dlp-allow.json` | `PlannedAndLocked` | `untested` |
 | `@REQ-KXF-005` | `wbs-kxf-gate` | `domain` | `docs/cmmi/**` | `PlannedAndLocked` | `untested` |
@@ -71,6 +74,7 @@ flowchart TD
 | `@REQ-KXF-002` | `wbs-kxf-mobile` | `domain` | `apps/mobile/**` | `PlannedAndLocked` | `untested` |
 | `@REQ-KXF-001` | `wbs-kxf-web` | `ui` | `apps/web/**` | `PlannedAndLocked` | `untested` |
 | `@REQ-KXF-002` | `wbs-kxf-web` | `ui` | `apps/web/**` | `PlannedAndLocked` | `untested` |
+| `@REQ-KXF-003` | `wbs-kxf-web` | `ui` | `apps/web/**` | `PlannedAndLocked` | `untested` |
 
 ## 3. Plano 2 — Agentes CMMI Ativos (`WorkforcePlane`)
 

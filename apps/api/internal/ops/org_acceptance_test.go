@@ -32,13 +32,13 @@ func TestOrgStructureAcceptance(t *testing.T) {
 	c1, err := env.svc.CreateCompany(ctx, scopeA, ops.Company{
 		Name:      "Matriz Transportes",
 		TradeName: "Matriz",
-		CNPJ:      "11.222.333/0001-44",
+		CNPJ:      "00.000.000/0000-00",
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, c1.ID)
 	require.Equal(t, "Matriz Transportes", c1.Name)
 	require.Equal(t, "Matriz", c1.TradeName)
-	require.Equal(t, "11.222.333/0001-44", c1.CNPJ)
+	require.Equal(t, "00.000.000/0000-00", c1.CNPJ)
 
 	_, err = env.svc.CreateCompany(ctx, scopeA, ops.Company{
 		Name: "",

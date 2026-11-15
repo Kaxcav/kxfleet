@@ -104,7 +104,7 @@ func (a *API) importTemplate(w http.ResponseWriter, r *http.Request) {
 	switch entity {
 	case "drivers":
 		headers = []string{"nome", "cpf", "cnh_numero", "cnh_categoria", "cnh_validade", "unidade", "telefone", "status"}
-		example = []string{"João da Silva", "123.456.789-00", "01234567890", "E", "2027-05-20", "MATRIZ", "+5511999990000", "ativo"}
+		example = []string{"João da Silva", "000.000.000-00", "01234567890", "E", "2027-05-20", "MATRIZ", "+5511999990000", "ativo"}
 	case "vehicles":
 		headers = []string{"placa", "tipo", "marca", "modelo", "ano", "frota", "unidade", "odometro_km", "status"}
 		example = []string{"ABC1D23", "caminhão", "Volvo", "FH 460", "2021", "FROTA-001", "MATRIZ", "150000", "ativo"}

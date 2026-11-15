@@ -34,7 +34,7 @@ func (f *fakeBackupStore) PutObject(_ context.Context, key, contentType string, 
 
 func backupTestService(store BackupObjectStore) *Service {
 	return NewService(Deps{
-		BackupDatabaseURL: "postgres://backup:super-secret@db.internal:5432/kxfleet?sslmode=disable",
+		BackupDatabaseURL: "postgres://backup:EXAMPLE-pg-secret@db.internal:5432/kxfleet?sslmode=disable",
 		BackupStore:       store,
 	})
 }
@@ -70,7 +70,7 @@ func TestRunPgDumpOnceUploadsCustomDumpAndAudits(t *testing.T) {
 	require.True(t, audit.Restorable)
 	require.Equal(t, now.UTC().Format(time.RFC3339Nano), audit.GeneratedAt)
 	for _, arg := range commandArgs {
-		require.NotContains(t, arg, "super-secret", "senha não pode aparecer nos argumentos do processo")
+		require.NotContains(t, arg, "EXAMPLE-pg-secret", "senha não pode aparecer nos argumentos do processo")
 	}
 }
 
@@ -158,7 +158,7 @@ func TestPgDumpHelperProcess(t *testing.T) {
 	if os.Getenv("GO_WANT_PG_DUMP_HELPER") != "1" {
 		return
 	}
-	if os.Getenv("PGPASSWORD") != "super-secret" {
+	if os.Getenv("PGPASSWORD") != "EXAMPLE-pg-secret" {
 		_, _ = fmt.Fprint(os.Stderr, "PGPASSWORD não propagada")
 		os.Exit(2)
 	}

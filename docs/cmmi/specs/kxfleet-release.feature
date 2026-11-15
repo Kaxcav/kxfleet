@@ -31,10 +31,11 @@ Funcionalidade: Zero-slop operacional no monorepo KxFleet
     Dado o scanner DLP determinístico da Fábrica
     Quando "fabrica gates --scope tudo" é executado
     Então nenhum segredo ou PII real é exposto em código de produção
-    E os falsos-positivos conhecidos (templates .env.example, fixtures de teste,
+    E os valores sintéticos benignos (templates .env.example, fixtures de teste,
       exemplos de documentação, máscaras de input CNPJ e linha-exemplo de CSV)
-      são suprimidos por .fabrica-dlp-allow.json versionado com reason auditável
-    E o gate "dlp_scanner" reporta 0 findings bloqueantes
+      são escritos como placeholders reconhecidos pelo scanner (dígitos idênticos,
+      máscaras, CHANGEME/EXAMPLE, YOUR_) — sem allowlist nem supressão
+    E o gate "dlp_scanner" reporta 0 findings bloqueantes com o scanner 100% ativo
 
   @REQ-KXF-004 @node:wbs-kxf-api @clean-code @notifications
   Cenário: Sem comentário/documentação morta de canais inexistentes

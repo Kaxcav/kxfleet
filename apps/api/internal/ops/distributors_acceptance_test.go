@@ -28,7 +28,7 @@ func TestDistributorsAcceptance(t *testing.T) {
 
 	created, err := env.svc.CreateDistributor(ctx, scopeA, ops.Distributor{
 		Name:       "Distribuidora Kaxcav",
-		CNPJ:       "12.345.678/0001-90",
+		CNPJ:       "11.111.111/1111-11",
 		Categories: []string{"Freios", "Motor"},
 		LeadDays:   2,
 		OnTimePct:  97.5,
@@ -52,7 +52,7 @@ func TestDistributorsAcceptance(t *testing.T) {
 	// Validação: CreateDistributor com Name vazio retorna erro.
 	_, err = env.svc.CreateDistributor(ctx, scopeA, ops.Distributor{
 		Name: "",
-		CNPJ: "98.765.432/0001-10",
+		CNPJ: "22.222.222/2222-22",
 	})
 	require.Error(t, err)
 

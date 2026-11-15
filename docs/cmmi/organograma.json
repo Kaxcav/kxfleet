@@ -3,8 +3,8 @@
   "software_id": "kxfleet",
   "software_name": "kxfleet",
   "repo_root_hint": "/home/kaxcav/projects/kxfleet",
-  "revision": 11,
-  "updated_at": "2026-11-15T14:38:50.060817119+00:00",
+  "revision": 13,
+  "updated_at": "2026-11-15T15:10:38.515843785+00:00",
   "architecture_plane": {
     "nodes": [
       {
@@ -47,7 +47,7 @@
           "function setCsrfToken(token: string | undefined): void",
           "function getCsrfToken(): string | undefined"
         ],
-        "cmmi_state": "RequirementsSpecified",
+        "cmmi_state": "PlannedAndLocked",
         "health": {
           "slop_count": 0,
           "cycle_count": 0,
@@ -131,7 +131,8 @@
           "apps/api/**"
         ],
         "requirement_ids": [
-          "@REQ-003"
+          "@REQ-003",
+          "@REQ-KXF-003"
         ],
         "public_symbols": [
           "create table partners (",
@@ -286,7 +287,8 @@
           "docs/**"
         ],
         "requirement_ids": [
-          "@REQ-006"
+          "@REQ-006",
+          "@REQ-KXF-003"
         ],
         "public_symbols": [],
         "cmmi_state": "PlannedAndLocked",
@@ -434,7 +436,8 @@
           "*"
         ],
         "requirement_ids": [
-          "@REQ-011"
+          "@REQ-011",
+          "@REQ-KXF-003"
         ],
         "public_symbols": [
           "type Branding = components[\"schemas\"][\"Branding\"]",
@@ -543,7 +546,8 @@
         ],
         "requirement_ids": [
           "@REQ-KXF-001",
-          "@REQ-KXF-002"
+          "@REQ-KXF-002",
+          "@REQ-KXF-003"
         ],
         "public_symbols": [],
         "cmmi_state": "PlannedAndLocked",

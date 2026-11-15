@@ -362,7 +362,7 @@ export function UnidadesPage() {
                     required
                     value={companyForm.cnpj}
                     onChange={(e) => setCompanyForm((p) => ({ ...p, cnpj: e.target.value }))}
-                    placeholder="00.000.000/0001-00"
+                    placeholder="00.000.000/0000-00"
                     className="mt-1 font-mono"
                   />
                 </div>

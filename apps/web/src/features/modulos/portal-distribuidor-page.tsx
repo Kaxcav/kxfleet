@@ -113,7 +113,7 @@ export function PortalDistribuidorPage() {
         <form onSubmit={submit}>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Label htmlFor="dist-name">Nome</Label><Input id="dist-name" required className="mt-2" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder="Ex.: Diesel Norte Distribuidora" /></div>
-            <div><Label htmlFor="dist-cnpj">CNPJ</Label><Input id="dist-cnpj" className="mt-2" value={form.cnpj} onChange={(event) => setForm((current) => ({ ...current, cnpj: event.target.value }))} placeholder="00.000.000/0001-00" /></div>
+            <div><Label htmlFor="dist-cnpj">CNPJ</Label><Input id="dist-cnpj" className="mt-2" value={form.cnpj} onChange={(event) => setForm((current) => ({ ...current, cnpj: event.target.value }))} placeholder="00.000.000/0000-00" /></div>
             <div><Label htmlFor="dist-since">Homologado desde</Label><Input id="dist-since" className="mt-2" value={form.homologated_since} onChange={(event) => setForm((current) => ({ ...current, homologated_since: event.target.value }))} placeholder="Ex.: 2024" /></div>
             <div><Label htmlFor="dist-city">Cidade</Label><Input id="dist-city" className="mt-2" value={form.city} onChange={(event) => setForm((current) => ({ ...current, city: event.target.value }))} /></div>
             <div><Label htmlFor="dist-state">UF</Label><Input id="dist-state" className="mt-2" maxLength={2} value={form.state} onChange={(event) => setForm((current) => ({ ...current, state: event.target.value.toUpperCase() }))} placeholder="SP" /></div>

@@ -21,7 +21,7 @@ func strptr(s string) *string { return &s }
 func TestPlanConfidentialTemplateText(t *testing.T) {
 	rule := ItemRule{Type: genapi.Text, Confidential: true, Classification: string(genapi.PIIART5)}
 	plan := planConfidential(rule, genapi.SyncItem{
-		SectionCode: "s", ItemCode: "cpf", Answer: genapi.Ok, ValueText: strptr("123.456.789-00"),
+		SectionCode: "s", ItemCode: "cpf", Answer: genapi.Ok, ValueText: strptr("000.000.000-00"),
 	})
 	if !plan.confidential {
 		t.Fatal("esperava item sigiloso pelo template")
@@ -29,7 +29,7 @@ func TestPlanConfidentialTemplateText(t *testing.T) {
 	if plan.classification != string(genapi.PIIART5) {
 		t.Fatalf("classificação errada: %s", plan.classification)
 	}
-	if plan.clear != "123.456.789-00" {
+	if plan.clear != "000.000.000-00" {
 		t.Fatalf("clear errado: %s", plan.clear)
 	}
 }

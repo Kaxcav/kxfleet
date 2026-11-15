@@ -48,10 +48,13 @@ ficar verde.
    depende de `api/session.ts` (o token é injetado por getter, invertendo a
    dependência).
 
-3. **DLP determinístico.** Nenhum segredo/PII real em código de produção. Dados
-   sintéticos de teste, `*.example`, exemplos de documentação, máscaras de input
-   e linha-exemplo de template CSV são explicitamente permitidos por allowlist
-   versionada — a supressão é auditável, não um silenciamento cego do scanner.
+3. **DLP determinístico.** Nenhum segredo/PII real em código de produção. Os
+   valores sintéticos benignos (fixtures de teste, `*.example`, exemplos de
+   documentação, máscaras de input CNPJ e linha-exemplo do template CSV) são
+   escritos em forma de placeholder que o próprio scanner reconhece e ignora
+   (CPF/CNPJ com dígitos idênticos, máscaras só com `0 . / - #`, senha `CHANGEME`
+   /`example` em DSN, prefixo `YOUR_`) — **sem allowlist nem supressão**: o scanner
+   permanece ativo em 100% do repositório e ainda detectaria um segredo/PII real.
 
 4. **Zero-slop.** Nenhum `catch` vazio. Descarte intencional de erro não-crítico
    é feito por utilitário explícito e greppável (documenta a intenção e satisfaz

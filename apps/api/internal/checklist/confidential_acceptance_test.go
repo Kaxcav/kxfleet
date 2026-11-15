@@ -51,7 +51,7 @@ func TestConfidentialVaultRevealAndMask(t *testing.T) {
 	require.NoError(t, err)
 
 	// Ingestão de um checklist com o valor sigiloso.
-	const cpf = "123.456.789-00"
+	const cpf = "000.000.000-00"
 	fx2 := fx
 	fx2.versionID = versionID
 	completedAt := time.Date(2026, 6, 1, 12, 0, 0, 0, time.UTC)

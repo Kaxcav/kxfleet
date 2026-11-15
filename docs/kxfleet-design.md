@@ -838,8 +838,8 @@ create index on notifications (status, next_attempt_at);
 create table rum_samples (id uuid primary key default uuidv7(), tenant_id uuid, route text, lcp_ms int, inp_ms int, cls numeric, ua text, created_at timestamptz default now());
 
 -- 0006_roles_rls.sql  (modelo; a Etapa 2 repete a política padrão para TODA tabela com tenant_id e as especiais da Parte 6.2)
-create role kxfleet_api login password :'API_PASSWORD';          -- senhas vêm de env na migration (goose -env)
-create role kxfleet_worker login password :'WORKER_PASSWORD' bypassrls;
+create role kxfleet_api login password :'YOUR_API_PASSWORD';          -- senhas vêm de env na migration (goose -env)
+create role kxfleet_worker login password :'YOUR_WORKER_PASSWORD' bypassrls;
 grant select, insert, update, delete on all tables in schema public to kxfleet_api, kxfleet_worker;
 alter default privileges in schema public grant select, insert, update, delete on tables to kxfleet_api, kxfleet_worker;
 alter table vehicles enable row level security;

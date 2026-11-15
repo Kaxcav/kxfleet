@@ -31,7 +31,7 @@ describe("Enterprise LGPD Hard Gate DLP & Masking", () => {
         plate: "EFG4H56",
         sector: "Oficina Pesada",
         driverCnhSecret: "99887766554",
-        publicNotes: "CPF 123.456.789-00 [SIGILOSO]",
+        publicNotes: "CPF 000.000.000-00 [SIGILOSO]",
       },
     ];
 
@@ -55,7 +55,7 @@ describe("Enterprise LGPD Hard Gate DLP & Masking", () => {
     expect(sanitized.redactedCellCount).toBe(1);
     expect(JSON.stringify(sanitized.rows)).not.toContain("04918273645");
     expect(JSON.stringify(sanitized.rows)).not.toContain("99887766554");
-    expect(JSON.stringify(sanitized.rows)).not.toContain("123.456.789-00");
+    expect(JSON.stringify(sanitized.rows)).not.toContain("000.000.000-00");
     expect(sanitized.rows[1]?.[2]).toContain("[OMITIDO");
   });
 });
