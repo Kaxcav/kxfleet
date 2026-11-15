@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Braces, CheckCircle2, ClipboardCheck, FileClock, FileSpreadsheet, Link2, Mail, MessageSquareText, Plus, ShieldCheck, Truck, Upload, UsersRound, Wrench } from "lucide-react";
+import { Braces, CheckCircle2, ClipboardCheck, FileClock, FileSpreadsheet, Link2, Mail, MessageSquareText, Plus, Send, ShieldCheck, Truck, Upload, UsersRound, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import {
   Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, Dialog,
@@ -8,7 +8,7 @@ import {
   KpiTile, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger,
 } from "ui";
-import { api } from "../../lib/api";
+import { ApiError, api, errorFrom } from "../../lib/api";
 import { opsApi, type CommTemplate, type CustomFieldDef } from "../../lib/ops-api";
 import { unwrap } from "../shared/api";
 import { ErrorState, formatDate, formatDateTime, PageSkeleton } from "../shared/states";
@@ -199,14 +199,84 @@ function renderTemplate(template: string, values: Record<string, string>): strin
     .replace(/\|([a-zA-Z0-9_]+)\|/g, (match, key: string) => values[key] ?? match);
 }
 
+type CommChannel = "email" | "sms" | "push";
+
+const commChannelLabels: Record<CommChannel, string> = {
+  email: "E-mail",
+  sms: "SMS",
+  push: "Push",
+};
+
+function templateErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  if (error instanceof Error) return error.message;
+  return errorFrom(500, error).message;
+}
+
 function TemplateStudio({ templates }: { templates: CommTemplate[] }) {
+  const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState(templates[0]?.id ?? "");
   const [subject, setSubject] = useState(templates[0]?.subject ?? "");
   const [body, setBody] = useState(templates[0]?.body_template ?? "");
   const [values, setValues] = useState<Record<string, string>>(defaultPreviewValues);
-  const selected = templates.find((template) => template.id === selectedId) ?? templates[0];
+  const [newForm, setNewForm] = useState({
+    name: "",
+    channel: "email" as CommChannel,
+    event_trigger: "",
+    subject: "",
+    body_template: "",
+    variables: "",
+  });
+  const [sendDialogOpen, setSendDialogOpen] = useState(false);
+  const [sendTo, setSendTo] = useState("");
+  const [sendVars, setSendVars] = useState<Record<string, string>>({});
 
-  if (!selected) return <EmptyState icon={MessageSquareText} title="Nenhum template cadastrado" description="Os templates de comunicação cadastrados para a operação aparecerão aqui." />;
+  const selected = templates.find((template) => template.id === selectedId) ?? templates[0];
+  const selectedTemplateVars = selected
+    ? Array.from(new Set(selected.variables.map(variableKey).filter(Boolean)))
+    : [];
+
+  const createTemplate = useMutation({
+    mutationFn: (payload: Partial<CommTemplate>) => opsApi.createCommTemplate(payload),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: registriesQueryKey });
+      setNewForm({ name: "", channel: "email", event_trigger: "", subject: "", body_template: "", variables: "" });
+      setSelectedId(created.id);
+      setSubject(created.subject);
+      setBody(created.body_template);
+      setValues(defaultPreviewValues);
+      toast.success(`Template "${created.name}" criado.`);
+    },
+    onError: (error: unknown) => toast.error(templateErrorMessage(error)),
+  });
+
+  const sendEmail = useMutation({
+    mutationFn: () => {
+      if (!selected) return Promise.reject(new Error("Nenhum template selecionado."));
+      const varsObject = Object.fromEntries(selectedTemplateVars.map((key) => [key, sendVars[key] ?? ""]));
+      return opsApi.sendCommTemplate(selected.id, sendTo.trim(), varsObject);
+    },
+    onSuccess: () => {
+      toast.success(`E-mail de teste enviado para ${sendTo.trim()}.`);
+      setSendDialogOpen(false);
+      setSendTo("");
+      setSendVars({});
+    },
+    onError: (error: unknown) => toast.error(templateErrorMessage(error)),
+  });
+
+  const submitNewTemplate = (event: FormEvent) => {
+    event.preventDefault();
+    if (!newForm.name.trim()) return;
+    createTemplate.mutate({
+      name: newForm.name.trim(),
+      channel: newForm.channel,
+      event_trigger: newForm.event_trigger.trim(),
+      subject: newForm.subject.trim(),
+      body_template: newForm.body_template,
+      variables: newForm.variables.split(",").map((item) => item.trim()).filter(Boolean),
+    });
+  };
 
   const selectTemplate = (template: CommTemplate) => {
     setSelectedId(template.id);
@@ -214,32 +284,157 @@ function TemplateStudio({ templates }: { templates: CommTemplate[] }) {
     setBody(template.body_template);
     setValues(defaultPreviewValues);
   };
-  const variables = Array.from(new Set([...selected.variables.map(variableKey), ...templateTokens.map((item) => item.key)]));
+
+  const openSendDialog = () => {
+    const initialVars: Record<string, string> = {};
+    for (const key of selectedTemplateVars) {
+      initialVars[key] = "";
+    }
+    setSendVars(initialVars);
+    setSendTo("");
+    setSendDialogOpen(true);
+  };
+
+  const submitSendEmail = (event: FormEvent) => {
+    event.preventDefault();
+    if (!selected || !sendTo.trim()) return;
+    sendEmail.mutate();
+  };
+
+  const variables = selected
+    ? Array.from(new Set([...selected.variables.map(variableKey), ...templateTokens.map((item) => item.key)]))
+    : [];
   const renderedSubject = renderTemplate(subject, values);
   const renderedBody = renderTemplate(body, values);
 
-  return <div className="grid items-start gap-6 xl:grid-cols-[280px_1fr]">
-    <div className="space-y-2" role="list" aria-label="Templates de comunicação">
-      {templates.map((template) => <button key={template.id} type="button" role="listitem" onClick={() => selectTemplate(template)} className={`w-full rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring ${template.id === selected.id ? "border-primary bg-accent" : "bg-card hover:bg-accent/50"}`} aria-pressed={template.id === selected.id}>
-        <span className="flex items-center justify-between gap-2"><strong className="text-sm">{template.name}</strong>{template.channel === "email" ? <Mail className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : <MessageSquareText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}</span>
-        <span className="mt-2 block text-xs text-muted-foreground">{template.channel === "email" ? "E-mail" : template.channel} · {template.event_trigger}</span>
-      </button>)}
-    </div>
-    <div className="space-y-6">
-      <Card>
-        <CardHeader><CardTitle className="flex items-center gap-2"><Braces className="size-5" aria-hidden="true" />Editor e variáveis</CardTitle><CardDescription>Edite somente a prévia; o template salvo não é alterado. Atualizado em {formatDateTime(selected.updated_at)}.</CardDescription></CardHeader>
-        <CardContent className="space-y-4">
-          <div><Label htmlFor="template-subject">Assunto</Label><Input id="template-subject" className="mt-2" value={subject} onChange={(event) => setSubject(event.target.value)} /></div>
-          <div><Label htmlFor="template-body">Corpo do template</Label><textarea id="template-body" className={`${textareaClassName} mt-2 min-h-36 font-mono`} value={body} onChange={(event) => setBody(event.target.value)} /></div>
-          <div><span className="text-sm font-medium">Inserir variável</span><div className="mt-2 flex flex-wrap gap-2">{templateTokens.map((item) => <Button key={item.token} type="button" size="sm" variant="outline" onClick={() => setBody((current) => `${current}${current.endsWith(" ") || current.length === 0 ? "" : " "}${item.token}`)}><code>{item.token}</code></Button>)}</div></div>
-          <fieldset><legend className="text-sm font-medium">Valores do preview ao vivo</legend><div className="mt-3 grid gap-3 sm:grid-cols-2">{variables.map((variable) => <div key={variable}><Label htmlFor={`preview-${variable}`} className="font-mono text-xs">{variable}</Label><Input id={`preview-${variable}`} className="mt-1 text-xs" value={values[variable] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [variable]: event.target.value }))} /></div>)}</div></fieldset>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader><CardTitle>Preview renderizado ao vivo</CardTitle><CardDescription>{selected.channel === "email" ? "E-mail" : selected.channel} · interpolação local com os valores acima.</CardDescription></CardHeader>
-        <CardContent><div className="rounded-lg border bg-muted/30 p-4"><p className="border-b pb-3 text-sm font-semibold">{renderedSubject || "Sem assunto"}</p><p className="whitespace-pre-wrap pt-4 text-sm leading-6">{renderedBody || "O conteúdo aparecerá aqui."}</p></div></CardContent>
-      </Card>
-    </div>
+  return <div className="space-y-6">
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><Plus className="size-5" aria-hidden="true" />Novo template de comunicação</CardTitle>
+        <CardDescription>Cadastre um modelo de e-mail, SMS ou push para disparos da operação.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form className="space-y-4" onSubmit={submitNewTemplate}>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <Label htmlFor="new-tpl-name">Nome</Label>
+              <Input id="new-tpl-name" className="mt-2" required placeholder="Ex.: Alerta de bloqueio" value={newForm.name} onChange={(event) => setNewForm((current) => ({ ...current, name: event.target.value }))} />
+            </div>
+            <div>
+              <Label htmlFor="new-tpl-channel">Canal</Label>
+              <Select value={newForm.channel} onValueChange={(channel) => setNewForm((current) => ({ ...current, channel: channel as CommChannel }))}>
+                <SelectTrigger id="new-template-channel" className="mt-2 w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(commChannelLabels) as CommChannel[]).map((channel) => (
+                    <SelectItem key={channel} value={channel}>{commChannelLabels[channel]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="new-tpl-trigger">Gatilho (event_trigger)</Label>
+              <Input id="new-tpl-trigger" className="mt-2 font-mono" placeholder="vehicle.blocked" value={newForm.event_trigger} onChange={(event) => setNewForm((current) => ({ ...current, event_trigger: event.target.value }))} />
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="new-tpl-subject">Assunto</Label>
+              <Input id="new-tpl-subject" className="mt-2" placeholder="Olá {{nome}}" value={newForm.subject} onChange={(event) => setNewForm((current) => ({ ...current, subject: event.target.value }))} />
+            </div>
+            <div>
+              <Label htmlFor="new-tpl-variables">Variáveis (sep. por vírgula)</Label>
+              <Input id="new-tpl-variables" className="mt-2 font-mono" placeholder="nome, placa" value={newForm.variables} onChange={(event) => setNewForm((current) => ({ ...current, variables: event.target.value }))} />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="new-tpl-body">Corpo do template</Label>
+            <textarea id="new-tpl-body" className={`${textareaClassName} mt-2 font-mono`} placeholder="<p>Veículo {{placa}} atualizado.</p>" value={newForm.body_template} onChange={(event) => setNewForm((current) => ({ ...current, body_template: event.target.value }))} />
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={createTemplate.isPending || !newForm.name.trim()}>
+              <Plus aria-hidden="true" />
+              {createTemplate.isPending ? "Criando…" : "Criar template"}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+
+    {!selected ? <EmptyState icon={MessageSquareText} title="Nenhum template cadastrado" description="Os templates de comunicação cadastrados para a operação aparecerão aqui." /> : (
+      <div className="grid items-start gap-6 xl:grid-cols-[280px_1fr]">
+        <div className="space-y-2" role="list" aria-label="Templates de comunicação">
+          {templates.map((template) => <button key={template.id} type="button" role="listitem" onClick={() => selectTemplate(template)} className={`w-full rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring ${template.id === selected.id ? "border-primary bg-accent" : "bg-card hover:bg-accent/50"}`} aria-pressed={template.id === selected.id}>
+            <span className="flex items-center justify-between gap-2"><strong className="text-sm">{template.name}</strong>{template.channel === "email" ? <Mail className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : <MessageSquareText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}</span>
+            <span className="mt-2 block text-xs text-muted-foreground">{template.channel === "email" ? "E-mail" : template.channel} · {template.event_trigger}</span>
+          </button>)}
+        </div>
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <CardTitle className="flex items-center gap-2"><Braces className="size-5" aria-hidden="true" />Editor e variáveis</CardTitle>
+                  <CardDescription className="mt-2">Edite somente a prévia; o template salvo não é alterado. Atualizado em {formatDateTime(selected.updated_at)}.</CardDescription>
+                </div>
+                {selected.channel === "email" ? (
+                  <Button type="button" variant="outline" onClick={openSendDialog}>
+                    <Send aria-hidden="true" />
+                    Enviar e-mail de teste
+                  </Button>
+                ) : (
+                  <p className="text-xs text-muted-foreground" role="note">Somente templates do canal e-mail permitem envio.</p>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div><Label htmlFor="template-subject">Assunto</Label><Input id="template-subject" className="mt-2" value={subject} onChange={(event) => setSubject(event.target.value)} /></div>
+              <div><Label htmlFor="template-body">Corpo do template</Label><textarea id="template-body" className={`${textareaClassName} mt-2 min-h-36 font-mono`} value={body} onChange={(event) => setBody(event.target.value)} /></div>
+              <div><span className="text-sm font-medium">Inserir variável</span><div className="mt-2 flex flex-wrap gap-2">{templateTokens.map((item) => <Button key={item.token} type="button" size="sm" variant="outline" onClick={() => setBody((current) => `${current}${current.endsWith(" ") || current.length === 0 ? "" : " "}${item.token}`)}><code>{item.token}</code></Button>)}</div></div>
+              <fieldset><legend className="text-sm font-medium">Valores do preview ao vivo</legend><div className="mt-3 grid gap-3 sm:grid-cols-2">{variables.map((variable) => <div key={variable}><Label htmlFor={`preview-${variable}`} className="font-mono text-xs">{variable}</Label><Input id={`preview-${variable}`} className="mt-1 text-xs" value={values[variable] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [variable]: event.target.value }))} /></div>)}</div></fieldset>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Preview renderizado ao vivo</CardTitle><CardDescription>{selected.channel === "email" ? "E-mail" : selected.channel} · interpolação local com os valores acima.</CardDescription></CardHeader>
+            <CardContent><div className="rounded-lg border bg-muted/30 p-4"><p className="border-b pb-3 text-sm font-semibold">{renderedSubject || "Sem assunto"}</p><p className="whitespace-pre-wrap pt-4 text-sm leading-6">{renderedBody || "O conteúdo aparecerá aqui."}</p></div></CardContent>
+          </Card>
+        </div>
+      </div>
+    )}
+
+    <Dialog open={sendDialogOpen} onOpenChange={setSendDialogOpen}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Enviar e-mail de teste</DialogTitle>
+          <DialogDescription>Dispare o template salvo &ldquo;{selected?.name}&rdquo; preenchendo o destinatário e as variáveis.</DialogDescription>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={submitSendEmail}>
+          <div>
+            <Label htmlFor="send-test-to">Destinatário</Label>
+            <Input id="send-test-to" className="mt-2" type="email" required placeholder="destinatario@exemplo.com" value={sendTo} onChange={(event) => setSendTo(event.target.value)} />
+          </div>
+          {selectedTemplateVars.length > 0 ? (
+            <div className="space-y-3">
+              <span className="text-sm font-medium">Variáveis do template</span>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {selectedTemplateVars.map((variable) => (
+                  <div key={variable}>
+                    <Label htmlFor={`send-var-${variable}`} className="font-mono text-xs">{variable}</Label>
+                    <Input id={`send-var-${variable}`} className="mt-1 text-xs" value={sendVars[variable] ?? ""} onChange={(event) => setSendVars((current) => ({ ...current, [variable]: event.target.value }))} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setSendDialogOpen(false)}>Cancelar</Button>
+            <Button type="submit" disabled={sendEmail.isPending || !sendTo.trim()}>
+              <Send aria-hidden="true" />
+              {sendEmail.isPending ? "Enviando…" : "Enviar"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   </div>;
 }
 

@@ -72,11 +72,12 @@ func run() error {
 		return err
 	}
 
+	emailSender := notifications.NewEmailSender(cfg.DemoMode, cfg.ResendAPIKey)
 	// Etapa 6 — fila de notificações primeiro: identity (forgot/reset) e
 	// catalog (invite) enfileiram e-mail nela (outbox, decisão #30).
 	notifSvc := notifications.NewService(notifications.Deps{
 		Pools: pools,
-		Email: notifications.NewEmailSender(cfg.DemoMode, cfg.ResendAPIKey),
+		Email: emailSender,
 		Push:  notifications.NewExpoPushSender(cfg.ExpoAccessToken),
 	})
 
@@ -162,7 +163,7 @@ func run() error {
 		go metricsSvc.Hub().RunRedisBridge(shutdownCtx)
 	}
 
-	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion)
+	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion, emailSender)
 	handler, err := identity.NewMux(svc, identity.MuxDeps{
 		Catalog:       catalog.NewAPI(catSvc),
 		Checklist:     checklist.NewAPI(clSvc),

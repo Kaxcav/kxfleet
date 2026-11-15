@@ -72,10 +72,24 @@ func migrateUp(t *testing.T, adminURL string) {
 	require.NoError(t, goose.Up(conn, "migrations"))
 }
 
+type captureEmail struct {
+	sent []struct{ To, Subject, HTML string }
+}
+
+func (c *captureEmail) Send(_ context.Context, to, subject, html string) error {
+	c.sent = append(c.sent, struct{ To, Subject, HTML string }{
+		To:      to,
+		Subject: subject,
+		HTML:    html,
+	})
+	return nil
+}
+
 type testEnv struct {
 	adminURL string
 	pools    *kxdb.Pools
 	svc      *ops.Service
+	email    *captureEmail
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -90,11 +104,13 @@ func newTestEnv(t *testing.T) *testEnv {
 	require.NoError(t, err)
 	t.Cleanup(pools.Close)
 
-	svc := ops.NewService(pools, bytes.Repeat([]byte("k"), 32), "k1")
+	email := &captureEmail{}
+	svc := ops.NewService(pools, bytes.Repeat([]byte("k"), 32), "k1", email)
 	return &testEnv{
 		adminURL: adminURL,
 		pools:    pools,
 		svc:      svc,
+		email:    email,
 	}
 }
 

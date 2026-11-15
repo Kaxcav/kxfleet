@@ -405,7 +405,7 @@ export interface CustomFieldDef {
 export interface CommTemplate {
   id: string;
   name: string;
-  channel: "email" | "whatsapp" | "push" | "webhook";
+  channel: "email" | "sms" | "push" | "whatsapp" | "webhook";
   event_trigger: string;
   subject: string;
   body_template: string;
@@ -737,6 +737,11 @@ export const opsApi = {
     requestOpsStrict<DriverRecord>("/ops/drivers", { method: "POST", body: JSON.stringify(payload) }),
   createCommTemplate: (payload: Partial<CommTemplate>) =>
     requestOpsStrict<CommTemplate>("/ops/comm-templates", { method: "POST", body: JSON.stringify(payload) }),
+  sendCommTemplate: (id: string, to: string, variables: Record<string, string>) =>
+    requestOpsStrict<{ ok: boolean }>(`/ops/comm-templates/${id}/send`, {
+      method: "POST",
+      body: JSON.stringify({ to, variables }),
+    }),
   createUploadJob: (payload: Partial<BulkUploadJob>) =>
     requestOpsStrict<BulkUploadJob>("/ops/upload-jobs", { method: "POST", body: JSON.stringify(payload) }),
   listMLModels: () => requestOpsStrict<{ items: VisualAiModel[]; categories: NCCategoryOption[] }>("/ops/ml-models"),

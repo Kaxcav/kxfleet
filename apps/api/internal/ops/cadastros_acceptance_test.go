@@ -151,4 +151,30 @@ func TestCadastrosAcceptance(t *testing.T) {
 	jobsB, err := env.svc.ListUploadJobs(ctx, scopeB)
 	require.NoError(t, err)
 	require.Empty(t, jobsB, "tenant B não deve enxergar upload jobs do tenant A")
+
+	tplEmail, err := env.svc.CreateCommTemplate(ctx, scopeA, ops.CommTemplate{
+		Name:         "Aviso de veículo",
+		Channel:      "email",
+		EventTrigger: "vehicle.blocked",
+		Subject:      "Olá {{nome}}",
+		BodyTemplate: "Veículo {{placa}}",
+		Variables:    []string{"nome", "placa"},
+	})
+	require.NoError(t, err)
+
+	err = env.svc.SendCommTemplate(ctx, scopeA, tplEmail.ID, "cliente@exemplo.com", map[string]string{
+		"nome":  "Ana",
+		"placa": "XYZ",
+	})
+	require.NoError(t, err)
+	require.Len(t, env.email.sent, 1)
+	require.Equal(t, "cliente@exemplo.com", env.email.sent[0].To)
+	require.Equal(t, "Olá Ana", env.email.sent[0].Subject)
+	require.Contains(t, env.email.sent[0].HTML, "XYZ")
+
+	require.Error(t, env.svc.SendCommTemplate(ctx, scopeA, tpl1.ID, "cliente@exemplo.com", nil))
+	require.Error(t, env.svc.SendCommTemplate(ctx, scopeA, tplEmail.ID, "invalido", nil))
+	require.ErrorIs(t, env.svc.SendCommTemplate(ctx, scopeA, uuid.NewString(), "cliente@exemplo.com", nil), ops.ErrNotFound)
+	require.ErrorIs(t, env.svc.SendCommTemplate(ctx, scopeB, tplEmail.ID, "cliente@exemplo.com", nil), ops.ErrNotFound)
+	require.Len(t, env.email.sent, 1)
 }
