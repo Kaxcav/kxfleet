@@ -447,24 +447,30 @@ export function AquisicoesPage() {
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                         {budget.requires_2fa ? <Badge variant="outline"><ShieldCheck aria-hidden="true" />2FA obrigatório</Badge> : <Badge variant="outline">Sem 2FA</Badge>}
                         <div className="flex flex-wrap items-center gap-2">
-                          <Button size="sm" variant="outline" asChild>
-                            <a href={`/orcamento-aprovacao/${budget.external_token}`} target="_blank" rel="noreferrer">
-                              <ExternalLink aria-hidden="true" />Abrir aprovação
-                            </a>
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={revokeBudgetLink.isPending}
-                            onClick={() => {
-                              if (window.confirm(`Revogar o link externo de aprovação do orçamento ${budget.code}? O link enviado ao aprovador deixará de funcionar.`)) {
-                                revokeBudgetLink.mutate(budget.id);
-                              }
-                            }}
-                          >
-                            {revokeBudgetLink.isPending ? "Revogando..." : "Revogar link"}
-                          </Button>
+                          {budget.external_token ? (
+                            <>
+                              <Button size="sm" variant="outline" asChild>
+                                <a href={`/orcamento-aprovacao/${budget.external_token}`} target="_blank" rel="noreferrer">
+                                  <ExternalLink aria-hidden="true" />Abrir aprovação
+                                </a>
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={revokeBudgetLink.isPending}
+                                onClick={() => {
+                                  if (window.confirm(`Revogar o link externo de aprovação do orçamento ${budget.code}? O link enviado ao aprovador deixará de funcionar.`)) {
+                                    revokeBudgetLink.mutate(budget.id);
+                                  }
+                                }}
+                              >
+                                {revokeBudgetLink.isPending ? "Revogando..." : "Revogar link"}
+                              </Button>
+                            </>
+                          ) : (
+                            <Badge variant="outline">Link revogado</Badge>
+                          )}
                           {budget.status === "pending_approval" ? (
                             <>
                               <Button

@@ -23,7 +23,8 @@ const serviceOrderSelect = `
          o.kind, o.category, o.step, o.title, coalesce(o.workshop_id::text, ''),
          coalesce(sc.name, ''), o.odometer_km, o.estimated_cost::float8, o.actual_cost::float8,
          o.sla_hours, o.started_at, o.completed_at, coalesce(o.checklist_id::text, ''),
-         coalesce(o.nc_id::text, ''), o.external_token,
+         coalesce(o.nc_id::text, ''),
+         case when o.external_token_revoked_at is null and (o.external_token_expires_at is null or o.external_token_expires_at > now()) then o.external_token else '' end,
          (select count(*) from service_orders c where c.parent_id = o.id)::int
   from service_orders o
   left join vehicles v on v.id = o.vehicle_id

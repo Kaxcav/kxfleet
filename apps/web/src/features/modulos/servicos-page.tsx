@@ -133,6 +133,14 @@ export function ServicosPage() {
     },
     onError: (error) => toast.error(`Não foi possível avançar a OS: ${error.message}`),
   });
+  const revokeOsLink = useMutation({
+    mutationFn: (id: string) => opsApi.revokePortalToken("os", id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["servicos", tenantId, search.unit] });
+      toast.success("Link do portal externo da OS revogado.");
+    },
+    onError: (error) => toast.error(`Não foi possível revogar o link: ${error.message}`),
+  });
   const release = useMutation({
     mutationFn: async (order: ServiceOrderItem) => {
       const nc = query.data?.ncs.find((item) => item.id === order.nc_id);
@@ -224,7 +232,7 @@ export function ServicosPage() {
               <div className="mt-3 flex items-center justify-between gap-2"><Link to="/veiculos/$id" params={{ id: order.vehicle_id }} className="font-mono text-sm font-medium hover:underline">{order.vehicle_plate}</Link><span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Clock3 className="size-3.5" aria-hidden="true" />{formatHours(hours)}</span></div><p className="mt-1 text-xs text-muted-foreground">{order.unit_name} · {new Intl.NumberFormat("pt-BR").format(order.odometer_km)} km</p>
               {nc ? <Link to="/checklists/$id" params={{ id: nc.checklist_id }} className="mt-2 inline-block text-xs hover:underline">NC: {nc.item_code.replaceAll("_", " ")}</Link> : null}
               <dl className="mt-3 grid grid-cols-2 gap-2 text-xs"><div><dt className="text-muted-foreground">Previsto</dt><dd className="mt-1 font-mono">{formatCurrency(order.estimated_cost)}</dd></div><div><dt className="text-muted-foreground">Realizado</dt><dd className="mt-1 font-mono">{formatCurrency(order.actual_cost)}</dd></div></dl>
-              <div className="mt-3 flex flex-wrap gap-2"><Button size="xs" variant="outline" onClick={() => setChatOrderId(order.id)}><MessageSquare aria-hidden="true" />Chat ({order.chat_messages.length})</Button>{order.external_token ? <Button size="xs" variant="outline" asChild><a href={`/os-externa/${order.external_token}`} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Portal externo sem login</a></Button> : null}{!order.parent_id && order.step !== "completed" ? <Button size="xs" variant="ghost" onClick={() => openCreate(order)}><GitBranch aria-hidden="true" />Criar OS Filha</Button> : null}</div>
+              <div className="mt-3 flex flex-wrap gap-2"><Button size="xs" variant="outline" onClick={() => setChatOrderId(order.id)}><MessageSquare aria-hidden="true" />Chat ({order.chat_messages.length})</Button>{order.external_token ? <Button size="xs" variant="outline" asChild><a href={`/os-externa/${order.external_token}`} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Portal externo sem login</a></Button> : null}{order.external_token ? <Button size="xs" variant="ghost" disabled={revokeOsLink.isPending} onClick={() => { if (window.confirm("Revogar o link do portal externo desta OS? Quem tiver o link perde o acesso.")) revokeOsLink.mutate(order.id); }}>Revogar link</Button> : null}{!order.parent_id && order.step !== "completed" ? <Button size="xs" variant="ghost" onClick={() => openCreate(order)}><GitBranch aria-hidden="true" />Criar OS Filha</Button> : null}</div>
               {targetStep ? <Button size="sm" className="mt-3 w-full" disabled={advanceOrder.isPending} onClick={() => advanceOrder.mutate({ id: order.id, step: targetStep })}>Avançar para {stepLabels[targetStep]}</Button> : null}
               {order.step === "completed" && nc ? <Button size="sm" variant="outline" className="mt-3 w-full" disabled={release.isPending} onClick={() => release.mutate(order)}><LockOpen aria-hidden="true" />Resolver NC e liberar</Button> : null}
             </article>;
