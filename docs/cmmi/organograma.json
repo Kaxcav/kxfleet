@@ -1,0 +1,393 @@
+{
+  "schema_version": "4.0.0",
+  "software_id": "kxfleet",
+  "software_name": "kxfleet",
+  "repo_root_hint": "/home/kaxcav/projects/kxfleet",
+  "revision": 1,
+  "updated_at": "2026-11-15T14:20:55.989854493+00:00",
+  "architecture_plane": {
+    "nodes": [
+      {
+        "id": "root-kxfleet",
+        "parent_id": null,
+        "order": "a0",
+        "kind": "ProductRoot",
+        "label": "kxfleet",
+        "summary": "Dual-Plane Architecture Root for kxfleet",
+        "layer": "domain",
+        "write_globs": [
+          "**"
+        ],
+        "requirement_ids": [
+          "@REQ-ROOT-001"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "sub-github",
+        "parent_id": "root-kxfleet",
+        "order": "a0",
+        "kind": "Subsystem",
+        "label": ".github",
+        "summary": "4 files mapped in .github",
+        "layer": "domain",
+        "write_globs": [
+          ".github/**"
+        ],
+        "requirement_ids": [
+          "@REQ-001"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "sub-team",
+        "parent_id": "root-kxfleet",
+        "order": "a1",
+        "kind": "Subsystem",
+        "label": ".team",
+        "summary": "24 files mapped in .team",
+        "layer": "domain",
+        "write_globs": [
+          ".team/**"
+        ],
+        "requirement_ids": [
+          "@REQ-002"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "sub-apps-api",
+        "parent_id": "root-kxfleet",
+        "order": "a2",
+        "kind": "Subsystem",
+        "label": "apps/api",
+        "summary": "224 files mapped in apps/api",
+        "layer": "domain",
+        "write_globs": [
+          "apps/api/**"
+        ],
+        "requirement_ids": [
+          "@REQ-003"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "sub-apps-mobile",
+        "parent_id": "root-kxfleet",
+        "order": "a3",
+        "kind": "Subsystem",
+        "label": "apps/mobile",
+        "summary": "61 files mapped in apps/mobile",
+        "layer": "domain",
+        "write_globs": [
+          "apps/mobile/**"
+        ],
+        "requirement_ids": [
+          "@REQ-004"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "sub-apps-web",
+        "parent_id": "root-kxfleet",
+        "order": "a4",
+        "kind": "Subsystem",
+        "label": "apps/web",
+        "summary": "115 files mapped in apps/web",
+        "layer": "ui",
+        "write_globs": [
+          "apps/web/**"
+        ],
+        "requirement_ids": [
+          "@REQ-005"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "sub-docs",
+        "parent_id": "root-kxfleet",
+        "order": "a5",
+        "kind": "Subsystem",
+        "label": "docs",
+        "summary": "28 files mapped in docs",
+        "layer": "domain",
+        "write_globs": [
+          "docs/**"
+        ],
+        "requirement_ids": [
+          "@REQ-006"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "sub-k6",
+        "parent_id": "root-kxfleet",
+        "order": "a6",
+        "kind": "Subsystem",
+        "label": "k6",
+        "summary": "2 files mapped in k6",
+        "layer": "domain",
+        "write_globs": [
+          "k6/**"
+        ],
+        "requirement_ids": [
+          "@REQ-007"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "sub-packages-config",
+        "parent_id": "root-kxfleet",
+        "order": "a7",
+        "kind": "Subsystem",
+        "label": "packages/config",
+        "summary": "4 files mapped in packages/config",
+        "layer": "domain",
+        "write_globs": [
+          "packages/config/**"
+        ],
+        "requirement_ids": [
+          "@REQ-008"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "sub-packages-contracts",
+        "parent_id": "root-kxfleet",
+        "order": "a8",
+        "kind": "Subsystem",
+        "label": "packages/contracts",
+        "summary": "10 files mapped in packages/contracts",
+        "layer": "domain",
+        "write_globs": [
+          "packages/contracts/**"
+        ],
+        "requirement_ids": [
+          "@REQ-009"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "sub-packages-ui",
+        "parent_id": "root-kxfleet",
+        "order": "a9",
+        "kind": "Subsystem",
+        "label": "packages/ui",
+        "summary": "56 files mapped in packages/ui",
+        "layer": "ui",
+        "write_globs": [
+          "packages/ui/**"
+        ],
+        "requirement_ids": [
+          "@REQ-010"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "sub-root-files",
+        "parent_id": "root-kxfleet",
+        "order": "aA",
+        "kind": "Subsystem",
+        "label": "root-files",
+        "summary": "13 files mapped in root-files",
+        "layer": "domain",
+        "write_globs": [
+          "*"
+        ],
+        "requirement_ids": [
+          "@REQ-011"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      },
+      {
+        "id": "sub-scripts",
+        "parent_id": "root-kxfleet",
+        "order": "aB",
+        "kind": "Subsystem",
+        "label": "scripts",
+        "summary": "1 files mapped in scripts",
+        "layer": "domain",
+        "write_globs": [
+          "scripts/**"
+        ],
+        "requirement_ids": [
+          "@REQ-012"
+        ],
+        "public_symbols": [],
+        "cmmi_state": "PlannedAndLocked",
+        "health": {
+          "slop_count": 0,
+          "cycle_count": 0,
+          "max_complexity": 0,
+          "test_status": "green"
+        },
+        "metrics_summary": {
+          "tokens_total": 0,
+          "rework_count": 0,
+          "duration_ms": 0,
+          "defect_count": 0
+        }
+      }
+    ],
+    "edges": []
+  },
+  "workforce_plane": {
+    "agents": []
+  }
+}
