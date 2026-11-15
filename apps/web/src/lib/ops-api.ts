@@ -277,6 +277,16 @@ export interface BestMixAllocation {
   lead_days: number;
 }
 
+export interface Company { id: string; name: string; trade_name: string; cnpj: string }
+export interface Department {
+  id: string; company_id?: string; company_name: string; code: string; name: string;
+  manager_name: string; entra_group_name: string; can_reveal_confidential: boolean;
+}
+export interface Sector {
+  id: string; department_id?: string; department_name: string; unit_id?: string; unit_name: string;
+  code: string; name: string; supervisor_name: string; sla_minutes: number;
+}
+
 export interface AcquisitionInvite {
   id: string;
   acquisition_id: string;
@@ -656,6 +666,14 @@ export const opsApi = {
     requestOpsStrict<AcquisitionOrder>(`/ops/acquisitions/${id}/phase`, { method: "POST", body: JSON.stringify({ phase }) }),
   submitSupplierQuote: (acqId: string, cell: AcquisitionQuoteCell) =>
     requestOpsStrict<AcquisitionOrder>(`/ops/acquisitions/${acqId}/quotes`, { method: "POST", body: JSON.stringify(cell) }),
+  listOrg: () =>
+    requestOpsStrict<{ companies: Company[]; departments: Department[]; sectors: Sector[] }>("/ops/org"),
+  createCompany: (payload: Partial<Company>) =>
+    requestOpsStrict<Company>("/ops/org/companies", { method: "POST", body: JSON.stringify(payload) }),
+  createDepartment: (payload: Partial<Department>) =>
+    requestOpsStrict<Department>("/ops/org/departments", { method: "POST", body: JSON.stringify(payload) }),
+  createSector: (payload: Partial<Sector>) =>
+    requestOpsStrict<Sector>("/ops/org/sectors", { method: "POST", body: JSON.stringify(payload) }),
   listAcquisitionInvites: (acqId: string) =>
     requestOpsStrict<{ items: AcquisitionInvite[] }>(`/ops/acquisitions/${acqId}/invites`),
   createAcquisitionInvite: (acqId: string, payload: Partial<AcquisitionInvite>) =>

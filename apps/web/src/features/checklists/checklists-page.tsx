@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent, useMemo } from "react";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowRight, Calendar, CheckCircle2, ClipboardCheck, ExternalLink, FileSpreadsheet, FilterX, PlusCircle, QrCode, Send, Sparkles, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, Input, Label, Skeleton, StatusBadge, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Tabs, TabsList, TabsTrigger, TabsContent } from "ui";
 import { api, apiBaseUrl } from "../../lib/api";
-import { opsApi } from "../../lib/ops-api";
+import { opsApi, type Department, type Sector } from "../../lib/ops-api";
 import { dateTimeEnd, dateTimeStart, periodDates, unwrap, useBusinessContext } from "../shared/api";
 import { downloadFile } from "../shared/download";
 import { FilterSelect } from "../shared/filters";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
-import { useEnterpriseStore } from "../../lib/enterprise-lgpd";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 
 const resultOptions = [
@@ -36,7 +35,6 @@ export function ChecklistsPage() {
   const queryClient = useQueryClient();
   const sentinel = useRef<HTMLDivElement>(null);
   const { tenantId, timeZone } = useBusinessContext();
-  const { state } = useEnterpriseStore();
 
   const [composerOpen, setComposerOpen] = useState(false);
   // Sem placa pré-preenchida: o campo alimenta a CRIAÇÃO da vistoria, e um
@@ -49,8 +47,14 @@ export function ChecklistsPage() {
     Object.fromEntries(quickChecklistSections.map((item) => [item.code, "OK"]))
   );
 
-  const [departmentId, setDepartmentId] = useState(state.activeDepartmentId === "all" ? state.departments[0]?.id : state.activeDepartmentId);
-  const [sectorId, setSectorId] = useState(state.activeSectorId === "all" ? state.sectors[0]?.id : state.activeSectorId);
+  // Departamentos e setores vêm do backend. Antes saíam de um estado local
+  // semeado com uma organização fabricada, então o operador escolhia um setor
+  // que nunca existiu.
+  const orgQuery = useQuery({ queryKey: ["org", tenantId], queryFn: () => opsApi.listOrg() });
+  const orgDepartments: Department[] = orgQuery.data?.departments ?? [];
+  const orgSectors: Sector[] = orgQuery.data?.sectors ?? [];
+  const [departmentId, setDepartmentId] = useState("");
+  const [sectorId, setSectorId] = useState("");
 
   const dates = periodDates(search.period, search.from, search.to, timeZone);
   const unitId = search.unit_id ?? search.unit;
@@ -260,7 +264,7 @@ export function ChecklistsPage() {
                   <Select value={departmentId} onValueChange={setDepartmentId}>
                     <SelectTrigger id="quick-chk-dept" className="mt-1.5"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {state.departments.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
+                      {orgDepartments.length === 0 ? <SelectItem value="none" disabled>Nenhum departamento cadastrado</SelectItem> : orgDepartments.map(d => <SelectItem key={d.id} value={d.id}>{d.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -269,7 +273,7 @@ export function ChecklistsPage() {
                   <Select value={sectorId} onValueChange={setSectorId}>
                     <SelectTrigger id="quick-chk-sec" className="mt-1.5"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {state.sectors.filter(s => s.departmentId === departmentId || state.activeDepartmentId === "all").map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                      {orgSectors.filter(s => !departmentId || s.department_id === departmentId).map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>

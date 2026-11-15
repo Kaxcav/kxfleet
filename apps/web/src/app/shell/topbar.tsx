@@ -274,10 +274,10 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
         <Link
           to="/configuracoes/auditoria"
           className="hidden items-center gap-1.5 rounded-lg border border-status-ok/25 bg-status-ok/[0.06] px-2.5 py-1.5 text-xs font-semibold text-status-ok transition-colors hover:bg-status-ok/12 2xl:inline-flex"
-          title="Autenticação Microsoft 365 e Proteção DLP LGPD Ativas"
+          title="Trilha de auditoria e políticas de retenção"
         >
           <ShieldCheck className="size-3.5 text-primary" />
-          <span>O365 · LGPD Ativo</span>
+          <span>Auditoria</span>
         </Link>
 
         <div className="desktop-only px-0.5">

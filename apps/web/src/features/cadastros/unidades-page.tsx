@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { Building2, Layers, MapPin, Network, Pencil, Plus, Search, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -24,7 +24,7 @@ import {
   Skeleton,
 } from "ui";
 import { api } from "../../lib/api";
-import { useEnterpriseStore } from "../../lib/enterprise-lgpd";
+import { opsApi, type Department as OrgDepartment, type Sector as OrgSector } from "../../lib/ops-api";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import {
   EnterpriseExcelGrid,
@@ -69,10 +69,6 @@ const initialUnitForm: UnitForm = {
 export function UnidadesPage() {
   const queryClient = useQueryClient();
   const { tenantId } = useBusinessContext();
-  const {
-    state: enterpriseState,
-    update: updateEnterprise,
-  } = useEnterpriseStore();
 
   const [activeTab, setActiveTab] = useState<
     "hierarquia" | "empresas" | "departamentos" | "setores" | "unidades"
@@ -94,7 +90,7 @@ export function UnidadesPage() {
 
   // Department creation state
   const [deptForm, setDeptForm] = useState({
-    companyId: enterpriseState.companies[0]?.id ?? "comp-transnorte",
+    companyId: "",
     name: "",
     code: "",
     o365SecurityGroup: "GRP-O365-NOVO-DEPTO",
@@ -104,7 +100,9 @@ export function UnidadesPage() {
 
   // Sector creation state
   const [sectorForm, setSectorForm] = useState({
-    departmentId: enterpriseState.departments[0]?.id ?? "dept-operacoes",
+    departmentId: "",
+    unitId: "",
+    supervisorName: "",
     name: "",
     code: "",
     unitName: "Matriz",
@@ -171,77 +169,71 @@ export function UnidadesPage() {
     saveUnit.mutate(unitForm);
   };
 
+  // Empresas, departamentos e setores agora vêm do servidor (migration 0029).
+  // Antes saíam de um estado de navegador semeado com uma organização inteira
+  // fabricada, e a criação inventava gestor, centro de custo e frota ativa.
+  const orgQuery = useQuery({ queryKey: ["org"], queryFn: () => opsApi.listOrg() });
+  const companies = orgQuery.data?.companies ?? [];
+  const departments = (orgQuery.data?.departments ?? []).map((d: OrgDepartment) => ({
+    ...d, companyId: d.company_id ?? "", managerName: d.manager_name,
+    entraGroupName: d.entra_group_name, canRevealConfidential: d.can_reveal_confidential,
+    companyName: d.company_name,
+  }));
+  const sectors = (orgQuery.data?.sectors ?? []).map((sec: OrgSector) => ({
+    ...sec, departmentId: sec.department_id ?? "", departmentName: sec.department_name,
+    unitName: sec.unit_name, supervisorName: sec.supervisor_name, slaMinutes: sec.sla_minutes,
+  }));
+  const invalidateOrg = () => queryClient.invalidateQueries({ queryKey: ["org"] });
+  const createCompany = useMutation({
+    mutationFn: (payload: Parameters<typeof opsApi.createCompany>[0]) => opsApi.createCompany(payload),
+    onSuccess: (company) => { void invalidateOrg(); setCompanyForm((prev) => ({ ...prev, name: "", cnpj: "" })); toast.success(`Empresa ${company.name} cadastrada.`); },
+    onError: (error) => toast.error(`Não foi possível cadastrar a empresa: ${error.message}`),
+  });
+  const createDepartment = useMutation({
+    mutationFn: (payload: Parameters<typeof opsApi.createDepartment>[0]) => opsApi.createDepartment(payload),
+    onSuccess: (dept) => { void invalidateOrg(); setDeptForm((prev) => ({ ...prev, name: "", code: "", managerName: "" })); toast.success(`Departamento ${dept.name} cadastrado.`); },
+    onError: (error) => toast.error(`Não foi possível cadastrar o departamento: ${error.message}`),
+  });
+  const createSector = useMutation({
+    mutationFn: (payload: Parameters<typeof opsApi.createSector>[0]) => opsApi.createSector(payload),
+    onSuccess: (sector) => { void invalidateOrg(); setSectorForm((prev) => ({ ...prev, name: "", code: "" })); toast.success(`Setor ${sector.name} cadastrado.`); },
+    onError: (error) => toast.error(`Não foi possível cadastrar o setor: ${error.message}`),
+  });
+
   const handleCreateCompany = (e: FormEvent) => {
     e.preventDefault();
-    if (!companyForm.name.trim() || !companyForm.cnpj.trim()) return;
-    updateEnterprise((prev) => ({
-      ...prev,
-      companies: [
-        {
-          id: `comp-${Date.now()}`,
-          name: companyForm.name.trim(),
-          tradeName: companyForm.holdingName.trim() || companyForm.name.trim(),
-          cnpj: companyForm.cnpj.trim(),
-          entraTenantId: companyForm.entraTenantDomain.trim(),
-          active: true,
-        },
-        ...prev.companies,
-      ],
-    }));
-    setCompanyForm((prev) => ({ ...prev, name: "", cnpj: "" }));
-    toast.success("Empresa salva neste navegador. Ainda não há persistência no servidor nem vínculo com o Entra ID.");
+    if (!companyForm.name.trim()) return;
+    createCompany.mutate({
+      name: companyForm.name.trim(),
+      trade_name: companyForm.holdingName.trim(),
+      cnpj: companyForm.cnpj.trim(),
+    });
   };
 
   const handleCreateDepartment = (e: FormEvent) => {
     e.preventDefault();
     if (!deptForm.name.trim() || !deptForm.code.trim()) return;
-    const comp = enterpriseState.companies.find((c) => c.id === deptForm.companyId);
-    updateEnterprise((prev) => ({
-      ...prev,
-      departments: [
-        {
-          id: `dept-${Date.now()}`,
-          companyId: deptForm.companyId,
-          companyName: comp?.name ?? "LogSul Transportes",
-          code: deptForm.code.trim().toUpperCase(),
-          name: deptForm.name.trim(),
-          managerName: deptForm.managerName.trim() || "Gestor Corporativo O365",
-          entraGroupName: deptForm.o365SecurityGroup.trim().toUpperCase(),
-          canRevealConfidential: deptForm.lgpdClearance,
-          costCenter: `CC-${Math.floor(1000 + Math.random() * 8999)}`,
-        },
-        ...prev.departments,
-      ],
-    }));
-    setDeptForm((prev) => ({ ...prev, name: "", code: "", managerName: "" }));
-    toast.success("Departamento salvo neste navegador. O mapeamento com o Security Group ainda não é aplicado no servidor.");
+    createDepartment.mutate({
+      company_id: deptForm.companyId || undefined,
+      code: deptForm.code.trim().toUpperCase(),
+      name: deptForm.name.trim(),
+      manager_name: deptForm.managerName.trim(),
+      entra_group_name: deptForm.o365SecurityGroup.trim().toUpperCase(),
+      can_reveal_confidential: deptForm.lgpdClearance,
+    });
   };
 
   const handleCreateSector = (e: FormEvent) => {
     e.preventDefault();
     if (!sectorForm.name.trim() || !sectorForm.code.trim()) return;
-    const dept = enterpriseState.departments.find((d) => d.id === sectorForm.departmentId);
-    updateEnterprise((prev) => ({
-      ...prev,
-      sectors: [
-        {
-          id: `sec-${Date.now()}`,
-          departmentId: sectorForm.departmentId,
-          departmentName: dept?.name ?? "Operações Logísticas",
-          companyName: dept?.companyName ?? "Minha Empresa",
-          code: sectorForm.code.trim().toUpperCase(),
-          name: sectorForm.name.trim(),
-          unitName: sectorForm.unitName.trim(),
-          supervisorName: dept?.managerName ?? "Supervisor de Pátio",
-          checklistCount: 0,
-          activeVehiclesCount: 12,
-          slaMinutes: sectorForm.riskLevel === "Alto" ? 15 : 30,
-        },
-        ...prev.sectors,
-      ],
-    }));
-    setSectorForm((prev) => ({ ...prev, name: "", code: "" }));
-    toast.success("Setor salvo neste navegador. Ainda não é persistido no servidor.");
+    createSector.mutate({
+      department_id: sectorForm.departmentId || undefined,
+      unit_id: sectorForm.unitId || undefined,
+      code: sectorForm.code.trim().toUpperCase(),
+      name: sectorForm.name.trim(),
+      supervisor_name: sectorForm.supervisorName?.trim() ?? "",
+      sla_minutes: sectorForm.riskLevel === "Alto" ? 15 : 30,
+    });
   };
 
   const units = queryUnits.data?.pages.flatMap((page) => page.items) ?? [];
@@ -254,20 +246,20 @@ export function UnidadesPage() {
       ),
   );
 
-  const hierarchyRows: HierarchyRow[] = enterpriseState.sectors.map((sector) => {
-    const dept = enterpriseState.departments.find((d) => d.id === sector.departmentId);
-    const comp = enterpriseState.companies.find((c) => c.id === dept?.companyId);
+  const hierarchyRows: HierarchyRow[] = sectors.map((sector) => {
+    const dept = departments.find((d) => d.id === sector.departmentId);
+    const comp = companies.find((c) => c.id === dept?.companyId);
     return {
       id: sector.id,
-      companyName: comp?.name ?? sector.companyName ?? "Minha Empresa Ltda",
-      cnpj: comp?.cnpj ?? "17.330.124/0001-90",
-      holdingName: comp?.tradeName ?? "Holding",
+      companyName: comp?.name ?? "",
+      cnpj: comp?.cnpj ?? "",
+      holdingName: comp?.trade_name ?? "",
       departmentName: dept?.name ?? sector.departmentName,
-      departmentCode: dept?.code ?? "OPS-LOG",
+      departmentCode: dept?.code ?? "",
       sectorName: sector.name,
       sectorCode: sector.code,
       unitName: sector.unitName,
-      o365SecurityGroup: dept?.entraGroupName ?? "GRP-O365-OPERACAO",
+      o365SecurityGroup: dept?.entraGroupName ?? "",
       managerName: dept?.managerName ?? sector.supervisorName,
       lgpdClearance: dept?.canRevealConfidential
         ? "Autorizado Break-Glass (Art. 37)"
@@ -309,21 +301,21 @@ export function UnidadesPage() {
           size="sm"
           onClick={() => setActiveTab("empresas")}
         >
-          Empresas / CNPJs ({enterpriseState.companies.length})
+          Empresas / CNPJs ({companies.length})
         </Button>
         <Button
           variant={activeTab === "departamentos" ? "default" : "outline"}
           size="sm"
           onClick={() => setActiveTab("departamentos")}
         >
-          Departamentos & O365 ({enterpriseState.departments.length})
+          Departamentos & O365 ({departments.length})
         </Button>
         <Button
           variant={activeTab === "setores" ? "default" : "outline"}
           size="sm"
           onClick={() => setActiveTab("setores")}
         >
-          Setores Operacionais ({enterpriseState.sectors.length})
+          Setores Operacionais ({sectors.length})
         </Button>
         <Button
           variant={activeTab === "unidades" ? "default" : "outline"}
@@ -426,7 +418,7 @@ export function UnidadesPage() {
           </Card>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {enterpriseState.companies.map((c) => (
+            {companies.map((c) => (
               <Card key={c.id}>
                 <CardContent className="space-y-2 pt-6">
                   <div className="flex items-start justify-between gap-2">
@@ -434,12 +426,12 @@ export function UnidadesPage() {
                       <h3 className="font-semibold">{c.name}</h3>
                       <p className="font-mono text-xs text-muted-foreground">CNPJ: {c.cnpj}</p>
                     </div>
-                    <Badge variant="secondary">{c.active ? "Ativa" : "Inativa"}</Badge>
+                    
                   </div>
-                  <p className="text-xs text-muted-foreground">Marca / Holding: {c.tradeName}</p>
+                  <p className="text-xs text-muted-foreground">Marca / Holding: {c.trade_name || "—"}</p>
                   <div className="flex items-center gap-1.5 rounded bg-status-live/10 px-2.5 py-1 font-mono text-xs text-status-live">
                     <Network className="size-3.5" />
-                    Tenant Entra ID: {c.entraTenantId}
+                    CNPJ: {c.cnpj || "não informado"}
                   </div>
                 </CardContent>
               </Card>
@@ -464,7 +456,7 @@ export function UnidadesPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {enterpriseState.companies.map((c) => (
+                      {companies.map((c) => (
                         <SelectItem key={c.id} value={c.id}>
                           {c.name}
                         </SelectItem>
@@ -537,8 +529,8 @@ export function UnidadesPage() {
           </Card>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {enterpriseState.departments.map((d) => {
-              const comp = enterpriseState.companies.find((c) => c.id === d.companyId);
+            {departments.map((d) => {
+              const comp = companies.find((c) => c.id === d.companyId);
               return (
                 <Card key={d.id}>
                   <CardContent className="space-y-2 pt-6">
@@ -582,7 +574,7 @@ export function UnidadesPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {enterpriseState.departments.map((d) => (
+                      {departments.map((d) => (
                         <SelectItem key={d.id} value={d.id}>
                           {d.name}
                         </SelectItem>
@@ -663,8 +655,8 @@ export function UnidadesPage() {
           </Card>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {enterpriseState.sectors.map((s) => {
-              const dept = enterpriseState.departments.find((d) => d.id === s.departmentId);
+            {sectors.map((s) => {
+              const dept = departments.find((d) => d.id === s.departmentId);
               return (
                 <Card key={s.id}>
                   <CardContent className="space-y-2 pt-6">
@@ -691,7 +683,7 @@ export function UnidadesPage() {
                     </div>
                     <p className="text-xs text-muted-foreground">Unidade: {s.unitName}</p>
                     <p className="text-xs font-medium">
-                      Supervisor: {s.supervisorName} • {s.checklistCount} checklists
+                      Supervisor: {s.supervisorName || "não informado"} • SLA {s.slaMinutes} min
                     </p>
                   </CardContent>
                 </Card>

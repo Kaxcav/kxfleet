@@ -57,6 +57,10 @@ func (a *API) Routes() http.Handler {
 	r.Get("/financial/invoices", a.listFinancialInvoices)
 	r.Post("/financial/invoices", a.createFinancialInvoice)
 	r.Post("/financial/invoices/{id}/reconcile", a.reconcileInvoice)
+	r.Get("/org", a.listOrg)
+	r.Post("/org/companies", a.createCompany)
+	r.Post("/org/departments", a.createDepartment)
+	r.Post("/org/sectors", a.createSector)
 	r.Get("/registries", a.listRegistries)
 	r.Post("/custom-fields", a.createCustomField)
 	r.Post("/drivers", a.createDriver)
@@ -732,6 +736,80 @@ func (a *API) reconcileInvoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, invoice)
+}
+
+func (a *API) listOrg(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	companies, err := a.svc.ListCompanies(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	departments, err := a.svc.ListDepartments(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	sectors, err := a.svc.ListSectors(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"companies": companies, "departments": departments, "sectors": sectors})
+}
+
+func (a *API) createCompany(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in Company
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateCompany(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) createDepartment(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in Department
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateDepartment(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) createSector(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in Sector
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.CreateSector(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
 }
 
 func (a *API) listRegistries(w http.ResponseWriter, r *http.Request) {
