@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Braces, CheckCircle2, ClipboardCheck, ExternalLink, FileClock, FileSpreadsheet, Link2, Mail, MessageSquareText, Plus, ShieldCheck, Truck, Upload, UsersRound, Wrench } from "lucide-react";
+import { Braces, CheckCircle2, ClipboardCheck, FileClock, FileSpreadsheet, Link2, Mail, MessageSquareText, Plus, ShieldCheck, Truck, Upload, UsersRound, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import {
   Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, Dialog,

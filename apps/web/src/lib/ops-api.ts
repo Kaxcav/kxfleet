@@ -471,34 +471,6 @@ export interface ExternalPortalPayload {
   data: Record<string, unknown>;
 }
 
-const fallbackStore = {
-  serviceCenters: [
-    { id: "sc-01", name: "Oficina Central — Box 01", cnpj: "14.289.102/0001-90", city: "São Bernardo do Campo", state: "SP", lat: -23.6914, lng: -46.5646, distance_km: 1.8, rating: 4.9, segments: ["Motor", "Freios", "Suspensão", "Preventiva"], active_orders: 4, capacity_boxes: 6, phone: "(11) 4122-9000", homologated: true },
-    { id: "sc-02", name: "Diesel Norte — Box 03", cnpj: "28.901.443/0001-12", city: "Guarulhos", state: "SP", lat: -23.4543, lng: -46.5337, distance_km: 24.5, rating: 4.7, segments: ["Elétrica", "Injeção Eletrônica", "Arrefecimento"], active_orders: 2, capacity_boxes: 4, phone: "(11) 2408-3310", homologated: true },
-    { id: "sc-03", name: "Oficina Betim — Box 02", cnpj: "33.119.874/0001-55", city: "Betim", state: "MG", lat: -19.9678, lng: -44.1983, distance_km: 4.2, rating: 4.8, segments: ["Borracharia", "Alinhamento", "Baú", "Cabine"], active_orders: 3, capacity_boxes: 5, phone: "(31) 3591-4400", homologated: true },
-    { id: "sc-04", name: "Parada Rápida — Box 04", cnpj: "41.882.009/0001-08", city: "Porto Alegre", state: "RS", lat: -30.0346, lng: -51.2177, distance_km: 6.1, rating: 4.6, segments: ["Freios", "Direção", "Óleo e Filtros"], active_orders: 1, capacity_boxes: 4, phone: "(51) 3340-1200", homologated: true },
-  ] as ServiceCenter[],
-  distributors: [
-    { id: "diesel-norte", name: "Diesel Norte Distribuidora", cnpj: "11.440.998/0001-30", city: "São Paulo", state: "SP", lat: -23.5201, lng: -46.5912, distance_km: 12.4, rating: 4.9, categories: ["Freios", "Motor", "Filtros"], lead_days: 2, on_time_pct: 97.4, warranty_open: 0, homologated_since: "2023" },
-    { id: "rodobens", name: "Rodobens Comercial Pesados", cnpj: "60.891.220/0001-71", city: "São Bernardo do Campo", state: "SP", lat: -23.6811, lng: -46.5502, distance_km: 3.1, rating: 4.8, categories: ["Suspensão", "Contra-golpe", "Cabine"], lead_days: 3, on_time_pct: 94.8, warranty_open: 1, homologated_since: "2022" },
-    { id: "pneus-forte", name: "Pneus Forte Atacado", cnpj: "19.773.104/0001-88", city: "Betim", state: "MG", lat: -19.9512, lng: -44.1811, distance_km: 5.6, rating: 4.9, categories: ["Pneus", "Rodas", "Borracharia"], lead_days: 1, on_time_pct: 98.6, warranty_open: 0, homologated_since: "2024" },
-  ] as Distributor[],
-  stockItems: [
-    { id: "stk-01", part_id: "contra-golpe", sku: "CG-290-01", name: "Kit contra-golpe quinta roda Jost", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", aisle: "Rua A", shelf: "Prat. 02", bin: "Pos. 04", abc_curve: "A", balance: 18, reserved: 2, minimum: 12, reorder_point: 16, unit_cost: 890, qr_code: "KX-STK-CG29001-SBC", label_printed_at: new Date(Date.now() - 86400_000).toISOString() },
-    { id: "stk-02", part_id: "borrachao", sku: "BR-UN-14", name: "Borrachão de para-lama reforçado", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", aisle: "Rua B", shelf: "Prat. 01", bin: "Pos. 09", abc_curve: "B", balance: 8, reserved: 1, minimum: 10, reorder_point: 14, unit_cost: 145.9, qr_code: "KX-STK-BRUN14-SBC" },
-    { id: "stk-03", part_id: "freio", sku: "FR-22-095", name: "Kit freio de serviço e válvula relé Knorr", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", aisle: "Rua A", shelf: "Prat. 01", bin: "Pos. 01", abc_curve: "A", balance: 3, reserved: 1, minimum: 5, reorder_point: 8, unit_cost: 1280, qr_code: "KX-STK-FR22095-SBC" },
-    { id: "stk-04", part_id: "para-brisa", sku: "PB-LAM-440", name: "Para-brisa laminado verde degradê FH", unit_id: "unit-betim", unit_name: "Betim", aisle: "Rua C", shelf: "Prat. Vidros", bin: "Box 02", abc_curve: "A", balance: 2, reserved: 1, minimum: 4, reorder_point: 6, unit_cost: 2190, qr_code: "KX-STK-PBLAM440-BTG" },
-    { id: "stk-05", part_id: "pneus", sku: "PN-29580-R225", name: "Pneu 295/80 R22.5 Michelin X Multi Z", unit_id: "unit-betim", unit_name: "Betim", aisle: "Rua D", shelf: "Porta-Pneus", bin: "Lote 12", abc_curve: "A", balance: 12, reserved: 4, minimum: 8, reorder_point: 12, unit_cost: 2380, qr_code: "KX-STK-PN29580-BTG", label_printed_at: new Date(Date.now() - 172800_000).toISOString() },
-    { id: "stk-06", part_id: "oleo", sku: "OL-10W40-KIT", name: "Filtro + Óleo Motor 10W40 Sintético (40L)", unit_id: "unit-sbc", unit_name: "São Bernardo/SP", aisle: "Rua B", shelf: "Prat. 04", bin: "Tambor 02", abc_curve: "B", balance: 30, reserved: 3, minimum: 20, reorder_point: 25, unit_cost: 735, qr_code: "KX-STK-OL10W40-SBC" },
-  ] as StockInventoryItem[],
-  customFields: [
-    { id: "cf-01", code: "horimetro_motor", label: "Horímetro do Motor (h)", entity: "vehicle", group_name: "Telemetria & Preventiva", field_type: "NUMERIC", required: true, options: [], auto_updated_by_question: "horimetro_atual" },
-    { id: "cf-02", code: "fabricante_quinta_roda", label: "Fabricante da Quinta Roda", entity: "vehicle", group_name: "Acoplamento & Implemento", field_type: "SINGLE_CHOICE", required: false, options: ["Jost", "Fontaine", "Maxion"] },
-    { id: "cf-03", code: "numero_lacre_bau", label: "Número do Lacre de Carga", entity: "checklist", group_name: "Segurança Patrimonial", field_type: "TEXT", required: true, options: [] },
-    { id: "cf-04", code: "custo_hora_box", label: "Taxa Hora Técnica Homologada", entity: "service_order", group_name: "Custos de Oficina", field_type: "CURRENCY", required: true, options: [] },
-  ] as CustomFieldDef[],
-};
-
 export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
   const referenceTotal = acq.items.reduce((sum, item) => sum + item.reference_price * item.quantity, 0);
   let quotedReferenceTotal = 0;
@@ -585,38 +557,6 @@ export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
     },
     single_supplier_best: singleBest,
   };
-}
-
-async function requestOps<T>(path: string, init: RequestInit | undefined, fallback: () => T): Promise<T> {
-  try {
-    const headers = new Headers(init?.headers);
-    headers.set("Content-Type", "application/json");
-    const tenant = getActiveTenant();
-    if (tenant) headers.set("X-Tenant-Id", tenant);
-    const csrf = getCsrfToken();
-    if (csrf && init?.method && init.method !== "GET" && init.method !== "HEAD") {
-      headers.set("X-CSRF-Token", csrf);
-    }
-    const response = await fetch(`${API_URL}${path}`, {
-      ...init,
-      headers,
-      credentials: "include",
-    });
-    if (!response.ok) return fallback();
-    const data = (await response.json()) as T & { __use_fallback?: boolean };
-    if (data && typeof data === "object" && "__use_fallback" in data && data.__use_fallback) {
-      return fallback();
-    }
-    return data;
-  } catch {
-    return fallback();
-  }
-}
-
-function firstItem<T>(arr: T[]): T {
-  const item = arr[0];
-  if (!item) throw new Error("Empty fallback array");
-  return item;
 }
 
 // Módulos com backend relacional real (Serviços/OS e Peças, migration 0015): sem
