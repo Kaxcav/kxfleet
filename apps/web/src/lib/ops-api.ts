@@ -424,6 +424,18 @@ export interface BulkUploadJob {
   created_at: string;
 }
 
+export type ImportEntity = "vehicles" | "drivers";
+
+export interface ImportRowError {
+  line: number;
+  message: string;
+}
+
+export interface ImportResult {
+  job: BulkUploadJob;
+  errors: ImportRowError[];
+}
+
 export interface VisualAiModel {
   id: string;
   name: string;
@@ -620,6 +632,26 @@ async function requestOpsStrict<T>(path: string, init?: RequestInit): Promise<T>
   return (await response.json()) as T;
 }
 
+async function postMultipart<T>(path: string, form: FormData): Promise<T> {
+  const headers = new Headers();
+  const tenant = getActiveTenant();
+  if (tenant) headers.set("X-Tenant-Id", tenant);
+  const csrf = getCsrfToken();
+  if (csrf) headers.set("X-CSRF-Token", csrf);
+  const response = await fetch(`${API_URL}${path}`, { method: "POST", headers, body: form, credentials: "include" });
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    try {
+      const body = (await response.json()) as { error?: string };
+      if (body?.error) detail = body.error;
+    } catch {
+      /* resposta sem corpo JSON */
+    }
+    throw new Error(detail);
+  }
+  return (await response.json()) as T;
+}
+
 export const opsApi = {
   listBoards: () =>
     requestOpsStrict<{ items: KanbanBoard[]; offenders: OffenderMetric[] }>("/ops/boards"),
@@ -744,8 +776,13 @@ export const opsApi = {
       method: "POST",
       body: JSON.stringify({ to, variables }),
     }),
-  createUploadJob: (payload: Partial<BulkUploadJob>) =>
-    requestOpsStrict<BulkUploadJob>("/ops/upload-jobs", { method: "POST", body: JSON.stringify(payload) }),
+  importRegistry: (entity: ImportEntity, file: File) => {
+    const form = new FormData();
+    form.append("entity", entity);
+    form.append("file", file);
+    return postMultipart<ImportResult>("/ops/upload-jobs/import", form);
+  },
+  importTemplateUrl: (entity: ImportEntity) => `${API_URL}/ops/upload-jobs/template?entity=${entity}`,
   listMLModels: () => requestOpsStrict<{ items: VisualAiModel[]; categories: NCCategoryOption[] }>("/ops/ml-models"),
   createMLModel: (payload: Partial<VisualAiModel>) =>
     requestOpsStrict<VisualAiModel>("/ops/ml-models", { method: "POST", body: JSON.stringify(payload) }),

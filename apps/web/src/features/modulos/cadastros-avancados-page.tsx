@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Braces, CheckCircle2, ClipboardCheck, FileClock, FileSpreadsheet, Link2, Mail, MessageSquareText, Plus, Send, ShieldCheck, Truck, Upload, UsersRound, Wrench } from "lucide-react";
 import { toast } from "sonner";
@@ -9,8 +9,9 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger,
 } from "ui";
 import { ApiError, api, errorFrom } from "../../lib/api";
-import { opsApi, type CommTemplate, type CustomFieldDef } from "../../lib/ops-api";
+import { opsApi, type CommTemplate, type CustomFieldDef, type ImportEntity, type ImportResult } from "../../lib/ops-api";
 import { unwrap } from "../shared/api";
+import { downloadFile } from "../shared/download";
 import { ErrorState, formatDate, formatDateTime, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
 
@@ -466,6 +467,69 @@ function PublicPortalLinks() {
   </div>;
 }
 
+function ImportResultPanel({ result }: { result: ImportResult }) {
+  const { job, errors } = result;
+  return <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <Badge variant={job.status === "completed" ? "secondary" : "destructive"}>{job.status === "completed" ? "Concluído" : "Falhou"}</Badge>
+      <span className="font-mono tabular-nums">{job.processed_rows} importada(s)</span>
+      <span aria-hidden="true">·</span>
+      <span className="font-mono tabular-nums">{job.error_rows} com erro</span>
+      <span aria-hidden="true">·</span>
+      <span className="text-muted-foreground">{job.total_rows} linha(s) no total</span>
+    </div>
+    {errors.length > 0
+      ? <div className="max-h-56 overflow-auto"><Table><TableHeader><TableRow><TableHead className="w-24">Linha</TableHead><TableHead>Erro</TableHead></TableRow></TableHeader><TableBody>{errors.map((rowError) => <TableRow key={rowError.line}><TableCell className="font-mono tabular-nums">{rowError.line}</TableCell><TableCell>{rowError.message}</TableCell></TableRow>)}</TableBody></Table></div>
+      : <p className="text-sm text-muted-foreground">Todas as linhas foram importadas sem erros.</p>}
+  </div>;
+}
+
+function ImportPanel() {
+  const queryClient = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [entity, setEntity] = useState<ImportEntity>("vehicles");
+  const [file, setFile] = useState<File | null>(null);
+  const [result, setResult] = useState<ImportResult | null>(null);
+
+  const importMutation = useMutation({
+    mutationFn: () => {
+      if (!file) throw new Error("Selecione um arquivo .csv ou .xlsx.");
+      return opsApi.importRegistry(entity, file);
+    },
+    onSuccess: (res) => {
+      setResult(res);
+      if (res.job.error_rows > 0) toast.warning(`${res.job.processed_rows} linha(s) importada(s), ${res.job.error_rows} com erro.`);
+      else toast.success(`${res.job.processed_rows} linha(s) importada(s).`);
+      setFile(null);
+      if (inputRef.current) inputRef.current.value = "";
+      void queryClient.invalidateQueries({ queryKey: registriesQueryKey });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const downloadMutation = useMutation({
+    mutationFn: () => downloadFile(opsApi.importTemplateUrl(entity), `modelo_${entity}.xlsx`),
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  const entityLabel = entity === "vehicles" ? "veículos" : "motoristas";
+
+  return <Card>
+    <CardHeader><CardTitle className="flex items-center gap-2"><Upload className="size-5" aria-hidden="true" />Importar {entityLabel} em massa</CardTitle><CardDescription>Baixe o modelo, preencha com os dados reais e envie um arquivo .csv ou .xlsx (até 5 MiB, 5000 linhas). A unidade é casada por código ou nome; linhas inválidas são reportadas sem interromper o lote.</CardDescription></CardHeader>
+    <CardContent className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,14rem)_1fr]">
+        <div><Label htmlFor="import-entity">Entidade</Label><Select value={entity} onValueChange={(value) => { setEntity(value as ImportEntity); setResult(null); }}><SelectTrigger id="import-entity" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="vehicles">Veículos</SelectItem><SelectItem value="drivers">Motoristas</SelectItem></SelectContent></Select></div>
+        <div><Label htmlFor="import-file">Arquivo</Label><Input ref={inputRef} id="import-file" className="mt-2" type="file" accept=".csv,.xlsx" onChange={(event) => { setFile(event.target.files?.[0] ?? null); setResult(null); }} /></div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={() => downloadMutation.mutate()} disabled={downloadMutation.isPending}><FileSpreadsheet aria-hidden="true" />Baixar modelo</Button>
+        <Button onClick={() => importMutation.mutate()} disabled={!file || importMutation.isPending}><Upload aria-hidden="true" />{importMutation.isPending ? "Importando…" : "Importar"}</Button>
+      </div>
+      {result ? <ImportResultPanel result={result} /> : null}
+    </CardContent>
+  </Card>;
+}
+
 export function CadastrosAvancadosPage() {
   const [activeTab, setActiveTab] = useState("drivers");
   const [driverDialogOpen, setDriverDialogOpen] = useState(false);
@@ -518,7 +582,8 @@ export function CadastrosAvancadosPage() {
 
       <TabsContent value="templates" className="mt-4"><TemplateStudio templates={comm_templates} /></TabsContent>
 
-      <TabsContent value="uploads" className="mt-4">
+      <TabsContent value="uploads" className="mt-4 space-y-4">
+        <ImportPanel />
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><FileSpreadsheet className="size-5" aria-hidden="true" />Cargas em Massa (Uploads CSV/XLSX)</CardTitle><CardDescription>Histórico de lotes, linhas processadas e ocorrências de importação.</CardDescription></CardHeader>
           <CardContent>{uploads.length === 0 ? <EmptyState icon={Upload} title="Nenhuma carga importada" description="O histórico de importações CSV e XLSX aparecerá aqui após o primeiro lote." /> : <Table><TableHeader><TableRow><TableHead>Arquivo</TableHead><TableHead>Entidade</TableHead><TableHead>Processamento</TableHead><TableHead>Total de linhas</TableHead><TableHead>Erros</TableHead><TableHead>Status</TableHead><TableHead>Importado em</TableHead></TableRow></TableHeader><TableBody>{uploads.map((upload) => {

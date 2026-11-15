@@ -294,33 +294,3 @@ func (s *Service) ListUploadJobs(ctx context.Context, scope kxdb.Scope) ([]BulkU
 	}
 	return items, nil
 }
-
-func (s *Service) CreateUploadJob(ctx context.Context, scope kxdb.Scope, in BulkUploadJob) (BulkUploadJob, error) {
-	if strings.TrimSpace(in.Filename) == "" {
-		return BulkUploadJob{}, validationError("filename é obrigatório")
-	}
-	status := in.Status
-	if status != "pending" && status != "processing" && status != "completed" && status != "failed" {
-		status = "pending"
-	}
-	var out BulkUploadJob
-	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		var id string
-		err := tx.QueryRow(ctx, `
-		  insert into upload_jobs
-		    (tenant_id, entity, filename, total_rows, processed_rows, error_rows, status)
-		  values ($1::uuid, $2, $3, $4, $5, $6, $7)
-		  returning id::text`,
-			scope.TenantID.String(), in.Entity, in.Filename, in.TotalRows, in.ProcessedRows, in.ErrorRows, status,
-		).Scan(&id)
-		if err != nil {
-			return mapWriteError(err)
-		}
-		out, err = scanUploadJob(tx.QueryRow(ctx, uploadJobSelect+` where id = $1::uuid`, id))
-		return err
-	})
-	if err != nil {
-		return BulkUploadJob{}, err
-	}
-	return out, nil
-}

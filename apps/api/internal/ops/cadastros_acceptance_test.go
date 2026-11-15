@@ -109,32 +109,60 @@ func TestCadastrosAcceptance(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, templates, 2)
 
-	job1, err := env.svc.CreateUploadJob(ctx, scopeA, ops.BulkUploadJob{
-		Entity:        "vehicles",
-		Filename:      "frota.xlsx",
-		TotalRows:     100,
-		ProcessedRows: 98,
-		ErrorRows:     2,
-		Status:        "completed",
+	// Importação real de veículos: resolve unidade por nome e por código, pula
+	// linha em branco, e isola placa duplicada (savepoint) e tipo inválido como
+	// erros de linha sem abortar o lote.
+	vehicleJob, vehicleErrs, err := env.svc.ImportRegistry(ctx, scopeA, "vehicles", "frota.xlsx", [][]string{
+		{"placa", "tipo", "marca", "unidade", "status"},
+		{"IMP1A23", "caminhão", "Volvo", "Unidade Cadastros", "ativo"},
+		{"IMP2B34", "carreta", "Randon", "UND-CAD", "ativo"},
+		{"", "", "", "", ""},
+		{"IMP1A23", "van", "Fiat", "", "ativo"},
+		{"IMP3C45", "foguete", "X", "", "ativo"},
 	})
 	require.NoError(t, err)
-	require.NotEmpty(t, job1.ID)
-	require.Equal(t, "completed", job1.Status)
-	require.Equal(t, 100, job1.TotalRows)
-	require.NotEmpty(t, job1.CreatedAt)
+	require.NotEmpty(t, vehicleJob.ID)
+	require.Equal(t, "vehicles", vehicleJob.Entity)
+	require.Equal(t, "completed", vehicleJob.Status)
+	require.Equal(t, 2, vehicleJob.ProcessedRows)
+	require.Equal(t, 2, vehicleJob.ErrorRows)
+	require.Equal(t, 4, vehicleJob.TotalRows)
+	require.Len(t, vehicleErrs, 2)
+	require.Equal(t, 5, vehicleErrs[0].Line)
+	require.Equal(t, 6, vehicleErrs[1].Line)
 
-	_, err = env.svc.CreateUploadJob(ctx, scopeA, ops.BulkUploadJob{
-		Filename: "",
+	var importedUnit string
+	require.NoError(t, env.pools.Worker.QueryRow(ctx,
+		`select unit_id::text from vehicles where tenant_id = $1 and plate = 'IMP1A23'`, tenantA).Scan(&importedUnit))
+	require.Equal(t, unitA.String(), importedUnit)
+
+	// Importação real de motoristas: mascara CPF, normaliza data DD/MM/YYYY e
+	// reporta nome ausente, data inválida e unidade inexistente por linha.
+	driverJob, driverErrs, err := env.svc.ImportRegistry(ctx, scopeA, "drivers", "motoristas.csv", [][]string{
+		{"nome", "cpf", "cnh_validade", "unidade", "status"},
+		{"Pedro Rocha", "123.456.789-01", "20/03/2028", "UND-CAD", "ativo"},
+		{"", "", "", "", "x"},
+		{"Lucia", "", "32/13/2000", "", "ativo"},
+		{"Rita", "", "", "Inexistente", "ativo"},
 	})
+	require.NoError(t, err)
+	require.Equal(t, "completed", driverJob.Status)
+	require.Equal(t, 1, driverJob.ProcessedRows)
+	require.Equal(t, 3, driverJob.ErrorRows)
+	require.Equal(t, 4, driverJob.TotalRows)
+	require.Len(t, driverErrs, 3)
+
+	var cpfStored, cnhStored string
+	require.NoError(t, env.pools.Worker.QueryRow(ctx,
+		`select cpf_masked, coalesce(to_char(cnh_expires_at, 'YYYY-MM-DD'), '') from drivers where tenant_id = $1 and name = 'Pedro Rocha'`, tenantA).Scan(&cpfStored, &cnhStored))
+	require.Equal(t, "***.456.789-**", cpfStored)
+	require.Equal(t, "2028-03-20", cnhStored)
+
+	// Guardas que falham antes de abrir transação: não geram job.
+	_, _, err = env.svc.ImportRegistry(ctx, scopeA, "vehicles", "vazio.xlsx", [][]string{{"placa"}})
 	require.Error(t, err)
-
-	job2, err := env.svc.CreateUploadJob(ctx, scopeA, ops.BulkUploadJob{
-		Filename: "motoristas.csv",
-		Status:   "invalid",
-	})
-	require.NoError(t, err)
-	require.NotEmpty(t, job2.ID)
-	require.Equal(t, "pending", job2.Status)
+	_, _, err = env.svc.ImportRegistry(ctx, scopeA, "clientes", "x.csv", [][]string{{"a"}, {"b"}})
+	require.Error(t, err)
 
 	jobs, err := env.svc.ListUploadJobs(ctx, scopeA)
 	require.NoError(t, err)
