@@ -1,8 +1,8 @@
 import * as Location from "expo-location";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useRef, useState, type ComponentRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Text, View } from "react-native";
-import SignatureCanvas from "react-native-signature-canvas";
+import SignatureCanvas, { type SignatureViewRef } from "react-native-signature-canvas";
 import { v7 as uuidv7 } from "uuid";
 
 import { enqueueInspection, getDraft, saveDraft } from "../../../src/db/database";
@@ -19,7 +19,7 @@ export default function FinishScreen() {
   const router = useRouter();
   const colors = useColors();
   const online = useAppStore((state) => state.online);
-  const signatureRef = useRef<ComponentRef<typeof SignatureCanvas>>(null);
+  const signatureRef = useRef<SignatureViewRef>(null);
   const [draft, setDraft] = useState<InspectionDraft>();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
