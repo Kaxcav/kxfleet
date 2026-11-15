@@ -513,11 +513,11 @@ export function IndicadoresPage() {
                               ) : w.chartType === "kpi" ? (
                                 <div className="w-full self-center text-center space-y-2">
                                   <div className="text-2xl font-bold font-mono">
-                                    {formatMetricValue(w.metric, dataPoints[0]!.value)}
+                                    {formatMetricValue(w.metric, (dataPoints[0]?.value ?? 0))}
                                   </div>
                                   <div className="text-xs text-muted-foreground">
-                                    Maior grupo: {formatDimensionLabel(w.dimension, dataPoints[0]!.label)} (
-                                    {dataPoints[0]!.count} itens)
+                                    Maior grupo: {formatDimensionLabel(w.dimension, (dataPoints[0]?.label ?? ""))} (
+                                    {(dataPoints[0]?.count ?? 0)} itens)
                                   </div>
                                   <div className="text-[11px] text-muted-foreground">
                                     {dataPoints.length} grupo(s) no período
