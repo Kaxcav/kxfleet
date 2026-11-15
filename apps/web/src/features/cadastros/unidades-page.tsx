@@ -189,7 +189,7 @@ export function UnidadesPage() {
       ],
     }));
     setCompanyForm((prev) => ({ ...prev, name: "", cnpj: "" }));
-    toast.success("Empresa / Filial CNPJ cadastrada e vinculada ao Tenant Entra ID.");
+    toast.success("Empresa salva neste navegador. Ainda não há persistência no servidor nem vínculo com o Entra ID.");
   };
 
   const handleCreateDepartment = (e: FormEvent) => {
@@ -214,7 +214,7 @@ export function UnidadesPage() {
       ],
     }));
     setDeptForm((prev) => ({ ...prev, name: "", code: "", managerName: "" }));
-    toast.success("Departamento criado e mapeado ao Security Group do Office 365.");
+    toast.success("Departamento salvo neste navegador. O mapeamento com o Security Group ainda não é aplicado no servidor.");
   };
 
   const handleCreateSector = (e: FormEvent) => {
@@ -241,7 +241,7 @@ export function UnidadesPage() {
       ],
     }));
     setSectorForm((prev) => ({ ...prev, name: "", code: "" }));
-    toast.success("Setor operacional criado e disponível nos Checklists e no Fluxo DAG.");
+    toast.success("Setor salvo neste navegador. Ainda não é persistido no servidor.");
   };
 
   const units = queryUnits.data?.pages.flatMap((page) => page.items) ?? [];

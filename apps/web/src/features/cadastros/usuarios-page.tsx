@@ -133,10 +133,8 @@ export function UsuariosPage() {
   const columns: EnterpriseExcelGridColumn<UserWithMemberships>[] = [
     { key: "name", label: "Nome", getValue: u => u.user.name },
     { key: "email", label: "E-mail Corporativo (UPN)", getValue: u => u.user.email },
-    { key: "status", label: "Status SSO/MFA", getValue: u => u.user.status, renderCell: u => <Badge variant={u.user.status === "active" ? "secondary" : "destructive"}>{u.user.status === "active" ? "Ativo (SSO OK)" : "Suspenso"}</Badge> },
+    { key: "status", label: "Status", getValue: u => u.user.status, renderCell: u => <Badge variant={u.user.status === "active" ? "secondary" : "destructive"}>{u.user.status === "active" ? "Ativo (SSO OK)" : "Suspenso"}</Badge> },
     { key: "roles", label: "Papéis RBAC", getValue: u => u.memberships.map(m => roleLabels[m.role]).join(", ") },
-    { key: "dept", label: "Departamento/Setor", getValue: () => "Corporativo" },
-    { key: "group", label: "Security Group (Entra ID)", getValue: () => "GRP-O365-COLABORADORES" },
     { key: "actions", label: "Ações", getValue: () => "", renderCell: u => <div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => openMemberships(u)}><KeyRound className="size-3.5 mr-1" aria-hidden="true" />Acessos</Button><Button size="sm" variant="outline" onClick={() => openDriver(u)}><Pencil className="size-3.5 mr-1" aria-hidden="true" />CNH</Button></div> }
   ];
 

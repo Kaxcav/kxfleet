@@ -626,7 +626,7 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                   <div>
                     <p className="font-semibold">{name || "Nome do tenant"}</p>
                     <p className="text-xs text-muted-foreground">
-                      Densidade: {enterpriseState.layout.density} • SSO O365 Ativo
+                      Densidade: {enterpriseState.layout.density}
                     </p>
                   </div>
                 </div>
