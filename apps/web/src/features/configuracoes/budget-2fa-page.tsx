@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { QRCodeSVG } from "qrcode.react";
 import { Check, Copy, KeyRound, ShieldCheck, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -253,11 +254,24 @@ export function Budget2faPage() {
                 </Alert>
 
                 <p className="text-sm text-muted-foreground">
-                  Abra seu app autenticador, escolha &apos;inserir chave de configuração&apos; / conta manual, e digite esta chave (tipo: baseada em tempo).
+                  Abra seu app autenticador e escaneie o QR Code abaixo. Se preferir, escolha &apos;inserir chave de configuração&apos; / conta manual e digite a chave (tipo: baseada em tempo).
                 </p>
 
+                <div className="flex flex-col items-center gap-2">
+                  <div className="rounded-lg border border-border bg-white p-4">
+                    <QRCodeSVG
+                      value={enrollment.otpauth_uri}
+                      size={180}
+                      level="M"
+                      marginSize={0}
+                      aria-label="QR Code para cadastro do autenticador"
+                    />
+                  </div>
+                  <span className="text-xs text-muted-foreground">Escaneie com o app autenticador</span>
+                </div>
+
                 <div className="space-y-2">
-                  <Label htmlFor="budget-2fa-secret">Chave secreta (Base32)</Label>
+                  <Label htmlFor="budget-2fa-secret">Ou insira a chave manualmente (Base32)</Label>
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <code
                       id="budget-2fa-secret"
