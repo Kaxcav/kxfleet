@@ -347,8 +347,11 @@ func (s *Service) ReviewVisionDetection(ctx context.Context, scope kxdb.Scope, d
 	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
 		var checklistID uuid.UUID
 		var itemCode, label, severity, curStatus string
+		// FOR UPDATE serializa revisões concorrentes do mesmo achado: uma segunda
+		// requisição 'confirm' bloqueia até o commit da primeira e então lê o
+		// status já alterado, evitando dupla abertura de NC (TOCTOU).
 		e := tx.QueryRow(ctx, `select checklist_id, item_code, label, severity, status
-			from vision_detections where id = $1`, did).Scan(&checklistID, &itemCode, &label, &severity, &curStatus)
+			from vision_detections where id = $1 for update`, did).Scan(&checklistID, &itemCode, &label, &severity, &curStatus)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return validationError("detecção não encontrada")
 		}
