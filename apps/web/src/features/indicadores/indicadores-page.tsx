@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import {
   DashboardWidget,
@@ -25,34 +25,119 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  Skeleton,
 } from "ui";
 import { api } from "../../lib/api";
-import { periodDates, unwrap, useBusinessContext, type Dashboard, type WidgetId } from "../shared/api";
+import {
+  dateTimeEnd,
+  dateTimeStart,
+  periodDates,
+  unwrap,
+  useBusinessContext,
+  type Dashboard,
+  type WidgetId,
+} from "../shared/api";
 import { ErrorState, FreshnessWarning, PageHeader, WidgetSkeleton } from "../shared/states";
 import { drillTarget, normalizeWidget, widgetsByTab, type DashboardTab } from "./widgets";
-import { Sparkles, BarChart3, Plus, ShieldAlert, Lightbulb, Search, Trash2, Copy } from "lucide-react";
+import { BarChart3, Plus, ShieldAlert, Lightbulb, Trash2, Copy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { useEnterpriseStore, type CustomBiWidgetConfig } from "../../lib/enterprise-lgpd";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
+import { opsApi, type BiDataPoint, type BiDimension, type BiMetric } from "../../lib/ops-api";
 
 type ExtendedTab = DashboardTab | "bi-studio";
-type BiMetric = CustomBiWidgetConfig["metric"];
-type BiDimension = CustomBiWidgetConfig["dimension"];
 type BiChartType = CustomBiWidgetConfig["chartType"];
+
+interface StoredBiWidgetConfig {
+  id: string;
+  title: string;
+  templateVersionId?: string;
+  templateId?: string;
+  templateName: string;
+  itemCode?: string;
+  itemLabel?: string;
+  dimension: BiDimension;
+  metric: BiMetric;
+  chartType: BiChartType;
+}
 
 interface BiExcelRow {
   id: string;
   widgetTitle: string;
-  metric: BiMetric;
-  dimension: BiDimension;
+  metric: string;
+  dimension: string;
   label: string;
   value: number;
-  dept: string;
+  count: number;
   anomaly: string;
 }
 
+const VALID_METRICS: readonly BiMetric[] = ["rejection_rate", "avg_numeric_value", "nok_count", "total_count"];
+const VALID_DIMENSIONS: readonly BiDimension[] = ["unit", "result", "severity"];
+
+const METRIC_LABELS: Record<BiMetric, string> = {
+  rejection_rate: "Taxa de Reprovação (%)",
+  avg_numeric_value: "Média Numérica",
+  nok_count: "Contagem de Reprovações (NOK)",
+  total_count: "Total de Itens Avaliados",
+};
+
+const DIMENSION_LABELS: Record<BiDimension, string> = {
+  unit: "Unidade",
+  result: "Resultado",
+  severity: "Severidade",
+};
+
+const RESULT_LABELS: Record<string, string> = {
+  approved: "Aprovado",
+  approved_with_restrictions: "Com restrições",
+  rejected: "Reprovado",
+};
+
+const SEVERITY_LABELS: Record<string, string> = {
+  low: "Baixa",
+  medium: "Média",
+  high: "Alta",
+  critical: "Crítica",
+};
+
+function isValidMetric(value: unknown): value is BiMetric {
+  return typeof value === "string" && (VALID_METRICS as readonly string[]).includes(value);
+}
+
+function isValidDimension(value: unknown): value is BiDimension {
+  return typeof value === "string" && (VALID_DIMENSIONS as readonly string[]).includes(value);
+}
+
+function formatDimensionLabel(dimension: BiDimension, raw: string): string {
+  if (dimension === "result") return RESULT_LABELS[raw] ?? raw;
+  if (dimension === "severity") return SEVERITY_LABELS[raw] ?? raw;
+  return raw;
+}
+
+function formatMetricValue(metric: BiMetric, value: number): string {
+  if (metric === "rejection_rate") return `${value.toFixed(2)}%`;
+  if (metric === "avg_numeric_value") return Number.isInteger(value) ? String(value) : value.toFixed(2);
+  return String(Math.round(value));
+}
+
+function deriveRealInsight(metric: BiMetric, dimension: BiDimension, dataPoints: BiDataPoint[]): string | null {
+  if (dataPoints.length === 0) return null;
+  let topAnomaly: BiDataPoint | undefined;
+  for (const dp of dataPoints) {
+    if (!dp.anomaly) continue;
+    if (!topAnomaly || Math.abs(dp.zscore) > Math.abs(topAnomaly.zscore)) {
+      topAnomaly = dp;
+    }
+  }
+  if (!topAnomaly) return null;
+  const label = formatDimensionLabel(dimension, topAnomaly.label);
+  const zSign = topAnomaly.zscore >= 0 ? "+" : "";
+  return `Anomalia estatística em "${label}": ${formatMetricValue(metric, topAnomaly.value)} (Z-Score ${zSign}${topAnomaly.zscore.toFixed(2)}, ${topAnomaly.count} itens).`;
+}
+
 const tabs: { id: ExtendedTab; label: string }[] = [
-  { id: "bi-studio", label: "BI Studio Inteligente (LGPD)" },
+  { id: "bi-studio", label: "BI Personalizado" },
   { id: "vistorias", label: "Vistorias" },
   { id: "nao-conformidades", label: "Não conformidades" },
   { id: "veiculos", label: "Veículos Cegonha" },
@@ -74,6 +159,8 @@ function generateId(): string {
   return Math.random().toString(36).substring(2, 9);
 }
 
+const ALL_VALUE = "__all__";
+
 export function IndicadoresPage() {
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
@@ -81,23 +168,16 @@ export function IndicadoresPage() {
 
   const { tenantId, timeZone } = useBusinessContext();
   const dates = periodDates(search.period ?? "30d", search.from, search.to, timeZone);
+  const fromIso = dateTimeStart(dates.from, timeZone);
+  const toIso = dateTimeEnd(dates.to, timeZone);
 
   const query = useQuery<Dashboard>({
     queryKey: ["dashboard", tab, tenantId, search.unit, dates.from, dates.to],
     queryFn: async (): Promise<Dashboard> => {
-      if (tab === "bi-studio") {
-        return {
-          freshness_s: 0,
-          data_version: 1,
-          generated_at: new Date().toISOString(),
-          results: {},
-        };
-      }
       const dashTab = tab as DashboardTab;
       // Painel de indicadores NÃO inventa número: zero vistorias é o estado
       // normal de um cliente novo, e falha de consulta precisa aparecer como
-      // falha. Antes, zero e exceção eram substituídos por valores fictícios
-      // carimbados com generated_at de agora.
+      // falha.
       return unwrap(
         api.POST("/dashboards/{id}/query", {
           params: { path: { id: DASHBOARD_TAB_UUID[dashTab] } },
@@ -112,19 +192,106 @@ export function IndicadoresPage() {
     enabled: tab !== "bi-studio",
   });
 
-  const { state, update } = useEnterpriseStore();
-  const { customBiWidgets } = state;
+  const referenceQuery = useQuery({
+    queryKey: ["reference", tenantId],
+    queryFn: () => unwrap(api.GET("/sync/reference", { params: { query: {} } })),
+    enabled: tab === "bi-studio",
+  });
 
-  const [nlqQuery, setNlqQuery] = useState("");
+  const templateVersionOptions = useMemo(() => {
+    const out: {
+      versionId: string;
+      templateId: string;
+      templateName: string;
+      label: string;
+      items: { code: string; label: string; confidential: boolean }[];
+    }[] = [];
+    for (const ref of referenceQuery.data?.templates ?? []) {
+      for (const ver of ref.versions) {
+        const items: { code: string; label: string; confidential: boolean }[] = [];
+        for (const section of ver.schema?.sections ?? []) {
+          for (const item of section.items ?? []) {
+            items.push({
+              code: item.code,
+              label: item.label,
+              confidential: Boolean(item.confidential),
+            });
+          }
+        }
+        out.push({
+          versionId: ver.id,
+          templateId: ref.template.id,
+          templateName: ref.template.name,
+          label: `${ref.template.name} · v${ver.version}${ver.status === "published" ? " (Publicada)" : ""}`,
+          items,
+        });
+      }
+    }
+    return out;
+  }, [referenceQuery.data]);
+
+  const { state, update } = useEnterpriseStore();
+  const customBiWidgets = useMemo(
+    () => (Array.isArray(state.customBiWidgets) ? (state.customBiWidgets as unknown as StoredBiWidgetConfig[]) : []),
+    [state.customBiWidgets]
+  );
+
   const [isWidgetBuilderOpen, setIsWidgetBuilderOpen] = useState(false);
   const [isDlpWarningOpen, setIsDlpWarningOpen] = useState(false);
 
   const [wbTitle, setWbTitle] = useState("");
-  const [wbTemplate, setWbTemplate] = useState("Inspeção Técnica de Cegonha");
-  const [wbQuestion, setWbQuestion] = useState("twi");
+  const [wbTemplateVersionId, setWbTemplateVersionId] = useState<string>(ALL_VALUE);
+  const [wbItemCode, setWbItemCode] = useState<string>(ALL_VALUE);
   const [wbMetric, setWbMetric] = useState<BiMetric>("rejection_rate");
-  const [wbDimension, setWbDimension] = useState<BiDimension>("sector");
+  const [wbDimension, setWbDimension] = useState<BiDimension>("unit");
   const [wbType, setWbType] = useState<BiChartType>("bar");
+
+  const availableItems = useMemo(() => {
+    if (wbTemplateVersionId !== ALL_VALUE) {
+      const found = templateVersionOptions.find((opt) => opt.versionId === wbTemplateVersionId);
+      return found?.items ?? [];
+    }
+    const seen = new Map<string, { code: string; label: string; confidential: boolean }>();
+    for (const opt of templateVersionOptions) {
+      for (const item of opt.items) {
+        if (!seen.has(item.code)) {
+          seen.set(item.code, item);
+        }
+      }
+    }
+    return Array.from(seen.values());
+  }, [templateVersionOptions, wbTemplateVersionId]);
+
+  const widgetQueries = useQueries({
+    queries: customBiWidgets.map((w) => {
+      const valid = isValidMetric(w.metric) && isValidDimension(w.dimension);
+      return {
+        queryKey: [
+          "bi-aggregate",
+          tenantId,
+          w.id,
+          w.templateVersionId ?? "",
+          w.templateId ?? "",
+          w.itemCode ?? "",
+          w.metric,
+          w.dimension,
+          fromIso,
+          toIso,
+        ],
+        queryFn: () =>
+          opsApi.aggregateBi({
+            ...(w.templateVersionId ? { templateVersionId: w.templateVersionId } : {}),
+            ...(w.templateId ? { templateId: w.templateId } : {}),
+            ...(w.itemCode ? { itemCode: w.itemCode } : {}),
+            metric: w.metric,
+            dimension: w.dimension,
+            from: fromIso,
+            to: toIso,
+          }),
+        enabled: tab === "bi-studio" && valid,
+      };
+    }),
+  });
 
   const drill = (id: WidgetId, row?: Parameters<typeof drillTarget>[1]) => {
     const target = drillTarget(id, row);
@@ -141,94 +308,88 @@ export function IndicadoresPage() {
     });
   };
 
-  const handleNlqSubmit = (e?: FormEvent) => {
-    e?.preventDefault();
-    if (!nlqQuery.trim()) return;
-    toast.info("Processando linguagem natural nos dados dos checklists...", { duration: 900 });
-    setTimeout(() => {
-      toast.success("BI Inteligente gerado! Um novo widget foi adicionado ao painel.");
-      const newWidget: CustomBiWidgetConfig = {
-        id: `bi-w-${generateId()}`,
-        title: nlqQuery,
-        templateName: "Inspeção Técnica Cavalo + Carreta Cegonheira",
-        questionCode: "ai_nlq_generated",
-        questionLabel: "Cruzamento Automático de Subtipos de Checklist",
-        questionSubtype: "NLQ_IA",
-        dimension: "sector",
-        metric: "anomaly_zscore",
-        chartType: "bar",
-        isConfidentialBlocked: false,
-        insightText: `Análise preditiva gerada a partir de: "${nlqQuery}". Forte concentração identificada no Pátio Zero-KM Betim/MG (Z-Score +2.3).`,
-        dataPoints: [
-          { label: "Pátio Zero-KM Betim/MG", value: 45, department: "Operações Cegonheira", anomaly: true },
-          { label: "Oficina São Bernardo/SP", value: 20, department: "Manutenção & Engenharia" },
-          { label: "Portaria Recebimento", value: 12, department: "Operações Cegonheira" },
-        ],
-      };
-      update((p) => ({ ...p, customBiWidgets: [newWidget, ...p.customBiWidgets] }));
-      setNlqQuery("");
-    }, 600);
+  const handleTemplateVersionChange = (nextVersionId: string) => {
+    setWbTemplateVersionId(nextVersionId);
+    setWbItemCode(ALL_VALUE);
   };
 
   const handleCreateWidget = () => {
-    if (wbQuestion === "sigiloso") {
+    const selectedVersion =
+      wbTemplateVersionId !== ALL_VALUE
+        ? templateVersionOptions.find((opt) => opt.versionId === wbTemplateVersionId)
+        : undefined;
+    const selectedItem =
+      wbItemCode !== ALL_VALUE ? availableItems.find((item) => item.code === wbItemCode) : undefined;
+
+    if (selectedItem?.confidential) {
       setIsDlpWarningOpen(true);
       return;
     }
 
-    const newWidget: CustomBiWidgetConfig = {
+    const fallbackTitle = `${METRIC_LABELS[wbMetric]} por ${DIMENSION_LABELS[wbDimension]}${
+      selectedItem ? ` · ${selectedItem.label}` : ""
+    }`;
+
+    const newWidget: StoredBiWidgetConfig = {
       id: `bi-w-${generateId()}`,
-      title: wbTitle || "Novo BI Personalizado sobre Checklists",
-      templateName: wbTemplate,
-      questionCode: wbQuestion,
-      questionLabel: wbQuestion === "twi" ? "Profundidade TWI (mm)" : "Válvula de Freio (OK/NOK)",
-      questionSubtype: wbQuestion === "twi" ? "DECIMAL" : "SINGLE_CHOICE",
+      title: wbTitle.trim() || fallbackTitle,
+      ...(selectedVersion ? { templateVersionId: selectedVersion.versionId, templateId: selectedVersion.templateId } : {}),
+      templateName: selectedVersion?.templateName ?? "Todos os templates",
+      ...(selectedItem ? { itemCode: selectedItem.code, itemLabel: selectedItem.label } : {}),
       dimension: wbDimension,
       metric: wbMetric,
       chartType: wbType,
-      isConfidentialBlocked: false,
-      insightText: "Análise processada com proteção DLP ativa. Nenhuma exposição de campos sigilosos (LGPD Art. 46).",
-      dataPoints: [
-        { label: "Pátio Zero-KM", value: 34, department: "Operações Cegonheira" },
-        { label: "Oficina Manutenção", value: 21, department: "Manutenção" },
-        { label: "QSMS Liberação", value: 9, department: "QSMS & Segurança" },
-      ],
     };
-    update((p) => ({ ...p, customBiWidgets: [newWidget, ...p.customBiWidgets] }));
+
+    update((p) => {
+      const current = Array.isArray(p.customBiWidgets) ? (p.customBiWidgets as unknown as StoredBiWidgetConfig[]) : [];
+      const next: StoredBiWidgetConfig[] = [newWidget, ...current];
+      return { ...p, customBiWidgets: next as unknown as typeof p.customBiWidgets };
+    });
     setIsWidgetBuilderOpen(false);
+    setWbTitle("");
     toast.success("Widget de BI personalizado criado com sucesso.");
   };
 
   const deleteWidget = (id: string) => {
-    update((p) => ({ ...p, customBiWidgets: p.customBiWidgets.filter((w) => w.id !== id) }));
+    update((p) => {
+      const current = Array.isArray(p.customBiWidgets) ? (p.customBiWidgets as unknown as StoredBiWidgetConfig[]) : [];
+      const next = current.filter((w) => w.id !== id);
+      return { ...p, customBiWidgets: next as unknown as typeof p.customBiWidgets };
+    });
   };
 
-  const duplicateWidget = (w: CustomBiWidgetConfig) => {
-    update((p) => ({
-      ...p,
-      customBiWidgets: [{ ...w, id: `bi-w-${generateId()}`, title: `${w.title} (Cópia)` }, ...p.customBiWidgets],
-    }));
+  const duplicateWidget = (w: StoredBiWidgetConfig) => {
+    update((p) => {
+      const current = Array.isArray(p.customBiWidgets) ? (p.customBiWidgets as unknown as StoredBiWidgetConfig[]) : [];
+      const next: StoredBiWidgetConfig[] = [{ ...w, id: `bi-w-${generateId()}`, title: `${w.title} (Cópia)` }, ...current];
+      return { ...p, customBiWidgets: next as unknown as typeof p.customBiWidgets };
+    });
     toast.success("Widget duplicado.");
   };
 
-  const excelRows: BiExcelRow[] = customBiWidgets.flatMap((w) =>
-    w.dataPoints.map((dp, i) => ({
+  const excelRows: BiExcelRow[] = customBiWidgets.flatMap((w, widgetIndex) => {
+    if (!isValidMetric(w.metric) || !isValidDimension(w.dimension)) return [];
+    const points = widgetQueries[widgetIndex]?.data?.dataPoints ?? [];
+    return points.map((dp, i) => ({
       id: `${w.id}-${i}`,
       widgetTitle: w.title,
-      metric: w.metric,
-      dimension: w.dimension,
-      label: dp.label,
+      metric: METRIC_LABELS[w.metric],
+      dimension: DIMENSION_LABELS[w.dimension],
+      label: formatDimensionLabel(w.dimension, dp.label),
       value: dp.value,
-      dept: dp.department ?? "Operações",
-      anomaly: dp.anomaly ? "Sim (Z-Score > 2.0)" : "Normal",
-    }))
-  );
+      count: dp.count,
+      anomaly: dp.anomaly ? `Sim (Z=${dp.zscore >= 0 ? "+" : ""}${dp.zscore.toFixed(2)})` : "Normal",
+    }));
+  });
 
   const excelCols: EnterpriseExcelGridColumn<BiExcelRow>[] = [
     { key: "widgetTitle", label: "Painel / Widget de BI", getValue: (r) => r.widgetTitle },
-    { key: "dept", label: "Departamento", getValue: (r) => r.dept },
-    { key: "label", label: "Setor / Dimensão", getValue: (r) => r.label },
+    { key: "dimension", label: "Dimensão", getValue: (r) => r.dimension },
+    { key: "label", label: "Grupo", getValue: (r) => r.label },
+    { key: "metric", label: "Métrica", getValue: (r) => r.metric },
     { key: "value", label: "Valor Medido", getValue: (r) => r.value },
+    { key: "count", label: "Itens", getValue: (r) => r.count },
     { key: "anomaly", label: "Anomalia Estatística", getValue: (r) => r.anomaly },
   ];
 
@@ -238,7 +399,7 @@ export function IndicadoresPage() {
     <div className="pb-20">
       <PageHeader
         title="Indicadores & Self-Service BI"
-        description={`Análise de ${dates.from.split("-").reverse().join("/")} a ${dates.to.split("-").reverse().join("/")} · Leitura inteligente de subtipos de checklists cegonheiros com proteção DLP/LGPD.`}
+        description={`Análise de ${dates.from.split("-").reverse().join("/")} a ${dates.to.split("-").reverse().join("/")} · Agregação em tempo real sobre respostas dos checklists.`}
       />
       <Tabs
         value={tab}
@@ -257,7 +418,6 @@ export function IndicadoresPage() {
                   : ""
               }
             >
-              {item.id === "bi-studio" && <Sparkles className="size-4 mr-2" />}
               {item.label}
             </TabsTrigger>
           ))}
@@ -265,145 +425,194 @@ export function IndicadoresPage() {
         <TabsContent value={tab}>
           {tab === "bi-studio" ? (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-              <Card className="bg-muted/50 border-primary/30">
-                <CardContent className="p-6">
-                  <div className="flex flex-col md:flex-row gap-4 items-center">
-                    <div className="flex-1 w-full space-y-2">
-                      <Label className="flex items-center text-primary font-semibold">
-                        <Lightbulb className="mr-1 size-4" /> Motor de Consulta em Linguagem Natural (IA sobre Respostas dos Checklists · Item 2.4)
-                      </Label>
-                      <form onSubmit={handleNlqSubmit} className="relative">
-                        <Search className="absolute left-3 top-3 size-4 text-muted-foreground" />
-                        <Input
-                          placeholder='Ex: "Reprovações de freio por setor nos últimos 30 dias"'
-                          className="pl-9 h-10 text-sm shadow-sm focus-visible:ring-ring"
-                          value={nlqQuery}
-                          onChange={(e) => setNlqQuery(e.target.value)}
-                        />
-                      </form>
-                      <div className="flex flex-wrap gap-2 mt-2">
-                        {[
-                          "Profundidade média de sulco TWI por departamento",
-                          "Anomalias de preenchimento abaixo de 20s",
-                          "Top 5 piores placas por avaria crítica",
-                        ].map((s) => (
-                          <Badge
-                            key={s}
-                            variant="secondary"
-                            className="cursor-pointer hover:bg-primary/10 hover:text-primary transition-colors"
-                            onClick={() => setNlqQuery(s)}
-                          >
-                            {s}
-                          </Badge>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 w-full md:w-auto h-full items-end pt-6 md:pt-0">
-                      <Button onClick={() => handleNlqSubmit()} className="w-full md:w-auto bg-primary hover:bg-primary/90 text-primary-foreground">
-                        <Sparkles className="mr-2 size-4" /> Gerar Insight BI
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold flex items-center gap-2">
-                  <BarChart3 className="size-5 text-muted-foreground" /> Meus Dashboards Personalizados (Empresas / Departamentos / Setores)
+                  <BarChart3 className="size-5 text-muted-foreground" /> Meus Dashboards Personalizados
                 </h3>
-                <Button onClick={() => setIsWidgetBuilderOpen(true)} variant="outline" className="border-primary/30 text-primary hover:bg-primary/10">
+                <Button
+                  onClick={() => setIsWidgetBuilderOpen(true)}
+                  variant="outline"
+                  className="border-primary/30 text-primary hover:bg-primary/10"
+                >
                   <Plus className="mr-2 size-4" /> Construtor de Widget BI
                 </Button>
               </div>
 
               {customBiWidgets.length === 0 ? (
                 <div className="p-12 text-center rounded-xl border border-dashed text-muted-foreground border-border">
-                  Nenhum widget criado. Use a IA acima ou crie manualmente.
+                  Nenhum widget criado. Clique em &quot;Construtor de Widget BI&quot; para montar um cruzamento real.
                 </div>
               ) : (
                 <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-                  {customBiWidgets.map((w) => (
-                    <Card key={w.id} className="flex flex-col relative group hover:border-primary/50 transition-colors border-border">
-                      <CardHeader className="pb-3 pr-10">
-                        <CardTitle className="text-sm line-clamp-2" title={w.title}>
-                          {w.title}
-                        </CardTitle>
-                        <Badge variant="outline" className="w-fit mt-1 text-[10px] text-muted-foreground border-border">
-                          {w.dimension} | {w.metric} · {w.questionSubtype}
-                        </Badge>
-                      </CardHeader>
-                      <CardContent className="flex-1 flex flex-col gap-3">
-                        <div className="h-40 rounded bg-muted flex items-end gap-2 p-4 justify-around">
-                          {w.chartType === "table" ? (
-                            <div className="w-full text-xs space-y-1">
-                              {w.dataPoints.map((dp, i) => (
-                                <div key={i} className="flex justify-between border-b border-border pb-1">
-                                  <span>{dp.label}</span>
-                                  <span className="font-mono">{dp.value}</span>
-                                </div>
-                              ))}
+                  {customBiWidgets.map((w, widgetIndex) => {
+                    const validConfig = isValidMetric(w.metric) && isValidDimension(w.dimension);
+                    const widgetQuery = widgetQueries[widgetIndex];
+                    const dataPoints = widgetQuery?.data?.dataPoints ?? [];
+                    const insightText = validConfig ? deriveRealInsight(w.metric, w.dimension, dataPoints) : null;
+
+                    return (
+                      <Card
+                        key={w.id}
+                        className="flex flex-col relative group hover:border-primary/50 transition-colors border-border"
+                      >
+                        <CardHeader className="pb-3 pr-10">
+                          <CardTitle className="text-sm line-clamp-2" title={w.title}>
+                            {w.title}
+                          </CardTitle>
+                          <Badge variant="outline" className="w-fit mt-1 text-[10px] text-muted-foreground border-border">
+                            {validConfig
+                              ? `${DIMENSION_LABELS[w.dimension]} | ${METRIC_LABELS[w.metric]}${
+                                  w.itemLabel ? ` · ${w.itemLabel}` : w.itemCode ? ` · ${w.itemCode}` : ""
+                                }`
+                              : "Configuração legada"}
+                          </Badge>
+                        </CardHeader>
+                        <CardContent className="flex-1 flex flex-col gap-3">
+                          {!validConfig ? (
+                            <div className="h-40 rounded bg-muted/60 flex items-center justify-center p-4 text-center text-xs text-muted-foreground">
+                              Métrica ou dimensão incompatível com o servidor. Exclua e crie um novo widget.
+                            </div>
+                          ) : widgetQuery?.isPending ? (
+                            <div className="h-40 rounded bg-muted/40 p-4 flex flex-col justify-end gap-2">
+                              <Skeleton className="h-24 w-full" />
+                              <Skeleton className="h-4 w-2/3" />
+                            </div>
+                          ) : widgetQuery?.isError ? (
+                            <div className="h-40 rounded bg-destructive/5 border border-destructive/20 flex flex-col items-center justify-center gap-2 p-4 text-center text-xs text-destructive">
+                              <span>
+                                {widgetQuery.error instanceof Error
+                                  ? widgetQuery.error.message
+                                  : "Erro ao carregar agregação."}
+                              </span>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void widgetQuery.refetch()}
+                                className="h-7 text-xs"
+                              >
+                                <RefreshCw className="mr-1.5 size-3" /> Tentar novamente
+                              </Button>
+                            </div>
+                          ) : dataPoints.length === 0 ? (
+                            <div className="h-40 rounded bg-muted/50 border border-dashed border-border flex items-center justify-center p-4 text-center text-xs text-muted-foreground">
+                              Sem submissões para este cruzamento ainda.
                             </div>
                           ) : (
-                            w.dataPoints.map((dp, i) => {
-                              const max = Math.max(...w.dataPoints.map((d) => d.value), 1);
-                              const h = `${Math.max((dp.value / max) * 100, 8)}%`;
-                              return (
-                                <div
-                                  key={i}
-                                  className="flex flex-col items-center gap-1 h-full justify-end flex-1"
-                                  title={`${dp.label}: ${dp.value}`}
-                                >
-                                  <span className="font-mono text-[10px] font-semibold">{dp.value}</span>
-                                  <div
-                                    className={`w-full max-w-[36px] rounded-t-sm transition-all ${
-                                      dp.anomaly ? "bg-status-fail" : "bg-status-ok"
-                                    }`}
-                                    style={{ height: h }}
-                                  />
-                                  <span className="text-[9px] text-muted-foreground truncate max-w-full">
-                                    {dp.label.substring(0, 10)}
-                                  </span>
+                            <div className="min-h-40 rounded bg-muted flex items-end gap-2 p-4 justify-around overflow-x-auto">
+                              {w.chartType === "table" ? (
+                                <div className="w-full text-xs space-y-1 self-start">
+                                  {dataPoints.map((dp, i) => (
+                                    <div key={i} className="flex justify-between gap-2 border-b border-border pb-1">
+                                      <span className="truncate">{formatDimensionLabel(w.dimension, dp.label)}</span>
+                                      <span className="font-mono shrink-0">
+                                        {formatMetricValue(w.metric, dp.value)} ({dp.count})
+                                      </span>
+                                    </div>
+                                  ))}
                                 </div>
-                              );
-                            })
+                              ) : w.chartType === "kpi" ? (
+                                <div className="w-full self-center text-center space-y-2">
+                                  <div className="text-2xl font-bold font-mono">
+                                    {formatMetricValue(w.metric, dataPoints[0]!.value)}
+                                  </div>
+                                  <div className="text-xs text-muted-foreground">
+                                    Maior grupo: {formatDimensionLabel(w.dimension, dataPoints[0]!.label)} (
+                                    {dataPoints[0]!.count} itens)
+                                  </div>
+                                  <div className="text-[11px] text-muted-foreground">
+                                    {dataPoints.length} grupo(s) no período
+                                  </div>
+                                </div>
+                              ) : w.chartType === "hbar" ? (
+                                <div className="w-full space-y-2 self-center">
+                                  {dataPoints.map((dp, i) => {
+                                    const max = Math.max(...dataPoints.map((d) => d.value), 1);
+                                    const widthPct = `${Math.max((dp.value / max) * 100, 6)}%`;
+                                    const displayLabel = formatDimensionLabel(w.dimension, dp.label);
+                                    return (
+                                      <div key={i} className="space-y-0.5" title={`${displayLabel}: ${dp.value}`}>
+                                        <div className="flex justify-between text-[11px]">
+                                          <span className="truncate max-w-[65%]">{displayLabel}</span>
+                                          <span className="font-mono font-semibold">
+                                            {formatMetricValue(w.metric, dp.value)}
+                                          </span>
+                                        </div>
+                                        <div className="h-2.5 w-full rounded bg-background overflow-hidden">
+                                          <div
+                                            className={`h-full rounded ${dp.anomaly ? "bg-status-fail" : "bg-status-ok"}`}
+                                            style={{ width: widthPct }}
+                                          />
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                dataPoints.map((dp, i) => {
+                                  const max = Math.max(...dataPoints.map((d) => d.value), 1);
+                                  const h = `${Math.max((dp.value / max) * 100, 8)}%`;
+                                  const displayLabel = formatDimensionLabel(w.dimension, dp.label);
+                                  return (
+                                    <div
+                                      key={i}
+                                      className="flex flex-col items-center gap-1 h-32 justify-end flex-1 min-w-[44px]"
+                                      title={`${displayLabel}: ${formatMetricValue(w.metric, dp.value)} (${dp.count} itens)`}
+                                    >
+                                      <span className="font-mono text-[10px] font-semibold">
+                                        {formatMetricValue(w.metric, dp.value)}
+                                      </span>
+                                      <div
+                                        className={`w-full max-w-[36px] rounded-t-sm transition-all ${
+                                          dp.anomaly ? "bg-status-fail" : "bg-status-ok"
+                                        }`}
+                                        style={{ height: h }}
+                                      />
+                                      <span className="text-[9px] text-muted-foreground truncate max-w-full">
+                                        {displayLabel.substring(0, 12)}
+                                      </span>
+                                    </div>
+                                  );
+                                })
+                              )}
+                            </div>
                           )}
+                          {insightText && (
+                            <div className="mt-auto rounded-md bg-muted p-2 text-xs text-foreground border border-border flex items-start gap-1.5">
+                              <Lightbulb className="size-3.5 mt-0.5 shrink-0" />
+                              <span className="line-clamp-3">{insightText}</span>
+                            </div>
+                          )}
+                        </CardContent>
+                        <div className="absolute top-3 right-3 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-card p-1 rounded border border-border shadow-sm">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-6 text-muted-foreground hover:bg-muted"
+                            onClick={() => duplicateWidget(w)}
+                            title="Duplicar"
+                          >
+                            <Copy className="size-3" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-6 text-destructive hover:bg-destructive/10"
+                            onClick={() => deleteWidget(w.id)}
+                            title="Excluir"
+                          >
+                            <Trash2 className="size-3" />
+                          </Button>
                         </div>
-                        {w.insightText && (
-                          <div className="mt-auto rounded-md bg-muted p-2 text-xs text-foreground border border-border flex items-start gap-1.5">
-                            <Lightbulb className="size-3.5 mt-0.5 shrink-0" />
-                            <span className="line-clamp-3">{w.insightText}</span>
-                          </div>
-                        )}
-                      </CardContent>
-                      <div className="absolute top-3 right-3 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-card p-1 rounded border border-border shadow-sm">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-6 text-muted-foreground hover:bg-muted"
-                          onClick={() => duplicateWidget(w)}
-                          title="Duplicar"
-                        >
-                          <Copy className="size-3" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="size-6 text-destructive hover:bg-destructive/10"
-                          onClick={() => deleteWidget(w.id)}
-                          title="Excluir"
-                        >
-                          <Trash2 className="size-3" />
-                        </Button>
-                      </div>
-                    </Card>
-                  ))}
+                      </Card>
+                    );
+                  })}
                 </div>
               )}
 
               <div className="pt-6">
                 <EnterpriseExcelGrid
-                  title="Matriz Analítica Consolidada dos Checklists (Estilo Excel + DLP)"
-                  subtitle="Dados cruzados por Departamento e Setor com exportação PDF, Excel (.xlsx) e CSV sem dados sigilosos."
+                  title="Matriz Analítica Consolidada dos Checklists (DLP)"
+                  subtitle="Dados agregados ao vivo por widget com exportação PDF, Excel (.xlsx) e CSV."
                   moduleName="indicadores-bi"
                   rows={excelRows}
                   columns={excelCols}
@@ -455,7 +664,7 @@ export function IndicadoresPage() {
       <Dialog open={isWidgetBuilderOpen} onOpenChange={setIsWidgetBuilderOpen}>
         <DialogContent className="max-w-2xl border-border">
           <DialogHeader>
-            <DialogTitle>Construtor de Widget de BI Personalizado (Item 2.4)</DialogTitle>
+            <DialogTitle>Construtor de Widget de BI Personalizado</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4 md:grid-cols-2">
             <div className="space-y-1.5 md:col-span-2">
@@ -463,39 +672,41 @@ export function IndicadoresPage() {
               <Input
                 value={wbTitle}
                 onChange={(e) => setWbTitle(e.target.value)}
-                placeholder="Ex: Média de desgaste TWI por setor operacional"
+                placeholder="Ex: Taxa de reprovação por unidade operacional"
                 className="focus-visible:ring-ring"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label>Template de Checklist</Label>
-              <Select value={wbTemplate} onValueChange={setWbTemplate}>
+              <Label>Versão de Template</Label>
+              <Select value={wbTemplateVersionId} onValueChange={handleTemplateVersionChange}>
                 <SelectTrigger className="focus:ring-ring">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Inspeção Técnica">Inspeção Técnica Cavalo + Carreta Cegonheira</SelectItem>
-                  <SelectItem value="Portaria">Vistoria de Entrada (Portaria Betim)</SelectItem>
-                  <SelectItem value="Auditoria">Auditoria QSMS</SelectItem>
+                  <SelectItem value={ALL_VALUE}>Todos os templates</SelectItem>
+                  {templateVersionOptions.map((opt) => (
+                    <SelectItem key={opt.versionId} value={opt.versionId}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1.5">
-              <Label>Campo Analisado do Checklist</Label>
-              <Select value={wbQuestion} onValueChange={setWbQuestion}>
+              <Label>Item do Checklist</Label>
+              <Select value={wbItemCode} onValueChange={setWbItemCode}>
                 <SelectTrigger className="focus:ring-ring">
-                  <SelectValue placeholder="Selecione o campo..." />
+                  <SelectValue placeholder="Selecione o item..." />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="twi">Profundidade TWI (Numérico Decimal)</SelectItem>
-                  <SelectItem value="freios">Válvula de Freio (Escolha Única OK/NOK)</SelectItem>
-                  <SelectItem value="sigiloso">
-                    <div className="flex items-center text-destructive">
-                      <ShieldAlert className="mr-1 size-3" /> CNH / Bafômetro do Motorista [SIGILOSO LGPD]
-                    </div>
-                  </SelectItem>
+                  <SelectItem value={ALL_VALUE}>Todos os itens</SelectItem>
+                  {availableItems.map((item) => (
+                    <SelectItem key={item.code} value={item.code}>
+                      {item.label} ({item.code})
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -507,10 +718,10 @@ export function IndicadoresPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="rejection_rate">Taxa de Reprovação %</SelectItem>
+                  <SelectItem value="rejection_rate">Taxa de Reprovação (%)</SelectItem>
                   <SelectItem value="avg_numeric_value">Média Numérica</SelectItem>
-                  <SelectItem value="critical_nc_count">Contagem de NCs Críticas</SelectItem>
-                  <SelectItem value="anomaly_zscore">Score Z de Anomalia</SelectItem>
+                  <SelectItem value="nok_count">Contagem de Reprovações (NOK)</SelectItem>
+                  <SelectItem value="total_count">Total de Itens Avaliados</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -522,10 +733,9 @@ export function IndicadoresPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="department">Por Departamento</SelectItem>
-                  <SelectItem value="sector">Por Setor</SelectItem>
                   <SelectItem value="unit">Por Unidade</SelectItem>
-                  <SelectItem value="company">Por Empresa/Tenant</SelectItem>
+                  <SelectItem value="result">Por Resultado do Checklist</SelectItem>
+                  <SelectItem value="severity">Por Severidade</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -547,7 +757,9 @@ export function IndicadoresPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button onClick={handleCreateWidget} className="bg-primary hover:bg-primary/90 text-primary-foreground">Processar e Criar Widget</Button>
+            <Button onClick={handleCreateWidget} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+              Criar Widget
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -562,19 +774,12 @@ export function IndicadoresPage() {
           </DialogHeader>
           <div className="py-3">
             <p className="text-sm font-medium">
-              Você tentou criar um cruzamento de BI expondo diretamente um campo classificado como{" "}
+              Você tentou criar um cruzamento de BI selecionando um item classificado como{" "}
               <strong className="text-destructive">Dado Pessoal / Sigiloso</strong>.
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
-              Por políticas de conformidade (Privacy by Design), campos confidenciais não podem ser usados como eixos (dimensões) em gráficos abertos ou planilhas exportáveis de BI para evitar inferência e vazamento massivo.
+              Por políticas de conformidade (Privacy by Design), campos confidenciais não podem ser expostos em cruzamentos abertos de BI.
             </p>
-            <div className="mt-4 rounded bg-background p-3 text-xs border border-border flex items-start gap-2">
-              <Lightbulb className="size-4 text-primary mt-0.5 shrink-0" />
-              <span>
-                <strong>Sugestão Segura:</strong> Ao invés de expor a CNH/CPF, cruze pela dimensão de{" "}
-                <strong>&quot;Setor&quot;</strong> ou <strong>&quot;Departamento&quot;</strong> para analisar o volume de falhas em uma visão agregada e anonimizada.
-              </span>
-            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsDlpWarningOpen(false)} className="border-border hover:bg-muted">

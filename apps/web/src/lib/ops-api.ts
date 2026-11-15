@@ -481,6 +481,31 @@ export interface ExternalPortalPayload {
   data: Record<string, unknown>;
 }
 
+export type BiMetric = "rejection_rate" | "avg_numeric_value" | "nok_count" | "total_count";
+export type BiDimension = "unit" | "result" | "severity";
+
+export interface BiDataPoint {
+  label: string;
+  value: number;
+  count: number;
+  zscore: number;
+  anomaly: boolean;
+}
+
+export interface BiAggregateRequest {
+  templateVersionId?: string;
+  templateId?: string;
+  itemCode?: string;
+  metric: BiMetric;
+  dimension: BiDimension;
+  from?: string;
+  to?: string;
+}
+
+export interface BiAggregateResponse {
+  dataPoints: BiDataPoint[];
+}
+
 export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
   const referenceTotal = acq.items.reduce((sum, item) => sum + item.reference_price * item.quantity, 0);
   let quotedReferenceTotal = 0;
@@ -732,4 +757,9 @@ export const opsApi = {
   listDistributors: () => requestOpsStrict<{ items: Distributor[] }>("/ops/distributors"),
   createDistributor: (payload: Partial<Distributor>) =>
     requestOpsStrict<Distributor>("/ops/distributors", { method: "POST", body: JSON.stringify(payload) }),
+  aggregateBi: (payload: BiAggregateRequest) =>
+    requestOpsStrict<BiAggregateResponse>("/ops/bi/aggregate", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

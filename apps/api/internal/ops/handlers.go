@@ -71,6 +71,7 @@ func (a *API) Routes() http.Handler {
 	r.Post("/ml-models/{id}/analyze", a.analyzeVisualModel)
 	r.Get("/distributors", a.listDistributors)
 	r.Post("/distributors", a.createDistributor)
+	r.Post("/bi/aggregate", a.aggregateBi)
 	return r
 }
 
@@ -1036,4 +1037,21 @@ func (a *API) createDistributor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) aggregateBi(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in BiAggregateRequest
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.AggregateBi(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
