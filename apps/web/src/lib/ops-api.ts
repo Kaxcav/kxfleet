@@ -405,7 +405,7 @@ export interface CustomFieldDef {
 export interface CommTemplate {
   id: string;
   name: string;
-  channel: "email" | "whatsapp" | "push" | "webhook";
+  channel: "email" | "sms" | "push" | "whatsapp" | "webhook";
   event_trigger: string;
   subject: string;
   body_template: string;
@@ -422,6 +422,18 @@ export interface BulkUploadJob {
   error_rows: number;
   status: "completed" | "processing" | "failed";
   created_at: string;
+}
+
+export type ImportEntity = "vehicles" | "drivers";
+
+export interface ImportRowError {
+  line: number;
+  message: string;
+}
+
+export interface ImportResult {
+  job: BulkUploadJob;
+  errors: ImportRowError[];
 }
 
 export interface VisualAiModel {
@@ -620,6 +632,26 @@ async function requestOpsStrict<T>(path: string, init?: RequestInit): Promise<T>
   return (await response.json()) as T;
 }
 
+async function postMultipart<T>(path: string, form: FormData): Promise<T> {
+  const headers = new Headers();
+  const tenant = getActiveTenant();
+  if (tenant) headers.set("X-Tenant-Id", tenant);
+  const csrf = getCsrfToken();
+  if (csrf) headers.set("X-CSRF-Token", csrf);
+  const response = await fetch(`${API_URL}${path}`, { method: "POST", headers, body: form, credentials: "include" });
+  if (!response.ok) {
+    let detail = `HTTP ${response.status}`;
+    try {
+      const body = (await response.json()) as { error?: string };
+      if (body?.error) detail = body.error;
+    } catch {
+      /* resposta sem corpo JSON */
+    }
+    throw new Error(detail);
+  }
+  return (await response.json()) as T;
+}
+
 export const opsApi = {
   listBoards: () =>
     requestOpsStrict<{ items: KanbanBoard[]; offenders: OffenderMetric[] }>("/ops/boards"),
@@ -709,6 +741,8 @@ export const opsApi = {
     requestOpsStrict<BudgetApproval>("/ops/budgets", { method: "POST", body: JSON.stringify(payload) }),
   setBudgetStatus: (id: string, status: BudgetApproval["status"]) =>
     requestOpsStrict<BudgetApproval>(`/ops/budgets/${id}/status`, { method: "POST", body: JSON.stringify({ status }) }),
+  revokePortalToken: (kind: "os" | "budget", id: string) =>
+    requestOpsStrict<{ ok: boolean }>("/ops/portals/revoke", { method: "POST", body: JSON.stringify({ kind, id }) }),
   listRobots: () => requestOpsStrict<{ items: AutomationRobot[] }>("/ops/robots"),
   createRobot: (payload: Partial<AutomationRobot>) =>
     requestOpsStrict<AutomationRobot>("/ops/robots", { method: "POST", body: JSON.stringify(payload) }),
@@ -737,8 +771,18 @@ export const opsApi = {
     requestOpsStrict<DriverRecord>("/ops/drivers", { method: "POST", body: JSON.stringify(payload) }),
   createCommTemplate: (payload: Partial<CommTemplate>) =>
     requestOpsStrict<CommTemplate>("/ops/comm-templates", { method: "POST", body: JSON.stringify(payload) }),
-  createUploadJob: (payload: Partial<BulkUploadJob>) =>
-    requestOpsStrict<BulkUploadJob>("/ops/upload-jobs", { method: "POST", body: JSON.stringify(payload) }),
+  sendCommTemplate: (id: string, to: string, variables: Record<string, string>) =>
+    requestOpsStrict<{ ok: boolean }>(`/ops/comm-templates/${id}/send`, {
+      method: "POST",
+      body: JSON.stringify({ to, variables }),
+    }),
+  importRegistry: (entity: ImportEntity, file: File) => {
+    const form = new FormData();
+    form.append("entity", entity);
+    form.append("file", file);
+    return postMultipart<ImportResult>("/ops/upload-jobs/import", form);
+  },
+  importTemplateUrl: (entity: ImportEntity) => `${API_URL}/ops/upload-jobs/template?entity=${entity}`,
   listMLModels: () => requestOpsStrict<{ items: VisualAiModel[]; categories: NCCategoryOption[] }>("/ops/ml-models"),
   createMLModel: (payload: Partial<VisualAiModel>) =>
     requestOpsStrict<VisualAiModel>("/ops/ml-models", { method: "POST", body: JSON.stringify(payload) }),

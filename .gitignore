@@ -30,3 +30,6 @@ ai-memory.db*
 
 # TS incremental build cache (artefato)
 *.tsbuildinfo
+
+# Firebase hosting deploy cache (artefato local)
+.firebase/

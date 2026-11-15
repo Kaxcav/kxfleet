@@ -2,9 +2,14 @@ package ops
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net/mail"
+	"regexp"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	kxdb "kxfleet/api/internal/platform/db"
@@ -152,7 +157,7 @@ func (s *Service) CreateCommTemplate(ctx context.Context, scope kxdb.Scope, in C
 		return CommTemplate{}, validationError("name é obrigatório")
 	}
 	channel := in.Channel
-	if channel != "whatsapp" && channel != "email" && channel != "sms" && channel != "push" {
+	if channel != "email" && channel != "sms" && channel != "push" {
 		channel = "email"
 	}
 	variables := in.Variables
@@ -182,6 +187,64 @@ func (s *Service) CreateCommTemplate(ctx context.Context, scope kxdb.Scope, in C
 		out.Variables = []string{}
 	}
 	return out, nil
+}
+
+var commTemplateVarRe = regexp.MustCompile(`\{\{\s*([\w.]+)\s*\}\}`)
+
+func renderCommTemplate(tmpl string, values map[string]string) string {
+	return commTemplateVarRe.ReplaceAllStringFunc(tmpl, func(match string) string {
+		sub := commTemplateVarRe.FindStringSubmatch(match)
+		if len(sub) < 2 || values == nil {
+			return ""
+		}
+		return values[sub[1]]
+	})
+}
+
+func (s *Service) SendCommTemplate(ctx context.Context, scope kxdb.Scope, id, to string, values map[string]string) error {
+	id = strings.TrimSpace(id)
+	if _, err := uuid.Parse(id); err != nil {
+		return validationError("id inválido")
+	}
+	to = strings.TrimSpace(to)
+	addr, err := mail.ParseAddress(to)
+	if err != nil || addr.Address == "" {
+		return validationError("destinatário inválido")
+	}
+	at := strings.IndexByte(addr.Address, '@')
+	domain := ""
+	if at >= 0 {
+		domain = addr.Address[at+1:]
+	}
+	if at <= 0 || !strings.Contains(domain, ".") || strings.HasPrefix(domain, ".") || strings.HasSuffix(domain, ".") {
+		return validationError("destinatário inválido")
+	}
+	if s.email == nil {
+		return errors.New("adapter de e-mail não configurado")
+	}
+
+	var tpl CommTemplate
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		var scanErr error
+		tpl, scanErr = scanCommTemplate(tx.QueryRow(ctx, commTemplateSelect+` where id = $1::uuid`, id))
+		if errors.Is(scanErr, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return scanErr
+	})
+	if err != nil {
+		return err
+	}
+	if tpl.Channel != "email" {
+		return validationError("somente templates de e-mail podem ser enviados")
+	}
+
+	renderedSubject := renderCommTemplate(tpl.Subject, values)
+	renderedBody := renderCommTemplate(tpl.BodyTemplate, values)
+	if err := s.email.Send(ctx, addr.Address, renderedSubject, renderedBody); err != nil {
+		return fmt.Errorf("ops: enviar e-mail do template: %w", err)
+	}
+	return nil
 }
 
 const uploadJobSelect = `
@@ -230,34 +293,4 @@ func (s *Service) ListUploadJobs(ctx context.Context, scope kxdb.Scope) ([]BulkU
 		return nil, err
 	}
 	return items, nil
-}
-
-func (s *Service) CreateUploadJob(ctx context.Context, scope kxdb.Scope, in BulkUploadJob) (BulkUploadJob, error) {
-	if strings.TrimSpace(in.Filename) == "" {
-		return BulkUploadJob{}, validationError("filename é obrigatório")
-	}
-	status := in.Status
-	if status != "pending" && status != "processing" && status != "completed" && status != "failed" {
-		status = "pending"
-	}
-	var out BulkUploadJob
-	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		var id string
-		err := tx.QueryRow(ctx, `
-		  insert into upload_jobs
-		    (tenant_id, entity, filename, total_rows, processed_rows, error_rows, status)
-		  values ($1::uuid, $2, $3, $4, $5, $6, $7)
-		  returning id::text`,
-			scope.TenantID.String(), in.Entity, in.Filename, in.TotalRows, in.ProcessedRows, in.ErrorRows, status,
-		).Scan(&id)
-		if err != nil {
-			return mapWriteError(err)
-		}
-		out, err = scanUploadJob(tx.QueryRow(ctx, uploadJobSelect+` where id = $1::uuid`, id))
-		return err
-	})
-	if err != nil {
-		return BulkUploadJob{}, err
-	}
-	return out, nil
 }

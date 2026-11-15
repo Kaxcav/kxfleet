@@ -71,7 +71,9 @@ func (a *API) Routes() http.Handler {
 	r.Post("/custom-fields", a.createCustomField)
 	r.Post("/drivers", a.createDriver)
 	r.Post("/comm-templates", a.createCommTemplate)
-	r.Post("/upload-jobs", a.createUploadJob)
+	r.Post("/comm-templates/{id}/send", a.sendCommTemplate)
+	r.Post("/upload-jobs/import", a.importUpload)
+	r.Get("/upload-jobs/template", a.importTemplate)
 	r.Get("/ml-models", a.listMLModels)
 	r.Post("/ml-models", a.createMLModel)
 	r.Post("/ml-models/{id}/analyze", a.analyzeVisualModel)
@@ -1006,21 +1008,23 @@ func (a *API) createCommTemplate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, out)
 }
 
-func (a *API) createUploadJob(w http.ResponseWriter, r *http.Request) {
+func (a *API) sendCommTemplate(w http.ResponseWriter, r *http.Request) {
 	p, ok := opsPrincipal(w, r)
 	if !ok {
 		return
 	}
-	var in BulkUploadJob
+	var in struct {
+		To        string            `json:"to"`
+		Variables map[string]string `json:"variables"`
+	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	out, err := a.svc.CreateUploadJob(r.Context(), p.Scope, in)
-	if err != nil {
+	if err := a.svc.SendCommTemplate(r.Context(), p.Scope, chi.URLParam(r, "id"), in.To, in.Variables); err != nil {
 		writeServiceError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, out)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (a *API) listMLModels(w http.ResponseWriter, r *http.Request) {

@@ -697,7 +697,7 @@ type AlertRuleType =
   | "category_spike"
   | "critical_nc"
   | "vehicle_blocked";
-type NotificationChannel = "push" | "email" | "whatsapp" | "inapp" | "teams";
+type NotificationChannel = "push" | "email" | "inapp";
 type AlertRuleInput = {
   name: string;
   type: AlertRuleType;
@@ -1637,13 +1637,7 @@ const AlertRuleType = z.enum([
   "critical_nc",
   "vehicle_blocked",
 ]);
-const NotificationChannel = z.enum([
-  "push",
-  "email",
-  "whatsapp",
-  "inapp",
-  "teams",
-]);
+const NotificationChannel = z.enum(["push", "email", "inapp"]);
 const AlertRule: z.ZodType<AlertRule> = z
   .object({
     id: z.string().uuid(),

@@ -96,13 +96,11 @@ func (s *Service) RunQueue(ctx context.Context) {
 }
 
 // deliver roteia pelo canal. inapp é no-op (a linha É a entrega — o app lê
-// via GET /notifications); whatsapp/teams são stub logado.
+// via GET /notifications); email e push têm entrega real. Não há canal que
+// finja entregar: um canal desconhecido falha em vez de logar sucesso.
 func (s *Service) deliver(ctx context.Context, n dbgen.Notification) error {
 	switch n.Channel {
 	case "inapp":
-		return nil
-	case "whatsapp", "teams":
-		slog.InfoContext(ctx, "canal stub — entrega pretendida", "channel", n.Channel, "id", n.ID)
 		return nil
 	case "email":
 		return s.deliverEmail(ctx, n)

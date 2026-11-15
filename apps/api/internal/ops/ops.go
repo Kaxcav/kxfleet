@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"context"
 	"errors"
 
 	"kxfleet/api/internal/platform/auth"
@@ -494,13 +495,18 @@ type ExternalPortalPayload struct {
 	Data        map[string]any `json:"data"`
 }
 
+type EmailSender interface {
+	Send(ctx context.Context, to, subject, html string) error
+}
+
 type Service struct {
 	pools           *kxdb.Pools
 	fieldKey        []byte
 	fieldKeyVersion string
+	email           EmailSender
 }
 
-func NewService(pools *kxdb.Pools, fieldKey []byte, fieldKeyVersion string) *Service {
+func NewService(pools *kxdb.Pools, fieldKey []byte, fieldKeyVersion string, email EmailSender) *Service {
 	if fieldKeyVersion == "" {
 		fieldKeyVersion = auth.FieldKeyVersion
 	}
@@ -508,6 +514,7 @@ func NewService(pools *kxdb.Pools, fieldKey []byte, fieldKeyVersion string) *Ser
 		pools:           pools,
 		fieldKey:        fieldKey,
 		fieldKeyVersion: fieldKeyVersion,
+		email:           email,
 	}
 }
 

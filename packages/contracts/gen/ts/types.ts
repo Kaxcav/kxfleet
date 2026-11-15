@@ -1148,7 +1148,7 @@ export interface components {
         /** @enum {string} */
         AlertSubjectType: "vehicle" | "unit" | "category";
         /** @enum {string} */
-        NotificationChannel: "push" | "email" | "whatsapp" | "inapp" | "teams";
+        NotificationChannel: "push" | "email" | "inapp";
         /** @enum {string} */
         NotificationStatus: "queued" | "sent" | "failed" | "read";
         /**

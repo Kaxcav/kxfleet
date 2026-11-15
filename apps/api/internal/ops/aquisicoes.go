@@ -464,7 +464,9 @@ func (s *Service) GenerateReplenishment(ctx context.Context, scope kxdb.Scope, u
 const budgetSelect = `
   select b.id::text, b.code, coalesce(so.code,''), coalesce(v.plate,''), coalesce(sc.name,''),
          b.total_parts::float8, b.total_labor::float8, (b.total_parts + b.total_labor)::float8,
-         b.status, b.requires_2fa, b.external_token, b.created_at
+         b.status, b.requires_2fa,
+         case when b.external_token_revoked_at is null and (b.external_token_expires_at is null or b.external_token_expires_at > now()) then b.external_token else '' end,
+         b.created_at
   from budgets b
   left join service_orders so on so.id = b.service_order_id
   left join vehicles v on v.id = b.vehicle_id
