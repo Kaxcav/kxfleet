@@ -11,6 +11,73 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type Acquisition struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	Code                  string             `json:"code"`
+	Title                 string             `json:"title"`
+	UnitID                *uuid.UUID         `json:"unit_id"`
+	VehicleID             *uuid.UUID         `json:"vehicle_id"`
+	ServiceOrderID        *uuid.UUID         `json:"service_order_id"`
+	Phase                 string             `json:"phase"`
+	Priority              string             `json:"priority"`
+	PurchaseOrderCode     string             `json:"purchase_order_code"`
+	NfNumber              string             `json:"nf_number"`
+	NfKey                 string             `json:"nf_key"`
+	ExternalSupplierToken string             `json:"external_supplier_token"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+}
+
+type AcquisitionChat struct {
+	ID            uuid.UUID          `json:"id"`
+	TenantID      uuid.UUID          `json:"tenant_id"`
+	AcquisitionID uuid.UUID          `json:"acquisition_id"`
+	Channel       string             `json:"channel"`
+	Author        string             `json:"author"`
+	Message       string             `json:"message"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
+type AcquisitionInvite struct {
+	ID            uuid.UUID          `json:"id"`
+	TenantID      uuid.UUID          `json:"tenant_id"`
+	AcquisitionID uuid.UUID          `json:"acquisition_id"`
+	SupplierName  string             `json:"supplier_name"`
+	DistributorID *uuid.UUID         `json:"distributor_id"`
+	Token         string             `json:"token"`
+	RevokedAt     pgtype.Timestamptz `json:"revoked_at"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+}
+
+type AcquisitionItem struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	AcquisitionID  uuid.UUID          `json:"acquisition_id"`
+	PartID         *uuid.UUID         `json:"part_id"`
+	Sku            string             `json:"sku"`
+	Name           string             `json:"name"`
+	Quantity       int32              `json:"quantity"`
+	ReferencePrice pgtype.Numeric     `json:"reference_price"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type AcquisitionQuote struct {
+	ID            uuid.UUID          `json:"id"`
+	TenantID      uuid.UUID          `json:"tenant_id"`
+	AcquisitionID uuid.UUID          `json:"acquisition_id"`
+	ItemID        uuid.UUID          `json:"item_id"`
+	SupplierID    *uuid.UUID         `json:"supplier_id"`
+	SupplierName  string             `json:"supplier_name"`
+	UnitPrice     pgtype.Numeric     `json:"unit_price"`
+	LeadDays      int32              `json:"lead_days"`
+	BrandOffered  string             `json:"brand_offered"`
+	InStock       bool               `json:"in_stock"`
+	Selected      bool               `json:"selected"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+}
+
 type AggChecklistsDaily struct {
 	TenantID           uuid.UUID          `json:"tenant_id"`
 	UnitID             uuid.UUID          `json:"unit_id"`
@@ -102,6 +169,40 @@ type AuthToken struct {
 	ExpiresAt pgtype.Timestamptz `json:"expires_at"`
 	UsedAt    pgtype.Timestamptz `json:"used_at"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type AutomationRobot struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	Name           string             `json:"name"`
+	Description    string             `json:"description"`
+	Enabled        bool               `json:"enabled"`
+	TriggerType    string             `json:"trigger_type"`
+	TriggerSummary string             `json:"trigger_summary"`
+	Nodes          []byte             `json:"nodes"`
+	RunsCount      int32              `json:"runs_count"`
+	LastRunAt      pgtype.Timestamptz `json:"last_run_at"`
+	LastStatus     string             `json:"last_status"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Budget struct {
+	ID                     uuid.UUID          `json:"id"`
+	TenantID               uuid.UUID          `json:"tenant_id"`
+	Code                   string             `json:"code"`
+	ServiceOrderID         *uuid.UUID         `json:"service_order_id"`
+	VehicleID              *uuid.UUID         `json:"vehicle_id"`
+	WorkshopID             *uuid.UUID         `json:"workshop_id"`
+	TotalParts             pgtype.Numeric     `json:"total_parts"`
+	TotalLabor             pgtype.Numeric     `json:"total_labor"`
+	Status                 string             `json:"status"`
+	Requires2fa            bool               `json:"requires_2fa"`
+	ExternalToken          string             `json:"external_token"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
+	ExternalTokenExpiresAt pgtype.Timestamptz `json:"external_token_expires_at"`
+	ExternalTokenRevokedAt pgtype.Timestamptz `json:"external_token_revoked_at"`
 }
 
 type Checklist struct {
@@ -246,6 +347,29 @@ type ChecklistsDefault struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 }
 
+type CommTemplate struct {
+	ID           uuid.UUID          `json:"id"`
+	TenantID     uuid.UUID          `json:"tenant_id"`
+	Name         string             `json:"name"`
+	Channel      string             `json:"channel"`
+	EventTrigger string             `json:"event_trigger"`
+	Subject      string             `json:"subject"`
+	BodyTemplate string             `json:"body_template"`
+	Variables    []string           `json:"variables"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Company struct {
+	ID        uuid.UUID          `json:"id"`
+	TenantID  uuid.UUID          `json:"tenant_id"`
+	Name      string             `json:"name"`
+	TradeName string             `json:"trade_name"`
+	Cnpj      string             `json:"cnpj"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
 type ConfidentialReveal struct {
 	ID             uuid.UUID          `json:"id"`
 	TenantID       *uuid.UUID         `json:"tenant_id"`
@@ -265,6 +389,21 @@ type ConsumerApplied struct {
 	AppliedAt pgtype.Timestamptz `json:"applied_at"`
 }
 
+type CustomFieldDef struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	Code                  string             `json:"code"`
+	Label                 string             `json:"label"`
+	Entity                string             `json:"entity"`
+	GroupName             string             `json:"group_name"`
+	FieldType             string             `json:"field_type"`
+	Required              bool               `json:"required"`
+	Options               []string           `json:"options"`
+	AutoUpdatedByQuestion string             `json:"auto_updated_by_question"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+}
+
 type DeadLetter struct {
 	ID        uuid.UUID          `json:"id"`
 	Consumer  string             `json:"consumer"`
@@ -272,6 +411,19 @@ type DeadLetter struct {
 	Error     string             `json:"error"`
 	Attempts  int32              `json:"attempts"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type Department struct {
+	ID                    uuid.UUID          `json:"id"`
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	CompanyID             *uuid.UUID         `json:"company_id"`
+	Code                  string             `json:"code"`
+	Name                  string             `json:"name"`
+	ManagerName           string             `json:"manager_name"`
+	EntraGroupName        string             `json:"entra_group_name"`
+	CanRevealConfidential bool               `json:"can_reveal_confidential"`
+	CreatedAt             pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
 }
 
 type Device struct {
@@ -284,6 +436,42 @@ type Device struct {
 	LastSeenAt pgtype.Timestamptz `json:"last_seen_at"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Distributor struct {
+	ID               uuid.UUID          `json:"id"`
+	TenantID         uuid.UUID          `json:"tenant_id"`
+	Name             string             `json:"name"`
+	Cnpj             string             `json:"cnpj"`
+	City             string             `json:"city"`
+	State            string             `json:"state"`
+	Lat              float64            `json:"lat"`
+	Lng              float64            `json:"lng"`
+	DistanceKm       pgtype.Numeric     `json:"distance_km"`
+	Rating           pgtype.Numeric     `json:"rating"`
+	Categories       []string           `json:"categories"`
+	LeadDays         int32              `json:"lead_days"`
+	OnTimePct        pgtype.Numeric     `json:"on_time_pct"`
+	WarrantyOpen     int32              `json:"warranty_open"`
+	HomologatedSince string             `json:"homologated_since"`
+	CreatedAt        pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
+}
+
+type Driver struct {
+	ID           uuid.UUID          `json:"id"`
+	TenantID     uuid.UUID          `json:"tenant_id"`
+	Name         string             `json:"name"`
+	CpfMasked    string             `json:"cpf_masked"`
+	CnhNumber    string             `json:"cnh_number"`
+	CnhCategory  string             `json:"cnh_category"`
+	CnhExpiresAt pgtype.Date        `json:"cnh_expires_at"`
+	UnitID       *uuid.UUID         `json:"unit_id"`
+	Phone        string             `json:"phone"`
+	Status       string             `json:"status"`
+	Score        int32              `json:"score"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
 }
 
 type DriverProfile struct {
@@ -330,6 +518,23 @@ type EventsDefault struct {
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 }
 
+type FiscalInvoice struct {
+	ID              uuid.UUID          `json:"id"`
+	TenantID        uuid.UUID          `json:"tenant_id"`
+	NfNumber        string             `json:"nf_number"`
+	NfSeries        string             `json:"nf_series"`
+	AccessKey       string             `json:"access_key"`
+	SupplierName    string             `json:"supplier_name"`
+	UnitID          *uuid.UUID         `json:"unit_id"`
+	ServiceOrderID  *uuid.UUID         `json:"service_order_id"`
+	NfAmount        pgtype.Numeric     `json:"nf_amount"`
+	IssuedAt        pgtype.Timestamptz `json:"issued_at"`
+	DueAt           pgtype.Timestamptz `json:"due_at"`
+	ReconcileStatus string             `json:"reconcile_status"`
+	CreatedAt       pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Membership struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`
@@ -338,6 +543,23 @@ type Membership struct {
 	TenantID  *uuid.UUID         `json:"tenant_id"`
 	Role      string             `json:"role"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type MlModel struct {
+	ID                  uuid.UUID          `json:"id"`
+	TenantID            uuid.UUID          `json:"tenant_id"`
+	Name                string             `json:"name"`
+	Category            string             `json:"category"`
+	Version             string             `json:"version"`
+	Provider            string             `json:"provider"`
+	PrecisionPct        pgtype.Numeric     `json:"precision_pct"`
+	RecallPct           pgtype.Numeric     `json:"recall_pct"`
+	NcCategoryID        *uuid.UUID         `json:"nc_category_id"`
+	AutoBlockOnCritical bool               `json:"auto_block_on_critical"`
+	Status              string             `json:"status"`
+	LastRunAt           pgtype.Timestamptz `json:"last_run_at"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 }
 
 type NcCategory struct {
@@ -385,6 +607,22 @@ type Notification struct {
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 }
 
+type PartRequest struct {
+	ID          uuid.UUID          `json:"id"`
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	Code        string             `json:"code"`
+	PartID      uuid.UUID          `json:"part_id"`
+	VehicleID   uuid.UUID          `json:"vehicle_id"`
+	UnitID      *uuid.UUID         `json:"unit_id"`
+	Quantity    int32              `json:"quantity"`
+	UnitCost    pgtype.Numeric     `json:"unit_cost"`
+	TotalCost   pgtype.Numeric     `json:"total_cost"`
+	Status      string             `json:"status"`
+	WorkOrderID *uuid.UUID         `json:"work_order_id"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Partner struct {
 	ID        uuid.UUID          `json:"id"`
 	Slug      string             `json:"slug"`
@@ -394,6 +632,42 @@ type Partner struct {
 	Status    string             `json:"status"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type PartsCatalog struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	Sku            string             `json:"sku"`
+	Name           string             `json:"name"`
+	Category       string             `json:"category"`
+	Brand          string             `json:"brand"`
+	UnitCost       pgtype.Numeric     `json:"unit_cost"`
+	SlaHours       int32              `json:"sla_hours"`
+	SupplierName   string             `json:"supplier_name"`
+	AbcCurve       string             `json:"abc_curve"`
+	NcCategoryCode string             `json:"nc_category_code"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type PreventivePlan struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	Name           string             `json:"name"`
+	VehicleKind    string             `json:"vehicle_kind"`
+	BrandModel     string             `json:"brand_model"`
+	IntervalKm     int32              `json:"interval_km"`
+	IntervalHours  int32              `json:"interval_hours"`
+	IntervalDays   int32              `json:"interval_days"`
+	WarningKm      int32              `json:"warning_km"`
+	SequenceSteps  []byte             `json:"sequence_steps"`
+	TriggerMode    string             `json:"trigger_mode"`
+	AutoOpenOs     bool               `json:"auto_open_os"`
+	Enabled        bool               `json:"enabled"`
+	LastRunAt      pgtype.Timestamptz `json:"last_run_at"`
+	TriggeredCount int32              `json:"triggered_count"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
 }
 
 type RefreshToken struct {
@@ -417,6 +691,106 @@ type RumSample struct {
 	Cls       pgtype.Numeric     `json:"cls"`
 	Ua        pgtype.Text        `json:"ua"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
+}
+
+type Sector struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	DepartmentID   *uuid.UUID         `json:"department_id"`
+	UnitID         *uuid.UUID         `json:"unit_id"`
+	Code           string             `json:"code"`
+	Name           string             `json:"name"`
+	SupervisorName string             `json:"supervisor_name"`
+	SlaMinutes     int32              `json:"sla_minutes"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type ServiceCenter struct {
+	ID            uuid.UUID          `json:"id"`
+	TenantID      uuid.UUID          `json:"tenant_id"`
+	Name          string             `json:"name"`
+	Cnpj          string             `json:"cnpj"`
+	City          string             `json:"city"`
+	State         string             `json:"state"`
+	Lat           float64            `json:"lat"`
+	Lng           float64            `json:"lng"`
+	DistanceKm    pgtype.Numeric     `json:"distance_km"`
+	Rating        pgtype.Numeric     `json:"rating"`
+	Segments      []string           `json:"segments"`
+	CapacityBoxes int32              `json:"capacity_boxes"`
+	Phone         string             `json:"phone"`
+	Homologated   bool               `json:"homologated"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+}
+
+type ServiceOrder struct {
+	ID                     uuid.UUID          `json:"id"`
+	TenantID               uuid.UUID          `json:"tenant_id"`
+	Code                   string             `json:"code"`
+	ParentID               *uuid.UUID         `json:"parent_id"`
+	VehicleID              uuid.UUID          `json:"vehicle_id"`
+	UnitID                 *uuid.UUID         `json:"unit_id"`
+	Kind                   string             `json:"kind"`
+	Category               string             `json:"category"`
+	Step                   string             `json:"step"`
+	Title                  string             `json:"title"`
+	WorkshopID             *uuid.UUID         `json:"workshop_id"`
+	OdometerKm             int32              `json:"odometer_km"`
+	EstimatedCost          pgtype.Numeric     `json:"estimated_cost"`
+	ActualCost             pgtype.Numeric     `json:"actual_cost"`
+	SlaHours               int32              `json:"sla_hours"`
+	StartedAt              pgtype.Timestamptz `json:"started_at"`
+	CompletedAt            pgtype.Timestamptz `json:"completed_at"`
+	ChecklistID            *uuid.UUID         `json:"checklist_id"`
+	NcID                   *uuid.UUID         `json:"nc_id"`
+	ExternalToken          string             `json:"external_token"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
+	ExternalTokenExpiresAt pgtype.Timestamptz `json:"external_token_expires_at"`
+	ExternalTokenRevokedAt pgtype.Timestamptz `json:"external_token_revoked_at"`
+}
+
+type ServiceOrderChat struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	ServiceOrderID uuid.UUID          `json:"service_order_id"`
+	Sender         string             `json:"sender"`
+	Role           string             `json:"role"`
+	Text           string             `json:"text"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type StockItem struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	PartID         uuid.UUID          `json:"part_id"`
+	UnitID         *uuid.UUID         `json:"unit_id"`
+	Aisle          string             `json:"aisle"`
+	Shelf          string             `json:"shelf"`
+	Bin            string             `json:"bin"`
+	Balance        int32              `json:"balance"`
+	Reserved       int32              `json:"reserved"`
+	Minimum        int32              `json:"minimum"`
+	ReorderPoint   int32              `json:"reorder_point"`
+	QrCode         string             `json:"qr_code"`
+	LabelPrintedAt pgtype.Timestamptz `json:"label_printed_at"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt      pgtype.Timestamptz `json:"updated_at"`
+}
+
+type StockMovement struct {
+	ID            uuid.UUID          `json:"id"`
+	TenantID      uuid.UUID          `json:"tenant_id"`
+	StockItemID   uuid.UUID          `json:"stock_item_id"`
+	Kind          string             `json:"kind"`
+	Stage         string             `json:"stage"`
+	Quantity      int32              `json:"quantity"`
+	VehicleID     *uuid.UUID         `json:"vehicle_id"`
+	WorkOrderCode pgtype.Text        `json:"work_order_code"`
+	ActorName     string             `json:"actor_name"`
+	OccurredAt    pgtype.Timestamptz `json:"occurred_at"`
 }
 
 type SyncBatch struct {
@@ -443,10 +817,37 @@ type Tenant struct {
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
 }
 
+type TenantBudget2fa struct {
+	TenantID     uuid.UUID          `json:"tenant_id"`
+	SecretEnc    []byte             `json:"secret_enc"`
+	KeyVersion   string             `json:"key_version"`
+	Enabled      bool               `json:"enabled"`
+	ActivatedAt  pgtype.Timestamptz `json:"activated_at"`
+	LastUsedStep int64              `json:"last_used_step"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
 type TenantDataVersion struct {
 	TenantID  uuid.UUID          `json:"tenant_id"`
 	Version   int64              `json:"version"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type TenantSsoConfig struct {
+	TenantID            uuid.UUID          `json:"tenant_id"`
+	Provider            string             `json:"provider"`
+	EntraTenantID       string             `json:"entra_tenant_id"`
+	ClientID            string             `json:"client_id"`
+	ClientSecretEnc     []byte             `json:"client_secret_enc"`
+	KeyVersion          string             `json:"key_version"`
+	RedirectUri         string             `json:"redirect_uri"`
+	Issuer              pgtype.Text        `json:"issuer"`
+	GroupRoleMap        []byte             `json:"group_role_map"`
+	AllowedEmailDomains []string           `json:"allowed_email_domains"`
+	Enabled             bool               `json:"enabled"`
+	CreatedAt           pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt           pgtype.Timestamptz `json:"updated_at"`
 }
 
 type Unit struct {
@@ -460,6 +861,19 @@ type Unit struct {
 	Timezone  string             `json:"timezone"`
 	CreatedAt pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
+type UploadJob struct {
+	ID            uuid.UUID          `json:"id"`
+	TenantID      uuid.UUID          `json:"tenant_id"`
+	Entity        string             `json:"entity"`
+	Filename      string             `json:"filename"`
+	TotalRows     int32              `json:"total_rows"`
+	ProcessedRows int32              `json:"processed_rows"`
+	ErrorRows     int32              `json:"error_rows"`
+	Status        string             `json:"status"`
+	CreatedAt     pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
 }
 
 type User struct {
