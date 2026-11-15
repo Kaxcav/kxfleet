@@ -92,7 +92,7 @@ export interface O365FederationConfig {
   syncSecurityGroupsToDepartments: boolean;
   blockExportConfidentialByDefault: boolean;
   allowedDomains: string[];
-  lastScimSyncAt: string;
+  lastScimSyncAt: string | null;
   syncedUsersCount: number;
   syncedGroupsCount: number;
 }
@@ -170,7 +170,7 @@ export interface EnterpriseState {
   customBiWidgets: CustomBiWidgetConfig[];
 }
 
-const STORAGE_KEY = "kxfleet.enterprise.v4";
+const STORAGE_KEY = "kxfleet.enterprise.v5";
 const EVENT_NAME = "kxfleet:enterprise-updated";
 
 export function maskConfidentialString(plain: string): string {
@@ -181,7 +181,7 @@ export function maskConfidentialString(plain: string): string {
 }
 
 const DEFAULT_STATE: EnterpriseState = {
-  activeCompanyId: "comp-logsul",
+  activeCompanyId: "",
   activeDepartmentId: "all",
   activeSectorId: "all",
   o365Profile: {
@@ -190,28 +190,23 @@ const DEFAULT_STATE: EnterpriseState = {
     email: "",
     jobTitle: "",
     entraObjectId: "",
-    groups: [
-      "GRP-O365-DIRETORIA-HOLDING",
-      "GRP-O365-FROTA-OPERACOES",
-      "GRP-O365-MANUTENCAO-ENGENHARIA",
-      "GRP-O365-DPO-COMPLIANCE-LGPD",
-    ],
-    canRevealConfidential: true,
+    groups: [],
+    canRevealConfidential: false,
   },
   o365Config: {
-    enabled: true,
-    tenantId: "9a441d8c-3b12-4e80-91aa-00155d89a100",
-    clientId: "c1840e22-6f11-4890-b412-8871092a3319",
-    authorityUrl: "https://login.microsoftonline.com/9a441d8c-3b12-4e80-91aa-00155d89a100/v2.0",
+    enabled: false,
+    tenantId: "",
+    clientId: "",
+    authorityUrl: "",
     protocol: "OIDC_OAUTH2_PKCE",
-    scimProvisioningEnabled: true,
-    enforceConditionalAccessMfa: true,
-    syncSecurityGroupsToDepartments: true,
+    scimProvisioningEnabled: false,
+    enforceConditionalAccessMfa: false,
+    syncSecurityGroupsToDepartments: false,
     blockExportConfidentialByDefault: true,
-    allowedDomains: ["corporativo.com.br", "logsul.com.br", "transnorte.com.br"],
-    lastScimSyncAt: new Date(Date.now() - 180_000).toISOString(),
-    syncedUsersCount: 148,
-    syncedGroupsCount: 14,
+    allowedDomains: [],
+    lastScimSyncAt: null,
+    syncedUsersCount: 0,
+    syncedGroupsCount: 0,
   },
   layout: {
     density: "standard",
@@ -225,158 +220,10 @@ const DEFAULT_STATE: EnterpriseState = {
   departments: [],
   sectors: [],
   checklistFlows: {
-    nodes: [
-      {
-        id: "flow-node-1",
-        stepOrder: 1,
-        title: "1. Checklist de Portaria & Recebimento",
-        templateName: "Vistoria de Entrada e Documentos (Portaria)",
-        companyName: "LogSul Transportes",
-        departmentName: "Operações Logísticas & Tráfego",
-        sectorName: "Portaria & Recebimento de Frota",
-        x: 36,
-        y: 90,
-        slaMinutes: 15,
-        blocksVehicleOnNok: false,
-        requiresConfidentialCheck: true,
-        status: "approved",
-      },
-      {
-        id: "flow-node-2",
-        stepOrder: 2,
-        title: "2. Checklist Técnico Pré-Viagem (38 Itens)",
-        templateName: "Inspeção Técnica Cavalo + Carreta",
-        companyName: "LogSul Transportes",
-        departmentName: "Operações Logísticas & Tráfego",
-        sectorName: "Pátio de Triagem & Pré-Viagem",
-        x: 380,
-        y: 40,
-        slaMinutes: 20,
-        blocksVehicleOnNok: true,
-        requiresConfidentialCheck: false,
-        status: "running",
-      },
-      {
-        id: "flow-node-2b",
-        stepOrder: 3,
-        title: "2B. Checklist Diagnóstico de Oficina & OS",
-        templateName: "Laudo Técnico de Manutenção Corretiva",
-        companyName: "LogSul Transportes",
-        departmentName: "Manutenção & Engenharia de Frota",
-        sectorName: "Oficina Mecânica Pesada & Box",
-        x: 380,
-        y: 250,
-        slaMinutes: 120,
-        blocksVehicleOnNok: true,
-        requiresConfidentialCheck: false,
-        status: "idle",
-      },
-      {
-        id: "flow-node-3",
-        stepOrder: 4,
-        title: "3. Checklist QSMS, Bafômetro & Lacre Sigiloso",
-        templateName: "Auditoria QSMS & Lacre Patrimonial (LGPD)",
-        companyName: "LogSul Transportes",
-        departmentName: "QSMS, Segurança do Trabalho & Patrimonial",
-        sectorName: "Auditoria de Lacre, Bafômetro & Liberação Final",
-        x: 740,
-        y: 120,
-        slaMinutes: 15,
-        blocksVehicleOnNok: true,
-        requiresConfidentialCheck: true,
-        status: "idle",
-      },
-    ],
-    edges: [
-      {
-        id: "edge-1-2",
-        fromNodeId: "flow-node-1",
-        toNodeId: "flow-node-2",
-        condition: "on_approved",
-        label: "Se Documentos OK ➔ Triagem Pátio",
-      },
-      {
-        id: "edge-2-3",
-        fromNodeId: "flow-node-2",
-        toNodeId: "flow-node-3",
-        condition: "on_approved",
-        label: "Se Aprovado ➔ Liberação QSMS",
-      },
-      {
-        id: "edge-2-2b",
-        fromNodeId: "flow-node-2",
-        toNodeId: "flow-node-2b",
-        condition: "on_critical_nc",
-        label: "Se Reprovado / NC Crítica ➔ Bloqueia & Envia Oficina",
-      },
-      {
-        id: "edge-2b-3",
-        fromNodeId: "flow-node-2b",
-        toNodeId: "flow-node-3",
-        condition: "on_approved",
-        label: "Após Conserto & Laudo OK ➔ QSMS",
-      },
-    ],
+    nodes: [],
+    edges: [],
   },
-  customBiWidgets: [
-    {
-      id: "bi-w-1",
-      title: "Taxa de Reprovação em Checklists por Setor Operacional (%)",
-      templateName: "Inspeção Técnica Cavalo + Carreta",
-      questionCode: "freios_servico",
-      questionLabel: "Freios de serviço, estacionamento e válvula relé",
-      questionSubtype: "SINGLE_CHOICE",
-      dimension: "sector",
-      metric: "rejection_rate",
-      chartType: "bar",
-      isConfidentialBlocked: false,
-      insightText: "Anomalia detectada (Z-Score +2.4): O setor 'Pátio de Triagem' apresentou aumento de 18,4% em reprovações de freio nos veículos da rota sul.",
-      dataPoints: [
-        { label: "Pátio de Triagem", value: 18.4, secondary: 142, department: "Operações Logísticas", anomaly: true },
-        { label: "Portaria & Recebimento", value: 6.2, secondary: 210, department: "Operações Logísticas" },
-        { label: "Oficina Mecânica Pesada", value: 12.1, secondary: 88, department: "Manutenção & Engenharia" },
-        { label: "Auditoria QSMS & Lacre", value: 3.5, secondary: 164, department: "QSMS & Segurança" },
-        { label: "Almoxarifado Central", value: 2.1, secondary: 62, department: "Suprimentos & P2P" },
-      ],
-    },
-    {
-      id: "bi-w-2",
-      title: "Profundidade Média do Sulco de Pneus (TWI mm) por Departamento",
-      templateName: "Inspeção Técnica Cavalo + Carreta",
-      questionCode: "pneus_sulco_twi",
-      questionLabel: "Medição Decimal de Sulco de Pneus (mm)",
-      questionSubtype: "DECIMAL",
-      dimension: "department",
-      metric: "avg_numeric_value",
-      chartType: "hbar",
-      isConfidentialBlocked: false,
-      insightText: "Frota do Departamento de Operações Logísticas está a 0,7 mm do limite legal TWI (1,6 mm) em 6 carretas.",
-      dataPoints: [
-        { label: "Operações Logísticas", value: 2.3, secondary: 1.6 },
-        { label: "Manutenção & Engenharia", value: 4.8, secondary: 1.6 },
-        { label: "QSMS & Segurança", value: 5.4, secondary: 1.6 },
-        { label: "Suprimentos & P2P", value: 4.1, secondary: 1.6 },
-      ],
-    },
-    {
-      id: "bi-w-3",
-      title: "Auditoria de Preenchimento Rápido / Suspeita de Fraude (< 20s)",
-      templateName: "Todos os Checklists",
-      questionCode: "tempo_execucao_segundos",
-      questionLabel: "Tempo de Execução da Vistoria vs. Complexidade",
-      questionSubtype: "NUMERIC",
-      dimension: "sector",
-      metric: "anomaly_zscore",
-      chartType: "table",
-      isConfidentialBlocked: false,
-      insightText: "Inteligência Anti-Fraude: 4 checklists preenchidos em menos de 19 segundos com 100% 'OK' foram sinalizados para re-vistoria obrigatória.",
-      dataPoints: [
-        { label: "Portaria & Recebimento", value: 3, secondary: 17 },
-        { label: "Pátio de Triagem", value: 1, secondary: 19 },
-        { label: "Auditoria QSMS & Lacre", value: 0, secondary: 145 },
-      ],
-    },
-  ],
+  customBiWidgets: [],
 };
 
 export function loadEnterpriseState(): EnterpriseState {
