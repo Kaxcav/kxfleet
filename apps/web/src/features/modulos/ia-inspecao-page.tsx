@@ -1,121 +1,152 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, AlertTriangle, BrainCircuit, Camera, CheckCircle2, CircleGauge, Cpu, Droplets, Eye, Play, ScanLine, ScanSearch, ShieldAlert } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, Input, KpiTile, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton } from "ui";
-import { opsApi, type VisualAiModel } from "../../lib/ops-api";
+import { AlertTriangle, BrainCircuit, Cpu, Play, Plus, ScanSearch, ShieldAlert } from "lucide-react";
+import { toast } from "sonner";
+import {
+  Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog,
+  DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState,
+  Input, KpiTile, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger,
+  SelectValue, Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "ui";
+import { opsApi, type ModelAnalysisReport, type NCCategoryOption, type VisualAiModel } from "../../lib/ops-api";
+import { useBusinessContext } from "../shared/api";
 import { ErrorState, formatDateTime, formatNumber, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
 import { formatPercent } from "./module-utils";
 
-const registriesQueryKey = ["ops", "registries"] as const;
+interface ModelsData { items: VisualAiModel[]; categories: NCCategoryOption[] }
 
-const modelPresentation: Record<string, { title: string; description: string }> = {
-  "ml-01": { title: "Pneus / Sulco TWI", description: "Medição visual de sulco, desgaste irregular e deformação da banda de rodagem." },
-  "ml-02": { title: "Trinca em Para-brisa", description: "Detecção de fissuras, trincas por impacto e comprometimento do campo de visão." },
-  "ml-03": { title: "Vazamento Pneumático/Óleo", description: "Classificação de manchas, umidade e evidências de fuga de fluidos ou ar." },
-};
-
-function presentationFor(model: VisualAiModel) {
-  return modelPresentation[model.id] ?? { title: model.category, description: model.name };
-}
+const emptyForm = { name: "", category: "", version: "", provider: "ONNX", precisionPct: "", recallPct: "", ncCategoryId: "none", autoBlock: false, status: "active" as VisualAiModel["status"] };
+const statusLabels: Record<VisualAiModel["status"], string> = { active: "Ativo", training: "Em treinamento", disabled: "Desativado" };
 
 export function IaInspecaoPage() {
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: registriesQueryKey, queryFn: () => opsApi.listRegistries() });
-  const [selectedId, setSelectedId] = useState("ml-01");
-  const [vehiclePlate, setVehiclePlate] = useState("ABC1D23");
-  const [validation, setValidation] = useState("");
-  const simulation = useMutation({
-    mutationFn: ({ modelId, vehiclePlate }: { modelId: string; vehiclePlate: string }) => opsApi.runVisualAiSimulation(modelId, vehiclePlate),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: registriesQueryKey });
+  const { tenantId } = useBusinessContext();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const [report, setReport] = useState<ModelAnalysisReport | undefined>();
+
+  const query = useQuery<ModelsData>({ queryKey: ["ia-inspecao", tenantId], queryFn: () => opsApi.listMLModels() });
+
+  const create = useMutation({
+    mutationFn: (payload: Partial<VisualAiModel>) => opsApi.createMLModel(payload),
+    onSuccess: (model) => {
+      queryClient.setQueryData<ModelsData>(["ia-inspecao", tenantId], (current) => current ? { ...current, items: [...current.items, model].sort((a, b) => a.name.localeCompare(b.name)) } : current);
+      setDialogOpen(false);
+      setForm(emptyForm);
+      toast.success(`Modelo ${model.name} registrado.`);
     },
+    onError: (error) => toast.error(`Não foi possível registrar o modelo: ${error.message}`),
   });
 
-  const header = <ModuleHeader slug="ia-inspecao" title="IA de inspeção visual" description="Modelos ONNX/Vision para analisar evidências, identificar anomalias e prevenir riscos operacionais." />;
+  const analyze = useMutation({
+    mutationFn: (modelId: string) => opsApi.runModelAnalysis(modelId),
+    onSuccess: (result) => {
+      setReport(result);
+      void queryClient.invalidateQueries({ queryKey: ["ia-inspecao", tenantId] });
+    },
+    onError: (error) => toast.error(`Não foi possível rodar a análise: ${error.message}`),
+  });
+
+  const header = <ModuleHeader slug="ia-inspecao" title="IA de inspeção" description="Registre os modelos de visão/ML que operam e rode a análise contra as não conformidades reais da frota — nenhum número inventado." actions={<Button size="sm" onClick={() => { setForm(emptyForm); setDialogOpen(true); }}><Plus aria-hidden="true" />Registrar modelo</Button>} />;
   if (query.isPending) return <>{header}<PageSkeleton cards={4} /></>;
   if (query.error) return <>{header}<ErrorState error={query.error} onRetry={() => void query.refetch()} /></>;
 
-  const models = query.data.ml_models;
-  const selectedModel = models.find((model) => model.id === selectedId) ?? models[0];
+  const models = query.data.items;
+  const categories = query.data.categories;
   const inspections = models.reduce((total, model) => total + model.inspections_analyzed, 0);
   const anomalies = models.reduce((total, model) => total + model.anomalies_detected, 0);
   const averagePrecision = models.length > 0 ? models.reduce((total, model) => total + model.precision_pct, 0) / models.length : 0;
-  const automaticBlocks = models.filter((model) => model.auto_block_on_critical).reduce((total, model) => total + model.anomalies_detected, 0);
+  const autoBlockModels = models.filter((model) => model.auto_block_on_critical).length;
 
-  const selectModel = (modelId: string) => {
-    setSelectedId(modelId);
-    setValidation("");
-    simulation.reset();
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!selectedModel) {
-      setValidation("Nenhum modelo ativo está disponível para a simulação.");
+  const precision = Number(form.precisionPct.replace(",", "."));
+  const recall = Number(form.recallPct.replace(",", "."));
+  const canCreate = form.name.trim().length > 0;
+  const submit = () => {
+    if (!canCreate) {
+      toast.error("Informe o nome do modelo.");
       return;
     }
-    if (!/^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(vehiclePlate)) {
-      setValidation("Informe uma placa válida, como ABC1D23 ou ABC1234.");
-      return;
-    }
-    setValidation("");
-    simulation.mutate({ modelId: selectedModel.id, vehiclePlate });
+    create.mutate({
+      name: form.name.trim(),
+      category: form.category.trim(),
+      version: form.version.trim(),
+      provider: form.provider.trim(),
+      precision_pct: Number.isFinite(precision) ? precision : 0,
+      recall_pct: Number.isFinite(recall) ? recall : 0,
+      nc_category_id: form.ncCategoryId === "none" ? undefined : form.ncCategoryId,
+      auto_block_on_critical: form.autoBlock,
+      status: form.status,
+    });
   };
 
   return <div>
     {header}
-    <section aria-label="KPIs de Visão Computacional" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <KpiTile label="Inspeções analisadas por IA" value={inspections} intent="neutral" />
-      <KpiTile label="Anomalias detectadas" value={anomalies} intent={anomalies > 0 ? "warn" : "ok"} />
-      <KpiTile label="Precisão média" value={formatPercent(averagePrecision)} intent={averagePrecision >= 95 ? "ok" : "warn"} />
-      <KpiTile label="Bloqueios preventivos automáticos" value={automaticBlocks} intent={automaticBlocks > 0 ? "fail" : "ok"} />
+    <section aria-label="KPIs de IA de inspeção" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <KpiTile label="Inspeções com NC na categoria" value={formatNumber(inspections)} intent="neutral" />
+      <KpiTile label="Anomalias (NCs) na área dos modelos" value={formatNumber(anomalies)} intent={anomalies > 0 ? "warn" : "ok"} />
+      <KpiTile label="Precisão média (model card)" value={models.length > 0 ? formatPercent(averagePrecision) : "—"} intent={averagePrecision >= 95 ? "ok" : "warn"} />
+      <KpiTile label="Modelos com bloqueio automático" value={autoBlockModels} intent={autoBlockModels > 0 ? "neutral" : "ok"} />
     </section>
-    <p className="mt-3 text-xs leading-5 text-muted-foreground">O KPI de bloqueios representa as anomalias registradas nos modelos com bloqueio automático de severidade crítica habilitado. A precisão é a média simples entre os modelos exibidos.</p>
+    <p className="mt-3 text-xs leading-5 text-muted-foreground">Inspeções e anomalias derivam das não conformidades reais da categoria vinculada a cada modelo. Precisão/recall são os valores do model card informados no cadastro.</p>
 
-    {models.length === 0 ? <div className="mt-6"><EmptyState icon={BrainCircuit} title="Nenhum modelo de visão disponível" description="Quando um modelo ONNX/Vision for publicado, seus indicadores e o simulador aparecerão aqui." action={<Button onClick={() => void query.refetch()}>Atualizar modelos</Button>} /></div> : <>
-      <section className="mt-6" aria-labelledby="vision-models-title">
-        <div className="mb-4"><h2 id="vision-models-title" className="flex items-center gap-2 text-lg font-semibold"><Cpu className="size-5" aria-hidden="true" />Modelos ONNX/Vision</h2><p className="mt-1 text-sm text-muted-foreground">Versões, desempenho e política de bloqueio preventivo por especialidade.</p></div>
-        <div className="grid gap-4 lg:grid-cols-3">{models.map((model) => {
-          const presentation = presentationFor(model);
-          const ModelIcon = model.id === "ml-01" ? CircleGauge : model.id === "ml-02" ? ScanLine : Droplets;
-          return <Card key={model.id} className={model.id === selectedModel?.id ? "border-primary" : undefined}>
-            <CardHeader>
-              <div className="flex items-start justify-between gap-3"><ModelIcon className="size-7 text-muted-foreground" aria-hidden="true" /><div className="flex flex-wrap justify-end gap-2"><Badge variant="secondary">{model.version.includes("onnx") ? "ONNX" : "Vision"}</Badge><Badge variant={model.status === "active" ? "outline" : "secondary"}>{model.status === "active" ? "Ativo" : "Em treinamento"}</Badge></div></div>
-              <CardTitle className="mt-2">{presentation.title}</CardTitle>
-              <CardDescription className="leading-6">{presentation.description}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-xs leading-5 text-muted-foreground">{model.name} · <code>{model.version}</code></p>
-              <div className="mt-4"><div className="flex justify-between gap-3 text-sm"><span>Precisão</span><strong className="font-mono">{formatPercent(model.precision_pct)}</strong></div><Progress className="mt-2" value={model.precision_pct} aria-label={`Precisão de ${presentation.title}: ${formatPercent(model.precision_pct)}`} /></div>
-              <dl className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted-foreground">Recall</dt><dd className="mt-1 font-mono font-medium">{formatPercent(model.recall_pct)}</dd></div><div><dt className="text-xs text-muted-foreground">Inspeções</dt><dd className="mt-1 font-mono font-medium">{formatNumber(model.inspections_analyzed)}</dd></div><div><dt className="text-xs text-muted-foreground">Anomalias</dt><dd className="mt-1 font-mono font-medium">{formatNumber(model.anomalies_detected)}</dd></div><div><dt className="text-xs text-muted-foreground">Bloqueio crítico</dt><dd className="mt-1">{model.auto_block_on_critical ? <Badge variant="destructive"><ShieldAlert aria-hidden="true" />Automático</Badge> : <Badge variant="outline">Revisão humana</Badge>}</dd></div></dl>
-              <Button className="mt-5 w-full" variant={model.id === selectedModel?.id ? "default" : "outline"} onClick={() => selectModel(model.id)}><Eye aria-hidden="true" />{model.id === selectedModel?.id ? "Modelo selecionado" : "Simular com este modelo"}</Button>
-            </CardContent>
-          </Card>;
-        })}</div>
-      </section>
-
-      <Card className="mt-6">
-        <CardHeader><CardTitle className="flex items-center gap-2"><ScanSearch className="size-5" aria-hidden="true" />Simulador Interativo de Inspeção por IA</CardTitle><CardDescription>Escolha o modelo e a placa para executar o laudo computacional ao vivo com as evidências disponíveis.</CardDescription></CardHeader>
-        <CardContent className="grid items-start gap-6 xl:grid-cols-[380px_1fr]">
-          <form className="space-y-4 rounded-lg border bg-muted/20 p-4" onSubmit={submit}>
-            <div><Label htmlFor="ai-model">Modelo de visão computacional</Label><Select value={selectedModel?.id ?? ""} onValueChange={selectModel}><SelectTrigger id="ai-model" className="mt-2 w-full"><SelectValue placeholder="Selecione o modelo" /></SelectTrigger><SelectContent>{models.map((model) => <SelectItem key={model.id} value={model.id}>{presentationFor(model).title} · {model.version}</SelectItem>)}</SelectContent></Select></div>
-            <div><Label htmlFor="ai-vehicle-plate">Placa do veículo</Label><Input id="ai-vehicle-plate" className="mt-2 font-mono uppercase" required minLength={7} maxLength={7} autoComplete="off" value={vehiclePlate} onChange={(event) => { setVehiclePlate(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 7)); setValidation(""); simulation.reset(); }} placeholder="ABC1D23" /></div>
-            {selectedModel ? <div className="rounded-lg border bg-card p-3 text-sm"><span className="text-xs text-muted-foreground">Política do modelo</span><p className="mt-1">{selectedModel.auto_block_on_critical ? "Anomalias críticas podem bloquear o veículo preventivamente." : "O laudo exige revisão humana antes de qualquer bloqueio."}</p></div> : null}
-            {validation ? <p className="text-sm text-status-fail" role="alert">{validation}</p> : null}
-            {simulation.error ? <Alert variant="destructive"><AlertTriangle aria-hidden="true" /><AlertTitle>Falha na análise</AlertTitle><AlertDescription>{simulation.error.message}</AlertDescription></Alert> : null}
-            <Button className="w-full" type="submit" disabled={simulation.isPending || !selectedModel}><Play aria-hidden="true" />{simulation.isPending ? "Analisando evidências…" : "Executar laudo computacional ao vivo"}</Button>
-          </form>
-
-          <div className="min-h-80 rounded-lg border bg-muted/20 p-5" aria-live="polite" aria-busy={simulation.isPending}>
-            {simulation.isPending ? <div><div className="flex items-center gap-3"><Camera className="size-8 text-muted-foreground" aria-hidden="true" /><div><h3 className="font-semibold">Processando visão computacional</h3><p className="mt-1 text-sm text-muted-foreground">Executando {selectedModel?.version} para {vehiclePlate}.</p></div></div><div className="mt-6 space-y-3"><Skeleton className="h-5 w-3/4" /><Skeleton className="h-24 w-full" /><Skeleton className="h-16 w-full" /></div></div> : simulation.data ? <div>
-              <div className="flex flex-wrap items-start justify-between gap-3"><div><Badge variant={simulation.data.anomaly_found ? "destructive" : "secondary"}>{simulation.data.anomaly_found ? <AlertTriangle aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}{simulation.data.anomaly_found ? "Anomalia detectada" : "Nenhuma anomalia"}</Badge><h3 className="mt-3 text-lg font-semibold">Laudo computacional · {simulation.data.vehicle_plate}</h3><p className="mt-1 text-sm text-muted-foreground">{simulation.data.model_name}</p></div><div className="text-right"><span className="block text-xs text-muted-foreground">Confiança</span><strong className="font-mono text-2xl">{formatPercent(simulation.data.confidence_pct)}</strong></div></div>
-              <dl className="mt-5 grid gap-3 sm:grid-cols-2"><div className="rounded-lg border bg-card p-3"><dt className="text-xs text-muted-foreground">Severidade</dt><dd className="mt-1"><Badge variant={simulation.data.severity === "critical" ? "destructive" : "secondary"}>{simulation.data.severity === "critical" ? "Crítica" : simulation.data.severity}</Badge></dd></div><div className="rounded-lg border bg-card p-3"><dt className="text-xs text-muted-foreground">Avaliado em</dt><dd className="mt-1 text-sm"><time dateTime={simulation.data.evaluated_at}>{formatDateTime(simulation.data.evaluated_at)}</time></dd></div></dl>
-              <div className="mt-4 rounded-lg border bg-card p-4"><h4 className="flex items-center gap-2 text-sm font-semibold"><ScanLine className="size-4" aria-hidden="true" />Achado computacional</h4><p className="mt-2 text-sm leading-6">{simulation.data.finding}</p></div>
-              <Alert className="mt-4" variant={simulation.data.anomaly_found ? "destructive" : "default"}><ShieldAlert aria-hidden="true" /><AlertTitle>Ação recomendada</AlertTitle><AlertDescription>{simulation.data.recommended_action}</AlertDescription></Alert>
-            </div> : <div className="flex min-h-72 flex-col items-center justify-center text-center"><Activity className="size-10 text-muted-foreground" aria-hidden="true" /><h3 className="mt-4 font-semibold">Laudo pronto para análise</h3><p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">O resultado apresentará confiança, severidade, achado visual e ação recomendada para o veículo.</p></div>}
-          </div>
+    {models.length === 0 ? <div className="mt-6"><EmptyState icon={BrainCircuit} title="Nenhum modelo registrado" description="Cadastre um modelo de visão/ML e vincule-o a uma categoria de não conformidade para derivar métricas e rodar a análise contra a frota real." action={<Button onClick={() => { setForm(emptyForm); setDialogOpen(true); }}><Plus aria-hidden="true" />Registrar modelo</Button>} /></div> : <section className="mt-6" aria-labelledby="models-title">
+      <div className="mb-4"><h2 id="models-title" className="flex items-center gap-2 text-lg font-semibold"><Cpu className="size-5" aria-hidden="true" />Modelos registrados</h2><p className="mt-1 text-sm text-muted-foreground">Desempenho declarado, categoria de NC vinculada e política de bloqueio por modelo.</p></div>
+      <div className="grid gap-4 lg:grid-cols-3">{models.map((model) => <Card key={model.id}>
+        <CardHeader>
+          <div className="flex items-start justify-between gap-3"><Cpu className="size-7 text-muted-foreground" aria-hidden="true" /><div className="flex flex-wrap justify-end gap-2">{model.provider ? <Badge variant="secondary">{model.provider}</Badge> : null}<Badge variant={model.status === "active" ? "outline" : "secondary"}>{statusLabels[model.status]}</Badge></div></div>
+          <CardTitle className="mt-2 text-base">{model.name}</CardTitle>
+          <CardDescription className="leading-6">{model.category || "Sem categoria funcional"}{model.version ? ` · ${model.version}` : ""}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div><div className="flex justify-between gap-3 text-sm"><span>Precisão (declarada)</span><strong className="font-mono">{formatPercent(model.precision_pct)}</strong></div><Progress className="mt-2" value={model.precision_pct} aria-label={`Precisão de ${model.name}`} /></div>
+          <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+            <div><dt className="text-xs text-muted-foreground">Recall</dt><dd className="mt-1 font-mono font-medium">{formatPercent(model.recall_pct)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Bloqueio crítico</dt><dd className="mt-1">{model.auto_block_on_critical ? <Badge variant="destructive"><ShieldAlert aria-hidden="true" />Automático</Badge> : <Badge variant="outline">Revisão humana</Badge>}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Inspeções (NC)</dt><dd className="mt-1 font-mono font-medium">{formatNumber(model.inspections_analyzed)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Anomalias (NC)</dt><dd className="mt-1 font-mono font-medium">{formatNumber(model.anomalies_detected)}</dd></div>
+          </dl>
+          <p className="mt-4 text-xs text-muted-foreground">Categoria de NC: {model.nc_category_label ? <span className="font-medium text-foreground">{model.nc_category_label}</span> : "não vinculada"}{model.last_run_at ? ` · última análise ${formatDateTime(model.last_run_at)}` : ""}</p>
+          <Button className="mt-4 w-full" variant="outline" disabled={!model.nc_category_id || (analyze.isPending && analyze.variables === model.id)} onClick={() => analyze.mutate(model.id)}><Play aria-hidden="true" />{!model.nc_category_id ? "Vincule uma categoria de NC" : analyze.isPending && analyze.variables === model.id ? "Analisando…" : "Rodar análise na frota"}</Button>
         </CardContent>
-      </Card>
-    </>}
+      </Card>)}</div>
+    </section>}
+
+    <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) setForm(emptyForm); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>Registrar modelo de IA</DialogTitle><DialogDescription>Cadastre o modelo que sua operação utiliza. Vincule a uma categoria de não conformidade para que as métricas e a análise derivem da frota real.</DialogDescription></DialogHeader>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2"><Label htmlFor="ml-name">Nome do modelo</Label><Input id="ml-name" value={form.name} onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))} placeholder="Ex.: Detector de sulco TWI de pneus" className="mt-2" /></div>
+          <div><Label htmlFor="ml-category">Categoria funcional</Label><Input id="ml-category" value={form.category} onChange={(event) => setForm((prev) => ({ ...prev, category: event.target.value }))} placeholder="Ex.: Pneus" className="mt-2" /></div>
+          <div><Label htmlFor="ml-version">Versão</Label><Input id="ml-version" value={form.version} onChange={(event) => setForm((prev) => ({ ...prev, version: event.target.value }))} placeholder="Ex.: v3.4-onnx" className="mt-2" /></div>
+          <div><Label htmlFor="ml-provider">Provedor / runtime</Label><Input id="ml-provider" value={form.provider} onChange={(event) => setForm((prev) => ({ ...prev, provider: event.target.value }))} placeholder="ONNX, Vision, vendor…" className="mt-2" /></div>
+          <div><Label htmlFor="ml-nccat">Categoria de NC vinculada</Label><Select value={form.ncCategoryId} onValueChange={(value) => setForm((prev) => ({ ...prev, ncCategoryId: value }))}><SelectTrigger id="ml-nccat" className="mt-2 w-full"><SelectValue placeholder="Selecione a categoria" /></SelectTrigger><SelectContent><SelectItem value="none">Sem categoria (sem análise)</SelectItem>{categories.map((category) => <SelectItem key={category.id} value={category.id}>{category.label} · {category.code}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label htmlFor="ml-precision">Precisão declarada (%)</Label><Input id="ml-precision" inputMode="decimal" value={form.precisionPct} onChange={(event) => setForm((prev) => ({ ...prev, precisionPct: event.target.value }))} placeholder="Ex.: 96,5" className="mt-2 font-mono" /></div>
+          <div><Label htmlFor="ml-recall">Recall declarado (%)</Label><Input id="ml-recall" inputMode="decimal" value={form.recallPct} onChange={(event) => setForm((prev) => ({ ...prev, recallPct: event.target.value }))} placeholder="Ex.: 94,0" className="mt-2 font-mono" /></div>
+          <div><Label htmlFor="ml-status">Status</Label><Select value={form.status} onValueChange={(value) => setForm((prev) => ({ ...prev, status: value as VisualAiModel["status"] }))}><SelectTrigger id="ml-status" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="active">Ativo</SelectItem><SelectItem value="training">Em treinamento</SelectItem><SelectItem value="disabled">Desativado</SelectItem></SelectContent></Select></div>
+          <div className="sm:col-span-2 flex items-center justify-between rounded-lg border p-3"><div><Label htmlFor="ml-autoblock">Bloqueio automático em NC crítica</Label><p className="text-xs text-muted-foreground">Sinaliza que uma anomalia crítica deste modelo bloqueia o veículo preventivamente.</p></div><Switch id="ml-autoblock" checked={form.autoBlock} onCheckedChange={(checked) => setForm((prev) => ({ ...prev, autoBlock: checked }))} /></div>
+        </div>
+        <DialogFooter><Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button><Button disabled={!canCreate || create.isPending} onClick={submit}>{create.isPending ? "Registrando…" : "Registrar modelo"}</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+    <Dialog open={Boolean(report)} onOpenChange={(open) => { if (!open) setReport(undefined); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        {report ? <>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><ScanSearch className="size-5" aria-hidden="true" />Análise · {report.model_name}</DialogTitle><DialogDescription>Derivada das não conformidades abertas da categoria <strong>{report.category_label}</strong> em {formatDateTime(report.evaluated_at)}. Sem inferência simulada — todos os números vêm das NCs reais.</DialogDescription></DialogHeader>
+          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <KpiTile label="NCs abertas" value={formatNumber(report.total_open)} intent={report.total_open > 0 ? "warn" : "ok"} />
+            <KpiTile label="Críticas" value={formatNumber(report.critical)} intent={report.critical > 0 ? "fail" : "ok"} />
+            <KpiTile label="Veículos afetados" value={formatNumber(report.affected_vehicles)} intent={report.affected_vehicles > 0 ? "warn" : "ok"} />
+            <KpiTile label="Bloqueio automático" value={report.auto_block ? "Sim" : "Revisão"} intent={report.auto_block && report.critical > 0 ? "fail" : "neutral"} />
+          </section>
+          <div className="mt-2 flex flex-wrap gap-2 text-xs"><Badge variant="destructive">Críticas {report.critical}</Badge><Badge variant="secondary">Altas {report.high}</Badge><Badge variant="outline">Médias {report.medium}</Badge><Badge variant="outline">Baixas {report.low}</Badge></div>
+          {report.total_open === 0 ? <div className="mt-4"><EmptyState icon={BrainCircuit} title="Nenhuma NC aberta nesta categoria" description="O modelo não encontrou não conformidades abertas na categoria vinculada para esta frota." /></div> : <div className="mt-4 grid gap-6 lg:grid-cols-2">
+            <div><h3 className="mb-2 text-sm font-semibold">Veículos mais afetados</h3><Table><TableHeader><TableRow><TableHead>Veículo</TableHead><TableHead className="text-right">NCs abertas</TableHead></TableRow></TableHeader><TableBody>{report.top_vehicles.map((vehicle, index) => <TableRow key={`${vehicle.plate}-${index}`}><TableCell className="font-mono">{vehicle.plate || "—"}</TableCell><TableCell className="text-right font-mono tabular-nums">{vehicle.count}</TableCell></TableRow>)}</TableBody></Table></div>
+            <div><h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><AlertTriangle className="size-4 text-status-fail" aria-hidden="true" />NCs críticas abertas</h3>{report.criticals.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma NC crítica aberta nesta categoria.</p> : <Table><TableHeader><TableRow><TableHead>Veículo</TableHead><TableHead>Item</TableHead></TableRow></TableHeader><TableBody>{report.criticals.map((nc, index) => <TableRow key={`${nc.plate}-${index}`}><TableCell className="font-mono">{nc.plate || "—"}</TableCell><TableCell className="whitespace-normal">{nc.item_code.replaceAll("_", " ")}</TableCell></TableRow>)}</TableBody></Table>}</div>
+          </div>}
+        </> : null}
+      </DialogContent>
+    </Dialog>
   </div>;
 }

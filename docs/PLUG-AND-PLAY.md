@@ -279,3 +279,60 @@ veículos e templates pela própria UI/API — sem nenhum dado de demo.
 5. `task bootstrap -- ...` (cria o 1º parceiro + partner_admin). **Não** rodar `task seed` em produção.
 6. `DEMO_MODE=false`. Subir API (Railway) e web (Cloudflare Pages). `task check` verde.
 7. MDM: publicar o app e empurrar `EXPO_PUBLIC_API_URL` via App Config (§5.8). Backup `pg_dump`→R2 agendado.
+
+## 11. Deploy da API no Google Cloud Run (runbook)
+
+O Firebase Hosting serve só o **front estático** (`apps/web/dist`). A **API Go** precisa de um host de container — este runbook usa **Cloud Run** (mesmo projeto Google `kxfleet` do Firebase). A imagem já é Cloud Run-ready (a API lê `PORT`, `envconfig:"PORT" default:"8080"`; `apps/api/Dockerfile`).
+
+Dependências de dados — duas opções:
+- **Simples/barato (recomendado):** Postgres no **Neon** (free, string pública) + Redis no **Upstash** (free, `rediss://`) + uploads no **Cloudflare R2** ou **GCS** (S3-compatível).
+- **All-Google:** **Cloud SQL** (Postgres) + **Memorystore** (Redis, exige VPC connector) + **GCS**.
+
+### 0. Pré-requisitos (seus — auth e billing)
+```bash
+gcloud auth login                 # reautentica (interativo)
+gcloud config set project kxfleet
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com
+```
+
+### 1. Banco (Neon) + Redis (Upstash)
+- Neon → crie um projeto Postgres 17, banco `kxfleet`. Anote a connection string do **superuser** (ex. `neondb_owner`) → será o `DATABASE_URL_MIGRATE`.
+- Upstash → crie um Redis; copie a URL `rediss://...` → `REDIS_URL`.
+
+### 2. Uploads (R2 ou GCS, API S3)
+- R2 (Cloudflare): crie bucket + token S3 → `S3_ENDPOINT=https://<acct>.r2.cloudflarestorage.com`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
+- ou GCS: `gcloud storage buckets create gs://kxfleet-uploads` + `gcloud storage hmac create <sa-email>` → `S3_ENDPOINT=https://storage.googleapis.com`.
+
+### 3. Migrations + bootstrap (da sua máquina, contra o Postgres)
+As roles `kxfleet_api/worker/migrate` são criadas pela migration 0006 com senhas de env.
+```bash
+export KXFLEET_API_DB_PASSWORD=...  KXFLEET_WORKER_DB_PASSWORD=...  KXFLEET_MIGRATE_DB_PASSWORD=...
+export DATABASE_URL_MIGRATE="postgres://<superuser>:<senha>@<host-neon>/kxfleet?sslmode=require"
+task db:migrate       # 0001–0014 + cria as roles com as senhas acima
+task bootstrap -- --partner "Minha Empresa" --admin-email voce@empresa.com
+```
+
+### 4. Build + push da imagem
+```bash
+gcloud builds submit --tag southamerica-east1-docker.pkg.dev/kxfleet/kxfleet/api:latest \
+  --config=<(printf 'steps:\n- name: gcr.io/cloud-builders/docker\n  args: [build, -f, apps/api/Dockerfile, -t, southamerica-east1-docker.pkg.dev/kxfleet/kxfleet/api:latest, .]\nimages: [southamerica-east1-docker.pkg.dev/kxfleet/kxfleet/api:latest]') .
+```
+(Build context = raiz do repo; o Dockerfile está em `apps/api/Dockerfile`.)
+
+### 5. Deploy Cloud Run
+`DATABASE_URL` usa a role `kxfleet_api`; `DATABASE_URL_WORKER` usa `kxfleet_worker`. Segredos: `scratchpad/kxfleet-secrets-producao.txt`.
+```bash
+gcloud run deploy kxfleet-api \
+  --image=southamerica-east1-docker.pkg.dev/kxfleet/kxfleet/api:latest \
+  --region=southamerica-east1 --allow-unauthenticated \
+  --set-env-vars="DATABASE_URL=postgres://kxfleet_api:<senha>@<host-neon>/kxfleet?sslmode=require,DATABASE_URL_WORKER=postgres://kxfleet_worker:<senha>@<host-neon>/kxfleet?sslmode=require,REDIS_URL=rediss://...,S3_ENDPOINT=...,S3_BUCKET=...,S3_ACCESS_KEY=...,S3_SECRET_KEY=...,SESSION_SECRET=...,JWT_PRIVATE_KEY_B64=...,FIELD_KEY_K1_B64=...,FIELD_KEY_VERSION=k1,WEB_ORIGIN=https://kxfleet.web.app,PUBLIC_API_URL=https://PLACEHOLDER,DEMO_MODE=false"
+```
+Cloud Run devolve a URL (`https://kxfleet-api-xxxx.run.app`). Rode de novo o `gcloud run services update kxfleet-api --update-env-vars PUBLIC_API_URL=https://kxfleet-api-xxxx.run.app`. Healthcheck: `GET /readyz`.
+> Cloud SQL (all-Google): troque as `DATABASE_URL*` pela socket `...@/kxfleet?host=/cloudsql/kxfleet:REGION:INSTANCE` e adicione `--add-cloudsql-instances=kxfleet:REGION:INSTANCE`.
+
+### 6. Religar o front à API
+```bash
+VITE_API_URL="https://kxfleet-api-xxxx.run.app" pnpm --filter web build
+firebase deploy --only hosting --project kxfleet
+```
+Depois disso o `kxfleet.web.app` para de dar "Failed to fetch" e o SSO/checklists funcionam ponta a ponta.

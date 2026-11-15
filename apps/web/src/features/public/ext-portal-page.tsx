@@ -288,7 +288,11 @@ function ServiceOrderExternalForm({ portal, disabled, pending, onSubmit }: Scope
   </form>;
 }
 
+interface QuoteItem { id: string; name: string; sku: string; quantity: number; my_price: number; my_lead_days: number; quoted: boolean }
+
 function QuoteSupplierForm({ portal, disabled, pending, onSubmit }: ScopeFormProps) {
+  const items = (Array.isArray(portal.data?.items) ? portal.data.items : []) as QuoteItem[];
+  const [itemId, setItemId] = useState(items[0]?.id ?? "");
   const [unitPrice, setUnitPrice] = useState("");
   const [leadDays, setLeadDays] = useState("1");
   const [brand, setBrand] = useState("");
@@ -311,11 +315,15 @@ function QuoteSupplierForm({ portal, disabled, pending, onSubmit }: ScopeFormPro
       setValidation("Informe a marca ofertada.");
       return;
     }
+    if (!itemId) {
+      setValidation("Selecione o item que está sendo cotado.");
+      return;
+    }
     setValidation("");
+    // item_id é o que o servidor exige: a proposta é gravada por item, e o
+    // fornecedor é identificado pelo token do convite, não por campo do formulário.
     onSubmit({
-      action: "submit_quote",
-      acquisition_code: text(portal.data, "acquisition_code"),
-      item_name: text(portal.data, "item_name", "Item da cotação"),
+      item_id: itemId,
       unit_price: price,
       lead_days: days,
       brand_offered: brand.trim(),
@@ -325,6 +333,11 @@ function QuoteSupplierForm({ portal, disabled, pending, onSubmit }: ScopeFormPro
 
   return <form className="space-y-6" onSubmit={submit}>
     <div className="rounded-lg border bg-muted/20 p-4"><span className="text-xs text-muted-foreground">Cotação convidada</span><h3 className="mt-1 font-mono text-lg font-semibold">{text(portal.data, "acquisition_code")}</h3><p className="mt-2 text-sm text-muted-foreground">Preencha sua melhor oferta sem criar uma conta no KxFleet. O envio é vinculado exclusivamente a este convite.</p></div>
+    <div><Label htmlFor="external-quote-item">Item cotado</Label>
+      {items.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Esta cotação ainda não tem itens cadastrados.</p> : <select id="external-quote-item" className="mt-2 h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" disabled={disabled || pending} value={itemId} onChange={(event) => setItemId(event.target.value)}>
+        {items.map((item) => <option key={item.id} value={item.id}>{item.name}{item.sku ? ` · ${item.sku}` : ""} · {item.quantity} un.{item.quoted ? " (já cotado por você)" : ""}</option>)}
+      </select>}
+    </div>
     <div className="grid gap-4 sm:grid-cols-3">
       <div><Label htmlFor="external-quote-price">Preço unitário (R$)</Label><Input id="external-quote-price" className="mt-2 font-mono" required type="number" inputMode="decimal" min={0.01} step={0.01} disabled={disabled || pending} value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} placeholder="0,00" /></div>
       <div><Label htmlFor="external-quote-lead">Prazo de entrega (dias)</Label><Input id="external-quote-lead" className="mt-2 font-mono" required type="number" inputMode="numeric" min={0} step={1} disabled={disabled || pending} value={leadDays} onChange={(event) => setLeadDays(event.target.value)} /></div>
@@ -332,7 +345,7 @@ function QuoteSupplierForm({ portal, disabled, pending, onSubmit }: ScopeFormPro
     </div>
     <Label className="flex items-center gap-2 font-normal"><Checkbox checked={inStock} disabled={disabled || pending} onCheckedChange={(checked) => setInStock(checked === true)} />Item disponível em estoque para envio imediato</Label>
     {validation ? <p className="text-sm text-status-fail" role="alert">{validation}</p> : null}
-    <Button className="w-full" type="submit" disabled={disabled || pending}><Send aria-hidden="true" />{pending ? "Enviando oferta…" : "Enviar cotação com protocolo"}</Button>
+    <Button className="w-full" type="submit" disabled={disabled || pending || items.length === 0}><Send aria-hidden="true" />{pending ? "Enviando oferta…" : "Enviar cotação"}</Button>
   </form>;
 }
 
@@ -471,7 +484,7 @@ export function ExtPortalPage({ scope, token }: { scope: ExternalPortalPayload["
         </CardHeader>
         <CardContent className="pt-6">
           <div className="mb-6 flex flex-col gap-3 rounded-lg border bg-muted/20 p-4 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="flex items-center gap-2"><ShieldCheck className="size-5 text-status-ok" aria-hidden="true" />Conexão pública restrita ao conteúdo deste token</span><span className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-4" aria-hidden="true" />Válido até <time dateTime={portal.expires_at}>{formatDateTime(portal.expires_at)}</time></span></div>
-          {unavailable ? <Alert variant="destructive"><AlertCircle aria-hidden="true" /><AlertTitle>{expired ? "Este link expirou" : "Este link não está ativo"}</AlertTitle><AlertDescription>Por segurança, nenhuma informação pode ser alterada. Solicite um novo link ao responsável pela operação.</AlertDescription></Alert> : receipt ? <div className="rounded-lg border bg-muted/20 p-8 text-center" role="status"><CheckCircle2 className="mx-auto size-12 text-status-ok" aria-hidden="true" /><h2 className="mt-4 text-xl font-semibold">Envio confirmado</h2><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">A operação registrou sua resposta neste portal. Guarde o protocolo para consulta e auditoria.</p><dl className="mx-auto mt-6 max-w-md space-y-3 rounded-lg border bg-card p-4 text-left"><div><dt className="text-xs text-muted-foreground">Protocolo</dt><dd className="mt-1 break-all font-mono font-semibold">{receipt.protocol}</dd></div><div><dt className="text-xs text-muted-foreground">Registrado em</dt><dd className="mt-1 text-sm"><time dateTime={receipt.submitted_at}>{formatDateTime(receipt.submitted_at)}</time></dd></div></dl></div> : <>
+          {unavailable ? <Alert variant="destructive"><AlertCircle aria-hidden="true" /><AlertTitle>{expired ? "Este link expirou" : "Este link não está ativo"}</AlertTitle><AlertDescription>Por segurança, nenhuma informação pode ser alterada. Solicite um novo link ao responsável pela operação.</AlertDescription></Alert> : receipt ? <div className="rounded-lg border bg-muted/20 p-8 text-center" role="status"><CheckCircle2 className="mx-auto size-12 text-status-ok" aria-hidden="true" /><h2 className="mt-4 text-xl font-semibold">Envio confirmado</h2><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">A operação registrou sua resposta neste portal.</p><dl className="mx-auto mt-6 max-w-md space-y-3 rounded-lg border bg-card p-4 text-left"><div><dt className="text-xs text-muted-foreground">Registro</dt><dd className="mt-1 break-all font-mono font-semibold">{String(receipt.acquisition_code ?? receipt.budget_code ?? "")}</dd></div><div><dt className="text-xs text-muted-foreground">Registrado em</dt><dd className="mt-1 text-sm"><time dateTime={receipt.submitted_at}>{formatDateTime(receipt.submitted_at)}</time></dd></div></dl></div> : <>
             {submission.error ? <Alert className="mb-5" variant="destructive"><AlertCircle aria-hidden="true" /><AlertTitle>Não foi possível concluir o envio</AlertTitle><AlertDescription>{submission.error.message}</AlertDescription></Alert> : null}
             {scope === "checklist_open" ? <ChecklistOpenForm {...formProps} /> : null}
             {scope === "os_external" ? <ServiceOrderExternalForm {...formProps} /> : null}

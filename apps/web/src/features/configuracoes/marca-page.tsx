@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, LayoutTemplate, Network, Palette, Save, ShieldCheck, SunMoon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ImagePlus, KeyRound, LayoutTemplate, Network, Palette, Save, SunMoon } from "lucide-react";
 import { toast } from "sonner";
 import {
   Alert,
@@ -9,7 +10,7 @@ import {
   Badge,
   Button,
   Card,
-  CardContent,
+  CardContent, CardDescription,
   CardHeader,
   CardTitle,
   Input,
@@ -445,140 +446,21 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Network aria-hidden="true" />
-                Federação IAM & Microsoft 365 / Entra ID (Requisito 2.1)
+                Federação IAM & Microsoft 365
               </CardTitle>
+              <CardDescription>
+                A configuração do SSO (tenant, client, domínios e mapeamento de grupos) é feita
+                na tela de SSO, que grava no servidor. Esta seção existia aqui com campos que só
+                ficavam no navegador e não valiam para nenhum login.
+              </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid gap-4 text-sm sm:grid-cols-2">
-                <div>
-                  <Label>Microsoft Entra ID Tenant ID</Label>
-                  <Input
-                    value={enterpriseState.o365Config.tenantId}
-                    onChange={(e) =>
-                      update((prev) => ({
-                        ...prev,
-                        o365Config: { ...prev.o365Config, tenantId: e.target.value },
-                      }))
-                    }
-                    className="mt-1 font-mono text-xs"
-                  />
-                </div>
-                <div>
-                  <Label>Application (Client) ID</Label>
-                  <Input
-                    value={enterpriseState.o365Config.clientId}
-                    onChange={(e) =>
-                      update((prev) => ({
-                        ...prev,
-                        o365Config: { ...prev.o365Config, clientId: e.target.value },
-                      }))
-                    }
-                    className="mt-1 font-mono text-xs"
-                  />
-                </div>
-                <div>
-                  <Label>Domínio Federado Office 365</Label>
-                  <Input
-                    value={enterpriseState.o365Config.allowedDomains[0] ?? "corporativo.com.br"}
-                    onChange={(e) =>
-                      update((prev) => ({
-                        ...prev,
-                        o365Config: {
-                          ...prev.o365Config,
-                          allowedDomains: [e.target.value, ...prev.o365Config.allowedDomains.slice(1)],
-                        },
-                      }))
-                    }
-                    className="mt-1 font-mono text-xs"
-                  />
-                </div>
-                <div>
-                  <Label>Protocolo de Federação IAM</Label>
-                  <Select
-                    value={enterpriseState.o365Config.protocol}
-                    onValueChange={(val) =>
-                      update((prev) => ({
-                        ...prev,
-                        o365Config: {
-                          ...prev.o365Config,
-                          protocol: val as "OIDC_OAUTH2_PKCE" | "SAML_2_0_HYBRID",
-                        },
-                      }))
-                    }
-                  >
-                    <SelectTrigger className="mt-1">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="OIDC_OAUTH2_PKCE">OpenID Connect (OAuth 2.0 PKCE)</SelectItem>
-                      <SelectItem value="SAML_2_0_HYBRID">SAML 2.0 Enterprise / Híbrido</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="space-y-2 rounded-lg border bg-muted/20 p-3 text-xs">
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={enterpriseState.o365Config.syncSecurityGroupsToDepartments}
-                    onChange={(e) =>
-                      update((prev) => ({
-                        ...prev,
-                        o365Config: {
-                          ...prev.o365Config,
-                          syncSecurityGroupsToDepartments: e.target.checked,
-                        },
-                      }))
-                    }
-                  />
-                  <span className="font-medium">
-                    Sincronizar Security Groups do Entra ID para Departamentos e Setores (ABAC/RLS)
-                  </span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={enterpriseState.o365Config.enforceConditionalAccessMfa}
-                    onChange={(e) =>
-                      update((prev) => ({
-                        ...prev,
-                        o365Config: { ...prev.o365Config, enforceConditionalAccessMfa: e.target.checked },
-                      }))
-                    }
-                  />
-                  <span className="font-medium">
-                    Exigir MFA Corporativo + Conditional Access (Intune) para Sessões e Break-Glass LGPD
-                  </span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={enterpriseState.o365Config.scimProvisioningEnabled}
-                    onChange={(e) =>
-                      update((prev) => ({
-                        ...prev,
-                        o365Config: { ...prev.o365Config, scimProvisioningEnabled: e.target.checked },
-                      }))
-                    }
-                  />
-                  <span className="font-medium">
-                    Provisionamento e Revogação Automática de Ciclo de Vida via SCIM 2.0
-                  </span>
-                </label>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="font-semibold text-muted-foreground">
-                  Security Groups O365 Mapeados:
-                </span>
-                {enterpriseState.o365Profile.groups.map((group) => (
-                  <Badge key={group} variant="secondary" className="font-mono text-[10px]">
-                    <ShieldCheck className="mr-1 size-3 text-status-ok" />
-                    {group}
-                  </Badge>
-                ))}
-              </div>
+            <CardContent>
+              <Button variant="outline" asChild>
+                <Link to="/configuracoes/sso">
+                  <KeyRound aria-hidden="true" />
+                  Abrir configuração de SSO
+                </Link>
+              </Button>
             </CardContent>
           </Card>
         </div>
@@ -626,7 +508,7 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                   <div>
                     <p className="font-semibold">{name || "Nome do tenant"}</p>
                     <p className="text-xs text-muted-foreground">
-                      Densidade: {enterpriseState.layout.density} • SSO O365 Ativo
+                      Densidade: {enterpriseState.layout.density}
                     </p>
                   </div>
                 </div>

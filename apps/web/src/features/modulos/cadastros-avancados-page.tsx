@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Braces, CheckCircle2, ClipboardCheck, ExternalLink, FileClock, FileSpreadsheet, Link2, Mail, MessageSquareText, Plus, ShieldCheck, Truck, Upload, UsersRound, Wrench } from "lucide-react";
+import { Braces, CheckCircle2, ClipboardCheck, FileClock, FileSpreadsheet, Link2, Mail, MessageSquareText, Plus, ShieldCheck, Truck, Upload, UsersRound, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import {
   Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, Dialog,
@@ -8,7 +8,9 @@ import {
   KpiTile, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger,
 } from "ui";
+import { api } from "../../lib/api";
 import { opsApi, type CommTemplate, type CustomFieldDef } from "../../lib/ops-api";
+import { unwrap } from "../shared/api";
 import { ErrorState, formatDate, formatDateTime, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
 
@@ -28,7 +30,7 @@ const fieldTypeLabels: Record<"TEXT" | "NUMERIC" | "CURRENCY" | "SINGLE_CHOICE",
   CURRENCY: "Moeda",
   SINGLE_CHOICE: "Escolha única",
 };
-const driverStatusLabels = { active: "Ativo", vacation: "Férias", blocked: "Bloqueado" } as const;
+const driverStatusLabels = { active: "Ativo", blocked: "Bloqueado", inactive: "Inativo" } as const;
 const textareaClassName = "min-h-28 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
 
 function formatCpfInput(value: string): string {
@@ -51,7 +53,9 @@ function slugify(value: string): string {
 function DriverDialog({ onClose }: { onClose(): void }) {
   const queryClient = useQueryClient();
   const [validation, setValidation] = useState("");
-  const [form, setForm] = useState({ name: "", cpf: "", cnh_number: "", cnh_category: "AE" as DriverCategory, cnh_expires_at: "", unit_name: "São Bernardo/SP", phone: "" });
+  const [form, setForm] = useState({ name: "", cpf: "", cnh_number: "", cnh_category: "AE" as DriverCategory, cnh_expires_at: "", unitId: "none", phone: "" });
+  const unitsQuery = useQuery({ queryKey: ["cadastros-units"], queryFn: () => unwrap(api.GET("/units", { params: { query: { limit: 100 } } })) });
+  const units = unitsQuery.data?.items ?? [];
   const create = useMutation({
     mutationFn: (payload: Parameters<typeof opsApi.createDriver>[0]) => opsApi.createDriver(payload),
     onSuccess: (driver) => {
@@ -78,7 +82,7 @@ function DriverDialog({ onClose }: { onClose(): void }) {
       cnh_number: form.cnh_number,
       cnh_category: form.cnh_category,
       cnh_expires_at: form.cnh_expires_at,
-      unit_name: form.unit_name.trim() || undefined,
+      unit_id: form.unitId === "none" ? undefined : form.unitId,
       phone: form.phone.trim() || undefined,
     });
   };
@@ -98,7 +102,7 @@ function DriverDialog({ onClose }: { onClose(): void }) {
           <div><Label htmlFor="new-driver-expiry">Validade da CNH</Label><Input id="new-driver-expiry" className="mt-2" required type="date" value={form.cnh_expires_at} onChange={(event) => setForm((current) => ({ ...current, cnh_expires_at: event.target.value }))} /></div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div><Label htmlFor="new-driver-unit">Unidade</Label><Input id="new-driver-unit" className="mt-2" value={form.unit_name} onChange={(event) => setForm((current) => ({ ...current, unit_name: event.target.value }))} /></div>
+          <div><Label htmlFor="new-driver-unit">Unidade</Label><Select value={form.unitId} onValueChange={(unitId) => setForm((current) => ({ ...current, unitId }))}><SelectTrigger id="new-driver-unit" className="mt-2 w-full"><SelectValue placeholder="Selecione a unidade" /></SelectTrigger><SelectContent><SelectItem value="none">Sem unidade</SelectItem>{units.map((unit) => <SelectItem key={unit.id} value={unit.id}>{unit.name}</SelectItem>)}</SelectContent></Select></div>
           <div><Label htmlFor="new-driver-phone">Telefone</Label><Input id="new-driver-phone" className="mt-2" type="tel" placeholder="(11) 99999-0000" value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} /></div>
         </div>
         <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={create.isPending}><Plus aria-hidden="true" />{create.isPending ? "Cadastrando…" : "Cadastrar condutor"}</Button></DialogFooter>
@@ -237,19 +241,29 @@ function TemplateStudio({ templates }: { templates: CommTemplate[] }) {
 }
 
 const publicPortals = [
-  { title: "Checklist aberto", description: "Vistoria rápida do motorista no pátio.", href: "/checklist/aberto/ext-chk-demo", icon: ClipboardCheck },
-  { title: "OS externa", description: "Laudo, NF e conclusão pela oficina.", href: "/os-externa/ext-os-0841-token", icon: Wrench },
-  { title: "Cotação externa", description: "Oferta do fornecedor sem cadastro.", href: "/cotacao-externa/ext-quote-acq019-token", icon: Truck },
-  { title: "Aprovação de orçamento", description: "Decisão externa protegida por 2FA.", href: "/orcamento-aprovacao/ext-budget-0312-token", icon: ShieldCheck },
-  { title: "Timeline pública", description: "Histórico auditável do ativo.", href: "/timeline-publica/ext-tl-abc1d23", icon: FileClock },
+  { title: "Vistoria no pátio", description: "O motorista abre a vistoria pelo QR do veículo, sem login.", pattern: "/checklist/aberto/{qr_code_do_veiculo}", origin: "QR impresso do veículo, em Veículos.", icon: ClipboardCheck },
+  { title: "OS externa", description: "A oficina credenciada acompanha e conclui a ordem de serviço.", pattern: "/os-externa/{token_da_os}", origin: "Gerado com a OS, em Serviços e OS.", icon: Wrench },
+  { title: "Cotação externa", description: "O fornecedor envia a proposta por item, sem cadastro.", pattern: "/cotacao-externa/{token_da_aquisicao}", origin: "Botão “Portal externo de cotação”, em Aquisições.", icon: Truck },
+  { title: "Aprovação de orçamento", description: "Decisão externa sobre o orçamento da OS.", pattern: "/orcamento-aprovacao/{token_do_orcamento}", origin: "Gerado com o orçamento, em Aquisições.", icon: ShieldCheck },
+  { title: "Timeline do ativo", description: "Histórico de OS e não conformidades do veículo.", pattern: "/timeline-publica/{qr_code_do_veiculo}", origin: "QR impresso do veículo, em Veículos.", icon: FileClock },
 ];
 
 function PublicPortalLinks() {
   return <div>
-    <div className="mb-5 rounded-lg border bg-muted/20 p-4"><h3 className="flex items-center gap-2 font-semibold"><Link2 className="size-5" aria-hidden="true" />Central de Links Públicos Tokenizados (Sem Login)</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">Cada atalho abre um portal isolado por escopo e token temporário. Não compartilhe os links fora do destinatário autorizado.</p></div>
+    <div className="mb-5 rounded-lg border bg-muted/20 p-4">
+      <h3 className="flex items-center gap-2 font-semibold"><Link2 className="size-5" aria-hidden="true" />Portais públicos por token</h3>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">Cada portal abre sem login e o token é a credencial: ele dá acesso apenas àquele registro. Não existe link genérico — o endereço nasce junto com a OS, a cotação, o orçamento ou o veículo. Um token desconhecido não abre nada.</p>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">Enquanto não houver emissor e verificador de OTP, trate a aprovação de orçamento como fator único: o sistema registra a decisão sem afirmar que validou segundo fator.</p>
+    </div>
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{publicPortals.map((portal) => {
       const Icon = portal.icon;
-      return <article key={portal.href} className="flex flex-col rounded-lg border bg-card p-4"><Icon className="size-6 text-muted-foreground" aria-hidden="true" /><h4 className="mt-3 font-semibold">{portal.title}</h4><p className="mt-1 text-sm text-muted-foreground">{portal.description}</p><code className="mt-3 break-all rounded bg-muted px-2 py-1 text-[10px] text-muted-foreground">{portal.href}</code><Button className="mt-4 w-full" variant="outline" asChild><a href={portal.href} target="_blank" rel="noreferrer">Testar portal<ExternalLink aria-hidden="true" /></a></Button></article>;
+      return <article key={portal.title} className="flex flex-col rounded-lg border bg-card p-4">
+        <Icon className="size-6 text-muted-foreground" aria-hidden="true" />
+        <h4 className="mt-3 font-semibold">{portal.title}</h4>
+        <p className="mt-1 text-sm text-muted-foreground">{portal.description}</p>
+        <code className="mt-3 block break-all rounded bg-muted/50 px-2 py-1 font-mono text-xs">{portal.pattern}</code>
+        <p className="mt-2 text-xs text-muted-foreground">Onde obter: {portal.origin}</p>
+      </article>;
     })}</div>
   </div>;
 }

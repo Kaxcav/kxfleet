@@ -295,6 +295,10 @@ function EditorWorkspace({ templateId, templateName, draft, categories, onNewDra
   };
 
   const totalItems = sections.reduce((total, section) => total + section.items.length, 0);
+  // Contagem real de itens marcados como sigilosos. O card antes estampava
+  // "Conformidade LGPD: 100%" só por existir um item, sem nenhuma verificação —
+  // garantia falsa de conformidade para quem opera frota pública.
+  const confidentialItems = sections.reduce((total, section) => total + section.items.filter((item) => item.is_confidential).length, 0);
   const confidentialCount = sections.reduce((total, section) => total + section.items.filter(i => i.is_confidential).length, 0);
 
   return <div>
@@ -305,8 +309,8 @@ function EditorWorkspace({ templateId, templateName, draft, categories, onNewDra
       <Card className="border-status-ok/30 bg-status-ok/10">
         <CardContent className="p-4 flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-status-ok">Conformidade LGPD</p>
-            <p className="mt-1 font-mono text-2xl font-bold text-status-ok">{totalItems > 0 ? "100%" : "—"}</p>
+            <p className="text-xs font-semibold">Itens sigilosos</p>
+            <p className="mt-1 font-mono text-2xl font-bold">{confidentialItems}</p>
           </div>
           <ShieldCheck className="size-8 text-status-ok opacity-80" />
         </CardContent>

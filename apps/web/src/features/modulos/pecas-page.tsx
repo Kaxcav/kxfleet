@@ -37,6 +37,28 @@ export function PecasPage() {
   const [partId, setPartId] = useState("");
   const [vehicleId, setVehicleId] = useState("");
   const [quantity, setQuantity] = useState(1);
+  const [partDialogOpen, setPartDialogOpen] = useState(false);
+  const [partSku, setPartSku] = useState("");
+  const [partName, setPartName] = useState("");
+  const [partCategory, setPartCategory] = useState("");
+  const [partBrand, setPartBrand] = useState("");
+  const [partUnitCost, setPartUnitCost] = useState(0);
+  const [partSlaHours, setPartSlaHours] = useState(24);
+  const [partSupplierName, setPartSupplierName] = useState("");
+  const [partAbcCurve, setPartAbcCurve] = useState<"A" | "B" | "C">("C");
+  const [partNcCategoryCode, setPartNcCategoryCode] = useState("");
+
+  const resetPartForm = () => {
+    setPartSku("");
+    setPartName("");
+    setPartCategory("");
+    setPartBrand("");
+    setPartUnitCost(0);
+    setPartSlaHours(24);
+    setPartSupplierName("");
+    setPartAbcCurve("C");
+    setPartNcCategoryCode("");
+  };
   const query = useQuery<PartsData>({
     queryKey: ["pecas", tenantId],
     queryFn: async () => {
@@ -56,6 +78,16 @@ export function PecasPage() {
       toast.success(`${created.code} registrada para ${created.vehicle_plate}.`);
     },
     onError: (error) => toast.error(`Não foi possível registrar a requisição: ${error.message}`),
+  });
+  const createPart = useMutation({
+    mutationFn: (payload: Partial<PartCatalogItem>) => opsApi.createPartCatalogItem(payload),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ["pecas", tenantId] });
+      setPartDialogOpen(false);
+      resetPartForm();
+      toast.success(`Peça ${created.name} cadastrada com sucesso.`);
+    },
+    onError: (error) => toast.error(`Não foi possível cadastrar a peça: ${error.message}`),
   });
 
   if (query.isPending) return <><ModuleHeader slug="pecas" title="Peças" description="Catálogo técnico e requisições vinculadas à frota." /><PageSkeleton cards={4} /></>;
@@ -80,11 +112,31 @@ export function PecasPage() {
     }
     createRequest.mutate({ part_id: partId, vehicle_id: vehicle.id, vehicle_plate: vehicle.plate, unit_id: vehicle.unit_id ?? undefined, quantity });
   };
+  const submitPart = () => {
+    if (!partSku.trim() || !partName.trim()) {
+      toast.error("Informe o SKU e o nome da peça.");
+      return;
+    }
+    createPart.mutate({
+      sku: partSku.trim(),
+      name: partName.trim(),
+      category: partCategory.trim() || "Geral",
+      brand: partBrand.trim(),
+      unit_cost: partUnitCost,
+      sla_hours: partSlaHours,
+      supplier_name: partSupplierName.trim(),
+      abc_curve: partAbcCurve,
+      nc_category_code: partNcCategoryCode.trim(),
+    });
+  };
 
   if (vehicles.length === 0) return <><ModuleHeader slug="pecas" title="Peças" description="Catálogo técnico e requisições vinculadas à frota." /><EmptyState icon={Truck} title="Nenhum veículo disponível" description="Cadastre um veículo no tenant antes de criar uma requisição de peças." action={<Button onClick={() => void query.refetch()}>Atualizar frota</Button>} /></>;
 
   return <div>
-    <ModuleHeader slug="pecas" title="Peças" description="Catálogo técnico, curva ABC e requisições conectadas aos veículos reais do tenant." actions={<Button onClick={() => openRequest()} disabled={catalog.length === 0}><Plus aria-hidden="true" />Nova requisição</Button>} />
+    <ModuleHeader slug="pecas" title="Peças" description="Catálogo técnico, curva ABC e requisições conectadas aos veículos reais do tenant." actions={<>
+      <Button onClick={() => setPartDialogOpen(true)}><Plus aria-hidden="true" />Nova peça</Button>
+      <Button onClick={() => openRequest()} disabled={catalog.length === 0}><Plus aria-hidden="true" />Nova requisição</Button>
+    </>} />
     <section aria-label="Resumo de peças" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <KpiTile label="Itens no catálogo" value={catalog.length} intent="neutral" />
       <KpiTile label="Requisições pendentes" value={requests.filter((request) => request.status === "pending").length} intent="warn" />
@@ -129,5 +181,65 @@ export function PecasPage() {
       <div><Label htmlFor="request-vehicle">Veículo</Label><Select value={vehicleId} onValueChange={setVehicleId}><SelectTrigger id="request-vehicle" className="mt-2 w-full"><SelectValue placeholder="Selecione um veículo" /></SelectTrigger><SelectContent>{vehicles.map((vehicle) => <SelectItem key={vehicle.id} value={vehicle.id}>{vehicle.plate}{vehicle.fleet_number ? ` · ${vehicle.fleet_number}` : ""}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="request-quantity">Quantidade</Label><Input id="request-quantity" type="number" min={1} max={999} value={quantity} onChange={(event) => setQuantity(Number.isFinite(event.target.valueAsNumber) ? Math.max(1, Math.trunc(event.target.valueAsNumber)) : 1)} className="mt-2" /></div>
     </div><DialogFooter><Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button><Button disabled={!partId || !vehicleId || quantity < 1 || createRequest.isPending} onClick={submitRequest}><CheckCircle2 aria-hidden="true" />{createRequest.isPending ? "Registrando..." : "Registrar requisição"}</Button></DialogFooter></DialogContent></Dialog>
+
+    <Dialog open={partDialogOpen} onOpenChange={(open) => { setPartDialogOpen(open); if (!open) resetPartForm(); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Nova peça</DialogTitle>
+          <DialogDescription>Cadastre uma nova peça no catálogo técnico do tenant.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="part-sku">SKU *</Label>
+            <Input id="part-sku" value={partSku} onChange={(event) => setPartSku(event.target.value)} placeholder="Ex: FL-BRK-001" className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="part-name">Nome *</Label>
+            <Input id="part-name" value={partName} onChange={(event) => setPartName(event.target.value)} placeholder="Ex: Pastilha de freio" className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="part-category">Categoria</Label>
+            <Input id="part-category" value={partCategory} onChange={(event) => setPartCategory(event.target.value)} placeholder="Ex: Freios" className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="part-brand">Fabricante</Label>
+            <Input id="part-brand" value={partBrand} onChange={(event) => setPartBrand(event.target.value)} placeholder="Ex: Fras-le" className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="part-cost">Custo unitário (R$)</Label>
+            <Input id="part-cost" type="number" min={0} step="0.01" value={partUnitCost} onChange={(event) => setPartUnitCost(Number.isFinite(event.target.valueAsNumber) ? Math.max(0, event.target.valueAsNumber) : 0)} className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="part-sla">SLA de aprovação (horas)</Label>
+            <Input id="part-sla" type="number" min={0} value={partSlaHours} onChange={(event) => setPartSlaHours(Number.isFinite(event.target.valueAsNumber) ? Math.max(0, Math.trunc(event.target.valueAsNumber)) : 0)} className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="part-supplier">Fornecedor</Label>
+            <Input id="part-supplier" value={partSupplierName} onChange={(event) => setPartSupplierName(event.target.value)} placeholder="Ex: Distribuidora Silva" className="mt-2" />
+          </div>
+          <div>
+            <Label htmlFor="part-abc">Curva ABC</Label>
+            <Select value={partAbcCurve} onValueChange={(value) => setPartAbcCurve(value as "A" | "B" | "C")}>
+              <SelectTrigger id="part-abc" className="mt-2 w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="A">Curva A</SelectItem>
+                <SelectItem value="B">Curva B</SelectItem>
+                <SelectItem value="C">Curva C</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="part-nc-category">Código da categoria de NC</Label>
+            <Input id="part-nc-category" value={partNcCategoryCode} onChange={(event) => setPartNcCategoryCode(event.target.value)} placeholder="Ex: freios_pastilha" className="mt-2" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => { setPartDialogOpen(false); resetPartForm(); }}>Cancelar</Button>
+          <Button disabled={!partSku.trim() || !partName.trim() || createPart.isPending} onClick={submitPart}>
+            <CheckCircle2 aria-hidden="true" />{createPart.isPending ? "Salvando..." : "Salvar peça"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   </div>;
 }

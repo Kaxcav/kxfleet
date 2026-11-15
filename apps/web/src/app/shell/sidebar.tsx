@@ -148,7 +148,7 @@ export function SidebarContent({
                 <ShieldCheck className="size-3.5 shrink-0 text-primary" />
               </div>
               <p className="truncate text-[11px] text-sidebar-foreground/60">
-                Microsoft 365 · LGPD Ativo
+                {bootstrap.user.email}
               </p>
             </div>
           </div>

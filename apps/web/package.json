@@ -27,6 +27,7 @@
     "leaflet": "^1.9.4",
     "lucide-react": "^0.468.0",
     "openapi-fetch": "^0.14.0",
+    "qrcode.react": "^4.2.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-hook-form": "^7.65.0",

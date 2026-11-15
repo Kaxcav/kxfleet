@@ -35,7 +35,6 @@ export function VeiculosPage() {
     { key: "model", label: "Modelo", getValue: v => [v.brand, v.model].filter(Boolean).join(" ") || "—" },
     { key: "year", label: "Ano", getValue: v => v.year ?? "—" },
     { key: "odometer", label: "Odômetro (km)", getValue: v => v.odometer_km, renderCell: (v: Schema["Vehicle"]) => v.odometer_km ? `${new Intl.NumberFormat("pt-BR").format(v.odometer_km)} km` : "—" },
-    { key: "department", label: "Departamento/Setor", getValue: () => "Operações Logísticas / Pátio" },
     { key: "status", label: "Status Operacional", getValue: v => v.status, renderCell: (v: Schema["Vehicle"]) => <StatusBadge status={v.status} /> }
   ];
 

@@ -162,7 +162,7 @@ func run() error {
 		go metricsSvc.Hub().RunRedisBridge(shutdownCtx)
 	}
 
-	opsSvc := ops.NewService(pools)
+	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion)
 	handler, err := identity.NewMux(svc, identity.MuxDeps{
 		Catalog:       catalog.NewAPI(catSvc),
 		Checklist:     checklist.NewAPI(clSvc),

@@ -27,6 +27,7 @@ const TemplatesPage = lazyRouteComponent(() => import("../features/cadastros/tem
 const TemplateEditorPage = lazyRouteComponent(() => import("../features/cadastros/template-editor-page"), "TemplateEditorPage");
 const MarcaPage = lazyRouteComponent(() => import("../features/configuracoes/marca-page"), "MarcaPage");
 const SsoPage = lazyRouteComponent(() => import("../features/configuracoes/sso-page"), "SsoPage");
+const Budget2faPage = lazyRouteComponent(() => import("../features/configuracoes/budget-2fa-page"), "Budget2faPage");
 const NotificacoesPage = lazyRouteComponent(() => import("../features/configuracoes/notificacoes-page"), "NotificacoesPage");
 const RetencaoPage = lazyRouteComponent(() => import("../features/configuracoes/retencao-page"), "RetencaoPage");
 const AuditoriaPage = lazyRouteComponent(() => import("../features/configuracoes/auditoria-page"), "AuditoriaPage");
@@ -35,6 +36,14 @@ const PecasPage = lazyRouteComponent(() => import("../features/modulos/pecas-pag
 const DadosOperacaoPage = lazyRouteComponent(() => import("../features/modulos/dados-operacao-page"), "DadosOperacaoPage");
 const VisaoHistoricaPage = lazyRouteComponent(() => import("../features/modulos/visao-historica-page"), "VisaoHistoricaPage");
 const ServicosPage = lazyRouteComponent(() => import("../features/modulos/servicos-page"), "ServicosPage");
+const AlmoxarifadoPage = lazyRouteComponent(() => import("../features/modulos/almoxarifado-page"), "AlmoxarifadoPage");
+const PreventivaPage = lazyRouteComponent(() => import("../features/modulos/preventiva-page"), "PreventivaPage");
+const PortalDistribuidorPage = lazyRouteComponent(() => import("../features/modulos/portal-distribuidor-page"), "PortalDistribuidorPage");
+const FinanceiroPage = lazyRouteComponent(() => import("../features/modulos/financeiro-page"), "FinanceiroPage");
+const IaInspecaoPage = lazyRouteComponent(() => import("../features/modulos/ia-inspecao-page"), "IaInspecaoPage");
+const AquisicoesPage = lazyRouteComponent(() => import("../features/modulos/aquisicoes-page"), "AquisicoesPage");
+const OrquestradorPage = lazyRouteComponent(() => import("../features/modulos/orquestrador-page"), "OrquestradorPage");
+const CadastrosAvancadosPage = lazyRouteComponent(() => import("../features/modulos/cadastros-avancados-page"), "CadastrosAvancadosPage");
 const ExtPortalPage = lazyRouteComponent(() => import("../features/public/ext-portal-page"), "ExtPortalPage");
 
 export interface RouterContext { queryClient: QueryClient }
@@ -111,7 +120,6 @@ const devRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/dev
 const notFoundRoute = createRoute({ getParentRoute: () => rootRoute, path: "$", component: () => <div className="mx-auto flex min-h-screen max-w-xl items-center p-6"><EmptyState title="Página não encontrada" description="O endereço não existe ou não está disponível neste ambiente." action={<Button asChild><Link to="/">Ir para Hoje</Link></Button>} /></div> });
 const hiddenRoutes = [
   createRoute({ getParentRoute: () => protectedRoute, path: "/apresentacao", beforeLoad: () => { throw notFound(); } }),
-  createRoute({ getParentRoute: () => protectedRoute, path: "/orquestrador", beforeLoad: () => { throw notFound(); } }),
 ];
 
 const featureRoutes = [
@@ -120,9 +128,17 @@ const featureRoutes = [
   feature("/alertas", AlertasPage), feature("/alertas/regras", AlertRulesPage),
   feature("/cadastros/unidades", UnidadesPage), feature("/cadastros/usuarios", UsuariosPage),
   feature("/cadastros/templates", TemplatesPage), feature("/cadastros/templates/$id", TemplateEditorPage),
-  feature("/configuracoes/marca", MarcaPage), feature("/configuracoes/sso", SsoPage), feature("/configuracoes/notificacoes", NotificacoesPage),
+  feature("/configuracoes/marca", MarcaPage), feature("/configuracoes/sso", SsoPage), feature("/configuracoes/budget-2fa", Budget2faPage), feature("/configuracoes/notificacoes", NotificacoesPage),
   feature("/configuracoes/retencao", RetencaoPage), feature("/configuracoes/auditoria", AuditoriaPage),
   feature("/modulos/gestao-diaria", GestaoDiariaPage), feature("/modulos/pecas", PecasPage),
+  feature("/modulos/almoxarifado", AlmoxarifadoPage),
+  feature("/modulos/preventiva", PreventivaPage),
+  feature("/modulos/portal-distribuidor", PortalDistribuidorPage),
+  feature("/modulos/financeiro", FinanceiroPage),
+  feature("/modulos/ia-inspecao", IaInspecaoPage),
+  feature("/modulos/aquisicoes", AquisicoesPage),
+  feature("/modulos/orquestrador", OrquestradorPage),
+  feature("/modulos/cadastros-avancados", CadastrosAvancadosPage),
   feature("/modulos/dados-operacao", DadosOperacaoPage),
   feature("/modulos/visao-historica", VisaoHistoricaPage),
   feature("/modulos/servicos", ServicosPage),
