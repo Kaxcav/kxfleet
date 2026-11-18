@@ -1,9 +1,13 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import { Text } from "react-native";
+import { v7 as uuidv7 } from "uuid";
 
-import { getDraft } from "../../../src/db/database";
-import { usesOnePerScreen } from "../../../src/features/access/appAccess";
+import { getDraft, saveDraft } from "../../../src/db/database";
+import { historyVisible, usesOnePerScreen } from "../../../src/features/access/appAccess";
+import { cloneForCorrection, needsCorrection } from "../../../src/features/envio/correct";
+import { describeRejection } from "../../../src/features/envio/rejection";
+import { fillRoute } from "../../../src/features/vistoria/entry";
 import { useAppStore } from "../../../src/store/app";
 import { runOutbox } from "../../../src/sync/outbox";
 import type { InspectionDraft } from "../../../src/types";
@@ -15,7 +19,10 @@ export default function SentScreen() {
   const router = useRouter();
   const colors = useColors();
   const online = useAppStore((state) => state.online);
+  const access = useAppStore((state) => state.access);
   const [draft, setDraft] = useState<InspectionDraft>();
+  const [error, setError] = useState("");
+  const [correcting, setCorrecting] = useState(false);
 
   const refresh = useCallback(async () => {
     if (online) await runOutbox(true).catch(() => undefined);
@@ -25,16 +32,43 @@ export default function SentScreen() {
 
   const synced = draft?.status === "synced";
   const rejected = draft?.status === "rejected";
-  const badge = synced ? "Enviado ✓" : rejected ? "Precisa de atenção" : "Na fila";
-  // Formulário "uma questão por tela": a plataforma anterior mostra só o sucesso; offline mantém a linha de fila.
-  const access = useAppStore((state) => state.access);
+  const badge = synced ? "Enviado ✓" : rejected ? "O sistema não aceitou" : "Esperando para enviar";
+  // Formulário "uma questão por tela": a plataforma anterior mostra só o sucesso; offline mantém a linha de espera.
   const onePerScreen = draft ? usesOnePerScreen(draft.schema, access) : false;
-  const title = onePerScreen && !rejected ? "Formulário enviado com sucesso!" : badge;
+  const explanation = rejected ? describeRejection(draft.rejectionCode) : undefined;
+  const title = synced
+    ? onePerScreen ? "Formulário enviado com sucesso!" : "Checklist enviado!"
+    : explanation?.title ?? "Guardado neste aparelho";
   const message = synced
-    ? "A vistoria foi aceita pelo servidor. As fotos continuam sendo enviadas em segundo plano."
-    : rejected
-      ? draft.rejectionMessage ?? "O servidor recusou a vistoria por validação."
-      : "A vistoria está protegida neste aparelho e será enviada quando houver sinal.";
+    ? "Recebemos seu checklist. As fotos ainda estão subindo; pode usar o celular normalmente."
+    : explanation
+      ? `${explanation.reason} O que fazer: ${explanation.action}`
+      : "Seu checklist está guardado no celular e será enviado quando houver internet. Você não precisa fazer nada.";
+
+  // "Corrigir e enviar de novo": cria um rascunho NOVO com as mesmas respostas; o recusado fica guardado como está.
+  const correct = async () => {
+    if (!draft) return;
+    setCorrecting(true);
+    setError("");
+    try {
+      const existing = draft.correctedBy ? await getDraft(draft.correctedBy) : undefined;
+      if (existing) {
+        // A correção já existe: reabre onde ela está (em andamento, pronta para enviar ou já enviada).
+        if (existing.status === "draft" || existing.status === "in_progress") router.replace(fillRoute(existing, access));
+        else if (existing.status === "completed") router.replace({ pathname: "/vistoria/[id]/finalizar", params: { id: existing.id } });
+        else router.replace({ pathname: "/vistoria/[id]/enviado", params: { id: existing.id } });
+        return;
+      }
+      const clone = cloneForCorrection(draft, { newId: uuidv7(), nextId: uuidv7, now: new Date().toISOString() });
+      await saveDraft(clone);
+      await saveDraft({ ...draft, correctedBy: clone.id });
+      router.replace(fillRoute(clone, access));
+    } catch {
+      setError("Não foi possível abrir o checklist para corrigir. Tente de novo; o checklist recusado continua guardado.");
+    } finally {
+      setCorrecting(false);
+    }
+  };
 
   return (
     <Screen style={{ justifyContent: "center" }}>
@@ -43,10 +77,19 @@ export default function SentScreen() {
         <Badge label={badge} intent={synced ? "ok" : rejected ? "fail" : "warn"} />
         <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: tokens.typography.size24, fontWeight: tokens.typography.semibold }}>{title}</Text>
         {onePerScreen && synced ? null : <Text style={{ color: rejected ? colors.destructive : colors.mutedForeground, fontSize: tokens.typography.size16, lineHeight: 24 }}>{message}</Text>}
-        {draft?.rejectionCode ? <Message text={`Código: ${draft.rejectionCode}`} /> : null}
-        <Button label="Ver histórico" testID="sent-history" onPress={() => router.replace("/(tabs)/historico")} />
+        {explanation?.supportCode ? <Message text={`Código para o suporte: ${explanation.supportCode}`} /> : null}
+        {error ? <Message text={error} error /> : null}
+        {draft && rejected ? (
+          <Button
+            label={needsCorrection(draft) ? "Corrigir e enviar de novo" : "Abrir a correção"}
+            testID="correct-and-resend"
+            onPress={() => void correct()}
+            loading={correcting}
+          />
+        ) : null}
+        {historyVisible(access) ? <Button label="Ver meus checklists" testID="sent-history" variant={rejected ? "secondary" : "primary"} onPress={() => router.replace("/(tabs)/historico")} /> : null}
         <Button label="Voltar ao início" variant="secondary" onPress={() => router.replace("/(tabs)/inicio")} />
-        {!synced && !rejected ? <Button label="Tentar sincronizar" variant="secondary" onPress={() => void refresh()} disabled={!online} /> : null}
+        {!synced && !rejected ? <Button label="Tentar enviar agora" variant="secondary" onPress={() => void refresh()} disabled={!online} /> : null}
       </Card>
     </Screen>
   );

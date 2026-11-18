@@ -216,7 +216,7 @@ describe("pré-visualização", () => {
 
   it("resumo por tipo", () => {
     expect(answerSummary(item("a", "attachment"), undefined, [{ ...photo, itemCode: "a" }, { ...photo, id: "p2", itemCode: "a" }])).toEqual({ answered: true, text: "2 arquivo(s)" });
-    expect(answerSummary(item("a", "ok_nok"), { sectionCode: "s", itemCode: "a", answer: "nok", valueNumber: null, valueText: null }, [])).toEqual({ answered: true, text: "NOK" });
+    expect(answerSummary(item("a", "ok_nok"), { sectionCode: "s", itemCode: "a", answer: "nok", valueNumber: null, valueText: null }, [])).toEqual({ answered: true, text: "Não OK" });
     expect(answerSummary(item("a", "number"), { sectionCode: "s", itemCode: "a", answer: "ok", valueNumber: 12.5, valueText: null, numberInput: "12,5" }, [])).toEqual({ answered: true, text: "12,5" });
     expect(answerSummary(item("a", "text"), undefined, []).answered).toBe(false);
   });

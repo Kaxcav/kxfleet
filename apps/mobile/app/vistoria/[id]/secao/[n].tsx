@@ -13,7 +13,8 @@ import { usesOnePerScreen } from "../../../../src/features/access/appAccess";
 import { isLegacySchema } from "../../../../src/features/vistoria/itemTypes";
 import { fillRoute } from "../../../../src/features/vistoria/entry";
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft } from "../../../../src/types";
-import { Button, Header, Message, OfflineBanner, Screen } from "../../../../src/ui/components";
+import { Button, Header, Message, OfflineBanner, SavedNote, Screen } from "../../../../src/ui/components";
+import { TEXTOS } from "../../../../src/ui/textos";
 import { tokens, useColors } from "../../../../src/ui/theme";
 import { useAppStore } from "../../../../src/store/app";
 
@@ -25,6 +26,7 @@ export default function SectionScreen() {
   const access = useAppStore((state) => state.access);
   const [draft, setDraft] = useState<InspectionDraft>();
   const [error, setError] = useState("");
+  const [savedAt, setSavedAt] = useState<Date>();
   const sectionNumber = Math.max(0, Number(n) || 0);
   const section = draft?.schema.sections[sectionNumber];
 
@@ -51,6 +53,7 @@ export default function SectionScreen() {
     next.updatedAt = new Date().toISOString();
     setDraft(next);
     await saveDraft(next);
+    setSavedAt(new Date());
   };
 
   // Recalcula o caminho a cada resposta; as respostas de itens que saíram dele ficam no rascunho
@@ -93,16 +96,17 @@ export default function SectionScreen() {
   };
 
   if (!draft || !section) {
-    return <Screen><Header title="Carregando seção" /><Message text="O rascunho salvo está sendo aberto." /></Screen>;
+    return <Screen><Header title="Abrindo…" /><Message text={TEXTOS.carregando} /></Screen>;
   }
 
   const progress = Math.round(((sectionNumber + 1) / draft.schema.sections.length) * 100);
   return (
     <Screen>
-      <Header title={section.label} subtitle={`Seção ${sectionNumber + 1} de ${draft.schema.sections.length} · ${progress}%`} />
+      <Header title={section.label} subtitle={`Parte ${sectionNumber + 1} de ${draft.schema.sections.length}`} />
       <View accessibilityLabel={`Progresso: ${progress}%`} style={{ height: 8, backgroundColor: colors.muted, borderRadius: tokens.light.radius }}>
         <View style={{ height: 8, width: `${progress}%`, backgroundColor: colors.primary, borderRadius: tokens.light.radius }} />
       </View>
+      <SavedNote savedAt={savedAt} />
       {!online ? <OfflineBanner /> : null}
       {section.items.filter((item) => reachable.has(item.code)).map((item) => (
         <ItemView
@@ -118,11 +122,11 @@ export default function SectionScreen() {
           onRemoveFile={(fileId) => void persist(removeMedia(draft, fileId))}
         />
       ))}
-      {section.items.every((item) => !reachable.has(item.code)) ? <Message text="Nenhum item desta seção se aplica às respostas anteriores." /> : null}
+      {section.items.every((item) => !reachable.has(item.code)) ? <Message text="Nada a responder nesta parte. Toque em Próxima." /> : null}
       {error ? <Message text={error} error /> : null}
       <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
-        <Button label="Voltar" variant="secondary" style={{ flex: 1 }} onPress={() => router.back()} />
-        <Button label={nextReachableSection(draft.schema, reachable, sectionNumber) < 0 ? "Finalizar" : "Próxima seção"} testID="next-section" style={{ flex: 2 }} onPress={next} />
+        <Button label={TEXTOS.voltar} variant="secondary" style={{ flex: 1 }} onPress={() => router.back()} />
+        <Button label={nextReachableSection(draft.schema, reachable, sectionNumber) < 0 ? "Finalizar" : "Próxima"} testID="next-section" style={{ flex: 2 }} onPress={next} />
       </View>
     </Screen>
   );

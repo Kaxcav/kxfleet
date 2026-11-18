@@ -4,25 +4,13 @@ import { Pressable, Text, View } from "react-native";
 
 import { listDrafts } from "../../src/db/database";
 import { historyVisible } from "../../src/features/access/appAccess";
+import { describeRejection } from "../../src/features/envio/rejection";
 import { fillRoute } from "../../src/features/vistoria/entry";
 import type { InspectionDraft } from "../../src/types";
 import { Badge, Card, Header, Message, OfflineBanner, Screen } from "../../src/ui/components";
+import { formatDateTime, SITUACAO_CHECKLIST, situacaoIntent, TEXTOS } from "../../src/ui/textos";
 import { tokens, useColors } from "../../src/ui/theme";
 import { useAppStore } from "../../src/store/app";
-
-function statusLabel(status: InspectionDraft["status"]): string {
-  const labels: Record<InspectionDraft["status"], string> = {
-    draft: "Rascunho",
-    in_progress: "Em andamento",
-    completed: "Concluída",
-    queued: "Na fila",
-    syncing: "Sincronizando",
-    synced: "Enviado",
-    failed: "Aguardando nova tentativa",
-    rejected: "Precisa de atenção",
-  };
-  return labels[status];
-}
 
 export default function HistoryScreen() {
   const router = useRouter();
@@ -36,24 +24,25 @@ export default function HistoryScreen() {
   if (!historyVisible(access)) {
     return (
       <Screen>
-        <Header title="Histórico" />
-        <Message text="Esta função foi desligada pela sua empresa." />
+        <Header title="Checklists realizados" />
+        <Message text={TEXTOS.funcaoDesligada} />
       </Screen>
     );
   }
 
   return (
     <Screen>
-      <Header title="Histórico" subtitle="Vistorias locais e já aceitas pelo servidor." />
+      <Header title="Checklists realizados" subtitle="Seus checklists neste aparelho e os que já foram enviados." />
       {!online ? <OfflineBanner /> : null}
-      {drafts.length === 0 ? <Message text="Nenhuma vistoria registrada neste aparelho." /> : null}
+      {drafts.length === 0 ? <Message text="Você ainda não fez nenhum checklist neste aparelho. Toque em Novo checklist, no Início, para começar." /> : null}
       {drafts.map((draft) => {
-        const intent = draft.status === "synced" ? "ok" : draft.status === "rejected" ? "fail" : draft.status === "failed" || draft.status === "queued" ? "warn" : "neutral";
+        const plate = draft.vehicles[0]?.plate ?? "veículo";
+        const situacao = SITUACAO_CHECKLIST[draft.status];
         return (
           <Pressable
             key={draft.id}
             accessibilityRole="button"
-            accessibilityLabel={`Abrir vistoria de ${draft.vehicles[0]?.plate ?? "veículo"}, status ${statusLabel(draft.status)}`}
+            accessibilityLabel={`Abrir checklist de ${plate}, situação: ${situacao}`}
             testID={`history-${draft.id}`}
             onPress={() => {
               if (["queued", "syncing", "synced", "failed", "rejected"].includes(draft.status)) {
@@ -68,10 +57,15 @@ export default function HistoryScreen() {
             <Card>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: tokens.spacing[2] }}>
                 <Text style={{ color: colors.foreground, fontSize: tokens.typography.size18, fontWeight: tokens.typography.semibold }}>{draft.vehicles[0]?.plate ?? "Veículo"}</Text>
-                <Badge label={statusLabel(draft.status)} intent={intent} />
+                <Badge label={situacao} intent={situacaoIntent(draft.status)} />
               </View>
-              <Text style={{ color: colors.mutedForeground }}>{new Date(draft.updatedAt).toLocaleString("pt-BR")}</Text>
-              {draft.rejectionMessage ? <Text style={{ color: colors.destructive }}>{draft.rejectionMessage}</Text> : null}
+              <Text style={{ color: colors.mutedForeground }}>{draft.templateName} · {formatDateTime(draft.updatedAt)}</Text>
+              {draft.status === "rejected" ? (
+                <Text style={{ color: colors.destructive }}>
+                  {describeRejection(draft.rejectionCode).reason}
+                  {draft.correctedBy ? " Já corrigido e enviado de novo como outro checklist." : " Toque para corrigir."}
+                </Text>
+              ) : null}
             </Card>
           </Pressable>
         );

@@ -2,6 +2,7 @@ import { View } from "react-native";
 
 import type { Answer } from "../../../types";
 import { Button } from "../../../ui/components";
+import { CONFORMIDADE } from "../../../ui/textos";
 import { tokens } from "../../../ui/theme";
 import { AttentionExtras } from "./AttentionExtras";
 import { baseAnswer, type ItemProps } from "./types";
@@ -19,7 +20,7 @@ export function ConformityItem(props: ItemProps) {
     <>
       <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
         {options.map((option) => {
-          const label = option === "ok" ? "OK" : option === "nok" ? "NOK" : "N.A.";
+          const label = CONFORMIDADE[option];
           const selected = answer?.answer === option;
           return (
             <Button

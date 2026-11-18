@@ -20,7 +20,8 @@ import { draftPathAnswers } from "../../../../src/features/vistoria/path";
 import { questionError } from "../../../../src/features/vistoria/questionValidation";
 import { useAppStore } from "../../../../src/store/app";
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft } from "../../../../src/types";
-import { Button, Card, Message, OfflineBanner, Screen } from "../../../../src/ui/components";
+import { Button, Card, Message, OfflineBanner, SavedNote, Screen } from "../../../../src/ui/components";
+import { TEXTOS } from "../../../../src/ui/textos";
 import { tokens, useColors } from "../../../../src/ui/theme";
 
 /** Aviso de validação no topo: some depois de 3 s (plataforma anterior). */
@@ -38,6 +39,7 @@ export default function QuestionScreen() {
   const access = useAppStore((state) => state.access);
   const [draft, setDraft] = useState<InspectionDraft>();
   const [warning, setWarning] = useState("");
+  const [savedAt, setSavedAt] = useState<Date>();
   const draftRef = useRef<InspectionDraft | undefined>(undefined);
   const warningTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -125,7 +127,7 @@ export default function QuestionScreen() {
     };
     draftRef.current = updated;
     setDraft(updated);
-    void saveDraft(updated);
+    void saveDraft(updated).then(() => setSavedAt(new Date()));
     return updated;
   };
 
@@ -133,7 +135,7 @@ export default function QuestionScreen() {
     next.updatedAt = new Date().toISOString();
     draftRef.current = next;
     setDraft(next);
-    void saveDraft(next);
+    void saveDraft(next).then(() => setSavedAt(new Date()));
   };
 
   const confirm = async () => {
@@ -165,7 +167,7 @@ export default function QuestionScreen() {
   };
 
   if (!draft || !entry) {
-    return <Screen><Message text="O rascunho salvo está sendo aberto." /></Screen>;
+    return <Screen><Message text={TEXTOS.carregando} /></Screen>;
   }
 
   const { item, section } = entry;
@@ -187,6 +189,7 @@ export default function QuestionScreen() {
         </View>
         <Text testID="question-progress" style={{ color: colors.mutedForeground, fontWeight: tokens.typography.semibold }}>{`${percent}%`}</Text>
       </View>
+      <SavedNote savedAt={savedAt} />
 
       {item.type === "preview" ? (
         <Card>
@@ -233,7 +236,7 @@ export default function QuestionScreen() {
 
       <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
         {previous ? <Button label="Anterior" testID="previous-question" variant="secondary" style={{ flex: 1 }} onPress={() => void go(previous, draft)} /> : null}
-        <Button label="Confirmar" testID="confirm-question" style={{ flex: 2 }} onPress={() => void confirm()} />
+        <Button label="Confirmar resposta" testID="confirm-question" style={{ flex: 2 }} onPress={() => void confirm()} />
       </View>
     </Screen>
   );

@@ -8,6 +8,7 @@ import { headerError, headerFields } from "../../../src/features/vistoria/header
 import { useAppStore } from "../../../src/store/app";
 import type { InspectionDraft } from "../../../src/types";
 import { Button, Card, Field, Header, Message, Screen } from "../../../src/ui/components";
+import { TEXTOS } from "../../../src/ui/textos";
 import { tokens, useColors } from "../../../src/ui/theme";
 
 /** Campos de cabeçalho do formulário (settings.header_fields), antes do primeiro item. */
@@ -28,7 +29,7 @@ export default function HeaderScreen() {
     });
   }, [id]);
 
-  if (!draft) return <Screen><Header title="Dados do formulário" /><Message text="O rascunho salvo está sendo aberto." /></Screen>;
+  if (!draft) return <Screen><Header title="Antes de começar" /><Message text={TEXTOS.carregando} /></Screen>;
   const fields = headerFields(draft.schema);
 
   const next = async () => {
@@ -48,10 +49,10 @@ export default function HeaderScreen() {
 
   return (
     <Screen>
-      <Header title="Dados do formulário" subtitle={draft.templateName} />
+      <Header title="Antes de começar" subtitle={draft.templateName} />
       <Card>
         {fields.map((field) => {
-          const label = `${field.label}${field.required !== false ? " *" : ""}`;
+          const label = `${field.label} (${field.required !== false ? "obrigatório" : "opcional"})`;
           return field.choice_list ? (
             <View key={field.code} style={{ gap: tokens.spacing[2] }}>
               <Text style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>{label}</Text>
@@ -73,7 +74,7 @@ export default function HeaderScreen() {
         })}
       </Card>
       {error ? <Message text={error} error /> : null}
-      <Button label="Continuar" testID="header-continue" onPress={() => void next()} />
+      <Button label={TEXTOS.continuar} testID="header-continue" onPress={() => void next()} />
     </Screen>
   );
 }

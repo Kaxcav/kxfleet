@@ -44,7 +44,7 @@ env:
           index: 0
 - tapOn:
     id: next-section
-- assertVisible: Seção 3
+- assertVisible: Parte 3
 - killApp
 - launchApp
 - inputText:
@@ -53,7 +53,7 @@ env:
 - tapOn:
     id: pin-submit
 - extendedWaitUntil:
-    visible: Continuar vistoria
+    visible: Continuar
     timeout: 30000
-- tapOn: Continuar vistoria
-- assertVisible: Seção 3
+- tapOn: Continuar
+- assertVisible: Parte 3

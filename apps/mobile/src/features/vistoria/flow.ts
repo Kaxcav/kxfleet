@@ -1,4 +1,5 @@
 import type { CapturedPhoto, DraftAnswer, TemplateItem, TemplateSchema, TemplateSection } from "../../types";
+import { CONFORMIDADE } from "../../ui/textos";
 import { toDisplay } from "./datetime";
 import { freeObjectBlank } from "./freeObject";
 import { isBlockCategory, itemClass } from "./itemTypes";
@@ -117,7 +118,7 @@ export interface AnswerSummary {
 
 export const UNANSWERED_TEXT = "Questão não respondida";
 
-const CONFORMITY_LABEL: Record<string, string> = { ok: "OK", nok: "NOK", na: "N.A." };
+const CONFORMITY_LABEL: Record<string, string> = CONFORMIDADE;
 
 export function answerSummary(item: TemplateItem, answer: DraftAnswer | undefined, files: readonly CapturedPhoto[]): AnswerSummary {
   const none: AnswerSummary = { answered: false, text: "" };

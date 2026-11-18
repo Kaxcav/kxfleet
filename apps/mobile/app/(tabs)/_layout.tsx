@@ -19,8 +19,8 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="inicio" options={{ title: "Início", tabBarAccessibilityLabel: "Ir para Início", tabBarButtonTestID: "tab-inicio" }} />
-      <Tabs.Screen name="historico" options={{ href: historyVisible(access) ? undefined : null, title: "Histórico", tabBarAccessibilityLabel: "Ir para Histórico", tabBarButtonTestID: "tab-historico" }} />
-      <Tabs.Screen name="perfil" options={{ title: "Perfil", tabBarAccessibilityLabel: "Ir para Perfil", tabBarButtonTestID: "tab-perfil" }} />
+      <Tabs.Screen name="historico" options={{ href: historyVisible(access) ? undefined : null, title: "Checklists realizados", tabBarAccessibilityLabel: "Ir para Checklists realizados", tabBarButtonTestID: "tab-historico" }} />
+      <Tabs.Screen name="perfil" options={{ title: "Conta", tabBarAccessibilityLabel: "Ir para Conta", tabBarButtonTestID: "tab-perfil" }} />
     </Tabs>
   );
 }

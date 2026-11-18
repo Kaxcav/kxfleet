@@ -100,12 +100,12 @@ function textError(item: TemplateItem, answer: DraftAnswer, required: boolean, n
   }
   if (item.type === "email_address" && !validEmail(value)) return `Informe um e-mail válido em “${item.label}”.`;
   if (item.type === "date_only") {
-    return validIsoDate(value) ? windowMessage(item, value, now) : `Informe uma data válida (DD/MM/AAAA) em “${item.label}”.`;
+    return validIsoDate(value) ? windowMessage(item, value, now) : `Informe uma data válida (dd/mm/aaaa) em “${item.label}”.`;
   }
   if (item.type === "date_time") {
-    return validRfc3339(value) ? windowMessage(item, value, now) : `Informe data e hora válidas (DD/MM/AAAA HH:MM) em “${item.label}”.`;
+    return validRfc3339(value) ? windowMessage(item, value, now) : `Informe data e hora válidas (dd/mm/aaaa hh:mm) em “${item.label}”.`;
   }
-  if (item.type === "time_only" && !validTimeOnly(value)) return `Informe uma hora válida (HH:MM) em “${item.label}”.`;
+  if (item.type === "time_only" && !validTimeOnly(value)) return `Informe uma hora válida (hh:mm) em “${item.label}”.`;
   return undefined;
 }
 
@@ -199,7 +199,7 @@ export function validateInspection(draft: InspectionDraft, now: Date = new Date(
   }
   const headerMessage = headerError(draft.schema, draft.headerValues);
   if (headerMessage) return headerMessage;
-  if (requiresFinalSignature(draft.schema) && !draft.signature) return "Assine a vistoria antes de enviar.";
+  if (requiresFinalSignature(draft.schema) && !draft.signature) return "Assine o checklist antes de enviar.";
   return undefined;
 }
 

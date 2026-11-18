@@ -32,7 +32,7 @@ export function MediaItem({ item, sectionCode, photos, onOpenMedia, onAddFile, o
     setError("");
     // Fluxo por questão: passar do limite abre um diálogo com `Ok` (como na plataforma anterior).
     if (question && !more && item.type !== "signature") {
-      Alert.alert("Atenção", mediaMaxMessage(item), [{ text: "Ok" }]);
+      Alert.alert("Atenção", mediaMaxMessage(item), [{ text: "Entendi" }]);
       return;
     }
     if (item.type === "video") return onOpenMedia("video");

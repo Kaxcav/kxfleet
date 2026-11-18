@@ -10,7 +10,9 @@ import { flattenItems } from "../../../../src/features/vistoria/path";
 import { useAppStore } from "../../../../src/store/app";
 import { captureLocalFile } from "../../../../src/lib/mediaFiles";
 import type { TemplateItem } from "../../../../src/types";
-import { Button, Header, Message, Screen } from "../../../../src/ui/components";
+import { permissionCopy } from "../../../../src/features/permissoes/mensagens";
+import { Button, Header, Message, PermissionNotice, Screen } from "../../../../src/ui/components";
+import { TEXTOS } from "../../../../src/ui/textos";
 import { tokens, useColors } from "../../../../src/ui/theme";
 
 export default function VideoScreen() {
@@ -38,6 +40,8 @@ export default function VideoScreen() {
 
   const access = useAppStore((state) => state.access);
   const granted = Boolean(cameraPermission?.granted && micPermission?.granted);
+  const denied = [cameraPermission, micPermission].some((permission) => permission !== null && !permission.granted && !permission.canAskAgain);
+  const blockedCopy = permissionCopy("camera_microfone", { granted, canAskAgain: !denied });
 
   const save = async (uri: string) => {
     setSaving(true);
@@ -50,7 +54,7 @@ export default function VideoScreen() {
       await saveDraft(appendMedia(draft, file));
       router.back();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Não foi possível salvar o vídeo.");
+      setError(reason instanceof Error ? reason.message : "Não foi possível guardar o vídeo. Tente gravar de novo.");
     } finally {
       setSaving(false);
     }
@@ -68,7 +72,7 @@ export default function VideoScreen() {
       if (result?.uri) await save(result.uri);
     } catch (reason) {
       setRecording(false);
-      setError(reason instanceof Error ? reason.message : "Não foi possível gravar o vídeo.");
+      setError(reason instanceof Error ? reason.message : "Não foi possível gravar o vídeo. Tente de novo.");
     }
   };
 
@@ -80,29 +84,33 @@ export default function VideoScreen() {
       <Screen>
         <Header title={def?.label ?? "Gravar vídeo"} />
         <Message text="A gravação de vídeo foi desligada pela sua empresa." />
-        <Button label="Voltar" variant="secondary" onPress={() => router.back()} />
+        <Button label={TEXTOS.voltar} variant="secondary" onPress={() => router.back()} />
       </Screen>
     );
   }
 
   return (
     <Screen scroll={false}>
-      <Header title={def?.label ?? "Gravar vídeo"} subtitle={`Até ${MAX_VIDEO_SECONDS} segundos. O vídeo é enviado quando houver conexão.`} />
+      <Header title={def?.label ?? "Gravar vídeo"} subtitle="O vídeo é enviado sozinho quando houver internet." />
+      <Text style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>{`Até ${MAX_VIDEO_SECONDS} segundos`}</Text>
       {granted ? (
         <CameraView ref={camera} mode="video" videoQuality="720p" accessibilityLabel="Câmera para gravar vídeo" testID="video-camera" style={{ flex: 1, minHeight: 360, borderRadius: tokens.light.radius }} />
       ) : (
-        <Button
-          label="Permitir câmera e microfone"
-          testID="video-permission"
-          onPress={() => void Promise.all([requestCamera(), requestMic()])}
-        />
+        <>
+          <PermissionNotice text={blockedCopy.showSettings ? blockedCopy.denied : blockedCopy.why} showSettings={blockedCopy.showSettings} />
+          <Button
+            label="Permitir câmera e microfone"
+            testID="video-permission"
+            onPress={() => void Promise.all([requestCamera(), requestMic()])}
+          />
+        </>
       )}
       {recording ? <Text accessibilityLiveRegion="polite" style={{ color: colors.foreground, textAlign: "center" }}>Gravando… {seconds}s de {MAX_VIDEO_SECONDS}s</Text> : null}
       {error ? <Message text={error} error /> : null}
       {recording
         ? <Button label="Parar gravação" testID="stop-video" variant="danger" onPress={stop} />
         : <Button label="Iniciar gravação" testID="record-video" onPress={() => void start()} loading={saving} disabled={!granted} />}
-      <Button label="Cancelar" variant="secondary" onPress={() => router.back()} disabled={recording} />
+      <Button label={TEXTOS.cancelar} variant="secondary" onPress={() => router.back()} disabled={recording} />
     </Screen>
   );
 }

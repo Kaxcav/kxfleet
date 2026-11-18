@@ -6,9 +6,9 @@ import { CalendarPicker } from "./CalendarPicker";
 import { baseAnswer, type ItemProps } from "./types";
 
 const PLACEHOLDERS: Record<string, string> = {
-  date_only: "DD/MM/AAAA",
-  date_time: "DD/MM/AAAA HH:MM",
-  time_only: "HH:MM",
+  date_only: "dd/mm/aaaa",
+  date_time: "dd/mm/aaaa hh:mm",
+  time_only: "hh:mm",
 };
 
 // Máscaras exibidas pela plataforma anterior (fluxo "uma questão por tela").

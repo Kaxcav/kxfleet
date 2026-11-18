@@ -58,7 +58,7 @@ env:
 - runCommand: sh scripts/airplane.sh on
 - tapOn:
     id: submit-inspection
-- assertVisible: Na fila
+- assertVisible: Esperando para enviar
 - runCommand: sh scripts/airplane.sh off
 - extendedWaitUntil:
     visible: Enviado ✓

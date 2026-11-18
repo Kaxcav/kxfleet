@@ -57,7 +57,7 @@ export function QuestionChoice(props: ItemProps) {
             padding: tokens.spacing[3],
           }}
         >
-          <Text maxFontSizeMultiplier={1.4} style={{ fontSize: tokens.typography.size18, fontWeight: tokens.typography.semibold, textAlign: "center", color: warning ? colors.primaryForeground : colors.secondaryForeground }}>
+          <Text maxFontSizeMultiplier={1.4} style={{ fontSize: tokens.typography.size18, fontWeight: tokens.typography.semibold, textAlign: "center", color: warning ? colors.destructiveForeground : colors.secondaryForeground }}>
             {option.label}
           </Text>
         </Pressable>

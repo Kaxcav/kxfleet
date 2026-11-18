@@ -12,7 +12,9 @@ import { appendMedia } from "../../../../src/features/vistoria/mediaDraft";
 import { flattenItems } from "../../../../src/features/vistoria/path";
 import { base64ToBytes, sha256Bytes } from "../../../../src/lib/binary";
 import type { CapturedPhoto, TemplateItem } from "../../../../src/types";
-import { Button, Header, Message, Screen } from "../../../../src/ui/components";
+import { permissionCopy } from "../../../../src/features/permissoes/mensagens";
+import { Button, Header, Message, PermissionNotice, Screen } from "../../../../src/ui/components";
+import { TEXTOS } from "../../../../src/ui/textos";
 import { tokens } from "../../../../src/ui/theme";
 
 export default function PhotoScreen() {
@@ -67,27 +69,31 @@ export default function PhotoScreen() {
       await saveDraft(appendMedia(draft, photo));
       router.back();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Não foi possível salvar a foto.");
+      setError(reason instanceof Error ? reason.message : "Não foi possível guardar a foto. Tente tirar de novo.");
     } finally {
       setSaving(false);
     }
   };
 
-  const title = def && def.type !== "ok_nok" && def.type !== "ok_nok_na" ? def.label : "Foto da não conformidade";
+  const title = def && def.type !== "ok_nok" && def.type !== "ok_nok_na" ? def.label : "Foto do problema encontrado";
+  const copy = permissionCopy("camera_foto", permission ? { granted: permission.granted, canAskAgain: permission.canAskAgain } : undefined);
   return (
     <Screen scroll={false}>
-      <Header title={title} subtitle={limit ? `Foto ${count + 1} de ${limit}. A imagem será comprimida e enviada quando houver conexão.` : "A imagem será comprimida e enviada quando houver conexão."} />
+      <Header title={title} subtitle={limit ? `Foto ${count + 1} de ${limit}. Ela é enviada sozinha quando houver internet.` : "Ela é enviada sozinha quando houver internet."} />
       {permission?.granted ? (
         <View style={{ flex: 1, minHeight: 360 }}>
           <CameraView ref={camera} accessibilityLabel="Câmera para foto" testID="photo-camera" style={{ flex: 1, borderRadius: tokens.light.radius }} />
           {guide ? <GuideOverlay caption={guide.caption} aspect={guide.aspect} /> : null}
         </View>
       ) : (
-        <Button label="Permitir câmera" testID="camera-permission" onPress={() => void requestPermission()} />
+        <>
+          <PermissionNotice text={permission && !permission.canAskAgain ? copy.denied : copy.why} showSettings={copy.showSettings} />
+          <Button label="Permitir câmera" testID="camera-permission" onPress={() => void requestPermission()} />
+        </>
       )}
       {error ? <Message text={error} error /> : null}
-      <Button label="Capturar foto" testID="capture-photo" onPress={() => void capture()} loading={saving} disabled={!permission?.granted} />
-      <Button label="Cancelar" variant="secondary" onPress={() => router.back()} />
+      <Button label="Tirar foto" testID="capture-photo" onPress={() => void capture()} loading={saving} disabled={!permission?.granted} />
+      <Button label={TEXTOS.cancelar} variant="secondary" onPress={() => router.back()} />
     </Screen>
   );
 }

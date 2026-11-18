@@ -40,9 +40,9 @@ describe("assinatura final (SPEC onda 3 C)", () => {
   });
 
   it("validateInspection cobra a assinatura quando ausente ou true, e não cobra com false", () => {
-    expect(validateInspection(draftWith(undefined, false))).toBe("Assine a vistoria antes de enviar.");
-    expect(validateInspection(draftWith({}, false))).toBe("Assine a vistoria antes de enviar.");
-    expect(validateInspection(draftWith({ require_final_signature: true }, false))).toBe("Assine a vistoria antes de enviar.");
+    expect(validateInspection(draftWith(undefined, false))).toBe("Assine o checklist antes de enviar.");
+    expect(validateInspection(draftWith({}, false))).toBe("Assine o checklist antes de enviar.");
+    expect(validateInspection(draftWith({ require_final_signature: true }, false))).toBe("Assine o checklist antes de enviar.");
     expect(validateInspection(draftWith({ require_final_signature: false }, false))).toBeUndefined();
     expect(validateInspection(draftWith(undefined, true))).toBeUndefined();
   });

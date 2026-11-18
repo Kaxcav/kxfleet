@@ -1,16 +1,18 @@
 import { Redirect } from "expo-router";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 
 import { useAppStore } from "../src/store/app";
-import { useColors } from "../src/ui/theme";
+import { TEXTOS } from "../src/ui/textos";
+import { tokens, useColors } from "../src/ui/theme";
 
 export default function Index() {
   const status = useAppStore((state) => state.authStatus);
   const colors = useColors();
   if (status === "loading") {
     return (
-      <View accessibilityLabel="Carregando o kxfleet" style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background }}>
+      <View accessibilityLabel="Carregando o kxfleet" style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: tokens.spacing[3], backgroundColor: colors.background }}>
         <ActivityIndicator color={colors.primary} size="large" />
+        <Text style={{ color: colors.mutedForeground, fontSize: tokens.typography.size16 }}>{TEXTOS.abrindoKxfleet}</Text>
       </View>
     );
   }

@@ -47,7 +47,7 @@ export async function resetPin(scope: DataScope = requireScope()): Promise<void>
 }
 
 export async function setPin(pin: string, scope: DataScope = requireScope()): Promise<void> {
-  if (!/^\d{4,6}$/.test(pin)) throw new Error("O PIN deve ter de 4 a 6 dígitos.");
+  if (!/^\d{4,6}$/.test(pin)) throw new Error("O PIN deve ter de 4 a 6 números.");
   const salt = uuidv7();
   const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${salt}:${pin}`);
   const stored: StoredPin = { salt, hash };

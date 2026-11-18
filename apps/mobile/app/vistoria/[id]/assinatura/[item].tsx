@@ -10,6 +10,7 @@ import { flattenItems } from "../../../../src/features/vistoria/path";
 import { base64ToBytes, sha256Bytes } from "../../../../src/lib/binary";
 import type { TemplateItem } from "../../../../src/types";
 import { Button, Header, Message, Screen } from "../../../../src/ui/components";
+import { TEXTOS } from "../../../../src/ui/textos";
 import { tokens, useColors } from "../../../../src/ui/theme";
 
 /** Quadro de assinatura de um item `signature`: o PNG vai em photos com item_code. */
@@ -42,19 +43,19 @@ export default function ItemSignatureScreen() {
       }));
       router.back();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Não foi possível salvar a assinatura.");
+      setError(reason instanceof Error ? reason.message : "Não foi possível guardar a assinatura. Tente assinar de novo.");
     }
   };
 
   return (
     <Screen scroll={false}>
-      <Header title={def?.label ?? "Assinatura"} subtitle="Assine com o dedo e toque em Confirmar." />
+      <Header title={def?.label ?? "Assinatura"} subtitle={TEXTOS.assinarComODedo} />
       <View style={{ flex: 1, minHeight: 280, borderColor: colors.input, borderWidth: 1, borderRadius: tokens.light.radius, overflow: "hidden" }}>
         <SignatureCanvas
           ref={pad}
           onOK={(value) => void signed(value)}
           onError={(reason) => setError(reason.message)}
-          descriptionText="Assine aqui"
+          descriptionText=""
           clearText="Limpar"
           confirmText="Confirmar"
           webStyle={`.m-signature-pad {box-shadow: none; border: none;} .m-signature-pad--body {border: none;} body,html {background-color: ${colors.card}; color: ${colors.foreground};}`}
@@ -65,7 +66,7 @@ export default function ItemSignatureScreen() {
         />
       </View>
       {error ? <Message text={error} error /> : null}
-      <Button label="Cancelar" variant="secondary" onPress={() => router.back()} />
+      <Button label={TEXTOS.cancelar} variant="secondary" onPress={() => router.back()} />
     </Screen>
   );
 }

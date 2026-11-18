@@ -19,13 +19,18 @@ import { useAppStore } from "../../../src/store/app";
 import { withPayloadHash } from "../../../src/sync/hash";
 import { type InspectionDraft, type OutboxEntry } from "../../../src/types";
 import { draftToPayload } from "../../../src/features/vistoria/payload";
-import { Button, Card, Header, Message, OfflineBanner, Screen } from "../../../src/ui/components";
+import { permissionCopy, type PermissionCopy } from "../../../src/features/permissoes/mensagens";
+import { Button, Card, Header, Message, OfflineBanner, PermissionNotice, Screen } from "../../../src/ui/components";
+import { contarFotos, formatDateTime, plural, TEXTOS } from "../../../src/ui/textos";
 import { tokens, useColors } from "../../../src/ui/theme";
 
 // Textos da tela final sintética (plataforma anterior), usados quando settings.presentation = one_per_screen.
 const FINAL_TITLE = "Formulário Finalizado";
 const FINAL_TEXT = "Para confirmar, finalize e envie o formulário abaixo.\nSe deseja alterar alguma resposta, clique em voltar.";
 const SENDING_TEXT = "O formulário está sendo enviado...";
+
+/** Erro já escrito para o usuário (validação, localização): aparece como está. Qualquer outro vira a frase genérica. */
+class ShownError extends Error {}
 
 export default function FinishScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -37,6 +42,7 @@ export default function FinishScreen() {
   const [draft, setDraft] = useState<InspectionDraft>();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [permissionNote, setPermissionNote] = useState<PermissionCopy>();
 
   useFocusEffect(useCallback(() => {
     void getDraft(id).then(setDraft);
@@ -73,7 +79,7 @@ export default function FinishScreen() {
     try {
       const uri = value.startsWith("data:") ? value : `data:image/png;base64,${value}`;
       const bytes = base64ToBytes(uri);
-      if (bytes.byteLength > 2 * 1024 * 1024) throw new Error("A assinatura excedeu 2 MiB.");
+      if (bytes.byteLength > 2 * 1024 * 1024) throw new Error("A assinatura ficou grande demais (limite de 2 MB). Limpe e assine de novo.");
       const next: InspectionDraft = {
         ...draft,
         signature: {
@@ -89,7 +95,7 @@ export default function FinishScreen() {
       await saveDraft(next);
       setError("");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Não foi possível salvar a assinatura.");
+      setError(reason instanceof Error ? reason.message : "Não foi possível guardar a assinatura. Tente assinar de novo.");
     }
   };
 
@@ -97,6 +103,7 @@ export default function FinishScreen() {
     if (!draft) return;
     setSending(true);
     setError("");
+    setPermissionNote(undefined);
     try {
       if (usesOnePerScreen(draft.schema, access)) {
         // Questão inválida: reabre a questão com o aviso no topo (textos da plataforma anterior).
@@ -107,10 +114,15 @@ export default function FinishScreen() {
         }
       }
       const validation = validateInspection(draft, new Date(), access);
-      if (validation) throw new Error(validation);
+      if (validation) throw new ShownError(validation);
       const permission = await Location.requestForegroundPermissionsAsync();
-      if (!permission.granted) throw new Error("Permita o acesso à localização para registrar o fim da vistoria.");
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      if (!permission.granted) {
+        setPermissionNote(permissionCopy("localizacao", { granted: false, canAskAgain: permission.canAskAgain }));
+        return;
+      }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => {
+        throw new ShownError("Não conseguimos pegar a sua localização. Ative o GPS do celular e tente de novo.");
+      });
       const completedAt = new Date().toISOString();
       const completed: InspectionDraft = {
         ...draft,
@@ -140,38 +152,39 @@ export default function FinishScreen() {
       else await enqueueInspections(entries);
       router.replace({ pathname: "/vistoria/[id]/enviado", params: { id: completed.id } });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Não foi possível enfileirar a vistoria.");
+      setError(reason instanceof ShownError ? reason.message : "Não foi possível guardar o checklist. Tente de novo; suas respostas não foram perdidas.");
     } finally {
       setSending(false);
     }
   };
 
-  if (!draft) return <Screen><Header title="Finalizar vistoria" /><Message text="Abrindo o resumo salvo…" /></Screen>;
+  if (!draft) return <Screen><Header title="Finalizar checklist" /><Message text={TEXTOS.carregando} /></Screen>;
   const progress = inspectionProgress(draft);
   const summary = inspectionSummary(draft);
 
   // Assinatura do motorista: só quando o formulário a exige (require_final_signature ausente ou true).
   const signatureCard = needsSignature ? (
     <Card>
-      <Text accessibilityRole="header" style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>Assinatura do motorista</Text>
+      <Text accessibilityRole="header" style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>Assinatura do condutor</Text>
+      <Message text={TEXTOS.assinarComODedo} />
       <View style={{ height: 220, borderColor: colors.input, borderWidth: 1, borderRadius: tokens.light.radius, overflow: "hidden" }}>
         <SignatureCanvas
           ref={signatureRef}
           onOK={(value) => void signed(value)}
           onError={(reason) => setError(reason.message)}
-          descriptionText="Assine com o dedo"
+          descriptionText=""
           clearText="Limpar"
           confirmText="Confirmar"
-          webStyle={`.m-signature-pad {box-shadow: none; border: none;} .m-signature-pad--body {border: none;} body,html {background-color: ${colors.card}; color: ${colors.foreground};}`}
+          webStyle={`.m-signature-pad {box-shadow: none; border: none;} .m-signature-pad--body {border: none;} .m-signature-pad--footer .button.clear {display: none;} body,html {background-color: ${colors.card}; color: ${colors.foreground};}`}
           backgroundColor={colors.card}
           penColor={colors.foreground}
           dataURL="image/png"
           style={{ flex: 1 }}
         />
       </View>
-      {draft.signature ? <Message text="Assinatura registrada e protegida por hash." /> : null}
+      {draft.signature ? <Message text={TEXTOS.assinaturaRegistrada} /> : null}
       <Button
-        label="Limpar assinatura"
+        label={TEXTOS.limparAssinatura}
         variant="secondary"
         onPress={() => {
           signatureRef.current?.clearSignature();
@@ -200,9 +213,11 @@ export default function FinishScreen() {
         </Card>
         {signatureCard}
         {sending ? <Message text={SENDING_TEXT} /> : null}
+        {permissionNote ? <PermissionNotice text={permissionNote.denied} showSettings={permissionNote.showSettings} /> : null}
         {error ? <Message text={error} error /> : null}
+        <Message text="Sem internet, o checklist fica guardado e é enviado sozinho." />
         <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
-          <Button label="Voltar" testID="final-back" variant="secondary" style={{ flex: 1 }} onPress={goBack} disabled={sending} />
+          <Button label={TEXTOS.voltar} testID="final-back" variant="secondary" style={{ flex: 1 }} onPress={goBack} disabled={sending} />
           <Button label="Finalizar" testID="submit-inspection" style={{ flex: 2 }} onPress={() => void send()} loading={sending} disabled={!canSubmit} />
         </View>
       </Screen>
@@ -211,17 +226,19 @@ export default function FinishScreen() {
 
   return (
     <Screen>
-      <Header title="Finalizar vistoria" subtitle={`${draft.vehicles.map((vehicle) => vehicle.plate).join(" + ")} · ${progress.answered}/${progress.total} itens`} />
+      <Header title="Finalizar checklist" subtitle={`${draft.vehicles.map((vehicle) => vehicle.plate).join(" + ")} · ${progress.answered}/${progress.total} itens`} />
       {!online ? <OfflineBanner /> : null}
       <Card>
         <Text style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>Resumo</Text>
-        <Text style={{ color: colors.mutedForeground }}>{summary.photos} fotos · {summary.nonConformities} não conformidades</Text>
-        <Text style={{ color: colors.mutedForeground }}>Início: {new Date(draft.startedAt).toLocaleString("pt-BR")}</Text>
+        <Text style={{ color: colors.mutedForeground }}>{contarFotos(summary.photos)} · {plural(summary.nonConformities, "não conformidade", "não conformidades")}</Text>
+        <Text style={{ color: colors.mutedForeground }}>Início: {formatDateTime(draft.startedAt)}</Text>
       </Card>
       {signatureCard}
+      {permissionNote ? <PermissionNotice text={permissionNote.denied} showSettings={permissionNote.showSettings} /> : null}
       {error ? <Message text={error} error /> : null}
-      <Button label={online ? "Enviar vistoria" : "Salvar na fila"} testID="submit-inspection" onPress={() => void send()} loading={sending} disabled={!canSubmit} />
-      <Button label="Voltar às seções" variant="secondary" onPress={() => router.back()} />
+      <Button label={online ? "Enviar checklist" : "Guardar e enviar depois"} testID="submit-inspection" onPress={() => void send()} loading={sending} disabled={!canSubmit} />
+      {!online ? <Message text="Sem internet, o checklist fica guardado e é enviado sozinho." /> : null}
+      <Button label={TEXTOS.voltar} variant="secondary" onPress={() => router.back()} />
     </Screen>
   );
 }

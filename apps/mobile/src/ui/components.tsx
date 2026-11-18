@@ -1,6 +1,7 @@
 import type { PropsWithChildren, ReactNode } from "react";
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -13,7 +14,9 @@ import {
   type ViewStyle,
 } from "react-native";
 
+import { OPEN_SETTINGS_LABEL } from "../features/permissoes/mensagens";
 import { tokens, useColors } from "./theme";
+import { salvoLabel, TEXTOS } from "./textos";
 
 export function Screen({ children, scroll = true, style }: PropsWithChildren<{ scroll?: boolean; style?: StyleProp<ViewStyle> }>) {
   const colors = useColors();
@@ -51,10 +54,13 @@ export function Button({
   loading = false,
   testID,
   style,
+  large = false,
 }: {
   label: string;
   onPress: () => void;
   variant?: "primary" | "secondary" | "danger" | "ghost";
+  /** Botão grande (ação principal da tela). */
+  large?: boolean;
   disabled?: boolean;
   loading?: boolean;
   testID?: string;
@@ -66,9 +72,9 @@ export function Button({
     : variant === "danger"
       ? colors.destructive
       : variant === "secondary" ? colors.secondary : colors.card;
-  const foreground = variant === "primary" || variant === "danger"
+  const foreground = variant === "primary"
     ? colors.primaryForeground
-    : colors.secondaryForeground;
+    : variant === "danger" ? colors.destructiveForeground : colors.secondaryForeground;
   return (
     <Pressable
       accessibilityRole="button"
@@ -79,13 +85,14 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        large ? styles.buttonLarge : undefined,
         { backgroundColor, borderColor: colors.border, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
         style,
       ]}
     >
       {loading
         ? <ActivityIndicator accessibilityLabel={`${label}: carregando`} color={foreground} />
-        : <Text maxFontSizeMultiplier={1.4} style={[styles.buttonText, { color: foreground }]}>{label}</Text>}
+        : <Text maxFontSizeMultiplier={1.4} style={[styles.buttonText, large ? styles.buttonTextLarge : undefined, { color: foreground }]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -161,7 +168,7 @@ export function Badge({ label, intent = "neutral" }: { label: string; intent?: "
   const backgroundColor = intent === "ok" ? colors.statusOk : intent === "warn" ? colors.statusWarn : intent === "fail" ? colors.statusFail : colors.muted;
   const color = intent === "ok" ? colors.statusOkForeground : intent === "warn" ? colors.statusWarnForeground : intent === "fail" ? colors.statusFailForeground : colors.foreground;
   return (
-    <View accessibilityLabel={`Status: ${label}`} style={[styles.badge, { backgroundColor }]}>
+    <View accessibilityLabel={`Situação: ${label}`} style={[styles.badge, { backgroundColor }]}>
       <Text maxFontSizeMultiplier={1.3} style={[styles.badgeText, { color }]}>{label}</Text>
     </View>
   );
@@ -171,14 +178,38 @@ export function OfflineBanner(): ReactNode {
   const colors = useColors();
   return (
     <View accessibilityRole="alert" accessibilityLabel="Sem conexão. As alterações ficam salvas neste aparelho." style={[styles.banner, { backgroundColor: colors.statusWarn }]}>
-      <Text style={{ color: colors.statusWarnForeground }}>Sem conexão. Suas respostas continuam salvas neste aparelho.</Text>
+      <Text style={{ color: colors.statusWarnForeground }}>{TEXTOS.semConexao}</Text>
     </View>
   );
 }
 
-export function Message({ text, error = false }: { text: string; error?: boolean }) {
+export function Message({ text, error = false, warn = false }: { text: string; error?: boolean; warn?: boolean }) {
   const colors = useColors();
+  // Aviso que exige ação (warn): fundo âmbar, em vez do cinza discreto.
+  if (warn) {
+    return (
+      <View accessibilityRole="alert" style={[styles.banner, { backgroundColor: colors.statusWarn }]}>
+        <Text style={[styles.message, { color: colors.statusWarnForeground }]}>{text}</Text>
+      </View>
+    );
+  }
   return <Text accessibilityRole={error ? "alert" : undefined} style={[styles.message, { color: error ? colors.destructive : colors.mutedForeground }]}>{text}</Text>;
+}
+
+/** Confirmação positiva e discreta de salvamento ("Salvo neste aparelho às 14:32"). */
+export function SavedNote({ savedAt }: { savedAt?: Date }) {
+  const colors = useColors();
+  return <Text accessibilityLiveRegion="polite" testID="saved-note" style={[styles.message, { color: colors.mutedForeground }]}>{salvoLabel(savedAt)}</Text>;
+}
+
+/** Aviso de permissão: explica por que o app pede e, se o sistema não pergunta mais, leva aos ajustes. */
+export function PermissionNotice({ text, showSettings }: { text: string; showSettings: boolean }) {
+  return (
+    <>
+      <Message text={text} warn />
+      {showSettings ? <Button label={OPEN_SETTINGS_LABEL} testID="open-settings" variant="secondary" onPress={() => void Linking.openSettings()} /> : null}
+    </>
+  );
 }
 
 export function Divider() {
@@ -193,6 +224,8 @@ const styles = StyleSheet.create({
   title: { fontSize: tokens.typography.size24, lineHeight: 32, fontWeight: tokens.typography.semibold },
   subtitle: { fontSize: tokens.typography.size14, lineHeight: 21, marginTop: tokens.spacing[1] },
   button: { minHeight: 48, borderRadius: tokens.light.radius, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: tokens.spacing[4], paddingVertical: tokens.spacing[3] },
+  buttonLarge: { minHeight: 72, paddingVertical: tokens.spacing[4] },
+  buttonTextLarge: { fontSize: tokens.typography.size18, lineHeight: 26 },
   buttonText: { fontSize: tokens.typography.size16, lineHeight: 22, fontWeight: tokens.typography.semibold, textAlign: "center" },
   field: { gap: tokens.spacing[2] },
   label: { fontSize: tokens.typography.size14, fontWeight: tokens.typography.medium },

@@ -7,7 +7,9 @@ import { baseAnswer } from "../../../../src/features/vistoria/items/types";
 import { flattenItems } from "../../../../src/features/vistoria/path";
 import { useAppStore } from "../../../../src/store/app";
 import { answerKey } from "../../../../src/types";
-import { Button, Header, Message, Screen } from "../../../../src/ui/components";
+import { permissionCopy } from "../../../../src/features/permissoes/mensagens";
+import { Button, Header, Message, PermissionNotice, Screen } from "../../../../src/ui/components";
+import { TEXTOS } from "../../../../src/ui/textos";
 import { tokens } from "../../../../src/ui/theme";
 
 const BARCODES: BarcodeType[] = ["qr", "ean13", "ean8", "upc_a", "upc_e", "code128", "code39", "code93", "itf14", "codabar", "pdf417", "datamatrix", "aztec"];
@@ -20,6 +22,7 @@ export default function CodeReaderScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [error, setError] = useState("");
   const handled = useRef(false);
+  const codeCopy = permissionCopy("camera_codigo", permission ? { granted: permission.granted, canAskAgain: permission.canAskAgain } : undefined);
 
   const onScanned = async ({ data }: { data: string }) => {
     const value = data.trim();
@@ -34,7 +37,7 @@ export default function CodeReaderScreen() {
       router.back();
     } catch (reason) {
       handled.current = false;
-      setError(reason instanceof Error ? reason.message : "Não foi possível salvar o código lido.");
+      setError(reason instanceof Error ? reason.message : "Não foi possível guardar o código lido. Tente ler de novo ou digite o código.");
     }
   };
 
@@ -44,7 +47,7 @@ export default function CodeReaderScreen() {
       <Screen>
         <Header title="Ler etiqueta" />
         <Message text="A leitura por câmera foi desligada pela sua empresa. Digite o código no item." />
-        <Button label="Voltar" variant="secondary" onPress={() => router.back()} />
+        <Button label={TEXTOS.voltar} variant="secondary" onPress={() => router.back()} />
       </Screen>
     );
   }
@@ -61,10 +64,14 @@ export default function CodeReaderScreen() {
           onBarcodeScanned={(event) => void onScanned(event)}
         />
       ) : (
-        <Button label="Permitir câmera" testID="code-camera-permission" onPress={() => void requestPermission()} />
+        <>
+          <PermissionNotice text={permission && !permission.canAskAgain ? codeCopy.denied : codeCopy.why} showSettings={codeCopy.showSettings} />
+          <Button label="Permitir câmera" testID="code-camera-permission" onPress={() => void requestPermission()} />
+        </>
       )}
       {error ? <Message text={error} error /> : null}
-      <Button label="Digitar manualmente" variant="secondary" onPress={() => router.back()} />
+      <Message text="Para digitar o código, volte e escreva no campo do item." />
+      <Button label="Digitar o código" variant="secondary" onPress={() => router.back()} />
     </Screen>
   );
 }

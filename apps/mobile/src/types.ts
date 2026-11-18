@@ -90,6 +90,10 @@ export interface InspectionDraft {
   serverId?: string;
   rejectionCode?: string;
   rejectionMessage?: string;
+  /** Id do rascunho novo criado por "Corrigir e enviar de novo" (o registro recusado original é preservado). */
+  correctedBy?: string;
+  /** Id do checklist recusado do qual este rascunho é a correção. */
+  correctionOf?: string;
   updatedAt: string;
 }
 
