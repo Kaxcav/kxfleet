@@ -20,7 +20,7 @@ export function useStoredPreference(key: string | undefined): [string | null, (v
   const save = (next: string) => {
     setState({ key, value: next });
     if (!key) return;
-    try { window.localStorage.setItem(key, next); } catch { /* sem armazenamento: vale só nesta sessão */ }
+    try { window.localStorage.setItem(key, next); } catch { return; /* sem armazenamento: vale só nesta sessão */ }
   };
   return [value, save];
 }

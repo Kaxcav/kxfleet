@@ -5,6 +5,8 @@ export type Phase = "diagnostic" | "regulation" | "execution" | "completed";
 export type Outcome = "compliant" | "non_compliant" | "not_performed";
 export type BannerKind = "requote_all" | "requote_items" | "awaiting_regulation" | "complementary_pending" | "completed";
 export type FilePurpose = "evidence" | "quote" | "execution" | "nf_parts" | "nf_services" | "boleto" | "signature";
+/** Arquivo já enviado, guardado no rascunho local até a oficina concluir a etapa. */
+export interface StoredFile { id: string; scope: string; purpose: FilePurpose; name: string; contentType: string; bytes: number; uploadId: string }
 
 export interface PublicFile {
   id: string;

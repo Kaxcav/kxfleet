@@ -1,9 +1,8 @@
 // Regras puras da página da oficina: o que mostrar por fase, totais (prévia), validação antes de enviar
 // e montagem do corpo. Sem React e sem rede.
 import { centsToReais, formatCents, netCents, parseMoney, parsePercent, parseQuantity, reaisToField } from "./money";
-import type { StoredFile } from "./local-draft";
 import type {
-  Banner, BannerKind, ComplementaryBody, DiagnosticBody, ExecutionSummary, FinalizeBody, Limits, Outcome, Phase, PublicAppointment, PublicItem, PublicState,
+  Banner, BannerKind, ComplementaryBody, DiagnosticBody, ExecutionSummary, FinalizeBody, Limits, Outcome, Phase, PublicAppointment, PublicItem, PublicState, StoredFile,
 } from "./types";
 
 // ---------- Fase ----------

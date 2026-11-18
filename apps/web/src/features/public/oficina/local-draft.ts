@@ -1,5 +1,5 @@
 import type { ComplementaryDraft, DiagnosticDraft } from "./logic";
-import type { FilePurpose } from "./types";
+import type { StoredFile } from "./types";
 
 // Rascunho local da oficina: nada preenchido se perde ao cair a rede ou recarregar a página. Fica no navegador,
 // por link, e some depois do envio aceito ou de 30 dias. Só guarda o que a pessoa digitou e os arquivos que
@@ -14,8 +14,6 @@ export interface DraftStorage {
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 }
-
-export interface StoredFile { id: string; scope: string; purpose: FilePurpose; name: string; contentType: string; bytes: number; uploadId: string }
 
 export interface ClientIds { diagnostic?: string; complementary?: string; finalize?: string }
 

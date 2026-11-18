@@ -4,9 +4,8 @@ import { recompressImage } from "../form-fill/file-intake";
 import { contentTypeFromFile } from "../form-fill/media-rules";
 import { newUuid } from "../form-fill/uuid";
 import { friendlyMessage, workshopPublicApi } from "./api";
-import type { StoredFile } from "./local-draft";
 import { fileProblem, PURPOSE_RULES, shouldShrink } from "./rules";
-import type { FilePurpose } from "./types";
+import type { FilePurpose, StoredFile } from "./types";
 
 // Envio de arquivos: calcula o sha256, pede o endereço de envio (presign), envia direto ao armazenamento
 // e só então o arquivo pode ser citado no envio final. Progresso por arquivo e nova tentativa.
