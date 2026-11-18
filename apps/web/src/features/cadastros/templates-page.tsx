@@ -74,7 +74,13 @@ export function TemplatesPage() {
   };
   // Só o nome: o tipo começa como "Personalizado" e o formulário é montado no editor.
   const create = useMutation({
-    mutationFn: (title: string) => unwrap(api.POST("/templates", { body: { name: title, kind: "custom" } })),
+    // Cria o formulário e já o primeiro rascunho: quem clicou em "Novo formulário" quer montar as
+    // questões, não passar por uma tela vazia. Se o rascunho falhar, o editor oferece criá-lo.
+    mutationFn: async (title: string) => {
+      const created = await unwrap(api.POST("/templates", { body: { name: title, kind: "custom" } }));
+      await unwrap(api.POST("/templates/{id}/versions", { params: { path: { id: created.id } } })).catch(() => undefined);
+      return created;
+    },
     onSuccess: (created) => {
       notify.success(`Formulário “${created.name}” criado. Agora adicione as questões.`);
       setCreateOpen(false);

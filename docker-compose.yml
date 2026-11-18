@@ -35,6 +35,9 @@ services:
     volumes:
       - rustfsdata:/data
 
+  # Cria o balde e libera o envio direto pelo navegador (fotos, assinatura e notas das páginas por
+  # link sobem por URL assinada). Em produção a mesma regra de CORS precisa existir no armazenamento,
+  # com o endereço do site.
   rustfs-init:
     image: public.ecr.aws/aws-cli/aws-cli:latest
     depends_on:
@@ -46,6 +49,7 @@ services:
       /bin/sh -c "
       sleep 3;
       aws --endpoint-url http://rustfs:9000 s3 mb s3://kxfleet-dev || true;
+      aws --endpoint-url http://rustfs:9000 s3api put-bucket-cors --bucket kxfleet-dev --cors-configuration '{\"CORSRules\":[{\"AllowedOrigins\":[\"http://localhost:5173\"],\"AllowedMethods\":[\"GET\",\"PUT\",\"HEAD\"],\"AllowedHeaders\":[\"*\"],\"ExposeHeaders\":[\"ETag\"],\"MaxAgeSeconds\":3600}]}' || true;
       "
     restart: "no"
 
