@@ -51,6 +51,14 @@ func (f *fakeStorage) Head(_ context.Context, key string) (int64, error) {
 	return 0, s3.ErrObjectNotFound
 }
 
+// Delete remove o objeto (a limpeza de arquivos nunca usados); objeto ausente não é erro.
+func (f *fakeStorage) Delete(_ context.Context, key string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	delete(f.objects, key)
+	return nil
+}
+
 // put simula o PUT do navegador na URL assinada.
 func (f *fakeStorage) put(uploadURL string, size int) {
 	f.mu.Lock()
