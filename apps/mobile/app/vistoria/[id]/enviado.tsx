@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Text } from "react-native";
 
 import { getDraft } from "../../../src/db/database";
+import { isOnePerScreen } from "../../../src/features/vistoria/itemTypes";
 import { useAppStore } from "../../../src/store/app";
 import { runOutbox } from "../../../src/sync/outbox";
 import type { InspectionDraft } from "../../../src/types";
@@ -24,7 +25,10 @@ export default function SentScreen() {
 
   const synced = draft?.status === "synced";
   const rejected = draft?.status === "rejected";
-  const title = synced ? "Enviado ✓" : rejected ? "Precisa de atenção" : "Na fila";
+  const badge = synced ? "Enviado ✓" : rejected ? "Precisa de atenção" : "Na fila";
+  // Formulário "uma questão por tela": a plataforma anterior mostra só o sucesso; offline mantém a linha de fila.
+  const onePerScreen = draft ? isOnePerScreen(draft.schema) : false;
+  const title = onePerScreen && !rejected ? "Formulário enviado com sucesso!" : badge;
   const message = synced
     ? "A vistoria foi aceita pelo servidor. As fotos continuam sendo enviadas em segundo plano."
     : rejected
@@ -35,9 +39,9 @@ export default function SentScreen() {
     <Screen style={{ justifyContent: "center" }}>
       {!online && !synced && !rejected ? <OfflineBanner /> : null}
       <Card>
-        <Badge label={title} intent={synced ? "ok" : rejected ? "fail" : "warn"} />
+        <Badge label={badge} intent={synced ? "ok" : rejected ? "fail" : "warn"} />
         <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: tokens.typography.size24, fontWeight: tokens.typography.semibold }}>{title}</Text>
-        <Text style={{ color: rejected ? colors.destructive : colors.mutedForeground, fontSize: tokens.typography.size16, lineHeight: 24 }}>{message}</Text>
+        {onePerScreen && synced ? null : <Text style={{ color: rejected ? colors.destructive : colors.mutedForeground, fontSize: tokens.typography.size16, lineHeight: 24 }}>{message}</Text>}
         {draft?.rejectionCode ? <Message text={`Código: ${draft.rejectionCode}`} /> : null}
         <Button label="Ver histórico" testID="sent-history" onPress={() => router.replace("/(tabs)/historico")} />
         <Button label="Voltar ao início" variant="secondary" onPress={() => router.replace("/(tabs)/inicio")} />

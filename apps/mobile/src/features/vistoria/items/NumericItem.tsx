@@ -10,7 +10,7 @@ const LABELS: Record<string, string> = {
 };
 
 /** number, decimal, currency e hour_meter (rating tem componente próprio). */
-export function NumericItem({ item, sectionCode, answer, onChange }: ItemProps) {
+export function NumericItem({ item, sectionCode, answer, onChange, question }: ItemProps) {
   const change = (input: string) => {
     const parsed = parseDecimalInput(input);
     onChange(baseAnswer(sectionCode, item, { valueNumber: parsed.value, numberInput: input, numberInvalid: !parsed.valid }));
@@ -21,6 +21,7 @@ export function NumericItem({ item, sectionCode, answer, onChange }: ItemProps) 
       testID={`value-${sectionCode}-${item.code}`}
       value={answer?.numberInput ?? answer?.valueNumber?.toString() ?? ""}
       onChangeText={change}
+      placeholder={question && item.type === "currency" ? "R$ 0,00" : undefined}
       keyboardType="decimal-pad"
       prefix={item.type === "currency" ? "R$" : undefined}
       suffix={item.type === "hour_meter" ? "h" : undefined}

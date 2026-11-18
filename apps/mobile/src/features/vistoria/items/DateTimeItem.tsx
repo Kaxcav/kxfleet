@@ -8,8 +8,14 @@ const PLACEHOLDERS: Record<string, string> = {
   time_only: "HH:MM",
 };
 
+// Máscaras exibidas pela plataforma anterior (fluxo "uma questão por tela").
+const QUESTION_PLACEHOLDERS: Record<string, string> = {
+  date_only: "dd/MM/aaaa",
+  date_time: "dd/MM/aaaa HH:mm",
+};
+
 /** date_only, date_time e time_only com entrada mascarada e botão Hoje/Agora. */
-export function DateTimeItem({ item, sectionCode, answer, onChange }: ItemProps) {
+export function DateTimeItem({ item, sectionCode, answer, onChange, question }: ItemProps) {
   const type = item.type;
   const set = (valueText: string) => onChange(baseAnswer(sectionCode, item, { valueText }));
   const now = () => {
@@ -23,7 +29,7 @@ export function DateTimeItem({ item, sectionCode, answer, onChange }: ItemProps)
         testID={`value-${sectionCode}-${item.code}`}
         value={toDisplay(type, answer?.valueText ?? "")}
         onChangeText={(input) => set(fromInput(type, input))}
-        placeholder={PLACEHOLDERS[type]}
+        placeholder={question ? QUESTION_PLACEHOLDERS[type] ?? PLACEHOLDERS[type] : PLACEHOLDERS[type]}
         keyboardType="number-pad"
       />
       <Button

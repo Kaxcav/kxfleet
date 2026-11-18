@@ -9,7 +9,8 @@ import type { MediaRoute } from "../../../../src/features/vistoria/items/types";
 import { appendMedia, removeMedia } from "../../../../src/features/vistoria/mediaDraft";
 import { nextReachableSection } from "../../../../src/features/vistoria/path";
 import { draftReachable, validateSectionItem } from "../../../../src/features/vistoria/validation";
-import { isLegacySchema } from "../../../../src/features/vistoria/itemTypes";
+import { isLegacySchema, isOnePerScreen } from "../../../../src/features/vistoria/itemTypes";
+import { fillRoute } from "../../../../src/features/vistoria/entry";
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft } from "../../../../src/types";
 import { Button, Header, Message, OfflineBanner, Screen } from "../../../../src/ui/components";
 import { tokens, useColors } from "../../../../src/ui/theme";
@@ -31,6 +32,11 @@ export default function SectionScreen() {
       // Campos de cabeçalho pendentes (ex.: rascunho retomado): preenche antes dos itens.
       if (headerError(saved.schema, saved.headerValues)) {
         router.replace({ pathname: "/vistoria/[id]/cabecalho", params: { id: saved.id } });
+        return;
+      }
+      // Formulário "uma questão por tela": a tela por seção não se aplica (rota antiga/retomada).
+      if (isOnePerScreen(saved.schema)) {
+        router.replace(fillRoute(saved));
         return;
       }
       const next = { ...saved, sectionIndex: sectionNumber };

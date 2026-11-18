@@ -1,5 +1,6 @@
 import { openDatabaseSync } from "expo-sqlite";
 
+import { requiresFinalSignature } from "../features/vistoria/itemTypes";
 import { prunedPhotos } from "../features/vistoria/payload";
 import type { PresignedPhoto } from "../sync/photoQueueCore";
 import type {
@@ -430,7 +431,7 @@ export async function enqueueInspection(draft: InspectionDraft, entry: OutboxEnt
         ...scoped(scope), photo.id, draft.id, photo.itemCode, photo.uri, photo.bytes, photo.sha256, photo.contentType,
       );
     }
-    if (draft.signature) {
+    if (draft.signature && requiresFinalSignature(draft.schema)) {
       const signature = draft.signature;
       db.runSync(
         `INSERT INTO photo_queue(owner_user_id, owner_tenant_id, id, checklist_id, item_code, uri, bytes, sha256, content_type, status)

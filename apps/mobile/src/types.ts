@@ -78,6 +78,8 @@ export interface InspectionDraft {
   geoEnd?: GeoPoint;
   odometerKm: number | null;
   sectionIndex?: number;
+  /** Última questão aberta no fluxo "uma questão por tela" (retomada). Ausente nas telas por seção. */
+  questionCode?: string;
   answers: Record<string, DraftAnswer>;
   /** Respostas dos campos de cabeçalho (código -> texto). Ausente em rascunhos antigos. */
   headerValues?: Record<string, string>;

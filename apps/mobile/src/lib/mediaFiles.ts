@@ -3,7 +3,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { v7 as uuidv7 } from "uuid";
 
-import { checkMediaFile, contentTypeFromFile, extensionFor, isImageType, MAX_IMAGE_BYTES } from "../features/vistoria/media";
+import { acceptedContentTypes, attachmentFormatMessage, checkMediaFile, contentTypeFromFile, extensionFor, isImageType, MAX_IMAGE_BYTES } from "../features/vistoria/media";
 import type { CapturedPhoto, PhotoContentType, TemplateItem } from "../types";
 
 // Camada de aparelho (expo-file-system / document-picker): só orquestra; as regras vivem em media.ts.
@@ -33,7 +33,7 @@ export async function sha256OfFile(uri: string): Promise<string> {
 /** Monta o registro do arquivo local (já copiado para o app e conferido) para anexar ao item. */
 export async function captureLocalFile(item: Pick<TemplateItem, "code" | "type" | "label">, source: { uri: string; contentType: PhotoContentType; fileName?: string }): Promise<CapturedPhoto> {
   const size = localFileSize(source.uri);
-  const problem = checkMediaFile(item, { contentType: source.contentType, bytes: size });
+  const problem = checkMediaFile(item, { contentType: source.contentType, bytes: size, ...(source.fileName ? { fileName: source.fileName } : {}) });
   if (problem) throw new Error(problem);
   const stored = importLocalFile(source.uri, source.contentType);
   return {
@@ -48,10 +48,11 @@ export async function captureLocalFile(item: Pick<TemplateItem, "code" | "type" 
   };
 }
 
-/** Abre o seletor de arquivos (PDF ou imagem). Devolve undefined se o usuário cancelar. */
+/** Abre o seletor de arquivos (documentos da SPEC onda 3 E ou imagem). Devolve undefined se o usuário cancelar. */
 export async function pickAttachment(item: Pick<TemplateItem, "code" | "type" | "label">): Promise<CapturedPhoto | undefined> {
   const result = await DocumentPicker.getDocumentAsync({
-    type: ["application/pdf", "image/jpeg", "image/webp", "image/png"],
+    // Qualquer arquivo: o formato é conferido por MIME/extensão depois, com a mensagem exata da plataforma anterior.
+    type: "*/*",
     copyToCacheDirectory: true,
     multiple: false,
   });
@@ -65,6 +66,6 @@ export async function pickAttachment(item: Pick<TemplateItem, "code" | "type" | 
     uri = converted.uri;
     contentType = "image/jpeg";
   }
-  if (!contentType) throw new Error(`Formato não aceito em “${item.label}”. Envie PDF ou imagem (JPEG/WebP).`);
+  if (!contentType || !acceptedContentTypes(item).includes(contentType)) throw new Error(attachmentFormatMessage(asset.name));
   return captureLocalFile(item, { uri, contentType, fileName: asset.name });
 }

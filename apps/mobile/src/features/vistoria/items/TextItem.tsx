@@ -1,7 +1,13 @@
-import type { KeyboardTypeOptions } from "react-native";
+import { View, type KeyboardTypeOptions } from "react-native";
 
-import { Button, Field } from "../../../ui/components";
+import { Button, Field, Message } from "../../../ui/components";
+import { tokens } from "../../../ui/theme";
 import { baseAnswer, type ItemProps } from "./types";
+
+// Textos da plataforma anterior (só no fluxo "uma questão por tela").
+const TEXT_PLACEHOLDER = "Digite a resposta aqui";
+const EMAIL_PLACEHOLDER = "nome@email.com";
+const EMAIL_DOMAINS = ["@gmail.com", "@hotmail.com", "@outlook.com.br", "@outlook.com"] as const;
 
 const LABELS: Record<string, string> = {
   text: "Texto",
@@ -13,10 +19,14 @@ const LABELS: Record<string, string> = {
 };
 
 /** text, long_text, email_address, scan_code, plate_chassis e select_plate (entrada digitada). */
-export function TextItem({ item, sectionCode, answer, onChange, onOpenMedia }: ItemProps) {
+export function TextItem({ item, sectionCode, answer, onChange, onOpenMedia, question }: ItemProps) {
   const multiline = item.type === "text" || item.type === "long_text";
   const upper = item.type === "plate_chassis";
   const keyboardType: KeyboardTypeOptions = item.type === "email_address" ? "email-address" : "default";
+  const value = answer?.valueText ?? "";
+  const set = (text: string) => onChange(baseAnswer(sectionCode, item, { valueText: upper ? text.toUpperCase() : text }));
+  const minLength = item.config?.min_length;
+  const showChips = question && item.type === "email_address" && value.trim() !== "" && !value.includes("@");
   return (
     <>
     {item.type === "scan_code" ? (
@@ -25,13 +35,22 @@ export function TextItem({ item, sectionCode, answer, onChange, onOpenMedia }: I
     <Field
       label={LABELS[item.type] ?? "Texto"}
       testID={`value-${sectionCode}-${item.code}`}
-      value={answer?.valueText ?? ""}
-      onChangeText={(value) => onChange(baseAnswer(sectionCode, item, { valueText: upper ? value.toUpperCase() : value }))}
+      value={value}
+      onChangeText={set}
+      placeholder={question ? (item.type === "email_address" ? EMAIL_PLACEHOLDER : TEXT_PLACEHOLDER) : undefined}
       keyboardType={keyboardType}
       autoCapitalize={upper ? "characters" : item.type === "email_address" || item.type === "scan_code" ? "none" : "sentences"}
       multiline={multiline}
       maxLength={item.config?.max_length}
     />
+    {question && minLength !== undefined ? <Message text={`Mínimo ${minLength} caracteres`} /> : null}
+    {showChips ? (
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: tokens.spacing[2] }}>
+        {EMAIL_DOMAINS.map((domain) => (
+          <Button key={domain} label={domain} testID={`email-domain-${sectionCode}-${item.code}-${domain}`} variant="secondary" onPress={() => set(`${value.trim()}${domain}`)} />
+        ))}
+      </View>
+    ) : null}
     </>
   );
 }

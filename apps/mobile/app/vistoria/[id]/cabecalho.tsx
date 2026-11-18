@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 
 import { getDraft, saveDraft } from "../../../src/db/database";
+import { fillRoute } from "../../../src/features/vistoria/entry";
 import { headerError, headerFields } from "../../../src/features/vistoria/header";
 import type { InspectionDraft } from "../../../src/types";
 import { Button, Card, Field, Header, Message, Screen } from "../../../src/ui/components";
@@ -35,7 +36,7 @@ export default function HeaderScreen() {
       return;
     }
     await saveDraft({ ...draft, headerValues: values, updatedAt: new Date().toISOString() });
-    router.replace({ pathname: "/vistoria/[id]/secao/[n]", params: { id: draft.id, n: String(draft.sectionIndex ?? 0) } });
+    router.replace(fillRoute({ ...draft, headerValues: values }));
   };
 
   const set = (code: string, value: string) => {

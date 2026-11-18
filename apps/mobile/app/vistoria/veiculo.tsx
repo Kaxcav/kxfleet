@@ -6,6 +6,7 @@ import { Text } from "react-native";
 import { v7 as uuidv7 } from "uuid";
 
 import { findVehicleByPlate, findVehicleByQr, listCurrentTemplates, saveDraft, searchVehicles } from "../../src/db/database";
+import { fillRoute } from "../../src/features/vistoria/entry";
 import { hasHeader } from "../../src/features/vistoria/header";
 import { canStartTemplate, planStart, type StartTemplate } from "../../src/features/vistoria/startRules";
 import { useAppStore } from "../../src/store/app";
@@ -126,7 +127,7 @@ export default function VehicleScreen() {
       await saveDraft(draft);
       router.replace(hasHeader(draft.schema)
         ? { pathname: "/vistoria/[id]/cabecalho", params: { id: draft.id } }
-        : { pathname: "/vistoria/[id]/secao/[n]", params: { id: draft.id, n: "0" } });
+        : fillRoute(draft));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível iniciar a vistoria.");
     } finally {

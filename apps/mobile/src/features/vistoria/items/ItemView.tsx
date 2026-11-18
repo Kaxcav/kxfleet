@@ -14,7 +14,8 @@ import { RatingItem } from "./RatingItem";
 import { TextItem } from "./TextItem";
 import type { ItemProps } from "./types";
 
-function Body(props: ItemProps) {
+/** Corpo de um item (sem o cartão): o mesmo para as telas por seção e para o fluxo por questão. */
+export function ItemBody(props: ItemProps) {
   const { item } = props;
   switch (itemClass(item)) {
     case "conformity":
@@ -50,7 +51,7 @@ export function ItemView(props: ItemProps) {
     <Card>
       <Text style={{ color: colors.foreground, fontSize: tokens.typography.size16, fontWeight: tokens.typography.semibold }}>{item.label}</Text>
       {item.help_text ? <Text style={{ color: colors.mutedForeground, fontSize: tokens.typography.size14 }}>{item.help_text}</Text> : null}
-      <Body {...props} />
+      <ItemBody {...props} />
     </Card>
   );
 }

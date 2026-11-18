@@ -15,6 +15,13 @@ export interface ItemProps {
   /** Anexa um arquivo já conferido (seletor de arquivos). Lança Error com a mensagem se o item recusar. */
   onAddFile: (file: CapturedPhoto) => void;
   onRemoveFile: (id: string) => void;
+  /**
+   * Fluxo "uma questão por tela" (SPEC onda 3 B): textos e placeholders da plataforma anterior.
+   * Ausente = telas por seção, idênticas às de sempre.
+   */
+  question?: boolean;
+  /** Escolha com auto-avanço (single_choice de até 2 opções e dropdown): recebe a resposta já marcada. */
+  onAutoAdvance?: (next: DraftAnswer) => void;
 }
 
 /** Resposta nova com os padrões do contrato; os campos de `patch` sobrescrevem. */

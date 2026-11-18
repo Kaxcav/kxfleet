@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { listDrafts } from "../../src/db/database";
+import { fillRoute } from "../../src/features/vistoria/entry";
 import type { InspectionDraft } from "../../src/types";
 import { Badge, Card, Header, Message, OfflineBanner, Screen } from "../../src/ui/components";
 import { tokens, useColors } from "../../src/ui/theme";
@@ -48,7 +49,7 @@ export default function HistoryScreen() {
               } else if (draft.status === "completed") {
                 router.push({ pathname: "/vistoria/[id]/finalizar", params: { id: draft.id } });
               } else {
-                router.push({ pathname: "/vistoria/[id]/secao/[n]", params: { id: draft.id, n: String(draft.sectionIndex ?? 0) } });
+                router.push(fillRoute(draft));
               }
             }}
           >

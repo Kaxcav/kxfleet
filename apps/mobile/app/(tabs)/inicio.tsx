@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { countPending, listDrafts } from "../../src/db/database";
+import { fillRoute } from "../../src/features/vistoria/entry";
 import { synchronize } from "../../src/sync";
 import { useAppStore } from "../../src/store/app";
 import type { InspectionDraft } from "../../src/types";
@@ -88,7 +89,7 @@ export default function HomeScreen() {
               if (draft.status === "completed") {
                 router.push({ pathname: "/vistoria/[id]/finalizar", params: { id: draft.id } });
               } else {
-                router.push({ pathname: "/vistoria/[id]/secao/[n]", params: { id: draft.id, n: String(draft.sectionIndex ?? 0) } });
+                router.push(fillRoute(draft));
               }
             }}
           />

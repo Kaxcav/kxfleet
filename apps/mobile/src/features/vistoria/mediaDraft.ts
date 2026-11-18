@@ -9,7 +9,7 @@ export function appendMedia(draft: InspectionDraft, file: CapturedPhoto, now: Da
   const found = flattenItems(draft.schema).find((entry) => entry.item.code === file.itemCode)?.item;
   // Item desconhecido (rascunho antigo): vale a regra de evidência de imagem.
   const item = found ?? { type: "photo" as const, label: file.itemCode, code: file.itemCode };
-  const problem = checkMediaFile(item, file);
+  const problem = checkMediaFile(item, { contentType: file.contentType, bytes: file.bytes, ...(file.fileName ? { fileName: file.fileName } : {}) });
   if (problem) throw new Error(problem);
   const own = filesOf(item, draft.photos);
   // Assinatura de item é um só quadro: assinar de novo substitui.

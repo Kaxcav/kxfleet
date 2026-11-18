@@ -1,12 +1,17 @@
 import * as Location from "expo-location";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { BackHandler, Text, View } from "react-native";
 import SignatureCanvas, { type SignatureViewRef } from "react-native-signature-canvas";
 import { v7 as uuidv7 } from "uuid";
 
 import { enqueueInspection, getDraft, saveDraft } from "../../../src/db/database";
 import { base64ToBytes, sha256Bytes } from "../../../src/lib/binary";
+import { stepRoute } from "../../../src/features/vistoria/entry";
+import { previousStep } from "../../../src/features/vistoria/flow";
+import { isOnePerScreen, requiresFinalSignature } from "../../../src/features/vistoria/itemTypes";
+import { draftPathAnswers } from "../../../src/features/vistoria/path";
+import { firstQuestionError } from "../../../src/features/vistoria/questionValidation";
 import { inspectionProgress, inspectionSummary, validateInspection } from "../../../src/features/vistoria/validation";
 import { useAppStore } from "../../../src/store/app";
 import { withPayloadHash } from "../../../src/sync/hash";
@@ -14,6 +19,11 @@ import { type InspectionDraft, type OutboxEntry } from "../../../src/types";
 import { draftToPayload } from "../../../src/features/vistoria/payload";
 import { Button, Card, Header, Message, OfflineBanner, Screen } from "../../../src/ui/components";
 import { tokens, useColors } from "../../../src/ui/theme";
+
+// Textos da tela final sintética (plataforma anterior), usados quando settings.presentation = one_per_screen.
+const FINAL_TITLE = "Formulário Finalizado";
+const FINAL_TEXT = "Para confirmar, finalize e envie o formulário abaixo.\nSe deseja alterar alguma resposta, clique em voltar.";
+const SENDING_TEXT = "O formulário está sendo enviado...";
 
 export default function FinishScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,6 +38,31 @@ export default function FinishScreen() {
   useFocusEffect(useCallback(() => {
     void getDraft(id).then(setDraft);
   }, [id]));
+
+  const onePerScreen = draft ? isOnePerScreen(draft.schema) : false;
+  const needsSignature = draft ? requiresFinalSignature(draft.schema) : true;
+
+  /** `Voltar` na tela final: última questão do caminho (fluxo por questão) ou a tela anterior. */
+  const goBack = useCallback(() => {
+    if (draft && isOnePerScreen(draft.schema)) {
+      const previous = previousStep(draft.schema, draftPathAnswers(draft.answers), { kind: "final" });
+      if (previous) {
+        router.replace(stepRoute(draft.id, previous));
+        return;
+      }
+    }
+    router.back();
+  }, [draft, router]);
+
+  // No fluxo por questão o botão voltar do aparelho é o `Voltar` da tela final.
+  useFocusEffect(useCallback(() => {
+    if (!draft || !isOnePerScreen(draft.schema)) return undefined;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      goBack();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [draft, goBack]));
 
   const signed = async (value: string) => {
     if (!draft) return;
@@ -59,6 +94,14 @@ export default function FinishScreen() {
     setSending(true);
     setError("");
     try {
+      if (isOnePerScreen(draft.schema)) {
+        // Questão inválida: reabre a questão com o aviso no topo (textos da plataforma anterior).
+        const invalid = firstQuestionError(draft);
+        if (invalid) {
+          router.replace({ pathname: "/vistoria/[id]/questao/[code]", params: { id: draft.id, code: invalid.code, aviso: invalid.message } });
+          return;
+        }
+      }
       const validation = validateInspection(draft);
       if (validation) throw new Error(validation);
       const permission = await Location.requestForegroundPermissionsAsync();
@@ -95,6 +138,66 @@ export default function FinishScreen() {
   if (!draft) return <Screen><Header title="Finalizar vistoria" /><Message text="Abrindo o resumo salvo…" /></Screen>;
   const progress = inspectionProgress(draft);
   const summary = inspectionSummary(draft);
+
+  // Assinatura do motorista: só quando o formulário a exige (require_final_signature ausente ou true).
+  const signatureCard = needsSignature ? (
+    <Card>
+      <Text accessibilityRole="header" style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>Assinatura do motorista</Text>
+      <View style={{ height: 220, borderColor: colors.input, borderWidth: 1, borderRadius: tokens.light.radius, overflow: "hidden" }}>
+        <SignatureCanvas
+          ref={signatureRef}
+          onOK={(value) => void signed(value)}
+          onError={(reason) => setError(reason.message)}
+          descriptionText="Assine com o dedo"
+          clearText="Limpar"
+          confirmText="Confirmar"
+          webStyle={`.m-signature-pad {box-shadow: none; border: none;} .m-signature-pad--body {border: none;} body,html {background-color: ${colors.card}; color: ${colors.foreground};}`}
+          backgroundColor={colors.card}
+          penColor={colors.foreground}
+          dataURL="image/png"
+          style={{ flex: 1 }}
+        />
+      </View>
+      {draft.signature ? <Message text="Assinatura registrada e protegida por hash." /> : null}
+      <Button
+        label="Limpar assinatura"
+        variant="secondary"
+        onPress={() => {
+          signatureRef.current?.clearSignature();
+          if (draft) {
+            const next = { ...draft, signature: undefined, updatedAt: new Date().toISOString() };
+            setDraft(next);
+            void saveDraft(next);
+          }
+        }}
+      />
+    </Card>
+  ) : null;
+  const canSubmit = !needsSignature || Boolean(draft.signature);
+
+  if (onePerScreen) {
+    return (
+      <Screen>
+        {!online ? <OfflineBanner /> : null}
+        <View style={{ flexDirection: "row", alignItems: "center", gap: tokens.spacing[3] }}>
+          <View accessibilityLabel="Progresso: 100%" style={{ flex: 1, height: 8, backgroundColor: colors.primary, borderRadius: tokens.light.radius }} />
+          <Text testID="question-progress" style={{ color: colors.mutedForeground, fontWeight: tokens.typography.semibold }}>100%</Text>
+        </View>
+        <Card>
+          <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: tokens.typography.size24, fontWeight: tokens.typography.semibold }}>{FINAL_TITLE}</Text>
+          <Text style={{ color: colors.mutedForeground, fontSize: tokens.typography.size16, lineHeight: 24 }}>{FINAL_TEXT}</Text>
+        </Card>
+        {signatureCard}
+        {sending ? <Message text={SENDING_TEXT} /> : null}
+        {error ? <Message text={error} error /> : null}
+        <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
+          <Button label="Voltar" testID="final-back" variant="secondary" style={{ flex: 1 }} onPress={goBack} disabled={sending} />
+          <Button label="Finalizar" testID="submit-inspection" style={{ flex: 2 }} onPress={() => void send()} loading={sending} disabled={!canSubmit} />
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen>
       <Header title="Finalizar vistoria" subtitle={`${draft.vehicles.map((vehicle) => vehicle.plate).join(" + ")} · ${progress.answered}/${progress.total} itens`} />
@@ -104,39 +207,9 @@ export default function FinishScreen() {
         <Text style={{ color: colors.mutedForeground }}>{summary.photos} fotos · {summary.nonConformities} não conformidades</Text>
         <Text style={{ color: colors.mutedForeground }}>Início: {new Date(draft.startedAt).toLocaleString("pt-BR")}</Text>
       </Card>
-      <Card>
-        <Text accessibilityRole="header" style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>Assinatura do motorista</Text>
-        <View style={{ height: 220, borderColor: colors.input, borderWidth: 1, borderRadius: tokens.light.radius, overflow: "hidden" }}>
-          <SignatureCanvas
-            ref={signatureRef}
-            onOK={(value) => void signed(value)}
-            onError={(reason) => setError(reason.message)}
-            descriptionText="Assine com o dedo"
-            clearText="Limpar"
-            confirmText="Confirmar"
-            webStyle={`.m-signature-pad {box-shadow: none; border: none;} .m-signature-pad--body {border: none;} body,html {background-color: ${colors.card}; color: ${colors.foreground};}`}
-            backgroundColor={colors.card}
-            penColor={colors.foreground}
-            dataURL="image/png"
-            style={{ flex: 1 }}
-          />
-        </View>
-        {draft.signature ? <Message text="Assinatura registrada e protegida por hash." /> : null}
-        <Button
-          label="Limpar assinatura"
-          variant="secondary"
-          onPress={() => {
-            signatureRef.current?.clearSignature();
-            if (draft) {
-              const next = { ...draft, signature: undefined, updatedAt: new Date().toISOString() };
-              setDraft(next);
-              void saveDraft(next);
-            }
-          }}
-        />
-      </Card>
+      {signatureCard}
       {error ? <Message text={error} error /> : null}
-      <Button label={online ? "Enviar vistoria" : "Salvar na fila"} testID="submit-inspection" onPress={() => void send()} loading={sending} disabled={!draft.signature} />
+      <Button label={online ? "Enviar vistoria" : "Salvar na fila"} testID="submit-inspection" onPress={() => void send()} loading={sending} disabled={!canSubmit} />
       <Button label="Voltar às seções" variant="secondary" onPress={() => router.back()} />
     </Screen>
   );

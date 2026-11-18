@@ -65,3 +65,13 @@ export function isLegacySchema(schema: { settings?: unknown; sections: readonly 
     && item.update_custom_field_code === undefined
     && item.source_key === undefined));
 }
+
+/** Assinatura final do checklist: ausente = obrigatória (comportamento antigo); só `false` a dispensa (SPEC onda 3 C). */
+export function requiresFinalSignature(schema: { settings?: { require_final_signature?: boolean } | null }): boolean {
+  return schema.settings?.require_final_signature !== false;
+}
+
+/** Apresentação uma-questão-por-tela (SPEC onda 3 B); ausente ou `sections` = telas por seção como sempre. */
+export function isOnePerScreen(schema: { settings?: { presentation?: string } | null }): boolean {
+  return schema.settings?.presentation === "one_per_screen";
+}

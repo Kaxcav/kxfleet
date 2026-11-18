@@ -7,6 +7,8 @@ const MIB = 1024 * 1024;
 
 export const MAX_IMAGE_BYTES = 2 * MIB;
 export const MAX_PDF_BYTES = 15 * MIB;
+/** Todo documento aceito em anexo (SPEC onda 3 E): 15 MiB, o mesmo do PDF. */
+export const MAX_DOCUMENT_BYTES = 15 * MIB;
 export const MAX_VIDEO_BYTES = 50 * MIB;
 export const MAX_VIDEO_SECONDS = 60;
 
@@ -18,11 +20,27 @@ export function maxBytesFor(contentType: PhotoContentType): number {
     case "video/mp4":
     case "video/quicktime":
       return MAX_VIDEO_BYTES;
-    case "application/pdf":
-      return MAX_PDF_BYTES;
     default:
-      return MAX_IMAGE_BYTES;
+      return isDocumentType(contentType) ? MAX_DOCUMENT_BYTES : MAX_IMAGE_BYTES;
   }
+}
+
+const DOCUMENT_TYPES: readonly PhotoContentType[] = [
+  "application/pdf",
+  "text/plain",
+  "text/csv",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/xml",
+  "application/json",
+  "application/zip",
+];
+
+/** Documento (anexo que não é imagem nem vídeo): limite de 15 MiB no servidor. */
+export function isDocumentType(contentType: string): boolean {
+  return (DOCUMENT_TYPES as readonly string[]).includes(contentType);
 }
 
 export function isVideoType(contentType: string): boolean {
@@ -33,7 +51,7 @@ export function isImageType(contentType: string): boolean {
   return contentType === "image/jpeg" || contentType === "image/webp" || contentType === "image/png";
 }
 
-const ALL_TYPES: readonly PhotoContentType[] = ["image/jpeg", "image/webp", "image/png", "video/mp4", "video/quicktime", "application/pdf"];
+const ALL_TYPES: readonly PhotoContentType[] = ["image/jpeg", "image/webp", "image/png", "video/mp4", "video/quicktime", ...DOCUMENT_TYPES];
 
 export function isKnownContentType(value: string): value is PhotoContentType {
   return (ALL_TYPES as readonly string[]).includes(value);
@@ -53,7 +71,27 @@ export function allowedContentTypes(item: Pick<TemplateItem, "type">): readonly 
   }
 }
 
+/**
+ * Tipos aceitos no item `attachment` (SPEC onda 3 E): documentos + jpeg/webp. Fica separado de
+ * `allowedContentTypes` (que continua com a lista da onda 2) para não mudar quem já a consome.
+ */
+export const ATTACHMENT_CONTENT_TYPES: readonly PhotoContentType[] = [...DOCUMENT_TYPES, "image/jpeg", "image/webp"];
+
+/** Tipos que o servidor aceita para o item (para `attachment`, a lista ampliada da onda 3). */
+export function acceptedContentTypes(item: Pick<TemplateItem, "type">): readonly PhotoContentType[] {
+  return item.type === "attachment" ? ATTACHMENT_CONTENT_TYPES : allowedContentTypes(item);
+}
+
 const EXTENSIONS: Record<string, PhotoContentType> = {
+  txt: "text/plain",
+  csv: "text/csv",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xml: "application/xml",
+  json: "application/json",
+  zip: "application/zip",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   webp: "image/webp",
@@ -69,14 +107,39 @@ export function contentTypeFromFile(mimeType: string | null | undefined, name: s
   const mime = (mimeType ?? "").toLowerCase().split(";")[0]?.trim() ?? "";
   if (mime === "image/jpg" || mime === "image/pjpeg") return "image/jpeg";
   if (mime === "video/x-m4v") return "video/mp4";
+  if (mime === "text/xml") return "application/xml";
+  if (mime === "application/x-zip-compressed" || mime === "application/x-zip") return "application/zip";
+  if (mime === "application/csv" || mime === "text/x-csv") return "text/csv";
   if (isKnownContentType(mime)) return mime;
   const extension = (name ?? "").toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
   return extension ? EXTENSIONS[extension] : undefined;
 }
 
+/** Extensão (sem ponto, minúscula) do nome do arquivo, ou "" quando não há. */
+export function fileExtension(name: string | null | undefined): string {
+  return (name ?? "").toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "";
+}
+
+/** Mensagem exata da plataforma anterior para anexo de formato recusado (`.xxx` = extensão do arquivo). */
+export function attachmentFormatMessage(name: string | null | undefined): string {
+  return `Formato de arquivo .${fileExtension(name) || "desconhecido"} não permitido!`;
+}
+
+/** Mensagem exata da plataforma anterior para anexo acima de 15 MiB. */
+export const ATTACHMENT_SIZE_MESSAGE = "Tamanho máximo de 15MB por arquivo excedido!";
+
 /** Extensão de arquivo para o content type (nome do arquivo copiado para o app). */
 export function extensionFor(contentType: PhotoContentType): string {
   switch (contentType) {
+    case "text/plain": return "txt";
+    case "text/csv": return "csv";
+    case "application/vnd.ms-excel": return "xls";
+    case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": return "xlsx";
+    case "application/msword": return "doc";
+    case "application/vnd.openxmlformats-officedocument.wordprocessingml.document": return "docx";
+    case "application/xml": return "xml";
+    case "application/json": return "json";
+    case "application/zip": return "zip";
     case "image/jpeg": return "jpg";
     case "image/webp": return "webp";
     case "image/png": return "png";
@@ -90,18 +153,25 @@ function formatBytes(bytes: number): string {
   return bytes >= MIB ? `${Math.round(bytes / MIB)} MiB` : `${Math.round(bytes / 1024)} KiB`;
 }
 
-/** Confere tipo e tamanho de um arquivo candidato a evidência do item. Devolve a mensagem de erro ou undefined. */
+/**
+ * Confere tipo e tamanho de um arquivo candidato a evidência do item. Devolve a mensagem de erro ou undefined.
+ * Com `fileName` e item `attachment`, a recusa de formato usa o texto exato da plataforma anterior
+ * (`Formato de arquivo .xxx não permitido!`); o excesso de 15 MiB em documento, `Tamanho máximo de 15MB por arquivo excedido!`.
+ * Sem `fileName` valem as mensagens da onda 2.
+ */
 export function checkMediaFile(
   item: Pick<TemplateItem, "type" | "label">,
-  file: { contentType: PhotoContentType | undefined; bytes: number },
+  file: { contentType: PhotoContentType | undefined; bytes: number; fileName?: string },
 ): string | undefined {
-  if (!file.contentType || !allowedContentTypes(item).includes(file.contentType)) {
-    const accepted = item.type === "attachment" ? "PDF ou imagem (JPEG/WebP)" : item.type === "video" ? "vídeo MP4 ou MOV" : item.type === "signature" ? "assinatura em PNG" : "imagem JPEG ou WebP";
+  if (!file.contentType || !acceptedContentTypes(item).includes(file.contentType)) {
+    if (item.type === "attachment" && file.fileName) return attachmentFormatMessage(file.fileName);
+    const accepted = item.type === "attachment" ? "documento (PDF, planilha, texto, ZIP etc.) ou imagem (JPEG/WebP)" : item.type === "video" ? "vídeo MP4 ou MOV" : item.type === "signature" ? "assinatura em PNG" : "imagem JPEG ou WebP";
     return `Formato não aceito em “${item.label}”. Envie ${accepted}.`;
   }
   if (!(file.bytes > 0)) return "O arquivo está vazio.";
   const max = maxBytesFor(file.contentType);
   if (file.bytes > max) {
+    if (item.type === "attachment" && file.fileName && isDocumentType(file.contentType)) return ATTACHMENT_SIZE_MESSAGE;
     const kind = isVideoType(file.contentType) ? "O vídeo" : file.contentType === "application/pdf" ? "O PDF" : file.contentType === "image/png" ? "A assinatura" : "A foto";
     return `${kind} tem ${formatBytes(file.bytes)} e excede o limite de ${formatBytes(max)}.`;
   }
@@ -114,6 +184,32 @@ export function mediaLimit(item: Pick<TemplateItem, "type" | "config">): number 
   if (typeof limit === "number" && limit >= 1) return limit;
   // Assinatura é sempre um único quadro; o limite do contrato não vale para ela.
   return item.type === "signature" ? 1 : undefined;
+}
+
+/** Mínimo de arquivos do item (`media_min`); undefined = sem mínimo. Assinatura não tem mínimo. */
+export function mediaMin(item: Pick<TemplateItem, "type" | "config">): number | undefined {
+  if (item.type === "signature") return undefined;
+  const min = item.config?.media_min;
+  return typeof min === "number" && min >= 1 ? Math.floor(min) : undefined;
+}
+
+/** `1 foto` / `N fotos`, `1 vídeo` / `N vídeos`, `1 arquivo` / `N arquivos`. */
+export function mediaCountLabel(item: Pick<TemplateItem, "type">, count: number): string {
+  const [one, many] = item.type === "video" ? ["vídeo", "vídeos"] : item.type === "attachment" ? ["arquivo", "arquivos"] : ["foto", "fotos"];
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** Quantidade mínima (textos da referência: fotos = "anexar", arquivos = "enviar"; vídeo segue "enviar"). */
+export function mediaMinMessage(item: Pick<TemplateItem, "type">, min: number): string {
+  const verb = item.type === "attachment" || item.type === "video" ? "enviar" : "anexar";
+  return `Para prosseguir, você precisa ${verb} ${mediaCountLabel(item, min)}.`;
+}
+
+/** Ao tentar passar do limite (diálogo `Ok` na plataforma anterior). */
+export function mediaMaxMessage(item: Pick<TemplateItem, "type">): string {
+  if (item.type === "video") return "Você atingiu o número máximo de vídeos. Exclua um ou mais vídeos para anexar novamente.";
+  if (item.type === "attachment") return "Você atingiu o número máximo de arquivos. Exclua um ou mais arquivos para anexar novamente.";
+  return "Você atingiu o número máximo de fotos. Exclua uma ou mais fotos para anexar novamente.";
 }
 
 export function canAddMore(item: Pick<TemplateItem, "type" | "config">, current: number): boolean {
@@ -134,6 +230,12 @@ export function isMediaItem(item: Pick<TemplateItem, "type">): boolean {
 /** Erro de validação de mídia: obrigatório exige >=1 arquivo; `media_limit` vale também em plate_chassis. */
 export function mediaError(item: TemplateItem, files: readonly CapturedPhoto[]): string | undefined {
   const own = filesOf(item, files);
+  const min = mediaMin(item);
+  if (min !== undefined && (isMediaItem(item) || item.type === "plate_chassis")) {
+    // Obrigatório: precisa de >= media_min. Opcional: sem arquivo passa; com algum e menos que o mínimo, erro.
+    const required = isMediaItem(item) && item.required !== false;
+    if ((required || own.length > 0) && own.length < min) return mediaMinMessage(item, min);
+  }
   if (isMediaItem(item) && item.required !== false && own.length === 0) {
     if (item.type === "signature") return `Colete a assinatura em “${item.label}”.`;
     if (item.type === "video") return `Grave o vídeo de “${item.label}”.`;

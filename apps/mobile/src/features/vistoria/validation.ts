@@ -2,7 +2,7 @@ import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft, 
 import { decimalLength, deriveAnswer, hasAnswer, isBlankAnswer, readAppointments, readFreeText, runeLength } from "./answers";
 import { headerError } from "./header";
 import { dateWindowError, validIsoDate, validRfc3339, validTimeOnly } from "./datetime";
-import { isAnswerable, isLegacySchema, itemClass } from "./itemTypes";
+import { isAnswerable, isLegacySchema, isOnePerScreen, itemClass, requiresFinalSignature } from "./itemTypes";
 import { mediaError } from "./media";
 import { validContractNumber } from "./number";
 import { draftPathAnswers, reachableItems } from "./path";
@@ -35,10 +35,10 @@ export function validEmail(value: string): boolean {
   return parts.length === 2 && Boolean(parts[0]) && Boolean(parts[1]);
 }
 
-function attentionError(item: TemplateItem, answer: DraftAnswer, photos: readonly CapturedPhoto[]): string | undefined {
+function attentionError(item: TemplateItem, answer: DraftAnswer, photos: readonly CapturedPhoto[], noteRequired = true): string | undefined {
   if (deriveAnswer(item, answer) !== "nok") return undefined;
   // Em os_appointment a nota é por apontamento; nos demais é a observação do item.
-  if (itemClass(item) !== "appointments" && !answer.valueText?.trim()) return `Descreva a não conformidade em “${item.label}”.`;
+  if (noteRequired && itemClass(item) !== "appointments" && !answer.valueText?.trim()) return `Descreva a não conformidade em “${item.label}”.`;
   if (item.photo_required_on_nok && !photos.some((photo) => photo.itemCode === item.code)) return `Tire uma foto de “${item.label}”.`;
   return undefined;
 }
@@ -126,8 +126,9 @@ export function validateSectionItem(
   photos: readonly CapturedPhoto[],
   now: Date = new Date(),
   legacySchema = false,
+  noteRequired = true,
 ): string | undefined {
-  if (itemClass(item) !== "media") return validateItem(item, answer, photos, now);
+  if (itemClass(item) !== "media") return validateItem(item, answer, photos, now, noteRequired);
   // Template antigo: item photo/signature nunca foi cobrado. A captura é oferecida, mas
   // sem arquivo o item passa; com arquivo valem limite, tipo e tamanho.
   if (legacySchema && !photos.some((photo) => photo.itemCode === item.code)) return undefined;
@@ -143,6 +144,7 @@ export function validateItem(
   answer: DraftAnswer | undefined,
   photos: readonly CapturedPhoto[],
   now: Date = new Date(),
+  noteRequired = true,
 ): string | undefined {
   if (!isAnswerable(item)) return undefined;
   const required = item.required !== false;
@@ -172,22 +174,27 @@ export function validateItem(
     const message = appointmentsError(item, answer, required);
     if (message) return message;
   }
-  return attentionError(item, answer, photos);
+  return attentionError(item, answer, photos, noteRequired);
 }
 
 export function validateInspection(draft: InspectionDraft, now: Date = new Date()): string | undefined {
   const reachable = draftReachable(draft);
   const legacy = isLegacySchema(draft.schema);
+  // No fluxo "uma questão por tela" a observação de uma escolha de atenção é opcional
+  // (igual à plataforma anterior); no fluxo por seções ela continua obrigatória.
+  const onePerScreen = isOnePerScreen(draft.schema);
   for (const section of draft.schema.sections) {
     for (const item of section.items) {
       if (!reachable.has(item.code)) continue;
-      const message = validateSectionItem(item, draft.answers[answerKey(section.code, item.code)], draft.photos, now, legacy);
+      const cls = itemClass(item);
+      const noteRequired = !(onePerScreen && (cls === "single_choice" || cls === "multiple_choice"));
+      const message = validateSectionItem(item, draft.answers[answerKey(section.code, item.code)], draft.photos, now, legacy, noteRequired);
       if (message) return message;
     }
   }
   const headerMessage = headerError(draft.schema, draft.headerValues);
   if (headerMessage) return headerMessage;
-  if (!draft.signature) return "Assine a vistoria antes de enviar.";
+  if (requiresFinalSignature(draft.schema) && !draft.signature) return "Assine a vistoria antes de enviar.";
   return undefined;
 }
 

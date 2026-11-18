@@ -1,6 +1,6 @@
 import { deriveAnswer, isBlankAnswer, payloadJson } from "./answers";
 import { headerPayload } from "./header";
-import { itemClass } from "./itemTypes";
+import { itemClass, requiresFinalSignature } from "./itemTypes";
 import { draftPathAnswers, flattenItems, reachableItems } from "./path";
 import type { ChecklistPayload, DraftAnswer, InspectionDraft, SyncItem, SyncPhoto, SyncSignature, TemplateItem } from "../../types";
 
@@ -19,8 +19,10 @@ export function prunedPhotos(draft: InspectionDraft): InspectionDraft["photos"] 
 }
 
 export function draftToPayload(draft: InspectionDraft): ChecklistPayload {
-  if (!draft.completedAt || !draft.signature) {
-    throw new Error("A vistoria precisa estar finalizada e assinada.");
+  // Formulário com require_final_signature === false dispensa a assinatura final (SPEC onda 3 C).
+  const needsSignature = requiresFinalSignature(draft.schema);
+  if (!draft.completedAt || (needsSignature && !draft.signature)) {
+    throw new Error(needsSignature ? "A vistoria precisa estar finalizada e assinada." : "A vistoria precisa estar finalizada.");
   }
 
   // Poda (SPEC §3): respostas e fotos de itens fora do caminho não vão no payload.
@@ -37,11 +39,10 @@ export function draftToPayload(draft: InspectionDraft): ChecklistPayload {
     content_type: photo.contentType,
     taken_at: photo.takenAt,
   }));
-  const signature: SyncSignature = {
-    sha256: draft.signature.sha256,
-    bytes: draft.signature.bytes,
-    content_type: "image/png",
-  };
+  // Sem assinatura (dispensada) o payload sai sem a chave `signature`.
+  const signature: SyncSignature | undefined = needsSignature && draft.signature
+    ? { sha256: draft.signature.sha256, bytes: draft.signature.bytes, content_type: "image/png" }
+    : undefined;
 
   return {
     client_id: draft.id,
@@ -62,7 +63,7 @@ export function draftToPayload(draft: InspectionDraft): ChecklistPayload {
       return [payloadItem(def, item)];
     }),
     photos,
-    signature,
+    ...(signature ? { signature } : {}),
     ...(headerValues ? { header_values: headerValues } : {}),
   };
 }

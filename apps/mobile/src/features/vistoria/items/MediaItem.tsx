@@ -1,22 +1,23 @@
 import { useState } from "react";
-import { Image, Text, View } from "react-native";
+import { Alert, Image, Text, View } from "react-native";
 
 import { pickAttachment } from "../../../lib/mediaFiles";
 import { Button, Message } from "../../../ui/components";
 import { tokens, useColors } from "../../../ui/theme";
-import { canAddMore, isImageType, isVideoType, mediaLimit, MAX_VIDEO_SECONDS } from "../media";
+import { canAddMore, isImageType, isVideoType, mediaCountLabel, mediaLimit, mediaMaxMessage, MAX_VIDEO_SECONDS } from "../media";
 import type { ItemProps } from "./types";
 
 function describe(file: ItemProps["photos"][number], index: number): string {
   if (file.fileName) return file.fileName;
   if (isVideoType(file.contentType)) return `Vídeo ${index + 1}`;
   if (file.contentType === "application/pdf") return `PDF ${index + 1}`;
+  if (!isImageType(file.contentType)) return `Arquivo ${index + 1}`;
   if (file.contentType === "image/png") return "Assinatura";
   return `Foto ${index + 1}`;
 }
 
 /** photo, video, attachment, signature e as fotos de evidência de plate_chassis, dentro do cartão do item. */
-export function MediaItem({ item, sectionCode, photos, onOpenMedia, onAddFile, onRemoveFile }: ItemProps) {
+export function MediaItem({ item, sectionCode, photos, onOpenMedia, onAddFile, onRemoveFile, question }: ItemProps) {
   const colors = useColors();
   const [error, setError] = useState("");
   const [picking, setPicking] = useState(false);
@@ -26,6 +27,11 @@ export function MediaItem({ item, sectionCode, photos, onOpenMedia, onAddFile, o
 
   const add = async () => {
     setError("");
+    // Fluxo por questão: passar do limite abre um diálogo com `Ok` (como na plataforma anterior).
+    if (question && !more && item.type !== "signature") {
+      Alert.alert("Atenção", mediaMaxMessage(item), [{ text: "Ok" }]);
+      return;
+    }
     if (item.type === "video") return onOpenMedia("video");
     if (item.type === "signature") return onOpenMedia("assinatura");
     if (item.type === "attachment") {
@@ -46,11 +52,11 @@ export function MediaItem({ item, sectionCode, photos, onOpenMedia, onAddFile, o
   const label = item.type === "video"
     ? "Gravar vídeo"
     : item.type === "attachment"
-      ? "Escolher arquivo (PDF ou imagem)"
+      ? question ? "Selecione um arquivo" : "Escolher arquivo"
       : item.type === "signature"
         ? photos.length ? "Assinar de novo" : "Assinar"
         : photos.length ? "Tirar outra foto" : "Tirar foto";
-  const canPress = item.type === "signature" || more;
+  const canPress = item.type === "signature" || more || Boolean(question);
 
   return (
     <View style={{ gap: tokens.spacing[2] }}>
@@ -67,7 +73,11 @@ export function MediaItem({ item, sectionCode, photos, onOpenMedia, onAddFile, o
           <Button label="Remover" testID={`remove-${sectionCode}-${item.code}-${file.id}`} variant="ghost" onPress={() => onRemoveFile(file.id)} />
         </View>
       ))}
-      {limit !== undefined && item.type !== "signature" ? <Text style={{ color: colors.mutedForeground }}>{photos.length} de {limit}</Text> : null}
+      {question && (item.type === "photo" || item.type === "video") ? (
+        <Text style={{ color: colors.mutedForeground }}>{item.type === "video" ? "Envie o vídeo" : "Envie a foto"}{limit !== undefined ? ` · ${mediaCountLabel(item, limit)}` : ""}</Text>
+      ) : null}
+      {question && item.type === "attachment" ? <Text style={{ color: colors.mutedForeground }}>Tamanho máximo: 15MB</Text> : null}
+      {limit !== undefined && item.type !== "signature" && !question ? <Text style={{ color: colors.mutedForeground }}>{photos.length} de {limit}</Text> : null}
       <Button label={label} testID={`media-${sectionCode}-${item.code}`} variant="secondary" onPress={() => void add()} loading={picking} disabled={!canPress} />
       {error ? <Message text={error} error /> : null}
     </View>
