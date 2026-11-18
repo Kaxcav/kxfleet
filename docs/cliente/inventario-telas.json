@@ -1,7 +1,7 @@
 {
   "base": "https://hyperfleet-759835246302.southamerica-east1.run.app",
   "conta": "admin@transnorte.demo",
-  "geradoEm": "2026-11-18T17:53:09.151Z",
+  "geradoEm": "2026-11-18T18:32:59.655Z",
   "menu": [
     "Início",
     "Indicadores",
@@ -82,6 +82,7 @@
       "campos": [],
       "avisos": [
         "Situação da frota hoje: o que precisa da sua atenção.",
+        "Última mudança nos dados há 3 h 16 min. A tela se renova sozinha quando houver informação nova.",
         "Ativos que não podem sair →",
         "Saúde do ativo: 0 · 10 NCs altas abertas",
         "Saúde do ativo: 0 · 14 NCs altas abertas",
@@ -91,8 +92,7 @@
         "Saúde do ativo: 0 · 8 NCs altas abertas",
         "Saúde do ativo: 0 · 13 NCs altas abertas",
         "Saúde do ativo: 0 · 18 NCs médias abertas",
-        "THX0C17 · Hoje: 1 · Média normal: 0",
-        "ZKP7B44 · Hoje: 1 · Média normal: 0"
+        "THX0C17 · Hoje: 1 · Média normal: 0"
       ]
     },
     {
@@ -203,7 +203,8 @@
         "Tipo"
       ],
       "avisos": [
-        "Resumo de 18/11/2026, atualizado em 18/11/2026, 14:51.",
+        "Resumo de 18/11/2026, atualizado em 18/11/2026, 15:31.",
+        "Última mudança nos dados há 3 h 16 min. A tela se renova sozinha quando houver informação nova.",
         "Data de entrega 21/11/2026, 11:29",
         "Não conformidade aguardando abertura de O.S.",
         "Data de entrega 22/11/2026, 11:29",
@@ -213,8 +214,7 @@
         "Pátio Central/DF · CONTRA GOLPE · 18/11/2026, 10:55",
         "Pátio Central/DF · LAUDO OPACIDADE · 18/11/2026, 10:55",
         "Pátio Central/DF · PROT EVA · 18/11/2026, 10:55",
-        "Pátio Central/DF · OLEO · 18/11/2026, 10:55",
-        "Araquari/SC · PROT EVA · 18/11/2026, 10:55"
+        "Pátio Central/DF · OLEO · 18/11/2026, 10:55"
       ],
       "detalhe": {
         "rota": "/modulos/gestao-diaria",
@@ -513,6 +513,7 @@
       ],
       "avisos": [
         "Como a frota evoluiu nos últimos meses: disponibilidade, checklists e não conformidades.",
+        "Última mudança nos dados há 3 h 17 min. A tela se renova sozinha quando houver informação nova.",
         "Período atual: 23/05/2026 a 18/11/2026. Comparado com os 180 dias imediatamente anteriores.",
         "O índice mais recente é 0,75 não conformidade por checklist; o maior do período é 0,75.",
         "Araquari/SC · 18/11/2026, 12:14",
