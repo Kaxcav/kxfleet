@@ -4,37 +4,42 @@ import { mockApi } from "./fixtures";
 
 test.beforeEach(async ({ page }) => { await mockApi(page); });
 
-test("detalhe do veículo reúne health, timeline, NCs, OS e QR", async ({ page }) => {
+test("detalhe do ativo reúne saúde, histórico, não conformidades, O.S. e QR", async ({ page }) => {
   await page.goto("/veiculos/vehicle-e2e");
   await expect(page.getByRole("heading", { name: "ABC1D23", exact: true })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Health score 41 de 100" })).toBeVisible();
-  await expect(page.getByText("NC crítica de freio")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Saúde do ativo 41 de 100" })).toBeVisible();
+  // O servidor manda a sigla NC; a tela escreve por extenso.
+  await expect(page.getByText("1 não conformidade crítica aberta")).toBeVisible();
+  // As O.S. ficam na aba Gestão diária da ficha; o QR fica ao lado, sempre visível.
+  await page.getByRole("tab", { name: "Gestão diária" }).click();
   await expect(page.getByText("Revisar freio de serviço").first()).toBeVisible();
-  await expect(page.getByRole("img", { name: "QR do veículo ABC1D23" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "QR do ativo ABC1D23" })).toBeVisible();
   await page.getByRole("button", { name: "Bloquear", exact: true }).click();
   await page.getByLabel("Motivo (obrigatório)").fill("Freio com defeito");
   await page.getByRole("button", { name: "Bloquear ativo" }).click();
   await expect(page.getByText("Ativo ABC1D23 bloqueado.")).toBeVisible();
 });
 
-test("alertas reconhecem e resolvem; regras podem ser criadas", async ({ page }) => {
+test("alertas são marcados como vistos e resolvidos; regras podem ser criadas", async ({ page }) => {
   await page.goto("/alertas");
-  await page.getByRole("button", { name: "Reconhecer", exact: true }).first().click();
-  await expect(page.getByText("Alerta reconhecido.")).toBeVisible();
+  await expect(page.getByText("Aberto", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Marcar como visto", exact: true }).first().click();
+  await expect(page.getByText('Alerta "Não conformidade crítica de segurança" marcado como visto.')).toBeVisible();
+  await expect(page.getByText("Visto", { exact: true }).first()).toBeVisible();
   await page.getByRole("button", { name: "Resolver", exact: true }).first().click();
-  await expect(page.getByText("Alerta resolvido.")).toBeVisible();
+  await expect(page.getByText('Alerta "Não conformidade crítica de segurança" resolvido.')).toBeVisible();
   await page.goto("/alertas/regras");
-  await page.getByRole("button", { name: "Nova regra", exact: true }).click();
-  await page.getByLabel("Nome").fill("Atraso de vistoria na frota");
+  await page.getByRole("button", { name: "Nova regra", exact: true }).first().click();
+  await page.getByLabel("Nome").fill("Atraso de checklist na frota");
   await page.getByLabel("Condição").click();
-  await page.getByRole("option", { name: "Sem vistoria por dias" }).click();
-  await page.getByLabel("Dias sem vistoria").fill("2");
+  await page.getByRole("option", { name: "Sem checklist por dias" }).click();
+  await page.getByLabel("Dias sem checklist").fill("2");
   await page.getByRole("button", { name: "Salvar regra" }).click();
-  await expect(page.getByText("Regra criada.")).toBeVisible();
-  await expect(page.getByText("Atraso de vistoria na frota")).toBeVisible();
+  await expect(page.getByText('Regra "Atraso de checklist na frota" criada.')).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Atraso de checklist na frota" })).toBeVisible();
 });
 
-test("lista keyset carrega a próxima página automaticamente", async ({ page }) => {
+test("lista de checklists mostra uma página por vez e avança pelo cursor", async ({ page }) => {
   await page.route("http://127.0.0.1:8080/v1/checklists**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname !== "/v1/checklists") return route.fallback();
@@ -42,9 +47,12 @@ test("lista keyset carrega a próxima página automaticamente", async ({ page })
     await route.fulfill({ json: { items: [{ id: cursor ? "checklist-page-2" : "checklist-page-1", result: "approved", started_at: "2026-11-05T10:00:00Z", completed_at: "2026-11-05T10:05:00Z", vehicle_plate: cursor ? "XYZ9K88" : "ABC1D23", unit_name: "SBC", inspector_name: "Operador" }], next_cursor: cursor ? null : "page-2" } });
   });
   await page.goto("/checklists");
-  await expect(page.getByText("XYZ9K88")).toBeVisible();
+  await expect(page.getByText("ABC1D23", { exact: true })).toBeVisible();
+  await expect(page.getByText("Exibindo 1 - 1 (há mais)")).toBeVisible();
   await page.getByRole("button", { name: "Próxima página" }).click();
+  await expect(page.getByText("XYZ9K88", { exact: true })).toBeVisible();
   await expect(page.getByText("Exibindo 2 - 2")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Próxima página" })).toBeDisabled();
 });
 
 test("erro oferece retry e dados stale exibem aviso", async ({ page }) => {
@@ -64,7 +72,7 @@ test("erro oferece retry e dados stale exibem aviso", async ({ page }) => {
   await expect(page.getByText("Dados desatualizados")).toBeVisible();
 });
 
-test("KPIs de Hoje não herdam um período diferente da URL", async ({ page }) => {
+test("os números do Início não herdam um período diferente da URL", async ({ page }) => {
   await page.goto("/?period=30d&from=2026-10-01&to=2026-10-31");
   await page.getByRole("link", { name: /Checklists feitos hoje/ }).click();
   const url = new URL(page.url());
@@ -74,7 +82,7 @@ test("KPIs de Hoje não herdam um período diferente da URL", async ({ page }) =
   expect(url.searchParams.has("to")).toBe(false);
 });
 
-test("NCs carregam a próxima página keyset sem truncar a tabela", async ({ page }) => {
+test("não conformidades carregam a próxima página sem truncar a tabela", async ({ page }) => {
   await page.route("http://127.0.0.1:8080/v1/nonconformities**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname !== "/v1/nonconformities") return route.fallback();
@@ -82,23 +90,23 @@ test("NCs carregam a próxima página keyset sem truncar a tabela", async ({ pag
     await route.fulfill({ json: { items: [{ id: cursor ? "nc-page-2" : "nc-page-1", checklist_id: "checklist-e2e", vehicle_id: "vehicle-e2e", vehicle_plate: "ABC1D23", item_code: cursor ? "luzes" : "freio_servico", severity: "critical", status: "open", created_at: "2026-11-05T11:08:00Z" }], next_cursor: cursor ? null : "page-2" } });
   });
   await page.goto("/nao-conformidades");
-  await page.getByRole("button", { name: "Carregar mais NCs" }).click();
-  await expect(page.getByRole("link", { name: "luzes", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Carregar mais NCs" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Carregar mais não conformidades" }).click();
+  await expect(page.getByRole("link", { name: "Luzes", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Carregar mais não conformidades" })).toHaveCount(0);
 });
 
-test("descarte em lote registra o motivo e atualiza a NC", async ({ page }) => {
+test("descarte em lote registra o motivo e atualiza a não conformidade", async ({ page }) => {
   await page.goto("/nao-conformidades");
-  const checkbox = page.getByLabel("Selecionar NC freio_servico");
+  const checkbox = page.getByLabel("Selecionar não conformidade Freio servico");
   await checkbox.click();
   await expect(checkbox).toBeChecked();
   await page.getByRole("button", { name: "Descartar com motivo" }).click();
-  await page.getByLabel("Motivo do descarte").fill("Duplicidade confirmada na vistoria original");
+  await page.getByLabel("Motivo do descarte").fill("Duplicidade confirmada no checklist original");
   const patchRequest = page.waitForRequest((request) => new URL(request.url()).pathname === "/v1/nonconformities/nc-e2e" && request.method() === "PATCH");
-  await page.getByRole("button", { name: "Descartar NCs", exact: true }).click();
+  await page.getByRole("button", { name: "Descartar", exact: true }).click();
   const request = await patchRequest;
-  expect(request.postDataJSON()).toMatchObject({ status: "dismissed", note: "Duplicidade confirmada na vistoria original" });
-  await expect(page.getByText("NCs descartadas.")).toBeVisible();
+  expect(request.postDataJSON()).toMatchObject({ status: "dismissed", note: "Duplicidade confirmada no checklist original" });
+  await expect(page.getByText("1 não conformidade descartada.")).toBeVisible();
 });
 
 test("alertas carregam a próxima página keyset", async ({ page }) => {

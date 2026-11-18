@@ -22,6 +22,7 @@ import {
 } from "ui";
 import { ApiError, api, apiBaseUrl, errorFrom } from "../../lib/api";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
+import { ROLE_LABELS } from "../shared/labels";
 import { notify } from "../shared/notify";
 import { ErrorState, PageHeader, PageSkeleton } from "../shared/states";
 
@@ -40,11 +41,11 @@ const ROLE_OPTIONS: readonly {
   value: Schema["TenantSSORoleMapping"]["role"];
   label: string;
 }[] = [
-  { value: "tenant_admin", label: "Administrador" },
-  { value: "manager", label: "Gestor" },
-  { value: "inspector", label: "Vistoriador" },
-  { value: "driver", label: "Motorista" },
-  { value: "viewer", label: "Somente leitura" },
+  { value: "tenant_admin", label: ROLE_LABELS.tenant_admin },
+  { value: "manager", label: ROLE_LABELS.manager },
+  { value: "inspector", label: ROLE_LABELS.inspector },
+  { value: "driver", label: ROLE_LABELS.driver },
+  { value: "viewer", label: ROLE_LABELS.viewer },
 ];
 
 function SsoForm({ config, tenantId }: SsoFormProps) {

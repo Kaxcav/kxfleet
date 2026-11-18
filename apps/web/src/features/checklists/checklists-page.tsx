@@ -14,10 +14,11 @@ import { FilterSelect } from "../shared/filters";
 import { CHECKLIST_RESULT_LABELS, MISSING_VALUE, plural } from "../shared/labels";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
-import { PAGE_SIZES, EMPTY_TABLE_TEXT, type PageSize } from "../shared/table-format";
+import { PAGE_SIZES, EMPTY_TABLE_TEXT, cursorRangeLabel, type PageSize } from "../shared/table-format";
+import { TOUR } from "../treinamento/tour-ids";
 import { ChecklistDetailView } from "./checklist-detail";
 import {
-  bucketForPeriod, buildListQuery, cursorRangeLabel, isPageSize, orMissing, shortCode, isQuestionFilterActive, type ListFilters, type SeriesBucket,
+  bucketForPeriod, buildListQuery, isPageSize, orMissing, shortCode, isQuestionFilterActive, type ListFilters, type SeriesBucket,
 } from "./checklist-list";
 import { ChecklistSeriesChart } from "./checklist-series-chart";
 import { QuestionFilterDialog, type QuestionFilterValue } from "./question-filter-dialog";
@@ -136,7 +137,7 @@ export function ChecklistsPage() {
         ) : undefined}
       />
 
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtros">
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtros" data-tour={TOUR.checklistsFiltros}>
         <div className="min-w-48">
           <Label htmlFor="checklist-template" className="sr-only">Formulário</Label>
           <Select value={templateId ?? "all"} onValueChange={(next) => { setTemplateId(next === "all" ? undefined : next); setQuestion(undefined); }}>
@@ -178,7 +179,7 @@ export function ChecklistsPage() {
         <ChecklistSeriesChart tenantId={tenantId} filters={filters} period={dates} timeZone={timeZone} bucket={bucket} onBucketChange={setBucketChoice} />
       ) : null}
 
-      <div className="rounded-lg border bg-card">
+      <div className="rounded-lg border bg-card" data-tour={TOUR.checklistsTabela}>
         {query.isPending ? (
           <div className="space-y-2 p-4" aria-label="Carregando checklists">{Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-10 w-full" />)}</div>
         ) : query.error ? (

@@ -12,7 +12,7 @@ export function PageSkeleton({ cards = 4 }: { cards?: number }) {
   return <div aria-label="Carregando dados" className="space-y-6"><Skeleton className="h-16 w-full" /><div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">{Array.from({ length: cards }, (_, index) => <Skeleton key={index} className="h-40" />)}</div><Skeleton className="h-80 w-full" /></div>;
 }
 
-export function WidgetSkeleton() { return <div className="rounded-lg border bg-card p-6" aria-label="Carregando widget"><Skeleton className="h-5 w-40" /><Skeleton className="mt-6 h-52 w-full" /></div>; }
+export function WidgetSkeleton() { return <div className="rounded-lg border bg-card p-6" aria-label="Carregando gráfico"><Skeleton className="h-5 w-40" /><Skeleton className="mt-6 h-52 w-full" /></div>; }
 
 /** Estado de erro: a frase vem de friendlyError (nunca o texto cru do servidor). */
 export function ErrorState({ error, onRetry, title = "Não foi possível carregar os dados" }: { error: unknown; onRetry(): void; title?: string }) {

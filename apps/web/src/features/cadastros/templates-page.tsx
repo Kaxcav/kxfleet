@@ -17,6 +17,7 @@ import { EMPTY_TABLE_TEXT } from "../shared/table-format";
 import { copyName, copySourceVersion } from "./template-editor/copy-template";
 import { clearSourceSettings } from "./template-editor/settings";
 import { ARCHIVE_WORD, filterByTitle, KIND_LABELS, realizedText, situationText, templateSituation } from "./templates-list";
+import { TOUR } from "../treinamento/tour-ids";
 
 type Template = Schema["Template"];
 
@@ -108,7 +109,7 @@ export function TemplatesPage() {
   const submitCreate = (event: FormEvent) => { event.preventDefault(); if (name.trim()) create.mutate(name.trim()); };
 
   return <div>
-    <PageHeader title="Formulários" description="Crie os modelos de checklist que os motoristas preenchem no aplicativo." actions={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo formulário</Button>} />
+    <PageHeader title="Formulários" description="Crie os modelos de checklist que os motoristas preenchem no aplicativo." actions={<Button onClick={() => setCreateOpen(true)} data-tour={TOUR.formulariosNovo}><Plus aria-hidden="true" />Novo formulário</Button>} />
     {query.isPending ? <div className="space-y-2" aria-label="Carregando formulários">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div>
       : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       : all.length === 0 ? <EmptyState icon={ClipboardList} title="Nenhum formulário cadastrado" description="Crie o primeiro formulário e adicione as perguntas que o motorista vai responder no aplicativo." action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo formulário</Button>} />
@@ -117,7 +118,7 @@ export function TemplatesPage() {
           <Label htmlFor="template-search" className="sr-only">Pesquisar formulário pelo título</Label>
           <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input id="template-search" className="bg-card pl-9" placeholder="Pesquisar pelo título" value={term} onChange={(event) => setTerm(event.target.value)} /></div>
         </div>
-        <div className="rounded-lg border bg-card">
+        <div className="rounded-lg border bg-card" data-tour={TOUR.formulariosLista}>
           <Table>
             <TableHeader><TableRow>
               <TableHead>Título</TableHead><TableHead>Tipo</TableHead><TableHead>Descrição</TableHead><TableHead>Última edição</TableHead>

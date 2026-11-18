@@ -20,7 +20,7 @@ export function RecentChecklists({ events, onOpen }: { events: LiveFeedEvent[]; 
             <span className="w-28 truncate text-xs text-muted-foreground">{event.unit_name}</span>
             <span className="font-mono text-sm font-semibold tabular-nums">{event.vehicle_plate}</span>
             <StatusBadge status={event.result} />
-            <span className="ml-auto hidden text-xs text-muted-foreground md:inline">{event.inspector_name ?? "Vistoriador não identificado"}</span>
+            <span className="ml-auto hidden text-xs text-muted-foreground md:inline">{event.inspector_name ?? "Responsável não identificado"}</span>
           </button>
         </li>
       ))}

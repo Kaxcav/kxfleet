@@ -3,7 +3,7 @@ import { mockApi, mockLiveEventSource } from "./fixtures";
 
 test.beforeEach(async ({ page }) => { await mockLiveEventSource(page); await mockApi(page); });
 
-test("login → Hoje → NC crítica → criar OS → abrir checklist e foto", async ({ page }) => {
+test("Início → não conformidade crítica → criar O.S. → abrir checklist no painel e ampliar a foto", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Checklists feitos hoje/ })).toBeVisible();
@@ -16,7 +16,7 @@ test("login → Hoje → NC crítica → criar OS → abrir checklist e foto", a
   await page.getByRole("link", { name: /Não conformidades críticas abertas/ }).click();
   await expect(page).toHaveURL(/\/nao-conformidades\?.*status=open.*severity=critical|\/nao-conformidades\?.*severity=critical.*status=open/);
   await expect(page.getByText("freio servico").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Criar OS", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Criar O.S.", exact: true }).first()).toBeVisible();
 
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
@@ -25,18 +25,19 @@ test("login → Hoje → NC crítica → criar OS → abrir checklist e foto", a
   await expect(page.getByText("O.S. criada para ABC1D23.")).toBeVisible();
   await page.getByRole("button", { name: "Abrir checklist", exact: true }).click();
   await expect(page).toHaveURL(/\/checklists\?.*vehicle_id=vehicle-e2e/);
-  await page.getByRole("link", { name: /ABC1D23 Reprovado/ }).click();
-  await expect(page.getByRole("heading", { name: "Checklist ABC1D23" })).toBeVisible();
-  await expect(page.getByText("Integridade")).toBeVisible();
-  await page.getByRole("button", { name: "Ampliar foto de freio_servico" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByRole("img", { name: "Evidência 1 da vistoria" })).toBeVisible();
+  // A lista abre o detalhe num painel lateral (não numa página nova).
+  await page.getByRole("row", { name: /ABC1D23/ }).click();
+  const panel = page.getByRole("dialog");
+  await expect(panel.getByText("Selo de autenticidade")).toBeVisible();
+  await panel.getByRole("button", { name: "Ampliar foto desta resposta" }).first().click();
+  await expect(page.getByRole("heading", { name: "Foto do checklist" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Foto 1 do checklist" })).toBeVisible();
 });
 
-test("reduced motion desliga a entrada animada do feed", async ({ page }) => {
+test("reduced motion desliga a entrada animada do alerta crítico", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
-  const row = page.locator(".animate-feed-enter").first();
+  await page.goto("/alertas");
+  const row = page.locator(".animate-critical-enter").first();
   await expect(row).toBeVisible();
   await expect(row).toHaveCSS("animation-name", "none");
 });

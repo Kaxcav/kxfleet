@@ -19,6 +19,7 @@ import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
 import { formatCurrency, formatDecimal, formatHours } from "./module-utils";
+import { TOUR } from "../treinamento/tour-ids";
 
 type ServiceKind = ServiceOrderItem["kind"];
 type ServiceStep = ServiceOrderItem["step"];
@@ -212,8 +213,8 @@ export function ServicosPage() {
   };
 
   return <div>
-    <ModuleHeader slug="servicos" title="Serviços" description="Ordens de Serviço (O.S.) por etapa, com O.S. pai e O.S. filha, oficinas credenciadas e liberação dos ativos." actions={<><Button onClick={() => setCenterDialogOpen(true)}><Plus aria-hidden="true" />Nova oficina</Button><Button onClick={() => openCreate()} disabled={vehicles.length === 0 || centers.length === 0}><Plus aria-hidden="true" />Nova O.S.</Button></>} />
-    <section aria-label="Resumo de serviços" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <ModuleHeader slug="servicos" title="Serviços" description="Ordens de Serviço (O.S.) por etapa, com O.S. pai e O.S. filha, oficinas credenciadas e liberação dos ativos." actions={<div className="flex flex-wrap gap-2" data-tour={TOUR.servicosAcoes}><Button onClick={() => setCenterDialogOpen(true)}><Plus aria-hidden="true" />Nova oficina</Button><Button onClick={() => openCreate()} disabled={vehicles.length === 0 || centers.length === 0}><Plus aria-hidden="true" />Nova O.S.</Button></div>} />
+    <section aria-label="Resumo de serviços" data-tour={TOUR.servicosResumo} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <KpiTile label="O.S. corretivas em andamento" value={activeCorrective.length} intent={activeCorrective.length > 0 ? "warn" : "ok"} />
       <KpiTile label="Preventivas em andamento" value={preventive.length} intent="neutral" />
       <KpiTile label="Tempo médio de reparo em andamento" value={formatHours(mttr)} intent={mttr > 24 ? "fail" : "ok"} />

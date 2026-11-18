@@ -63,10 +63,20 @@ export interface AutoStartDecision {
   training?: Training;
 }
 
+/**
+ * A rota do treinamento bate com o endereço atual? Segmento `$nome` vale para qualquer valor
+ * ("/cadastros/templates/$id" bate com "/cadastros/templates/abc123"), igual às rotas do roteador.
+ */
+export function screenMatches(screen: string, pathname: string): boolean {
+  const wanted = normalizePath(screen).split("/");
+  const actual = normalizePath(pathname).split("/");
+  if (wanted.length !== actual.length) return false;
+  return wanted.every((segment, index) => (segment.startsWith("$") ? (actual[index] ?? "") !== "" : segment === actual[index]));
+}
+
 /** Treinamentos desta tela que o usuário pode ver (o de administrador só para administradores). */
 export function trainingsForScreen(trainings: readonly Training[], pathname: string, isAdmin: boolean): Training[] {
-  const path = normalizePath(pathname);
-  return trainings.filter((training) => training.screen === path && (!training.adminOnly || isAdmin));
+  return trainings.filter((training) => screenMatches(training.screen, pathname) && (!training.adminOnly || isAdmin));
 }
 
 /** Decide se um treinamento abre sozinho agora. A ordem dos testes é a ordem de importância do motivo. */

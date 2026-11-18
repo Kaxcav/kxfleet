@@ -79,7 +79,7 @@ export function HojePage() {
     onSuccess: (_, { item, type }) => {
       const plate = item.vehicle.plate;
       notify.success(
-        type === "create_work_order" ? `O.S. criada para ${plate}.` : type === "block" ? `Veículo ${plate} bloqueado.` : `Veículo ${plate} liberado.`,
+        type === "create_work_order" ? `O.S. criada para ${plate}.` : type === "block" ? `Ativo ${plate} bloqueado.` : `Ativo ${plate} liberado.`,
       );
       invalidateBusiness(queryClient);
     },
@@ -88,7 +88,7 @@ export function HojePage() {
   const acknowledge = useMutation({
     mutationFn: (alert: AlertItem) => unwrap(api.POST("/alerts/{id}/ack", { params: { path: { id: alert.id } } })),
     onSuccess: (_, alert) => {
-      notify.success(`Alerta ${alert.rule_name ?? alert.subject_label ?? ""} marcado como visto.`.replace("  ", " "));
+      notify.success(`Alerta "${alert.rule_name ?? alert.subject_label ?? "sem nome"}" marcado como visto.`);
       invalidateBusiness(queryClient);
     },
     onError: (error) => notify.error(error, "Não foi possível marcar o alerta como visto."),
@@ -142,8 +142,8 @@ export function HojePage() {
         <SummaryCard to="/checklists" filter={{ period: "today" }} label="Checklists feitos hoje" value={summary.checklists_today} suffix={`de ${summary.expected} previstos`} hint="Ver checklists" />
         <SummaryCard to="/checklists" filter={{ result: "rejected", period: "today" }} label="Checklists reprovados hoje" value={summary.rejected_today} hint="Ver reprovados" />
         <SummaryCard to="/nao-conformidades" filter={{ status: "open", severity: "critical" }} label="Não conformidades críticas abertas" value={summary.critical_nc_open} hint="Ver e abrir O.S." />
-        <SummaryCard to="/veiculos" filter={{ status: "blocked" }} label="Veículos bloqueados" value={summary.vehicles_blocked} hint="Veículos que não podem sair" />
-        <SummaryCard to="/veiculos" filter={{ attention: "overdue" }} label="Sem checklist há mais de 48 h" value={summary.vehicles_overdue} hint="Ver veículos" className="col-span-2 xl:col-span-1" />
+        <SummaryCard to="/veiculos" filter={{ status: "blocked" }} label="Ativos bloqueados" value={summary.vehicles_blocked} hint="Ativos que não podem sair" />
+        <SummaryCard to="/veiculos" filter={{ attention: "overdue" }} label="Sem checklist há mais de 48 h" value={summary.vehicles_overdue} hint="Ver ativos" className="col-span-2 xl:col-span-1" />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
@@ -151,7 +151,7 @@ export function HojePage() {
           <CardHeader className="border-b border-border/70 py-4">
             <CardTitle className="flex items-center gap-2 text-sm font-semibold">
               <AlertOctagon className="size-4 text-status-critical" aria-hidden="true" />
-              Veículos que precisam de ação agora
+              Ativos que precisam de ação agora
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-4">

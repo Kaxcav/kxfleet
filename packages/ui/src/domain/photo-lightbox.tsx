@@ -15,10 +15,10 @@ export function PhotoLightbox({ photos, index, open, onOpenChange, onIndexChange
   const photo = photos[index];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl" aria-label="Visualizador de fotos">
-        <DialogHeader><DialogTitle>Evidência da vistoria</DialogTitle><DialogDescription>{photos.length > 0 ? `Foto ${index + 1} de ${photos.length}` : "Nenhuma foto"}</DialogDescription></DialogHeader>
+      <DialogContent className="max-w-4xl" aria-label="Fotos do checklist">
+        <DialogHeader><DialogTitle>Foto do checklist</DialogTitle><DialogDescription>{photos.length > 0 ? `Foto ${index + 1} de ${photos.length}` : "Nenhuma foto"}</DialogDescription></DialogHeader>
         <div className="flex min-h-72 items-center justify-center overflow-hidden rounded-lg bg-muted">
-          {photo?.url && photo.status === "uploaded" ? <img src={photo.url} alt={`Evidência ${index + 1} da vistoria`} className="max-h-[70vh] max-w-full object-contain" /> : <div className="flex flex-col items-center gap-2 text-muted-foreground"><ImageOff aria-hidden="true" /><span>Foto indisponível ou ainda pendente.</span></div>}
+          {photo?.url && photo.status === "uploaded" ? <img src={photo.url} alt={`Foto ${index + 1} do checklist`} className="max-h-[70vh] max-w-full object-contain" /> : <div className="flex flex-col items-center gap-2 text-muted-foreground"><ImageOff aria-hidden="true" /><span>Foto indisponível ou ainda pendente.</span></div>}
         </div>
         {photos.length > 1 ? <div className="flex items-center justify-between">
           <Button variant="outline" onClick={() => onIndexChange((index - 1 + photos.length) % photos.length)}><ChevronLeft aria-hidden="true" />Anterior</Button>

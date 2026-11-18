@@ -47,6 +47,7 @@ import { notify } from "../shared/notify";
 import { useEnterpriseStore, type CustomBiWidgetConfig } from "../../lib/enterprise-lgpd";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 import { opsApi, type BiDataPoint, type BiDimension, type BiMetric } from "../../lib/ops-api";
+import { TOUR } from "../treinamento/tour-ids";
 
 type ExtendedTab = DashboardTab | "bi-studio";
 type BiChartType = CustomBiWidgetConfig["chartType"];
@@ -135,7 +136,7 @@ const tabs: { id: ExtendedTab; label: string }[] = [
   { id: "bi-studio", label: "Meus gráficos" },
   { id: "vistorias", label: "Checklists" },
   { id: "nao-conformidades", label: "Não conformidades" },
-  { id: "veiculos", label: "Veículos" },
+  { id: "veiculos", label: "Ativos" },
   { id: "operadores", label: "Operadores" },
 ];
 
@@ -406,7 +407,7 @@ export function IndicadoresPage() {
           void navigate({ to: "/indicadores", search: (previous) => ({ ...previous, tab: value }) })
         }
       >
-        <TabsList className="mb-6 flex h-auto flex-wrap justify-start border-b border-border pb-2">
+        <TabsList className="mb-6 flex h-auto flex-wrap justify-start border-b border-border pb-2" data-tour={TOUR.indicadoresAbas}>
           {tabs.map((item) => (
             <TabsTrigger
               key={item.id}
@@ -421,7 +422,7 @@ export function IndicadoresPage() {
             </TabsTrigger>
           ))}
         </TabsList>
-        <TabsContent value={tab}>
+        <TabsContent value={tab} data-tour={TOUR.indicadoresPaineis}>
           {tab === "bi-studio" ? (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
               <div className="flex items-center justify-between">
@@ -477,7 +478,7 @@ export function IndicadoresPage() {
                               <Skeleton className="h-4 w-2/3" />
                             </div>
                           ) : widgetQuery?.isError ? (
-                            <div className="h-40 rounded bg-destructive/5 border border-destructive/20 flex flex-col items-center justify-center gap-2 p-4 text-center text-xs text-destructive">
+                            <div className="h-40 rounded bg-destructive/5 border border-destructive/20 flex flex-col items-center justify-center gap-2 p-4 text-center text-sm text-destructive">
                               <span>
                                 {friendlyError(widgetQuery.error, { fallback: "Não foi possível carregar este gráfico." })}
                               </span>
@@ -487,7 +488,7 @@ export function IndicadoresPage() {
                                 onClick={() => void widgetQuery.refetch()}
                                 className="h-7 text-xs"
                               >
-                                <RefreshCw className="mr-1.5 size-3" /> Tentar novamente
+                                <RefreshCw className="mr-1.5 size-3" aria-hidden="true" /> Tentar novamente
                               </Button>
                             </div>
                           ) : dataPoints.length === 0 ? (
@@ -575,31 +576,31 @@ export function IndicadoresPage() {
                           )}
                           {insightText && (
                             <div className="mt-auto rounded-md bg-muted p-2 text-xs text-foreground border border-border flex items-start gap-1.5">
-                              <Lightbulb className="size-3.5 mt-0.5 shrink-0" />
+                              <Lightbulb className="size-3.5 mt-0.5 shrink-0" aria-hidden="true" />
                               <span className="line-clamp-3" title={insightHint(dataPoints)}>{insightText}</span>
                             </div>
                           )}
                         </CardContent>
-                        <div className="absolute top-3 right-3 flex flex-col gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity bg-card p-1 rounded border border-border shadow-sm">
+                        <div className="absolute top-3 right-3 flex flex-col gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity bg-card p-1 rounded border border-border shadow-sm">
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="size-6 text-muted-foreground hover:bg-muted"
+                            className="size-8 pointer-coarse:size-10 text-muted-foreground hover:bg-muted"
                             onClick={() => duplicateWidget(w)}
                             title="Duplicar gráfico"
                             aria-label={`Duplicar gráfico ${w.title}`}
                           >
-                            <Copy className="size-3" />
+                            <Copy className="size-3" aria-hidden="true" />
                           </Button>
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="size-6 text-destructive hover:bg-destructive/10"
+                            className="size-8 pointer-coarse:size-10 text-destructive hover:bg-destructive/10"
                             onClick={() => setWidgetToDelete(w)}
                             title="Excluir gráfico"
                             aria-label={`Excluir gráfico ${w.title}`}
                           >
-                            <Trash2 className="size-3" />
+                            <Trash2 className="size-3" aria-hidden="true" />
                           </Button>
                         </div>
                       </Card>

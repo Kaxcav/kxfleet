@@ -23,24 +23,24 @@ interface AttentionQueueProps {
 function confirmCopy({ item, action }: PendingConfirm): { title: string; description: string; confirmLabel: string } {
   const plate = item.vehicle.plate;
   if (action === "block") {
-    return { title: `Bloquear a placa ${plate}?`, description: "Ela não poderá sair até ser liberada. Confira o motivo antes de confirmar.", confirmLabel: "Bloquear veículo" };
+    return { title: `Bloquear a placa ${plate}?`, description: "Ela não poderá sair até ser liberada. Confira o motivo antes de confirmar.", confirmLabel: "Bloquear ativo" };
   }
   if (action === "unblock") {
-    return { title: `Liberar a placa ${plate}?`, description: "Ela volta a poder sair para viagem.", confirmLabel: "Liberar veículo" };
+    return { title: `Liberar a placa ${plate}?`, description: "Ela volta a poder sair para viagem.", confirmLabel: "Liberar ativo" };
   }
-  return { title: `Criar ordem de serviço para ${plate}?`, description: "Será aberta uma Ordem de Serviço (O.S.) a partir da não conformidade aberta deste veículo.", confirmLabel: "Criar O.S." };
+  return { title: `Criar ordem de serviço para ${plate}?`, description: "Será aberta uma Ordem de Serviço (O.S.) a partir da não conformidade aberta deste ativo.", confirmLabel: "Criar O.S." };
 }
 
-/** Veículos que precisam de ação agora. Bloquear, liberar e criar O.S. pedem confirmação. */
+/** Ativos que precisam de ação agora. Bloquear, liberar e criar O.S. pedem confirmação. */
 export function AttentionQueue({ items, onAction, pendingKey }: AttentionQueueProps) {
   const [pending, setPending] = useState<PendingConfirm | null>(null);
   if (items.length === 0) {
-    return <EmptyState icon={ShieldCheck} title="Nenhum veículo precisa de ação agora" description="Todos estão com checklist em dia e sem bloqueio." />;
+    return <EmptyState icon={ShieldCheck} title="Nenhum ativo precisa de ação agora" description="Todos estão com checklist em dia e sem bloqueio." />;
   }
   const copy = pending ? confirmCopy(pending) : null;
   return (
     <>
-      <ul className="divide-y" aria-label="Veículos que precisam de ação agora">
+      <ul className="divide-y" aria-label="Ativos que precisam de ação agora">
         {items.map((item) => (
           <li key={item.vehicle.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 xl:flex-row xl:items-center">
             <div className="min-w-0 flex-1 border-l-2 border-status-critical pl-3">

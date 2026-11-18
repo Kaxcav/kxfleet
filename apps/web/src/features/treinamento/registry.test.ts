@@ -91,6 +91,22 @@ describe("registro de treinamentos", () => {
     expect(trainingById("central-de-controle")?.adminOnly).toBe(true);
   });
 
+  it("tela com item aberto informa de onde o Ver de novo parte", () => {
+    for (const training of TRAININGS) {
+      if (!training.screen.includes("$")) {
+        expect(training.replayPath, training.id).toBeUndefined();
+        continue;
+      }
+      expect(training.replayPath && ROUTED_PATHS.has(training.replayPath), `${training.id} precisa de replayPath em rota existente`).toBe(true);
+    }
+  });
+
+  it("cobre o painel do checklist, o editor de formulário e a página Ajuda", () => {
+    expect(trainingById("checklist-painel")?.screen).toBe("/checklists");
+    expect(trainingById("editor-de-formulario")?.screen).toBe("/cadastros/templates/$id");
+    expect(trainingById("ajuda")?.screen).toBe("/ajuda");
+  });
+
   it("a boas-vindas vem antes do treinamento do Início", () => {
     const ids = TRAININGS.filter((training) => training.screen === "/").map((training) => training.id);
     expect(ids).toEqual(["boas-vindas", "inicio"]);

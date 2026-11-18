@@ -13,7 +13,7 @@ export function ModuleDisabledPage({ label, isAdmin }: { label?: string; isAdmin
       description={`${label ? `${label} foi desligado` : "Esta função foi desligada"} pela administração da empresa. ${isAdmin ? "Você pode religar na Central de controle." : "Se você precisa dela, fale com um administrador."}`}
       action={isAdmin
         ? <Button asChild><Link to="/configuracoes/controle">Abrir a Central de controle</Link></Button>
-        : <Button asChild variant="outline"><Link to="/">Voltar para Hoje</Link></Button>}
+        : <Button asChild variant="outline"><Link to="/">Voltar para o Início</Link></Button>}
     />
   );
 }

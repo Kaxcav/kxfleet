@@ -95,6 +95,14 @@ export const CHECKLIST_RESULT_LABELS = {
   rejected: "Reprovado",
 } as const satisfies Record<string, string>;
 
+/**
+ * Texto que vem pronto do servidor com a sigla "NC": escreve por extenso ("1 NC crítica aberta" vira
+ * "1 não conformidade crítica aberta"). Só mexe na sigla inteira, em maiúsculas.
+ */
+export function spellOutNc(text: string): string {
+  return text.replace(/\bNCs\b/g, "não conformidades").replace(/\bNC\b/g, "não conformidade");
+}
+
 /** Escolhe singular ou plural (0 usa o plural: "0 ativos"). */
 export function pluralWord(count: number, singular: string, pluralForm?: string): string {
   return count === 1 ? singular : (pluralForm ?? `${singular}s`);

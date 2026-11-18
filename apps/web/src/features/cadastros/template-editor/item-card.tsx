@@ -7,11 +7,11 @@ import { AdvancedCode } from "./advanced-code";
 import { ItemConfigFields } from "./item-config-fields";
 import { ITEM_TYPE_GROUPS, canResultNokNow, isDisplayOnly, supportsConfidential, supportsCustomField, usesOptions } from "./item-type-meta";
 import { JumpSelect } from "./jump-select";
+import { SEVERITY_LABELS } from "../../shared/labels";
 import { LgpdBlock } from "./lgpd-block";
 import { OptionsEditor } from "./options-editor";
 import type { CustomFieldOption, EditorItem, ItemCallbacks, JumpTarget, NcCategory, Severity } from "./types";
 
-const severityLabels: Record<Severity, string> = { low: "Baixa", medium: "Média", high: "Alta", critical: "Crítica" };
 const NO_CUSTOM_FIELD = "__none__";
 const ODOMETER = "odometer_km";
 
@@ -66,7 +66,7 @@ export function ItemCard({ item, sectionId, categories, customFields, jumpTarget
           <Label htmlFor={`${id}-severity`}>Gravidade</Label>
           <Select value={def.severity ?? "medium"} disabled={disabled} onValueChange={(severity) => callbacks.updateItem(id, { severity: severity as Severity })}>
             <SelectTrigger id={`${id}-severity`} className="mt-2"><SelectValue /></SelectTrigger>
-            <SelectContent>{Object.entries(severityLabels).map(([severity, label]) => <SelectItem key={severity} value={severity}>{label}</SelectItem>)}</SelectContent>
+            <SelectContent>{Object.entries(SEVERITY_LABELS).map(([severity, label]) => <SelectItem key={severity} value={severity}>{label}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div>

@@ -357,7 +357,7 @@ export function EnterpriseExcelGrid<Row>({
                 onClick={() => handleExport("pdf")}
                 title="Gera um PDF com as linhas filtradas, sem as colunas protegidas"
               >
-                <FileText className="size-3.5 mr-1" />
+                <FileText className="size-3.5 mr-1" aria-hidden="true" />
                 Exportar PDF
               </Button>
               <Button
@@ -379,7 +379,7 @@ export function EnterpriseExcelGrid<Row>({
                 onClick={() => handleExport("csv")}
                 title="Gera um arquivo CSV com as linhas filtradas, sem as colunas protegidas"
               >
-                <Download className="size-3.5 mr-1" />
+                <Download className="size-3.5 mr-1" aria-hidden="true" />
                 Exportar CSV
               </Button>
               </>
@@ -420,9 +420,9 @@ export function EnterpriseExcelGrid<Row>({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <FolderTree className="size-3.5 text-muted-foreground" />
+            <FolderTree className="size-3.5 text-muted-foreground" aria-hidden="true" />
             <Select value={groupByKey} onValueChange={(value) => { setGroupByKey(value); setPage(1); }}>
-              <SelectTrigger className="h-8 w-44 text-xs bg-background rounded-sm border-border" aria-label="Agrupar por coluna">
+              <SelectTrigger className="h-8 pointer-coarse:h-10 w-44 text-xs bg-background rounded-sm border-border" aria-label="Agrupar por coluna">
                 <SelectValue placeholder="Agrupar por" />
               </SelectTrigger>
               <SelectContent>
@@ -439,12 +439,12 @@ export function EnterpriseExcelGrid<Row>({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <SlidersHorizontal className="size-3.5 text-muted-foreground" />
+            <SlidersHorizontal className="size-3.5 text-muted-foreground" aria-hidden="true" />
             <Select
               value={state.layout.density}
               onValueChange={(value) => setDensity(value as LayoutDensity)}
             >
-              <SelectTrigger className="h-8 w-44 text-xs bg-background rounded-sm border-border" aria-label="Tamanho das linhas">
+              <SelectTrigger className="h-8 pointer-coarse:h-10 w-44 text-xs bg-background rounded-sm border-border" aria-label="Tamanho das linhas">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -471,7 +471,7 @@ export function EnterpriseExcelGrid<Row>({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-8 text-xs text-destructive hover:bg-destructive/10"
+              className="h-8 pointer-coarse:h-10 text-xs text-destructive hover:bg-destructive/10"
               onClick={clearAllFilters}
             >
               <X className="size-3.5" aria-hidden="true" />
@@ -542,7 +542,7 @@ export function EnterpriseExcelGrid<Row>({
           <div className="rounded border border-primary/40 bg-card p-3 text-xs shadow-sm">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
               <div className="flex items-center gap-2">
-                <Filter className="size-3.5 text-primary" />
+                <Filter className="size-3.5 text-primary" aria-hidden="true" />
                 <span className="font-semibold text-foreground">
                   Filtrar e ordenar: {activeFilterCol.label}
                 </span>
@@ -562,7 +562,7 @@ export function EnterpriseExcelGrid<Row>({
                       className="h-7 text-xs rounded-sm border-border text-foreground"
                       onClick={() => setSortRules([{ key: activeFilterCol.key, direction: "asc" }])}
                     >
-                      <ArrowDownAZ className="size-3.5" /> Ordenar A → Z
+                      <ArrowDownAZ className="size-3.5" aria-hidden="true" /> Ordenar A → Z
                     </Button>
                     <Button
                       type="button"
@@ -571,7 +571,7 @@ export function EnterpriseExcelGrid<Row>({
                       className="h-7 text-xs rounded-sm border-border text-foreground"
                       onClick={() => setSortRules([{ key: activeFilterCol.key, direction: "desc" }])}
                     >
-                      <ArrowUpAZ className="size-3.5" /> Ordenar Z → A
+                      <ArrowUpAZ className="size-3.5" aria-hidden="true" /> Ordenar Z → A
                     </Button>
                   </>
                 )}
@@ -758,18 +758,18 @@ export function EnterpriseExcelGrid<Row>({
           <div className="flex flex-wrap items-center gap-2">
             <span aria-hidden="true">Linhas</span>
             <Select value={String(pageSize)} onValueChange={(value) => { setPageSize(Number(value)); setPage(1); }}>
-              <SelectTrigger className="h-8 w-20 text-xs bg-background rounded-sm border-border" aria-label="Linhas por página">
+              <SelectTrigger className="h-8 pointer-coarse:h-10 w-20 text-xs bg-background rounded-sm border-border" aria-label="Linhas por página">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {PAGE_SIZES.map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}
               </SelectContent>
             </Select>
-            <Button type="button" size="icon" variant="outline" className="size-8 rounded-sm" aria-label="Página anterior" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
+            <Button type="button" size="icon" variant="outline" className="size-8 rounded-sm pointer-coarse:size-10" aria-label="Página anterior" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
               <ChevronLeft className="size-4" aria-hidden="true" />
             </Button>
             <span className="tabular-nums">{currentPage} de {totalPages(pageSize, sortedRows.length)}</span>
-            <Button type="button" size="icon" variant="outline" className="size-8 rounded-sm" aria-label="Próxima página" disabled={currentPage >= totalPages(pageSize, sortedRows.length)} onClick={() => setPage(currentPage + 1)}>
+            <Button type="button" size="icon" variant="outline" className="size-8 rounded-sm pointer-coarse:size-10" aria-label="Próxima página" disabled={currentPage >= totalPages(pageSize, sortedRows.length)} onClick={() => setPage(currentPage + 1)}>
               <ChevronRight className="size-4" aria-hidden="true" />
             </Button>
           </div>

@@ -102,17 +102,8 @@ export function seriesLabel(bucketStart: string, bucket: SeriesBucket, timeZone 
   return `${day}/${month}`;
 }
 
-/**
- * Texto de intervalo para listas paginadas por cursor (o total não é conhecido): "Exibindo 21 - 40".
- * `before` é quantas linhas vieram nas páginas anteriores (a página pode ter menos linhas que o pedido).
- */
-export function cursorRangeLabel(before: number, shown: number): string {
-  if (shown === 0) return "Exibindo 0";
-  const first = before + 1;
-  const last = before + shown;
-  const format = new Intl.NumberFormat("pt-BR");
-  return `Exibindo ${format.format(first)} - ${format.format(last)}`;
-}
+// A variante por cursor ("Exibindo 21 - 40") mora em ../shared/table-format; reexportada para quem já importa daqui.
+export { cursorRangeLabel } from "../shared/table-format";
 
 export function isPageSize(value: number): value is PageSize {
   return (PAGE_SIZES as readonly number[]).includes(value);

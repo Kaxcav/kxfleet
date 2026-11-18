@@ -257,7 +257,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
           aria-label="Buscar placa ou tela"
         />
         <CommandList>
-          <CommandEmpty>Aperte Enter para buscar este veículo.</CommandEmpty>
+          <CommandEmpty>Aperte Enter para buscar este ativo.</CommandEmpty>
           <CommandGroup heading="Ir para a tela">
             {[...visibleNavigation.flatMap((group) => group.items), ...footerNavigation].map((item) => (
               <CommandItem

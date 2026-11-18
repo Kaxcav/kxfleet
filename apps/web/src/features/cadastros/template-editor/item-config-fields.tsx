@@ -187,7 +187,7 @@ function GuideImageUrl({ id, value, disabled, onConfig }: { id: string; value: s
   return <div className="sm:col-span-2">
     <Label htmlFor={id}>Endereço (link) da imagem de exemplo</Label>
     <Input id={id} className="mt-2" type="url" inputMode="url" disabled={disabled} value={value ?? ""} placeholder="https://" aria-invalid={!valid} onChange={(event) => onConfig({ guide_image_url: event.target.value || undefined })} />
-    {!valid ? <p className="mt-1 text-xs text-status-fail" role="alert">Informe um endereço começando com http:// ou https://.</p> : null}
+    {!valid ? <p className="mt-1 text-sm text-status-fail" role="alert">Informe um endereço começando com http:// ou https://.</p> : null}
     {url !== "" && valid ? failed === url
       ? <p className="mt-2 text-xs text-muted-foreground">Não foi possível carregar a imagem deste endereço.</p>
       : <img src={url} alt="Pré-visualização da imagem de exemplo" className="mt-2 max-h-32 rounded-md border bg-muted object-contain" onError={() => setFailed(url)} /> : null}

@@ -23,6 +23,7 @@ import { notify } from "../shared/notify";
 import { ErrorState, formatDate, formatDateTime, FreshnessWarning, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
 import { averageHoursInStage, formatDecimal, formatPercent, STAGE_TITLES, stageCapacityLabel } from "./module-utils";
+import { TOUR } from "../treinamento/tour-ids";
 
 type NcAction = "work_order" | "resolved";
 interface BoardsData { items: KanbanBoard[]; offenders: OffenderMetric[] }
@@ -185,7 +186,7 @@ export function GestaoDiariaPage() {
   return <div>
     <ModuleHeader slug="gestao-diaria" title="Gestão diária" description={`Resumo de ${formatDate(today)}, atualizado em ${formatDateTime(data.generated_at)}.`} />
     <FreshnessWarning seconds={data.freshness_s} />
-    <section aria-label="Resumo do turno" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label="Resumo do turno" data-tour={TOUR.gestaoResumo} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <KpiTile label="Cadência do turno" value={formatPercent(cadence)} intent={cadence >= 90 ? "ok" : "warn"} href={routeWithSearch("/checklists", search, { period: "today", from: undefined, to: undefined })} />
       <KpiTile label="Não conformidades abertas hoje" value={opened.items.length} intent={opened.items.length > 0 ? "fail" : "ok"} href={routeWithSearch("/nao-conformidades", search, { status: "open", period: "today", from: undefined, to: undefined })} />
       <KpiTile label="O.S. em andamento" value={inProgress.items.length} intent={inProgress.items.length > 0 ? "warn" : "ok"} href={routeWithSearch("/nao-conformidades", search, { status: "in_progress", period: "today", from: undefined, to: undefined })} />

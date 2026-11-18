@@ -13,6 +13,7 @@ import { unwrap, type Schema } from "../shared/api";
 import { notify } from "../shared/notify";
 import type { AppSearch } from "../shared/search";
 import { PageHeader } from "../shared/states";
+import { TOUR } from "../treinamento/tour-ids";
 import {
   cleanSupportContact, SUPPORT_CONTACT_KEY, SUPPORT_CONTACT_MAX, supportContactFrom, WHERE_IS_IT,
 } from "./ajuda-content";
@@ -71,7 +72,7 @@ export function AjudaPage() {
     <div className="space-y-8">
       <PageHeader title="Ajuda" description="Onde encontrar cada coisa, rever os treinamentos e falar com o suporte." />
 
-      <section aria-labelledby="ajuda-onde">
+      <section aria-labelledby="ajuda-onde" data-tour={TOUR.ajudaOnde}>
         <h2 id="ajuda-onde" className="text-lg font-semibold">Onde ficou cada coisa</h2>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">Os nomes que você já conhece continuam no menu. Esta tabela mostra para onde cada um foi.</p>
         <div className="overflow-x-auto rounded-lg border bg-card">
@@ -102,12 +103,12 @@ export function AjudaPage() {
         </div>
       </section>
 
-      <section aria-labelledby="ajuda-treinamentos">
+      <section aria-labelledby="ajuda-treinamentos" data-tour={TOUR.ajudaTreinamentos}>
         <h2 id="ajuda-treinamentos" className="mb-3 text-lg font-semibold">Treinamentos</h2>
         <TrainingSlot />
       </section>
 
-      <section aria-labelledby="ajuda-suporte">
+      <section aria-labelledby="ajuda-suporte" data-tour={TOUR.ajudaSuporte}>
         <Card>
           <CardHeader>
             <CardTitle id="ajuda-suporte" className="flex items-center gap-2"><LifeBuoy className="size-5" aria-hidden="true" />Falar com o suporte</CardTitle>

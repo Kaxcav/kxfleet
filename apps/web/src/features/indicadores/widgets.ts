@@ -13,11 +13,11 @@ export const widgetsByTab: Record<DashboardTab, WidgetDefinition[]> = {
   "nao-conformidades": [
     { id: "kpi_nc", title: "Não conformidades no período" }, { id: "kpi_nc_month", title: "Não conformidades no mês" },
     { id: "kpi_nc_index", title: "Índice de não conformidades" }, { id: "nc_by_type", title: "Não conformidades por categoria" },
-    { id: "nc_by_period", title: "Não conformidades por período" }, { id: "nc_index_by_vehicle", title: "Índice de não conformidades por veículo" },
+    { id: "nc_by_period", title: "Não conformidades por período" }, { id: "nc_index_by_vehicle", title: "Índice de não conformidades por ativo" },
   ],
   veiculos: [
     { id: "kpi_total", title: "Checklists da frota" }, { id: "kpi_nc_index", title: "Índice de não conformidades da frota" },
-    { id: "nc_index_by_vehicle", title: "Ranking de veículos" }, { id: "by_unit", title: "Frota por filial" },
+    { id: "nc_index_by_vehicle", title: "Ranking de ativos" }, { id: "by_unit", title: "Frota por filial" },
   ],
   operadores: [
     { id: "kpi_total", title: "Checklists dos operadores" }, { id: "kpi_approved", title: "Aprovações" },
@@ -39,17 +39,17 @@ function row(row: Record<string, unknown>, label: string, value: number, seconda
 }
 
 export function normalizeWidget(id: WidgetId, result: Schema["WidgetResult"] | undefined): NormalizedWidget {
-  if (!result) return { type: id.startsWith("kpi_") ? "kpi" : "bar", data: { rows: [] }, error: "O widget não foi incluído na resposta." };
+  if (!result) return { type: id.startsWith("kpi_") ? "kpi" : "bar", data: { rows: [] }, error: "Este indicador não veio na resposta. Tente atualizar a tela." };
   if (result.error) return { type: id.startsWith("kpi_") ? "kpi" : "bar", data: { rows: [] }, error: result.error.detail ?? result.error.title };
   const data = object(result.data);
   if (id.startsWith("kpi_")) return { type: "kpi", data: { value: number(data.value), rows: [], valueLabel: id === "kpi_days_between" ? "dias" : id === "kpi_nc_index" ? "por checklist" : undefined } };
   const source = rows(result.data);
   switch (id) {
-    case "by_unit": return { type: "bar", data: { rows: source.map((item) => row(item, text(item.unit_name, "Unidade não identificada"), number(item.total))) } };
+    case "by_unit": return { type: "bar", data: { rows: source.map((item) => row(item, text(item.unit_name, "Filial não identificada"), number(item.total))) } };
     case "result_breakdown": return { type: "bar", data: { rows: source.map((item) => row(item, labels[text(item.result, "")] ?? "Outro", number(item.n))) } };
     case "nc_by_type": return { type: "hbar", data: { rows: source.map((item) => row(item, text(item.label, "Sem categoria"), number(item.opened), number(item.resolved))) } };
-    case "nc_by_period": return { type: "line", data: { rows: source.map((item) => row(item, text(item.day, "—"), number(item.opened), number(item.resolved))) } };
-    case "nc_index_by_vehicle": return { type: "table", data: { rows: source.map((item) => row(item, text(item.plate, "Veículo não identificado"), number(item.index), number(item.nc_opened))) } };
+    case "nc_by_period": return { type: "line", data: { rows: source.map((item) => row(item, text(item.day, "--"), number(item.opened), number(item.resolved))) } };
+    case "nc_index_by_vehicle": return { type: "table", data: { rows: source.map((item) => row(item, text(item.plate, "Ativo não identificado"), number(item.index), number(item.nc_opened))) } };
     case "by_inspector": return { type: "bar", data: { rows: source.map((item) => row(item, text(item.inspector_name, "Operador não identificado"), number(item.total))) } };
     default: return { type: "bar", data: { rows: [] } };
   }

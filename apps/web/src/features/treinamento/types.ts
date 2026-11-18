@@ -18,8 +18,13 @@ export interface TourStep {
 export interface Training {
   /** Identificador estável: é a chave do progresso guardado. Não mude depois de publicado. */
   id: string;
-  /** Rota (caminho) da tela onde o treinamento começa. */
+  /** Rota (caminho) da tela onde o treinamento começa. Segmento `$nome` vale para qualquer valor (ex.: um formulário aberto). */
   screen: string;
+  /**
+   * Só para `screen` com `$nome`: a tela para onde o "Ver de novo" leva quando a pessoa ainda não está
+   * numa tela que combina. O treinamento abre assim que ela escolher um item.
+   */
+  replayPath?: string;
   /** Suba o número quando o texto mudar de verdade: quem já viu volta a ver uma vez. */
   version: number;
   title: string;

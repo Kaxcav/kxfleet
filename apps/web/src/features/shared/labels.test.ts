@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CHANNEL_LABELS, ROLE_LABELS, VEHICLE_KIND_LABELS, humanizeCode, labelOf, plural, pluralWord } from "./labels";
-import { cellText, clampPage, pageSlice, rangeLabel, totalPages } from "./table-format";
+import { CHANNEL_LABELS, ROLE_LABELS, VEHICLE_KIND_LABELS, humanizeCode, labelOf, plural, pluralWord, spellOutNc } from "./labels";
+import { cellText, clampPage, cursorRangeLabel, pageSlice, rangeLabel, totalPages } from "./table-format";
 
 describe("plural", () => {
   it("singular para 1, plural para o resto (inclui zero)", () => {
@@ -29,12 +29,26 @@ describe("mapa de rótulos", () => {
   });
 });
 
+describe("spellOutNc", () => {
+  it("escreve a sigla NC por extenso, no singular e no plural", () => {
+    expect(spellOutNc("1 NC crítica aberta")).toBe("1 não conformidade crítica aberta");
+    expect(spellOutNc("3 NCs críticas abertas")).toBe("3 não conformidades críticas abertas");
+    expect(spellOutNc("Último checklist rejeitado")).toBe("Último checklist rejeitado");
+    expect(spellOutNc("ENCERRADO")).toBe("ENCERRADO");
+  });
+});
+
 describe("tabela", () => {
   it("Exibindo X - Y de Z", () => {
     expect(rangeLabel(1, 20, 134)).toBe("Exibindo 1 - 20 de 134");
     expect(rangeLabel(7, 20, 134)).toBe("Exibindo 121 - 134 de 134");
     expect(rangeLabel(1, 20, 0)).toBe("Exibindo 0 de 0");
     expect(rangeLabel(99, 20, 134)).toBe("Exibindo 121 - 134 de 134");
+  });
+  it("variante por cursor não mostra total", () => {
+    expect(cursorRangeLabel(0, 20)).toBe("Exibindo 1 - 20");
+    expect(cursorRangeLabel(40, 7)).toBe("Exibindo 41 - 47");
+    expect(cursorRangeLabel(0, 0)).toBe("Exibindo 0");
   });
   it("páginas e recortes", () => {
     expect(totalPages(20, 0)).toBe(1);

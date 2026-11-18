@@ -442,7 +442,7 @@ export function OrquestradorPage() {
       <CardHeader>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Robôs</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Bot className="size-5" aria-hidden="true" /> Robôs</CardTitle>
             <CardDescription>Cada robô trabalha com os dados reais da sua operação. Ao executar, você vê o que ele fez.</CardDescription>
           </div>
           <Button size="sm" onClick={() => setRobotDialogOpen(true)}>Novo robô</Button>
@@ -489,7 +489,7 @@ export function OrquestradorPage() {
     <Card className="border-border">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Workflow className="size-5 text-primary" />
+          <Workflow className="size-5 text-primary" aria-hidden="true" />
           Ordem dos checklists por setor
         </CardTitle>
         <CardDescription>
@@ -507,7 +507,7 @@ export function OrquestradorPage() {
             size="sm"
             className="bg-primary hover:bg-primary/90 text-primary-foreground"
           >
-            <Plus className="mr-1 size-4"/> Nova etapa
+            <Plus className="mr-1 size-4" aria-hidden="true" /> Nova etapa
           </Button>
           <Button
             onClick={() => {
@@ -522,7 +522,7 @@ export function OrquestradorPage() {
             size="sm"
             className="border-primary/30 text-primary hover:bg-primary/10"
           >
-            <ArrowRight className="mr-1 size-4"/> Ligar etapas
+            <ArrowRight className="mr-1 size-4" aria-hidden="true" /> Ligar etapas
           </Button>
         </div>
 
@@ -539,7 +539,7 @@ export function OrquestradorPage() {
           {nodes.length === 0 ? (
             <div className="absolute inset-0 flex items-center justify-center p-6">
               <div className="max-w-md rounded-xl border border-dashed border-border bg-card/95 p-8 text-center shadow-sm">
-                <Workflow className="mx-auto size-10 text-muted-foreground/70" />
+                <Workflow className="mx-auto size-10 text-muted-foreground/70" aria-hidden="true" />
                 <h3 className="mt-3 text-base font-semibold">Nenhuma etapa no fluxo</h3>
                 <p className="mt-1.5 text-sm text-muted-foreground">
                   Adicione a primeira etapa do fluxo escolhendo a empresa, o departamento e o setor cadastrados em Filiais.
@@ -552,7 +552,7 @@ export function OrquestradorPage() {
                   size="sm"
                   className="mt-4 bg-primary hover:bg-primary/90 text-primary-foreground"
                 >
-                  <Plus className="mr-1.5 size-4" /> Adicionar a primeira etapa
+                  <Plus className="mr-1.5 size-4" aria-hidden="true" /> Adicionar a primeira etapa
                 </Button>
               </div>
             </div>
@@ -631,7 +631,7 @@ export function OrquestradorPage() {
                   >
                     <div className="flex items-center justify-between mb-2">
                       <Badge variant="outline" className="font-mono text-[10px] border-border">
-                        <Move className="size-3 mr-1" /> Etapa {n.stepOrder}
+                        <Move className="size-3 mr-1" aria-hidden="true" /> Etapa {n.stepOrder}
                       </Badge>
                       <Button
                         variant="ghost"
@@ -641,7 +641,7 @@ export function OrquestradorPage() {
                         onMouseDown={(e) => e.stopPropagation()}
                         onClick={() => setRemoveConfirm({ kind: "node", id: n.id, label: n.title })}
                       >
-                        <Trash2 className="size-4" />
+                        <Trash2 className="size-4" aria-hidden="true" />
                       </Button>
                     </div>
                     <h4 className="text-sm font-bold leading-tight">{n.title}</h4>
@@ -656,11 +656,11 @@ export function OrquestradorPage() {
 
                     <div className="mt-3 flex items-center justify-between">
                       <span className="flex items-center text-[10px] text-muted-foreground">
-                        <Clock3 className="mr-1 size-3" /> Prazo {n.slaMinutes} min
+                        <Clock3 className="mr-1 size-3" aria-hidden="true" /> Prazo {n.slaMinutes} min
                       </span>
                       {n.requiresConfidentialCheck && (
                         <Badge variant="secondary" className="bg-muted text-foreground border-border text-[10px]">
-                          <ShieldAlert className="size-3 mr-1" /> Dado protegido
+                          <ShieldAlert className="size-3 mr-1" aria-hidden="true" /> Dado protegido
                         </Badge>
                       )}
                     </div>
@@ -682,7 +682,7 @@ export function OrquestradorPage() {
       <Card className="lg:col-span-1 border-border">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Workflow className="size-5 text-primary" /> Simular o caminho
+            <Workflow className="size-5 text-primary" aria-hidden="true" /> Simular o caminho
           </CardTitle>
           <CardDescription>
             Percorre as etapas e ligações do fluxo, como se um checklist passasse por elas, para você conferir o caminho.
@@ -733,7 +733,7 @@ export function OrquestradorPage() {
                   onClick={handlePreviewPath}
                   className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground"
                 >
-                  <PlayCircle className="mr-2 size-4" /> Simular o caminho
+                  <PlayCircle className="mr-2 size-4" aria-hidden="true" /> Simular o caminho
                 </Button>
                 {isPreviewVisible && (
                   <Button variant="outline" onClick={() => setIsPreviewVisible(false)}>
@@ -752,7 +752,7 @@ export function OrquestradorPage() {
                       <li key={step.node.id} className="space-y-1">
                         {step.viaEdge && (
                           <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground pl-2">
-                            <ArrowRight className="size-3 shrink-0" />
+                            <ArrowRight className="size-3 shrink-0" aria-hidden="true" />
                             <span>
                               [{edgeConditionLabels[step.viaEdge.condition]}] {step.viaEdge.label}
                             </span>

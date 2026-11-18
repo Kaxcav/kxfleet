@@ -14,7 +14,7 @@ import { isDialogOpen, isUserTyping, readPageState, resolveAnchor } from "./dom"
 import { onReplayRequest, requestReplay } from "./replay";
 import { TRAININGS, trainingById } from "./registry";
 import {
-  decideAutoStart, normalizePath, playableStepIds, trainingStatus, withOptOut, withRecord,
+  decideAutoStart, normalizePath, playableStepIds, screenMatches, trainingStatus, withOptOut, withRecord,
 } from "./rules";
 import { browserStorage, loadProgress, saveProgress, storageKey } from "./storage";
 import { TourBalloon } from "./tour-balloon";
@@ -26,6 +26,8 @@ const TICK_MS = 500;
 const STABLE_TICKS = 2;
 /** Um pedido de "Ver de novo" sem tela pronta caduca depois deste tempo. */
 const REPLAY_TIMEOUT_MS = 20_000;
+/** Quando falta escolher um item (ex.: abrir um formulário), a pessoa tem mais tempo. */
+const REPLAY_CHOOSE_TIMEOUT_MS = 120_000;
 
 export interface TrainingListItem {
   training: Training;
@@ -144,7 +146,7 @@ export function TrainingProvider({ userId, tenantId, children }: { userId: strin
       const open = activeRef.current;
       if (open) {
         // Saiu da tela do treinamento: fecha sem mexer no registro (quem abriu sozinho fica como "Visto em parte").
-        if (open.training.screen !== latest.current.pathname) {
+        if (!screenMatches(open.training.screen, latest.current.pathname)) {
           closeSilently();
           return;
         }
@@ -160,9 +162,9 @@ export function TrainingProvider({ userId, tenantId, children }: { userId: strin
       const pending = pendingRef.current;
       if (pending) {
         const training = trainingById(pending.trainingId);
-        if (!training || Date.now() - pending.at > REPLAY_TIMEOUT_MS) {
+        if (!training || Date.now() - pending.at > (training.replayPath ? REPLAY_CHOOSE_TIMEOUT_MS : REPLAY_TIMEOUT_MS)) {
           pendingRef.current = null;
-        } else if (view.pathname === training.screen && settled === "pronta" && !isDialogOpen()) {
+        } else if (screenMatches(training.screen, view.pathname) && settled === "pronta" && !isDialogOpen()) {
           if (startTraining(training, true)) pendingRef.current = null;
         }
         return;
@@ -197,7 +199,10 @@ export function TrainingProvider({ userId, tenantId, children }: { userId: strin
     if (!training || !view.companyEnabled || (training.adminOnly && !view.isAdmin)) return;
     closeSilently();
     pendingRef.current = { trainingId, at: Date.now() };
-    if (view.pathname !== training.screen) void navigate({ to: training.screen, search: (previous: AppSearch) => previous });
+    if (!screenMatches(training.screen, view.pathname)) {
+      const destination = training.screen.includes("$") ? training.replayPath : training.screen;
+      if (destination) void navigate({ to: destination, search: (previous: AppSearch) => previous });
+    }
   }), [closeSilently, navigate]);
 
   // Esc fecha (conta como pular), a não ser que um diálogo esteja aberto e use o Esc para si.

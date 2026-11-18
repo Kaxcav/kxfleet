@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  decideAutoStart, emptyProgress, normalizePath, pageStateFromSignals, playableStepIds, trainingsForScreen, trainingStatus,
+  decideAutoStart, emptyProgress, normalizePath, pageStateFromSignals, playableStepIds, screenMatches, trainingsForScreen, trainingStatus,
   withOptOut, withRecord, type AutoStartContext,
 } from "./rules";
 import type { Training, TrainingProgress } from "./types";
@@ -145,6 +145,22 @@ describe("normalizePath e trainingsForScreen", () => {
   it("filtra por tela", () => {
     expect(trainingsForScreen([training()], "/alertas/", false)).toHaveLength(1);
     expect(trainingsForScreen([training()], "/veiculos", false)).toHaveLength(0);
+  });
+});
+
+describe("screenMatches", () => {
+  it("rota fixa só bate com o mesmo endereço", () => {
+    expect(screenMatches("/alertas", "/alertas")).toBe(true);
+    expect(screenMatches("/alertas", "/alertas/")).toBe(true);
+    expect(screenMatches("/alertas", "/alertas/regras")).toBe(false);
+    expect(screenMatches("/", "/")).toBe(true);
+    expect(screenMatches("/", "/alertas")).toBe(false);
+  });
+  it("segmento com $ vale para qualquer valor, mas não para vazio nem para endereço mais curto", () => {
+    expect(screenMatches("/cadastros/templates/$id", "/cadastros/templates/abc-123")).toBe(true);
+    expect(screenMatches("/cadastros/templates/$id", "/cadastros/templates")).toBe(false);
+    expect(screenMatches("/cadastros/templates/$id", "/cadastros/templates/abc/extra")).toBe(false);
+    expect(trainingsForScreen([training({ id: "editor", screen: "/cadastros/templates/$id" })], "/cadastros/templates/x", false)).toHaveLength(1);
   });
 });
 

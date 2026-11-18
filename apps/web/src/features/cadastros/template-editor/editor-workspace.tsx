@@ -11,6 +11,7 @@ import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { plural } from "../../shared/labels";
 import { notify } from "../../shared/notify";
 import { PageHeader } from "../../shared/states";
+import { TOUR } from "../../treinamento/tour-ids";
 import { autoCodeFor } from "./codes";
 import { SectionCard } from "./section-card";
 import { changeItemType, flatItems, fromSchema, itemsBefore, jumpTargetsAfter, newItem, newSection, patchConfig, patchItem, rewriteCodeReferences, sanitizeJumps, toSchema, validationMessage } from "./schema";
@@ -161,19 +162,19 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
 
   return <div>
     <Button variant="ghost" size="sm" className="mb-3" asChild><Link to="/cadastros/templates"><ArrowLeft aria-hidden="true" />Voltar para formulários</Link></Button>
-    <PageHeader title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<>{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(problem) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || Boolean(problem)} onClick={() => setPublishOpen(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</>} />
+    <PageHeader title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<div className="flex flex-wrap gap-2" data-tour={TOUR.editorAcoes}>{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(problem) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || Boolean(problem)} onClick={() => setPublishOpen(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</div>} />
 
     <div className="mb-6 max-w-sm">
-      <Card className="border-status-ok/30 bg-status-ok/10"><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold">Perguntas protegidas</p><p className="mt-1 font-mono text-2xl font-bold">{confidentialCount} de {totalItems}</p></div><ShieldCheck className="size-8 text-status-ok opacity-80" aria-hidden="true" /></CardContent></Card>
+      <Card className="border-status-ok/30 bg-status-ok/10" data-tour={TOUR.editorProtegidas}><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold">Perguntas protegidas</p><p className="mt-1 font-mono text-2xl font-bold">{confidentialCount} de {totalItems}</p></div><ShieldCheck className="size-8 text-status-ok opacity-80" aria-hidden="true" /></CardContent></Card>
     </div>
 
     {!editable ? <Alert className="mb-4"><AlertTitle>Versão {versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "em rascunho" : "substituída"}</AlertTitle><AlertDescription>{canCreateDraft ? "Esta versão está somente para leitura. Crie um novo rascunho para continuar editando sem alterar o histórico." : "Esta versão está somente para leitura."}</AlertDescription></Alert> : null}
     {dirty && editable ? <p className="mb-4 text-sm text-muted-foreground" role="status">Há alterações ainda não salvas.</p> : null}
     {problem && dirty && editable ? <Alert variant="destructive" className="mb-4"><AlertTitle>Revise o formulário</AlertTitle><AlertDescription>{problem}</AlertDescription></Alert> : null}
     <Tabs value={tab} onValueChange={setTab}>
-      <TabsList className="mb-4"><TabsTrigger value="questoes">Questões</TabsTrigger><TabsTrigger value="detalhes">Detalhes</TabsTrigger></TabsList>
+      <TabsList className="mb-4" data-tour={TOUR.editorAbas}><TabsTrigger value="questoes">Questões</TabsTrigger><TabsTrigger value="detalhes">Detalhes</TabsTrigger></TabsList>
       <TabsContent value="detalhes"><SettingsPanel settings={settings} disabled={!editable} onChange={changeSettings} /></TabsContent>
-      <TabsContent value="questoes">
+      <TabsContent value="questoes" data-tour={TOUR.editorQuestoes}>
     {sections.length === 0
       ? <EmptyState icon={ClipboardList} title="O formulário está vazio" description="Adicione a primeira seção para começar a montar o checklist." action={<Button disabled={!editable} onClick={() => commit([newSection()])}><Plus aria-hidden="true" />Adicionar seção</Button>} />
       : <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={dragEnd}><SortableContext items={sections.map((section) => section.id)} strategy={verticalListSortingStrategy}><div className="space-y-4">{sections.map((section) => <SectionCard key={section.id} section={section} categories={categories} customFields={customFields} targetsFor={(itemId) => jumpTargetsAfter(sections, itemId)} previousFor={(itemId) => itemsBefore(sections, itemId)} disabled={!editable} callbacks={callbacks} />)}</div></SortableContext></DndContext>}

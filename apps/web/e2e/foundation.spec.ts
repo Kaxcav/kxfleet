@@ -16,7 +16,7 @@ test("troca de tema sem perder a preferência", async ({ page }) => {
   await expect(root).toHaveClass(/dark/);
 });
 
-test("partner_admin alterna tenant e atualiza marca", async ({ page }) => {
+test("administrador do parceiro troca de empresa e a aparência acompanha", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Trocar de empresa").click();
   await page.getByRole("option", { name: "LogSul" }).click();
@@ -25,10 +25,10 @@ test("partner_admin alterna tenant e atualiza marca", async ({ page }) => {
 });
 
 const routes = [
-  { path: "/cadastros/unidades", heading: "Unidades" },
+  { path: "/cadastros/unidades", heading: "Filiais e setores" },
   { path: "/cadastros/usuarios", heading: "Usuários" },
   { path: "/cadastros/templates", heading: "Formulários" },
-  { path: "/cadastros/templates/template-e2e", heading: "Vistoria Pré-Viagem" },
+  { path: "/cadastros/templates/template-e2e", heading: "Checklist Pré-Viagem" },
   { path: "/configuracoes", heading: "Configurações" },
   { path: "/ajuda", heading: "Ajuda" },
   { path: "/configuracoes/marca", heading: "Aparência da empresa" },

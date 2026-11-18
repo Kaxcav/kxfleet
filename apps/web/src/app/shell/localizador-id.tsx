@@ -125,7 +125,7 @@ export function LocalizadorId({ tenantId, collapsed = false, onNavigate, onExpan
       {showPanel ? (
         <div className="absolute inset-x-3 top-full z-40 mt-1 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg">
           {query.isError ? (
-            <p role="alert" className="p-3 text-xs text-destructive">{friendlyError(query.error)}</p>
+            <p role="alert" className="p-3 text-sm text-destructive">{friendlyError(query.error)}</p>
           ) : waiting ? (
             <p role="status" className="p-3 text-xs text-muted-foreground">Buscando…</p>
           ) : suggestions.length === 0 ? (

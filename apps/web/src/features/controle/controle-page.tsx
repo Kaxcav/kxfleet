@@ -15,6 +15,7 @@ import { PublishDialog } from "./publish-dialog";
 import { catalogQueryOptions, policyQueryOptions, POLICY_KEY, type PolicyState } from "./queries";
 import { TogglesTab } from "./toggles-tab";
 import { useDraftEditor } from "./use-draft-editor";
+import { TOUR } from "../treinamento/tour-ids";
 
 function ConflictAlert({ onReload }: { onReload(): void }) {
   return (
@@ -53,7 +54,7 @@ function ControleContent({ catalog, state }: { catalog: readonly Toggle[]; state
       {editor.conflict ? <ConflictAlert onReload={editor.reload} /> : null}
 
       <Tabs value={tab} onValueChange={(value) => setTab(controleTabFromSearch(value))}>
-        <TabsList className="mb-6 h-auto flex-wrap justify-start">
+        <TabsList className="mb-6 h-auto flex-wrap justify-start" data-tour={TOUR.controleAbas}>
           <TabsTrigger value="geral">Visão geral</TabsTrigger>
           <TabsTrigger value="funcoes">Módulos e funções</TabsTrigger>
           <TabsTrigger value="aplicativo">Aplicativo</TabsTrigger>
@@ -116,7 +117,7 @@ export function ControlePage() {
         icon={ShieldAlert}
         title="Só administradores acessam a Central de controle"
         description="Peça a um administrador da empresa para ligar ou desligar módulos e funções."
-        action={<Button asChild variant="outline"><Link to="/">Voltar para Hoje</Link></Button>}
+        action={<Button asChild variant="outline"><Link to="/">Voltar para o Início</Link></Button>}
       />
     );
   }

@@ -9,6 +9,7 @@ import { FilterSelect } from "../shared/filters";
 import { labelOf, MISSING_VALUE, VEHICLE_KIND_LABELS, VEHICLE_STATUS_LABELS } from "../shared/labels";
 import { ErrorState, PageHeader } from "../shared/states";
 import { VIEW_MODE_LABELS } from "../shared/table-format";
+import { TOUR } from "../treinamento/tour-ids";
 import { VehicleFormDialog } from "./vehicle-form-dialog";
 import { VehicleQrDialog } from "./vehicle-qr-dialog";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
@@ -50,11 +51,12 @@ export function VeiculosPage() {
         <FilterSelect id="vehicle-status" label="Filtrar por situação" value={search.status} allLabel="Todas as situações" options={statuses} onChange={(status) => void navigate({ to: "/veiculos", search: (previous) => ({ ...previous, status: status as typeof previous.status }) })} />
       </div>
       <div className="flex gap-1 bg-muted/30 p-1 rounded-md border" role="group" aria-label="Modo de exibição">
-        <Button type="button" size="sm" variant={viewMode === "grid" ? "default" : "ghost"} className="h-7 text-xs px-2" aria-pressed={viewMode === "grid"} onClick={() => setViewMode("grid")}><Table2 className="size-3.5 mr-1"/> {VIEW_MODE_LABELS.table}</Button>
-        <Button type="button" size="sm" variant={viewMode === "cards" ? "default" : "ghost"} className="h-7 text-xs px-2" aria-pressed={viewMode === "cards"} onClick={() => setViewMode("cards")}><Truck className="size-3.5 mr-1"/> {VIEW_MODE_LABELS.cards}</Button>
+        <Button type="button" size="sm" variant={viewMode === "grid" ? "default" : "ghost"} className="h-7 text-xs px-2" aria-pressed={viewMode === "grid"} onClick={() => setViewMode("grid")}><Table2 className="size-3.5 mr-1" aria-hidden="true" /> {VIEW_MODE_LABELS.table}</Button>
+        <Button type="button" size="sm" variant={viewMode === "cards" ? "default" : "ghost"} className="h-7 text-xs px-2" aria-pressed={viewMode === "cards"} onClick={() => setViewMode("cards")}><Truck className="size-3.5 mr-1" aria-hidden="true" /> {VIEW_MODE_LABELS.cards}</Button>
       </div>
     </div>
     {query.isPending ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-44" />)}</div> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : vehicles.length === 0 ? <EmptyState icon={Truck} title="Nenhum ativo encontrado" description="Ajuste a busca ou os filtros para encontrar outro ativo, ou cadastre um novo." action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo ativo</Button>} /> : <>
+      <div data-tour={TOUR.ativosLista}>
       {viewMode === "grid" ? (
         <EnterpriseExcelGrid
           title="Ativos"
@@ -67,6 +69,7 @@ export function VeiculosPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{vehicles.map((vehicle) => <Card key={vehicle.id} className="flex flex-col"><Link to="/veiculos/$id" params={{ id: vehicle.id }} className="block flex-1 p-4 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring"><div className="flex flex-wrap items-start justify-between gap-2"><VehicleChip plate={vehicle.plate} fleetNumber={vehicle.fleet_number} kind={vehicle.kind} /><StatusBadge status={vehicle.status} /></div><dl className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted-foreground">Modelo</dt><dd className="mt-1">{[vehicle.brand, vehicle.model].filter(Boolean).join(" ") || MISSING_VALUE}</dd></div><div><dt className="text-xs text-muted-foreground">Odômetro</dt><dd className="mt-1 font-mono tabular-nums">{vehicle.odometer_km !== undefined && vehicle.odometer_km !== null ? `${kmFormat.format(vehicle.odometer_km)} km` : MISSING_VALUE}</dd></div></dl></Link><div className="flex flex-wrap gap-2 border-t p-3"><Button size="sm" variant="outline" onClick={() => setEditing(vehicle)}><Pencil aria-hidden="true" />Editar</Button><Button size="sm" variant="ghost" onClick={() => setQrVehicle(vehicle)}><Printer aria-hidden="true" />Imprimir QR</Button></div></Card>)}</div>
       )}
+      </div>
       {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais ativos"}</Button></div> : null}
     </>}
     <VehicleFormDialog open={createOpen} onOpenChange={setCreateOpen} />

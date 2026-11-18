@@ -3,6 +3,7 @@
  *
  * Como usar:
  *   rangeLabel(page, pageSize, total)  -> "Exibindo 1 - 20 de 134" (ou "Exibindo 0 de 0")
+ *   cursorRangeLabel(antes, mostradas)  -> "Exibindo 21 - 40" (lista por cursor, total desconhecido)
  *   pageSlice(rows, page, pageSize)    -> linhas da página (página começa em 1)
  *   clampPage(page, pageSize, total)   -> página válida depois de filtrar
  *   cellText(value)                    -> "--" para valor ausente
@@ -32,6 +33,16 @@ export function rangeLabel(page: number, pageSize: number, total: number): strin
   const last = Math.min(safePage * pageSize, total);
   const format = new Intl.NumberFormat("pt-BR");
   return `Exibindo ${format.format(first)} - ${format.format(last)} de ${format.format(total)}`;
+}
+
+/**
+ * Variante por cursor (o total não é conhecido): "Exibindo 21 - 40".
+ * `before` é quantas linhas vieram nas páginas anteriores (a página pode ter menos linhas que o pedido).
+ */
+export function cursorRangeLabel(before: number, shown: number): string {
+  if (shown === 0) return "Exibindo 0";
+  const format = new Intl.NumberFormat("pt-BR");
+  return `Exibindo ${format.format(before + 1)} - ${format.format(before + shown)}`;
 }
 
 export function pageSlice<T>(rows: readonly T[], page: number, pageSize: number): T[] {

@@ -20,7 +20,7 @@ export function HealthScore({ score, components = [], className }: HealthScorePr
 
   return (
     <div className={cn("flex flex-col gap-6 sm:flex-row sm:items-center", className)}>
-      <div className={cn("relative size-32 shrink-0", intent)} role="img" aria-label={`Health score ${normalized} de 100`}>
+      <div className={cn("relative size-32 shrink-0", intent)} role="img" aria-label={`Saúde do ativo ${normalized} de 100`}>
         <svg className="size-32 -rotate-90" viewBox="0 0 104 104" aria-hidden="true">
           <circle cx="52" cy="52" r="44" fill="none" stroke="currentColor" strokeWidth="8" className="text-muted" />
           <circle cx="52" cy="52" r="44" fill="none" stroke="currentColor" strokeWidth="8" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset} />
@@ -28,11 +28,11 @@ export function HealthScore({ score, components = [], className }: HealthScorePr
         <span className="absolute inset-0 flex items-center justify-center font-mono text-3xl font-semibold tabular-nums">{normalized}</span>
       </div>
       <div className="min-w-0 flex-1">
-        <h3 className="font-medium">Saúde do veículo</h3>
+        <h3 className="font-medium">Saúde do ativo</h3>
         {components.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">Nenhum componente de penalidade. O veículo está com sua saúde integral.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Nenhum motivo de desconto. O ativo está com a saúde completa.</p>
         ) : (
-          <ul className="mt-3 space-y-2" aria-label="Componentes do health score">
+          <ul className="mt-3 space-y-2" aria-label="O que reduziu a saúde do ativo">
             {components.map((component) => (
               <li key={`${component.kind}-${component.label}`} className="flex items-center justify-between gap-4 text-sm">
                 <span className="text-muted-foreground">{component.label}</span>

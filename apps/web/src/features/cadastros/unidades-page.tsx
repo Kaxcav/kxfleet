@@ -505,7 +505,7 @@ export function UnidadesPage() {
                   <span>Permitir que este departamento veja dados protegidos (o acesso fica registrado)</span>
                 </label>
                 <Button type="submit" className="w-full">
-                  <Plus className="mr-1.5 size-4" />
+                  <Plus className="mr-1.5 size-4" aria-hidden="true" />
                   Criar departamento
                 </Button>
               </form>
@@ -643,7 +643,7 @@ export function UnidadesPage() {
                   <span>Exigir assinatura do motorista e do supervisor</span>
                 </label>
                 <Button type="submit" className="w-full">
-                  <Plus className="mr-1.5 size-4" />
+                  <Plus className="mr-1.5 size-4" aria-hidden="true" />
                   Criar setor
                 </Button>
               </form>
