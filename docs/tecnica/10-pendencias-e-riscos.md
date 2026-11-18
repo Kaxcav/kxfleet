@@ -35,6 +35,17 @@ Nada disto impede uma demonstração; tudo isto impede uma operação.
 | Em Aparência da empresa, o campo “Menu lateral” oferece “Recolhido (só ícones)” e “Menu recolhido”, que parecem a mesma coisa | observado | `apps/web/src/features/configuracoes/marca-page.tsx` |
 | Na oficina por link, anexar o mesmo arquivo como nota de peças e como nota de serviços é recusado (o sistema não aceita arquivo repetido). Para a oficina isso é uma surpresa | observado | `apps/web/src/features/public/oficina` |
 
+## Lacunas de segurança e de proteção de dados
+
+Conferidas no código. O detalhe e os arquivos estão no fim de [09 — Segurança e dados pessoais](09-seguranca-e-lgpd.md).
+
+- A trilha de auditoria não é protegida contra alteração no nível do banco.
+- Só a exportação em CSV fica registrada na trilha; a planilha e o PDF não.
+- O sigilo de uma questão não cobre a foto nem a assinatura dela.
+- A troca da chave de cifra não recifra os segredos do login único, do segundo fator e das integrações.
+- Não há apagamento nem anonimização de uma pessoa a pedido.
+- A política de conteúdo do navegador (CSP) não é enviada no ambiente publicado.
+
 ## O que existe e não foi percorrido no navegador
 
 Os caminhos abaixo têm código e, na maioria, teste automático no servidor. Ninguém os clicou de
