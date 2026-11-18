@@ -40,6 +40,77 @@ func (q *Queries) BlockVehicleIfActive(ctx context.Context, id uuid.UUID) (Block
 	return i, err
 }
 
+const checklistSeries = `-- name: ChecklistSeries :many
+select date_trunc($1::text, c.completed_at at time zone $2::text)::timestamp as bucket_start,
+       count(*)::int as total,
+       (count(*) filter (where exists (
+          select 1 from checklist_items ci
+          where ci.checklist_id = c.id and ci.completed_at = c.completed_at and ci.answer = 'nok')))::int as nok_total
+from checklists c
+join checklist_template_versions tv on tv.id = c.template_version_id
+where c.tenant_id = $3
+  and c.completed_at >= $4::timestamptz
+  and c.completed_at < $5::timestamptz
+  and ($6::uuid is null or c.unit_id = $6::uuid)
+  and ($7::uuid is null or c.inspector_user_id = $7::uuid)
+  and ($8::uuid is null or tv.template_id = $8::uuid)
+  and (coalesce(cardinality($9::uuid[]), 0) = 0
+       or c.unit_id = any($9::uuid[]))
+group by 1
+order by 1
+`
+
+type ChecklistSeriesParams struct {
+	Bucket          string             `json:"bucket"`
+	Tz              string             `json:"tz"`
+	TenantID        uuid.UUID          `json:"tenant_id"`
+	FromTs          pgtype.Timestamptz `json:"from_ts"`
+	ToTs            pgtype.Timestamptz `json:"to_ts"`
+	UnitID          *uuid.UUID         `json:"unit_id"`
+	InspectorUserID *uuid.UUID         `json:"inspector_user_id"`
+	TemplateID      *uuid.UUID         `json:"template_id"`
+	ScopeUnitIds    []uuid.UUID        `json:"scope_unit_ids"`
+}
+
+type ChecklistSeriesRow struct {
+	BucketStart pgtype.Timestamp `json:"bucket_start"`
+	Total       int32            `json:"total"`
+	NokTotal    int32            `json:"nok_total"`
+}
+
+// ChecklistSeries — contagem de checklists por bucket no fuso informado, com os
+// mesmos filtros de escopo da listagem. bucket_start sai como timestamp LOCAL (sem
+// fuso) truncado em day/week/month; o Go completa os buckets vazios.
+func (q *Queries) ChecklistSeries(ctx context.Context, arg ChecklistSeriesParams) ([]ChecklistSeriesRow, error) {
+	rows, err := q.db.Query(ctx, checklistSeries,
+		arg.Bucket,
+		arg.Tz,
+		arg.TenantID,
+		arg.FromTs,
+		arg.ToTs,
+		arg.UnitID,
+		arg.InspectorUserID,
+		arg.TemplateID,
+		arg.ScopeUnitIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChecklistSeriesRow{}
+	for rows.Next() {
+		var i ChecklistSeriesRow
+		if err := rows.Scan(&i.BucketStart, &i.Total, &i.NokTotal); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createWorkOrder = `-- name: CreateWorkOrder :one
 insert into work_orders (tenant_id, unit_id, vehicle_id, source_nc_id, title, note, created_by)
 values ($1, $2, $3, $4,
@@ -909,6 +980,71 @@ func (q *Queries) LinkNonconformityWorkOrder(ctx context.Context, arg LinkNoncon
 	return i, err
 }
 
+const listChecklistAnswersForFilter = `-- name: ListChecklistAnswersForFilter :many
+select checklist_id, answer, value_number, value_text, value_options, value_json, confidential
+from checklist_items
+where tenant_id = $1
+  and item_code = $2
+  and completed_at >= $3
+  and completed_at <= $4
+  and checklist_id = any($5::uuid[])
+`
+
+type ListChecklistAnswersForFilterParams struct {
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	ItemCode       string             `json:"item_code"`
+	MinCompletedAt pgtype.Timestamptz `json:"min_completed_at"`
+	MaxCompletedAt pgtype.Timestamptz `json:"max_completed_at"`
+	ChecklistIds   []uuid.UUID        `json:"checklist_ids"`
+}
+
+type ListChecklistAnswersForFilterRow struct {
+	ChecklistID  uuid.UUID      `json:"checklist_id"`
+	Answer       string         `json:"answer"`
+	ValueNumber  pgtype.Numeric `json:"value_number"`
+	ValueText    pgtype.Text    `json:"value_text"`
+	ValueOptions []string       `json:"value_options"`
+	ValueJson    []byte         `json:"value_json"`
+	Confidential bool           `json:"confidential"`
+}
+
+// ListChecklistAnswersForFilter — respostas de UM item (filtro por questão) dos
+// checklists de um lote; completed_at limita a varredura às partições do lote.
+// Inclui os sigilosos (confidential) só para o Go poder descartá-los: nunca há valor.
+func (q *Queries) ListChecklistAnswersForFilter(ctx context.Context, arg ListChecklistAnswersForFilterParams) ([]ListChecklistAnswersForFilterRow, error) {
+	rows, err := q.db.Query(ctx, listChecklistAnswersForFilter,
+		arg.TenantID,
+		arg.ItemCode,
+		arg.MinCompletedAt,
+		arg.MaxCompletedAt,
+		arg.ChecklistIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListChecklistAnswersForFilterRow{}
+	for rows.Next() {
+		var i ListChecklistAnswersForFilterRow
+		if err := rows.Scan(
+			&i.ChecklistID,
+			&i.Answer,
+			&i.ValueNumber,
+			&i.ValueText,
+			&i.ValueOptions,
+			&i.ValueJson,
+			&i.Confidential,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listChecklistItems = `-- name: ListChecklistItems :many
 
 select id, checklist_id, completed_at, tenant_id, section_code, item_code, answer,
@@ -1216,8 +1352,13 @@ select c.id, c.tenant_id, c.unit_id, c.template_version_id, c.inspector_user_id,
        c.synced_at, c.metadata, c.created_at,
        u.name as unit_name,
        insp.name as inspector_name,
-       pv.plate as vehicle_plate
+       pv.plate as vehicle_plate,
+       tv.template_id as template_id,
+       tpl.name as template_name,
+       nk.n as nok_count
 from checklists c
+join checklist_template_versions tv on tv.id = c.template_version_id
+join checklist_templates tpl on tpl.id = tv.template_id
 left join units u on u.id = c.unit_id
 left join users insp on insp.id = c.inspector_user_id
 left join lateral (
@@ -1227,6 +1368,11 @@ left join lateral (
   where cv.checklist_id = c.id and cv.completed_at = c.completed_at and cv.role = 'primary'
   limit 1
 ) pv on true
+left join lateral (
+  select count(*)::int as n
+  from checklist_items ci
+  where ci.checklist_id = c.id and ci.completed_at = c.completed_at and ci.answer = 'nok'
+) nk on true
 where c.tenant_id = $1
   and ($2::uuid is null or c.unit_id = $2::uuid)
   and ($3::uuid is null or c.inspector_user_id = $3::uuid)
@@ -1237,12 +1383,19 @@ where c.tenant_id = $1
         select 1 from checklist_vehicles cvf
         where cvf.checklist_id = c.id and cvf.completed_at = c.completed_at
           and cvf.vehicle_id = $7::uuid))
-  and (coalesce(cardinality($8::uuid[]), 0) = 0
-       or c.unit_id = any($8::uuid[]))
-  and ($9::timestamptz is null
-       or (c.completed_at, c.id) < ($9::timestamptz, $10::uuid))
+  and ($8::uuid is null or tv.template_id = $8::uuid)
+  and ($9::boolean is not true or coalesce(nk.n, 0) > 0)
+  and ($10::text is null or exists (
+        select 1 from checklist_items cif
+        where cif.tenant_id = c.tenant_id and cif.item_code = $10::text
+          and cif.completed_at = c.completed_at and cif.checklist_id = c.id
+          and cif.confidential = false))
+  and (coalesce(cardinality($11::uuid[]), 0) = 0
+       or c.unit_id = any($11::uuid[]))
+  and ($12::timestamptz is null
+       or (c.completed_at, c.id) < ($12::timestamptz, $13::uuid))
 order by c.completed_at desc, c.id desc
-limit $11
+limit $14
 `
 
 type ListChecklistsParams struct {
@@ -1253,6 +1406,9 @@ type ListChecklistsParams struct {
 	FromTs          pgtype.Timestamptz `json:"from_ts"`
 	ToTs            pgtype.Timestamptz `json:"to_ts"`
 	VehicleID       *uuid.UUID         `json:"vehicle_id"`
+	TemplateID      *uuid.UUID         `json:"template_id"`
+	Attention       pgtype.Bool        `json:"attention"`
+	FilterItemCode  pgtype.Text        `json:"filter_item_code"`
 	ScopeUnitIds    []uuid.UUID        `json:"scope_unit_ids"`
 	CursorTs        pgtype.Timestamptz `json:"cursor_ts"`
 	CursorID        *uuid.UUID         `json:"cursor_id"`
@@ -1285,11 +1441,19 @@ type ListChecklistsRow struct {
 	UnitName          pgtype.Text        `json:"unit_name"`
 	InspectorName     pgtype.Text        `json:"inspector_name"`
 	VehiclePlate      string             `json:"vehicle_plate"`
+	TemplateID        uuid.UUID          `json:"template_id"`
+	TemplateName      string             `json:"template_name"`
+	NokCount          int32              `json:"nok_count"`
 }
 
-// ListChecklists enriquecida: unit_name, inspector_name e placa do veículo
-// primário (lateral). Keyset por (completed_at, id) desc; filtro de escopo de
-// unidades no padrão catalog (lista vazia = sem filtro… o handler nem chama).
+// ListChecklists enriquecida: unit_name, inspector_name, placa do veículo
+// primário (lateral), formulário (template_id/template_name da versão respondida)
+// e nok_count (respostas não conformes, lateral por checklist). Keyset por
+// (completed_at, id) desc; filtro de escopo de unidades no padrão catalog (lista
+// vazia = sem filtro… o handler nem chama).
+// filter_item_code (filtro por questão): pré-filtro barato — só checklists que têm
+// o item e que NÃO é sigiloso; a comparação do texto da resposta é feita em Go
+// (rótulos de opções vêm do schema da versão) sobre esta página, ver checklists.go.
 func (q *Queries) ListChecklists(ctx context.Context, arg ListChecklistsParams) ([]ListChecklistsRow, error) {
 	rows, err := q.db.Query(ctx, listChecklists,
 		arg.TenantID,
@@ -1299,6 +1463,9 @@ func (q *Queries) ListChecklists(ctx context.Context, arg ListChecklistsParams) 
 		arg.FromTs,
 		arg.ToTs,
 		arg.VehicleID,
+		arg.TemplateID,
+		arg.Attention,
+		arg.FilterItemCode,
 		arg.ScopeUnitIds,
 		arg.CursorTs,
 		arg.CursorID,
@@ -1337,6 +1504,9 @@ func (q *Queries) ListChecklists(ctx context.Context, arg ListChecklistsParams) 
 			&i.UnitName,
 			&i.InspectorName,
 			&i.VehiclePlate,
+			&i.TemplateID,
+			&i.TemplateName,
+			&i.NokCount,
 		); err != nil {
 			return nil, err
 		}

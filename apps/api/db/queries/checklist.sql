@@ -22,9 +22,14 @@ select id, tenant_id, unit_id, template_version_id, inspector_user_id, device_id
 from checklists where tenant_id = sqlc.arg(tenant_id) and client_id = sqlc.arg(client_id)
 limit 1;
 
--- ListChecklists enriquecida: unit_name, inspector_name e placa do veículo
--- primário (lateral). Keyset por (completed_at, id) desc; filtro de escopo de
--- unidades no padrão catalog (lista vazia = sem filtro… o handler nem chama).
+-- ListChecklists enriquecida: unit_name, inspector_name, placa do veículo
+-- primário (lateral), formulário (template_id/template_name da versão respondida)
+-- e nok_count (respostas não conformes, lateral por checklist). Keyset por
+-- (completed_at, id) desc; filtro de escopo de unidades no padrão catalog (lista
+-- vazia = sem filtro… o handler nem chama).
+-- filter_item_code (filtro por questão): pré-filtro barato — só checklists que têm
+-- o item e que NÃO é sigiloso; a comparação do texto da resposta é feita em Go
+-- (rótulos de opções vêm do schema da versão) sobre esta página, ver checklists.go.
 -- name: ListChecklists :many
 select c.id, c.tenant_id, c.unit_id, c.template_version_id, c.inspector_user_id, c.device_id, c.client_id,
        c.result, c.started_at, c.completed_at, c.submitted_at, c.geo_start_lat, c.geo_start_lng,
@@ -32,8 +37,13 @@ select c.id, c.tenant_id, c.unit_id, c.template_version_id, c.inspector_user_id,
        c.synced_at, c.metadata, c.created_at,
        u.name as unit_name,
        insp.name as inspector_name,
-       pv.plate as vehicle_plate
+       pv.plate as vehicle_plate,
+       tv.template_id as template_id,
+       tpl.name as template_name,
+       nk.n as nok_count
 from checklists c
+join checklist_template_versions tv on tv.id = c.template_version_id
+join checklist_templates tpl on tpl.id = tv.template_id
 left join units u on u.id = c.unit_id
 left join users insp on insp.id = c.inspector_user_id
 left join lateral (
@@ -43,6 +53,11 @@ left join lateral (
   where cv.checklist_id = c.id and cv.completed_at = c.completed_at and cv.role = 'primary'
   limit 1
 ) pv on true
+left join lateral (
+  select count(*)::int as n
+  from checklist_items ci
+  where ci.checklist_id = c.id and ci.completed_at = c.completed_at and ci.answer = 'nok'
+) nk on true
 where c.tenant_id = sqlc.arg(tenant_id)
   and (sqlc.narg(unit_id)::uuid is null or c.unit_id = sqlc.narg(unit_id)::uuid)
   and (sqlc.narg(inspector_user_id)::uuid is null or c.inspector_user_id = sqlc.narg(inspector_user_id)::uuid)
@@ -53,12 +68,53 @@ where c.tenant_id = sqlc.arg(tenant_id)
         select 1 from checklist_vehicles cvf
         where cvf.checklist_id = c.id and cvf.completed_at = c.completed_at
           and cvf.vehicle_id = sqlc.narg(vehicle_id)::uuid))
+  and (sqlc.narg(template_id)::uuid is null or tv.template_id = sqlc.narg(template_id)::uuid)
+  and (sqlc.narg(attention)::boolean is not true or coalesce(nk.n, 0) > 0)
+  and (sqlc.narg(filter_item_code)::text is null or exists (
+        select 1 from checklist_items cif
+        where cif.tenant_id = c.tenant_id and cif.item_code = sqlc.narg(filter_item_code)::text
+          and cif.completed_at = c.completed_at and cif.checklist_id = c.id
+          and cif.confidential = false))
   and (coalesce(cardinality(sqlc.arg(scope_unit_ids)::uuid[]), 0) = 0
        or c.unit_id = any(sqlc.arg(scope_unit_ids)::uuid[]))
   and (sqlc.narg(cursor_ts)::timestamptz is null
        or (c.completed_at, c.id) < (sqlc.narg(cursor_ts)::timestamptz, sqlc.narg(cursor_id)::uuid))
 order by c.completed_at desc, c.id desc
 limit sqlc.arg(lim);
+
+-- ListChecklistAnswersForFilter — respostas de UM item (filtro por questão) dos
+-- checklists de um lote; completed_at limita a varredura às partições do lote.
+-- Inclui os sigilosos (confidential) só para o Go poder descartá-los: nunca há valor.
+-- name: ListChecklistAnswersForFilter :many
+select checklist_id, answer, value_number, value_text, value_options, value_json, confidential
+from checklist_items
+where tenant_id = sqlc.arg(tenant_id)
+  and item_code = sqlc.arg(item_code)
+  and completed_at >= sqlc.arg(min_completed_at)
+  and completed_at <= sqlc.arg(max_completed_at)
+  and checklist_id = any(sqlc.arg(checklist_ids)::uuid[]);
+
+-- ChecklistSeries — contagem de checklists por bucket no fuso informado, com os
+-- mesmos filtros de escopo da listagem. bucket_start sai como timestamp LOCAL (sem
+-- fuso) truncado em day/week/month; o Go completa os buckets vazios.
+-- name: ChecklistSeries :many
+select date_trunc(sqlc.arg(bucket)::text, c.completed_at at time zone sqlc.arg(tz)::text)::timestamp as bucket_start,
+       count(*)::int as total,
+       (count(*) filter (where exists (
+          select 1 from checklist_items ci
+          where ci.checklist_id = c.id and ci.completed_at = c.completed_at and ci.answer = 'nok')))::int as nok_total
+from checklists c
+join checklist_template_versions tv on tv.id = c.template_version_id
+where c.tenant_id = sqlc.arg(tenant_id)
+  and c.completed_at >= sqlc.arg(from_ts)::timestamptz
+  and c.completed_at < sqlc.arg(to_ts)::timestamptz
+  and (sqlc.narg(unit_id)::uuid is null or c.unit_id = sqlc.narg(unit_id)::uuid)
+  and (sqlc.narg(inspector_user_id)::uuid is null or c.inspector_user_id = sqlc.narg(inspector_user_id)::uuid)
+  and (sqlc.narg(template_id)::uuid is null or tv.template_id = sqlc.narg(template_id)::uuid)
+  and (coalesce(cardinality(sqlc.arg(scope_unit_ids)::uuid[]), 0) = 0
+       or c.unit_id = any(sqlc.arg(scope_unit_ids)::uuid[]))
+group by 1
+order by 1;
 
 -- GetPrevCompletedAt — último checklist aceito que incluiu o veículo (qualquer
 -- papel), anterior a before_ts; base do days_since_prev (decisão #16: lido dos

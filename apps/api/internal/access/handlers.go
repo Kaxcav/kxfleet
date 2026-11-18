@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/redis/go-redis/v9"
 
 	genapi "kxfleet/api/internal/gen/api"
 	dbgen "kxfleet/api/internal/gen/db"
@@ -29,6 +32,18 @@ import (
 // ssoReauthWindow: conta só com SSO confirma a identidade com sessão iniciada há
 // menos que isto.
 const ssoReauthWindow = 15 * time.Minute
+
+// Limite de tentativas da confirmação de identidade: depois de 5 senhas erradas
+// em 15 minutos para o mesmo usuário, 429 até a janela passar.
+const (
+	confirmMaxFails = 5
+	confirmWindow   = 15 * time.Minute
+)
+
+// NewConfirmAttemptGuard monta o guarda de tentativas sobre o Redis da API.
+func NewConfirmAttemptGuard(rdb *redis.Client) *auth.AttemptGuard {
+	return auth.NewAttemptGuard(rdb, confirmMaxFails, confirmWindow)
+}
 
 // API implementa as operações access* da StrictServerInterface.
 type API struct {
@@ -47,6 +62,8 @@ type apiErr struct {
 	title  string
 	detail string
 	fields []FieldError
+	// retryAfter > 0 vira o cabeçalho Retry-After (429).
+	retryAfter time.Duration
 }
 
 func (e *apiErr) Error() string { return e.code + ": " + e.detail }
@@ -412,8 +429,30 @@ func (a *API) confirmIdentity(ctx context.Context, p httpx.Principal, password *
 		if password == nil || *password == "" {
 			return &apiErr{status: 401, code: "reauth_required", title: "Confirmação necessária", detail: "informe a sua senha para publicar"}
 		}
+		guardKey := "access-confirm:" + p.UserID.String()
+		if g := a.svc.attempts; g != nil {
+			blocked, wait, gerr := g.Blocked(ctx, guardKey)
+			if gerr != nil {
+				// fail-open com log, como os demais limites: o Redis fora do ar não trava a publicação
+				slog.Error("access: limite de tentativas indisponível", "err", gerr)
+			} else if blocked {
+				return &apiErr{status: 429, code: "too_many_attempts", title: "Muitas tentativas",
+					detail:     "senha incorreta várias vezes; aguarde para tentar de novo",
+					retryAfter: wait}
+			}
+		}
 		if auth.VerifyPassword(*password, hash) != nil {
+			if g := a.svc.attempts; g != nil {
+				if gerr := g.RegisterFail(ctx, guardKey); gerr != nil {
+					slog.Error("access: registrar falha de senha", "err", gerr)
+				}
+			}
 			return &apiErr{status: 401, code: httpx.CodeInvalidCreds, title: "Não autenticado", detail: "senha incorreta"}
+		}
+		if g := a.svc.attempts; g != nil {
+			if gerr := g.Reset(ctx, guardKey); gerr != nil {
+				slog.Error("access: zerar falhas de senha", "err", gerr)
+			}
 		}
 		return nil
 	}
@@ -426,7 +465,11 @@ func (a *API) confirmIdentity(ctx context.Context, p httpx.Principal, password *
 
 func (a *API) PublishAccessPolicyDraft(ctx context.Context, request genapi.PublishAccessPolicyDraftRequestObject) (genapi.PublishAccessPolicyDraftResponseObject, error) {
 	fail := func(e *apiErr) (genapi.PublishAccessPolicyDraftResponseObject, error) {
-		return genapi.PublishAccessPolicyDraftdefaultApplicationProblemPlusJSONResponse{StatusCode: e.status, Body: e.problem()}, nil
+		var out genapi.PublishAccessPolicyDraftResponseObject = genapi.PublishAccessPolicyDraftdefaultApplicationProblemPlusJSONResponse{StatusCode: e.status, Body: e.problem()}
+		if e.retryAfter > 0 {
+			out = retryAfterPublish{inner: out, seconds: int(e.retryAfter.Seconds()) + 1}
+		}
+		return out, nil
 	}
 	p, ae := adminPrincipal(ctx)
 	if ae != nil {
@@ -642,4 +685,16 @@ func (a *API) RestoreAccessPolicyVersion(ctx context.Context, request genapi.Res
 				(&apiErr{status: 404, code: httpx.CodeNotFound, title: "Não encontrado", detail: "versão inexistente"}).problem())}, nil
 	}
 	return genapi.RestoreAccessPolicyVersion200JSONResponse(state), nil
+}
+
+// retryAfterPublish acrescenta Retry-After à resposta de problema do publish (o
+// contrato "default" não declara cabeçalhos, então o envelope é nosso).
+type retryAfterPublish struct {
+	inner   genapi.PublishAccessPolicyDraftResponseObject
+	seconds int
+}
+
+func (r retryAfterPublish) VisitPublishAccessPolicyDraftResponse(w http.ResponseWriter) error {
+	w.Header().Set("Retry-After", strconv.Itoa(r.seconds))
+	return r.inner.VisitPublishAccessPolicyDraftResponse(w)
 }

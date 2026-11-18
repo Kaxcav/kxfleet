@@ -52,6 +52,9 @@ func (h *API) ListTemplates(ctx context.Context, request genapi.ListTemplatesReq
 		for _, t := range rows {
 			page.Items = append(page.Items, mapTemplate(t))
 		}
+		if err := enrichTemplates(ctx, q, p.ActiveTenantID, page.Items); err != nil {
+			return err
+		}
 		if len(rows) == limit {
 			next := rows[len(rows)-1].ID.String()
 			page.NextCursor = &next
@@ -62,6 +65,41 @@ func (h *API) ListTemplates(ctx context.Context, request genapi.ListTemplatesReq
 		return nil, fmt.Errorf("handler list templates: %w", err)
 	}
 	return genapi.ListTemplates200JSONResponse(page), nil
+}
+
+// enrichTemplates preenche description, checklists_last_30d e has_draft da lista
+// de formulários com UMA consulta agregada para a página inteira (sem N+1).
+func enrichTemplates(ctx context.Context, q *dbgen.Queries, tenantID uuid.UUID, items []genapi.Template) error {
+	if len(items) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(items))
+	for i, t := range items {
+		ids[i] = t.Id
+	}
+	extras, err := q.ListTemplateExtras(ctx, dbgen.ListTemplateExtrasParams{TenantID: tenantID, TemplateIds: ids})
+	if err != nil {
+		return fmt.Errorf("templates: extras da lista: %w", err)
+	}
+	byID := make(map[uuid.UUID]dbgen.ListTemplateExtrasRow, len(extras))
+	for _, e := range extras {
+		byID[e.TemplateID] = e
+	}
+	for i := range items {
+		if e, ok := byID[items[i].Id]; ok {
+			applyTemplateExtras(&items[i], e)
+		}
+	}
+	return nil
+}
+
+func applyTemplateExtras(t *genapi.Template, e dbgen.ListTemplateExtrasRow) {
+	desc := e.Description
+	count := int(e.ChecklistsLast30d)
+	draft := e.HasDraft
+	t.Description = &desc
+	t.ChecklistsLast30d = &count
+	t.HasDraft = &draft
 }
 
 // CreateTemplate — POST /templates (admin): nasce active, current_version 0.

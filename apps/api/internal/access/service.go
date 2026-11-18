@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	dbgen "kxfleet/api/internal/gen/db"
+	"kxfleet/api/internal/platform/auth"
 	kxdb "kxfleet/api/internal/platform/db"
 )
 
@@ -71,6 +72,9 @@ const maxCacheEntries = 4096
 // (versão publicada + documento) e compilação em cache por (tenant, versão).
 type Service struct {
 	pools *kxdb.Pools
+	// attempts limita as falhas de senha na confirmação de identidade (Redis,
+	// compartilhado entre instâncias). nil = sem limite (testes sem Redis).
+	attempts *auth.AttemptGuard
 
 	mu    sync.RWMutex
 	cache map[cacheKey]*Policy
@@ -80,6 +84,9 @@ type Service struct {
 func NewService(pools *kxdb.Pools) *Service {
 	return &Service{pools: pools, cache: map[cacheKey]*Policy{}}
 }
+
+// SetAttemptGuard liga o limite de tentativas da confirmação de identidade.
+func (s *Service) SetAttemptGuard(g *auth.AttemptGuard) { s.attempts = g }
 
 // Policy devolve a política publicada do tenant (sem versão publicada = política
 // vazia, tudo ligado). Reusa a lida no mesmo contexto de requisição.

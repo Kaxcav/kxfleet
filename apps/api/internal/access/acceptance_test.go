@@ -62,6 +62,7 @@ type env struct {
 type resp struct {
 	status int
 	body   []byte
+	header http.Header
 }
 
 func (r resp) json(t *testing.T) map[string]any {
@@ -161,6 +162,7 @@ func newEnv(t *testing.T) *env {
 	opsSvc := ops.NewService(pools, fieldKey, "k1", nil)
 
 	accessSvc := access.NewService(pools)
+	accessSvc.SetAttemptGuard(access.NewConfirmAttemptGuard(rdb))
 	catSvc.SetPolicy(accessSvc)
 	clSvc.SetPolicy(accessSvc)
 	opsSvc.SetPolicy(accessSvc)
@@ -196,7 +198,7 @@ func (e *env) do(t *testing.T, method, path string, body any, hdrs map[string]st
 	defer func() { _ = res.Body.Close() }()
 	data, err := io.ReadAll(res.Body)
 	require.NoError(t, err)
-	return resp{status: res.StatusCode, body: data}
+	return resp{status: res.StatusCode, body: data, header: res.Header}
 }
 
 type session struct {

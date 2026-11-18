@@ -17,6 +17,7 @@ import (
 type schemaLabels struct {
 	options      map[string]map[string]string // item → opção → rótulo
 	appointments map[string]map[string]string // item → apontamento → rótulo
+	types        map[string]genapi.ItemType   // item → tipo (filtro por questão: itens de conformidade)
 }
 
 func newSchemaLabels(schemaJSON []byte) *schemaLabels {
@@ -27,9 +28,11 @@ func newSchemaLabels(schemaJSON []byte) *schemaLabels {
 	l := &schemaLabels{
 		options:      map[string]map[string]string{},
 		appointments: map[string]map[string]string{},
+		types:        map[string]genapi.ItemType{},
 	}
 	for _, sec := range schema.Sections {
 		for _, item := range sec.Items {
+			l.types[item.Code] = item.Type
 			if item.Options != nil {
 				m := make(map[string]string, len(*item.Options))
 				for _, o := range *item.Options {

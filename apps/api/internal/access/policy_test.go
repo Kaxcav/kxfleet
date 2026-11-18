@@ -12,7 +12,7 @@ func TestCatalogIntegrity(t *testing.T) {
 		require.NotEmpty(t, tg.Label, tg.ID)
 		require.NotEmpty(t, tg.Consequence, tg.ID)
 		require.Contains(t, []string{OriginAnterior, OriginNovo}, tg.Origin, tg.ID)
-		require.Contains(t, []string{GroupModulos, GroupIA, GroupAutomacoes, GroupSaidas, GroupAplicativo}, tg.Group, tg.ID)
+		require.Contains(t, []string{GroupModulos, GroupIA, GroupAutomacoes, GroupSaidas, GroupAplicativo, GroupAjuda}, tg.Group, tg.ID)
 		require.False(t, seen[tg.ID], "id duplicado %s", tg.ID)
 		seen[tg.ID] = true
 		require.False(t, IsCore(tg.ID), "%s não pode ser de núcleo", tg.ID)
@@ -21,7 +21,7 @@ func TestCatalogIntegrity(t *testing.T) {
 			require.True(t, ok, "mãe inexistente de %s", tg.ID)
 		}
 	}
-	require.Len(t, Toggles(), 27)
+	require.Len(t, Toggles(), 28)
 }
 
 func TestEffectiveDefaultAllOn(t *testing.T) {
@@ -57,7 +57,7 @@ func TestPolicyEnabledAndProjection(t *testing.T) {
 	var none *Policy
 	require.True(t, none.Enabled(KeyFinanceiro), "sem política = ligado")
 	require.Equal(t, 0, none.Version())
-	require.Len(t, none.Projection(), 27)
+	require.Len(t, none.Projection(), 28)
 
 	p := NewPolicy(3, Document{Modules: map[string]bool{KeyFinanceiro: false}})
 	require.Equal(t, 3, p.Version())
@@ -257,4 +257,21 @@ func TestOperationRuleTable(t *testing.T) {
 	}
 	// QueryDashboard: o dashboard de vistorias é compartilhado com a Visão histórica
 	require.Equal(t, all(KeyIndicadores), OperationRule("QueryDashboard", nil))
+}
+
+// ajuda.treinamento: chave nova, aplicada pelo site (projeção), ligada por padrão.
+func TestAjudaTreinamentoKey(t *testing.T) {
+	tg, ok := Lookup(KeyAjudaTreinamento)
+	require.True(t, ok)
+	require.Equal(t, "ajuda.treinamento", tg.ID)
+	require.Equal(t, GroupAjuda, tg.Group)
+	require.Equal(t, "ajuda", tg.Group)
+	require.Equal(t, "Treinamento na tela", tg.Label)
+	require.Equal(t, OriginNovo, tg.Origin)
+	require.Equal(t, "Os balões de treinamento deixam de aparecer para todos da empresa. A página Ajuda continua disponível.", tg.Consequence)
+	require.True(t, Effective(Document{})[KeyAjudaTreinamento], "padrão ligada")
+	require.False(t, NewPolicy(1, Document{Modules: map[string]bool{KeyAjudaTreinamento: false}}).Enabled(KeyAjudaTreinamento))
+	pts := Points(KeyAjudaTreinamento)
+	require.Len(t, pts, 1)
+	require.Equal(t, PointProjection, pts[0].Kind)
 }

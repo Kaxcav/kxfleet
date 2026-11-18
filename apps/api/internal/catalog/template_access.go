@@ -117,6 +117,11 @@ func (h *API) GetTemplate(ctx context.Context, request genapi.GetTemplateRequest
 			return fmt.Errorf("template: ler: %w", err)
 		}
 		out = mapTemplate(t)
+		one := []genapi.Template{out}
+		if err := enrichTemplates(ctx, q, p.ActiveTenantID, one); err != nil {
+			return err
+		}
+		out = one[0]
 		return nil
 	})
 	if err != nil {

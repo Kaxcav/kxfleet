@@ -12,7 +12,7 @@ const (
 	// PointHook: ponto fora de rota (ingestão, revisão de detecção, robô, alertas).
 	PointHook PointKind = "gancho"
 	// PointProjection: aplicada pelo cliente a partir da projeção de /me/access e
-	// /sync/reference (chaves app.*; o servidor não rejeita trabalho de campo).
+	// /sync/reference (chaves app.* e ajuda.*; o servidor não rejeita trabalho de campo).
 	PointProjection PointKind = "projecao"
 )
 
@@ -40,6 +40,7 @@ var hookPoints = map[string][]Point{
 var projectionKeys = []string{
 	KeyAppChecklistsRealizados, KeyAppLeituraCodigo, KeyAppVideo,
 	KeyAppUmaQuestaoPorTela, KeyAppReplicarPorPlaca,
+	KeyAjudaTreinamento, // aplicada pelo site (balões de treinamento), via /me/access
 }
 
 // Points devolve os pontos de aplicação registrados de uma chave: rotas em que ela

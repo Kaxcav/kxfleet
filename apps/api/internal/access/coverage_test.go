@@ -53,9 +53,9 @@ func TestHookPointsAreWiredInSource(t *testing.T) {
 			require.Contains(t, string(raw), c, "%s: %s deveria referenciar %s", key, h.File, c)
 		}
 	}
-	// as chaves app.* são só de projeção (o app aplica)
+	// as chaves app.* e ajuda.* são só de projeção (o app/site aplica)
 	for _, key := range []string{access.KeyAppChecklistsRealizados, access.KeyAppLeituraCodigo, access.KeyAppVideo,
-		access.KeyAppUmaQuestaoPorTela, access.KeyAppReplicarPorPlaca} {
+		access.KeyAppUmaQuestaoPorTela, access.KeyAppReplicarPorPlaca, access.KeyAjudaTreinamento} {
 		pts := access.Points(key)
 		require.Len(t, pts, 1, key)
 		require.Equal(t, access.PointProjection, pts[0].Kind)
@@ -95,7 +95,7 @@ var coreOperations = map[string]string{
 	"updateTemplateVersionSchema": "formulários", "publishTemplateVersion": "formulários", "archiveTemplate": "formulários",
 	"listNCCategories": "não conformidades", "syncReference": "sincronização", "ingestSyncBatch": "sincronização",
 	"presignPhotos": "sincronização", "confirmPhotos": "sincronização",
-	"listChecklists": "vistorias", "getChecklist": "vistorias", "revealConfidentialItem": "vistorias",
+	"listChecklists": "vistorias", "getChecklistSeries": "vistorias", "getChecklist": "vistorias", "revealConfidentialItem": "vistorias",
 	"listChecklistReveals": "vistorias", "listNonconformities": "não conformidades",
 	"getNonconformity": "não conformidades", "updateNonconformity": "não conformidades",
 	"createWorkOrderFromNC": "não conformidades", "getToday": "Hoje (núcleo)", "stream": "tempo real",

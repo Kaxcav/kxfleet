@@ -166,6 +166,7 @@ func run() error {
 
 	// Central de controle: leitor da política (chaves liga/desliga) compartilhado pelos módulos.
 	accessSvc := access.NewService(pools)
+	accessSvc.SetAttemptGuard(access.NewConfirmAttemptGuard(rdb))
 	catSvc.SetPolicy(accessSvc)
 	clSvc.SetPolicy(accessSvc)
 	alertEngine.SetPolicy(accessSvc)

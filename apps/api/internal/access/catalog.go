@@ -21,6 +21,7 @@ const (
 	GroupAutomacoes = "automacoes"
 	GroupSaidas     = "saidas"
 	GroupAplicativo = "aplicativo"
+	GroupAjuda      = "ajuda"
 )
 
 // Origens (AccessToggle.origin no contrato).
@@ -62,6 +63,8 @@ const (
 	KeyAppVideo                = "app.video"
 	KeyAppUmaQuestaoPorTela    = "app.uma_questao_por_tela"
 	KeyAppReplicarPorPlaca     = "app.replicar_por_placa"
+
+	KeyAjudaTreinamento = "ajuda.treinamento"
 )
 
 // Toggle é uma chave do catálogo. Todas nascem ligadas.
@@ -172,6 +175,10 @@ var toggles = []Toggle{
 	{ID: KeyAppReplicarPorPlaca, Group: GroupAplicativo, Label: "Replicar checklist por placa", Origin: OriginAnterior,
 		Description: "Gerar o mesmo checklist para várias placas.",
 		Consequence: "O aplicativo gera um único checklist."},
+
+	{ID: KeyAjudaTreinamento, Group: GroupAjuda, Label: "Treinamento na tela", Origin: OriginNovo,
+		Description: "Balões de treinamento que ensinam o uso de cada tela do site.",
+		Consequence: "Os balões de treinamento deixam de aparecer para todos da empresa. A página Ajuda continua disponível."},
 }
 
 // coreKeys são ids de núcleo (nunca desligam) e das chaves que saíram do catálogo:

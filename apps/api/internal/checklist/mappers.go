@@ -170,7 +170,37 @@ func mapChecklistSummary(r dbgen.ListChecklistsRow) genapi.ChecklistSummary {
 		plate := r.VehiclePlate
 		out.VehiclePlate = &plate
 	}
+	templateID := r.TemplateID
+	templateName := r.TemplateName
+	nok := int(r.NokCount)
+	out.TemplateId = &templateID
+	out.TemplateName = &templateName
+	out.NokCount = &nok
+	out.SyncedAt = timePtr(r.SyncedAt)
+	out.Address = summaryAddress(r)
 	return out
+}
+
+// summaryAddress: nome da filial (unidade) do checklist; sem filial, as
+// coordenadas de fim (ou de início) como "lat, lng" com 5 casas. Sem nada, nil.
+// Nenhum serviço externo de endereço é chamado.
+func summaryAddress(r dbgen.ListChecklistsRow) *string {
+	if r.UnitName.Valid && r.UnitName.String != "" {
+		name := r.UnitName.String
+		return &name
+	}
+	switch {
+	case r.GeoEndLat.Valid && r.GeoEndLng.Valid:
+		return formatCoords(r.GeoEndLat.Float64, r.GeoEndLng.Float64)
+	case r.GeoStartLat.Valid && r.GeoStartLng.Valid:
+		return formatCoords(r.GeoStartLat.Float64, r.GeoStartLng.Float64)
+	}
+	return nil
+}
+
+func formatCoords(lat, lng float64) *string {
+	s := fmt.Sprintf("%.5f, %.5f", lat, lng)
+	return &s
 }
 
 func mapChecklistPhoto(p dbgen.ChecklistPhoto, url *string) genapi.ChecklistPhoto {

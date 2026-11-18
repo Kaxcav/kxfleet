@@ -895,6 +895,72 @@ func (q *Queries) ListReferenceVersions(ctx context.Context, dollar_1 []uuid.UUI
 	return items, nil
 }
 
+const listTemplateExtras = `-- name: ListTemplateExtras :many
+with counts as (
+  select cv.template_id, count(*)::int as n
+  from checklists c
+  join checklist_template_versions cv on cv.id = c.template_version_id
+  where c.tenant_id = $1
+    and c.completed_at >= now() - interval '30 days'
+    and cv.template_id = any($2::uuid[])
+  group by cv.template_id
+)
+select t.id as template_id,
+       coalesce((
+         select v.schema #>> '{settings,description}'
+         from checklist_template_versions v
+         where v.template_id = t.id
+         order by case v.status when 'draft' then 0 when 'published' then 1 else 2 end, v.version desc
+         limit 1), '')::text as description,
+       exists (select 1 from checklist_template_versions d
+               where d.template_id = t.id and d.status = 'draft') as has_draft,
+       coalesce(counts.n, 0)::int as checklists_last_30d
+from checklist_templates t
+left join counts on counts.template_id = t.id
+where t.tenant_id = $1 and t.id = any($2::uuid[])
+`
+
+type ListTemplateExtrasParams struct {
+	TenantID    uuid.UUID   `json:"tenant_id"`
+	TemplateIds []uuid.UUID `json:"template_ids"`
+}
+
+type ListTemplateExtrasRow struct {
+	TemplateID        uuid.UUID `json:"template_id"`
+	Description       string    `json:"description"`
+	HasDraft          bool      `json:"has_draft"`
+	ChecklistsLast30d int32     `json:"checklists_last_30d"`
+}
+
+// ListTemplateExtras — campos da lista de formulários em UMA consulta por página:
+// description (settings.description da versão mais recente: rascunho se houver, senão
+// publicada, senão a de maior número), has_draft e checklists_last_30d (por template,
+// via versões; a janela de 30 dias poda as partições mensais de checklists).
+func (q *Queries) ListTemplateExtras(ctx context.Context, arg ListTemplateExtrasParams) ([]ListTemplateExtrasRow, error) {
+	rows, err := q.db.Query(ctx, listTemplateExtras, arg.TenantID, arg.TemplateIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTemplateExtrasRow{}
+	for rows.Next() {
+		var i ListTemplateExtrasRow
+		if err := rows.Scan(
+			&i.TemplateID,
+			&i.Description,
+			&i.HasDraft,
+			&i.ChecklistsLast30d,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTemplateVersions = `-- name: ListTemplateVersions :many
 select id, tenant_id, template_id, version, status, schema, published_at, published_by, superseded_at, created_at, updated_at
 from checklist_template_versions

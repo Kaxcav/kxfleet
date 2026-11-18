@@ -164,6 +164,13 @@ func (c combinedHandlers) ListChecklists(ctx context.Context, request genapi.Lis
 	return c.cl.ListChecklists(ctx, request)
 }
 
+func (c combinedHandlers) GetChecklistSeries(ctx context.Context, request genapi.GetChecklistSeriesRequestObject) (genapi.GetChecklistSeriesResponseObject, error) {
+	if c.cl == nil {
+		return nil, errNotImplemented
+	}
+	return c.cl.GetChecklistSeries(ctx, request)
+}
+
 func (c combinedHandlers) GetChecklist(ctx context.Context, request genapi.GetChecklistRequestObject) (genapi.GetChecklistResponseObject, error) {
 	if c.cl == nil {
 		return nil, errNotImplemented

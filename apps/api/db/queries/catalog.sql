@@ -328,3 +328,31 @@ returning tenant_id, user_id, mode, template_ids, updated_at;
 select count(*)::int as n
 from checklist_templates
 where tenant_id = sqlc.arg(tenant_id) and id = any(sqlc.arg(ids)::uuid[]);
+
+-- ListTemplateExtras — campos da lista de formulários em UMA consulta por página:
+-- description (settings.description da versão mais recente: rascunho se houver, senão
+-- publicada, senão a de maior número), has_draft e checklists_last_30d (por template,
+-- via versões; a janela de 30 dias poda as partições mensais de checklists).
+-- name: ListTemplateExtras :many
+with counts as (
+  select cv.template_id, count(*)::int as n
+  from checklists c
+  join checklist_template_versions cv on cv.id = c.template_version_id
+  where c.tenant_id = sqlc.arg(tenant_id)
+    and c.completed_at >= now() - interval '30 days'
+    and cv.template_id = any(sqlc.arg(template_ids)::uuid[])
+  group by cv.template_id
+)
+select t.id as template_id,
+       coalesce((
+         select v.schema #>> '{settings,description}'
+         from checklist_template_versions v
+         where v.template_id = t.id
+         order by case v.status when 'draft' then 0 when 'published' then 1 else 2 end, v.version desc
+         limit 1), '')::text as description,
+       exists (select 1 from checklist_template_versions d
+               where d.template_id = t.id and d.status = 'draft') as has_draft,
+       coalesce(counts.n, 0)::int as checklists_last_30d
+from checklist_templates t
+left join counts on counts.template_id = t.id
+where t.tenant_id = sqlc.arg(tenant_id) and t.id = any(sqlc.arg(template_ids)::uuid[]);

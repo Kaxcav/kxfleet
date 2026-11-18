@@ -50,16 +50,27 @@ func (s *Service) ListChecklists(ctx context.Context, p httpx.Principal, params 
 	if err != nil {
 		return nil, err
 	}
+	filter, err := parseAnswerFilter(params.ItemCode, params.AnswerContains, params.AnswerNotContains)
+	if err != nil {
+		return nil, err
+	}
 	args := dbgen.ListChecklistsParams{
-		TenantID:  p.ActiveTenantID,
-		UnitID:    params.UnitId,
-		Result:    pgtype.Text{},
-		FromTs:    pgTSOpt(params.From),
-		ToTs:      pgTSOpt(params.To),
-		VehicleID: params.VehicleId,
-		CursorTs:  cursorTS,
-		CursorID:  cursorID,
-		Lim:       int32(limit),
+		TenantID:   p.ActiveTenantID,
+		UnitID:     params.UnitId,
+		Result:     pgtype.Text{},
+		FromTs:     pgTSOpt(params.From),
+		ToTs:       pgTSOpt(params.To),
+		VehicleID:  params.VehicleId,
+		TemplateID: params.TemplateId,
+		CursorTs:   cursorTS,
+		CursorID:   cursorID,
+		Lim:        int32(limit),
+	}
+	if params.Attention != nil && *params.Attention {
+		args.Attention = pgtype.Bool{Bool: true, Valid: true}
+	}
+	if filter.itemCode != "" {
+		args.FilterItemCode = pgtype.Text{String: filter.itemCode, Valid: true}
 	}
 	if params.Result != nil {
 		args.Result = pgtype.Text{String: string(*params.Result), Valid: true}
@@ -78,6 +89,10 @@ func (s *Service) ListChecklists(ctx context.Context, p httpx.Principal, params 
 
 	page := &genapi.ChecklistPage{Items: []genapi.ChecklistSummary{}}
 	err = s.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+		if filter.byAnswer() {
+			// pós-filtragem em Go por causa dos rótulos do schema (ver answer_filter.go)
+			return s.listByAnswer(ctx, q, args, filter, limit, page)
+		}
 		rows, err := q.ListChecklists(ctx, args)
 		if err != nil {
 			return fmt.Errorf("checklists: listar: %w", err)
