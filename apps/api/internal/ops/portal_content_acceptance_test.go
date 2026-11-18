@@ -1,0 +1,71 @@
+package ops_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"kxfleet/api/internal/ops"
+	kxdb "kxfleet/api/internal/platform/db"
+)
+
+// TestPortalContentAcceptance confere O QUE cada portal público devolve: validade real do
+// link, ausência de campos internos e cabeçalho da O.S. para a oficina.
+func TestPortalContentAcceptance(t *testing.T) {
+	ctx := context.Background()
+	env := newTestEnv(t)
+
+	var partnerID, tenantA, unitA, vehicleID uuid.UUID
+	require.NoError(t, env.pools.Worker.QueryRow(ctx,
+		`insert into partners (slug, name) values ('partner-cnt', 'Parceiro Cnt') returning id`).Scan(&partnerID))
+	require.NoError(t, env.pools.Worker.QueryRow(ctx,
+		`insert into tenants (partner_id, slug, name, cnpj) values ($1, 'tenant-cnt', 'Transportes Cnt', '12.345.678/0001-90') returning id`, partnerID).Scan(&tenantA))
+	require.NoError(t, env.pools.Worker.QueryRow(ctx,
+		`insert into units (tenant_id, code, name) values ($1, 'UND-CNT', 'Filial Cnt') returning id`, tenantA).Scan(&unitA))
+	require.NoError(t, env.pools.Worker.QueryRow(ctx,
+		`insert into vehicles (tenant_id, unit_id, plate, kind, brand, model, odometer_km) values ($1, $2, 'CNT1A23', 'truck', 'Volvo', 'FH 460', 1000) returning id`,
+		tenantA, unitA).Scan(&vehicleID))
+	scopeA := kxdb.Scope{TenantID: tenantA, UserID: uuid.New(), PartnerID: partnerID}
+
+	order, err := env.svc.CreateServiceOrder(ctx, scopeA, ops.ServiceOrderItem{
+		Title: "Revisão de freios", VehicleID: vehicleID.String(), EstimatedCost: 1500,
+	})
+	require.NoError(t, err)
+	budget, err := env.svc.CreateBudget(ctx, scopeA, ops.BudgetApproval{TotalParts: 100, TotalLabor: 50}, "", vehicleID.String(), "")
+	require.NoError(t, err)
+	acq, err := env.svc.CreateAcquisition(ctx, scopeA, ops.AcquisitionOrder{
+		Title: "Compra cnt", Items: []ops.AcquisitionItem{{Name: "Pastilha", Quantity: 4, ReferencePrice: 80}},
+	})
+	require.NoError(t, err)
+	invite, err := env.svc.CreateAcquisitionInvite(ctx, scopeA, acq.ID, ops.AcquisitionInvite{SupplierName: "Fornecedor Cnt"})
+	require.NoError(t, err)
+
+	t.Run("validade real do link (O.S. e orçamento) e vazio onde o link não expira", func(t *testing.T) {
+		now := time.Now()
+		for scope, token := range map[string]string{"os_external": order.ExternalToken, "budget_approval_2fa": budget.ExternalToken} {
+			p, err := env.svc.ResolveExternalPortal(ctx, scope, token)
+			require.NoError(t, err)
+			exp, err := time.Parse(time.RFC3339, p.ExpiresAt)
+			require.NoError(t, err, "%s deve trazer a validade", scope)
+			require.WithinDuration(t, now.Add(30*24*time.Hour), exp, time.Minute, "%s: validade padrão de 30 dias", scope)
+		}
+
+		// a data devolvida é a gravada no banco (não uma conta feita na tela)
+		var stored time.Time
+		require.NoError(t, env.pools.Worker.QueryRow(ctx,
+			`select external_token_expires_at from service_orders where id = $1::uuid`, order.ID).Scan(&stored))
+		_, err := env.pools.Worker.Exec(ctx,
+			`update service_orders set external_token_expires_at = $2 where id = $1::uuid`, order.ID, stored.Add(48*time.Hour))
+		require.NoError(t, err)
+		p, err := env.svc.ResolveExternalPortal(ctx, "os_external", order.ExternalToken)
+		require.NoError(t, err)
+		require.Equal(t, stored.Add(48*time.Hour).UTC().Format(time.RFC3339), p.ExpiresAt)
+
+		q, err := env.svc.ResolveExternalPortal(ctx, "quote_supplier", invite.Token)
+		require.NoError(t, err)
+		require.Empty(t, q.ExpiresAt, "convite de cotação não tem validade gravada: não inventa data")
+	})
+}

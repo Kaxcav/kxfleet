@@ -46,7 +46,7 @@ export interface PortalAvailability {
 export function portalAvailability(scope: PortalScope, status: string, expiresAt: string, nowMs: number): PortalAvailability {
   const expiresMs = new Date(expiresAt).getTime();
   if (Number.isFinite(expiresMs) && expiresMs <= nowMs) {
-    return { unavailable: true, label: "Link expirado", reason: "Este link expirou. Peça um novo link a quem enviou." };
+    return { unavailable: true, label: "Link vencido", reason: "Este link venceu. Peça um novo link a quem enviou." };
   }
   if (scope === "budget_approval_2fa") {
     if (status === "approved" || status === "rejected") {

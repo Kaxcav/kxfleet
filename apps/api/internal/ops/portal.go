@@ -93,6 +93,15 @@ func (s *Service) ResolvePortalTenant(ctx context.Context, scope, token string) 
 	return tenantID, nil
 }
 
+// portalExpiry formata a validade real do token (RFC 3339, UTC). Sem validade gravada
+// (convite de cotação e QR do veículo não expiram) devolve vazio: a tela não inventa data.
+func portalExpiry(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
+}
+
 // ResolveExternalPortal devolve o conteúdo real por trás de um token público.
 func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string) (ExternalPortalPayload, error) {
 	token = strings.TrimSpace(token)
@@ -119,10 +128,11 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 				code, plate, model, unitName, step, title string
 				estimated                                 float64
 				startedAt                                 time.Time
+				expiresAt                                 *time.Time
 			)
 			if err := tx.QueryRow(ctx, `
 			  select t.name, so.code, coalesce(v.plate,''), coalesce(v.model,''), coalesce(u.name,''),
-			         so.step, so.title, so.estimated_cost::float8, so.started_at
+			         so.step, so.title, so.estimated_cost::float8, so.started_at, so.external_token_expires_at
 			  from service_orders so
 			  join tenants t on t.id = so.tenant_id
 			  left join vehicles v on v.id = so.vehicle_id
@@ -130,9 +140,10 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 			  where so.external_token = $1
 			    and so.external_token_revoked_at is null
 			    and (so.external_token_expires_at is null or so.external_token_expires_at > now())`, token).
-				Scan(&out.TenantName, &code, &plate, &model, &unitName, &step, &title, &estimated, &startedAt); err != nil {
+				Scan(&out.TenantName, &code, &plate, &model, &unitName, &step, &title, &estimated, &startedAt, &expiresAt); err != nil {
 				return err
 			}
+			out.ExpiresAt = portalExpiry(expiresAt)
 			out.Data = map[string]any{
 				"work_order_code": code, "vehicle_plate": plate, "vehicle_model": model,
 				"unit_name": unitName, "step": step, "title": title,
@@ -178,10 +189,11 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 				code, osCode, plate, workshop, status string
 				parts, labor                          float64
 				createdAt                             time.Time
+				expiresAt                             *time.Time
 			)
 			if err := tx.QueryRow(ctx, `
 			  select t.name, b.code, coalesce(so.code,''), coalesce(v.plate,''), coalesce(sc.name,''),
-			         b.total_parts::float8, b.total_labor::float8, b.status, b.requires_2fa, b.created_at
+			         b.total_parts::float8, b.total_labor::float8, b.status, b.requires_2fa, b.created_at, b.external_token_expires_at
 			  from budgets b
 			  join tenants t on t.id = b.tenant_id
 			  left join service_orders so on so.id = b.service_order_id
@@ -190,10 +202,11 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 			  where b.external_token = $1
 			    and b.external_token_revoked_at is null
 			    and (b.external_token_expires_at is null or b.external_token_expires_at > now())`, token).
-				Scan(&out.TenantName, &code, &osCode, &plate, &workshop, &parts, &labor, &status, &out.Requires2FA, &createdAt); err != nil {
+				Scan(&out.TenantName, &code, &osCode, &plate, &workshop, &parts, &labor, &status, &out.Requires2FA, &createdAt, &expiresAt); err != nil {
 				return err
 			}
 			out.Status = status
+			out.ExpiresAt = portalExpiry(expiresAt)
 			out.Data = map[string]any{
 				"budget_code": code, "work_order_code": osCode, "vehicle_plate": plate,
 				"workshop_name": workshop, "total_parts": parts, "total_labor": labor,
