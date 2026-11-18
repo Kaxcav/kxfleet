@@ -436,6 +436,58 @@ type TemplateVersion = {
   created_at: string;
 };
 type TemplateVersionStatus = "draft" | "published" | "superseded";
+type AccessCatalog = {
+  toggles: Array<AccessToggle>;
+};
+type AccessToggle = {
+  id: string;
+  label: string;
+  description?: string | undefined;
+  group: string;
+  core: boolean;
+  origin: string;
+  default_enabled: boolean;
+  consequence?: string | undefined;
+  parent_id?: string | undefined;
+};
+type AccessPolicyVersion = {
+  version: number;
+  status: string;
+  document: AccessPolicyDocument;
+  note?: string | undefined;
+  created_at: string;
+  published_at?: (string | null) | undefined;
+  published_by_name?: string | undefined;
+  changes?: Array<AccessChange> | undefined;
+};
+type AccessPolicyDocument = Partial<{
+  modules: {};
+}>;
+type AccessChange = {
+  toggle_id: string;
+  label: string;
+  from: boolean;
+  to: boolean;
+  consequence?: string | undefined;
+};
+type AccessPolicyDraft = {
+  document: AccessPolicyDocument;
+  base_version: number;
+  updated_at: string;
+  updated_by_name?: string | undefined;
+  changes: Array<AccessChange>;
+};
+type AccessPolicyState = {
+  published: AccessPolicyVersion;
+  draft?: AccessPolicyDraft | undefined;
+};
+type AccessPolicyDraftInput = {
+  document: AccessPolicyDocument;
+  expected_updated_at?: string | undefined;
+};
+type AccessPolicyVersionList = {
+  items: Array<AccessPolicyVersion>;
+};
 type TemplateVersionList = {
   items: Array<TemplateVersion>;
 };
@@ -459,10 +511,15 @@ type ReferenceDelta = {
   vehicles: Array<Vehicle>;
   templates: Array<ReferenceTemplate>;
   nc_categories: Array<NCCategory>;
+  access?: AccessProjection | undefined;
 };
 type ReferenceTemplate = {
   template: Template;
   versions: Array<TemplateVersion>;
+};
+type AccessProjection = {
+  policy_version: number;
+  modules: {};
 };
 type SyncVehicle = {
   vehicle_id: string;
@@ -1328,6 +1385,81 @@ const TemplatePage: z.ZodType<TemplatePage> = z
 const TemplateInput: z.ZodType<TemplateInput> = z
   .object({ name: z.string(), kind: TemplateKind })
   .passthrough();
+const AccessToggle: z.ZodType<AccessToggle> = z
+  .object({
+    id: z.string(),
+    label: z.string(),
+    description: z.string().optional(),
+    group: z.string(),
+    core: z.boolean(),
+    origin: z.string(),
+    default_enabled: z.boolean(),
+    consequence: z.string().optional(),
+    parent_id: z.string().optional(),
+  })
+  .passthrough();
+const AccessCatalog: z.ZodType<AccessCatalog> = z
+  .object({ toggles: z.array(AccessToggle) })
+  .passthrough();
+const AccessProjection: z.ZodType<AccessProjection> = z
+  .object({ policy_version: z.number().int(), modules: z.record(z.boolean()) })
+  .passthrough();
+const AccessPolicyDocument: z.ZodType<AccessPolicyDocument> = z
+  .object({ modules: z.record(z.boolean()) })
+  .partial()
+  .passthrough();
+const AccessChange: z.ZodType<AccessChange> = z
+  .object({
+    toggle_id: z.string(),
+    label: z.string(),
+    from: z.boolean(),
+    to: z.boolean(),
+    consequence: z.string().optional(),
+  })
+  .passthrough();
+const AccessPolicyVersion: z.ZodType<AccessPolicyVersion> = z
+  .object({
+    version: z.number().int(),
+    status: z.string(),
+    document: AccessPolicyDocument,
+    note: z.string().optional(),
+    created_at: z.string().datetime({ offset: true }),
+    published_at: z.string().datetime({ offset: true }).nullish(),
+    published_by_name: z.string().optional(),
+    changes: z.array(AccessChange).optional(),
+  })
+  .passthrough();
+const AccessPolicyDraft: z.ZodType<AccessPolicyDraft> = z
+  .object({
+    document: AccessPolicyDocument,
+    base_version: z.number().int(),
+    updated_at: z.string().datetime({ offset: true }),
+    updated_by_name: z.string().optional(),
+    changes: z.array(AccessChange),
+  })
+  .passthrough();
+const AccessPolicyState: z.ZodType<AccessPolicyState> = z
+  .object({
+    published: AccessPolicyVersion,
+    draft: AccessPolicyDraft.optional(),
+  })
+  .passthrough();
+const AccessPolicyDraftInput: z.ZodType<AccessPolicyDraftInput> = z
+  .object({
+    document: AccessPolicyDocument,
+    expected_updated_at: z.string().datetime({ offset: true }).optional(),
+  })
+  .passthrough();
+const AccessPolicyPublishInput = z
+  .object({
+    note: z.string().max(500),
+    password: z.string().optional(),
+    expected_updated_at: z.string().datetime({ offset: true }).optional(),
+  })
+  .passthrough();
+const AccessPolicyVersionList: z.ZodType<AccessPolicyVersionList> = z
+  .object({ items: z.array(AccessPolicyVersion) })
+  .passthrough();
 const UserTemplateAccess = z
   .object({
     mode: z.string(),
@@ -1528,6 +1660,7 @@ const ReferenceDelta: z.ZodType<ReferenceDelta> = z
     vehicles: z.array(Vehicle),
     templates: z.array(ReferenceTemplate),
     nc_categories: z.array(NCCategory),
+    access: AccessProjection.optional(),
   })
   .passthrough();
 const VehicleRole = z.enum(["primary", "trailer"]);
@@ -2048,6 +2181,17 @@ export const schemas = {
   Template,
   TemplatePage,
   TemplateInput,
+  AccessToggle,
+  AccessCatalog,
+  AccessProjection,
+  AccessPolicyDocument,
+  AccessChange,
+  AccessPolicyVersion,
+  AccessPolicyDraft,
+  AccessPolicyState,
+  AccessPolicyDraftInput,
+  AccessPolicyPublishInput,
+  AccessPolicyVersionList,
   UserTemplateAccess,
   TemplateVersionStatus,
   ItemType,
@@ -2131,6 +2275,211 @@ export const schemas = {
 };
 
 const endpoints = makeApi([
+  {
+    method: "get",
+    path: "/access/catalog",
+    alias: "getAccessCatalog",
+    requestFormat: "json",
+    response: AccessCatalog,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "get",
+    path: "/access/policy",
+    alias: "getAccessPolicy",
+    requestFormat: "json",
+    response: AccessPolicyState,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "put",
+    path: "/access/policy/draft",
+    alias: "putAccessPolicyDraft",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "body",
+        type: "Body",
+        schema: AccessPolicyDraftInput,
+      },
+    ],
+    response: AccessPolicyState,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+      {
+        status: 409,
+        description: `O rascunho foi alterado por outra pessoa`,
+        schema: z.void(),
+      },
+      {
+        status: 422,
+        description: `Entidade não processável (ex.: justificativa ausente/curta)`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "delete",
+    path: "/access/policy/draft",
+    alias: "deleteAccessPolicyDraft",
+    requestFormat: "json",
+    response: z.void(),
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "post",
+    path: "/access/policy/draft/publish",
+    alias: "publishAccessPolicyDraft",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "body",
+        type: "Body",
+        schema: AccessPolicyPublishInput,
+      },
+    ],
+    response: AccessPolicyState,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+      {
+        status: 409,
+        description: `O rascunho foi alterado por outra pessoa`,
+        schema: z.void(),
+      },
+      {
+        status: 422,
+        description: `Entidade não processável (ex.: justificativa ausente/curta)`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "get",
+    path: "/access/policy/versions",
+    alias: "listAccessPolicyVersions",
+    requestFormat: "json",
+    response: AccessPolicyVersionList,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "get",
+    path: "/access/policy/versions/:v",
+    alias: "getAccessPolicyVersion",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "v",
+        type: "Path",
+        schema: z.number().int().gte(1),
+      },
+    ],
+    response: AccessPolicyVersion,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+      {
+        status: 404,
+        description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "post",
+    path: "/access/policy/versions/:v/restore",
+    alias: "restoreAccessPolicyVersion",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "v",
+        type: "Path",
+        schema: z.number().int().gte(1),
+      },
+    ],
+    response: AccessPolicyState,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+      {
+        status: 404,
+        description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+    ],
+  },
   {
     method: "get",
     path: "/alert-rules",
@@ -3141,6 +3490,20 @@ const endpoints = makeApi([
     alias: "healthz",
     requestFormat: "json",
     response: z.object({ status: z.string() }).passthrough(),
+  },
+  {
+    method: "get",
+    path: "/me/access",
+    alias: "getMyAccess",
+    requestFormat: "json",
+    response: AccessProjection,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+    ],
   },
   {
     method: "get",

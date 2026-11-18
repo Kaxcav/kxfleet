@@ -539,6 +539,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/access/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catálogo do que a central de controle liga e desliga (módulos, IA, automações, saídas, aplicativo) */
+        get: operations["getAccessCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** O que está ligado para o usuário atual, pela política publicada da empresa */
+        get: operations["getMyAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Política publicada e rascunho atual da empresa (admin) */
+        get: operations["getAccessPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/policy/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Grava o rascunho da política (admin) */
+        put: operations["putAccessPolicyDraft"];
+        post?: never;
+        /** Descarta o rascunho (admin) */
+        delete: operations["deleteAccessPolicyDraft"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/policy/draft/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publica o rascunho como nova versão, com confirmação de identidade (admin) */
+        post: operations["publishAccessPolicyDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/policy/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Histórico de versões da política (admin) */
+        get: operations["listAccessPolicyVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/policy/versions/{v}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Uma versão da política, com o que mudou em relação à anterior (admin) */
+        get: operations["getAccessPolicyVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/access/policy/versions/{v}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cria um rascunho igual à versão informada; publicar segue o fluxo normal (admin) */
+        post: operations["restoreAccessPolicyVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/templates/{id}": {
         parameters: {
             query?: never;
@@ -1796,6 +1933,93 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        AccessToggle: {
+            /** @description Identificador estável (ex. mod.financeiro, ia.inspecao_visual, app.video) */
+            id: string;
+            label: string;
+            description?: string;
+            /** @description modulos | ia | automacoes | saidas | aplicativo */
+            group: string;
+            /** @description Núcleo — não pode ser desligado */
+            core: boolean;
+            /** @description anterior (já existia na plataforma anterior, validado pelo time de qualidade) ou novo (introduzido pelo kxfleet) */
+            origin: string;
+            default_enabled: boolean;
+            /** @description O que acontece ao desligar, em linguagem comum */
+            consequence?: string;
+            /** @description Chave da qual esta depende — com a mãe desligada, esta fica desligada */
+            parent_id?: string;
+        };
+        AccessCatalog: {
+            toggles: components["schemas"]["AccessToggle"][];
+        };
+        /** @description Valor efetivo de TODAS as chaves do catálogo para o usuário (hoje igual para toda a empresa) */
+        AccessProjection: {
+            policy_version: number;
+            modules: {
+                [key: string]: boolean;
+            };
+        };
+        /** @description Só a diferença em relação ao padrão do catálogo */
+        AccessPolicyDocument: {
+            modules?: {
+                [key: string]: boolean;
+            };
+        };
+        AccessChange: {
+            toggle_id: string;
+            label: string;
+            from: boolean;
+            to: boolean;
+            consequence?: string;
+        };
+        AccessPolicyVersion: {
+            version: number;
+            /** @description draft | published | superseded */
+            status: string;
+            document: components["schemas"]["AccessPolicyDocument"];
+            note?: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            published_at?: string | null;
+            published_by_name?: string;
+            /** @description O que esta versão mudou em relação à anterior */
+            changes?: components["schemas"]["AccessChange"][];
+        };
+        AccessPolicyDraft: {
+            document: components["schemas"]["AccessPolicyDocument"];
+            /** @description Versão publicada sobre a qual o rascunho foi iniciado */
+            base_version: number;
+            /** Format: date-time */
+            updated_at: string;
+            updated_by_name?: string;
+            /** @description O que o rascunho muda em relação à versão publicada */
+            changes: components["schemas"]["AccessChange"][];
+        };
+        AccessPolicyState: {
+            published: components["schemas"]["AccessPolicyVersion"];
+            draft?: components["schemas"]["AccessPolicyDraft"];
+        };
+        AccessPolicyDraftInput: {
+            document: components["schemas"]["AccessPolicyDocument"];
+            /**
+             * Format: date-time
+             * @description updated_at do rascunho que o cliente tinha em mãos; divergente = 409
+             */
+            expected_updated_at?: string;
+        };
+        AccessPolicyPublishInput: {
+            /** @description Por que a mudança está sendo feita */
+            note: string;
+            /** @description Senha do administrador, para confirmar a identidade */
+            password?: string;
+            /** Format: date-time */
+            expected_updated_at?: string;
+        };
+        AccessPolicyVersionList: {
+            items: components["schemas"]["AccessPolicyVersion"][];
+        };
         /**
          * @description Quais formulários (templates) o usuário enxerga no app para preencher.
          *     Sem registro, o usuário tem acesso a todos (comportamento original).
@@ -1832,6 +2056,7 @@ export interface components {
             vehicles: components["schemas"]["Vehicle"][];
             templates: components["schemas"]["ReferenceTemplate"][];
             nc_categories: components["schemas"]["NCCategory"][];
+            access?: components["schemas"]["AccessProjection"];
         };
         ReferenceTemplate: {
             template: components["schemas"]["Template"];
@@ -3577,6 +3802,245 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAccessCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessCatalog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getMyAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessProjection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAccessPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessPolicyState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    putAccessPolicyDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessPolicyDraftInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessPolicyState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description O rascunho foi alterado por outra pessoa */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["UnprocessableEntity"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteAccessPolicyDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rascunho descartado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    publishAccessPolicyDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessPolicyPublishInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessPolicyState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description O rascunho foi alterado por outra pessoa */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["UnprocessableEntity"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAccessPolicyVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessPolicyVersionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAccessPolicyVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Número da versão */
+                v: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessPolicyVersion"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    restoreAccessPolicyVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Número da versão */
+                v: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessPolicyState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["Problem"];
         };
     };

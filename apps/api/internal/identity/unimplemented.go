@@ -138,6 +138,42 @@ func (unimplementedStrict) GetTemplate(ctx context.Context, request genapi.GetTe
 	return nil, errNotImplemented
 }
 
+func (unimplementedStrict) GetAccessCatalog(ctx context.Context, request genapi.GetAccessCatalogRequestObject) (genapi.GetAccessCatalogResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplementedStrict) GetMyAccess(ctx context.Context, request genapi.GetMyAccessRequestObject) (genapi.GetMyAccessResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplementedStrict) GetAccessPolicy(ctx context.Context, request genapi.GetAccessPolicyRequestObject) (genapi.GetAccessPolicyResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplementedStrict) PutAccessPolicyDraft(ctx context.Context, request genapi.PutAccessPolicyDraftRequestObject) (genapi.PutAccessPolicyDraftResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplementedStrict) DeleteAccessPolicyDraft(ctx context.Context, request genapi.DeleteAccessPolicyDraftRequestObject) (genapi.DeleteAccessPolicyDraftResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplementedStrict) PublishAccessPolicyDraft(ctx context.Context, request genapi.PublishAccessPolicyDraftRequestObject) (genapi.PublishAccessPolicyDraftResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplementedStrict) ListAccessPolicyVersions(ctx context.Context, request genapi.ListAccessPolicyVersionsRequestObject) (genapi.ListAccessPolicyVersionsResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplementedStrict) GetAccessPolicyVersion(ctx context.Context, request genapi.GetAccessPolicyVersionRequestObject) (genapi.GetAccessPolicyVersionResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplementedStrict) RestoreAccessPolicyVersion(ctx context.Context, request genapi.RestoreAccessPolicyVersionRequestObject) (genapi.RestoreAccessPolicyVersionResponseObject, error) {
+	return nil, errNotImplemented
+}
+
 func (unimplementedStrict) GetUserTemplateAccess(ctx context.Context, request genapi.GetUserTemplateAccessRequestObject) (genapi.GetUserTemplateAccessResponseObject, error) {
 	return nil, errNotImplemented
 }

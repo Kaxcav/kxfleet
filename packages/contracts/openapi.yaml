@@ -1028,6 +1028,215 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
 
+  /access/catalog:
+    get:
+      operationId: getAccessCatalog
+      tags: [access]
+      summary: Catálogo do que a central de controle liga e desliga (módulos, IA, automações, saídas, aplicativo)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessCatalog"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /me/access:
+    get:
+      operationId: getMyAccess
+      tags: [access]
+      summary: O que está ligado para o usuário atual, pela política publicada da empresa
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessProjection"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /access/policy:
+    get:
+      operationId: getAccessPolicy
+      tags: [access]
+      summary: Política publicada e rascunho atual da empresa (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessPolicyState"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /access/policy/draft:
+    put:
+      operationId: putAccessPolicyDraft
+      tags: [access]
+      summary: Grava o rascunho da política (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessPolicyDraftInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessPolicyState"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: O rascunho foi alterado por outra pessoa
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteAccessPolicyDraft
+      tags: [access]
+      summary: Descarta o rascunho (admin)
+      responses:
+        "204":
+          description: Rascunho descartado
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /access/policy/draft/publish:
+    post:
+      operationId: publishAccessPolicyDraft
+      tags: [access]
+      summary: Publica o rascunho como nova versão, com confirmação de identidade (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessPolicyPublishInput"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessPolicyState"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: O rascunho foi alterado por outra pessoa
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /access/policy/versions:
+    get:
+      operationId: listAccessPolicyVersions
+      tags: [access]
+      summary: Histórico de versões da política (admin)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessPolicyVersionList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /access/policy/versions/{v}:
+    get:
+      operationId: getAccessPolicyVersion
+      tags: [access]
+      summary: Uma versão da política, com o que mudou em relação à anterior (admin)
+      parameters:
+        - name: v
+          in: path
+          required: true
+          description: Número da versão
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessPolicyVersion"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /access/policy/versions/{v}/restore:
+    post:
+      operationId: restoreAccessPolicyVersion
+      tags: [access]
+      summary: Cria um rascunho igual à versão informada; publicar segue o fluxo normal (admin)
+      parameters:
+        - name: v
+          in: path
+          required: true
+          description: Número da versão
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessPolicyState"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
   /templates/{id}:
     get:
       operationId: getTemplate
@@ -3520,6 +3729,161 @@ components:
         created_at:
           type: string
           format: date-time
+    AccessToggle:
+      type: object
+      required: [id, label, group, core, origin, default_enabled]
+      properties:
+        id:
+          type: string
+          description: Identificador estável (ex. mod.financeiro, ia.inspecao_visual, app.video)
+        label:
+          type: string
+        description:
+          type: string
+        group:
+          type: string
+          description: "modulos | ia | automacoes | saidas | aplicativo"
+        core:
+          type: boolean
+          description: Núcleo — não pode ser desligado
+        origin:
+          type: string
+          description: "anterior (já existia na plataforma anterior, validado pelo time de qualidade) ou novo (introduzido pelo kxfleet)"
+        default_enabled:
+          type: boolean
+        consequence:
+          type: string
+          description: O que acontece ao desligar, em linguagem comum
+        parent_id:
+          type: string
+          description: Chave da qual esta depende — com a mãe desligada, esta fica desligada
+    AccessCatalog:
+      type: object
+      required: [toggles]
+      properties:
+        toggles:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccessToggle"
+    AccessProjection:
+      type: object
+      required: [policy_version, modules]
+      description: Valor efetivo de TODAS as chaves do catálogo para o usuário (hoje igual para toda a empresa)
+      properties:
+        policy_version:
+          type: integer
+        modules:
+          type: object
+          additionalProperties:
+            type: boolean
+    AccessPolicyDocument:
+      type: object
+      description: Só a diferença em relação ao padrão do catálogo
+      properties:
+        modules:
+          type: object
+          additionalProperties:
+            type: boolean
+    AccessChange:
+      type: object
+      required: [toggle_id, label, from, to]
+      properties:
+        toggle_id:
+          type: string
+        label:
+          type: string
+        from:
+          type: boolean
+        to:
+          type: boolean
+        consequence:
+          type: string
+    AccessPolicyVersion:
+      type: object
+      required: [version, status, document, created_at]
+      properties:
+        version:
+          type: integer
+        status:
+          type: string
+          description: "draft | published | superseded"
+        document:
+          $ref: "#/components/schemas/AccessPolicyDocument"
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        published_at:
+          type: string
+          format: date-time
+          nullable: true
+        published_by_name:
+          type: string
+        changes:
+          type: array
+          description: O que esta versão mudou em relação à anterior
+          items:
+            $ref: "#/components/schemas/AccessChange"
+    AccessPolicyDraft:
+      type: object
+      required: [document, base_version, updated_at, changes]
+      properties:
+        document:
+          $ref: "#/components/schemas/AccessPolicyDocument"
+        base_version:
+          type: integer
+          description: Versão publicada sobre a qual o rascunho foi iniciado
+        updated_at:
+          type: string
+          format: date-time
+        updated_by_name:
+          type: string
+        changes:
+          type: array
+          description: O que o rascunho muda em relação à versão publicada
+          items:
+            $ref: "#/components/schemas/AccessChange"
+    AccessPolicyState:
+      type: object
+      required: [published]
+      properties:
+        published:
+          $ref: "#/components/schemas/AccessPolicyVersion"
+        draft:
+          $ref: "#/components/schemas/AccessPolicyDraft"
+    AccessPolicyDraftInput:
+      type: object
+      required: [document]
+      properties:
+        document:
+          $ref: "#/components/schemas/AccessPolicyDocument"
+        expected_updated_at:
+          type: string
+          format: date-time
+          description: updated_at do rascunho que o cliente tinha em mãos; divergente = 409
+    AccessPolicyPublishInput:
+      type: object
+      required: [note]
+      properties:
+        note:
+          type: string
+          maxLength: 500
+          description: Por que a mudança está sendo feita
+        password:
+          type: string
+          description: Senha do administrador, para confirmar a identidade
+        expected_updated_at:
+          type: string
+          format: date-time
+    AccessPolicyVersionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccessPolicyVersion"
     UserTemplateAccess:
       type: object
       required: [mode]
@@ -3605,6 +3969,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/NCCategory"
+        access:
+          $ref: "#/components/schemas/AccessProjection"
     ReferenceTemplate:
       type: object
       required: [template, versions]
