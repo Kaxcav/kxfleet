@@ -42,7 +42,7 @@ export interface PortalAvailability {
   reason?: string;
 }
 
-/** Diz se o link ainda aceita ação. O orçamento muda de situação ao ser decidido; os demais links usam "active". */
+/** Diz se o link ainda aceita ação: vencido pela data, ou orçamento já decidido. */
 export function portalAvailability(scope: PortalScope, status: string, expiresAt: string, nowMs: number): PortalAvailability {
   const expiresMs = new Date(expiresAt).getTime();
   if (Number.isFinite(expiresMs) && expiresMs <= nowMs) {
@@ -54,8 +54,9 @@ export function portalAvailability(scope: PortalScope, status: string, expiresAt
     }
     return { unavailable: false, label: "Link ativo" };
   }
-  if (status === "active") return { unavailable: false, label: "Link ativo" };
-  return { unavailable: true, label: "Link cancelado", reason: "Este link foi cancelado. Peça um novo link a quem enviou." };
+  // Link cancelado ou vencido nem chega aqui: o servidor responde "não encontrado" (sem revelar
+  // se o link existiu) e a tela mostra portalLoadMessage. Só o orçamento tem situação própria.
+  return { unavailable: false, label: "Link ativo" };
 }
 
 export interface TimelineItem {
@@ -105,7 +106,7 @@ export function normalizeTimeline(data: Record<string, unknown>): TimelineItem[]
 
 /** Frase para quando o link não abre. */
 export function portalLoadMessage(error: unknown): string {
-  if (errorKind(error) === "not_found") return "Este link não existe mais ou foi cancelado. Peça um novo link a quem enviou.";
+  if (errorKind(error) === "not_found") return "Este link não está mais valendo. Ele pode ter vencido, ter sido cancelado ou estar digitado errado. Peça um novo link a quem enviou.";
   return friendlyError(error);
 }
 

@@ -10,12 +10,15 @@ describe("disponibilidade do link externo", () => {
   it("link ativo aceita envio", () => {
     expect(portalAvailability("quote_supplier", "active", FUTURE, NOW)).toEqual({ unavailable: false, label: "Link ativo" });
   });
-  it("link expirado ou cancelado não aceita envio e explica o motivo", () => {
+  it("link vencido não aceita envio e explica o motivo", () => {
     expect(portalAvailability("os_external", "active", PAST, NOW)).toMatchObject({ unavailable: true, label: "Link vencido", reason: expect.stringContaining("Peça um novo link") });
     expect(portalAvailability("budget_approval_2fa", "pending_approval", PAST, NOW)).toMatchObject({ unavailable: true, label: "Link vencido" });
     // link sem data de validade (convite de cotação, QR do veículo) não vence
     expect(portalAvailability("quote_supplier", "active", "", NOW).unavailable).toBe(false);
-    expect(portalAvailability("os_external", "revoked", FUTURE, NOW)).toMatchObject({ unavailable: true, label: "Link cancelado" });
+  });
+  it("não existe mais a situação 'cancelado' na tela: link cancelado responde 'não encontrado'", () => {
+    expect(portalAvailability("os_external", "", FUTURE, NOW)).toEqual({ unavailable: false, label: "Link ativo" });
+    expect(portalAvailability("os_external", "revoked", FUTURE, NOW).label).not.toBe("Link cancelado");
   });
   it("orçamento aguardando decisão continua disponível; decidido não", () => {
     expect(portalAvailability("budget_approval_2fa", "pending_approval", FUTURE, NOW).unavailable).toBe(false);

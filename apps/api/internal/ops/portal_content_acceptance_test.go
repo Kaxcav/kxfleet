@@ -68,4 +68,15 @@ func TestPortalContentAcceptance(t *testing.T) {
 		require.NoError(t, err)
 		require.Empty(t, q.ExpiresAt, "convite de cotação não tem validade gravada: não inventa data")
 	})
+
+	t.Run("status só vem onde informa algo (orçamento); sem 'active' fixo", func(t *testing.T) {
+		for scope, token := range map[string]string{"os_external": order.ExternalToken, "quote_supplier": invite.Token} {
+			p, err := env.svc.ResolveExternalPortal(ctx, scope, token)
+			require.NoError(t, err)
+			require.Empty(t, p.Status, scope)
+		}
+		p, err := env.svc.ResolveExternalPortal(ctx, "budget_approval_2fa", budget.ExternalToken)
+		require.NoError(t, err)
+		require.Equal(t, "pending_approval", p.Status)
+	})
 }

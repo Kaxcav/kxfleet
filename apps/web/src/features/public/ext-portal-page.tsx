@@ -5,6 +5,7 @@ import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, 
 import { opsApi, type ExternalPortalPayload } from "../../lib/ops-api";
 import { ConfirmDialog } from "../shared/confirm-dialog";
 import { labelOf, plural, VEHICLE_KIND_LABELS } from "../shared/labels";
+import { errorKind } from "../shared/errors";
 import { formatDateTime } from "../shared/states";
 import {
   BUDGET_STATUS_LABELS, normalizeTimeline, OS_STEP_LABELS, portalAvailability, portalLoadMessage, portalSubmitMessage,
@@ -181,7 +182,11 @@ export function ExtPortalPage({ scope, token }: { scope: ExternalPortalPayload["
   const submission = useMutation({ mutationFn: (payload: Record<string, unknown>) => opsApi.submitExternalPortal(scope, token, payload) });
 
   if (query.isPending) return <main className="min-h-screen bg-muted/30 px-4 py-8"><div className="mx-auto max-w-4xl"><div className="mb-6 flex items-center gap-2 font-semibold"><Truck className="size-6" aria-hidden="true" />kxfleet</div><Skeleton className="h-24 w-full" /><Skeleton className="mt-4 h-96 w-full" /></div></main>;
-  if (query.error) return <main className="min-h-screen bg-muted/30 px-4 py-8"><div className="mx-auto max-w-2xl"><EmptyState icon={AlertCircle} title="Não foi possível abrir este link" description={portalLoadMessage(query.error)} action={<Button onClick={() => void query.refetch()}>Tentar de novo</Button>} /></div></main>;
+  if (query.error) {
+    // Link que não vale mais responde "não encontrado": tentar de novo não adianta, só pedir outro.
+    const gone = errorKind(query.error) === "not_found";
+    return <main className="min-h-screen bg-muted/30 px-4 py-8"><div className="mx-auto max-w-2xl"><EmptyState icon={AlertCircle} title={gone ? "Este link não está mais valendo" : "Não foi possível abrir este link"} description={portalLoadMessage(query.error)} action={gone ? undefined : <Button onClick={() => void query.refetch()}>Tentar de novo</Button>} /></div></main>;
+  }
 
   const portal = query.data;
   const availability = portalAvailability(scope, portal.status, portal.expires_at, Date.now());

@@ -117,8 +117,10 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 		Scope:    scope,
 		Title:    externalTitle(scope),
 		Subtitle: externalSubtitle(scope),
-		Status:   "active",
-		Data:     map[string]any{},
+		// Status só informa algo no orçamento (pendente/aprovado/reprovado). Nos demais
+		// escopos fica vazio: link revogado ou vencido nem abre (404 uniforme), então um
+		// "active" fixo não dizia nada.
+		Data: map[string]any{},
 	}
 
 	err := s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
