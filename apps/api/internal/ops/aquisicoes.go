@@ -256,15 +256,51 @@ func (s *Service) AddAcquisitionItem(ctx context.Context, scope kxdb.Scope, acqu
 	return out, nil
 }
 
+// acquisitionPhaseOrder é a ordem das fases. A aquisição só anda uma fase para a
+// frente por vez: não pula fase e não volta.
+var acquisitionPhaseOrder = []string{"1_regulation", "2_quoting", "3_technical_approval", "4_purchase_orders", "5_completed"}
+
+// nextAcquisitionPhase devolve a única fase que pode vir depois de current.
+func nextAcquisitionPhase(current string) (string, bool) {
+	for i, phase := range acquisitionPhaseOrder {
+		if phase == current && i+1 < len(acquisitionPhaseOrder) {
+			return acquisitionPhaseOrder[i+1], true
+		}
+	}
+	return "", false
+}
+
+func validAcquisitionPhase(phase string) bool {
+	for _, p := range acquisitionPhaseOrder {
+		if p == phase {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) AdvanceAcquisitionPhase(ctx context.Context, scope kxdb.Scope, id, phase string) (AcquisitionOrder, error) {
-	switch phase {
-	case "1_regulation", "2_quoting", "3_technical_approval", "4_purchase_orders", "5_completed":
-	default:
+	if !validAcquisitionPhase(phase) {
 		return AcquisitionOrder{}, validationError("fase P2P inválida")
 	}
 
 	var out AcquisitionOrder
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		var current string
+		if err := tx.QueryRow(ctx, `select phase from acquisitions where id = $1::uuid for update`, id).Scan(&current); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return mapWriteError(err)
+		}
+		next, ok := nextAcquisitionPhase(current)
+		if !ok {
+			return validationError("a aquisição já está na última fase")
+		}
+		if phase != next {
+			return validationError("a aquisição só avança para a próxima fase, sem pular nem voltar")
+		}
+
 		tag, err := tx.Exec(ctx, `
 			update acquisitions
 			set phase = $2,

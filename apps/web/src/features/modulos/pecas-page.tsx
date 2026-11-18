@@ -15,7 +15,7 @@ import { FilterSelect } from "../shared/filters";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
-import { formatCurrency, formatDecimal } from "./module-utils";
+import { formatCurrency } from "./module-utils";
 
 type RequestStatus = PartRequestItem["status"];
 type CreatePartRequestPayload = Parameters<typeof opsApi.createPartRequest>[0];
@@ -43,7 +43,6 @@ export function PecasPage() {
   const [partCategory, setPartCategory] = useState("");
   const [partBrand, setPartBrand] = useState("");
   const [partUnitCost, setPartUnitCost] = useState(0);
-  const [partSlaHours, setPartSlaHours] = useState(24);
   const [partSupplierName, setPartSupplierName] = useState("");
   const [partAbcCurve, setPartAbcCurve] = useState<"A" | "B" | "C">("C");
   const [partNcCategoryCode, setPartNcCategoryCode] = useState("");
@@ -54,7 +53,6 @@ export function PecasPage() {
     setPartCategory("");
     setPartBrand("");
     setPartUnitCost(0);
-    setPartSlaHours(24);
     setPartSupplierName("");
     setPartAbcCurve("C");
     setPartNcCategoryCode("");
@@ -96,7 +94,8 @@ export function PecasPage() {
   const { vehicles, catalog, requests } = query.data;
   const filtered = requests.filter((request) => !status || request.status === status);
   const pendingValue = requests.filter((request) => request.status === "pending").reduce((sum, request) => sum + request.total_cost, 0);
-  const averageSla = catalog.length > 0 ? catalog.reduce((sum, part) => sum + part.sla_hours, 0) / catalog.length : 0;
+  // Só oferece no filtro as situações que existem de verdade: o pedido nasce Pendente e nenhuma tela muda isso.
+  const presentStatuses = requestStatuses.filter((option) => option.value === "pending" || requests.some((request) => request.status === option.value));
 
   const openRequest = (selectedPart?: string) => {
     setPartId(selectedPart ?? catalog[0]?.id ?? "");
@@ -123,7 +122,6 @@ export function PecasPage() {
       category: partCategory.trim() || "Geral",
       brand: partBrand.trim(),
       unit_cost: partUnitCost,
-      sla_hours: partSlaHours,
       supplier_name: partSupplierName.trim(),
       abc_curve: partAbcCurve,
       nc_category_code: partNcCategoryCode.trim(),
@@ -137,11 +135,10 @@ export function PecasPage() {
       <Button onClick={() => setPartDialogOpen(true)}><Plus aria-hidden="true" />Nova peça</Button>
       <Button onClick={() => openRequest()} disabled={catalog.length === 0}><Plus aria-hidden="true" />Pedir peça</Button>
     </>} />
-    <section aria-label="Resumo de peças" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label="Resumo de peças" className="grid gap-3 sm:grid-cols-3">
       <KpiTile label="Itens no catálogo" value={catalog.length} intent="neutral" />
       <KpiTile label="Pedidos pendentes" value={requests.filter((request) => request.status === "pending").length} intent="warn" />
       <KpiTile label="Valor pendente" value={formatCurrency(pendingValue)} intent="neutral" />
-      <KpiTile label="Prazo médio de aprovação" value={`${formatDecimal(averageSla, 1)} h`} intent={averageSla <= 8 ? "ok" : "warn"} />
     </section>
 
     <Card className="mt-6">
@@ -152,7 +149,6 @@ export function PecasPage() {
         <dl className="mt-4 space-y-2 text-sm">
           <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Fabricante</dt><dd className="text-right font-medium">{part.brand}</dd></div>
           <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Custo unitário</dt><dd className="font-mono font-medium tabular-nums">{formatCurrency(part.unit_cost)}</dd></div>
-          <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Prazo de aprovação</dt><dd>{part.sla_hours} h</dd></div>
           <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Fornecedor</dt><dd className="text-right">{part.supplier_name}</dd></div>
         </dl>
         <Button variant="outline" size="sm" className="mt-4 w-full" onClick={() => openRequest(part.id)}><Plus aria-hidden="true" />Pedir esta peça</Button>
@@ -160,9 +156,9 @@ export function PecasPage() {
     </Card>
 
     <Card className="mt-6">
-      <CardHeader><CardTitle>Pedidos de peça</CardTitle><CardDescription>Pedidos com peça, ativo, O.S., custo e situação da aprovação.</CardDescription></CardHeader>
+      <CardHeader><CardTitle>Pedidos de peça</CardTitle><CardDescription>Pedidos com peça, ativo, O.S., custo e situação.</CardDescription></CardHeader>
       <CardContent>
-        <div className="mb-4"><FilterSelect id="part-request-status" label="Filtrar pedidos por situação" value={status} allLabel="Todas as situações" options={requestStatuses} onChange={(value) => setStatus(value as RequestStatus | undefined)} /></div>
+        <div className="mb-4"><FilterSelect id="part-request-status" label="Filtrar pedidos por situação" value={status} allLabel="Todas as situações" options={presentStatuses} onChange={(value) => setStatus(value as RequestStatus | undefined)} /></div>
         {filtered.length === 0 ? <EmptyState icon={Package} title="Nenhum pedido nesta situação" description="Mude o filtro ou faça um novo pedido de peça para um ativo." action={<Button onClick={() => openRequest()}><Plus aria-hidden="true" />Pedir peça</Button>} /> : <Table><TableHeader><TableRow><TableHead>Pedido</TableHead><TableHead>Peça</TableHead><TableHead>Ativo</TableHead><TableHead>Quantidade</TableHead><TableHead>Total</TableHead><TableHead>O.S.</TableHead><TableHead>Situação</TableHead><TableHead>Solicitada em</TableHead></TableRow></TableHeader><TableBody>{filtered.map((request) => <TableRow key={request.id}>
           <TableCell className="font-mono text-xs">{request.code}</TableCell>
           <TableCell><strong>{request.part_name}</strong><span className="block font-mono text-xs text-muted-foreground">{request.part_sku}</span></TableCell>
@@ -208,10 +204,6 @@ export function PecasPage() {
           <div>
             <Label htmlFor="part-cost">Custo unitário (R$)</Label>
             <Input id="part-cost" type="number" min={0} step="0.01" value={partUnitCost} onChange={(event) => setPartUnitCost(Number.isFinite(event.target.valueAsNumber) ? Math.max(0, event.target.valueAsNumber) : 0)} className="mt-2" />
-          </div>
-          <div>
-            <Label htmlFor="part-sla">Prazo de aprovação (horas)</Label>
-            <Input id="part-sla" type="number" min={0} value={partSlaHours} onChange={(event) => setPartSlaHours(Number.isFinite(event.target.valueAsNumber) ? Math.max(0, Math.trunc(event.target.valueAsNumber)) : 0)} className="mt-2" />
           </div>
           <div>
             <Label htmlFor="part-supplier">Fornecedor</Label>

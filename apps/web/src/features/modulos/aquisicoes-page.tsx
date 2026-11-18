@@ -10,6 +10,7 @@ import {
 } from "ui";
 import { api } from "../../lib/api";
 import { computeBestMix, opsApi, type AcquisitionOrder, type BudgetApproval, type Distributor, type ServiceOrderItem } from "../../lib/ops-api";
+import { bootstrapQueryOptions } from "../../lib/auth";
 import { unwrap, useBusinessContext } from "../shared/api";
 import { ConfirmDialog } from "../shared/confirm-dialog";
 import { UserError } from "../shared/errors";
@@ -57,6 +58,8 @@ export function AquisicoesPage() {
   const [brand, setBrand] = useState("");
   const [inStock, setInStock] = useState(true);
   const search = useSearch({ strict: false });
+  const bootstrap = useQuery(bootstrapQueryOptions(search.tenant)).data;
+  const authorName = bootstrap?.user.name ?? "";
   const [createOpen, setCreateOpen] = useState(false);
   const [newAcquisition, setNewAcquisition] = useState(emptyNewAcquisition);
   const [itemOpen, setItemOpen] = useState(false);
@@ -133,7 +136,7 @@ export function AquisicoesPage() {
     onError: (error) => notify.error(error, "Não foi possível cancelar o convite."),
   });
   const sendChat = useMutation({
-    mutationFn: ({ id, channel, message }: { id: string; channel: AcquisitionOrder["chats"][number]["channel"]; message: string }) => opsApi.addAcquisitionChat(id, channel, "Comprador", message),
+    mutationFn: ({ id, channel, message }: { id: string; channel: AcquisitionOrder["chats"][number]["channel"]; message: string }) => opsApi.addAcquisitionChat(id, channel, authorName, message),
     onSuccess: (updated) => {
       updateAcquisition(updated);
       setChatDraft("");
@@ -229,12 +232,14 @@ export function AquisicoesPage() {
     return null;
   };
 
-  if (query.isPending) return <><ModuleHeader slug="aquisicoes" title="Aquisição de Peças" description="Do pedido de cotação ao recebimento da nota fiscal." /><PageSkeleton cards={4} /></>;
-  if (query.error) return <><ModuleHeader slug="aquisicoes" title="Aquisição de Peças" description="Do pedido de cotação ao recebimento da nota fiscal." /><ErrorState error={query.error} onRetry={() => void query.refetch()} /></>;
+  if (query.isPending) return <><ModuleHeader slug="aquisicoes" title="Aquisição de Peças" description="Do pedido de cotação à compra concluída." /><PageSkeleton cards={4} /></>;
+  if (query.error) return <><ModuleHeader slug="aquisicoes" title="Aquisição de Peças" description="Do pedido de cotação à compra concluída." /><ErrorState error={query.error} onRetry={() => void query.refetch()} /></>;
 
   const { acquisitions, budgets, distributors } = query.data;
   const selected = acquisitions.find((acquisition) => acquisition.id === selectedId) ?? acquisitions[0];
-  const potentialSavings = acquisitions.reduce((sum, acquisition) => sum + (acquisition.quotes.length > 0 ? computeBestMix(acquisition).lowest_price_mix.savings : 0), 0);
+  const mixes = acquisitions.filter((acquisition) => acquisition.quotes.length > 0).map((acquisition) => computeBestMix(acquisition));
+  const savingsKnown = mixes.some((mix) => mix.savings_item_count > 0);
+  const potentialSavings = mixes.reduce((sum, mix) => sum + mix.lowest_price_mix.savings, 0);
   const phaseIndex = selected ? phases.findIndex((phase) => phase.id === selected.phase) : -1;
   const nextPhase = phaseIndex >= 0 ? phases[phaseIndex + 1] : undefined;
   const suppliers = selected ? Array.from(new Map([
@@ -268,11 +273,11 @@ export function AquisicoesPage() {
   };
 
   return <div>
-    <ModuleHeader slug="aquisicoes" title="Aquisição de Peças" description="Do pedido ao recebimento da nota, com a comparação das propostas dos fornecedores." actions={<div className="flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" disabled={replenish.isPending} onClick={() => replenish.mutate()}><PackagePlus aria-hidden="true" />{replenish.isPending ? "Gerando..." : "Gerar lista de reposição"}</Button><Button size="sm" onClick={() => { setNewAcquisition(emptyNewAcquisition); setCreateOpen(true); }}><Plus aria-hidden="true" />Nova aquisição</Button></div>} />
+    <ModuleHeader slug="aquisicoes" title="Aquisição de Peças" description="Do pedido à compra concluída, com a comparação das propostas dos fornecedores." actions={<div className="flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" disabled={replenish.isPending} onClick={() => replenish.mutate()}><PackagePlus aria-hidden="true" />{replenish.isPending ? "Gerando..." : "Gerar lista de reposição"}</Button><Button size="sm" onClick={() => { setNewAcquisition(emptyNewAcquisition); setCreateOpen(true); }}><Plus aria-hidden="true" />Nova aquisição</Button></div>} />
     <section aria-label="Resumo de aquisições" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <KpiTile label="Aquisições em andamento" value={acquisitions.filter((acquisition) => acquisition.phase !== "5_completed").length} intent="neutral" />
       <KpiTile label="Em cotação" value={acquisitions.filter((acquisition) => acquisition.phase === "2_quoting").length} intent="warn" />
-      <KpiTile label="Economia possível" value={formatCurrency(potentialSavings)} intent="ok" />
+      <KpiTile label="Economia possível" value={savingsKnown ? formatCurrency(potentialSavings) : "Sem preço de referência"} intent={savingsKnown ? "ok" : "neutral"} />
       <KpiTile label="Orçamentos aguardando código de segurança" value={budgets.filter((budget) => budget.status === "pending_approval" && budget.requires_2fa).length} intent="warn" />
     </section>
 
@@ -283,9 +288,9 @@ export function AquisicoesPage() {
       </Card>
 
       <Card className="mt-6">
-        <CardHeader><CardTitle>Etapas da compra</CardTitle><CardDescription>Do pedido ao recebimento da nota fiscal. Cada passo fica registrado.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Etapas da compra</CardTitle><CardDescription>Do pedido à compra concluída. A aquisição avança uma fase por vez e não volta para a anterior.</CardDescription></CardHeader>
         <CardContent><ol className="grid gap-3 md:grid-cols-5">{phases.map((phase, index) => <li key={phase.id} aria-current={index === phaseIndex ? "step" : undefined} className={`rounded-lg border p-3 ${index === phaseIndex ? "border-primary" : ""}`}><div className="flex items-center gap-2">{index < phaseIndex ? <CheckCircle2 className="size-5 shrink-0 text-status-ok" aria-hidden="true" /> : <span className={`flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-xs ${index === phaseIndex ? "border-primary" : ""}`}>{index + 1}</span>}<span className={`text-sm font-medium ${index <= phaseIndex ? "" : "text-muted-foreground"}`}>{phase.label}</span></div></li>)}</ol>
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="text-sm text-muted-foreground">{selected.purchase_order_code ? <span className="mr-4">Pedido de compra: <strong className="font-mono text-foreground">{selected.purchase_order_code}</strong></span> : null}{selected.nf_number ? <span>Nota fiscal: <strong className="font-mono text-foreground">{selected.nf_number}</strong></span> : null}{!selected.purchase_order_code && !selected.nf_number ? `Fase atual: ${phases[phaseIndex]?.label ?? selected.phase}` : null}</div><Button disabled={!nextPhase || advancePhase.isPending} onClick={() => { if (nextPhase) setPendingConfirm({ type: "advance", acquisition: selected, phaseId: nextPhase.id, phaseLabel: nextPhase.label }); }}>{advancePhase.isPending ? "Avançando..." : nextPhase ? <>Avançar para {nextPhase.label}<ArrowRight aria-hidden="true" /></> : <><CheckCircle2 aria-hidden="true" />Compra concluída</>}</Button></div>
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="text-sm text-muted-foreground">{selected.purchase_order_code ? <span className="mr-4">Pedido de compra: <strong className="font-mono text-foreground">{selected.purchase_order_code}</strong></span> : null}{!selected.purchase_order_code ? `Fase atual: ${phases[phaseIndex]?.label ?? selected.phase}` : null}</div>{nextPhase ? <Button disabled={advancePhase.isPending} onClick={() => setPendingConfirm({ type: "advance", acquisition: selected, phaseId: nextPhase.id, phaseLabel: nextPhase.label })}>{advancePhase.isPending ? "Avançando..." : <>Avançar para {nextPhase.label}<ArrowRight aria-hidden="true" /></>}</Button> : <Badge variant="secondary"><CheckCircle2 aria-hidden="true" />Compra concluída</Badge>}</div>
         </CardContent>
       </Card>
 
@@ -317,10 +322,10 @@ export function AquisicoesPage() {
       </Card>
 
       <Card className="mt-6">
-        <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="size-5" aria-hidden="true" />Melhor combinação de compra</CardTitle><CardDescription>Três formas de comprar, calculadas sobre as mesmas propostas. Preço de referência da compra: {bestMix ? formatCurrency(bestMix.reference_total) : "--"}.{bestMix && bestMix.quoted_item_count < bestMix.item_count ? ` Atenção: só ${bestMix.quoted_item_count} de ${plural(bestMix.item_count, "item", "itens")} receberam proposta. Os números abaixo cobrem apenas esses itens.` : ""}</CardDescription></CardHeader>
+        <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="size-5" aria-hidden="true" />Melhor combinação de compra</CardTitle><CardDescription>Três formas de comprar, calculadas sobre as mesmas propostas. Preço de referência da compra: {bestMix && bestMix.reference_total > 0 ? formatCurrency(bestMix.reference_total) : "sem preço de referência"}.{bestMix && bestMix.quoted_item_count < bestMix.item_count ? ` Atenção: só ${bestMix.quoted_item_count} de ${plural(bestMix.item_count, "item", "itens")} receberam proposta. Os números abaixo cobrem apenas esses itens.` : ""}</CardDescription></CardHeader>
         <CardContent>{!bestMix ? <EmptyState icon={GitCompareArrows} title="Aguardando cotações" description="Informe ao menos uma proposta na comparação das cotações para ver as formas de comprar." /> : <div className="grid items-start gap-4 xl:grid-cols-3">
-          <article className="rounded-lg border p-4"><div className="flex items-center gap-2"><Trophy className="size-5 text-status-ok" aria-hidden="true" /><h3 className="font-semibold">Comprar de vários fornecedores (menor preço)</h3></div><p className="mt-4 font-mono text-2xl font-semibold tabular-nums">{formatCurrency(bestMix.lowest_price_mix.total)}</p><div className="mt-3 flex flex-wrap gap-2"><Badge variant="secondary">Economia de {formatCurrency(bestMix.lowest_price_mix.savings)}</Badge><Badge variant="secondary">{formatPercent(bestMix.lowest_price_mix.savings_pct)} sobre os itens cotados</Badge></div><p className="mt-3 text-sm text-muted-foreground">Prazo máximo de entrega: {plural(bestMix.lowest_price_mix.max_lead_days, "dia")}</p><ul className="mt-4 space-y-3">{bestMix.lowest_price_mix.allocations.map((allocation) => <li key={allocation.item_id} className="border-t pt-3 text-sm"><strong>{allocation.item_name}</strong><span className="mt-1 block text-xs text-muted-foreground">{plural(allocation.quantity, "unidade", "unidades")} · {allocation.supplier_name} · {plural(allocation.lead_days, "dia")}</span><span className="mt-1 block font-mono text-xs">{formatCurrency(allocation.unit_price)}/un. · {formatCurrency(allocation.total_price)}</span></li>)}</ul></article>
-          <article className="rounded-lg border p-4"><div className="flex items-center gap-2"><TimerReset className="size-5" aria-hidden="true" /><h3 className="font-semibold">Comprar o que chega mais rápido</h3></div>{selected.priority === "critical_aog" ? <Badge className="mt-3" variant="destructive">Prioridade máxima · ativo parado</Badge> : null}<p className="mt-4 font-mono text-2xl font-semibold tabular-nums">{formatCurrency(bestMix.fastest_delivery_mix.total)}</p><p className="mt-3 text-lg font-medium">Entrega em até {plural(bestMix.fastest_delivery_mix.max_lead_days, "dia")}</p><p className="mt-2 text-sm text-muted-foreground">Economia de {formatCurrency(bestMix.fastest_delivery_mix.savings)} sobre a referência</p><ul className="mt-4 space-y-3">{bestMix.fastest_delivery_mix.allocations.map((allocation) => <li key={allocation.item_id} className="border-t pt-3 text-sm"><strong>{allocation.item_name}</strong><span className="mt-1 block text-xs text-muted-foreground">{allocation.supplier_name} · {plural(allocation.lead_days, "dia")}</span></li>)}</ul></article>
+          <article className="rounded-lg border p-4"><div className="flex items-center gap-2"><Trophy className="size-5 text-status-ok" aria-hidden="true" /><h3 className="font-semibold">Comprar de vários fornecedores (menor preço)</h3></div><p className="mt-4 font-mono text-2xl font-semibold tabular-nums">{formatCurrency(bestMix.lowest_price_mix.total)}</p><div className="mt-3 flex flex-wrap gap-2">{bestMix.savings_item_count > 0 ? <><Badge variant="secondary">Economia de {formatCurrency(bestMix.lowest_price_mix.savings)}</Badge><Badge variant="secondary">{formatPercent(bestMix.lowest_price_mix.savings_pct)} sobre os itens com preço de referência</Badge></> : <Badge variant="outline">Sem preço de referência</Badge>}</div><p className="mt-3 text-sm text-muted-foreground">Prazo máximo de entrega: {plural(bestMix.lowest_price_mix.max_lead_days, "dia")}</p><ul className="mt-4 space-y-3">{bestMix.lowest_price_mix.allocations.map((allocation) => <li key={allocation.item_id} className="border-t pt-3 text-sm"><strong>{allocation.item_name}</strong><span className="mt-1 block text-xs text-muted-foreground">{plural(allocation.quantity, "unidade", "unidades")} · {allocation.supplier_name} · {plural(allocation.lead_days, "dia")}</span><span className="mt-1 block font-mono text-xs">{formatCurrency(allocation.unit_price)}/un. · {formatCurrency(allocation.total_price)}</span></li>)}</ul></article>
+          <article className="rounded-lg border p-4"><div className="flex items-center gap-2"><TimerReset className="size-5" aria-hidden="true" /><h3 className="font-semibold">Comprar o que chega mais rápido</h3></div>{selected.priority === "critical_aog" ? <Badge className="mt-3" variant="destructive">Prioridade máxima · ativo parado</Badge> : null}<p className="mt-4 font-mono text-2xl font-semibold tabular-nums">{formatCurrency(bestMix.fastest_delivery_mix.total)}</p><p className="mt-3 text-lg font-medium">Entrega em até {plural(bestMix.fastest_delivery_mix.max_lead_days, "dia")}</p><p className="mt-2 text-sm text-muted-foreground">{bestMix.savings_item_count > 0 ? `Economia de ${formatCurrency(bestMix.fastest_delivery_mix.savings)} sobre a referência` : "Sem preço de referência"}</p><ul className="mt-4 space-y-3">{bestMix.fastest_delivery_mix.allocations.map((allocation) => <li key={allocation.item_id} className="border-t pt-3 text-sm"><strong>{allocation.item_name}</strong><span className="mt-1 block text-xs text-muted-foreground">{allocation.supplier_name} · {plural(allocation.lead_days, "dia")}</span></li>)}</ul></article>
           <article className="rounded-lg border p-4"><div className="flex items-center gap-2"><PackageCheck className="size-5" aria-hidden="true" /><h3 className="font-semibold">Comprar de um só fornecedor</h3></div>{hasCompleteSingleSupplier ? <><p className="mt-4 text-lg font-semibold">{bestMix.single_supplier_best.supplier_name}</p><p className="mt-2 font-mono text-2xl font-semibold tabular-nums">{formatCurrency(bestMix.single_supplier_best.total)}</p><p className="mt-3 text-sm text-muted-foreground">Prazo máximo de entrega: {plural(bestMix.single_supplier_best.max_lead_days, "dia")}</p><p className="mt-2 text-sm text-muted-foreground">Diferença para comprar de vários fornecedores: {formatCurrency(Math.max(0, bestMix.single_supplier_best.total - bestMix.lowest_price_mix.total))}</p></> : <p className="mt-4 text-sm text-muted-foreground">Nenhum fornecedor cotou todos os itens. Complete as cotações para comparar uma compra em um só fornecedor.</p>}</article>
         </div>}</CardContent>
       </Card>
@@ -331,7 +336,7 @@ export function AquisicoesPage() {
           return <TabsContent key={channel.id} value={channel.id}>{messages.length === 0 ? <p className="rounded-lg border py-8 text-center text-sm text-muted-foreground">Nenhuma mensagem em {channel.label}. Escreva abaixo para começar a conversa.</p> : <ol className="space-y-3">{messages.map((message) => <li key={message.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{message.author}</strong><time className="text-xs text-muted-foreground" dateTime={message.created_at}>{formatDateTime(message.created_at)}</time></div><p className="mt-2 text-sm">{message.message}</p></li>)}</ol>}
             <form className="mt-4 flex gap-2" onSubmit={(event) => { event.preventDefault(); if (chatDraft.trim().length === 0) return; sendChat.mutate({ id: selected.id, channel: channel.id, message: chatDraft.trim() }); }}>
               <Input aria-label={`Mensagem para ${channel.label}`} value={chatDraft} onChange={(event) => setChatDraft(event.target.value)} placeholder={`Escrever para ${channel.label}…`} />
-              <Button type="submit" size="icon" variant="outline" disabled={chatDraft.trim().length === 0 || sendChat.isPending} aria-label="Enviar mensagem"><Send aria-hidden="true" /></Button>
+              <Button type="submit" size="icon" variant="outline" disabled={chatDraft.trim().length === 0 || authorName === "" || sendChat.isPending} aria-label="Enviar mensagem"><Send aria-hidden="true" /></Button>
             </form>
           </TabsContent>;
         })}</Tabs></CardContent></Card>

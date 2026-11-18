@@ -309,6 +309,8 @@ export interface BestMixResult {
   acquisition_id: string;
   reference_total: number;
   quoted_reference_total: number;
+  /** Itens com proposta E com preço de referência informado: só eles entram na economia. */
+  savings_item_count: number;
   item_count: number;
   quoted_item_count: number;
   lowest_price_mix: { total: number; max_lead_days: number; savings: number; savings_pct: number; allocations: BestMixAllocation[] };
@@ -530,6 +532,11 @@ export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
   const referenceTotal = acq.items.reduce((sum, item) => sum + item.reference_price * item.quantity, 0);
   let quotedReferenceTotal = 0;
   let quotedItemCount = 0;
+  // Economia só existe contra um preço de referência informado: item sem referência não entra.
+  let savingsBase = 0;
+  let savingsLowest = 0;
+  let savingsFastest = 0;
+  let savingsItemCount = 0;
   const lowestAllocations: BestMixAllocation[] = [];
   const fastestAllocations: BestMixAllocation[] = [];
 
@@ -540,6 +547,12 @@ export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
     if (cheapest) {
       quotedReferenceTotal += item.reference_price * item.quantity;
       quotedItemCount += 1;
+      if (item.reference_price > 0) {
+        savingsBase += item.reference_price * item.quantity;
+        savingsLowest += cheapest.unit_price * item.quantity;
+        savingsFastest += (fastest ?? cheapest).unit_price * item.quantity;
+        savingsItemCount += 1;
+      }
       lowestAllocations.push({
         item_id: item.id,
         item_name: item.name,
@@ -588,26 +601,27 @@ export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
     }
   }
 
-  // Economia só faz sentido contra o que recebeu proposta: item sem cotação não
-  // é economia. Sem isso, uma cesta pela metade mostrava economia enorme.
-  const savings = Math.max(0, quotedReferenceTotal - lowestTotal);
+  // Economia só faz sentido contra o que recebeu proposta e tem preço de referência:
+  // item sem cotação ou sem referência não é economia.
+  const savings = savingsItemCount > 0 ? Math.max(0, savingsBase - savingsLowest) : 0;
   return {
     acquisition_id: acq.id,
     reference_total: referenceTotal,
     quoted_reference_total: quotedReferenceTotal,
+    savings_item_count: savingsItemCount,
     item_count: acq.items.length,
     quoted_item_count: quotedItemCount,
     lowest_price_mix: {
       total: lowestTotal,
       max_lead_days: lowestMaxLead,
       savings,
-      savings_pct: quotedReferenceTotal > 0 ? (savings / quotedReferenceTotal) * 100 : 0,
+      savings_pct: savingsBase > 0 ? (savings / savingsBase) * 100 : 0,
       allocations: lowestAllocations,
     },
     fastest_delivery_mix: {
       total: fastestTotal,
       max_lead_days: fastestMaxLead,
-      savings: Math.max(0, quotedReferenceTotal - fastestTotal),
+      savings: savingsItemCount > 0 ? Math.max(0, savingsBase - savingsFastest) : 0,
       allocations: fastestAllocations,
     },
     single_supplier_best: singleBest,

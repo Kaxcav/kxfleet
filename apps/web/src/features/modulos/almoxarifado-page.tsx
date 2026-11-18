@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDownToLine, Boxes, CheckCircle2, MapPin, Plus, Printer, QrCode, ShoppingBasket, Warehouse } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, Boxes, CheckCircle2, MapPin, Plus, Printer, ShoppingBasket, Warehouse } from "lucide-react";
 import {
   Alert, AlertDescription, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox,
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState,
@@ -9,22 +9,18 @@ import {
 } from "ui";
 import { opsApi, type StockInventoryItem, type StockMovement } from "../../lib/ops-api";
 import { useBusinessContext } from "../shared/api";
+import { ConfirmDialog } from "../shared/confirm-dialog";
 import { FilterSelect } from "../shared/filters";
 import { plural } from "../shared/labels";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
 import { formatCurrency, formatPercent } from "./module-utils";
+import { buildLabelSheetHtml, openLabelSheet } from "./suprimentos-etiquetas";
 
-type LabelFormat = Parameters<typeof opsApi.printStockLabels>[1];
 interface StockData { items: StockInventoryItem[]; movements: StockMovement[] }
 
-const stages: { id: StockMovement["stage"]; label: string }[] = [
-  { id: "requested", label: "Solicitações" },
-  { id: "separated", label: "Separado" },
-  { id: "dispatched", label: "Expedição" },
-  { id: "applied", label: "Aplicado em O.S." },
-];
+const stageLabels: Record<StockMovement["stage"], string> = { requested: "Solicitada", separated: "Separada", dispatched: "Expedida", applied: "Aplicada em O.S." };
 const movementKinds: Record<StockMovement["kind"], string> = { in: "Entrada", out: "Saída", reserve: "Reserva", transfer: "Transferência", adjust: "Ajuste" };
 
 export function AlmoxarifadoPage() {
@@ -32,7 +28,7 @@ export function AlmoxarifadoPage() {
   const { tenantId } = useBusinessContext();
   const [unitId, setUnitId] = useState<string | undefined>();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [labelFormat, setLabelFormat] = useState<LabelFormat>("thermal_zebra");
+  const [pendingBatch, setPendingBatch] = useState<string[] | null>(null);
   const query = useQuery<StockData>({ queryKey: ["almoxarifado", tenantId], queryFn: () => opsApi.listStock() });
   const partsQuery = useQuery({
     queryKey: ["almoxarifado-parts", tenantId],
@@ -102,13 +98,13 @@ export function AlmoxarifadoPage() {
     });
   };
   const printLabels = useMutation({
-    mutationFn: ({ itemIds, format }: { itemIds: string[]; format: LabelFormat }) => opsApi.printStockLabels(itemIds, format),
+    mutationFn: ({ itemIds }: { itemIds: string[] }) => opsApi.printStockLabels(itemIds, "a4_sheet"),
     onSuccess: (result, variables) => {
       queryClient.setQueryData<StockData>(["almoxarifado", tenantId], (current) => current ? { ...current, items: current.items.map((item) => variables.itemIds.includes(item.id) ? { ...item, label_printed_at: result.generated_at } : item) } : current);
       setSelectedIds([]);
-      notify.success(`${plural(result.printed, "etiqueta enviada", "etiquetas enviadas")} para impressão.`);
+      notify.success(`${plural(result.printed, "etiqueta marcada como impressa", "etiquetas marcadas como impressas")}.`);
     },
-    onError: (error) => notify.error(error, "Não foi possível imprimir as etiquetas."),
+    onError: (error) => notify.error(error, "Não foi possível marcar as etiquetas como impressas."),
   });
   const replenishment = useMutation({
     mutationFn: (selectedUnit: string | undefined) => opsApi.generateReplenishmentAcquisition(selectedUnit),
@@ -133,6 +129,16 @@ export function AlmoxarifadoPage() {
   const printTargets = selectedIds.length > 0 ? selectedIds : filtered.map((item) => item.id);
   const allSelected = filtered.length > 0 && filtered.every((item) => selectedIds.includes(item.id));
 
+  // A folha sai pelo navegador; a peça só conta como etiquetada depois da confirmação do lote.
+  const startPrint = () => {
+    const targets = items.filter((item) => printTargets.includes(item.id));
+    const html = buildLabelSheetHtml(targets.map((item) => ({ code: item.qr_code, name: item.name, sku: item.sku, location: [item.aisle, item.shelf, item.bin].filter(Boolean).join(" · ") })));
+    if (!openLabelSheet(html)) {
+      notify.errorText("O navegador bloqueou a janela da folha de etiquetas. Libere as janelas deste site e tente de novo.");
+      return;
+    }
+    setPendingBatch(targets.map((item) => item.id));
+  };
   const changeUnit = (nextUnit: string | undefined) => {
     setUnitId(nextUnit);
     setSelectedIds([]);
@@ -143,14 +149,13 @@ export function AlmoxarifadoPage() {
   return <div>
     <ModuleHeader slug="almoxarifado" title="Almoxarifado" description="Estoque por filial: onde cada peça está, etiquetas e reposição." actions={<>
       <Button onClick={() => setStockDialogOpen(true)}><Plus aria-hidden="true" />Novo item de estoque</Button>
-      <Button variant="outline" disabled={filtered.length === 0 || printLabels.isPending} onClick={() => printLabels.mutate({ itemIds: printTargets, format: labelFormat })}><Printer aria-hidden="true" />{printLabels.isPending ? "Imprimindo..." : "Imprimir etiquetas"}</Button>
+      <Button variant="outline" disabled={filtered.length === 0 || printLabels.isPending} onClick={startPrint}><Printer aria-hidden="true" />Imprimir etiquetas</Button>
       <Button disabled={lowItems.length === 0 || replenishment.isPending} onClick={() => replenishment.mutate(unitId)}><ShoppingBasket aria-hidden="true" />{replenishment.isPending ? "Gerando..." : "Gerar lista de reposição"}</Button>
     </>} />
     {items.length === 0 ? <EmptyState icon={Warehouse} title="Nenhum item em estoque" description="Ainda não há saldo de peças no estoque. Cadastre o primeiro item para começar." action={<Button onClick={() => setStockDialogOpen(true)}><Plus aria-hidden="true" />Cadastrar item</Button>} /> : <>
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <FilterSelect id="stock-unit" label="Filtrar estoque por filial" value={unitId} allLabel="Todas as filiais" options={units.map((unit) => ({ value: unit.id, label: unit.name }))} onChange={changeUnit} />
-        <div><Label htmlFor="stock-label-format" className="sr-only">Formato da etiqueta</Label><Select value={labelFormat} onValueChange={(value) => setLabelFormat(value as LabelFormat)}><SelectTrigger id="stock-label-format" aria-label="Formato da etiqueta" className="bg-card"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="thermal_zebra">Térmica Zebra</SelectItem><SelectItem value="a4_sheet">Folha A4</SelectItem></SelectContent></Select></div>
-        <p className="pb-2 text-xs text-muted-foreground">{selectedIds.length > 0 ? `${plural(selectedIds.length, "item selecionado", "itens selecionados")}` : `Sem seleção: imprimir os ${plural(filtered.length, "item", "itens")} do recorte`} · {plural(lowItems.length, "item", "itens")} para repor</p>
+        <p className="pb-2 text-xs text-muted-foreground">{selectedIds.length > 0 ? `${plural(selectedIds.length, "item selecionado", "itens selecionados")}` : `Sem seleção: imprimir os ${plural(filtered.length, "item", "itens")} do recorte, em folha A4`} · {plural(lowItems.length, "item", "itens")} para repor</p>
       </div>
       <section aria-label="Resumo do almoxarifado" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile label="Filiais com estoque" value={unitId ? 1 : units.length} intent="neutral" />
@@ -161,14 +166,14 @@ export function AlmoxarifadoPage() {
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[1.8fr_1fr]">
         <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><Boxes className="size-5" aria-hidden="true" />Saldo, endereço e etiquetas</CardTitle><CardDescription>Marque os itens para imprimir ou use todo o recorte. A etiqueta tem um código de barras 2D (QR) que identifica a posição no estoque.</CardDescription></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2"><Boxes className="size-5" aria-hidden="true" />Saldo, endereço e etiquetas</CardTitle><CardDescription>Marque os itens para imprimir ou use todo o recorte. A folha A4 sai pelo navegador, com o código da peça em texto e em QR. A etiqueta só conta como impressa depois que você confirma que o lote saiu.</CardDescription></CardHeader>
           <CardContent>{filtered.length === 0 ? <EmptyState title="Nenhum saldo no recorte" description="Escolha outra filial para consultar o estoque." action={<Button onClick={() => changeUnit(undefined)}>Ver todas as filiais</Button>} /> : <Table><TableHeader><TableRow><TableHead><Checkbox aria-label="Selecionar todos os itens do recorte" checked={allSelected} onCheckedChange={(checked) => toggleAll(checked === true)} /></TableHead><TableHead>Item / filial</TableHead><TableHead>Localização</TableHead><TableHead>Etiqueta</TableHead><TableHead>Saldo</TableHead><TableHead>Mínimo / reposição</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader><TableBody>{filtered.map((item) => {
             const level = item.reorder_point > 0 ? Math.min(100, (item.balance / item.reorder_point) * 100) : 100;
             return <TableRow key={item.id}>
               <TableCell><Checkbox aria-label={`Selecionar ${item.name}`} checked={selectedIds.includes(item.id)} onCheckedChange={(checked) => toggleItem(item.id, checked === true)} /></TableCell>
               <TableCell><div className="flex items-center gap-2"><strong>{item.name}</strong><Badge variant="outline">Classe {item.abc_curve}</Badge></div><span className="block font-mono text-xs text-muted-foreground">{item.sku} · {item.unit_name}</span><span className="mt-1 block text-xs text-muted-foreground">{plural(item.reserved, "reservada", "reservadas")} · {formatCurrency(item.unit_cost)}/un.</span></TableCell>
               <TableCell><span className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium"><MapPin className="size-4 text-muted-foreground" aria-hidden="true" />{item.aisle} · {item.shelf} · {item.bin}</span></TableCell>
-              <TableCell><span className="inline-flex items-center gap-2"><QrCode className="size-7 shrink-0" aria-hidden="true" /><span className="font-mono text-xs">{item.qr_code}</span></span>{item.label_printed_at ? <span className="mt-1 block text-xs text-muted-foreground">Impressa em {formatDateTime(item.label_printed_at)}</span> : <span className="mt-1 block text-xs text-muted-foreground">Etiqueta pendente</span>}</TableCell>
+              <TableCell><span className="font-mono text-xs">{item.qr_code}</span>{item.label_printed_at ? <span className="mt-1 block text-xs text-muted-foreground">Impressa em {formatDateTime(item.label_printed_at)}</span> : <span className="mt-1 block text-xs text-muted-foreground">Etiqueta pendente</span>}</TableCell>
               <TableCell><div className="min-w-24"><span className="font-mono font-medium tabular-nums">{item.balance} un.</span><Progress className="mt-2" value={level} aria-label={`Saldo de ${item.name}: ${item.balance} unidades`} /></div></TableCell>
               <TableCell className="font-mono text-xs tabular-nums">{item.minimum} / {item.reorder_point} un.</TableCell>
               <TableCell>{item.balance <= item.minimum ? <Badge variant="destructive"><AlertTriangle aria-hidden="true" />Abaixo do mínimo</Badge> : item.balance <= item.reorder_point ? <Badge variant="secondary"><ArrowDownToLine aria-hidden="true" />Repor</Badge> : <Badge variant="secondary"><CheckCircle2 aria-hidden="true" />Seguro</Badge>}</TableCell>
@@ -185,13 +190,12 @@ export function AlmoxarifadoPage() {
       </div>
 
       <Card className="mt-6">
-        <CardHeader><CardTitle>Quadro de movimentações</CardTitle><CardDescription>Acompanhe cada item desde a solicitação até a aplicação na Ordem de Serviço (O.S.).</CardDescription></CardHeader>
-        <CardContent><div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">{stages.map((stage) => {
-          const stageMovements = filteredMovements.filter((movement) => movement.stage === stage.id);
-          return <section key={stage.id} aria-label={stage.label} className="rounded-lg border bg-muted/20 p-3"><div className="mb-3 flex items-center justify-between gap-2"><h3 className="font-medium">{stage.label}</h3><Badge variant="secondary">{stageMovements.length}</Badge></div>{stageMovements.length === 0 ? <p className="py-6 text-center text-xs text-muted-foreground">Nenhuma movimentação nesta etapa.</p> : <div className="space-y-3">{stageMovements.map((movement) => <article key={movement.id} className="rounded-md border bg-card p-3"><div className="flex items-center justify-between gap-2"><Badge variant="outline">{movementKinds[movement.kind]}</Badge><span className="font-mono text-sm font-medium tabular-nums">{movement.quantity} un.</span></div><h4 className="mt-3 text-sm font-medium">{movement.part_name}</h4><p className="mt-1 font-mono text-xs text-muted-foreground">{movement.sku} · {movement.unit_name}</p><dl className="mt-3 space-y-1 text-xs"><div className="flex justify-between gap-2"><dt className="text-muted-foreground">Ativo / O.S.</dt><dd className="text-right font-mono">{movement.vehicle_plate ?? "--"} · {movement.work_order_code ?? "--"}</dd></div><div className="flex justify-between gap-2"><dt className="text-muted-foreground">Responsável</dt><dd className="text-right">{movement.actor_name}</dd></div></dl><time className="mt-3 block text-xs text-muted-foreground" dateTime={movement.occurred_at}>{formatDateTime(movement.occurred_at)}</time></article>)}</div>}</section>;
-        })}</div></CardContent>
+        <CardHeader><CardTitle>Movimentações registradas</CardTitle><CardDescription>Entradas, saídas e reservas de peças que já foram registradas, com a peça, o ativo, a O.S. e quem fez.</CardDescription></CardHeader>
+        <CardContent>{filteredMovements.length === 0 ? <EmptyState title="Nenhuma movimentação registrada" description="As movimentações passam a aparecer aqui quando forem registradas." /> : <Table><TableHeader><TableRow><TableHead>Peça</TableHead><TableHead>Filial</TableHead><TableHead>Tipo</TableHead><TableHead>Etapa</TableHead><TableHead>Quantidade</TableHead><TableHead>Ativo / O.S.</TableHead><TableHead>Responsável</TableHead><TableHead>Quando</TableHead></TableRow></TableHeader><TableBody>{filteredMovements.map((movement) => <TableRow key={movement.id}><TableCell><strong>{movement.part_name}</strong><span className="block font-mono text-xs text-muted-foreground">{movement.sku}</span></TableCell><TableCell>{movement.unit_name}</TableCell><TableCell><Badge variant="outline">{movementKinds[movement.kind]}</Badge></TableCell><TableCell>{stageLabels[movement.stage]}</TableCell><TableCell className="font-mono tabular-nums">{movement.quantity} un.</TableCell><TableCell className="font-mono text-xs">{movement.vehicle_plate ?? "--"} · {movement.work_order_code ?? "--"}</TableCell><TableCell>{movement.actor_name}</TableCell><TableCell><time dateTime={movement.occurred_at}>{formatDateTime(movement.occurred_at)}</time></TableCell></TableRow>)}</TableBody></Table>}</CardContent>
       </Card>
     </>}
+
+    {pendingBatch ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setPendingBatch(null); }} title="Lote impresso com sucesso?" description={`A folha com ${plural(pendingBatch.length, "etiqueta", "etiquetas")} foi aberta em outra janela. As peças só passam a contar como etiquetadas se você confirmar que o lote saiu.`} confirmLabel="Sim, o lote saiu" cancelLabel="Não, nada foi impresso" tone="default" pending={printLabels.isPending} onConfirm={() => printLabels.mutate({ itemIds: pendingBatch }, { onSuccess: () => setSelectedIds([]), onSettled: () => setPendingBatch(null) })} /> : null}
 
     <Dialog open={stockDialogOpen} onOpenChange={(open) => { setStockDialogOpen(open); if (!open) resetStockForm(); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
