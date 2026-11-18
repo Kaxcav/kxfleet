@@ -257,6 +257,25 @@ def add_image(doc: Document, base: Path, alt: str, target: str) -> None:
         run.font.color.rgb = MUTED
 
 
+def restart_numbering(doc: Document) -> int:
+    """Cria uma numeração nova (1, 2, 3...) com o mesmo formato do estilo "List Number".
+
+    Sem isto o Word continua a contagem de uma lista para a seguinte ao longo do documento inteiro.
+    """
+    numbering = doc.part.numbering_part.numbering_definitions._numbering
+    style_num_id = doc.styles["List Number"].element.pPr.numPr.numId.val
+    abstract_id = numbering.num_having_numId(style_num_id).abstractNumId.val
+    num = numbering.add_num(abstract_id)
+    num.add_lvlOverride(ilvl=0).add_startOverride(1)
+    return num.numId
+
+
+def apply_numbering(paragraph, num_id: int) -> None:
+    num_pr = paragraph._p.get_or_add_pPr().get_or_add_numPr()
+    num_pr.get_or_add_ilvl().val = 0
+    num_pr.get_or_add_numId().val = num_id
+
+
 def split_row(line: str) -> list[str]:
     cells = re.split(r"(?<!\\)\|", line.strip().strip("|"))
     return [c.strip().replace("\\|", "|") for c in cells]
@@ -279,11 +298,13 @@ def convert(md: Path) -> Path:
 
     i = start
     paragraph: list[str] = []
+    numbered = {"id": None}   # numeração da lista em curso; None = a próxima lista recomeça do 1
 
     def flush() -> None:
         if paragraph:
             add_inline(doc.add_paragraph(), " ".join(s.strip() for s in paragraph))
             paragraph.clear()
+            numbered["id"] = None
 
     while i < len(lines):
         line = lines[i]
@@ -296,12 +317,14 @@ def convert(md: Path) -> Path:
                 block.append(lines[i])
                 i += 1
             add_code(doc, block)
+            numbered["id"] = None
         elif re.match(r"^#{1,4} ", stripped):
             flush()
             level = len(stripped) - len(stripped.lstrip("#"))
             # no documento, "##" é o capítulo (nível 1 do Word); "#" é só a capa
             heading = doc.add_heading(level=max(1, level - 1))
             add_inline(heading, stripped[level:].strip())
+            numbered["id"] = None
         elif stripped.startswith("|") and i + 1 < len(lines) and re.match(r"^\|?\s*:?-{2,}", lines[i + 1].strip()):
             flush()
             rows = [split_row(stripped)]
@@ -310,6 +333,7 @@ def convert(md: Path) -> Path:
                 rows.append(split_row(lines[i]))
                 i += 1
             add_table(doc, rows)
+            numbered["id"] = None
             continue
         elif stripped.startswith(">"):
             flush()
@@ -318,11 +342,13 @@ def convert(md: Path) -> Path:
                 note.append(lines[i].strip().lstrip(">").strip())
                 i += 1
             add_note(doc, [n for n in note if n])
+            numbered["id"] = None
             continue
         elif re.match(r"^!\[[^\]]*\]\([^)]+\)$", stripped):
             flush()
             m = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)$", stripped)
             add_image(doc, md.parent, m.group(1), m.group(2))
+            numbered["id"] = None
         elif re.match(r"^(\s*)([-*]|\d+\.)\s+", line):
             flush()
             m = re.match(r"^(\s*)([-*]|\d+\.)\s+(.*)$", line)
@@ -336,6 +362,10 @@ def convert(md: Path) -> Path:
                 style += " 2"
             p = doc.add_paragraph(style=style)
             p.paragraph_format.space_after = Pt(3)
+            if style == "List Number":
+                if numbered["id"] is None:
+                    numbered["id"] = restart_numbering(doc)
+                apply_numbering(p, numbered["id"])
             add_inline(p, text)
             continue
         elif stripped == "---":
