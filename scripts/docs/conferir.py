@@ -176,7 +176,8 @@ def check(path: Path, env: set[str], routes: list[re.Pattern[str]], tasks: set[s
                 route = m.group(1).rstrip("/") or "/"
                 normal = re.sub(r"(\$[a-zA-Z_]+|:[a-zA-Z_]+|<[^>]+>)", "{x}", route)
                 if not normal.endswith("…") and "..." not in normal and not any(p.match(normal) for p in routes):
-                    prefix_ok = any(p.pattern.startswith("^" + re.escape(normal.rstrip("/"))) for p in routes)
+                    cited = re.sub(r"\\{[^}]*\\}", "[^/]+", re.escape(normal.rstrip("/")))
+                    prefix_ok = any(p.pattern.startswith("^" + cited) for p in routes)
                     if not prefix_ok:
                         problems.append(f"{where}: rota não existe no servidor: `{route}`")
             # variável de ambiente
