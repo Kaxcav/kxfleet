@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from "ui";
 import { AppointmentsEditor } from "./appointments-editor";
 import { PHOTO_GUIDES, RATING_FORMATS, supportsGuideImage } from "./item-type-meta";
-import { isHttpUrl } from "./schema";
+import { isHttpUrl, mediaMinProblem } from "./schema";
 import type { ItemConfig, ItemDef, JumpTarget, NcCategory } from "./types";
 
 const UNLIMITED = "__unlimited__";
@@ -64,7 +64,7 @@ function TypeConfigFields({ itemId, def, categories, previousItems, disabled, on
     return <>
       <NumberField id={id("min")} label="Mínimo de caracteres" min={0} value={config.min_length} disabled={disabled} onChange={(min_length) => onConfig({ min_length })} />
       <NumberField id={id("max")} label="Máximo de caracteres" min={1} value={config.max_length} disabled={disabled} onChange={(max_length) => onConfig({ max_length })} />
-      {type === "plate_chassis" ? <><MediaLimit id={id("media")} value={config.media_limit} disabled={disabled} onConfig={onConfig} /><PhotoGuide id={id("guide")} value={config.photo_guide} disabled={disabled} onConfig={onConfig} /></> : null}
+      {type === "plate_chassis" ? <><MediaLimit id={id("media")} value={config.media_limit} min={config.media_min} disabled={disabled} onConfig={onConfig} /><PhotoGuide id={id("guide")} value={config.photo_guide} disabled={disabled} onConfig={onConfig} /></> : null}
     </>;
   }
   if (type === "date_only" || type === "date_time") {
@@ -74,9 +74,9 @@ function TypeConfigFields({ itemId, def, categories, previousItems, disabled, on
     </>;
   }
   if (type === "photo" || type === "video") {
-    return <><MediaLimit id={id("media")} value={config.media_limit} disabled={disabled} onConfig={onConfig} /><PhotoGuide id={id("guide")} value={config.photo_guide} disabled={disabled} onConfig={onConfig} /></>;
+    return <><MediaLimit id={id("media")} value={config.media_limit} min={config.media_min} disabled={disabled} onConfig={onConfig} /><PhotoGuide id={id("guide")} value={config.photo_guide} disabled={disabled} onConfig={onConfig} /></>;
   }
-  if (type === "attachment") return <MediaLimit id={id("media")} value={config.media_limit} disabled={disabled} onConfig={onConfig} />;
+  if (type === "attachment") return <MediaLimit id={id("media")} value={config.media_limit} min={config.media_min} disabled={disabled} onConfig={onConfig} />;
   if (type === "rating") {
     return <>
       <div>
@@ -127,17 +127,25 @@ function TypeConfigFields({ itemId, def, categories, previousItems, disabled, on
   return null;
 }
 
-function MediaLimit({ id, value, disabled, onConfig }: { id: string; value: number | undefined; disabled: boolean; onConfig(patch: Partial<ItemConfig>): void }) {
-  return <div>
-    <Label htmlFor={id}>Limite de arquivos</Label>
-    <Select value={value === undefined ? UNLIMITED : String(value)} disabled={disabled} onValueChange={(next) => onConfig({ media_limit: next === UNLIMITED ? undefined : Number(next) })}>
-      <SelectTrigger id={id} className="mt-2"><SelectValue /></SelectTrigger>
-      <SelectContent>
-        <SelectItem value={UNLIMITED}>Ilimitado</SelectItem>
-        {[1, 2, 3, 4, 5].map((n) => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}
-      </SelectContent>
-    </Select>
-  </div>;
+function MediaLimit({ id, value, min, disabled, onConfig }: { id: string; value: number | undefined; min: number | undefined; disabled: boolean; onConfig(patch: Partial<ItemConfig>): void }) {
+  const problem = mediaMinProblem(min, value);
+  return <>
+    <div>
+      <Label htmlFor={id}>Limite de arquivos</Label>
+      <Select value={value === undefined ? UNLIMITED : String(value)} disabled={disabled} onValueChange={(next) => onConfig({ media_limit: next === UNLIMITED ? undefined : Number(next) })}>
+        <SelectTrigger id={id} className="mt-2"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value={UNLIMITED}>Ilimitado</SelectItem>
+          {[1, 2, 3, 4, 5].map((n) => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
+    <div>
+      <Label htmlFor={`${id}-min`}>Quantidade mínima</Label>
+      <Input id={`${id}-min`} className="mt-2" type="number" inputMode="numeric" min={1} max={value} disabled={disabled} value={min ?? ""} aria-invalid={problem ? true : undefined} aria-describedby={`${id}-min-help`} onChange={(event) => onConfig({ media_min: event.target.value === "" ? undefined : Number(event.target.value) })} />
+      <p id={`${id}-min-help`} className={problem ? "mt-1 text-xs text-destructive" : "mt-1 text-xs text-muted-foreground"}>{problem ?? "Vazio = sem mínimo. Mínimo igual ao limite exige a quantidade exata de arquivos."}</p>
+    </div>
+  </>;
 }
 
 function PhotoGuide({ id, value, disabled, onConfig }: { id: string; value: string | undefined; disabled: boolean; onConfig(patch: Partial<ItemConfig>): void }) {

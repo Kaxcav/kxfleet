@@ -2,7 +2,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from "ui";
 import { HeaderFieldsEditor } from "./header-fields-editor";
-import { ASSET_KIND_SUGGESTIONS, USAGE_OPTIONS, addAssetKind, type SettingsDef } from "./settings";
+import { ASSET_KIND_SUGGESTIONS, PRESENTATION_OPTIONS, USAGE_OPTIONS, addAssetKind, requiresFinalSignature, type SettingsDef } from "./settings";
 import { TimeRestrictionEditor } from "./time-restriction-editor";
 
 interface SettingsPanelProps {
@@ -48,10 +48,19 @@ export function SettingsPanel({ settings, disabled, onChange }: SettingsPanelPro
             <SelectContent>{USAGE_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
           </Select>
         </div>
+        <div>
+          <Label htmlFor="settings-presentation">Apresentação</Label>
+          <Select value={settings.presentation ?? "sections"} disabled={disabled} onValueChange={(value) => onChange({ presentation: value === "sections" ? undefined : (value as NonNullable<SettingsDef["presentation"]>) })}>
+            <SelectTrigger id="settings-presentation" className="mt-2"><SelectValue /></SelectTrigger>
+            <SelectContent>{PRESENTATION_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+          </Select>
+          <p className="mt-1 text-xs text-muted-foreground">No aplicativo: todas as questões de uma seção na mesma tela, ou uma questão por vez.</p>
+        </div>
         <AssetKindsField kinds={settings.asset_kinds ?? []} disabled={disabled} onChange={(asset_kinds) => onChange({ asset_kinds })} />
       </div>
       <div className="grid gap-3 text-sm sm:grid-cols-2">
         <label className="flex items-center gap-2"><Switch checked={settings.split_by_plates === true} disabled={disabled} onCheckedChange={(split_by_plates) => onChange({ split_by_plates })} />Replicar este checklist para cada ativo informado</label>
+        <label className="flex items-center gap-2"><Switch checked={requiresFinalSignature(settings)} disabled={disabled} onCheckedChange={(require_final_signature) => onChange({ require_final_signature })} />Exigir assinatura ao finalizar</label>
         <label className="flex items-center gap-2"><Switch checked={settings.only_online === true} disabled={disabled} onCheckedChange={(only_online) => onChange({ only_online })} />Somente online</label>
       </div>
       <TimeRestrictionEditor idPrefix="settings-time" enabled={settings.time_restriction_enabled === true} periods={settings.time_periods ?? []} disabled={disabled} onEnabled={(time_restriction_enabled) => onChange({ time_restriction_enabled })} onPeriods={(time_periods) => onChange({ time_periods })} />

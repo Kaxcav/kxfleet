@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Schema } from "../shared/api";
 import { describeItemValue } from "./item-value";
-import { headerEntries, itemDefsFrom, mediaKind } from "./template-labels";
+import { documentLabel, headerEntries, itemDefsFrom, mediaKind } from "./template-labels";
 
 const schema = {
   sections: [{ code: "s", label: "S", items: [
@@ -49,6 +49,26 @@ describe("mídia por tipo de conteúdo", () => {
     expect(mediaKind("video/quicktime")).toBe("video");
     expect(mediaKind("application/pdf")).toBe("pdf");
     expect(mediaKind("image/png")).toBe("signature");
-    expect(mediaKind("text/plain")).toBeUndefined();
+    expect(mediaKind("text/plain")).toBe("document");
+    expect(mediaKind("image/gif")).toBeUndefined();
+  });
+
+  it("nomeia cada formato de documento do attachment", () => {
+    const expected: Record<string, string> = {
+      "application/pdf": "PDF",
+      "text/plain": "texto",
+      "text/csv": "planilha CSV",
+      "application/vnd.ms-excel": "planilha",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "planilha",
+      "application/msword": "documento",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "documento",
+      "application/xml": "XML",
+      "application/json": "JSON",
+      "application/zip": "arquivo compactado",
+    };
+    for (const [type, label] of Object.entries(expected)) {
+      expect(documentLabel(type)).toBe(label);
+      expect(["pdf", "document"]).toContain(mediaKind(type));
+    }
   });
 });

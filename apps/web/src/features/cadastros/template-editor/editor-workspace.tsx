@@ -23,9 +23,13 @@ interface EditorWorkspaceProps {
   customFields: CustomFieldOption[] | undefined;
   onNewDraft(): void;
   creatingNext: boolean;
+  /** Abre a versão só para leitura (publicada, substituída ou template arquivado). */
+  readOnly?: boolean;
+  /** Mostra "Criar próximo rascunho" (só em leitura de template ativo sem rascunho). */
+  canCreateDraft?: boolean;
 }
 
-export function EditorWorkspace({ templateId, templateName, draft, categories, customFields, onNewDraft, creatingNext }: EditorWorkspaceProps) {
+export function EditorWorkspace({ templateId, templateName, draft, categories, customFields, onNewDraft, creatingNext, readOnly = false, canCreateDraft = false }: EditorWorkspaceProps) {
   const queryClient = useQueryClient();
   const [doc] = useState(() => fromSchema(draft.schema));
   const [sections, setSections] = useState<EditorSection[]>(doc.sections);
@@ -34,7 +38,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   const [versionStatus, setVersionStatus] = useState(draft.status);
   const [dirty, setDirty] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
-  const editable = versionStatus === "draft";
+  const editable = versionStatus === "draft" && !readOnly;
   const settings = readSettings(extras);
   const problem = validateSettings(settings) ?? validationMessage(sections, categories.map((category) => category.code));
 
@@ -72,7 +76,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
     onSuccess: (version, publishAfterSaving) => {
       setVersionStatus(version.status);
       setDirty(false);
-      queryClient.setQueryData(["template-draft", templateId], version);
+      void queryClient.invalidateQueries({ queryKey: ["template-versions", templateId] });
       void queryClient.invalidateQueries({ queryKey: ["templates"] });
       void queryClient.invalidateQueries({ queryKey: ["reference"] });
       toast.success(publishAfterSaving ? `Versão ${version.version} publicada e disponibilizada no aplicativo.` : "Rascunho salvo.");
@@ -119,7 +123,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
 
   return <div>
     <Button variant="ghost" size="sm" className="mb-3" asChild><Link to="/cadastros/templates"><ArrowLeft aria-hidden="true" />Voltar para templates</Link></Button>
-    <PageHeader title={templateName} description={`Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.`} actions={<>{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(problem) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || Boolean(problem)} onClick={() => save.mutate(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button>}</>} />
+    <PageHeader title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<>{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(problem) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || Boolean(problem)} onClick={() => save.mutate(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</>} />
 
     <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Card className="border-status-ok/30 bg-status-ok/10"><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold">Itens sigilosos</p><p className="mt-1 font-mono text-2xl font-bold">{confidentialCount}</p></div><ShieldCheck className="size-8 text-status-ok opacity-80" aria-hidden="true" /></CardContent></Card>
@@ -127,7 +131,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
       <Card className="border-status-fail/30 bg-status-fail/10 sm:col-span-2"><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold text-status-fail">Itens sigilosos (Cofre AES-256-GCM)</p><p className="mt-1 font-mono text-2xl font-bold text-status-fail">{confidentialCount}</p></div><Lock className="size-8 text-status-fail opacity-80" aria-hidden="true" /></CardContent></Card>
     </div>
 
-    {!editable ? <Alert className="mb-4"><AlertTitle>Versão {versionStatus === "published" ? "publicada" : "substituída"}</AlertTitle><AlertDescription>Esta versão está somente para leitura. Crie um novo rascunho para continuar editando sem alterar o histórico.</AlertDescription></Alert> : null}
+    {!editable ? <Alert className="mb-4"><AlertTitle>Versão {versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "em rascunho" : "substituída"}</AlertTitle><AlertDescription>{canCreateDraft ? "Esta versão está somente para leitura. Crie um novo rascunho para continuar editando sem alterar o histórico." : "Esta versão está somente para leitura."}</AlertDescription></Alert> : null}
     {dirty && editable ? <p className="mb-4 text-sm text-muted-foreground" role="status">Há alterações ainda não salvas.</p> : null}
     {problem && dirty && editable ? <Alert variant="destructive" className="mb-4"><AlertTitle>Revise o template</AlertTitle><AlertDescription>{problem}</AlertDescription></Alert> : null}
     <SettingsPanel settings={settings} disabled={!editable} onChange={changeSettings} />

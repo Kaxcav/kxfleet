@@ -7,7 +7,7 @@ import { Badge, Button, Card, CardContent, Dialog, DialogContent, DialogDescript
 import { api } from "../../lib/api";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { ErrorState, PageHeader } from "../shared/states";
-import { copyName, latestVersion } from "./template-editor/copy-template";
+import { copyName, copySourceVersion } from "./template-editor/copy-template";
 import { clearSourceSettings } from "./template-editor/settings";
 
 type Template = Schema["Template"];
@@ -33,6 +33,7 @@ export function TemplatesPage() {
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ["templates"] });
     void queryClient.invalidateQueries({ queryKey: ["template"] });
+    void queryClient.invalidateQueries({ queryKey: ["template-versions"] });
   };
   const create = useMutation({
     mutationFn: () => unwrap(api.POST("/templates", { body: { name: name.trim(), kind } })),
@@ -59,9 +60,9 @@ export function TemplatesPage() {
       // 1. Lê o schema da última versão do original.
       let source: Schema["TemplateSchema"];
       try {
-        const reference = await unwrap(api.GET("/sync/reference", { params: { query: {} } }));
-        const version = latestVersion(reference.templates.find((entry) => entry.template.id === original.id)?.versions ?? []);
-        if (!version) throw new Error("O template ainda não tem versão publicada para copiar. Publique uma versão e tente de novo.");
+        const list = await unwrap(api.GET("/templates/{id}/versions", { params: { path: { id: original.id } } }));
+        const version = copySourceVersion(list.items);
+        if (!version) throw new Error("O template ainda não tem nenhuma versão para copiar. Monte uma versão pelo editor e tente de novo.");
         source = version.schema;
       } catch (error) {
         throw new Error(`Nada foi copiado. Não foi possível ler a última versão de “${original.name}”: ${error instanceof Error ? error.message : "erro desconhecido"}`);
@@ -83,9 +84,8 @@ export function TemplatesPage() {
         throw new CopyPartialError(`O template “${name}” foi criado, mas o conteúdo não foi gravado: ${error instanceof Error ? error.message : "erro desconhecido"}. Abra “${name}” na lista e monte a versão pelo editor, ou arquive-o e copie de novo.`);
       }
     },
-    onSuccess: ({ created, draft }) => {
-      // O editor abre o rascunho pelo cache (criar a versão de novo daria conflito: só existe um rascunho).
-      queryClient.setQueryData(["template-draft", created.id], draft);
+    onSuccess: ({ created }) => {
+      // O editor busca o rascunho em GET /templates/{id}/versions; nada a pré-popular.
       toast.success(`Cópia “${created.name}” criada em rascunho.`);
       refresh();
       void navigate({ to: "/cadastros/templates/$id", params: { id: created.id } });
@@ -109,7 +109,7 @@ export function TemplatesPage() {
   return <div>
     <PageHeader title="Templates de vistoria" description="Crie modelos, prepare rascunhos e publique versões para o aplicativo." actions={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo template</Button>} />
     {query.isPending ? <div className="grid gap-4 md:grid-cols-2" aria-label="Carregando templates">{Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-52" />)}</div> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : templates.length === 0 ? <EmptyState icon={ClipboardList} title="Nenhum template cadastrado" description="Crie um modelo para definir as seções e os itens das vistorias." action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo template</Button>} /> : <>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{templates.map((template) => <Card key={template.id}><CardContent className="flex h-full flex-col pt-6"><div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">{template.name}</h2><p className="mt-1 text-sm text-muted-foreground">{kindLabels[template.kind]}</p></div><Badge variant={template.status === "active" ? "secondary" : "outline"}>{template.status === "active" ? "Ativo" : "Arquivado"}</Badge></div><p className="mt-4 text-sm text-muted-foreground">{template.current_version > 0 ? `Versão publicada: v${template.current_version}` : "Nenhuma versão publicada"}</p><div className="mt-auto flex flex-wrap gap-2 pt-5"><Button size="sm" variant="outline" asChild><Link to="/cadastros/templates/$id" params={{ id: template.id }}><Pencil aria-hidden="true" />Abrir editor</Link></Button>{template.status === "active" ? <><Button size="sm" variant="outline" disabled={copy.isPending} onClick={() => copy.mutate(template)}><Copy aria-hidden="true" />{copy.isPending && copy.variables?.id === template.id ? "Copiando…" : "Copiar"}</Button><Button size="sm" variant="outline" onClick={() => openPublish(template)}><Send aria-hidden="true" />Publicar versão</Button><Button size="sm" variant="ghost" disabled={archive.isPending} onClick={() => { if (window.confirm(`Arquivar o template “${template.name}”? As versões e o histórico serão preservados.`)) archive.mutate(template); }}><Archive aria-hidden="true" />Arquivar</Button></> : null}</div></CardContent></Card>)}</div>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{templates.map((template) => <Card key={template.id}><CardContent className="flex h-full flex-col pt-6"><div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">{template.name}</h2><p className="mt-1 text-sm text-muted-foreground">{kindLabels[template.kind]}</p></div><div className="flex flex-wrap justify-end gap-1">{template.status === "active" && template.current_version === 0 ? <Badge variant="outline">Rascunho</Badge> : null}<Badge variant={template.status === "active" ? "secondary" : "outline"}>{template.status === "active" ? "Ativo" : "Arquivado"}</Badge></div></div><p className="mt-4 text-sm text-muted-foreground">{template.current_version > 0 ? `Versão publicada: v${template.current_version}` : "Nenhuma versão publicada (abra o editor para ver o rascunho)"}</p><div className="mt-auto flex flex-wrap gap-2 pt-5"><Button size="sm" variant="outline" asChild><Link to="/cadastros/templates/$id" params={{ id: template.id }}><Pencil aria-hidden="true" />Abrir editor</Link></Button>{template.status === "active" ? <><Button size="sm" variant="outline" disabled={copy.isPending} onClick={() => copy.mutate(template)}><Copy aria-hidden="true" />{copy.isPending && copy.variables?.id === template.id ? "Copiando…" : "Copiar"}</Button><Button size="sm" variant="outline" onClick={() => openPublish(template)}><Send aria-hidden="true" />Publicar versão</Button><Button size="sm" variant="ghost" disabled={archive.isPending} onClick={() => { if (window.confirm(`Arquivar o template “${template.name}”? As versões e o histórico serão preservados.`)) archive.mutate(template); }}><Archive aria-hidden="true" />Arquivar</Button></> : null}</div></CardContent></Card>)}</div>
       {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais templates"}</Button></div> : null}
     </>}
     <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent><DialogHeader><DialogTitle>Novo template</DialogTitle><DialogDescription>Depois de criar, use o editor para adicionar seções, itens e regras de não conformidade.</DialogDescription></DialogHeader><form className="space-y-4" onSubmit={(event: FormEvent) => { event.preventDefault(); create.mutate(); }}>

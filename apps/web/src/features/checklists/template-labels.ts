@@ -33,13 +33,31 @@ export function headerEntries(schema: AnySchema | undefined, values: Record<stri
 const IMAGE_TYPES = new Set(["image/jpeg", "image/webp"]);
 const VIDEO_TYPES = new Set(["video/mp4", "video/quicktime"]);
 
-export type MediaKind = "image" | "video" | "pdf" | "signature";
+/** Tipos de documento aceitos em itens attachment (além do PDF) e o nome mostrado ao usuário. */
+const DOCUMENT_LABELS: Record<string, string> = {
+  "application/pdf": "PDF",
+  "text/plain": "texto",
+  "text/csv": "planilha CSV",
+  "application/vnd.ms-excel": "planilha",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "planilha",
+  "application/msword": "documento",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "documento",
+  "application/xml": "XML",
+  "application/json": "JSON",
+  "application/zip": "arquivo compactado",
+};
 
-/** Como exibir cada evidência: foto (miniatura), vídeo (player), PDF (link) ou assinatura (imagem). */
+export type MediaKind = "image" | "video" | "pdf" | "document" | "signature";
+
+/** Nome do tipo de documento ("PDF", "planilha", "documento", "texto", "arquivo compactado"…). */
+export const documentLabel = (contentType: string): string => DOCUMENT_LABELS[contentType] ?? "arquivo";
+
+/** Como exibir cada evidência: foto (miniatura), vídeo (player), PDF/documento (link) ou assinatura (imagem). */
 export function mediaKind(contentType: string): MediaKind | undefined {
   if (IMAGE_TYPES.has(contentType)) return "image";
   if (VIDEO_TYPES.has(contentType)) return "video";
   if (contentType === "application/pdf") return "pdf";
+  if (contentType in DOCUMENT_LABELS) return "document";
   if (contentType === "image/png") return "signature";
   return undefined;
 }

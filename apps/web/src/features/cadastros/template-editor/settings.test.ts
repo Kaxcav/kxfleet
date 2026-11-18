@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromSchema, itemsBefore, rewriteCodeReferences, sanitizeJumps, toSchema, validationMessage } from "./schema";
+import { fromSchema, itemsBefore, mediaMinProblem, rewriteCodeReferences, sanitizeJumps, toSchema, validationMessage } from "./schema";
 import { addAssetKind, clearSourceSettings, newHeaderField, patchHeaderField, patchSettings, readSettings, toggleDay, validateSettings, validateTimeRestriction, type SettingsDef } from "./settings";
 import { copyName, latestVersion } from "./copy-template";
 import type { EditableSchema } from "./types";
@@ -41,6 +41,56 @@ describe("settings no round-trip", () => {
     expect(addAssetKind(["truck"], " van ")).toStrictEqual(["truck", "van"]);
     expect(addAssetKind(["truck"], "truck")).toStrictEqual(["truck"]);
     expect(addAssetKind(undefined, "  ")).toStrictEqual([]);
+  });
+});
+
+describe("apresentação e assinatura final", () => {
+  it("round-trip sem perda com os campos novos", () => {
+    const original = { ...base(), settings: { presentation: "one_per_screen", require_final_signature: false, source_system: "rabbot" } } as unknown as EditableSchema;
+    expect(toSchema(fromSchema(original))).toStrictEqual(original);
+  });
+
+  it("desligar grava false; ligar de novo remove a chave que não existia", () => {
+    const doc = fromSchema({ sections: base().sections });
+    const off = patchSettings(doc.extras, { require_final_signature: false });
+    expect(readSettings(off).require_final_signature).toBe(false);
+    const on = patchSettings(off, { require_final_signature: true });
+    expect("settings" in on).toBe(false);
+    expect(toSchema({ ...doc, extras: on })).toStrictEqual({ sections: base().sections });
+  });
+
+  it("ligar sem a chave não grava nada", () => {
+    const doc = fromSchema(base());
+    const same = patchSettings(doc.extras, { require_final_signature: true });
+    expect("require_final_signature" in readSettings(same)).toBe(false);
+  });
+
+  it("apresentação: uma por tela grava; por seções (padrão) remove a chave", () => {
+    const doc = fromSchema({ sections: base().sections });
+    const one = patchSettings(doc.extras, { presentation: "one_per_screen" });
+    expect(readSettings(one).presentation).toBe("one_per_screen");
+    expect("settings" in patchSettings(one, { presentation: undefined })).toBe(false);
+  });
+});
+
+describe("quantidade mínima de mídia", () => {
+  it("aceita vazio, igual ao limite e menor que o limite", () => {
+    expect(mediaMinProblem(undefined, 3)).toBeUndefined();
+    expect(mediaMinProblem(3, 3)).toBeUndefined();
+    expect(mediaMinProblem(2, 3)).toBeUndefined();
+    expect(mediaMinProblem(2, undefined)).toBeUndefined();
+  });
+  it("recusa maior que o limite, zero e não inteiro", () => {
+    expect(mediaMinProblem(4, 3)).toContain("maior que o limite");
+    expect(mediaMinProblem(0, 3)).toContain("a partir de 1");
+    expect(mediaMinProblem(1.5, 3)).toContain("inteiro");
+  });
+  it("validationMessage aponta o item e preserva media_min no round-trip", () => {
+    const schema = (config: object) => ({ sections: [{ code: "s", label: "S", items: [{ code: "f", label: "F", type: "photo", config }] }] }) as unknown as EditableSchema;
+    expect(validationMessage(fromSchema(schema({ media_limit: 2, media_min: 3 })).sections)).toContain("quantidade mínima");
+    const ok = schema({ media_limit: 3, media_min: 3 });
+    expect(validationMessage(fromSchema(ok).sections)).toBeUndefined();
+    expect(toSchema(fromSchema(ok))).toStrictEqual(ok);
   });
 });
 

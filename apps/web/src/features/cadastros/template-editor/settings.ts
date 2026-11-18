@@ -10,6 +10,14 @@ export type SettingsDef = Omit<Schema["TemplateSettings"], "header_fields" | "ti
   time_periods?: TimePeriodDef[];
 };
 
+export const PRESENTATION_OPTIONS: { value: NonNullable<Schema["TemplateSettings"]["presentation"]>; label: string }[] = [
+  { value: "sections", label: "Por seções" },
+  { value: "one_per_screen", label: "Uma questão por tela" },
+];
+
+/** Assinatura final exigida? Ausente = sim (comportamento antigo). */
+export const requiresFinalSignature = (settings: SettingsDef): boolean => settings.require_final_signature !== false;
+
 export const USAGE_OPTIONS: { value: string; label: string }[] = [
   { value: "internal", label: "Interno" },
   { value: "external", label: "Externo (link aberto)" },
@@ -52,7 +60,17 @@ export function readSettings(extras: Record<string, unknown>): SettingsDef {
  * Se `settings` ficar vazio, a chave some, como num template antigo.
  */
 export function patchSettings(extras: Record<string, unknown>, patch: Partial<SettingsDef>): Record<string, unknown> {
-  const next = applyPatch<SettingsDef>(readSettings(extras), patch, { dropFalse: true });
+  const current = readSettings(extras);
+  // `require_final_signature` ausente = true: só `false` é gravado. Ligar de novo remove a chave
+  // (mantém um `true` explícito que já existia), para o template antigo não ganhar chave nova.
+  const { require_final_signature: signature, ...others } = patch;
+  let next = applyPatch<SettingsDef>(current, others, { dropFalse: true });
+  if ("require_final_signature" in patch) {
+    const { require_final_signature: _old, ...withoutSignature } = next;
+    void _old;
+    if (signature === false) next = { ...withoutSignature, require_final_signature: false };
+    else next = current.require_final_signature === true ? { ...withoutSignature, require_final_signature: true } : withoutSignature;
+  }
   const { settings: _previous, ...rest } = extras;
   void _previous;
   return Object.keys(next).length > 0 ? { ...rest, settings: next } : rest;

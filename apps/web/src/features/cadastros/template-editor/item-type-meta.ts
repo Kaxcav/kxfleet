@@ -98,7 +98,7 @@ export function configKeysFor(t: ItemType): string[] {
   const keys: string[] = [];
   if (t === "text" || t === "long_text" || t === "scan_code" || t === "plate_chassis" || t === "number") keys.push("min_length", "max_length");
   if (t === "date_only" || t === "date_time") keys.push("block_past_date", "limit_days");
-  if (t === "photo" || t === "video" || t === "attachment" || t === "plate_chassis") keys.push("media_limit");
+  if (t === "photo" || t === "video" || t === "attachment" || t === "plate_chassis") keys.push("media_limit", "media_min");
   if (t === "photo" || t === "video" || t === "plate_chassis") keys.push("photo_guide");
   if (supportsGuideImage(t)) keys.push("guide_image_url");
   if (t === "rating") keys.push("rating_format", "rating_left_label", "rating_right_label");

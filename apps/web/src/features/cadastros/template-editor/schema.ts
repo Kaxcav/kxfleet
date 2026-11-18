@@ -270,6 +270,16 @@ function validateItem(def: ItemDef, position: number, indexByCode: Map<string, n
   }
   if (config?.min_length !== undefined && config.max_length !== undefined && config.min_length > config.max_length) return `${name}: o mínimo de caracteres é maior que o máximo.`;
   if (config?.media_limit !== undefined && (config.media_limit < 1 || config.media_limit > 5)) return `${name}: o limite de arquivos deve ficar entre 1 e 5.`;
+  const mediaProblem = mediaMinProblem(config?.media_min, config?.media_limit);
+  if (mediaProblem) return `${name}: ${mediaProblem}`;
+  return undefined;
+}
+
+/** Valida a quantidade mínima de mídia: inteiro >= 1 e, havendo limite, não maior que ele. */
+export function mediaMinProblem(min: number | undefined, limit: number | undefined): string | undefined {
+  if (min === undefined) return undefined;
+  if (!Number.isInteger(min) || min < 1) return "a quantidade mínima de arquivos deve ser um número inteiro a partir de 1.";
+  if (limit !== undefined && min > limit) return `a quantidade mínima (${min}) não pode ser maior que o limite de arquivos (${limit}).`;
   return undefined;
 }
 
