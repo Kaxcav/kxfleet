@@ -2218,7 +2218,48 @@ components:
       enum: [low, medium, high, critical]
     ItemType:
       type: string
-      enum: [ok_nok, ok_nok_na, number, text, photo, signature]
+      description: |
+        Tipo do item do template. Os 6 primeiros são os tipos originais (Parte 8.3) e
+        seguem válidos sem mudança. Os demais cobrem o construtor de formulários da
+        plataforma anterior (paridade de migração):
+        long_text, email_address, scan_code, plate_chassis, select_plate, date_only
+        (YYYY-MM-DD), date_time (RFC 3339) e time_only (HH:MM) respondem ok + value_text;
+        decimal, currency, hour_meter e rating respondem ok + value_number;
+        single_choice, dropdown, multiple_choice e os_category respondem value_options
+        (códigos de `options`); os_appointment, part_items e change_operation respondem
+        value_json; video e attachment vão em `photos` (como photo/signature);
+        intro, conclusion e preview são só exibição e não aceitam resposta.
+      enum:
+        - ok_nok
+        - ok_nok_na
+        - number
+        - text
+        - photo
+        - signature
+        - long_text
+        - email_address
+        - decimal
+        - currency
+        - hour_meter
+        - rating
+        - date_only
+        - date_time
+        - time_only
+        - single_choice
+        - dropdown
+        - multiple_choice
+        - video
+        - attachment
+        - scan_code
+        - plate_chassis
+        - select_plate
+        - part_items
+        - os_category
+        - os_appointment
+        - change_operation
+        - intro
+        - conclusion
+        - preview
     Answer:
       type: string
       enum: [ok, nok, na]
@@ -3058,6 +3099,218 @@ components:
           description: Marca o item como sigiloso (cofre LGPD); exige classification e type text/number/photo/signature
         classification:
           $ref: "#/components/schemas/LgpdClassification"
+        help_text:
+          type: string
+          maxLength: 250
+          description: Texto de ajuda exibido abaixo do rótulo
+        options:
+          type: array
+          description: Opções de single_choice, dropdown, multiple_choice e os_category (obrigatório nesses tipos, salvo os_category com use_as_block)
+          items:
+            $ref: "#/components/schemas/TemplateOptionDef"
+        next_item_code:
+          type: string
+          description: |
+            Salto condicional do item: código do próximo item a exibir depois deste, ou
+            "$end" para encerrar. Vazio/ausente = segue a ordem do schema. Só para
+            frente (o alvo vem depois deste item na ordem achatada das seções). Em
+            single_choice/dropdown/os_category, o next_item_code da opção escolhida,
+            quando preenchido, vence o do item.
+        update_custom_field_code:
+          type: string
+          description: Código do campo customizado do veículo primário atualizado com a resposta na ingestão (custom_field_defs.code, entity vehicle; "odometer_km" atualiza o odômetro oficial)
+        config:
+          $ref: "#/components/schemas/TemplateItemConfig"
+        source_key:
+          type: string
+          description: Identificador do item no sistema de origem (migração); só rastreabilidade
+    TemplateOptionDef:
+      type: object
+      required: [code, label]
+      properties:
+        code:
+          type: string
+          description: Único dentro do item
+        label:
+          type: string
+        attention:
+          type: boolean
+          default: false
+          description: Opção de atenção/não conformidade — escolhê-la torna a resposta do item nok (abre NC pela regra do item)
+        next_item_code:
+          type: string
+          description: Salto condicional desta opção (mesmas regras do next_item_code do item)
+        source_key:
+          type: string
+    TemplateAppointmentDef:
+      type: object
+      required: [code, label]
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        critical:
+          type: boolean
+          default: false
+          description: Apontamento crítico — marcado como não OK eleva a severidade da NC para critical
+        source_key:
+          type: string
+    TemplateItemConfig:
+      type: object
+      description: Configuração específica por tipo; todos os campos são opcionais
+      properties:
+        min_length:
+          type: integer
+          minimum: 0
+          description: text/number — mínimo de caracteres
+        max_length:
+          type: integer
+          minimum: 1
+          description: text/number — máximo de caracteres
+        block_past_date:
+          type: boolean
+          description: date_only/date_time — recusa data anterior a hoje
+        limit_days:
+          type: integer
+          minimum: 0
+          description: date_only/date_time — janela máxima em dias a partir de hoje
+        media_limit:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: photo/video/attachment/plate_chassis — máximo de arquivos; ausente = ilimitado
+        photo_guide:
+          type: string
+          description: |
+            photo/video/plate_chassis — guia de enquadramento. Valores: none, key,
+            document, light_spare_tire, heavy_spare_tire, heavy_front_cabin,
+            light_front, heavy_right_cabin, heavy_left_cabin, light_right_side,
+            light_left_side, heavy_trailer_bumper, light_tire, heavy_back, light_back
+        guide_image_url:
+          type: string
+          description: photo/video/intro/conclusion — imagem de referência
+        rating_format:
+          type: string
+          description: "rating — stars (padrão), heart, thumbs_up, numeric_scale, emoji"
+        rating_left_label:
+          type: string
+        rating_right_label:
+          type: string
+        link_label:
+          type: string
+          description: dropdown — rótulo do link auxiliar
+        link_url:
+          type: string
+          description: dropdown — URL do link auxiliar
+        use_as_block:
+          type: boolean
+          description: os_category — categoria fixa aplicada aos itens seguintes (sem resposta); exige fixed_category_code
+        fixed_category_code:
+          type: string
+          description: os_category com use_as_block — categoria de NC (nc_categories.code)
+        resolution:
+          type: boolean
+          description: os_category — usado como tratativa da O.S.
+        asset_ref_item_code:
+          type: string
+          description: os_category — item anterior que identifica o ativo
+        appointments:
+          type: array
+          description: os_appointment — apontamentos avaliados um a um (OK / não OK)
+          items:
+            $ref: "#/components/schemas/TemplateAppointmentDef"
+        allow_dynamic_appointments:
+          type: boolean
+          description: os_appointment — o vistoriador pode acrescentar apontamentos livres
+        note_required_on_nok:
+          type: boolean
+          description: os_appointment — exige descrição no apontamento não OK
+        description_enabled:
+          type: boolean
+          description: os_appointment — campo de descrição geral
+        part_list_code:
+          type: string
+          description: part_items — lista de peças de origem
+        part_search:
+          type: boolean
+          description: part_items — habilita busca na lista
+    TemplateHeaderFieldDef:
+      type: object
+      required: [code, label]
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        choice_list:
+          type: boolean
+          default: false
+          description: true = lista de opções; false = texto livre
+        required:
+          type: boolean
+          default: true
+        options:
+          type: array
+          items:
+            type: string
+    TemplateTimePeriod:
+      type: object
+      required: [week_day, hours]
+      properties:
+        week_day:
+          type: string
+          description: "monday … sunday"
+        hours:
+          type: array
+          items:
+            type: object
+            required: [from, to]
+            properties:
+              from:
+                type: string
+                pattern: "^[0-2][0-9]:[0-5][0-9]$"
+              to:
+                type: string
+                pattern: "^[0-2][0-9]:[0-5][0-9]$"
+    TemplateSettings:
+      type: object
+      description: Governança do formulário (versionada junto com o schema)
+      properties:
+        description:
+          type: string
+        usage:
+          type: string
+          description: "internal (padrão), external (link aberto), popup, internal_with_owner"
+        asset_kinds:
+          type: array
+          description: Tipos de veículo a que o formulário se aplica; vazio = todos
+          items:
+            type: string
+        split_by_plates:
+          type: boolean
+          description: Replica o checklist para cada veículo informado
+        only_online:
+          type: boolean
+          description: Só pode ser preenchido com conexão
+        time_restriction_enabled:
+          type: boolean
+        time_periods:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateTimePeriod"
+        header_fields:
+          type: array
+          description: Campos de cabeçalho respondidos antes do primeiro item
+          items:
+            $ref: "#/components/schemas/TemplateHeaderFieldDef"
+        source_system:
+          type: string
+          description: Sistema de origem do formulário importado (rastreabilidade)
+        source_form_id:
+          type: string
+        source_version:
+          type: integer
     TemplateSectionDef:
       type: object
       required: [code, label, items]
@@ -3079,6 +3332,8 @@ components:
           minItems: 1
           items:
             $ref: "#/components/schemas/TemplateSectionDef"
+        settings:
+          $ref: "#/components/schemas/TemplateSettings"
     Template:
       type: object
       required: [id, tenant_id, name, kind, status, current_version, created_at]
@@ -3242,6 +3497,18 @@ components:
           type: string
           nullable: true
           description: Itens text respondem ok + value_text
+        value_options:
+          type: array
+          description: Códigos das opções escolhidas (single_choice/dropdown/os_category = exatamente 1; multiple_choice = 1 ou mais). answer é nok quando alguma opção escolhida tem attention, senão ok
+          items:
+            type: string
+        value_json:
+          type: object
+          additionalProperties: true
+          description: |
+            Resposta estruturada. os_appointment: {"appointments":[{"code","label"?,"ok":bool,"note"?}],
+            "description"?} — answer é nok quando algum apontamento tem ok=false.
+            part_items e change_operation: objeto livre (até 8 KiB)
         confidential:
           type: boolean
           description: Marcação de sigilo em runtime pelo vistoriador (soma-se à do template)
@@ -3522,6 +3789,15 @@ components:
         value_text:
           type: string
           nullable: true
+        value_options:
+          type: array
+          description: Códigos das opções escolhidas (tipos de escolha)
+          items:
+            type: string
+        value_json:
+          type: object
+          additionalProperties: true
+          description: Resposta estruturada (os_appointment, part_items, change_operation); ausente quando o item não tem
         severity:
           $ref: "#/components/schemas/Severity"
         confidential:

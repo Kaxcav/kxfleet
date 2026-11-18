@@ -1,0 +1,52 @@
+{
+  "_comment": "Casos compartilhados do algoritmo de caminho (SPEC §3). O teste Go e o teste TS leem ESTE arquivo e têm que produzir `expect` para cada caso. answers: item_code -> value_options escolhidas.",
+  "schemas": {
+    "linear": {"sections": [
+      {"code": "s1", "label": "S1", "items": [
+        {"code": "a", "label": "A", "type": "ok_nok"},
+        {"code": "b", "label": "B", "type": "text"}]},
+      {"code": "s2", "label": "S2", "items": [
+        {"code": "c", "label": "C", "type": "number"}]}]},
+    "branch": {"sections": [
+      {"code": "s1", "label": "S1", "items": [
+        {"code": "intro", "label": "Início", "type": "intro"},
+        {"code": "freio", "label": "Freio OK?", "type": "single_choice", "next_item_code": "pneu", "options": [
+          {"code": "sim", "label": "Sim", "next_item_code": "horimetro"},
+          {"code": "nao", "label": "Não", "attention": true, "next_item_code": "foto"},
+          {"code": "talvez", "label": "Talvez"}]},
+        {"code": "foto", "label": "Foto do freio", "type": "photo", "next_item_code": "horimetro"},
+        {"code": "pneu", "label": "Pneu", "type": "ok_nok_na"}]},
+      {"code": "s2", "label": "S2", "items": [
+        {"code": "horimetro", "label": "Horímetro", "type": "hour_meter"},
+        {"code": "carga", "label": "Tipo de carga", "type": "dropdown", "options": [
+          {"code": "lotacao", "label": "Lotação", "next_item_code": "$end"},
+          {"code": "fracionada", "label": "Fracionada"}]},
+        {"code": "obs", "label": "Observações", "type": "long_text"},
+        {"code": "fim", "label": "Conclusão", "type": "conclusion"}]}]},
+    "bad_targets": {"sections": [
+      {"code": "s1", "label": "S1", "items": [
+        {"code": "a", "label": "A", "type": "text", "next_item_code": "nao_existe"},
+        {"code": "b", "label": "B", "type": "single_choice", "options": [
+          {"code": "volta", "label": "Volta", "next_item_code": "a"},
+          {"code": "mesmo", "label": "Mesmo", "next_item_code": "b"},
+          {"code": "pula", "label": "Pula", "next_item_code": "d"}]},
+        {"code": "c", "label": "C", "type": "multiple_choice", "next_item_code": "$end", "options": [
+          {"code": "x", "label": "X"}, {"code": "y", "label": "Y"}]},
+        {"code": "d", "label": "D", "type": "text"}]}]}
+  },
+  "cases": [
+    {"name": "linear sem saltos devolve todos na ordem", "schema": "linear", "answers": {}, "expect": ["a", "b", "c"]},
+    {"name": "sem resposta usa o salto do item", "schema": "branch", "answers": {}, "expect": ["intro", "freio", "pneu", "horimetro", "carga", "obs", "fim"]},
+    {"name": "opção com salto vence o salto do item", "schema": "branch", "answers": {"freio": ["sim"]}, "expect": ["intro", "freio", "horimetro", "carga", "obs", "fim"]},
+    {"name": "opção de atenção leva à foto e a foto pula para o horímetro", "schema": "branch", "answers": {"freio": ["nao"]}, "expect": ["intro", "freio", "foto", "horimetro", "carga", "obs", "fim"]},
+    {"name": "opção sem salto cai no salto do item", "schema": "branch", "answers": {"freio": ["talvez"]}, "expect": ["intro", "freio", "pneu", "horimetro", "carga", "obs", "fim"]},
+    {"name": "$end na opção encerra o caminho", "schema": "branch", "answers": {"freio": ["sim"], "carga": ["lotacao"]}, "expect": ["intro", "freio", "horimetro", "carga"]},
+    {"name": "opção sem salto no dropdown segue a sequência", "schema": "branch", "answers": {"freio": ["sim"], "carga": ["fracionada"]}, "expect": ["intro", "freio", "horimetro", "carga", "obs", "fim"]},
+    {"name": "código de opção desconhecido é ignorado para o salto", "schema": "branch", "answers": {"freio": ["inexistente"]}, "expect": ["intro", "freio", "pneu", "horimetro", "carga", "obs", "fim"]},
+    {"name": "alvo inexistente é ignorado", "schema": "bad_targets", "answers": {}, "expect": ["a", "b", "c"]},
+    {"name": "alvo para trás é ignorado", "schema": "bad_targets", "answers": {"b": ["volta"]}, "expect": ["a", "b", "c"]},
+    {"name": "alvo para o próprio item é ignorado", "schema": "bad_targets", "answers": {"b": ["mesmo"]}, "expect": ["a", "b", "c"]},
+    {"name": "salto válido pula o item com $end", "schema": "bad_targets", "answers": {"b": ["pula"]}, "expect": ["a", "b", "d"]},
+    {"name": "múltipla escolha não usa salto de opção, só o do item", "schema": "bad_targets", "answers": {"c": ["x", "y"]}, "expect": ["a", "b", "c"]}
+  ]
+}

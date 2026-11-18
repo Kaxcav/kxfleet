@@ -292,6 +292,12 @@ type TemplateItemDef = {
   blocks_vehicle_on_nok?: boolean | undefined;
   confidential?: boolean | undefined;
   classification?: LgpdClassification | undefined;
+  help_text?: string | undefined;
+  options?: Array<TemplateOptionDef> | undefined;
+  next_item_code?: string | undefined;
+  update_custom_field_code?: string | undefined;
+  config?: TemplateItemConfig | undefined;
+  source_key?: string | undefined;
 };
 type ItemType =
   | "ok_nok"
@@ -299,9 +305,97 @@ type ItemType =
   | "number"
   | "text"
   | "photo"
-  | "signature";
+  | "signature"
+  | "long_text"
+  | "email_address"
+  | "decimal"
+  | "currency"
+  | "hour_meter"
+  | "rating"
+  | "date_only"
+  | "date_time"
+  | "time_only"
+  | "single_choice"
+  | "dropdown"
+  | "multiple_choice"
+  | "video"
+  | "attachment"
+  | "scan_code"
+  | "plate_chassis"
+  | "select_plate"
+  | "part_items"
+  | "os_category"
+  | "os_appointment"
+  | "change_operation"
+  | "intro"
+  | "conclusion"
+  | "preview";
 type Severity = "low" | "medium" | "high" | "critical";
 type LgpdClassification = "PII_ART5" | "SENSITIVE_ART11" | "OPERATIONAL_SECRET";
+type TemplateOptionDef = {
+  code: string;
+  label: string;
+  attention?: boolean | undefined;
+  next_item_code?: string | undefined;
+  source_key?: string | undefined;
+};
+type TemplateItemConfig = Partial<{
+  min_length: number;
+  max_length: number;
+  block_past_date: boolean;
+  limit_days: number;
+  media_limit: number;
+  photo_guide: string;
+  guide_image_url: string;
+  rating_format: string;
+  rating_left_label: string;
+  rating_right_label: string;
+  link_label: string;
+  link_url: string;
+  use_as_block: boolean;
+  fixed_category_code: string;
+  resolution: boolean;
+  asset_ref_item_code: string;
+  appointments: Array<TemplateAppointmentDef>;
+  allow_dynamic_appointments: boolean;
+  note_required_on_nok: boolean;
+  description_enabled: boolean;
+  part_list_code: string;
+  part_search: boolean;
+}>;
+type TemplateAppointmentDef = {
+  code: string;
+  label: string;
+  critical?: boolean | undefined;
+  source_key?: string | undefined;
+};
+type TemplateSettings = Partial<{
+  description: string;
+  usage: string;
+  asset_kinds: Array<string>;
+  split_by_plates: boolean;
+  only_online: boolean;
+  time_restriction_enabled: boolean;
+  time_periods: Array<TemplateTimePeriod>;
+  header_fields: Array<TemplateHeaderFieldDef>;
+  source_system: string;
+  source_form_id: string;
+  source_version: number;
+}>;
+type TemplateTimePeriod = {
+  week_day: string;
+  hours: Array<{
+    from: string;
+    to: string;
+  }>;
+};
+type TemplateHeaderFieldDef = {
+  code: string;
+  label: string;
+  choice_list?: boolean | undefined;
+  required?: boolean | undefined;
+  options?: Array<string> | undefined;
+};
 type TemplateSectionDef = {
   code: string;
   label: string;
@@ -309,6 +403,7 @@ type TemplateSectionDef = {
 };
 type TemplateSchema = {
   sections: Array<TemplateSectionDef>;
+  settings?: TemplateSettings | undefined;
 };
 type Template = {
   id: string;
@@ -374,6 +469,8 @@ type SyncItem = {
   answer: Answer;
   value_number?: (number | null) | undefined;
   value_text?: (string | null) | undefined;
+  value_options?: Array<string> | undefined;
+  value_json?: {} | undefined;
   confidential?: boolean | undefined;
   classification?: LgpdClassification | undefined;
 };
@@ -478,6 +575,8 @@ type ChecklistItem = {
   answer: Answer;
   value_number?: (number | null) | undefined;
   value_text?: (string | null) | undefined;
+  value_options?: Array<string> | undefined;
+  value_json?: {} | undefined;
   severity?: Severity | undefined;
   confidential?: boolean | undefined;
   classification?: LgpdClassification | undefined;
@@ -1196,12 +1295,80 @@ const ItemType = z.enum([
   "text",
   "photo",
   "signature",
+  "long_text",
+  "email_address",
+  "decimal",
+  "currency",
+  "hour_meter",
+  "rating",
+  "date_only",
+  "date_time",
+  "time_only",
+  "single_choice",
+  "dropdown",
+  "multiple_choice",
+  "video",
+  "attachment",
+  "scan_code",
+  "plate_chassis",
+  "select_plate",
+  "part_items",
+  "os_category",
+  "os_appointment",
+  "change_operation",
+  "intro",
+  "conclusion",
+  "preview",
 ]);
 const LgpdClassification = z.enum([
   "PII_ART5",
   "SENSITIVE_ART11",
   "OPERATIONAL_SECRET",
 ]);
+const TemplateOptionDef: z.ZodType<TemplateOptionDef> = z
+  .object({
+    code: z.string(),
+    label: z.string(),
+    attention: z.boolean().optional().default(false),
+    next_item_code: z.string().optional(),
+    source_key: z.string().optional(),
+  })
+  .passthrough();
+const TemplateAppointmentDef: z.ZodType<TemplateAppointmentDef> = z
+  .object({
+    code: z.string(),
+    label: z.string(),
+    critical: z.boolean().optional().default(false),
+    source_key: z.string().optional(),
+  })
+  .passthrough();
+const TemplateItemConfig: z.ZodType<TemplateItemConfig> = z
+  .object({
+    min_length: z.number().int().gte(0),
+    max_length: z.number().int().gte(1),
+    block_past_date: z.boolean(),
+    limit_days: z.number().int().gte(0),
+    media_limit: z.number().int().gte(1).lte(5),
+    photo_guide: z.string(),
+    guide_image_url: z.string(),
+    rating_format: z.string(),
+    rating_left_label: z.string(),
+    rating_right_label: z.string(),
+    link_label: z.string(),
+    link_url: z.string(),
+    use_as_block: z.boolean(),
+    fixed_category_code: z.string(),
+    resolution: z.boolean(),
+    asset_ref_item_code: z.string(),
+    appointments: z.array(TemplateAppointmentDef),
+    allow_dynamic_appointments: z.boolean(),
+    note_required_on_nok: z.boolean(),
+    description_enabled: z.boolean(),
+    part_list_code: z.string(),
+    part_search: z.boolean(),
+  })
+  .partial()
+  .passthrough();
 const TemplateItemDef: z.ZodType<TemplateItemDef> = z
   .object({
     code: z.string(),
@@ -1214,6 +1381,12 @@ const TemplateItemDef: z.ZodType<TemplateItemDef> = z
     blocks_vehicle_on_nok: z.boolean().optional().default(false),
     confidential: z.boolean().optional(),
     classification: LgpdClassification.optional(),
+    help_text: z.string().max(250).optional(),
+    options: z.array(TemplateOptionDef).optional(),
+    next_item_code: z.string().optional(),
+    update_custom_field_code: z.string().optional(),
+    config: TemplateItemConfig.optional(),
+    source_key: z.string().optional(),
   })
   .passthrough();
 const TemplateSectionDef: z.ZodType<TemplateSectionDef> = z
@@ -1223,8 +1396,49 @@ const TemplateSectionDef: z.ZodType<TemplateSectionDef> = z
     items: z.array(TemplateItemDef),
   })
   .passthrough();
+const TemplateTimePeriod: z.ZodType<TemplateTimePeriod> = z
+  .object({
+    week_day: z.string(),
+    hours: z.array(
+      z
+        .object({
+          from: z.string().regex(/^[0-2][0-9]:[0-5][0-9]$/),
+          to: z.string().regex(/^[0-2][0-9]:[0-5][0-9]$/),
+        })
+        .passthrough()
+    ),
+  })
+  .passthrough();
+const TemplateHeaderFieldDef: z.ZodType<TemplateHeaderFieldDef> = z
+  .object({
+    code: z.string(),
+    label: z.string(),
+    choice_list: z.boolean().optional().default(false),
+    required: z.boolean().optional().default(true),
+    options: z.array(z.string()).optional(),
+  })
+  .passthrough();
+const TemplateSettings: z.ZodType<TemplateSettings> = z
+  .object({
+    description: z.string(),
+    usage: z.string(),
+    asset_kinds: z.array(z.string()),
+    split_by_plates: z.boolean(),
+    only_online: z.boolean(),
+    time_restriction_enabled: z.boolean(),
+    time_periods: z.array(TemplateTimePeriod),
+    header_fields: z.array(TemplateHeaderFieldDef),
+    source_system: z.string(),
+    source_form_id: z.string(),
+    source_version: z.number().int(),
+  })
+  .partial()
+  .passthrough();
 const TemplateSchema: z.ZodType<TemplateSchema> = z
-  .object({ sections: z.array(TemplateSectionDef).min(1) })
+  .object({
+    sections: z.array(TemplateSectionDef).min(1),
+    settings: TemplateSettings.optional(),
+  })
   .passthrough();
 const TemplateVersion: z.ZodType<TemplateVersion> = z
   .object({
@@ -1278,6 +1492,8 @@ const SyncItem: z.ZodType<SyncItem> = z
     answer: Answer,
     value_number: z.number().nullish(),
     value_text: z.string().nullish(),
+    value_options: z.array(z.string()).optional(),
+    value_json: z.object({}).partial().passthrough().optional(),
     confidential: z.boolean().optional(),
     classification: LgpdClassification.optional(),
   })
@@ -1389,6 +1605,8 @@ const ChecklistItem: z.ZodType<ChecklistItem> = z
     answer: Answer,
     value_number: z.number().nullish(),
     value_text: z.string().nullish(),
+    value_options: z.array(z.string()).optional(),
+    value_json: z.object({}).partial().passthrough().optional(),
     severity: Severity.optional(),
     confidential: z.boolean().optional(),
     classification: LgpdClassification.optional(),
@@ -1776,8 +1994,14 @@ export const schemas = {
   TemplateVersionStatus,
   ItemType,
   LgpdClassification,
+  TemplateOptionDef,
+  TemplateAppointmentDef,
+  TemplateItemConfig,
   TemplateItemDef,
   TemplateSectionDef,
+  TemplateTimePeriod,
+  TemplateHeaderFieldDef,
+  TemplateSettings,
   TemplateSchema,
   TemplateVersion,
   NCCategory,

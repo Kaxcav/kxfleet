@@ -1112,8 +1112,20 @@ export interface components {
         };
         /** @enum {string} */
         Severity: "low" | "medium" | "high" | "critical";
-        /** @enum {string} */
-        ItemType: "ok_nok" | "ok_nok_na" | "number" | "text" | "photo" | "signature";
+        /**
+         * @description Tipo do item do template. Os 6 primeiros são os tipos originais (Parte 8.3) e
+         *     seguem válidos sem mudança. Os demais cobrem o construtor de formulários da
+         *     plataforma anterior (paridade de migração):
+         *     long_text, email_address, scan_code, plate_chassis, select_plate, date_only
+         *     (YYYY-MM-DD), date_time (RFC 3339) e time_only (HH:MM) respondem ok + value_text;
+         *     decimal, currency, hour_meter e rating respondem ok + value_number;
+         *     single_choice, dropdown, multiple_choice e os_category respondem value_options
+         *     (códigos de `options`); os_appointment, part_items e change_operation respondem
+         *     value_json; video e attachment vão em `photos` (como photo/signature);
+         *     intro, conclusion e preview são só exibição e não aceitam resposta.
+         * @enum {string}
+         */
+        ItemType: "ok_nok" | "ok_nok_na" | "number" | "text" | "photo" | "signature" | "long_text" | "email_address" | "decimal" | "currency" | "hour_meter" | "rating" | "date_only" | "date_time" | "time_only" | "single_choice" | "dropdown" | "multiple_choice" | "video" | "attachment" | "scan_code" | "plate_chassis" | "select_plate" | "part_items" | "os_category" | "os_appointment" | "change_operation" | "intro" | "conclusion" | "preview";
         /** @enum {string} */
         Answer: "ok" | "nok" | "na";
         /**
@@ -1561,6 +1573,136 @@ export interface components {
             /** @description Marca o item como sigiloso (cofre LGPD); exige classification e type text/number/photo/signature */
             confidential?: boolean;
             classification?: components["schemas"]["LgpdClassification"];
+            /** @description Texto de ajuda exibido abaixo do rótulo */
+            help_text?: string;
+            /** @description Opções de single_choice, dropdown, multiple_choice e os_category (obrigatório nesses tipos, salvo os_category com use_as_block) */
+            options?: components["schemas"]["TemplateOptionDef"][];
+            /**
+             * @description Salto condicional do item: código do próximo item a exibir depois deste, ou
+             *     "$end" para encerrar. Vazio/ausente = segue a ordem do schema. Só para
+             *     frente (o alvo vem depois deste item na ordem achatada das seções). Em
+             *     single_choice/dropdown/os_category, o next_item_code da opção escolhida,
+             *     quando preenchido, vence o do item.
+             */
+            next_item_code?: string;
+            /** @description Código do campo customizado do veículo primário atualizado com a resposta na ingestão (custom_field_defs.code, entity vehicle; "odometer_km" atualiza o odômetro oficial) */
+            update_custom_field_code?: string;
+            config?: components["schemas"]["TemplateItemConfig"];
+            /** @description Identificador do item no sistema de origem (migração); só rastreabilidade */
+            source_key?: string;
+        };
+        TemplateOptionDef: {
+            /** @description Único dentro do item */
+            code: string;
+            label: string;
+            /**
+             * @description Opção de atenção/não conformidade — escolhê-la torna a resposta do item nok (abre NC pela regra do item)
+             * @default false
+             */
+            attention: boolean;
+            /** @description Salto condicional desta opção (mesmas regras do next_item_code do item) */
+            next_item_code?: string;
+            source_key?: string;
+        };
+        TemplateAppointmentDef: {
+            code: string;
+            label: string;
+            /**
+             * @description Apontamento crítico — marcado como não OK eleva a severidade da NC para critical
+             * @default false
+             */
+            critical: boolean;
+            source_key?: string;
+        };
+        /** @description Configuração específica por tipo; todos os campos são opcionais */
+        TemplateItemConfig: {
+            /** @description text/number — mínimo de caracteres */
+            min_length?: number;
+            /** @description text/number — máximo de caracteres */
+            max_length?: number;
+            /** @description date_only/date_time — recusa data anterior a hoje */
+            block_past_date?: boolean;
+            /** @description date_only/date_time — janela máxima em dias a partir de hoje */
+            limit_days?: number;
+            /** @description photo/video/attachment/plate_chassis — máximo de arquivos; ausente = ilimitado */
+            media_limit?: number;
+            /**
+             * @description photo/video/plate_chassis — guia de enquadramento. Valores: none, key,
+             *     document, light_spare_tire, heavy_spare_tire, heavy_front_cabin,
+             *     light_front, heavy_right_cabin, heavy_left_cabin, light_right_side,
+             *     light_left_side, heavy_trailer_bumper, light_tire, heavy_back, light_back
+             */
+            photo_guide?: string;
+            /** @description photo/video/intro/conclusion — imagem de referência */
+            guide_image_url?: string;
+            /** @description rating — stars (padrão), heart, thumbs_up, numeric_scale, emoji */
+            rating_format?: string;
+            rating_left_label?: string;
+            rating_right_label?: string;
+            /** @description dropdown — rótulo do link auxiliar */
+            link_label?: string;
+            /** @description dropdown — URL do link auxiliar */
+            link_url?: string;
+            /** @description os_category — categoria fixa aplicada aos itens seguintes (sem resposta); exige fixed_category_code */
+            use_as_block?: boolean;
+            /** @description os_category com use_as_block — categoria de NC (nc_categories.code) */
+            fixed_category_code?: string;
+            /** @description os_category — usado como tratativa da O.S. */
+            resolution?: boolean;
+            /** @description os_category — item anterior que identifica o ativo */
+            asset_ref_item_code?: string;
+            /** @description os_appointment — apontamentos avaliados um a um (OK / não OK) */
+            appointments?: components["schemas"]["TemplateAppointmentDef"][];
+            /** @description os_appointment — o vistoriador pode acrescentar apontamentos livres */
+            allow_dynamic_appointments?: boolean;
+            /** @description os_appointment — exige descrição no apontamento não OK */
+            note_required_on_nok?: boolean;
+            /** @description os_appointment — campo de descrição geral */
+            description_enabled?: boolean;
+            /** @description part_items — lista de peças de origem */
+            part_list_code?: string;
+            /** @description part_items — habilita busca na lista */
+            part_search?: boolean;
+        };
+        TemplateHeaderFieldDef: {
+            code: string;
+            label: string;
+            /**
+             * @description true = lista de opções; false = texto livre
+             * @default false
+             */
+            choice_list: boolean;
+            /** @default true */
+            required: boolean;
+            options?: string[];
+        };
+        TemplateTimePeriod: {
+            /** @description monday … sunday */
+            week_day: string;
+            hours: {
+                from: string;
+                to: string;
+            }[];
+        };
+        /** @description Governança do formulário (versionada junto com o schema) */
+        TemplateSettings: {
+            description?: string;
+            /** @description internal (padrão), external (link aberto), popup, internal_with_owner */
+            usage?: string;
+            /** @description Tipos de veículo a que o formulário se aplica; vazio = todos */
+            asset_kinds?: string[];
+            /** @description Replica o checklist para cada veículo informado */
+            split_by_plates?: boolean;
+            /** @description Só pode ser preenchido com conexão */
+            only_online?: boolean;
+            time_restriction_enabled?: boolean;
+            time_periods?: components["schemas"]["TemplateTimePeriod"][];
+            /** @description Campos de cabeçalho respondidos antes do primeiro item */
+            header_fields?: components["schemas"]["TemplateHeaderFieldDef"][];
+            /** @description Sistema de origem do formulário importado (rastreabilidade) */
+            source_system?: string;
+            source_form_id?: string;
+            source_version?: number;
         };
         TemplateSectionDef: {
             code: string;
@@ -1569,6 +1711,7 @@ export interface components {
         };
         TemplateSchema: {
             sections: components["schemas"]["TemplateSectionDef"][];
+            settings?: components["schemas"]["TemplateSettings"];
         };
         Template: {
             /** Format: uuid */
@@ -1648,6 +1791,16 @@ export interface components {
             value_number?: number | null;
             /** @description Itens text respondem ok + value_text */
             value_text?: string | null;
+            /** @description Códigos das opções escolhidas (single_choice/dropdown/os_category = exatamente 1; multiple_choice = 1 ou mais). answer é nok quando alguma opção escolhida tem attention, senão ok */
+            value_options?: string[];
+            /**
+             * @description Resposta estruturada. os_appointment: {"appointments":[{"code","label"?,"ok":bool,"note"?}],
+             *     "description"?} — answer é nok quando algum apontamento tem ok=false.
+             *     part_items e change_operation: objeto livre (até 8 KiB)
+             */
+            value_json?: {
+                [key: string]: unknown;
+            };
             /** @description Marcação de sigilo em runtime pelo vistoriador (soma-se à do template) */
             confidential?: boolean;
             classification?: components["schemas"]["LgpdClassification"];
@@ -1785,6 +1938,12 @@ export interface components {
             answer: components["schemas"]["Answer"];
             value_number?: number | null;
             value_text?: string | null;
+            /** @description Códigos das opções escolhidas (tipos de escolha) */
+            value_options?: string[];
+            /** @description Resposta estruturada (os_appointment, part_items, change_operation); ausente quando o item não tem */
+            value_json?: {
+                [key: string]: unknown;
+            };
             severity?: components["schemas"]["Severity"];
             /** @description Item sigiloso (cofre LGPD); value_text/value_number vêm null e masked=true */
             confidential?: boolean;
