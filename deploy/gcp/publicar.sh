@@ -4,6 +4,7 @@
 #
 # Uso (Git Bash, na raiz do repositório):   sh deploy/gcp/publicar.sh <fase>
 # Fases, nesta ordem:  base  banco  papeis  restaurar  bucket  arquivos  segredos  imagens  servico  conferir
+# Depois, uma vez:     cicd  (liga o GitHub para publicar a cada envio)
 #
 # Pré-requisitos: `gcloud auth login` feito, Docker Desktop aberto, a demonstração local montada
 # (.demo-local/env.sh com os segredos locais e .demo-local/nuvem/kxfleet-demo.dump com o banco).
@@ -27,6 +28,7 @@ SQL_INSTANCE="${SQL_INSTANCE:-kxfleet-pg}"
 SQL_TIER="${SQL_TIER:-db-g1-small}"
 REPO="${REPO:-kxfleet}"
 TAG="${TAG:-$(git -C "$ROOT" rev-parse --short HEAD)}"
+GITHUB_REPO="${GITHUB_REPO:-Kaxcav/kxfleet}"
 
 G="gcloud --project=$PROJECT --quiet"
 PROJECT_NUMBER="$($G projects describe "$PROJECT" --format='value(projectNumber)')"
@@ -111,6 +113,9 @@ fase_papeis() {
   proxy_up
   pg psql -h kxnuvem-sql -U kxfleet -d kxfleet -v ON_ERROR_STOP=1 -q \
     -v api="$PG_API_PASSWORD" -v worker="$PG_WORKER_PASSWORD" -v migrate="$PG_MIGRATE_PASSWORD" <<'SQL'
+-- O dono das tabelas carrega dados e valida chaves em tabelas com isolamento forçado por empresa;
+-- na máquina local ele é administrador do banco, aqui recebe só a dispensa dessas regras.
+alter role kxfleet bypassrls;
 select not exists (select 1 from pg_roles where rolname = 'kxfleet_api') as falta_api \gset
 \if :falta_api
   create role kxfleet_api login password :'api';
@@ -143,6 +148,7 @@ fase_restaurar() {
   pg pg_restore -h kxnuvem-sql -U kxfleet -d kxfleet --no-owner --role=kxfleet --clean --if-exists -j 4 /dados/kxfleet-demo.dump 2>&1 | tail -15 || true
   pg psql -h kxnuvem-sql -U kxfleet -d kxfleet -At -c "select 'tabelas', count(*) from pg_tables where schemaname='public'" \
     -c "select 'checklists', count(*) from checklists" -c "select 'ordens de serviço', count(*) from service_orders" \
+    -c "select 'chaves estrangeiras', count(*) from pg_constraint where contype = 'f'" \
     -c "select 'migração', max(version_id) from goose_db_version"
   proxy_down
 }
@@ -179,7 +185,12 @@ fase_segredos() {
   db() { printf '%s://%s:%s@%s/kxfleet?sslmode=disable' postgres "$1" "$2" 127.0.0.1:5432; }
   db kxfleet_api "$PG_API_PASSWORD" | put_secret kxfleet-database-url
   db kxfleet_worker "$PG_WORKER_PASSWORD" | put_secret kxfleet-database-url-worker
-  db kxfleet_migrate "$PG_MIGRATE_PASSWORD" | put_secret kxfleet-database-url-migrate
+  # As migrações rodam como o dono das tabelas (kxfleet), como na demonstração local.
+  db kxfleet "$PG_OWNER_PASSWORD" | put_secret kxfleet-database-url-migrate
+  # Senhas dos papéis: o comando de migração as exige (migração 0006) mesmo quando já aplicada.
+  printf '%s' "$PG_API_PASSWORD" | put_secret kxfleet-pg-password-api
+  printf '%s' "$PG_WORKER_PASSWORD" | put_secret kxfleet-pg-password-worker
+  printf '%s' "$PG_MIGRATE_PASSWORD" | put_secret kxfleet-pg-password-migrate
   python -c "import json,sys; d=json.load(open(sys.argv[1])); m=d.get('metadata',d); sys.stdout.write(m['accessId'])" "$NUVEM/hmac.json" | put_secret kxfleet-s3-access-key
   python -c "import json,sys; d=json.load(open(sys.argv[1])); sys.stdout.write(d['secret'])" "$NUVEM/hmac.json" | put_secret kxfleet-s3-secret-key
   printf '%s' "$SESSION_SECRET" | put_secret kxfleet-session-secret
@@ -215,6 +226,38 @@ fase_servico() {
   echo "   endereço esperado: $PUBLIC_URL"
 }
 
+fase_cicd() {
+  say "Liga o GitHub ($GITHUB_REPO) ao Google Cloud, sem chave guardada no GitHub"
+  POOL=kxfleet-github
+  DEPLOY_SA="kxfleet-deploy@$PROJECT.iam.gserviceaccount.com"
+  $G services enable sts.googleapis.com iamcredentials.googleapis.com >/dev/null
+  $G iam workload-identity-pools describe "$POOL" --location=global >/dev/null 2>&1 ||
+    $G iam workload-identity-pools create "$POOL" --location=global --display-name="GitHub do kxfleet"
+  # Só o repositório indicado consegue trocar o token do GitHub por acesso.
+  $G iam workload-identity-pools providers describe github --workload-identity-pool="$POOL" --location=global >/dev/null 2>&1 ||
+    $G iam workload-identity-pools providers create-oidc github --workload-identity-pool="$POOL" --location=global       --issuer-uri="https://token.actions.githubusercontent.com"       --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository"       --attribute-condition="assertion.repository=='$GITHUB_REPO'"
+  $G iam service-accounts describe "$DEPLOY_SA" >/dev/null 2>&1 ||
+    $G iam service-accounts create kxfleet-deploy --display-name="Publicação do kxfleet pelo GitHub"
+  for role in roles/run.developer roles/cloudsql.client; do
+    $G projects add-iam-policy-binding "$PROJECT" --member="serviceAccount:$DEPLOY_SA" --role="$role" --condition=None >/dev/null
+  done
+  $G artifacts repositories add-iam-policy-binding "$REPO" --location="$REGION" --member="serviceAccount:$DEPLOY_SA" --role=roles/artifactregistry.writer >/dev/null
+  for name in kxfleet-database-url-migrate kxfleet-pg-password-api kxfleet-pg-password-worker kxfleet-pg-password-migrate; do
+    $G secrets add-iam-policy-binding "$name" --member="serviceAccount:$DEPLOY_SA" --role=roles/secretmanager.secretAccessor >/dev/null
+  done
+  # Publicar exige poder usar a conta do serviço.
+  $G iam service-accounts add-iam-policy-binding "$RUN_SA" --member="serviceAccount:$DEPLOY_SA" --role=roles/iam.serviceAccountUser >/dev/null
+  $G iam service-accounts add-iam-policy-binding "$DEPLOY_SA" --role=roles/iam.workloadIdentityUser     --member="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL/attribute.repository/$GITHUB_REPO" >/dev/null
+  PROVIDER="projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL/providers/github"
+  gh variable set GCP_PROJECT -R "$GITHUB_REPO" --body "$PROJECT"
+  gh variable set GCP_PROJECT_NUMBER -R "$GITHUB_REPO" --body "$PROJECT_NUMBER"
+  gh variable set GCP_REGION -R "$GITHUB_REPO" --body "$REGION"
+  gh variable set GCP_SERVICE -R "$GITHUB_REPO" --body "$SERVICE"
+  gh variable set GCP_WIF_PROVIDER -R "$GITHUB_REPO" --body "$PROVIDER"
+  gh variable set GCP_DEPLOY_SA -R "$GITHUB_REPO" --body "$DEPLOY_SA"
+  echo "   pronto: a cada envio, .github/workflows/deploy-gcp.yml publica o serviço"
+}
+
 fase_conferir() {
   say "Confere o serviço no ar"
   for path in /healthz /readyz / /v1/bootstrap; do
@@ -233,5 +276,6 @@ case "${1:-}" in
   imagens) fase_imagens ;;
   servico) fase_servico ;;
   conferir) fase_conferir ;;
-  *) echo "uso: sh deploy/gcp/publicar.sh <base|banco|papeis|restaurar|bucket|arquivos|segredos|imagens|servico|conferir>"; exit 2 ;;
+  cicd) fase_cicd ;;
+  *) echo "uso: sh deploy/gcp/publicar.sh <base|banco|papeis|restaurar|bucket|arquivos|segredos|imagens|servico|conferir|cicd>"; exit 2 ;;
 esac

@@ -10,6 +10,9 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	// Tabela de fusos embutida no binário: a imagem do contêiner pode não trazê-la, e sem ela
+	// os horários cairiam para UTC (e o gráfico de checklists quebrava).
+	_ "time/tzdata"
 
 	"github.com/redis/go-redis/v9"
 

@@ -75,7 +75,9 @@ spec:
               memory: 256Mi
         - name: sql
           image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:latest
-          args: ["--address=127.0.0.1", "--port=5432", "${SQL_CONNECTION}"]
+          # 0.0.0.0: a verificação de início do Cloud Run não chega pelo endereço de laço. A porta
+          # não sai do serviço; só a 8080 do contêiner web é exposta.
+          args: ["--address=0.0.0.0", "--port=5432", "${SQL_CONNECTION}"]
           startupProbe:
             tcpSocket: { port: 5432 }
             periodSeconds: 2

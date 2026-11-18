@@ -1,0 +1,134 @@
+name: deploy-gcp
+
+# Publica o HyperFleet no Cloud Run a cada envio. A entrada no Google Cloud é por identidade
+# federada do GitHub (sem chave guardada aqui); a preparação fica em deploy/gcp/publicar.sh cicd.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feat/central-de-controle]
+    paths:
+      - "apps/api/**"
+      - "apps/web/**"
+      - "packages/**"
+      - "deploy/gcp/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/deploy-gcp.yml"
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-gcp
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT: ${{ vars.GCP_PROJECT }}
+      PROJECT_NUMBER: ${{ vars.GCP_PROJECT_NUMBER }}
+      REGION: ${{ vars.GCP_REGION }}
+      SERVICE: ${{ vars.GCP_SERVICE }}
+      WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+      DEPLOY_SA: ${{ vars.GCP_DEPLOY_SA }}
+    steps:
+      - name: Verifica a configuração de publicação
+        id: guard
+        run: |
+          if [ -z "$PROJECT" ] || [ -z "$PROJECT_NUMBER" ] || [ -z "$REGION" ] || [ -z "$SERVICE" ] || [ -z "$WIF_PROVIDER" ] || [ -z "$DEPLOY_SA" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Publicação pulada::Faltam variáveis do repositório (GCP_PROJECT, GCP_PROJECT_NUMBER, GCP_REGION, GCP_SERVICE, GCP_WIF_PROVIDER, GCP_DEPLOY_SA). Rode deploy/gcp/publicar.sh cicd."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "PUBLIC_URL=https://$SERVICE-$PROJECT_NUMBER.$REGION.run.app"
+              echo "BUCKET=kxfleet-arquivos-$PROJECT_NUMBER"
+              echo "RUN_SA=kxfleet-run@$PROJECT.iam.gserviceaccount.com"
+              echo "SQL_CONNECTION=$PROJECT:$REGION:kxfleet-pg"
+              echo "API_IMAGE=$REGION-docker.pkg.dev/$PROJECT/kxfleet/api:${GITHUB_SHA::7}"
+              echo "WEB_IMAGE=$REGION-docker.pkg.dev/$PROJECT/kxfleet/web:${GITHUB_SHA::7}"
+            } >> "$GITHUB_ENV"
+          fi
+
+      - if: steps.guard.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Entra no Google Cloud
+        if: steps.guard.outputs.configured == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - if: steps.guard.outputs.configured == 'true'
+        uses: google-github-actions/setup-gcloud@v2
+
+      - if: steps.guard.outputs.configured == 'true'
+        uses: pnpm/action-setup@v4
+
+      - if: steps.guard.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - if: steps.guard.outputs.configured == 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          cache-dependency-path: apps/api/go.sum
+
+      - name: Constrói o site
+        if: steps.guard.outputs.configured == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          cd apps/web
+          VITE_API_URL="$PUBLIC_URL" npx vite build --outDir dist-nuvem
+          # Só o que o site usa: documentos soltos na pasta pública não vão para a imagem.
+          rm -f dist-nuvem/*.docx dist-nuvem/*.pdf dist-nuvem/_headers
+
+      - name: Constrói e envia as imagens
+        if: steps.guard.outputs.configured == 'true'
+        run: |
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build -f apps/api/Dockerfile -t "$API_IMAGE" .
+          docker build -f deploy/gcp/web.Dockerfile --build-arg DIST=apps/web/dist-nuvem -t "$WEB_IMAGE" .
+          docker push "$API_IMAGE"
+          docker push "$WEB_IMAGE"
+
+      - name: Aplica as migrações do banco
+        if: steps.guard.outputs.configured == 'true'
+        run: |
+          docker run -d --name sql --network host gcr.io/cloud-sql-connectors/cloud-sql-proxy:latest             --address=127.0.0.1 --port=5432 --token="$(gcloud auth print-access-token)" "$SQL_CONNECTION"
+          sleep 6
+          secret() { gcloud secrets versions access latest --secret="$1" --project="$PROJECT"; }
+          export DATABASE_URL_MIGRATE="$(secret kxfleet-database-url-migrate)"
+          export KXFLEET_API_DB_PASSWORD="$(secret kxfleet-pg-password-api)"
+          export KXFLEET_WORKER_DB_PASSWORD="$(secret kxfleet-pg-password-worker)"
+          export KXFLEET_MIGRATE_DB_PASSWORD="$(secret kxfleet-pg-password-migrate)"
+          echo "::add-mask::$DATABASE_URL_MIGRATE"
+          echo "::add-mask::$KXFLEET_API_DB_PASSWORD"
+          echo "::add-mask::$KXFLEET_WORKER_DB_PASSWORD"
+          echo "::add-mask::$KXFLEET_MIGRATE_DB_PASSWORD"
+          cd apps/api && go run ./cmd/migrate up
+
+      - name: Publica o serviço
+        if: steps.guard.outputs.configured == 'true'
+        run: |
+          envsubst '${SERVICE} ${RUN_SA} ${WEB_IMAGE} ${API_IMAGE} ${PUBLIC_URL} ${BUCKET} ${SQL_CONNECTION}' < deploy/gcp/service.tpl.yaml > service.yaml
+          gcloud run services replace service.yaml --region="$REGION" --project="$PROJECT" --quiet
+
+      - name: Confere o serviço no ar
+        if: steps.guard.outputs.configured == 'true'
+        run: |
+          for attempt in $(seq 1 30); do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "$PUBLIC_URL/readyz" || true)
+            if [ "$status" = "200" ]; then echo "no ar: $PUBLIC_URL"; exit 0; fi
+            echo "readyz: ${status:-sem resposta} (tentativa $attempt/30)"
+            sleep 10
+          done
+          exit 1
