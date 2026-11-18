@@ -33,6 +33,19 @@ export function bucketForPeriod(from: string, to: string): SeriesBucket {
   return "month";
 }
 
+export type ChecklistOrigin = "app" | "link";
+
+export const ORIGIN_OPTIONS: readonly { value: ChecklistOrigin; label: string }[] = [
+  { value: "app", label: "Aplicativo" },
+  { value: "link", label: "Por link" },
+];
+
+/** Responsável a mostrar: quem respondeu por link, ou o vistoriador. Campos ausentes = como antes. */
+export function responsibleOf(item: { origin?: string; responder_name?: string; inspector_name?: string | null }): { name: string; viaLink: boolean } {
+  if (item.origin === "link") return { name: item.responder_name?.trim() || MISSING_VALUE, viaLink: true };
+  return { name: item.inspector_name?.trim() || MISSING_VALUE, viaLink: false };
+}
+
 export interface ListFilters {
   unitId?: string;
   vehicleId?: string;
@@ -41,6 +54,8 @@ export interface ListFilters {
   templateId?: string;
   attention?: boolean;
   question?: QuestionFilter;
+  /** Origem do checklist: aplicativo ou link de preenchimento; ausente = todos. */
+  origin?: ChecklistOrigin;
 }
 
 export interface QuestionFilter {
@@ -66,6 +81,7 @@ export function buildListQuery(filters: ListFilters, period: Period, timeZone: s
     result: filters.result,
     template_id: filters.templateId,
     attention: filters.attention ? true : undefined,
+    origin: filters.origin,
     item_code: question?.itemCode,
     answer_contains: question?.mode === "contains" ? question.text.trim() : undefined,
     answer_not_contains: question?.mode === "not_contains" ? question.text.trim() : undefined,

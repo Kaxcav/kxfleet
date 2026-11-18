@@ -51,6 +51,7 @@ const CadastrosAvancadosPage = lazyRouteComponent(() => import("../features/modu
 const ConfiguracoesPage = lazyRouteComponent(() => import("../features/configuracoes/configuracoes-page"), "ConfiguracoesPage");
 const AjudaPage = lazyRouteComponent(() => import("../features/ajuda/ajuda-page"), "AjudaPage");
 const ExtPortalPage = lazyRouteComponent(() => import("../features/public/ext-portal-page"), "ExtPortalPage");
+const PublicFormPage = lazyRouteComponent(() => import("../features/public/form-fill/public-form-page"), "PublicFormPage");
 
 export interface RouterContext { queryClient: QueryClient }
 // AppSearch foi extraído para o módulo folha features/shared/search.ts para
@@ -104,7 +105,7 @@ const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login"
 const forgotRoute = createRoute({ getParentRoute: () => rootRoute, path: "/esqueci-senha", component: ForgotPage });
 function InviteRoute() { const { token } = useParams({ from: "/convite/$token" }); return <InvitePage token={token} />; }
 const inviteRoute = createRoute({ getParentRoute: () => rootRoute, path: "/convite/$token", component: InviteRoute });
-function ChecklistOpenExtRoute() { const { token } = useParams({ from: "/checklist/aberto/$token" }); return <ExtPortalPage scope="checklist_open" token={token} />; }
+function ChecklistOpenExtRoute() { const { token } = useParams({ from: "/checklist/aberto/$token" }); return <PublicFormPage token={token} />; }
 function OsExtRoute() { const { token } = useParams({ from: "/os-externa/$token" }); return <ExtPortalPage scope="os_external" token={token} />; }
 function QuoteExtRoute() { const { token } = useParams({ from: "/cotacao-externa/$token" }); return <ExtPortalPage scope="quote_supplier" token={token} />; }
 function BudgetExtRoute() { const { token } = useParams({ from: "/orcamento-aprovacao/$token" }); return <ExtPortalPage scope="budget_approval_2fa" token={token} />; }

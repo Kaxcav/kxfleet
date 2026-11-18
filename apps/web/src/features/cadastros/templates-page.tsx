@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Archive, ClipboardList, Copy, MoreVertical, Pencil, Plus, Search } from "lucide-react";
+import { Archive, ClipboardList, Copy, Link2, MoreVertical, Pencil, Plus, Search } from "lucide-react";
 import {
   Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuTrigger, EmptyState, Input, Label, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "ui";
 import { api } from "../../lib/api";
+import { ACCESS_KEYS, useAccess } from "../../lib/access-projection";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { ConfirmDialog } from "../shared/confirm-dialog";
 import { friendlyError, UserError } from "../shared/errors";
@@ -14,6 +15,8 @@ import { MISSING_VALUE } from "../shared/labels";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
 import { EMPTY_TABLE_TEXT } from "../shared/table-format";
+import { canGenerateLink } from "./form-links/form-link-logic";
+import { FormLinksDialog, type FormLinksView } from "./form-links/form-links-dialog";
 import { copyName, copySourceVersion } from "./template-editor/copy-template";
 import { clearSourceSettings } from "./template-editor/settings";
 import { ARCHIVE_WORD, filterByTitle, KIND_LABELS, realizedText, situationText, templateSituation } from "./templates-list";
@@ -31,6 +34,8 @@ export function TemplatesPage() {
   const [name, setName] = useState("");
   const [term, setTerm] = useState("");
   const [archiving, setArchiving] = useState<Template>();
+  const [links, setLinks] = useState<{ template: Template; view: FormLinksView }>();
+  const linksEnabled = useAccess().isEnabled(ACCESS_KEYS.portaisExternos);
   const query = useInfiniteQuery({
     queryKey: ["templates", tenantId],
     initialPageParam: undefined as string | undefined,
@@ -141,6 +146,8 @@ export function TemplatesPage() {
                       <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Ações do formulário ${template.name}`}><MoreVertical aria-hidden="true" /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => void navigate({ to: "/cadastros/templates/$id", params: { id: template.id } })}><Pencil aria-hidden="true" />Editar</DropdownMenuItem>
+                        {canGenerateLink(template, linksEnabled) ? <DropdownMenuItem onSelect={() => setLinks({ template, view: "generate" })}><Link2 aria-hidden="true" />Gerar link de preenchimento</DropdownMenuItem> : null}
+                        {situation !== "draft" ? <DropdownMenuItem onSelect={() => setLinks({ template, view: "list" })}><Link2 aria-hidden="true" />Links de preenchimento</DropdownMenuItem> : null}
                         {situation !== "archived" ? <>
                           <DropdownMenuItem disabled={copy.isPending} onSelect={() => copy.mutate(template)}><Copy aria-hidden="true" />{copy.isPending && copy.variables?.id === template.id ? "Duplicando…" : "Duplicar"}</DropdownMenuItem>
                           <DropdownMenuItem onSelect={() => setArchiving(template)}><Archive aria-hidden="true" />Arquivar</DropdownMenuItem>
@@ -164,6 +171,7 @@ export function TemplatesPage() {
         </form>
       </DialogContent>
     </Dialog>
+    {links ? <FormLinksDialog key={`${links.template.id}:${links.view}`} template={links.template} initialView={links.view} canGenerate={canGenerateLink(links.template, linksEnabled)} onClose={() => setLinks(undefined)} /> : null}
     <ConfirmDialog
       open={Boolean(archiving)}
       onOpenChange={(open) => { if (!open) setArchiving(undefined); }}

@@ -13,6 +13,8 @@ export const ACCESS_KEYS = {
   exportarPlanilha: "saida.exportar_planilha",
   /** Desliga o treinamento na tela para toda a empresa (ausente = ligado). */
   ajudaTreinamento: "ajuda.treinamento",
+  /** Portais externos: liga o formulário por link (gerar, abrir e responder). */
+  portaisExternos: "saida.portais_externos",
 } as const;
 
 /** Sem projeção (carregando, falhou) ou chave desconhecida = ligado: o portão de verdade é o do servidor. */

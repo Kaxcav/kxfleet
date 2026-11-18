@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCorners, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -31,9 +31,11 @@ interface EditorWorkspaceProps {
   readOnly?: boolean;
   /** Mostra "Criar próximo rascunho" (só em leitura de template ativo sem rascunho). */
   canCreateDraft?: boolean;
+  /** Ações extras do cabeçalho (links de preenchimento). */
+  extraActions?: ReactNode;
 }
 
-export function EditorWorkspace({ templateId, templateName, draft, categories, customFields, onNewDraft, creatingNext, readOnly = false, canCreateDraft = false }: EditorWorkspaceProps) {
+export function EditorWorkspace({ templateId, templateName, draft, categories, customFields, onNewDraft, creatingNext, readOnly = false, canCreateDraft = false, extraActions }: EditorWorkspaceProps) {
   const queryClient = useQueryClient();
   const [doc] = useState(() => fromSchema(draft.schema));
   const [sections, setSections] = useState<EditorSection[]>(doc.sections);
@@ -162,7 +164,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
 
   return <div>
     <Button variant="ghost" size="sm" className="mb-3" asChild><Link to="/cadastros/templates"><ArrowLeft aria-hidden="true" />Voltar para formulários</Link></Button>
-    <PageHeader title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<div className="flex flex-wrap gap-2" data-tour={TOUR.editorAcoes}>{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(problem) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || Boolean(problem)} onClick={() => setPublishOpen(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</div>} />
+    <PageHeader title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<div className="flex flex-wrap gap-2" data-tour={TOUR.editorAcoes}>{extraActions}{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(problem) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || Boolean(problem)} onClick={() => setPublishOpen(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</div>} />
 
     <div className="mb-6 max-w-sm">
       <Card className="border-status-ok/30 bg-status-ok/10" data-tour={TOUR.editorProtegidas}><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold">Perguntas protegidas</p><p className="mt-1 font-mono text-2xl font-bold">{confidentialCount} de {totalItems}</p></div><ShieldCheck className="size-8 text-status-ok opacity-80" aria-hidden="true" /></CardContent></Card>

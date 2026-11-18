@@ -8,6 +8,7 @@ import { opsApi } from "../../lib/ops-api";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { notify } from "../shared/notify";
 import { ErrorState, PageHeader, PageSkeleton } from "../shared/states";
+import { FormLinksButtons } from "./form-links/form-links-button";
 import { EditorWorkspace } from "./template-editor/editor-workspace";
 import { decideOpen } from "./template-editor/open-version";
 import type { CustomFieldOption } from "./template-editor/types";
@@ -53,5 +54,5 @@ export function TemplateEditorPage() {
     return <><PageHeader title={name} description="Este formulário ainda não tem nenhuma versão." /><EmptyState icon={ClipboardList} title="Nenhuma versão criada" description={decision.canCreateDraft ? "Crie o primeiro rascunho para começar a montar as seções e as perguntas." : "Formulário arquivado: não é possível criar versões."} action={decision.canCreateDraft ? <Button disabled={createNext.isPending} onClick={() => createNext.mutate()}><Plus aria-hidden="true" />{createNext.isPending ? "Criando…" : "Criar primeiro rascunho"}</Button> : undefined} /></>;
   }
   const readOnly = decision.kind === "readonly";
-  return <EditorWorkspace key={`${decision.version.id}:${decision.version.status}:${readOnly ? "r" : "w"}`} templateId={id} templateName={name} draft={decision.version} readOnly={readOnly} categories={categories.data.items} customFields={customFields} canCreateDraft={readOnly && decision.canCreateDraft} creatingNext={createNext.isPending} onNewDraft={() => createNext.mutate()} />;
+  return <EditorWorkspace key={`${decision.version.id}:${decision.version.status}:${readOnly ? "r" : "w"}`} templateId={id} templateName={name} draft={decision.version} readOnly={readOnly} categories={categories.data.items} customFields={customFields} canCreateDraft={readOnly && decision.canCreateDraft} extraActions={template.data ? <FormLinksButtons template={template.data} /> : undefined} creatingNext={createNext.isPending} onNewDraft={() => createNext.mutate()} />;
 }

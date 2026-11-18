@@ -25,6 +25,7 @@ import { openPdfInNewTab } from "./open-pdf";
 import { PartItemsTable } from "./part-items-table";
 import { PhotoCarousel } from "./photo-carousel";
 import { headerEntries, itemDefsFrom, mediaKind } from "./template-labels";
+import { ResponsibleCell } from "./responsible";
 
 const MASK_PLACEHOLDER = PROTECTED_MARK;
 type DetailItem = ChecklistDetail["items"][number];
@@ -113,7 +114,7 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
           <dl className="grid gap-4 sm:grid-cols-2">
             <Field label="Data de finalização" value={formatDateTime(checklist.completed_at)} />
             <Field label="Data de sincronização" value={formatDateTime(syncedAt)} />
-            <Field label="Responsável" value={checklist.inspector_name ?? MISSING_VALUE} />
+            <div><dt className="text-xs text-muted-foreground">Responsável</dt><dd className="mt-1 text-sm"><ResponsibleCell item={checklist} /></dd></div>
             <Field label="Filial" value={checklist.unit_name ?? MISSING_VALUE} />
             <Field label="Odômetro" value={checklist.odometer_km !== undefined && checklist.odometer_km !== null ? `${new Intl.NumberFormat("pt-BR").format(checklist.odometer_km)} km` : MISSING_VALUE} />
             <Field label="Início do preenchimento" value={formatDateTime(checklist.started_at)} />

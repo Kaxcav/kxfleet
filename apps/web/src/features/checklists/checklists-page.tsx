@@ -18,8 +18,9 @@ import { PAGE_SIZES, EMPTY_TABLE_TEXT, cursorRangeLabel, type PageSize } from ".
 import { TOUR } from "../treinamento/tour-ids";
 import { ChecklistDetailView } from "./checklist-detail";
 import {
-  bucketForPeriod, buildListQuery, isPageSize, orMissing, shortCode, isQuestionFilterActive, type ListFilters, type SeriesBucket,
+  bucketForPeriod, buildListQuery, isPageSize, orMissing, shortCode, isQuestionFilterActive, ORIGIN_OPTIONS, type ChecklistOrigin, type ListFilters, type SeriesBucket,
 } from "./checklist-list";
+import { ResponsibleCell } from "./responsible";
 import { ChecklistSeriesChart } from "./checklist-series-chart";
 import { QuestionFilterDialog, type QuestionFilterValue } from "./question-filter-dialog";
 
@@ -42,6 +43,7 @@ export function ChecklistsPage() {
 
   const [templateId, setTemplateId] = useState<string>();
   const [attention, setAttention] = useState(false);
+  const [origin, setOrigin] = useState<ChecklistOrigin>();
   const [question, setQuestion] = useState<QuestionFilterValue>();
   const [questionOpen, setQuestionOpen] = useState(false);
   const [pageSize, setPageSize] = useState<PageSize>(20);
@@ -53,8 +55,8 @@ export function ChecklistsPage() {
 
   const filters: ListFilters = useMemo(() => ({
     unitId, vehicleId: search.vehicle_id, inspectorUserId: search.inspector_user_id, result: search.result,
-    templateId, attention, question: question?.question,
-  }), [unitId, search.vehicle_id, search.inspector_user_id, search.result, templateId, attention, question]);
+    templateId, attention, question: question?.question, origin,
+  }), [unitId, search.vehicle_id, search.inspector_user_id, search.result, templateId, attention, question, origin]);
 
   const filterKey = JSON.stringify([tenantId, filters, dates, pageSize]);
   const fresh = paging.key === filterKey;
@@ -114,9 +116,9 @@ export function ChecklistsPage() {
 
 
 
-  const hasFilters = Boolean(search.result || search.vehicle_id || search.inspector_user_id || search.unit_id || templateId || attention || isQuestionFilterActive(question?.question));
+  const hasFilters = Boolean(search.result || search.vehicle_id || search.inspector_user_id || search.unit_id || templateId || attention || origin || isQuestionFilterActive(question?.question));
   const clearFilters = () => {
-    setTemplateId(undefined); setAttention(false); setQuestion(undefined);
+    setTemplateId(undefined); setOrigin(undefined); setAttention(false); setQuestion(undefined);
     void navigate({ to: "/checklists", search: (previous) => ({ tenant: previous.tenant, unit: previous.unit, period: previous.period, from: previous.from, to: previous.to }) });
   };
 
@@ -163,6 +165,8 @@ export function ChecklistsPage() {
           options={resultOptions}
           onChange={(result) => void navigate({ to: "/checklists", search: (previous) => ({ ...previous, result: result as typeof previous.result }) })}
         />
+        <span className="text-sm text-muted-foreground">Origem</span>
+        <FilterSelect id="checklist-origin" label="Filtrar por origem" value={origin} allLabel="Todos" options={ORIGIN_OPTIONS.map((option) => ({ value: option.value, label: option.label }))} onChange={(next) => setOrigin(next as ChecklistOrigin | undefined)} />
         <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2">
           <Checkbox id="checklist-attention" checked={attention} onCheckedChange={(checked) => setAttention(checked === true)} />
           <Label htmlFor="checklist-attention" className="text-sm">Só com problemas apontados</Label>
@@ -224,7 +228,7 @@ export function ChecklistsPage() {
                     <TableCell className="whitespace-nowrap">{item.synced_at ? formatDateTime(item.synced_at) : MISSING_VALUE}</TableCell>
                     <TableCell className="max-w-56 truncate" title={item.address}>{orMissing(item.address)}</TableCell>
                     <TableCell>{orMissing(item.unit_name)}</TableCell>
-                    <TableCell>{orMissing(item.inspector_name)}</TableCell>
+                    <TableCell><ResponsibleCell item={item} /></TableCell>
                     <TableCell className="font-mono">{orMissing(item.vehicle_plate)}</TableCell>
                     <TableCell><StatusBadge status={item.result} /></TableCell>
                     <TableCell className="text-right tabular-nums">

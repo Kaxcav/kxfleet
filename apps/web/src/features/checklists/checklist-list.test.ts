@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   answerNumber, bucketForPeriod, buildListQuery, buildSeriesQuery, cursorRangeLabel, defaultPeriod, isQuestionFilterActive,
-  orMissing, periodDays, questionOptions, seriesLabel, shortCode,
+  orMissing, periodDays, responsibleOf, questionOptions, seriesLabel, shortCode,
 } from "./checklist-list";
 import type { EditableSchema } from "../cadastros/template-editor/types";
 
@@ -104,5 +104,21 @@ describe("questionOptions", () => {
   it("lista só questões filtráveis (sem mídia nem sigilosas) na ordem do formulário", () => {
     expect(questionOptions(schema)).toEqual([{ code: "freio", label: "Freio de serviço" }, { code: "obs", label: "obs" }]);
     expect(questionOptions(undefined)).toEqual([]);
+  });
+});
+
+describe("origem do checklist", () => {
+  it("envia origin só quando escolhida", () => {
+    expect(buildListQuery({}, period, "America/Sao_Paulo", 20).origin).toBeUndefined();
+    expect(buildListQuery({ origin: "link" }, period, "America/Sao_Paulo", 20).origin).toBe("link");
+  });
+  it("mostra quem respondeu por link, com selo", () => {
+    expect(responsibleOf({ origin: "link", responder_name: "João da Oficina" })).toEqual({ name: "João da Oficina", viaLink: true });
+    expect(responsibleOf({ origin: "link" })).toEqual({ name: "--", viaLink: true });
+  });
+  it("sem os campos novos, comporta-se como antes", () => {
+    expect(responsibleOf({ inspector_name: "Maria" })).toEqual({ name: "Maria", viaLink: false });
+    expect(responsibleOf({ origin: "app", inspector_name: "Maria" })).toEqual({ name: "Maria", viaLink: false });
+    expect(responsibleOf({})).toEqual({ name: "--", viaLink: false });
   });
 });
