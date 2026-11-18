@@ -72,6 +72,11 @@ NÃO são validados no servidor (dependem do relógio do device) — só no clie
 - Importador: a categoria de O.S. de referência de um bloco de apontamentos vira
   `nc_category_code` do item (precisa existir em nc_categories antes de publicar).
 
+> **Atualização (onda 3):** a precedência do salto foi invertida para igualar a
+> plataforma anterior — o salto do ITEM vence o da opção. O pseudocódigo abaixo é o
+> da onda 1; a regra vigente está em `SPEC-checklist-paridade-onda3.md` §A e nos
+> casos de `packages/contracts/fixtures/reachable-cases.json`.
+
 ## 3. Caminho (salto condicional) — algoritmo ÚNICO (Go e TS têm que dar o mesmo resultado)
 
 `flat` = todos os itens na ordem do schema (seções em ordem, itens em ordem).

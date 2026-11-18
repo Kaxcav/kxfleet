@@ -130,6 +130,10 @@ func (unimplementedStrict) ListTemplates(ctx context.Context, request genapi.Lis
 	return nil, errNotImplemented
 }
 
+func (unimplementedStrict) ListTemplateVersions(ctx context.Context, request genapi.ListTemplateVersionsRequestObject) (genapi.ListTemplateVersionsResponseObject, error) {
+	return nil, errNotImplemented
+}
+
 func (unimplementedStrict) CreateTemplate(ctx context.Context, request genapi.CreateTemplateRequestObject) (genapi.CreateTemplateResponseObject, error) {
 	return nil, errNotImplemented
 }

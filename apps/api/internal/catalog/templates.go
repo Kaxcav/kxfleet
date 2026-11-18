@@ -102,6 +102,46 @@ func (h *API) CreateTemplate(ctx context.Context, request genapi.CreateTemplateR
 	return genapi.CreateTemplate201JSONResponse(mapTemplate(tmpl)), nil
 }
 
+// ListTemplateVersions — GET /templates/{id}/versions: qualquer papel
+// autenticado no tenant (mesma regra de GET /templates). Devolve TODAS as
+// versões, da mais nova para a mais antiga — é por aqui que o editor reabre um
+// rascunho existente (inclusive o de um formulário importado) em vez de tentar
+// criar outro.
+func (h *API) ListTemplateVersions(ctx context.Context, request genapi.ListTemplateVersionsRequestObject) (genapi.ListTemplateVersionsResponseObject, error) {
+	p, ok := httpx.PrincipalFrom(ctx)
+	if !ok {
+		return genapi.ListTemplateVersions401ApplicationProblemPlusJSONResponse{
+			UnauthorizedApplicationProblemPlusJSONResponse: genapi.UnauthorizedApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	list := genapi.TemplateVersionList{Items: []genapi.TemplateVersion{}}
+	err := h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+		t, err := q.GetTemplate(ctx, request.Id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		} else if err != nil {
+			return fmt.Errorf("templates: ler: %w", err)
+		}
+		rows, err := q.ListTemplateVersions(ctx, t.ID)
+		if err != nil {
+			return fmt.Errorf("templates: listar versões: %w", err)
+		}
+		for _, v := range rows {
+			list.Items = append(list.Items, mapTemplateVersion(v))
+		}
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return genapi.ListTemplateVersions404ApplicationProblemPlusJSONResponse{
+				NotFoundApplicationProblemPlusJSONResponse: genapi.NotFoundApplicationProblemPlusJSONResponse(
+					problemOf(ErrNotFound))}, nil
+		}
+		return nil, fmt.Errorf("handler list template versions: %w", err)
+	}
+	return genapi.ListTemplateVersions200JSONResponse(list), nil
+}
+
 // CreateTemplateVersion — POST /templates/{id}/versions (admin): cria a
 // única draft (uma por template — 409 se já houver), copiando o schema da
 // published quando existir; template archived → 409.

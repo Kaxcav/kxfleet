@@ -345,6 +345,7 @@ type TemplateItemConfig = Partial<{
   block_past_date: boolean;
   limit_days: number;
   media_limit: number;
+  media_min: number;
   photo_guide: string;
   guide_image_url: string;
   rating_format: string;
@@ -378,6 +379,8 @@ type TemplateSettings = Partial<{
   time_restriction_enabled: boolean;
   time_periods: Array<TemplateTimePeriod>;
   header_fields: Array<TemplateHeaderFieldDef>;
+  presentation: string;
+  require_final_signature: boolean;
   source_system: string;
   source_form_id: string;
   source_version: number;
@@ -433,6 +436,9 @@ type TemplateVersion = {
   created_at: string;
 };
 type TemplateVersionStatus = "draft" | "published" | "superseded";
+type TemplateVersionList = {
+  items: Array<TemplateVersion>;
+};
 type TemplatePage = {
   items: Array<Template>;
   next_cursor?: (string | null) | undefined;
@@ -489,7 +495,16 @@ type PhotoContentType =
   | "image/png"
   | "video/mp4"
   | "video/quicktime"
-  | "application/pdf";
+  | "application/pdf"
+  | "text/plain"
+  | "text/csv"
+  | "application/vnd.ms-excel"
+  | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  | "application/msword"
+  | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  | "application/xml"
+  | "application/json"
+  | "application/zip";
 type SyncChecklist = {
   client_id: string;
   template_version_id: string;
@@ -1113,6 +1128,15 @@ const PhotoContentType = z.enum([
   "video/mp4",
   "video/quicktime",
   "application/pdf",
+  "text/plain",
+  "text/csv",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/xml",
+  "application/json",
+  "application/zip",
 ]);
 const PhotoRequest: z.ZodType<PhotoRequest> = z
   .object({
@@ -1366,6 +1390,7 @@ const TemplateItemConfig: z.ZodType<TemplateItemConfig> = z
     block_past_date: z.boolean(),
     limit_days: z.number().int().gte(0),
     media_limit: z.number().int().gte(1).lte(5),
+    media_min: z.number().int().gte(1).lte(5),
     photo_guide: z.string(),
     guide_image_url: z.string(),
     rating_format: z.string(),
@@ -1445,6 +1470,8 @@ const TemplateSettings: z.ZodType<TemplateSettings> = z
     time_restriction_enabled: z.boolean(),
     time_periods: z.array(TemplateTimePeriod),
     header_fields: z.array(TemplateHeaderFieldDef),
+    presentation: z.string(),
+    require_final_signature: z.boolean(),
     source_system: z.string(),
     source_form_id: z.string(),
     source_version: z.number().int(),
@@ -1469,6 +1496,9 @@ const TemplateVersion: z.ZodType<TemplateVersion> = z
     superseded_at: z.string().datetime({ offset: true }).nullish(),
     created_at: z.string().datetime({ offset: true }),
   })
+  .passthrough();
+const TemplateVersionList: z.ZodType<TemplateVersionList> = z
+  .object({ items: z.array(TemplateVersion) })
   .passthrough();
 const NCCategory: z.ZodType<NCCategory> = z
   .object({
@@ -2025,6 +2055,7 @@ export const schemas = {
   TemplateSettings,
   TemplateSchema,
   TemplateVersion,
+  TemplateVersionList,
   NCCategory,
   NCCategoryList,
   ReferenceTemplate,
@@ -3628,6 +3659,32 @@ const endpoints = makeApi([
       {
         status: 403,
         description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+      {
+        status: 404,
+        description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "get",
+    path: "/templates/:id/versions",
+    alias: "listTemplateVersions",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "id",
+        type: "Path",
+        schema: z.string().uuid(),
+      },
+    ],
+    response: TemplateVersionList,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
         schema: z.void(),
       },
       {

@@ -40,8 +40,13 @@ func Reachable(schema genapi.TemplateSchema, answers map[string][]string) []stri
 		item := flat[i]
 		visited = append(visited, item.Code)
 
+		// O salto do ITEM vence o da opção escolhida (regra da plataforma
+		// anterior): a opção só decide quando o item não tem salto próprio.
 		target := ""
-		if isChoiceJumpType(item.Type) {
+		if item.NextItemCode != nil && *item.NextItemCode != "" {
+			target = *item.NextItemCode
+		}
+		if target == "" && isChoiceJumpType(item.Type) {
 			if chosen := answers[item.Code]; len(chosen) == 1 && item.Options != nil {
 				for _, opt := range *item.Options {
 					if opt.Code == chosen[0] {
@@ -52,9 +57,6 @@ func Reachable(schema genapi.TemplateSchema, answers map[string][]string) []stri
 					}
 				}
 			}
-		}
-		if target == "" && item.NextItemCode != nil && *item.NextItemCode != "" {
-			target = *item.NextItemCode
 		}
 		if target == EndCode {
 			break

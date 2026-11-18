@@ -546,7 +546,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Lista todas as versões do template (rascunho, publicada e substituídas), da mais nova para a mais antiga */
+        get: operations["listTemplateVersions"];
         put?: never;
         /** Cria a única versão draft (copiando a published, se houver) */
         post: operations["createTemplateVersion"];
@@ -1167,11 +1168,11 @@ export interface components {
          * @description Tipo do arquivo de evidência. image/jpeg e image/webp: fotos (até 2 MiB).
          *     image/png: assinatura do checklist ou de um item signature (até 2 MiB).
          *     video/mp4 e video/quicktime: só em item video (até 50 MiB).
-         *     application/pdf: só em item attachment (até 15 MiB); item attachment também
-         *     aceita image/jpeg e image/webp.
+         *     Documentos (pdf, txt, csv, xls, xlsx, doc, docx, xml, json, zip): só em item
+         *     attachment (até 15 MiB); item attachment também aceita image/jpeg e image/webp.
          * @enum {string}
          */
-        PhotoContentType: "image/jpeg" | "image/webp" | "image/png" | "video/mp4" | "video/quicktime" | "application/pdf";
+        PhotoContentType: "image/jpeg" | "image/webp" | "image/png" | "video/mp4" | "video/quicktime" | "application/pdf" | "text/plain" | "text/csv" | "application/vnd.ms-excel" | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" | "application/msword" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document" | "application/xml" | "application/json" | "application/zip";
         /** @enum {string} */
         PhotoStatus: "pending" | "uploaded";
         /** @enum {string} */
@@ -1584,9 +1585,10 @@ export interface components {
             /**
              * @description Salto condicional do item: código do próximo item a exibir depois deste, ou
              *     "$end" para encerrar. Vazio/ausente = segue a ordem do schema. Só para
-             *     frente (o alvo vem depois deste item na ordem achatada das seções). Em
-             *     single_choice/dropdown/os_category, o next_item_code da opção escolhida,
-             *     quando preenchido, vence o do item.
+             *     frente (o alvo vem depois deste item na ordem achatada das seções). O salto
+             *     do ITEM, quando preenchido, vence o da opção escolhida: em
+             *     single_choice/dropdown/os_category o next_item_code da opção só vale quando
+             *     o item não tem salto próprio (mesma regra da plataforma anterior).
              */
             next_item_code?: string;
             /** @description Código do campo customizado do veículo primário atualizado com a resposta na ingestão (custom_field_defs.code, entity vehicle; "odometer_km" atualiza o odômetro oficial) */
@@ -1630,6 +1632,8 @@ export interface components {
             limit_days?: number;
             /** @description photo/video/attachment/plate_chassis — máximo de arquivos; ausente = ilimitado */
             media_limit?: number;
+            /** @description photo/video/attachment/plate_chassis — mínimo de arquivos quando o item é respondido (igual a media_limit = quantidade exata); validado no cliente */
+            media_min?: number;
             /**
              * @description photo/video/plate_chassis — guia de enquadramento. Valores: none, key,
              *     document, light_spare_tire, heavy_spare_tire, heavy_front_cabin,
@@ -1703,6 +1707,10 @@ export interface components {
             time_periods?: components["schemas"]["TemplateTimePeriod"][];
             /** @description Campos de cabeçalho respondidos antes do primeiro item */
             header_fields?: components["schemas"]["TemplateHeaderFieldDef"][];
+            /** @description Como o app apresenta o formulário: sections (padrão; itens agrupados por seção) ou one_per_screen (uma questão por tela, com Anterior/Confirmar e tela final de envio) */
+            presentation?: string;
+            /** @description Exige a assinatura do vistoriador ao finalizar; ausente = true */
+            require_final_signature?: boolean;
             /** @description Sistema de origem do formulário importado (rastreabilidade) */
             source_system?: string;
             source_form_id?: string;
@@ -1752,6 +1760,9 @@ export interface components {
             superseded_at?: string | null;
             /** Format: date-time */
             created_at: string;
+        };
+        TemplateVersionList: {
+            items: components["schemas"]["TemplateVersion"][];
         };
         TemplatePage: {
             items: components["schemas"]["Template"][];
@@ -3520,6 +3531,31 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listTemplateVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versões do template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateVersionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["Problem"];
         };
     };

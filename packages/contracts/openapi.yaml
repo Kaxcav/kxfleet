@@ -1029,6 +1029,25 @@ paths:
           $ref: "#/components/responses/Problem"
 
   /templates/{id}/versions:
+    get:
+      operationId: listTemplateVersions
+      tags: [catalog]
+      summary: Lista todas as versões do template (rascunho, publicada e substituídas), da mais nova para a mais antiga
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Versões do template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateVersionList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
     post:
       operationId: createTemplateVersion
       tags: [catalog]
@@ -2318,9 +2337,24 @@ components:
         Tipo do arquivo de evidência. image/jpeg e image/webp: fotos (até 2 MiB).
         image/png: assinatura do checklist ou de um item signature (até 2 MiB).
         video/mp4 e video/quicktime: só em item video (até 50 MiB).
-        application/pdf: só em item attachment (até 15 MiB); item attachment também
-        aceita image/jpeg e image/webp.
-      enum: [image/jpeg, image/webp, image/png, video/mp4, video/quicktime, application/pdf]
+        Documentos (pdf, txt, csv, xls, xlsx, doc, docx, xml, json, zip): só em item
+        attachment (até 15 MiB); item attachment também aceita image/jpeg e image/webp.
+      enum:
+        - image/jpeg
+        - image/webp
+        - image/png
+        - video/mp4
+        - video/quicktime
+        - application/pdf
+        - text/plain
+        - text/csv
+        - application/vnd.ms-excel
+        - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+        - application/msword
+        - application/vnd.openxmlformats-officedocument.wordprocessingml.document
+        - application/xml
+        - application/json
+        - application/zip
     PhotoStatus:
       type: string
       enum: [pending, uploaded]
@@ -3118,9 +3152,10 @@ components:
           description: |
             Salto condicional do item: código do próximo item a exibir depois deste, ou
             "$end" para encerrar. Vazio/ausente = segue a ordem do schema. Só para
-            frente (o alvo vem depois deste item na ordem achatada das seções). Em
-            single_choice/dropdown/os_category, o next_item_code da opção escolhida,
-            quando preenchido, vence o do item.
+            frente (o alvo vem depois deste item na ordem achatada das seções). O salto
+            do ITEM, quando preenchido, vence o da opção escolhida: em
+            single_choice/dropdown/os_category o next_item_code da opção só vale quando
+            o item não tem salto próprio (mesma regra da plataforma anterior).
         update_custom_field_code:
           type: string
           description: Código do campo customizado do veículo primário atualizado com a resposta na ingestão (custom_field_defs.code, entity vehicle; "odometer_km" atualiza o odômetro oficial)
@@ -3185,6 +3220,11 @@ components:
           minimum: 1
           maximum: 5
           description: photo/video/attachment/plate_chassis — máximo de arquivos; ausente = ilimitado
+        media_min:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: photo/video/attachment/plate_chassis — mínimo de arquivos quando o item é respondido (igual a media_limit = quantidade exata); validado no cliente
         photo_guide:
           type: string
           description: |
@@ -3309,6 +3349,12 @@ components:
           description: Campos de cabeçalho respondidos antes do primeiro item
           items:
             $ref: "#/components/schemas/TemplateHeaderFieldDef"
+        presentation:
+          type: string
+          description: "Como o app apresenta o formulário: sections (padrão; itens agrupados por seção) ou one_per_screen (uma questão por tela, com Anterior/Confirmar e tela final de envio)"
+        require_final_signature:
+          type: boolean
+          description: Exige a assinatura do vistoriador ao finalizar; ausente = true
         source_system:
           type: string
           description: Sistema de origem do formulário importado (rastreabilidade)
@@ -3403,6 +3449,14 @@ components:
         created_at:
           type: string
           format: date-time
+    TemplateVersionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateVersion"
     TemplatePage:
       type: object
       required: [items]

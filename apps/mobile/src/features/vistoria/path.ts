@@ -32,13 +32,14 @@ export function reachableItems(schema: TemplateSchema, answers: PathAnswers): st
     const item = flat[i];
     if (!item) break;
     visited.push(item.code);
-    let target = "";
+    // O salto do ITEM vence o da opção escolhida (regra da plataforma anterior):
+    // a opção só decide quando o item não tem salto próprio.
+    let target = item.next_item_code ?? "";
     const chosen = answers[item.code];
-    if (CHOICE_JUMP_TYPES.has(item.type) && chosen?.length === 1) {
+    if (target === "" && CHOICE_JUMP_TYPES.has(item.type) && chosen?.length === 1) {
       const option = item.options?.find((candidate) => candidate.code === chosen[0]);
       if (option?.next_item_code) target = option.next_item_code;
     }
-    if (target === "" && item.next_item_code) target = item.next_item_code;
     if (target === END) break;
     if (target !== "") {
       const j = indexByCode.get(target);
