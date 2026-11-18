@@ -57,7 +57,14 @@ export function itemFromFieldPath(field: string, body: SubmitBody): string | und
 function validationFailure(error: PublicApiError, schema: FormSchema, body: SubmitBody): SubmitFailure {
   const first = error.fields[0];
   const message = error.detail || first?.message || CODE_MESSAGES[first?.field ?? ""] || GENERIC_REJECTION_MESSAGE;
-  const itemCode = (first ? itemFromFieldPath(first.field, body) : undefined)
+  // O servidor informa a pergunta de forma explícita (`item_code`) quando sabe qual é; adivinhar
+  // pela posição ou pelo texto fica só como reserva para respostas sem essa entrada.
+  const explicit = error.fields.find((field) => field.field === "item_code")?.message;
+  const known = explicit && schema.sections.some((section) => section.items.some((item) => item.code === explicit))
+    ? explicit
+    : undefined;
+  const itemCode = known
+    ?? (first ? itemFromFieldPath(first.field, body) : undefined)
     ?? findItemCode(schema, [error.detail, ...error.fields.map((field) => field.message)].join("\n"));
   return { kind: "validation", message, ...(itemCode ? { itemCode } : {}) };
 }

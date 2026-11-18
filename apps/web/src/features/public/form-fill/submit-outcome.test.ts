@@ -17,6 +17,24 @@ describe("resposta do envio", () => {
     expect(classifySubmitError(error, schema, body)).toEqual({ kind: "validation", message: "item pulado está fora do caminho condicional do checklist", itemCode: "pulado" });
   });
 
+  it("422 com a pergunta informada pelo servidor (item_code) vence a adivinhação pelo texto", () => {
+    const fields = [
+      { field: "invalid_answer", message: "a resposta de pulado não é válida" },
+      { field: "item_code", message: "foto" },
+    ];
+    const error = new PublicApiError(422, "submission_rejected", "a resposta de pulado não é válida", fields);
+    expect(classifySubmitError(error, schema, body)).toMatchObject({ kind: "validation", itemCode: "foto" });
+  });
+
+  it("422 com item_code que não existe no formulário cai na reserva", () => {
+    const fields = [
+      { field: "invalid_answer", message: "item pulado inválido" },
+      { field: "item_code", message: "nao_existe" },
+    ];
+    const error = new PublicApiError(422, "submission_rejected", "item pulado inválido", fields);
+    expect(classifySubmitError(error, schema, body)).toMatchObject({ kind: "validation", itemCode: "pulado" });
+  });
+
   it("422 por posição do arquivo ou do item", () => {
     const media = new PublicApiError(422, "submission_rejected", "arquivo recusado", [{ field: "photos[0]", message: "x" }]);
     expect(classifySubmitError(media, schema, body)).toMatchObject({ kind: "validation", itemCode: "foto" });
