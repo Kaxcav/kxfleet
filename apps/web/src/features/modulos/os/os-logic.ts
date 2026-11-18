@@ -1,0 +1,349 @@
+/**
+ * Regras puras da O.S. (rótulos, agrupamento por situação, tempo decorrido, permissões, filtros).
+ * Sem React e sem rede, para ficar testável. Rótulos "literais" seguem a spec da onda
+ * "O.S. de verdade" (docs/frentes/SPEC-os-de-verdade.md): são os nomes que o colaborador já conhece.
+ */
+import type {
+  AppointmentStatus, Complexity, Criticality, KanbanCard, ServiceOrderAppointment, ServiceOrderFilters,
+  ServiceOrderItem, ServiceOrderOrigin, ServiceOrderSort, ServiceOrderStep, StepSetting, StepSettingInput,
+} from "../../../lib/ops-api";
+import { OpsHttpError } from "../../../lib/ops-api";
+import { ApiError } from "../../../lib/api";
+import { friendlyError } from "../../shared/errors";
+
+export const NO_CRITICALITY_LABEL = "Sem criticidade";
+export const CRITICALITY_LABELS: Record<Criticality, string> = { low: "Baixa", medium: "Média", high: "Alta", urgent: "Urgente" };
+export const CRITICALITY_OPTIONS = (Object.keys(CRITICALITY_LABELS) as Criticality[]).map((value) => ({ value, label: CRITICALITY_LABELS[value] }));
+export const COMPLEXITY_LABELS: Record<Complexity, string> = { low: "Baixo Esforço", medium: "Médio Esforço", high: "Alto Esforço" };
+export const COMPLEXITY_OPTIONS = (Object.keys(COMPLEXITY_LABELS) as Complexity[]).map((value) => ({ value, label: COMPLEXITY_LABELS[value] }));
+export const NO_COMPLEXITY_LABEL = "Sem complexidade";
+
+export const KIND_LABELS = { corrective: "Corretiva", preventive: "Preventiva" } as const;
+export const KIND_OPTIONS = [{ value: "corrective", label: "Corretiva" }, { value: "preventive", label: "Preventiva" }];
+
+export const ORIGIN_LABELS: Record<ServiceOrderOrigin, string> = { internal: "Interna", app: "APP", external: "Externa" };
+/** Só as origens que existem hoje: "Externa" está reservada e nada a emite. */
+export const ORIGIN_OPTIONS = [{ value: "internal", label: "Interna" }, { value: "app", label: "APP" }];
+
+export const STEP_LABELS: Record<ServiceOrderStep, string> = {
+  open: "Aberta", in_progress: "Em execução", waiting_parts: "Aguardando peças",
+  waiting_approval: "Aguardando aprovação", completed: "Concluída", cancelled: "Cancelada",
+};
+
+export const SORT_OPTIONS: { value: ServiceOrderSort; label: string }[] = [
+  { value: "created_desc", label: "Data de criação (mais recentes)" },
+  { value: "created_asc", label: "Data de criação (mais antigas)" },
+  { value: "code", label: "Número da O.S." },
+  { value: "criticality", label: "Criticidade" },
+];
+
+export const SOS_HELP = "Indica urgência máxima — motorista parado na estrada aguardando atendimento.";
+export const LINK_QUESTION = "Existe uma O.S em aberto para este veículo. Vincule os apontamentos a ela ou crie uma nova.";
+
+export function criticalityLabel(value: Criticality | null | undefined): string {
+  return value ? CRITICALITY_LABELS[value] : NO_CRITICALITY_LABEL;
+}
+
+// ---------- Apontamentos ----------
+
+/** Rótulo do selo de cada situação (cores em os-status-colors.ts). */
+export const APPOINTMENT_BADGE_LABELS: Record<AppointmentStatus, string> = {
+  unresolved: "Não resolvido", in_resolution: "Em progresso", awaiting_validation: "Aguardando validação",
+  resolved: "Resolvido", no_action_needed: "Conforme", archived: "Arquivado",
+};
+
+/** Situações que a pessoa pode escolher (arquivar é ação à parte). */
+export const APPOINTMENT_ACTIVE_STATUSES: AppointmentStatus[] = ["unresolved", "in_resolution", "awaiting_validation", "resolved", "no_action_needed"];
+
+export interface AppointmentGroup {
+  id: "open" | "in_progress" | "awaiting_validation" | "done" | "archived";
+  label: string;
+  statuses: AppointmentStatus[];
+  items: ServiceOrderAppointment[];
+  count: number;
+}
+
+const GROUP_DEFS: Omit<AppointmentGroup, "items" | "count">[] = [
+  { id: "open", label: "Aberto", statuses: ["unresolved"] },
+  { id: "in_progress", label: "Em andamento", statuses: ["in_resolution"] },
+  { id: "awaiting_validation", label: "Aguardando validação", statuses: ["awaiting_validation"] },
+  { id: "done", label: "Concluído", statuses: ["resolved", "no_action_needed"] },
+  { id: "archived", label: "Arquivado", statuses: ["archived"] },
+];
+
+/** Agrupa os apontamentos por situação (cinco grupos, sempre na mesma ordem), com contagem. */
+export function groupAppointments(items: readonly ServiceOrderAppointment[]): AppointmentGroup[] {
+  return GROUP_DEFS.map((def) => {
+    const own = items
+      .filter((item) => def.statuses.includes(item.status))
+      .sort((a, b) => a.opened_at.localeCompare(b.opened_at) || a.id.localeCompare(b.id));
+    return { ...def, items: own, count: own.length };
+  });
+}
+
+/** O.S. concluída ou cancelada não aceita mudança em apontamento. */
+export function orderIsClosed(order: Pick<ServiceOrderItem, "step">): boolean {
+  return order.step === "completed" || order.step === "cancelled";
+}
+
+/** O botão do novo apontamento: em O.S. em andamento o apontamento nasce "complementar". */
+export function newAppointmentLabel(order: Pick<ServiceOrderItem, "step">): string {
+  return order.step === "open" ? "Adicionar" : "+ Apontamento complementar";
+}
+
+export function validateAppointmentDraft(draft: { name: string; category: string }): string | undefined {
+  if (!draft.name.trim()) return "Informe o nome do apontamento.";
+  if (!draft.category.trim()) return "Escolha a categoria do apontamento.";
+  return undefined;
+}
+
+/** Soma o que o texto de "Aberto em / Concluído em" precisa mostrar. */
+export function appointmentDates(item: Pick<ServiceOrderAppointment, "opened_at" | "resolved_at">): { label: string; iso: string }[] {
+  const out = [{ label: "Aberto em:", iso: item.opened_at }];
+  if (item.resolved_at) out.push({ label: "Concluído em:", iso: item.resolved_at });
+  return out;
+}
+
+// ---------- Cartão do quadro ----------
+
+export interface CardMark { key: "app" | "sos" | "cancelled"; label: string; title: string }
+
+/** Marcas do cartão que o servidor entrega: APP, SOS e Cancelada, com o texto literal da dica. */
+export function cardMarks(card: Pick<KanbanCard, "origin" | "sos" | "cancelled">): CardMark[] {
+  const marks: CardMark[] = [];
+  if (card.origin === "app") marks.push({ key: "app", label: "APP", title: "Ordem de Serviço aberta pelo aplicativo" });
+  if (card.sos) marks.push({ key: "sos", label: "SOS", title: "Atendimento SOS" });
+  if (card.cancelled) marks.push({ key: "cancelled", label: "Cancelada", title: "Ordem de Serviço Cancelada" });
+  return marks;
+}
+
+/** As mesmas marcas, a partir da O.S. (o detalhe e a lista usam a O.S., não o cartão). */
+export function orderMarks(order: Pick<ServiceOrderItem, "origin" | "sos" | "step">): CardMark[] {
+  return cardMarks({ origin: order.origin, sos: order.sos, cancelled: order.step === "cancelled" });
+}
+
+/** "2 de 5 abertos" ou "Sem apontamentos". */
+export function appointmentCountLabel(open: number, total: number): string {
+  if (total <= 0) return "Sem apontamentos";
+  return `${open} de ${total} ${open === 1 ? "aberto" : "abertos"}`;
+}
+
+/** Id da O.S. a partir do id do cartão ("os:<id>"); cartão de não conformidade sem O.S. devolve undefined. */
+export function cardOrderId(card: Pick<KanbanCard, "id">): string | undefined {
+  return card.id.startsWith("os:") && card.id.length > 3 ? card.id.slice(3) : undefined;
+}
+
+/** Cartão de O.S. cancelada ou concluída não é movido pelo quadro. */
+export function cardCanMove(card: Pick<KanbanCard, "cancelled" | "id">, canOperate: boolean): boolean {
+  return canOperate && !card.cancelled;
+}
+
+// ---------- Endereço do detalhe ----------
+
+const OS_TAB_PREFIX = "os:";
+
+/** O detalhe usa o parâmetro `tab` do endereço (o roteador só conhece os parâmetros do AppSearch). */
+export function osTabValue(id: string): string {
+  return `${OS_TAB_PREFIX}${id}`;
+}
+
+export function osIdFromTab(tab: string | undefined): string | undefined {
+  if (!tab || !tab.startsWith(OS_TAB_PREFIX)) return undefined;
+  const id = tab.slice(OS_TAB_PREFIX.length).trim();
+  return id.length > 0 ? id : undefined;
+}
+
+// ---------- Papéis ----------
+
+/** Papéis que operam O.S. (o servidor recusa o resto): administrador e gestor. */
+export function canOperateOrders(memberships: readonly { role: string }[] | undefined): boolean {
+  return (memberships ?? []).some((membership) => membership.role === "tenant_admin" || membership.role === "partner_admin" || membership.role === "manager");
+}
+
+// ---------- Tempo ----------
+
+/** "12 min", "5 h 20 min", "2 d 3 h". Datas inválidas ou no futuro viram "0 min". */
+export function formatElapsed(fromIso: string, now: Date): string {
+  const from = new Date(fromIso).getTime();
+  const totalMinutes = Number.isFinite(from) ? Math.max(0, Math.floor((now.getTime() - from) / 60_000)) : 0;
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  if (days > 0) return hours > 0 ? `${days} d ${hours} h` : `${days} d`;
+  if (hours > 0) return minutes > 0 ? `${hours} h ${minutes} min` : `${hours} h`;
+  return `${minutes} min`;
+}
+
+/** Horas decorridas desde a abertura da O.S. (0 se a data for inválida). */
+export function elapsedHours(fromIso: string, now: Date): number {
+  const from = new Date(fromIso).getTime();
+  return Number.isFinite(from) ? Math.max(0, (now.getTime() - from) / 3_600_000) : 0;
+}
+
+/**
+ * Média, em horas, do tempo que as O.S. corretivas abertas estão na fila, contado da abertura de cada uma.
+ * Não é tempo de reparo concluído: é a idade média do que ainda está aberto. `undefined` sem O.S. abertas.
+ */
+export function averageOpenAgeHours(orders: readonly Pick<ServiceOrderItem, "kind" | "step" | "started_at">[], now: Date): number | undefined {
+  const open = orders.filter((order) => order.kind === "corrective" && !orderIsClosed(order));
+  if (open.length === 0) return undefined;
+  return open.reduce((sum, order) => sum + elapsedHours(order.started_at, now), 0) / open.length;
+}
+
+// ---------- Metas das etapas ----------
+
+export type DurationUnit = "days" | "hours" | "minutes";
+export const DURATION_UNIT_LABELS: Record<DurationUnit, string> = { days: "Dias", hours: "Horas", minutes: "Minutos" };
+const UNIT_MINUTES: Record<DurationUnit, number> = { days: 1440, hours: 60, minutes: 1 };
+
+/** Escolhe a maior unidade que divide os minutos sem sobra (120 min -> 2 Horas). */
+export function minutesToField(minutes: number | null): { value: string; unit: DurationUnit } {
+  if (minutes === null || !Number.isFinite(minutes) || minutes <= 0) return { value: "", unit: "hours" };
+  for (const unit of ["days", "hours", "minutes"] as const) {
+    if (minutes % UNIT_MINUTES[unit] === 0) return { value: String(minutes / UNIT_MINUTES[unit]), unit };
+  }
+  return { value: String(minutes), unit: "minutes" };
+}
+
+/** Converte o campo digitado em minutos. Vazio = sem meta (null); inválido = undefined. */
+export function fieldToMinutes(value: string, unit: DurationUnit): number | null | undefined {
+  const text = value.trim();
+  if (text === "") return null;
+  const number = Number(text.replace(",", "."));
+  if (!Number.isFinite(number) || number <= 0) return undefined;
+  const minutes = Math.round(number * UNIT_MINUTES[unit]);
+  return minutes > 0 ? minutes : undefined;
+}
+
+/** "2 h", "1 d", "45 min", "1 d 4 h". */
+export function formatMinutes(minutes: number): string {
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const rest = minutes % 60;
+  const parts: string[] = [];
+  if (days > 0) parts.push(`${days} d`);
+  if (hours > 0) parts.push(`${hours} h`);
+  if (rest > 0 && days === 0) parts.push(`${rest} min`);
+  return parts.length > 0 ? parts.join(" ") : "0 min";
+}
+
+export interface StepDraft { step: ServiceOrderStep; title: string; slaValue: string; slaUnit: DurationUnit; wip: string }
+
+export function draftsFromSettings(settings: readonly StepSetting[]): StepDraft[] {
+  return settings.map((setting) => {
+    const field = minutesToField(setting.sla_minutes);
+    return { step: setting.step, title: setting.title, slaValue: field.value, slaUnit: field.unit, wip: setting.wip_limit === null ? "" : String(setting.wip_limit) };
+  });
+}
+
+/** Valida e converte o formulário nas linhas do PUT. Devolve a mensagem do primeiro erro, se houver. */
+export function settingsFromDrafts(drafts: readonly StepDraft[]): { ok: true; settings: StepSettingInput[] } | { ok: false; message: string } {
+  const settings: StepSettingInput[] = [];
+  for (const draft of drafts) {
+    const sla = fieldToMinutes(draft.slaValue, draft.slaUnit);
+    if (sla === undefined) return { ok: false, message: `Meta da etapa ${draft.title}: informe um número maior que zero ou deixe vazio.` };
+    const wipText = draft.wip.trim();
+    let wip: number | null = null;
+    if (wipText !== "") {
+      const number = Number(wipText);
+      if (!Number.isInteger(number) || number <= 0) return { ok: false, message: `Vagas da etapa ${draft.title}: informe um número inteiro maior que zero ou deixe vazio.` };
+      wip = number;
+    }
+    settings.push({ step: draft.step, sla_minutes: sla, wip_limit: wip });
+  }
+  return { ok: true, settings };
+}
+
+// ---------- Filtros de Serviços ----------
+
+export interface ServiceFilterState {
+  sort: ServiceOrderSort;
+  overdue: boolean;
+  sos: boolean;
+  criticality?: Criticality;
+  kind?: "corrective" | "preventive";
+  origin?: ServiceOrderOrigin;
+  responsibleId?: string;
+  executorId?: string;
+  unitId?: string;
+  q: string;
+}
+
+export const DEFAULT_SERVICE_FILTERS: ServiceFilterState = { sort: "created_desc", overdue: false, sos: false, q: "" };
+
+/** Converte o estado da tela nos parâmetros da API; a filial do topo vale quando não há filial própria. */
+export function toServiceOrderFilters(state: ServiceFilterState, topUnitId?: string): ServiceOrderFilters {
+  const q = state.q.trim();
+  return {
+    sort: state.sort, kind: state.kind, criticality: state.criticality, origin: state.origin,
+    responsible_id: state.responsibleId, executor_id: state.executorId, unit_id: state.unitId ?? topUnitId,
+    sos: state.sos || undefined, overdue: state.overdue || undefined, q: q || undefined,
+  };
+}
+
+export function hasActiveServiceFilters(state: ServiceFilterState): boolean {
+  return state.overdue || state.sos || state.q.trim() !== "" || [state.criticality, state.kind, state.origin, state.responsibleId, state.executorId, state.unitId].some((value) => value !== undefined)
+    || state.sort !== DEFAULT_SERVICE_FILTERS.sort;
+}
+
+// ---------- Oficinas ----------
+
+/** Distância só aparece se alguém a informou (0 quer dizer "não informada"). */
+export function centerDistanceLabel(center: { distance_km: number }, format: (value: number, digits: number) => string): string | undefined {
+  return center.distance_km > 0 ? `${format(center.distance_km, 1)} km` : undefined;
+}
+
+/** Nota só aparece se alguém a informou (0 quer dizer "sem nota"). */
+export function centerHasRating(center: { rating: number }): boolean {
+  return center.rating > 0;
+}
+
+// ---------- Vincular ou criar nova ----------
+
+const CLOSED_STEPS: ServiceOrderStep[] = ["completed", "cancelled"];
+
+/** A O.S. corretiva aberta mais antiga do ativo (a mesma regra do servidor para a pergunta de vínculo). */
+export function findOpenCorrective(orders: readonly ServiceOrderItem[], vehicleId: string): ServiceOrderItem | undefined {
+  return orders
+    .filter((order) => order.vehicle_id === vehicleId && order.kind === "corrective" && !CLOSED_STEPS.includes(order.step))
+    .sort((a, b) => (a.created_at ?? a.started_at).localeCompare(b.created_at ?? b.started_at) || a.code.localeCompare(b.code))[0];
+}
+
+// ---------- Mensagens de erro ----------
+
+/** Texto do erro para o usuário: o servidor já manda a frase em português nos erros de regra (400, 403, 404, 409). */
+export function osErrorMessage(error: unknown, fallback = "Não foi possível concluir a ação."): string {
+  if (error instanceof OpsHttpError && [400, 403, 404, 409, 422].includes(error.status) && error.message.trim() !== "" && !/^HTTP \d+$/.test(error.message)) {
+    return error.message;
+  }
+  if (error instanceof OpsHttpError) return friendlyError(new ApiError(error.status), { fallback });
+  return friendlyError(error, { fallback });
+}
+
+/** "Criar O.S." pela não conformidade: o 409 quer dizer que ela já tem O.S. (ou já não está aberta). */
+export function workOrderFromNcErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.status === 409) {
+    return "Esta não conformidade já tem uma O.S. (ou já não está aberta). Atualize a tela e procure a O.S. no quadro.";
+  }
+  return friendlyError(error, { fallback: "Não foi possível criar a O.S." });
+}
+
+// ---------- Histórico ----------
+
+export const HISTORY_KIND_LABELS: Record<string, string> = {
+  created: "O.S. aberta", step_changed: "Mudança de etapa", cancelled: "Cancelamento", linked: "Vinculada a outra O.S.",
+  link_kept: "Mantida como nova O.S.", updated: "Dados alterados", appointment_added: "Apontamento adicionado",
+  appointment_status: "Situação do apontamento", appointment_updated: "Apontamento alterado",
+};
+
+export function historyKindLabel(kind: string): string {
+  return HISTORY_KIND_LABELS[kind] ?? kind.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
+}
+
+/** Traduz um valor de etapa ou de situação de apontamento que veio no histórico; desconhecido volta como veio. */
+export function historyValueLabel(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (value in STEP_LABELS) return STEP_LABELS[value as ServiceOrderStep];
+  if (value in APPOINTMENT_BADGE_LABELS) return APPOINTMENT_BADGE_LABELS[value as AppointmentStatus];
+  return value;
+}
