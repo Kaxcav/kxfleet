@@ -443,7 +443,7 @@ func (s *Service) advanceServiceOrderTx(ctx context.Context, tx pgx.Tx, scope kx
 		var fromName, toName string
 		_ = tx.QueryRow(ctx, `select coalesce((select name from board_stages where id = nullif($1, '')::uuid), '')`, currentStage).Scan(&fromName)
 		_ = tx.QueryRow(ctx, `select coalesce((select name from board_stages where id = $1::uuid), '')`, stageID).Scan(&toName)
-		if err := insertHistory(ctx, tx, scope, id, "", "step_changed", fromName, toName, "etapa do quadro"); err != nil {
+		if err := insertHistory(ctx, tx, scope, id, "", "step_changed", fromName, toName, boardStageDetail); err != nil {
 			return ServiceOrderItem{}, err
 		}
 	}

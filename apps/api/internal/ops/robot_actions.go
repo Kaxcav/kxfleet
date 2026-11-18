@@ -236,6 +236,12 @@ func (e *robotEnv) runAction(ctx context.Context, n RobotNode) (string, error) {
 		return e.updateField(ctx, c)
 	case "send_email", "send_push", "send_notification":
 		return e.notify(ctx, n.Type, c)
+	case "add_task":
+		return e.addTask(ctx, c)
+	case "set_label":
+		return e.setLabel(ctx, cfgString(c, "label_id"))
+	case "set_delivery":
+		return e.setDelivery(ctx, cfgInt(c, "days"))
 	case "stock_replenishment":
 		acq, err := e.s.GenerateReplenishment(ctx, e.scope, e.str("unit_id"))
 		if err != nil {
@@ -425,6 +431,81 @@ func (e *robotEnv) setCriticality(ctx context.Context, crit string) (string, err
 		return insertHistory(ctx, tx, e.scope, id, "", "updated", "", "", e.marker("criticidade alterada"))
 	})
 	return "Criticidade alterada.", err
+}
+
+// addTask acrescenta uma tarefa ao card (a mesma tarefa do Kanban). Prazo opcional: due_days dias
+// a partir de agora.
+func (e *robotEnv) addTask(ctx context.Context, c map[string]any) (string, error) {
+	title := e.render(cfgString(c, "title"))
+	if title == "" {
+		return "", friendly("O texto da tarefa ficou vazio.")
+	}
+	if r := []rune(title); len(r) > 200 {
+		title = string(r[:200])
+	}
+	var due *time.Time
+	if _, has := c["due_days"]; has && cfgInt(c, "due_days") > 0 {
+		t := time.Now().Add(time.Duration(cfgInt(c, "due_days")) * 24 * time.Hour)
+		due = &t
+	}
+	err := e.s.pools.WithRequestTx(ctx, e.scope, func(tx pgx.Tx) error {
+		id, _, _, err := e.lockOrder(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `insert into service_order_tasks (tenant_id, service_order_id, title, due_at)
+		    values ($1::uuid, $2::uuid, $3, $4)`, e.scope.TenantID.String(), id, title, due); err != nil {
+			return mapWriteError(err)
+		}
+		return insertHistory(ctx, tx, e.scope, id, "", "updated", "", "", e.marker("tarefa acrescentada"))
+	})
+	return "Tarefa acrescentada ao card.", err
+}
+
+// setLabel põe a etiqueta no card (se já tinha, não repete).
+func (e *robotEnv) setLabel(ctx context.Context, labelID string) (string, error) {
+	resp := ""
+	err := e.s.pools.WithRequestTx(ctx, e.scope, func(tx pgx.Tx) error {
+		id, _, _, err := e.lockOrder(ctx, tx)
+		if err != nil {
+			return err
+		}
+		var name string
+		if err := tx.QueryRow(ctx, `select name from board_labels where id = $1::uuid`, labelID).Scan(&name); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return friendly("A etiqueta escolhida não existe mais.")
+			}
+			return err
+		}
+		tag, err := tx.Exec(ctx, `insert into service_order_labels (tenant_id, service_order_id, label_id)
+		    values ($1::uuid, $2::uuid, $3::uuid) on conflict do nothing`, e.scope.TenantID.String(), id, labelID)
+		if err != nil {
+			return mapWriteError(err)
+		}
+		if tag.RowsAffected() == 0 {
+			resp = "O card já tinha a etiqueta " + name + "."
+			return nil
+		}
+		resp = "Etiqueta " + name + " marcada no card."
+		return insertHistory(ctx, tx, e.scope, id, "", "updated", "", "", e.marker("etiqueta "+name))
+	})
+	return resp, err
+}
+
+// setDelivery define a data de entrega do card: agora mais N dias.
+func (e *robotEnv) setDelivery(ctx context.Context, days int) (string, error) {
+	at := time.Now().Add(time.Duration(days) * 24 * time.Hour)
+	err := e.s.pools.WithRequestTx(ctx, e.scope, func(tx pgx.Tx) error {
+		id, _, _, err := e.lockOrder(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `update service_orders set delivery_at = $2, updated_at = now() where id = $1::uuid`, id, at); err != nil {
+			return mapWriteError(err)
+		}
+		return insertHistory(ctx, tx, e.scope, id, "", "updated", "", "", e.marker("data de entrega definida"))
+	})
+	return "Data de entrega definida.", err
 }
 
 func (e *robotEnv) updateField(ctx context.Context, c map[string]any) (string, error) {
