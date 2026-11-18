@@ -151,6 +151,14 @@ var coreOpsRoutes = map[string]bool{
 	"POST /ops/upload-jobs/import": true, "GET /ops/upload-jobs/template": true,
 }
 
+// Áreas de /ops que são núcleo por inteiro: as telas de Configurações de manutenção e
+// suprimentos e as integrações não dependem de um módulo ligado (o módulo desligado
+// continua precisando poder ser configurado). Gravar nelas é só do administrador
+// (ops/roleguard.go).
+func coreOpsPrefix(full string) bool {
+	return strings.HasPrefix(full, "/ops/setup/") || strings.HasPrefix(full, "/ops/integrations/")
+}
+
 func TestEveryOpsRouteIsClassified(t *testing.T) {
 	r := ops.NewAPI(nil).Routes()
 	n := 0
@@ -159,7 +167,7 @@ func TestEveryOpsRouteIsClassified(t *testing.T) {
 		full := "/ops" + route
 		rule := access.RuleForPath(method, full)
 		if rule.IsZero() {
-			require.True(t, coreOpsRoutes[method+" "+full], "rota %s %s sem regra e fora da lista de núcleo: classifique-a", method, full)
+			require.True(t, coreOpsRoutes[method+" "+full] || coreOpsPrefix(full), "rota %s %s sem regra e fora da lista de núcleo: classifique-a", method, full)
 		} else {
 			require.False(t, coreOpsRoutes[method+" "+full], "%s %s está na lista de núcleo mas tem regra", method, full)
 		}
