@@ -15,6 +15,9 @@ func requestIDFrom(r *http.Request) string {
 	return middleware.GetReqID(r.Context())
 }
 
+// corsAllowedMethods lista os métodos liberados ao site no pedido de verificação do navegador.
+const corsAllowedMethods = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+
 // CORS restrito à WEB_ORIGIN com credentials (Parte 6.3). Sem pacote
 // externo: origem única, lista de headers fechada.
 func CORS(webOrigin string) func(http.Handler) http.Handler {
@@ -25,9 +28,13 @@ func CORS(webOrigin string) func(http.Handler) http.Handler {
 				w.Header().Set("Access-Control-Allow-Origin", webOrigin)
 				w.Header().Set("Access-Control-Allow-Credentials", "true")
 				w.Header().Add("Vary", "Origin")
+				// o site lê o tempo de espera quando um limite de pedidos é atingido
+				w.Header().Set("Access-Control-Expose-Headers", "Retry-After")
 			}
 			if r.Method == http.MethodOptions {
-				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
+				// todos os métodos que as rotas usam: sem PUT aqui, o navegador barra toda gravação por PUT
+				// (Central de controle, configurações, metas do quadro) quando site e API ficam em endereços diferentes
+				w.Header().Set("Access-Control-Allow-Methods", corsAllowedMethods)
 				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-CSRF-Token, X-Tenant-Id, X-Form-Receipt")
 				w.Header().Set("Access-Control-Max-Age", "600")
 				w.WriteHeader(http.StatusNoContent)
