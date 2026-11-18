@@ -160,7 +160,10 @@ func run() error {
 		return err
 	})
 
-	runner := metrics.NewRunner(pools, metricsSvc, alertEngine, notifSvc)
+	// Integrações por webhook: o serviço de ops nasce antes do runner para registrar o consumidor.
+	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion, emailSender)
+
+	runner := metrics.NewRunner(pools, metricsSvc, alertEngine, notifSvc, opsSvc.IntegrationConsumer())
 	runner.AddVolatile(metricsSvc.NewSSEForwarder())
 
 	if cfg.APIInstances > 1 {
@@ -179,6 +182,7 @@ func run() error {
 	}()
 	go metricsSvc.RunTickers(shutdownCtx, alertEngine)
 	go notifSvc.RunQueue(shutdownCtx)
+	go opsSvc.RunIntegrationDispatcher(shutdownCtx)
 	if cfg.APIInstances > 1 {
 		go metricsSvc.Hub().RunRedisBridge(shutdownCtx)
 	}
@@ -197,7 +201,6 @@ func run() error {
 		Attempts:  checklist.NewFormLinkAttemptGuard(rdb),
 	})
 
-	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion, emailSender)
 	opsSvc.SetPolicy(accessSvc)
 	opsSvc.SetPhotoFetcher(s3Client.GetBytes)
 	handler, err := identity.NewMux(svc, identity.MuxDeps{
