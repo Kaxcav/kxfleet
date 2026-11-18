@@ -68,7 +68,7 @@ func NewMux(svc *Service, d MuxDeps) (http.Handler, error) {
 	}
 
 	r := chi.NewRouter()
-	r.Use(middleware.RealIP, middleware.RequestID, middleware.Recoverer,
+	r.Use(httpx.RealIP(svc.cfg.TrustedProxies), middleware.RequestID, middleware.Recoverer,
 		observability.CapturePanics, httpx.Logger, httpx.CORS(svc.cfg.WebOrigin))
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {

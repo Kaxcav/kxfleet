@@ -41,6 +41,12 @@ type Deps struct {
 	BackupStore       BackupObjectStore // nil → usa S3; explícito nos testes
 }
 
+// dailyTask é uma rotina extra registrada por outro módulo.
+type dailyTask struct {
+	name string
+	fn   func(ctx context.Context) error
+}
+
 // Service concentra os consumidores, tickers e o estado compartilhado.
 type Service struct {
 	pools *kxdb.Pools
@@ -61,6 +67,9 @@ type Service struct {
 	// single-goroutine por consumidor; o mutex cobre chamadas de teste.
 	mu      sync.Mutex
 	touched map[uuid.UUID]int64
+
+	// dailyTasks: rotinas extras da rotina diária (AddDailyTask), protegidas por mu.
+	dailyTasks []dailyTask
 }
 
 func NewService(d Deps) *Service {

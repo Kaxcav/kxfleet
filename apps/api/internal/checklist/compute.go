@@ -6,6 +6,7 @@ package checklist
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -61,11 +62,19 @@ type NCPlan struct {
 type RejectError struct {
 	Code    string
 	Message string
+	// ItemCode é o item da pergunta a que a rejeição se refere (vazio = não é de um item).
+	// Só o formulário por link o expõe; o código e a mensagem seguem iguais para o aplicativo.
+	ItemCode string
 }
 
 func (e *RejectError) Error() string { return e.Code + ": " + e.Message }
 
 func reject(code, msg string) *RejectError { return &RejectError{Code: code, Message: msg} }
+
+// rejectItem é reject com o item da pergunta identificado (vazio = sem item).
+func rejectItem(code, itemCode, msg string) *RejectError {
+	return &RejectError{Code: code, Message: msg, ItemCode: itemCode}
+}
 
 // schemaKey indexa ItemRule por seção+item sem colisão entre os códigos.
 func schemaKey(section, item string) string { return section + "\x00" + item }
@@ -173,7 +182,18 @@ func ReachableForItems(cs *CompiledSchema, items []genapi.SyncItem) []string {
 	return Reachable(cs.Schema, answers)
 }
 
+// compute marca na rejeição o item que estava sendo conferido (RejectError.ItemCode).
 func compute(rules map[string]ItemRule, reachable map[string]bool, items []genapi.SyncItem, photos []genapi.SyncPhoto) (string, []NCPlan, error) {
+	current := ""
+	result, ncs, err := computeItems(rules, reachable, items, photos, &current)
+	var rErr *RejectError
+	if errors.As(err, &rErr) && rErr.ItemCode == "" {
+		rErr.ItemCode = current
+	}
+	return result, ncs, err
+}
+
+func computeItems(rules map[string]ItemRule, reachable map[string]bool, items []genapi.SyncItem, photos []genapi.SyncPhoto, current *string) (string, []NCPlan, error) {
 	// fotos por item_code (declaradas no checklist; o upload em si é depois)
 	photoItems := map[string]bool{}
 	for _, ph := range photos {
@@ -186,6 +206,7 @@ func compute(rules map[string]ItemRule, reachable map[string]bool, items []genap
 	hasCriticalNok := false
 	var ncs []NCPlan
 	for _, it := range items {
+		*current = it.ItemCode
 		rule, ok := rules[schemaKey(it.SectionCode, it.ItemCode)]
 		if !ok {
 			return "", nil, reject("unknown_item_code",

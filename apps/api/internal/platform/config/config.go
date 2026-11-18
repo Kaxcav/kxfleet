@@ -33,6 +33,9 @@ type Config struct {
 	DemoMode           bool   `envconfig:"DEMO_MODE" default:"false"`
 	APIInstances       int    `envconfig:"API_INSTANCES" default:"1"`
 	Port               string `envconfig:"PORT" default:"8080"`
+	// TrustedProxyCIDRs: redes dos proxies confiáveis (CIDR ou IP, separados por vírgula). Vazio =
+	// o IP do cliente vem do cabeçalho de qualquer origem (comportamento histórico, forjável).
+	TrustedProxyCIDRs string `envconfig:"TRUSTED_PROXY_CIDRS" optional:"true"`
 }
 
 // Load valida o ambiente e falha rápido nomeando todas as variáveis ausentes.

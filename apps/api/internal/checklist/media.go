@@ -91,21 +91,21 @@ func ValidateMedia(cs *CompiledSchema, reachable map[string]bool, photos []genap
 			def, known = cs.Defs[code]
 		}
 		if known && reachable != nil && !reachable[code] {
-			return reject("unreachable_item",
+			return rejectItem("unreachable_item", code,
 				fmt.Sprintf("mídia do item %s está fora do caminho condicional do checklist", code))
 		}
 		if !mediaTypeAllowed(def.Type, known, ph.ContentType) {
-			return reject("invalid_media",
+			return rejectItem("invalid_media", code,
 				fmt.Sprintf("content_type %s não é aceito para %s", ph.ContentType, mediaTarget(code, known, def.Type)))
 		}
 		if max := mediaMaxBytes(ph.ContentType); ph.Bytes <= 0 || ph.Bytes > max {
-			return reject("invalid_media",
+			return rejectItem("invalid_media", code,
 				fmt.Sprintf("arquivo de %d bytes fora do limite de %d bytes para %s", ph.Bytes, max, ph.ContentType))
 		}
 		if known && hasMediaLimit(def.Type) {
 			perItem[code]++
 			if def.Config != nil && def.Config.MediaLimit != nil && perItem[code] > *def.Config.MediaLimit {
-				return reject("invalid_media",
+				return rejectItem("invalid_media", code,
 					fmt.Sprintf("item %s aceita no máximo %d arquivo(s)", code, *def.Config.MediaLimit))
 			}
 		}

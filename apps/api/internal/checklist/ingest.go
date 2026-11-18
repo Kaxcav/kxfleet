@@ -250,6 +250,8 @@ type ingestLink struct {
 	Meta map[string]any
 	// MediaKeys: sha256 (hex minúsculo) → chave do objeto já enviado pelo link.
 	MediaKeys map[string]string
+	// RejectedItem é preenchido pela ingestão quando a rejeição se refere a um item identificável.
+	RejectedItem string
 }
 
 func (w ingestWho) inspector() *uuid.UUID {
@@ -312,6 +314,7 @@ func (s *Service) ingestTx(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, ten
 		if err != nil {
 			var rErr *RejectError
 			if errors.As(err, &rErr) {
+				noteRejectedItem(who, rErr)
 				rejected = &genapi.SyncRejected{ClientId: cl.ClientId, Code: rErr.Code, Message: rErr.Message}
 				return nil
 			}
@@ -325,6 +328,7 @@ func (s *Service) ingestTx(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, ten
 			reach[code] = true
 		}
 		if rErr := ValidateMedia(compiled, reach, photos); rErr != nil {
+			noteRejectedItem(who, rErr)
 			rejected = &genapi.SyncRejected{ClientId: cl.ClientId, Code: rErr.Code, Message: rErr.Message}
 			return nil
 		}
@@ -768,4 +772,11 @@ func uuidOrNil(id *uuid.UUID) any {
 		return nil
 	}
 	return id.String()
+}
+
+// noteRejectedItem repassa ao formulário por link o item da rejeição (o app não vê isso).
+func noteRejectedItem(who ingestWho, rErr *RejectError) {
+	if who.Link != nil && rErr != nil {
+		who.Link.RejectedItem = rErr.ItemCode
+	}
 }

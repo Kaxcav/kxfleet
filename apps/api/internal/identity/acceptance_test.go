@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/netip"
 	"net/http/httptest"
 	"net/url"
 	"regexp"
@@ -94,7 +95,10 @@ type testEnv struct {
 	baseURL string
 }
 
-func newTestEnv(t *testing.T) *testEnv {
+func newTestEnv(t *testing.T) *testEnv { return newTestEnvWith(t, nil) }
+
+// newTestEnvWith permite ajustar a identity.Config (ex.: proxies confiáveis).
+func newTestEnvWith(t *testing.T, mod func(*identity.Config)) *testEnv {
 	t.Helper()
 	testcontainers.SkipIfProviderIsNotHealthy(t)
 	ctx := context.Background()
@@ -162,6 +166,10 @@ func newTestEnv(t *testing.T) *testEnv {
 	for i := range fieldKey {
 		fieldKey[i] = byte(i + 1)
 	}
+	idCfg := identity.Config{WebOrigin: testWebOrigin, DemoMode: true}
+	if mod != nil {
+		mod(&idCfg)
+	}
 	svc := identity.NewService(identity.Deps{
 		Pools:     pools,
 		Redis:     rdb,
@@ -169,7 +177,7 @@ func newTestEnv(t *testing.T) *testEnv {
 		JWT:       signer,
 		MailQueue: mailer,
 		FieldKey:  fieldKey,
-		Cfg:       identity.Config{WebOrigin: testWebOrigin, DemoMode: true},
+		Cfg:       idCfg,
 	})
 	mux, err := identity.NewMux(svc, identity.MuxDeps{})
 	require.NoError(t, err)
@@ -656,4 +664,44 @@ func TestRateLimitLogin(t *testing.T) {
 		map[string]any{"email": "admin@tenant-a.com", "password": "senha-errada"}, hdrs)
 	require.Equal(t, http.StatusTooManyRequests, r.status, string(r.body))
 	require.NotEmpty(t, r.headers.Get("Retry-After"), "429 deve trazer Retry-After")
+}
+
+// TestRateLimitLoginTrustedProxy — com TRUSTED_PROXY_CIDRS definida, o limite por IP deixa de
+// ser contornável forjando X-Forwarded-For: origem não confiável tem o cabeçalho ignorado;
+// origem confiável (o proxy) tem o IP lido do cabeçalho, da direita para a esquerda.
+func TestRateLimitLoginTrustedProxy(t *testing.T) {
+	login := func(env *testEnv, i int, xff string) httpResp {
+		return doReq(t, env, http.MethodPost, "/v1/auth/login",
+			map[string]any{"email": fmt.Sprintf("alvo%d@tenant-a.com", i), "password": "senha-errada"},
+			map[string]string{"X-Forwarded-For": xff})
+	}
+
+	t.Run("origem não confiável: IP forjado a cada tentativa não escapa do limite", func(t *testing.T) {
+		env := newTestEnvWith(t, func(c *identity.Config) {
+			c.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("10.0.0.0/8")} // o cliente do teste é 127.0.0.1
+		})
+		_ = seedFixture(t, env)
+		var last httpResp
+		for i := 1; i <= 8; i++ {
+			last = login(env, i, fmt.Sprintf("203.0.113.%d", i))
+		}
+		require.Equal(t, http.StatusTooManyRequests, last.status, string(last.body))
+	})
+
+	t.Run("origem confiável: cada cliente do cabeçalho tem o seu limite", func(t *testing.T) {
+		env := newTestEnvWith(t, func(c *identity.Config) {
+			c.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}
+		})
+		_ = seedFixture(t, env)
+		for i := 1; i <= 8; i++ {
+			// o cliente real é o último endereço não confiável; a ponta esquerda é forjável e não conta
+			r := login(env, i, fmt.Sprintf("6.6.6.6, 203.0.113.%d", i))
+			require.Equal(t, http.StatusUnauthorized, r.status, "tentativa %d: %s", i, string(r.body))
+		}
+		var last httpResp
+		for i := 1; i <= 6; i++ {
+			last = login(env, 100+i, "1.1.1.1, 198.51.100.50")
+		}
+		require.Equal(t, http.StatusTooManyRequests, last.status, string(last.body))
+	})
 }

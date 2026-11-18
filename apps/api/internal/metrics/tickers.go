@@ -59,6 +59,7 @@ func (s *Service) runDaily(ctx context.Context, alerts *AlertEngine) {
 	if err := s.RunPartitionsAndPurge(ctx); err != nil {
 		slog.ErrorContext(ctx, "ticker: partições/purga", "err", err)
 	}
+	s.runDailyTasks(ctx)
 	if s.backupConfigured() {
 		if _, err := s.RunPgDumpOnce(ctx, time.Now()); err != nil {
 			slog.ErrorContext(ctx, "ticker: PgDumpToR2", "err", err)
@@ -262,4 +263,24 @@ func (s *Service) RunPartitionsAndPurge(ctx context.Context) error {
 func firstMonthAfter(firstDay, cutoff time.Time) bool {
 	return firstDay.Year() > cutoff.Year() ||
 		(firstDay.Year() == cutoff.Year() && firstDay.Month() >= cutoff.Month())
+}
+
+// AddDailyTask registra uma rotina que roda junto das diárias (no boot e a cada 24 h), no
+// mesmo worker de retenção e partições. Falha de uma rotina é registrada e não derruba as outras.
+// Chamar antes de iniciar RunTickers.
+func (s *Service) AddDailyTask(name string, fn func(ctx context.Context) error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.dailyTasks = append(s.dailyTasks, dailyTask{name: name, fn: fn})
+}
+
+func (s *Service) runDailyTasks(ctx context.Context) {
+	s.mu.Lock()
+	tasks := append([]dailyTask(nil), s.dailyTasks...)
+	s.mu.Unlock()
+	for _, t := range tasks {
+		if err := t.fn(ctx); err != nil {
+			slog.ErrorContext(ctx, "ticker: rotina diária", "rotina", t.name, "err", err)
+		}
+	}
 }

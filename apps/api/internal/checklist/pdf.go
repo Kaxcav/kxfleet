@@ -120,7 +120,7 @@ func renderChecklistPDF(ctx context.Context, report pdfReport, fetcher ObjectFet
 		pdfTextRow(8, "Relatório de vistoria", props.Text{Size: 12, Style: fontstyle.Bold, Align: align.Center}),
 		pdfTextRow(7, "ID do checklist: "+c.Id.String(), props.Text{Size: 9}),
 		pdfPairRow("Veículo primário", pdfString(c.VehiclePlate), "Carreta", trailerPlate(report.detail.Vehicles)),
-		pdfPairRow("Unidade", pdfString(c.UnitName), "Inspetor", pdfString(c.InspectorName)),
+		pdfPairRow("Unidade", pdfString(c.UnitName), "Inspetor", pdfString(inspectorLabel(c.InspectorName, c.ResponderName))),
 		pdfPairRow("Início", c.StartedAt.UTC().Format(pdfTimeLayout), "Fim", c.CompletedAt.UTC().Format(pdfTimeLayout)),
 		pdfPairRow("Odômetro", pdfInt(c.OdometerKm, " km"), "Resultado", string(c.Result)),
 		pdfTextRow(7, "Payload Hash (SHA-256 canônico)", props.Text{Size: 9, Style: fontstyle.Bold}),

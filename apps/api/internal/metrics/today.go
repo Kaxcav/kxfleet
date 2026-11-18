@@ -106,8 +106,8 @@ func (h *API) GetToday(ctx context.Context, request genapi.GetTodayRequestObject
 				VehiclePlate: r.VehiclePlate,
 				UnitName:     r.UnitName,
 			}
-			if r.InspectorName.Valid {
-				item.InspectorName = &r.InspectorName.String
+			if r.InspectorName != "" {
+				item.InspectorName = &r.InspectorName
 			}
 			out.RecentChecklists = append(out.RecentChecklists, item)
 		}

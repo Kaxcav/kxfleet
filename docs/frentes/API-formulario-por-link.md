@@ -344,7 +344,7 @@ EXATAMENTE os do app (`SyncItem`, `SyncPhoto`, `SyncSignature`, `header_values`)
 | `version_id` | opcional; se vier e não for a versão fixada no link → 409 `version_mismatch` |
 | `responder.name` | obrigatório (até 120 caracteres); `email` e `phone` opcionais (e-mail válido; telefone até 30) |
 | `started_at`, `completed_at` | opcionais; o que o navegador mediu. O servidor guarda como informado (`metadata.link.client_*`) e grava o início do checklist limitado a [primeira abertura, agora] e o fim = instante do servidor |
-| `items` | de 1 a 2000; mesma validação e mesmo cálculo da ingestão (caminho condicional, respostas, resultado, não conformidades, O.S. por apontamento e demais automações, respeitando a Central de controle) |
+| `items` | de 0 a 2000 (grade vazia vale); o envio precisa ter ao menos uma resposta, um arquivo (foto ou assinatura) ou um campo de cabeçalho preenchido, senão 400 com `errors[0] = {field: "items", message: "Responda pelo menos uma pergunta antes de enviar."}`; mesma validação e mesmo cálculo da ingestão (caminho condicional, respostas, resultado, não conformidades, O.S. por apontamento e demais automações, respeitando a Central de controle) |
 | `photos` / `signature` | cada arquivo citado precisa ter sido enviado por ESTE link (§4.3) com o mesmo `sha256`, `bytes` e `content_type`; o servidor confere no storage que o arquivo chegou com o tamanho declarado. Não pode citar o mesmo arquivo duas vezes |
 | `header_values` | até 50 campos; valores de lista fora das opções são recusados |
 
@@ -363,7 +363,7 @@ do link, e o link vira respondido NA MESMA transação.
 
 - Outro `client_id` depois de respondido → 409 `already_answered`.
 - Reenvio com o MESMO `client_id` (falha de rede) → 200 com `"replay": true`, o mesmo `protocol` e o
-  mesmo `result`; nada é duplicado. (O replay não exige o comprovante.)
+  mesmo `result`; nada é duplicado. (Quando o link exige código, o replay também exige o comprovante válido; ver §9.)
 
 Resposta recusada pela validação (mesmos códigos da ingestão; o link NÃO é consumido, pode corrigir
 e reenviar) → 422 `submission_rejected`, com o código da ingestão em `errors[0].field`:
@@ -371,8 +371,11 @@ e reenviar) → 422 `submission_rejected`, com o código da ingestão em `errors
 ```json
 { "type": "urn:kxfleet:submission_rejected", "title": "Resposta recusada", "status": 422,
   "detail": "item pulado está fora do caminho condicional do checklist",
-  "errors": [ { "field": "unreachable_item", "message": "item pulado está fora do caminho condicional do checklist" } ] }
+  "errors": [ { "field": "unreachable_item", "message": "item pulado está fora do caminho condicional do checklist" },
+               { "field": "item_code", "message": "pulado" } ] }
 ```
+
+Quando a rejeição se refere a uma pergunta identificável (resposta inválida, item fora do caminho, mídia do item, foto obrigatória), `errors` traz também `{field: "item_code", message: "<código do item>"}` (segunda entrada); a primeira não muda. Rejeição sem item (cabeçalho, mídia sem item, arquivo não enviado) não traz essa entrada.
 
 Códigos em `errors[0].field` de 422 mais comuns: `unreachable_item`, `invalid_media`, `invalid_header`,
 `invalid_answer`, `media_not_uploaded` (arquivo citado sem upload, ou com tipo/tamanho diferente do
@@ -452,17 +455,36 @@ Respostas 4xx/5xx de limite e de estado têm sempre o formato Problem acima.
 ## 8. Leitura do checklist respondido por link
 
 O checklist aparece na listagem e no detalhe normais (`GET /v1/checklists`, `GET /v1/checklists/{id}`),
-no veículo do link e na unidade dele. Como o contrato OpenAPI não foi alterado:
+no veículo do link e na unidade dele:
 
-- `inspector_name` traz **"{nome de quem respondeu} (via link)"** (no resumo e no detalhe);
-  `inspector_user_id` fica nulo (sem vistoriador). Vistoriador/motorista de campo (só leem os próprios)
-  não enxergam esses checklists.
-- O detalhe fica em `metadata` do checklist no banco: `origin = "link"` e
+- `origin`: `"link"` quando o checklist veio de um formulário por link; `"app"` em todos os demais
+  (inclusive todos os antigos).
+- `responder_name`: nome de quem respondeu; só nos de origem `link`.
+- `inspector_name` e `inspector_user_id` ficam AUSENTES nos de link (não há vistoriador); o sufixo
+  "(via link)" deixou de existir. Quem apresenta o nome (tela, PDF, exportação) usa `responder_name`.
+  No PDF, no XLSX/CSV e na tela Hoje do servidor, onde há uma só coluna de nome, aparece
+  "{nome de quem respondeu} (por link)".
+- Filtro `origin=app|link` em `GET /v1/checklists`; ausente = todos; outro valor → 400
+  `validation_failed` com `errors[0].field = "origin"`. A série e as exportações ainda não têm o
+  parâmetro no contrato OpenAPI (só a listagem), então não filtram por origem.
+- Vistoriador/motorista de campo (só leem os próprios) não enxergam esses checklists.
+- No banco, o detalhe fica em `metadata` do checklist: `origin = "link"` e
   `link = {link_id, token_last4, responder: {name, email, phone}, email_code_verified, client_started_at, client_completed_at}`.
-  Ainda não há campo no contrato para ler isso pela API (ver recomendação abaixo).
 
-Campos de contrato recomendados (para uma próxima revisão do OpenAPI):
+## 9. Manutenção
 
-- `ChecklistSummary` e `ChecklistDetail.checklist`: `origin` (`"app" | "link"`), `responder` (`{name, email?, phone?}`,
-  só quando `origin = "link"`) e `form_link_id`.
-- Filtro `origin` em `GET /checklists` (listar só os respondidos por link).
+- **Reenvio e comprovante.** O reenvio idempotente (mesmo `client_id`) de um link que exige código
+  também exige o comprovante válido; sem ele a resposta é a de quem não validou o código
+  (401 `receipt_required`). Ao responder, o comprovante em uso sai de `receipt_hash` e o hash fica em
+  `answer_receipt_hash` (migration 0039) só para provar o reenvio, com a mesma validade de 60 min.
+- **Limpeza de uploads abandonados.** Na rotina diária do worker (a mesma da retenção e das partições:
+  no boot e a cada 24 h), apaga do armazenamento e do banco os arquivos de links SEM resposta: link
+  expirado ou cancelado há mais de 7 dias, ou link ativo cujo upload tem mais de 30 dias. Nunca toca em
+  arquivo de link respondido nem em arquivo citado por foto/assinatura de checklist. Idempotente, em
+  lotes de 200 (até 50 lotes por rodada), tolera arquivo já inexistente e registra no log quantos
+  foram removidos.
+- **IP do cliente.** Variável `TRUSTED_PROXY_CIDRS` (CIDRs ou IPs separados por vírgula). Vazia, vale o
+  comportamento de sempre (X-Forwarded-For/X-Real-IP de qualquer origem, forjável) e a API avisa uma
+  vez na subida. Definida, o IP só é lido do `X-Forwarded-For` se a conexão vier dessas redes, da
+  direita para a esquerda pulando os proxies confiáveis. Vale para o limite por IP das rotas públicas,
+  o login, a auditoria e o bloqueio.

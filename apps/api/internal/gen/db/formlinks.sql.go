@@ -41,6 +41,15 @@ func (q *Queries) CountFormLinkUploads(ctx context.Context, linkID uuid.UUID) (i
 	return column_1, err
 }
 
+const deleteFormLinkUpload = `-- name: DeleteFormLinkUpload :exec
+delete from form_link_uploads where id = $1
+`
+
+func (q *Queries) DeleteFormLinkUpload(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteFormLinkUpload, id)
+	return err
+}
+
 const getChecklistResultByID = `-- name: GetChecklistResultByID :one
 select id, result, completed_at from checklists where id = $1 limit 1
 `
@@ -62,7 +71,7 @@ const getFormLink = `-- name: GetFormLink :one
 select id, tenant_id, template_id, vehicle_id, recipient_email, require_email_code, note, token_hash,
        token_last4, expires_at, created_by, created_at, cancelled_at, cancelled_by, first_opened_at,
        template_version_id, answered_at, checklist_id, answer_client_id, code_hash, code_expires_at,
-       code_sent_at, receipt_hash, receipt_expires_at
+       code_sent_at, receipt_hash, receipt_expires_at, answer_receipt_hash, answer_receipt_expires_at
 from form_links where id = $1
 `
 
@@ -94,6 +103,8 @@ func (q *Queries) GetFormLink(ctx context.Context, id uuid.UUID) (FormLink, erro
 		&i.CodeSentAt,
 		&i.ReceiptHash,
 		&i.ReceiptExpiresAt,
+		&i.AnswerReceiptHash,
+		&i.AnswerReceiptExpiresAt,
 	)
 	return i, err
 }
@@ -102,7 +113,7 @@ const getFormLinkForUpdate = `-- name: GetFormLinkForUpdate :one
 select id, tenant_id, template_id, vehicle_id, recipient_email, require_email_code, note, token_hash,
        token_last4, expires_at, created_by, created_at, cancelled_at, cancelled_by, first_opened_at,
        template_version_id, answered_at, checklist_id, answer_client_id, code_hash, code_expires_at,
-       code_sent_at, receipt_hash, receipt_expires_at
+       code_sent_at, receipt_hash, receipt_expires_at, answer_receipt_hash, answer_receipt_expires_at
 from form_links where id = $1
 for update
 `
@@ -135,6 +146,8 @@ func (q *Queries) GetFormLinkForUpdate(ctx context.Context, id uuid.UUID) (FormL
 		&i.CodeSentAt,
 		&i.ReceiptHash,
 		&i.ReceiptExpiresAt,
+		&i.AnswerReceiptHash,
+		&i.AnswerReceiptExpiresAt,
 	)
 	return i, err
 }
@@ -231,6 +244,87 @@ func (q *Queries) InsertFormLinkUpload(ctx context.Context, arg InsertFormLinkUp
 		&i.ContentType,
 	)
 	return i, err
+}
+
+const listAbandonedFormLinkUploads = `-- name: ListAbandonedFormLinkUploads :many
+select u.id, u.tenant_id, u.link_id, u.object_key, u.created_at,
+       l.expires_at, l.cancelled_at, l.answered_at, l.checklist_id,
+       (exists (select 1 from checklist_photos cp where cp.object_key = u.object_key)
+        or exists (select 1 from checklists c where c.signature_key = u.object_key))::boolean as cited
+from form_link_uploads u
+join form_links l on l.id = u.link_id
+where u.id > $1
+  and l.answered_at is null and l.checklist_id is null
+  and ((l.cancelled_at is not null and l.cancelled_at < $2)
+       or (l.expires_at < $3)
+       or (l.cancelled_at is null and l.expires_at >= $4 and u.created_at < $5))
+order by u.id
+limit $6
+`
+
+type ListAbandonedFormLinkUploadsParams struct {
+	AfterID         uuid.UUID          `json:"after_id"`
+	CancelledBefore pgtype.Timestamptz `json:"cancelled_before"`
+	ExpiredBefore   pgtype.Timestamptz `json:"expired_before"`
+	NowTs           pgtype.Timestamptz `json:"now_ts"`
+	ActiveBefore    pgtype.Timestamptz `json:"active_before"`
+	Lim             int32              `json:"lim"`
+}
+
+type ListAbandonedFormLinkUploadsRow struct {
+	ID          uuid.UUID          `json:"id"`
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	LinkID      uuid.UUID          `json:"link_id"`
+	ObjectKey   string             `json:"object_key"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+	ExpiresAt   pgtype.Timestamptz `json:"expires_at"`
+	CancelledAt pgtype.Timestamptz `json:"cancelled_at"`
+	AnsweredAt  pgtype.Timestamptz `json:"answered_at"`
+	ChecklistID *uuid.UUID         `json:"checklist_id"`
+	Cited       bool               `json:"cited"`
+}
+
+// Limpeza de uploads abandonados (worker, BYPASSRLS, todas as empresas). Só links SEM resposta
+// (answered_at e checklist_id nulos); o arquivo de um link respondido pertence ao checklist.
+// Candidatos: link expirado/cancelado há mais de 7 dias, ou link ativo cujo upload tem mais de
+// 30 dias. "cited" = alguma foto ou assinatura de checklist usa a mesma chave (defesa extra: o
+// apagamento recusa o arquivo citado). Keyset por id para não reler o que falhou no lote.
+func (q *Queries) ListAbandonedFormLinkUploads(ctx context.Context, arg ListAbandonedFormLinkUploadsParams) ([]ListAbandonedFormLinkUploadsRow, error) {
+	rows, err := q.db.Query(ctx, listAbandonedFormLinkUploads,
+		arg.AfterID,
+		arg.CancelledBefore,
+		arg.ExpiredBefore,
+		arg.NowTs,
+		arg.ActiveBefore,
+		arg.Lim,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAbandonedFormLinkUploadsRow{}
+	for rows.Next() {
+		var i ListAbandonedFormLinkUploadsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.LinkID,
+			&i.ObjectKey,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.CancelledAt,
+			&i.AnsweredAt,
+			&i.ChecklistID,
+			&i.Cited,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listFormLinkUploads = `-- name: ListFormLinkUploads :many
@@ -350,7 +444,9 @@ func (q *Queries) ListFormLinksByTemplate(ctx context.Context, arg ListFormLinks
 
 const markFormLinkAnswered = `-- name: MarkFormLinkAnswered :exec
 update form_links set answered_at = now(), checklist_id = $1,
-       answer_client_id = $2, receipt_hash = null, receipt_expires_at = null
+       answer_client_id = $2,
+       answer_receipt_hash = receipt_hash, answer_receipt_expires_at = receipt_expires_at,
+       receipt_hash = null, receipt_expires_at = null
 where id = $3
 `
 

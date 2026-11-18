@@ -303,7 +303,10 @@ limit 1;
 -- /today recent_checklists: últimos 20 aceitos com placa do veículo primário,
 -- nome da unidade e do inspetor. unit_ids nil/vazio = sem filtro.
 select c.id, c.result, c.completed_at,
-       v.plate as vehicle_plate, u.name as unit_name, us.name as inspector_name
+       v.plate as vehicle_plate, u.name as unit_name,
+       -- resposta por link não tem vistoriador: mostra quem respondeu
+       coalesce(us.name, case when c.metadata ->> 'origin' = 'link' and nullif(c.metadata #>> '{link,responder,name}', '') is not null
+                              then (c.metadata #>> '{link,responder,name}') || ' (por link)' end, '')::text as inspector_name
 from checklists c
 join checklist_vehicles cv on cv.checklist_id = c.id and cv.completed_at = c.completed_at and cv.role = 'primary'
 join vehicles v on v.id = cv.vehicle_id

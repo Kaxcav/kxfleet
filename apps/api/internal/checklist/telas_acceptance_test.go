@@ -77,7 +77,7 @@ func pneusItems(est, freio, obs string) []map[string]any {
 	return []map[string]any{
 		sItem("est", estAnswer, map[string]any{"value_options": []string{est}}),
 		sItem("freio", freio, nil),
-		sItem("cpf", "ok", map[string]any{"value_text": "111.222.333-44"}),
+		sItem("cpf", "ok", map[string]any{"value_text": "DOC-FICTICIO-111"}), // valor sintético, sem formato de documento real
 		sItem("obs", "ok", map[string]any{"value_text": obs}),
 	}
 }

@@ -474,6 +474,7 @@ func TestFormLinkSubmitFlow(t *testing.T) {
 		require.Equal(t, 422, r.status, string(r.body))
 		require.Equal(t, "submission_rejected", problemType(t, r))
 		require.Equal(t, "unreachable_item", problemFieldCode(t, r))
+		require.Contains(t, string(r.body), `{"field":"item_code","message":"pulado"}`, "a pergunta vem identificada")
 
 		// presign recusa tipo de mídia que a ingestão recusaria (png em item foto; jpeg em vídeo; > 2 MiB)
 		presign := func(file map[string]any) httpResp {
@@ -609,6 +610,8 @@ func TestFormLinkSubmitFlow(t *testing.T) {
 			Items []struct {
 				ID            uuid.UUID `json:"id"`
 				InspectorName string    `json:"inspector_name"`
+				Origin        string    `json:"origin"`
+				ResponderName string    `json:"responder_name"`
 				VehiclePlate  string    `json:"vehicle_plate"`
 				TemplateName  string    `json:"template_name"`
 				NokCount      int       `json:"nok_count"`
@@ -617,13 +620,28 @@ func TestFormLinkSubmitFlow(t *testing.T) {
 		require.NoError(t, json.Unmarshal(rl.body, &page))
 		require.Len(t, page.Items, 1)
 		require.Equal(t, res.Protocol, page.Items[0].ID)
-		require.Equal(t, "João da Oficina (via link)", page.Items[0].InspectorName)
+		// sem vistoriador: inspector_name ausente (sem sufixo "(via link)"); quem respondeu vai em responder_name
+		require.Equal(t, "", page.Items[0].InspectorName)
+		require.Equal(t, "link", page.Items[0].Origin)
+		require.Equal(t, "João da Oficina", page.Items[0].ResponderName)
 		require.Equal(t, le.fx.vehicleA, page.Items[0].VehiclePlate)
 		require.Equal(t, "Vistoria externa", page.Items[0].TemplateName)
 		require.Equal(t, 1, page.Items[0].NokCount)
 		rd := doReq(t, le.env, http.MethodGet, "/v1/checklists/"+res.Protocol.String(), nil, le.admin())
 		require.Equal(t, 200, rd.status, string(rd.body))
-		require.Contains(t, string(rd.body), "João da Oficina (via link)")
+		require.Contains(t, string(rd.body), `"origin":"link"`)
+		require.Contains(t, string(rd.body), `"responder_name":"João da Oficina"`)
+		require.NotContains(t, string(rd.body), "(via link)")
+		// filtro origin: link traz o checklist; app não; valor inválido = 400
+		rf := doReq(t, le.env, http.MethodGet, "/v1/checklists?origin=link", nil, le.admin())
+		require.Equal(t, 200, rf.status, string(rf.body))
+		require.Contains(t, string(rf.body), res.Protocol.String())
+		rf = doReq(t, le.env, http.MethodGet, "/v1/checklists?origin=app", nil, le.admin())
+		require.Equal(t, 200, rf.status, string(rf.body))
+		require.NotContains(t, string(rf.body), res.Protocol.String())
+		rf = doReq(t, le.env, http.MethodGet, "/v1/checklists?origin=xyz", nil, le.admin())
+		require.Equal(t, 400, rf.status, string(rf.body))
+		require.Contains(t, string(rf.body), "origin")
 		require.Contains(t, string(rd.body), `"header_values":{"obra":"Obra 7","turno":"Manhã"}`)
 		// o vistoriador de campo (read_own) não enxerga checklist de link
 		ic, ics := loginWeb(t, le.env, le.fx.inspector.email)
@@ -798,11 +816,27 @@ func TestFormLinkEmailCode(t *testing.T) {
 		img := bytes.Repeat([]byte{1, 2, 3, 4}, 100)
 		sha, _ := le.upload(t, b.Token, v.Receipt, "foto", "image/jpeg", img)
 		photo := map[string]any{"client_photo_id": uuid.NewString(), "sha256": sha, "bytes": len(img), "content_type": "image/jpeg", "item_code": "foto"}
-		r = le.submit(t, b.Token, v.Receipt, submitBody(uuid.NewString(), okAnswers(), map[string]any{"photos": []any{photo}}))
+		bodyB := submitBody(uuid.NewString(), okAnswers(), map[string]any{"photos": []any{photo}})
+		r = le.submit(t, b.Token, v.Receipt, bodyB)
 		require.Equal(t, 200, r.status, string(r.body))
 		require.Equal(t, 1, le.count(t, `select count(*) from checklists where metadata#>>'{link,email_code_verified}'='true'`))
 		// depois de respondido o comprovante deixa de existir
 		require.Equal(t, 1, le.count(t, `select count(*) from form_links where id=$1 and receipt_hash is null`, b.ID))
+		// reenvio idempotente (mesmo client_id): exige o comprovante, como o envio
+		r = le.submit(t, b.Token, "", bodyB)
+		require.Equal(t, 401, r.status, string(r.body))
+		require.Equal(t, "receipt_required", problemType(t, r), "mesma resposta de quem não validou o código")
+		require.NotContains(t, string(r.body), "protocol")
+		r = le.submit(t, b.Token, "comprovante-errado-0123456789012345678901234567", bodyB)
+		require.Equal(t, 401, r.status, string(r.body))
+		r = le.submit(t, a.Token, v.Receipt, bodyB)
+		require.Equal(t, 401, r.status, "comprovante de outro link não serve")
+		r = le.submit(t, b.Token, v.Receipt, bodyB)
+		require.Equal(t, 200, r.status, string(r.body))
+		require.Contains(t, string(r.body), `"replay":true`)
+		_, err = le.env.admin.Exec(ctx, `update form_links set answer_receipt_expires_at = now() - interval '1 second' where id=$1`, b.ID)
+		require.NoError(t, err)
+		require.Equal(t, 401, le.submit(t, b.Token, v.Receipt, bodyB).status, "comprovante vencido não serve no reenvio")
 	})
 
 	t.Run("comprovante vencido não vale", func(t *testing.T) {
@@ -880,5 +914,37 @@ func TestFormLinkPublicSurface(t *testing.T) {
 		// a rota pública antiga por escopo continua separada (compatibilidade): sem Ops montado, 404/501 como antes
 		r := doReq(t, le.env, http.MethodGet, "/v1/public/ext/checklist_open/"+l.Token, nil, nil)
 		require.NotEqual(t, 200, r.status)
+	})
+}
+
+// Envio sem respostas na grade: formulário só de mídia ou só de cabeçalho vale; vazio não.
+func TestFormLinkSubmitWithoutGrid(t *testing.T) {
+	le := setupLinks(t)
+
+	t.Run("só foto: grade vazia é aceita", func(t *testing.T) {
+		l := le.create(t, map[string]any{})
+		le.open(t, l.Token, "")
+		img := bytes.Repeat([]byte{7, 8, 9}, 100)
+		sha, _ := le.upload(t, l.Token, "", "foto", "image/jpeg", img)
+		photo := map[string]any{"client_photo_id": uuid.NewString(), "sha256": sha, "bytes": len(img), "content_type": "image/jpeg", "item_code": "foto"}
+		r := le.submit(t, l.Token, "", submitBody(uuid.NewString(), []map[string]any{}, map[string]any{"photos": []any{photo}}))
+		require.Equal(t, 200, r.status, string(r.body))
+		require.Equal(t, 1, le.count(t, `select count(*) from checklists where metadata#>>'{link,link_id}'=$1`, l.ID.String()))
+	})
+
+	t.Run("só cabeçalho preenchido: aceito", func(t *testing.T) {
+		l := le.create(t, map[string]any{})
+		le.open(t, l.Token, "")
+		r := le.submit(t, l.Token, "", submitBody(uuid.NewString(), []map[string]any{}, map[string]any{"header_values": map[string]any{"obra": "Obra 9"}}))
+		require.Equal(t, 200, r.status, string(r.body))
+	})
+
+	t.Run("envio totalmente vazio: 400 com mensagem clara", func(t *testing.T) {
+		l := le.create(t, map[string]any{})
+		le.open(t, l.Token, "")
+		r := le.submit(t, l.Token, "", submitBody(uuid.NewString(), []map[string]any{}, nil))
+		require.Equal(t, 400, r.status, string(r.body))
+		require.Contains(t, string(r.body), "Responda pelo menos uma pergunta antes de enviar.")
+		require.Equal(t, 0, le.count(t, `select count(*) from checklists where metadata#>>'{link,link_id}'=$1`, l.ID.String()))
 	})
 }

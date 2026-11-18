@@ -103,6 +103,21 @@ func (f *FormLinkAPI) receiptOK(l dbgen.FormLink, receipt string) bool {
 	return ConstantTimeEqual(HashLinkToken(receipt), l.ReceiptHash)
 }
 
+// replayReceiptOK: no reenvio de um link já respondido o comprovante em uso já foi consumido;
+// vale o que ficou guardado ao responder (answer_receipt_hash), com a mesma validade curta.
+func (f *FormLinkAPI) replayReceiptOK(l dbgen.FormLink, receipt string) bool {
+	if !l.RequireEmailCode {
+		return true
+	}
+	if receipt == "" || len(l.AnswerReceiptHash) == 0 {
+		return false
+	}
+	if !ReceiptStillValid(f.now(), timePtr(l.AnswerReceiptExpiresAt)) {
+		return false
+	}
+	return ConstantTimeEqual(HashLinkToken(receipt), l.AnswerReceiptHash)
+}
+
 func linkFactsOf(l dbgen.FormLink) linkFacts {
 	return linkFacts{ExpiresAt: l.ExpiresAt.Time, CancelledAt: timePtr(l.CancelledAt), AnsweredAt: timePtr(l.AnsweredAt)}
 }
@@ -645,6 +660,14 @@ type errSubmitRejected struct{ code, message string }
 
 func (e *errSubmitRejected) Error() string { return e.code + ": " + e.message }
 
+// errItemRejected é a rejeição que se refere a uma pergunta identificável (errors[] ganha item_code).
+type errItemRejected struct {
+	*errSubmitRejected
+	item string
+}
+
+func (e *errItemRejected) Unwrap() error { return e.errSubmitRejected }
+
 // ValidateSubmitBody confere o que não depende do banco (pura): tamanhos e quem respondeu.
 func ValidateSubmitBody(b *SubmitBody) error {
 	var errs []genapi.FieldError
@@ -668,8 +691,11 @@ func ValidateSubmitBody(b *SubmitBody) error {
 	if len(b.Responder.Phone) > formLinkMaxPhoneLen {
 		add("responder.phone", fmt.Sprintf("telefone aceita até %d caracteres", formLinkMaxPhoneLen))
 	}
-	if len(b.Items) == 0 || len(b.Items) > formLinkMaxItems {
-		add("items", fmt.Sprintf("informe de 1 a %d itens", formLinkMaxItems))
+	if len(b.Items) > formLinkMaxItems {
+		add("items", fmt.Sprintf("informe no máximo %d itens", formLinkMaxItems))
+	} else if !submitHasContent(b) {
+		// grade vazia é válida (só mídia ou só cabeçalho), mas envio totalmente vazio não
+		add("items", "Responda pelo menos uma pergunta antes de enviar.")
 	}
 	if b.Photos != nil && len(*b.Photos) > formLinkMaxUploads {
 		add("photos", fmt.Sprintf("no máximo %d arquivos", formLinkMaxUploads))
@@ -713,6 +739,11 @@ func (f *FormLinkAPI) Submit(ctx context.Context, token, receipt string, body Su
 		}
 		if l.AnsweredAt.Valid {
 			if l.AnswerClientID != nil && *l.AnswerClientID == body.ClientID && l.ChecklistID != nil {
+				// o reenvio também exige o comprovante do código (quando o link exige): sem ele,
+				// a mesma resposta de quem não validou o código
+				if !f.replayReceiptOK(l, receipt) {
+					return errReceiptRequired
+				}
 				cl, rerr := q.GetChecklistResultByID(ctx, *l.ChecklistID)
 				if rerr != nil {
 					return fmt.Errorf("formlink: reenvio: %w", rerr)
@@ -831,12 +862,16 @@ func (f *FormLinkAPI) Submit(ctx context.Context, token, receipt string, body Su
 		if body.CompletedAt != nil {
 			meta["client_completed_at"] = body.CompletedAt.UTC().Format(time.RFC3339)
 		}
+		linkMeta := &ingestLink{Meta: meta, MediaKeys: keys}
 		accepted, rej, err := f.svc.ingestTx(ctx, tx, q, l.TenantID,
-			ingestWho{Link: &ingestLink{Meta: meta, MediaKeys: keys}}, cl, auto)
+			ingestWho{Link: linkMeta}, cl, auto)
 		if err != nil {
 			return err
 		}
 		if rej != nil {
+			if item := linkMeta.RejectedItem; item != "" {
+				return &errItemRejected{errSubmitRejected: &errSubmitRejected{rej.Code, rej.Message}, item: item}
+			}
 			return &errSubmitRejected{rej.Code, rej.Message}
 		}
 		clientID := body.ClientID
@@ -869,4 +904,20 @@ func mapBrandingRaw(raw []byte) *genapi.Branding {
 		return nil
 	}
 	return &b
+}
+
+// submitHasContent: o envio precisa ter ao menos uma resposta, um arquivo (foto ou assinatura)
+// ou um campo de cabeçalho preenchido. A grade pode vir vazia (formulário só de mídia).
+func submitHasContent(b *SubmitBody) bool {
+	if len(b.Items) > 0 || b.Signature != nil || (b.Photos != nil && len(*b.Photos) > 0) {
+		return true
+	}
+	if b.HeaderValues != nil {
+		for _, v := range *b.HeaderValues {
+			if strings.TrimSpace(v) != "" {
+				return true
+			}
+		}
+	}
+	return false
 }

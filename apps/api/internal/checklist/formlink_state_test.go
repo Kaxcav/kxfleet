@@ -165,6 +165,23 @@ func TestValidateSubmitBody(t *testing.T) {
 	b = ok()
 	b.Items = nil
 	require.Error(t, ValidateSubmitBody(b), "sem itens")
+	require.ErrorContains(t, ValidateSubmitBody(b), "Responda pelo menos uma pergunta antes de enviar.")
+
+	// grade vazia vale se houver arquivo, assinatura ou cabeçalho preenchido
+	b = ok()
+	b.Items = []genapi.SyncItem{}
+	photos := []genapi.SyncPhoto{{}}
+	b.Photos = &photos
+	require.NoError(t, ValidateSubmitBody(b), "só foto")
+	b.Photos = nil
+	b.Signature = &genapi.SyncSignature{}
+	require.NoError(t, ValidateSubmitBody(b), "só assinatura")
+	b.Signature = nil
+	hv := map[string]string{"obra": "  "}
+	b.HeaderValues = &hv
+	require.Error(t, ValidateSubmitBody(b), "cabeçalho em branco não conta")
+	hv["obra"] = "Obra 7"
+	require.NoError(t, ValidateSubmitBody(b), "só cabeçalho")
 
 	b = ok()
 	b.Items = make([]genapi.SyncItem, formLinkMaxItems+1)

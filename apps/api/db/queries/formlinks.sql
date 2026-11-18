@@ -17,7 +17,7 @@ select id, tenant_id from form_links where token_hash = sqlc.arg(token_hash);
 select id, tenant_id, template_id, vehicle_id, recipient_email, require_email_code, note, token_hash,
        token_last4, expires_at, created_by, created_at, cancelled_at, cancelled_by, first_opened_at,
        template_version_id, answered_at, checklist_id, answer_client_id, code_hash, code_expires_at,
-       code_sent_at, receipt_hash, receipt_expires_at
+       code_sent_at, receipt_hash, receipt_expires_at, answer_receipt_hash, answer_receipt_expires_at
 from form_links where id = sqlc.arg(id)
 for update;
 
@@ -25,7 +25,7 @@ for update;
 select id, tenant_id, template_id, vehicle_id, recipient_email, require_email_code, note, token_hash,
        token_last4, expires_at, created_by, created_at, cancelled_at, cancelled_by, first_opened_at,
        template_version_id, answered_at, checklist_id, answer_client_id, code_hash, code_expires_at,
-       code_sent_at, receipt_hash, receipt_expires_at
+       code_sent_at, receipt_hash, receipt_expires_at, answer_receipt_hash, answer_receipt_expires_at
 from form_links where id = sqlc.arg(id);
 
 -- name: ListFormLinksByTemplate :many
@@ -65,7 +65,9 @@ where id = sqlc.arg(id);
 
 -- name: MarkFormLinkAnswered :exec
 update form_links set answered_at = now(), checklist_id = sqlc.arg(checklist_id),
-       answer_client_id = sqlc.arg(answer_client_id), receipt_hash = null, receipt_expires_at = null
+       answer_client_id = sqlc.arg(answer_client_id),
+       answer_receipt_hash = receipt_hash, answer_receipt_expires_at = receipt_expires_at,
+       receipt_hash = null, receipt_expires_at = null
 where id = sqlc.arg(id);
 
 -- name: InsertFormLinkUpload :one
@@ -84,3 +86,26 @@ from form_link_uploads where link_id = sqlc.arg(link_id);
 
 -- name: GetChecklistResultByID :one
 select id, result, completed_at from checklists where id = sqlc.arg(id) limit 1;
+
+-- Limpeza de uploads abandonados (worker, BYPASSRLS, todas as empresas). Só links SEM resposta
+-- (answered_at e checklist_id nulos); o arquivo de um link respondido pertence ao checklist.
+-- Candidatos: link expirado/cancelado há mais de 7 dias, ou link ativo cujo upload tem mais de
+-- 30 dias. "cited" = alguma foto ou assinatura de checklist usa a mesma chave (defesa extra: o
+-- apagamento recusa o arquivo citado). Keyset por id para não reler o que falhou no lote.
+-- name: ListAbandonedFormLinkUploads :many
+select u.id, u.tenant_id, u.link_id, u.object_key, u.created_at,
+       l.expires_at, l.cancelled_at, l.answered_at, l.checklist_id,
+       (exists (select 1 from checklist_photos cp where cp.object_key = u.object_key)
+        or exists (select 1 from checklists c where c.signature_key = u.object_key))::boolean as cited
+from form_link_uploads u
+join form_links l on l.id = u.link_id
+where u.id > sqlc.arg(after_id)
+  and l.answered_at is null and l.checklist_id is null
+  and ((l.cancelled_at is not null and l.cancelled_at < sqlc.arg(cancelled_before))
+       or (l.expires_at < sqlc.arg(expired_before))
+       or (l.cancelled_at is null and l.expires_at >= sqlc.arg(now_ts) and u.created_at < sqlc.arg(active_before)))
+order by u.id
+limit sqlc.arg(lim);
+
+-- name: DeleteFormLinkUpload :exec
+delete from form_link_uploads where id = sqlc.arg(id);

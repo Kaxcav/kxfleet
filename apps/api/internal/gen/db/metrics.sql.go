@@ -1307,7 +1307,10 @@ func (q *Queries) ListExpiredSignatures(ctx context.Context, arg ListExpiredSign
 
 const listRecentChecklists = `-- name: ListRecentChecklists :many
 select c.id, c.result, c.completed_at,
-       v.plate as vehicle_plate, u.name as unit_name, us.name as inspector_name
+       v.plate as vehicle_plate, u.name as unit_name,
+       -- resposta por link não tem vistoriador: mostra quem respondeu
+       coalesce(us.name, case when c.metadata ->> 'origin' = 'link' and nullif(c.metadata #>> '{link,responder,name}', '') is not null
+                              then (c.metadata #>> '{link,responder,name}') || ' (por link)' end, '')::text as inspector_name
 from checklists c
 join checklist_vehicles cv on cv.checklist_id = c.id and cv.completed_at = c.completed_at and cv.role = 'primary'
 join vehicles v on v.id = cv.vehicle_id
@@ -1330,7 +1333,7 @@ type ListRecentChecklistsRow struct {
 	CompletedAt   pgtype.Timestamptz `json:"completed_at"`
 	VehiclePlate  string             `json:"vehicle_plate"`
 	UnitName      string             `json:"unit_name"`
-	InspectorName pgtype.Text        `json:"inspector_name"`
+	InspectorName string             `json:"inspector_name"`
 }
 
 // /today recent_checklists: últimos 20 aceitos com placa do veículo primário,

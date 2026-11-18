@@ -36,9 +36,11 @@ select c.id, c.tenant_id, c.unit_id, c.template_version_id, c.inspector_user_id,
        c.geo_end_lat, c.geo_end_lng, c.odometer_km, c.signature_key, c.payload_hash, c.days_since_prev,
        c.synced_at, c.metadata, c.created_at,
        u.name as unit_name,
-       -- resposta por link (formulário por link): sem vistoriador, mostra quem respondeu
-       coalesce(insp.name, case when c.metadata #>> '{link,responder,name}' is not null
-                                then (c.metadata #>> '{link,responder,name}') || ' (via link)' end, '')::text as inspector_name,
+       -- resposta por link (formulário por link): sem vistoriador; quem respondeu vai em
+       -- responder_name e a origem em origin ('link' | 'app'; todo checklist antigo é 'app')
+       coalesce(insp.name, '')::text as inspector_name,
+       (case when c.metadata ->> 'origin' = 'link' then 'link' else 'app' end)::text as origin,
+       coalesce(case when c.metadata ->> 'origin' = 'link' then c.metadata #>> '{link,responder,name}' end, '')::text as responder_name,
        pv.plate as vehicle_plate,
        tv.template_id as template_id,
        tpl.name as template_name,
@@ -72,6 +74,8 @@ where c.tenant_id = sqlc.arg(tenant_id)
           and cvf.vehicle_id = sqlc.narg(vehicle_id)::uuid))
   and (sqlc.narg(template_id)::uuid is null or tv.template_id = sqlc.narg(template_id)::uuid)
   and (sqlc.narg(attention)::boolean is not true or coalesce(nk.n, 0) > 0)
+  and (sqlc.narg(origin)::text is null
+       or sqlc.narg(origin)::text = (case when c.metadata ->> 'origin' = 'link' then 'link' else 'app' end))
   and (sqlc.narg(filter_item_code)::text is null or exists (
         select 1 from checklist_items cif
         where cif.tenant_id = c.tenant_id and cif.item_code = sqlc.narg(filter_item_code)::text

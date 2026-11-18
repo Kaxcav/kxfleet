@@ -276,7 +276,7 @@ func exportRowValues(r checklistExportRow) []string {
 		days = strconv.Itoa(*r.daysSincePrev)
 	}
 	return []string{
-		s.Id.String(), pdfString(s.VehiclePlate), pdfString(s.UnitName), pdfString(s.InspectorName),
+		s.Id.String(), pdfString(s.VehiclePlate), pdfString(s.UnitName), pdfString(inspectorLabel(s.InspectorName, s.ResponderName)),
 		string(s.Result), s.CompletedAt.UTC().Format(time.RFC3339), odometer, days,
 		strconv.Itoa(r.ncCount), r.payloadHash,
 	}
@@ -423,7 +423,7 @@ func writeChecklistsXLSX(rows []checklistExportRow) ([]byte, error) {
 		summary := exportRow.summary
 		values := []any{
 			summary.Id.String(), pdfString(summary.VehiclePlate), pdfString(summary.UnitName),
-			pdfString(summary.InspectorName), string(summary.Result), summary.CompletedAt.UTC(),
+			pdfString(inspectorLabel(summary.InspectorName, summary.ResponderName)), string(summary.Result), summary.CompletedAt.UTC(),
 		}
 		for column, value := range values {
 			cell, _ := excelize.CoordinatesToCellName(column+1, rowNumber)

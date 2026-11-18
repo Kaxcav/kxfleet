@@ -1351,9 +1351,11 @@ select c.id, c.tenant_id, c.unit_id, c.template_version_id, c.inspector_user_id,
        c.geo_end_lat, c.geo_end_lng, c.odometer_km, c.signature_key, c.payload_hash, c.days_since_prev,
        c.synced_at, c.metadata, c.created_at,
        u.name as unit_name,
-       -- resposta por link (formulário por link): sem vistoriador, mostra quem respondeu
-       coalesce(insp.name, case when c.metadata #>> '{link,responder,name}' is not null
-                                then (c.metadata #>> '{link,responder,name}') || ' (via link)' end, '')::text as inspector_name,
+       -- resposta por link (formulário por link): sem vistoriador; quem respondeu vai em
+       -- responder_name e a origem em origin ('link' | 'app'; todo checklist antigo é 'app')
+       coalesce(insp.name, '')::text as inspector_name,
+       (case when c.metadata ->> 'origin' = 'link' then 'link' else 'app' end)::text as origin,
+       coalesce(case when c.metadata ->> 'origin' = 'link' then c.metadata #>> '{link,responder,name}' end, '')::text as responder_name,
        pv.plate as vehicle_plate,
        tv.template_id as template_id,
        tpl.name as template_name,
@@ -1387,17 +1389,19 @@ where c.tenant_id = $1
           and cvf.vehicle_id = $7::uuid))
   and ($8::uuid is null or tv.template_id = $8::uuid)
   and ($9::boolean is not true or coalesce(nk.n, 0) > 0)
-  and ($10::text is null or exists (
+  and ($10::text is null
+       or $10::text = (case when c.metadata ->> 'origin' = 'link' then 'link' else 'app' end))
+  and ($11::text is null or exists (
         select 1 from checklist_items cif
-        where cif.tenant_id = c.tenant_id and cif.item_code = $10::text
+        where cif.tenant_id = c.tenant_id and cif.item_code = $11::text
           and cif.completed_at = c.completed_at and cif.checklist_id = c.id
           and cif.confidential = false))
-  and (coalesce(cardinality($11::uuid[]), 0) = 0
-       or c.unit_id = any($11::uuid[]))
-  and ($12::timestamptz is null
-       or (c.completed_at, c.id) < ($12::timestamptz, $13::uuid))
+  and (coalesce(cardinality($12::uuid[]), 0) = 0
+       or c.unit_id = any($12::uuid[]))
+  and ($13::timestamptz is null
+       or (c.completed_at, c.id) < ($13::timestamptz, $14::uuid))
 order by c.completed_at desc, c.id desc
-limit $14
+limit $15
 `
 
 type ListChecklistsParams struct {
@@ -1410,6 +1414,7 @@ type ListChecklistsParams struct {
 	VehicleID       *uuid.UUID         `json:"vehicle_id"`
 	TemplateID      *uuid.UUID         `json:"template_id"`
 	Attention       pgtype.Bool        `json:"attention"`
+	Origin          pgtype.Text        `json:"origin"`
 	FilterItemCode  pgtype.Text        `json:"filter_item_code"`
 	ScopeUnitIds    []uuid.UUID        `json:"scope_unit_ids"`
 	CursorTs        pgtype.Timestamptz `json:"cursor_ts"`
@@ -1442,6 +1447,8 @@ type ListChecklistsRow struct {
 	CreatedAt         pgtype.Timestamptz `json:"created_at"`
 	UnitName          pgtype.Text        `json:"unit_name"`
 	InspectorName     string             `json:"inspector_name"`
+	Origin            string             `json:"origin"`
+	ResponderName     string             `json:"responder_name"`
 	VehiclePlate      string             `json:"vehicle_plate"`
 	TemplateID        uuid.UUID          `json:"template_id"`
 	TemplateName      string             `json:"template_name"`
@@ -1467,6 +1474,7 @@ func (q *Queries) ListChecklists(ctx context.Context, arg ListChecklistsParams) 
 		arg.VehicleID,
 		arg.TemplateID,
 		arg.Attention,
+		arg.Origin,
 		arg.FilterItemCode,
 		arg.ScopeUnitIds,
 		arg.CursorTs,
@@ -1505,6 +1513,8 @@ func (q *Queries) ListChecklists(ctx context.Context, arg ListChecklistsParams) 
 			&i.CreatedAt,
 			&i.UnitName,
 			&i.InspectorName,
+			&i.Origin,
+			&i.ResponderName,
 			&i.VehiclePlate,
 			&i.TemplateID,
 			&i.TemplateName,

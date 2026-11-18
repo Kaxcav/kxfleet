@@ -54,6 +54,10 @@ func (s *Service) ListChecklists(ctx context.Context, p httpx.Principal, params 
 	if err != nil {
 		return nil, err
 	}
+	origin, err := ParseOriginFilter(params.Origin)
+	if err != nil {
+		return nil, err
+	}
 	args := dbgen.ListChecklistsParams{
 		TenantID:   p.ActiveTenantID,
 		UnitID:     params.UnitId,
@@ -62,6 +66,7 @@ func (s *Service) ListChecklists(ctx context.Context, p httpx.Principal, params 
 		ToTs:       pgTSOpt(params.To),
 		VehicleID:  params.VehicleId,
 		TemplateID: params.TemplateId,
+		Origin:     origin,
 		CursorTs:   cursorTS,
 		CursorID:   cursorID,
 		Lim:        int32(limit),
@@ -193,9 +198,12 @@ func (s *Service) GetChecklist(ctx context.Context, p httpx.Principal, id uuid.U
 				name := u.Name
 				c.InspectorName = &name
 			}
-		} else if name := linkResponderLabel(row.Metadata); name != "" {
-			// resposta por link: sem vistoriador, quem respondeu ocupa o lugar dele
-			c.InspectorName = &name
+		}
+		origin, responder := linkOrigin(row.Metadata)
+		c.Origin = &origin
+		if responder != "" {
+			// resposta por link: sem vistoriador; quem respondeu vai em responder_name
+			c.ResponderName = &responder
 		}
 
 		vehicles, err := q.ListChecklistVehiclesEnriched(ctx, dbgen.ListChecklistVehiclesEnrichedParams{
@@ -327,21 +335,53 @@ func (s *Service) GetChecklist(ctx context.Context, p httpx.Principal, id uuid.U
 	return detail, nil
 }
 
-// linkResponderLabel devolve "Nome (via link)" quando o checklist veio de um formulário
-// por link (metadata.link.responder.name); vazio nos demais.
-func linkResponderLabel(metadata []byte) string {
+// Origens de um checklist (campo origin da API).
+const (
+	OriginApp  = "app"
+	OriginLink = "link"
+)
+
+// ParseOriginFilter valida o filtro origin de GET /checklists. Ausente ou vazio = todos.
+func ParseOriginFilter(raw *string) (pgtype.Text, error) {
+	if raw == nil || *raw == "" {
+		return pgtype.Text{}, nil
+	}
+	switch *raw {
+	case OriginApp, OriginLink:
+		return pgtype.Text{String: *raw, Valid: true}, nil
+	}
+	return pgtype.Text{}, fieldErr("origin", `origin inválido: use "app" ou "link"`)
+}
+
+// linkOrigin devolve a origem do checklist e, para o de link, o nome de quem respondeu
+// (metadata.origin e metadata.link.responder.name). Todo checklist sem a marca é "app".
+func linkOrigin(metadata []byte) (origin, responder string) {
 	if len(metadata) == 0 {
-		return ""
+		return OriginApp, ""
 	}
 	var meta struct {
-		Link struct {
+		Origin string `json:"origin"`
+		Link   struct {
 			Responder struct {
 				Name string `json:"name"`
 			} `json:"responder"`
 		} `json:"link"`
 	}
-	if err := json.Unmarshal(metadata, &meta); err != nil || meta.Link.Responder.Name == "" {
-		return ""
+	if err := json.Unmarshal(metadata, &meta); err != nil || meta.Origin != OriginLink {
+		return OriginApp, ""
 	}
-	return meta.Link.Responder.Name + " (via link)"
+	return OriginLink, meta.Link.Responder.Name
+}
+
+// inspectorLabel é o nome exibido em PDF e exportações: o vistoriador ou, no checklist de
+// link, quem respondeu seguido de " (por link)". Nunca fica vazio quando há um nome.
+func inspectorLabel(inspector, responder *string) *string {
+	if inspector != nil && *inspector != "" {
+		return inspector
+	}
+	if responder != nil && *responder != "" {
+		label := *responder + " (por link)"
+		return &label
+	}
+	return inspector
 }

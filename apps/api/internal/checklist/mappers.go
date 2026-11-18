@@ -152,6 +152,7 @@ func decodeCursor(c *string) (pgtype.Timestamptz, *uuid.UUID, error) {
 func MapSummary(r dbgen.ListChecklistsRow) genapi.ChecklistSummary { return mapChecklistSummary(r) }
 
 func mapChecklistSummary(r dbgen.ListChecklistsRow) genapi.ChecklistSummary {
+	origin := r.Origin
 	out := genapi.ChecklistSummary{
 		Id:                r.ID,
 		CompletedAt:       r.CompletedAt.Time,
@@ -163,8 +164,13 @@ func mapChecklistSummary(r dbgen.ListChecklistsRow) genapi.ChecklistSummary {
 		InspectorUserId:   r.InspectorUserID,
 		UnitName:          textPtr(r.UnitName),
 		InspectorName:     textPtr(pgtype.Text{String: r.InspectorName, Valid: r.InspectorName != ""}),
+		Origin:            &origin,
 		OdometerKm:        intPtr(r.OdometerKm),
 		SubmittedAt:       timePtr(r.SubmittedAt),
+	}
+	if r.ResponderName != "" {
+		responder := r.ResponderName
+		out.ResponderName = &responder
 	}
 	if r.VehiclePlate != "" {
 		plate := r.VehiclePlate

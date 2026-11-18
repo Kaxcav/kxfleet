@@ -6,6 +6,7 @@ package identity
 import (
 	"context"
 	"errors"
+	"net/netip"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -32,6 +33,9 @@ var (
 type Config struct {
 	WebOrigin string
 	DemoMode  bool
+	// TrustedProxies: redes dos proxies cujo X-Forwarded-For vale (TRUSTED_PROXY_CIDRS).
+	// Vazio = middleware.RealIP como sempre (cabeçalho de qualquer origem).
+	TrustedProxies []netip.Prefix
 }
 
 // MailEnqueuer enfileira e-mail transacional DENTRO da tx do fato (outbox,

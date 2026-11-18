@@ -24,6 +24,7 @@ import (
 	"kxfleet/api/internal/platform/auth"
 	"kxfleet/api/internal/platform/config"
 	kxdb "kxfleet/api/internal/platform/db"
+	"kxfleet/api/internal/platform/httpx"
 	"kxfleet/api/internal/platform/observability"
 	kxs3 "kxfleet/api/internal/platform/s3"
 )
@@ -48,6 +49,17 @@ func run() error {
 	defer observability.Flush(2 * time.Second)
 
 	ctx := context.Background()
+
+	// IP do cliente: sem TRUSTED_PROXY_CIDRS o X-Forwarded-For de qualquer origem vale (como antes).
+	trustedProxies, err := httpx.ParseTrustedProxies(cfg.TrustedProxyCIDRs)
+	if err != nil {
+		return err
+	}
+	if len(trustedProxies) == 0 {
+		slog.Warn("TRUSTED_PROXY_CIDRS vazio: o IP do cliente é lido do X-Forwarded-For de qualquer origem; "+
+			"os limites por IP (login, formulário por link) e a auditoria podem ser forjados. "+
+			"Defina TRUSTED_PROXY_CIDRS com as redes dos seus proxies")
+	}
 
 	pools, err := kxdb.NewPools(ctx, cfg.DatabaseURL, cfg.DatabaseURLWorker)
 	if err != nil {
@@ -102,6 +114,7 @@ func run() error {
 		Cfg: identity.Config{
 			WebOrigin: cfg.WebOrigin,
 			DemoMode:  cfg.DemoMode,
+			TrustedProxies: trustedProxies,
 		},
 	})
 
@@ -140,6 +153,12 @@ func run() error {
 	metricsAPI := metrics.NewAPI(metricsSvc)
 	notifAPI := notifications.NewAPI(notifSvc)
 	alertEngine := metrics.NewAlertEngine(pools)
+
+	// limpeza diária dos arquivos enviados por links que nunca viraram resposta
+	metricsSvc.AddDailyTask("form_link_uploads", func(ctx context.Context) error {
+		_, err := clSvc.CleanupAbandonedFormLinkUploads(ctx, time.Now())
+		return err
+	})
 
 	runner := metrics.NewRunner(pools, metricsSvc, alertEngine, notifSvc)
 	runner.AddVolatile(metricsSvc.NewSSEForwarder())

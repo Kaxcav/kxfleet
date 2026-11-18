@@ -141,6 +141,7 @@ por que, onde pluga, obrigatório?**
 |---|---|---|---|
 | PostgreSQL 17 | `DATABASE_URL`, `DATABASE_URL_WORKER`, `DATABASE_URL_MIGRATE` | banco gerenciado (Railway/RDS/Cloud SQL). Roles `kxfleet_api`/`kxfleet_worker` criadas pela migration 0006 | **Sim** |
 | Redis 7 | `REDIS_URL` | cache de dashboard + fanout SSE quando `API_INSTANCES > 1` | **Sim** |
+| Proxy/CDN (IP do cliente) | `TRUSTED_PROXY_CIDRS` (opcional) | redes dos proxies que fazem o `X-Forwarded-For` (CIDR ou IP, separados por vírgula). **Vazio = o cabeçalho de qualquer origem vale e o limite por IP pode ser forjado** (a API avisa uma vez na subida). Definida, o IP só é lido do cabeçalho se a conexão vier dessas redes | Recomendado em produção |
 | S3/R2 (fotos) | `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Cloudflare R2 (prod) ou MinIO/RustFS (local). Guarda fotos de checklist e backups | **Sim** |
 
 ### 5.2 Segredos de criptografia (obrigatório — gerar, não inventar)

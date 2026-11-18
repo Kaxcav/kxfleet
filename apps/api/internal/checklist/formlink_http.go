@@ -129,6 +129,7 @@ func writeLinkError(w http.ResponseWriter, r *http.Request, err error) {
 	var le *linkErr
 	var ve *ValidationError
 	var sr *errSubmitRejected
+	var ir *errItemRejected
 	switch {
 	case errors.As(err, &le):
 		if le.retryAfter > 0 {
@@ -137,6 +138,10 @@ func writeLinkError(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.Problem(w, r, le.status, le.code, le.title, le.detail, le.fields...)
 	case errors.As(err, &ve):
 		httpx.Problem(w, r, http.StatusBadRequest, httpx.CodeValidationFailed, "Requisição inválida", "", ve.Fields...)
+	case errors.As(err, &ir):
+		httpx.Problem(w, r, http.StatusUnprocessableEntity, "submission_rejected", "Resposta recusada", ir.message,
+			genapi.FieldError{Field: ir.code, Message: ir.message},
+			genapi.FieldError{Field: "item_code", Message: ir.item})
 	case errors.As(err, &sr):
 		httpx.Problem(w, r, http.StatusUnprocessableEntity, "submission_rejected", "Resposta recusada", sr.message,
 			genapi.FieldError{Field: sr.code, Message: sr.message})
