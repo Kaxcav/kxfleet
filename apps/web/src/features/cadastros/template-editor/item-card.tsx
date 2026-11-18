@@ -1,12 +1,13 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useRef } from "react";
-import { GripVertical, Trash2 } from "lucide-react";
-import { Button, Input, Label, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue, Switch } from "ui";
+import { ArrowDownToLine, ArrowUpToLine, Copy, GripVertical, MoreVertical, Trash2 } from "lucide-react";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input, Label, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue, Switch } from "ui";
 import { AdvancedCode } from "./advanced-code";
 import { ItemConfigFields } from "./item-config-fields";
 import { ITEM_TYPE_GROUPS, canResultNokNow, isDisplayOnly, supportsConfidential, supportsCustomField, usesOptions } from "./item-type-meta";
 import { JumpSelect } from "./jump-select";
+import { isUniqueKindItem } from "./structure";
 import { SEVERITY_LABELS } from "../../shared/labels";
 import { LgpdBlock } from "./lgpd-block";
 import { OptionsEditor } from "./options-editor";
@@ -50,6 +51,14 @@ export function ItemCard({ item, sectionId, categories, customFields, jumpTarget
           <AdvancedCode id={`${id}-code`} value={def.code} disabled={disabled} placeholder="freio_servico" onFocus={() => { codeOnFocus.current = def.code; }} onBlur={() => callbacks.renameItemCode(id, codeOnFocus.current, def.code)} onChange={(code) => callbacks.updateItem(id, { code })} />
         </div>
       </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0" aria-label={`Mais ações da questão ${name}`} disabled={disabled}><MoreVertical aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem disabled={isUniqueKindItem(def)} onSelect={() => callbacks.duplicateItem(id)}><Copy aria-hidden="true" />Duplicar</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => callbacks.addItemNextTo(id, "above")}><ArrowUpToLine aria-hidden="true" />Adicionar questão acima</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => callbacks.addItemNextTo(id, "below")}><ArrowDownToLine aria-hidden="true" />Adicionar questão abaixo</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0" aria-label={`Remover item ${name}`} disabled={disabled} onClick={() => callbacks.removeItem(id)}><Trash2 aria-hidden="true" /></Button>
     </div>
 

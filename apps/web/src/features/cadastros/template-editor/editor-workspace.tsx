@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCorners, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import { autoCodeFor } from "./codes";
 import { SectionCard } from "./section-card";
 import { changeItemType, flatItems, fromSchema, itemsBefore, jumpTargetsAfter, newItem, newSection, patchConfig, patchItem, rewriteCodeReferences, sanitizeJumps, toSchema, validationMessage } from "./schema";
 import { SettingsPanel } from "./settings-panel";
+import { addItemNextTo, duplicateItem, duplicateSection, filledItemCount, isBlankItem, sectionNeedsRemoveConfirmation } from "./structure";
 import { patchSettings, readSettings, validateSettings, type SettingsDef } from "./settings";
 import type { CustomFieldOption, EditorSection, SectionCallbacks } from "./types";
 
@@ -44,6 +45,10 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   const [versionStatus, setVersionStatus] = useState(draft.status);
   const [dirty, setDirty] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
+  // Remoção que espera confirmação (seção com questões preenchidas ou questão já preenchida).
+  const [removal, setRemoval] = useState<{ kind: "item" | "section"; id: string }>();
+  // Questão/seção que acabou de ser criada: recebe foco e rolagem quando aparece na tela.
+  const focusId = useRef<string | undefined>(undefined);
   // Abas: "?tab=detalhes" abre direto nas configurações; qualquer outro valor abre em "Questões".
   const search = useSearch({ strict: false }) as { tab?: unknown };
   const [tab, setTab] = useState(search.tab === "detalhes" ? "detalhes" : "questoes");
@@ -59,6 +64,15 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   const blocker = useBlocker({ shouldBlockFn: () => hasUnsaved, enableBeforeUnload: () => hasUnsaved, disabled: !hasUnsaved, withResolver: true });
   const problem = validateSettings(settings) ?? validationMessage(sections, categories.map((category) => category.code));
 
+  useEffect(() => {
+    const id = focusId.current;
+    const field = id ? document.getElementById(`${id}-label`) : null;
+    if (!field) return;
+    focusId.current = undefined;
+    field.scrollIntoView({ block: "center" });
+    field.focus({ preventScroll: true });
+  }, [sections]);
+
   const commit = (next: EditorSection[]) => { setSections(next); setDirty(true); };
   /** Operações estruturais (remover/reordenar): limpa saltos que ficaram inválidos e avisa. */
   const commitStructural = (next: EditorSection[]) => {
@@ -69,6 +83,17 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   const changeSettings = (patch: Partial<SettingsDef>) => { setExtras(patchSettings(extras, patch)); setDirty(true); };
   const mapItem = (itemId: string, update: (def: EditorSection["items"][number]["def"]) => EditorSection["items"][number]["def"]) =>
     commit(sections.map((section) => ({ ...section, items: section.items.map((item) => (item.id === itemId ? { ...item, def: update(item.def) } : item)) })));
+
+  const removeItemNow = (itemId: string) => commitStructural(sections.map((section) => ({ ...section, items: section.items.filter((item) => item.id !== itemId) })));
+  const removeSectionNow = (id: string) => commitStructural(sections.filter((section) => section.id !== id));
+  const confirmRemoval = () => {
+    if (removal?.kind === "section") removeSectionNow(removal.id);
+    if (removal?.kind === "item") removeItemNow(removal.id);
+    setRemoval(undefined);
+  };
+  const removingSection = removal?.kind === "section" ? sections.find((section) => section.id === removal.id) : undefined;
+  const removingItem = removal?.kind === "item" ? flatItems(sections).find((item) => item.id === removal.id) : undefined;
+  const removalName = removingSection ? (removingSection.label.trim() || removingSection.code || "sem nome") : (removingItem?.def.label.trim() || removingItem?.def.code || "sem nome");
 
   const callbacks: SectionCallbacks = {
     updateSection: (id, patch) => {
@@ -81,7 +106,20 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
       }
       commit(sections.map((section) => (section.id === id ? { ...section, ...effective } : section)));
     },
-    removeSection: (id) => commitStructural(sections.filter((section) => section.id !== id)),
+    removeSection: (id) => {
+      const section = sections.find((entry) => entry.id === id);
+      if (section && sectionNeedsRemoveConfirmation(section)) setRemoval({ kind: "section", id });
+      else commitStructural(sections.filter((entry) => entry.id !== id));
+    },
+    duplicateSection: (id) => {
+      const result = duplicateSection(sections, id);
+      if (!result) return;
+      commit(result.sections);
+      focusId.current = result.firstItemId ?? result.newSectionId;
+      if (result.skippedUnique > 0) notify.warning("A Introdução e a Conclusão não foram copiadas: o formulário só pode ter uma de cada.");
+      if (result.clearedOutside > 0) notify.warning(`${plural(result.clearedOutside, "salto da cópia apontava", "saltos da cópia apontavam")} para questões fora da seção e ${result.clearedOutside === 1 ? "foi removido" : "foram removidos"}.`);
+      for (const message of result.cleared) notify.warning(message);
+    },
     updateItem: (itemId, patch) => {
       const current = flatItems(sections).find((item) => item.id === itemId)?.def;
       let effective = patch;
@@ -100,7 +138,24 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
       if (next !== sections) commit(next);
     },
     changeType: (itemId, type) => mapItem(itemId, (def) => changeItemType(def, type)),
-    removeItem: (itemId) => commitStructural(sections.map((section) => ({ ...section, items: section.items.filter((item) => item.id !== itemId) }))),
+    removeItem: (itemId) => {
+      const def = flatItems(sections).find((item) => item.id === itemId)?.def;
+      if (def && !isBlankItem(def)) setRemoval({ kind: "item", id: itemId });
+      else removeItemNow(itemId);
+    },
+    duplicateItem: (itemId) => {
+      const result = duplicateItem(sections, itemId);
+      if (!result) return;
+      commit(result.sections);
+      focusId.current = result.newItemId;
+      for (const message of result.cleared) notify.warning(message);
+    },
+    addItemNextTo: (itemId, where) => {
+      const result = addItemNextTo(sections, itemId, where);
+      if (!result) return;
+      commit(result.sections);
+      focusId.current = result.newItemId;
+    },
     addItem: (sectionId) => commit(sections.map((section) => (section.id === sectionId ? { ...section, items: [...section.items, newItem()] } : section))),
   };
 
@@ -185,6 +240,14 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
     </Tabs>
 
     <ConfirmDialog open={publishOpen} onOpenChange={(open) => { if (!save.isPending) setPublishOpen(open); }} title={`Publicar a versão ${draft.version} para todos os motoristas?`} description="Passa a valer no aplicativo na próxima vez que ele sincronizar; quem já estiver preenchendo continua na versão anterior." confirmLabel="Publicar" tone="default" pending={save.isPending} onConfirm={() => save.mutate(true)} />
+    <ConfirmDialog
+      open={Boolean(removingSection ?? removingItem)}
+      onOpenChange={(open) => { if (!open) setRemoval(undefined); }}
+      title={removingSection ? `Remover a seção “${removalName}”?` : `Remover a questão “${removalName}”?`}
+      description={removingSection ? `${plural(filledItemCount(removingSection), "questão preenchida será removida", "questões preenchidas serão removidas")} junto com a seção. Isso não pode ser desfeito; só deixa de valer para o formulário quando você salvar o rascunho.` : "A questão e tudo o que foi preenchido nela serão removidos. Isso não pode ser desfeito; só deixa de valer para o formulário quando você salvar o rascunho."}
+      confirmLabel="Remover"
+      onConfirm={confirmRemoval}
+    />
     <ConfirmDialog open={blocker.status === "blocked"} onOpenChange={(open) => { if (!open) blocker.reset?.(); }} title="Você tem alterações não salvas. Sair mesmo assim?" description="Se sair agora, o que você mudou neste formulário será perdido." confirmLabel="Sair sem salvar" cancelLabel="Continuar editando" onConfirm={() => blocker.proceed?.()} />
   </div>;
 }

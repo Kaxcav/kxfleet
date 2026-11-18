@@ -1,6 +1,6 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Plus, Trash2 } from "lucide-react";
+import { Copy, GripVertical, Plus, Trash2 } from "lucide-react";
 import { Button, Card, CardContent, Input, Label } from "ui";
 import { AdvancedCode } from "./advanced-code";
 import { ItemCard } from "./item-card";
@@ -30,6 +30,7 @@ export function SectionCard({ section, categories, customFields, targetsFor, pre
             <AdvancedCode id={`${section.id}-code`} value={section.code} disabled={disabled} placeholder="seguranca" onChange={(code) => callbacks.updateSection(section.id, { code })} />
           </div>
         </div>
+        <Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0" aria-label={`Duplicar seção ${name}`} disabled={disabled} onClick={() => callbacks.duplicateSection(section.id)}><Copy aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0" aria-label={`Remover seção ${name}`} disabled={disabled} onClick={() => callbacks.removeSection(section.id)}><Trash2 aria-hidden="true" /></Button>
       </div>
       <div className="mt-5">

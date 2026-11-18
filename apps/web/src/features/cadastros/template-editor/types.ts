@@ -60,6 +60,10 @@ export interface ItemCallbacks {
   updateConfig(itemId: string, patch: Partial<ItemConfig>): void;
   changeType(itemId: string, type: ItemType): void;
   removeItem(itemId: string): void;
+  /** Copia a questão logo abaixo da original e leva o foco para a cópia. */
+  duplicateItem(itemId: string): void;
+  /** Cria uma questão nova e vazia logo acima ou logo abaixo da questão indicada. */
+  addItemNextTo(itemId: string, where: "above" | "below"): void;
   /** Chamado ao terminar de editar o código: reescreve saltos/referências que apontavam para o código antigo. */
   renameItemCode(itemId: string, oldCode: string, newCode: string): void;
 }
@@ -67,6 +71,7 @@ export interface ItemCallbacks {
 export interface SectionCallbacks extends ItemCallbacks {
   updateSection(id: string, patch: Partial<Pick<EditorSection, "code" | "label">>): void;
   removeSection(id: string): void;
+  duplicateSection(id: string): void;
   addItem(sectionId: string): void;
 }
 
