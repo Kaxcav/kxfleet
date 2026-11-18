@@ -59,6 +59,6 @@ export function WorkshopPublicPage({ token }: { token: string }) {
   const patchState = (update: (current: PublicState) => PublicState) => queryClient.setQueryData<PublicState>(key, (current) => (current ? update(current) : current));
   return <FillShell company={{ name: state.order.tenant_name }}>
     <Loaded key={`${state.phase}:${state.quote?.version ?? 0}`} token={token} state={state} patchState={patchState} onRefresh={() => void query.refetch()} />
-    <SecureNote />
+    <SecureNote subject="esta Ordem de Serviço" />
   </FillShell>;
 }

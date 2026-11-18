@@ -71,6 +71,13 @@ func TestOSDeVerdadeCompleteStack(t *testing.T) {
 	require.Equal(t, "internal", found["origin"])
 	require.Equal(t, ncID.String(), found["nc_id"])
 	require.Equal(t, "OSV1A23", found["vehicle_plate"])
+	// a não conformidade virou o primeiro apontamento da O.S. (a O.S. não nasce vazia)
+	require.EqualValues(t, 1, found["appointments_total"], "apontamento criado a partir da NC")
+	det := adm.call(t, http.MethodGet, "/v1/ops/service-orders/"+woID, nil)
+	require.Equal(t, http.StatusOK, det.status, string(det.body))
+	firstAp := det.json(t)["appointments"].([]any)[0].(map[string]any)
+	require.Equal(t, "Freio vazamento", firstAp["name"])
+	require.Equal(t, ncID.String(), firstAp["nc_id"])
 
 	// e no quadro (a NC deixa de ser cartão solto)
 	r = adm.call(t, http.MethodGet, "/v1/ops/boards", nil)

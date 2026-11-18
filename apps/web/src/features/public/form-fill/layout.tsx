@@ -59,8 +59,8 @@ export function TerminalScreen({ view }: { view: Extract<LinkView, { kind: "term
   return <MessageScreen title={view.title} message={view.message} tone={view.situation === "answered" ? "ok" : "neutral"} />;
 }
 
-export function SecureNote() {
-  return <p className="mt-4 flex items-center justify-center gap-1 text-xs text-muted-foreground"><Lock className="size-3.5" aria-hidden="true" />Este link serve só para responder este formulário.</p>;
+export function SecureNote({ subject = "este formulário" }: { subject?: string }) {
+  return <p className="mt-4 flex items-center justify-center gap-1 text-xs text-muted-foreground"><Lock className="size-3.5" aria-hidden="true" />Este link serve só para responder {subject}.</p>;
 }
 
 /** Aviso de erro lido por leitor de tela. */

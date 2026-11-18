@@ -10,7 +10,7 @@ export function OsHeader({ state, unread, onChat }: { state: PublicState; unread
     <h1 className="text-xl font-semibold leading-snug">Pedido de orçamento · O.S. #{order.code}</h1>
     <dl className="mt-3 grid gap-x-4 gap-y-2 text-base sm:grid-cols-2">
       <div><dt className="inline text-muted-foreground">Empresa: </dt><dd className="inline font-medium">{order.tenant_name}</dd></div>
-      <div><dt className="inline text-muted-foreground">CNPJ: </dt><dd className="inline font-medium">{order.tenant_cnpj || "—"}</dd></div>
+      {order.tenant_cnpj ? <div><dt className="inline text-muted-foreground">CNPJ: </dt><dd className="inline font-medium">{order.tenant_cnpj}</dd></div> : null}
       <div><dt className="inline text-muted-foreground">Placa: </dt><dd className="inline font-mono font-medium">{order.vehicle_plate}</dd></div>
       <div><dt className="inline text-muted-foreground">Modelo: </dt><dd className="inline font-medium">{order.vehicle_model || "—"}</dd></div>
     </dl>

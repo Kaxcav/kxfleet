@@ -174,7 +174,7 @@ export function DiagnosticScreen({ token, state, session, onRefresh, onAppointme
     {requote ? <div role="status" className="mb-3 rounded-xl border border-status-warn bg-card p-4"><p className="text-lg font-semibold">{bannerTitle(requote)}</p>{requote.message ? <p className="mt-1 whitespace-pre-line text-base">{requote.message}</p> : null}</div> : null}
     {session.restored ? <p role="status" className="mb-3 rounded-xl border bg-card p-3 text-base">Recuperamos o que você já tinha preenchido.</p> : null}
 
-    <FillCard className="mb-3"><h2 className="text-lg font-semibold">Preencha cada problema</h2><div className="mt-3"><BulkCompliant appointments={state.appointments} session={session} disabled={blocked} /></div></FillCard>
+    {state.appointments.length === 0 ? <FillCard className="mb-3"><h2 className="text-lg font-semibold">Nenhum problema listado</h2><p className="mt-2 text-sm text-muted-foreground">O cliente não listou problemas nesta Ordem de Serviço. Use “Acrescentar outro problema” para orçar o que você encontrou.</p></FillCard> : <FillCard className="mb-3"><h2 className="text-lg font-semibold">Preencha cada problema</h2><div className="mt-3"><BulkCompliant appointments={state.appointments} session={session} disabled={blocked} /></div></FillCard>}
 
     {state.appointments.map((appointment, index) => <ProblemCard key={appointment.id} appointment={appointment} index={index} state={state} session={session} disabled={blocked} />)}
 

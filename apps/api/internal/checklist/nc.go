@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -302,6 +303,17 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 			ActorUserID: &p.UserID}); err != nil {
 			return fmt.Errorf("work-order: histórico: %w", err)
 		}
+		// A não conformidade vira o primeiro apontamento da O.S.: sem isso a O.S. nasce vazia
+		// (nada para o mecânico tratar, nada para a oficina orçar). Categoria = a da O.S.
+		if _, err := tx.Exec(ctx, `
+			insert into service_order_appointments
+			  (tenant_id, service_order_id, name, description, category, critical, nc_id, checklist_id, checklist_item_code, created_by)
+			select o.tenant_id, o.id, $2, nullif($3, ''), o.category, $4, $5, $6, $7, $8
+			  from service_orders o where o.id = $1`,
+			created.ID, ncAppointmentName(nc.ItemCode), nc.Note.String, nc.Severity == "critical",
+			nc.ID, nc.ChecklistID, nc.ItemCode, p.UserID); err != nil {
+			return fmt.Errorf("work-order: apontamento da NC: %w", err)
+		}
 		ops.ApplyRuleToNewOrderTx(ctx, tx, kxdb.Scope{TenantID: p.ActiveTenantID, UserID: p.UserID}, created.ID.String())
 		if err := events.Emit(ctx, tx, events.Event{
 			TenantID: p.ActiveTenantID, Type: "work_order.created",
@@ -334,4 +346,15 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 		return nil, fmt.Errorf("handler create work order: %w", err)
 	}
 	return genapi.CreateWorkOrderFromNC201JSONResponse(mapWorkOrder(wo)), nil
+}
+
+// ncAppointmentName transforma o código do item reprovado ("freio_vazamento") no nome do
+// apontamento ("Freio vazamento"), igual ao que a tela de não conformidades mostra.
+func ncAppointmentName(itemCode string) string {
+	name := strings.TrimSpace(strings.ReplaceAll(itemCode, "_", " "))
+	if name == "" {
+		return "Não conformidade"
+	}
+	r := []rune(name)
+	return strings.ToUpper(string(r[0])) + string(r[1:])
 }
