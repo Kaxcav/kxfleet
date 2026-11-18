@@ -113,6 +113,7 @@ export function clearLocalDraft(store: KeyValueStore | undefined, key: string | 
     store.removeItem(key);
   } catch {
     // Sem acesso ao armazenamento: não há o que apagar.
+    return;
   }
 }
 
@@ -141,5 +142,6 @@ export function purgeStaleDrafts(store: KeyValueStore | undefined, now: number):
     for (const key of stale) store.removeItem(key);
   } catch {
     // Armazenamento indisponível: nada a limpar.
+    return;
   }
 }

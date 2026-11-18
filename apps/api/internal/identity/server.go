@@ -92,7 +92,8 @@ func NewMux(svc *Service, d MuxDeps) (http.Handler, error) {
 			// limites da rota pública por IP e por token + trava de código errado (como o formulário por link)
 			d.Ops.SetPortalProtection(ops.PortalProtection{Limiter: svc.limiter, Attempts: ops.NewPortalAttemptGuard(svc.redis)})
 		}
-		public := []func(http.Handler) http.Handler{}
+		// o limite por IP vem antes do portão: o portão consulta o banco a cada pedido
+		public := []func(http.Handler) http.Handler{d.Ops.PublicIPLimit()}
 		opsChain := []func(http.Handler) http.Handler{svc.Authenticate, svc.ReadRateLimit}
 		if d.Access != nil {
 			// portões da Central de controle: portais por token e rotas /ops por padrão de rota

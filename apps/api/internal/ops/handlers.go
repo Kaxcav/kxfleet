@@ -109,11 +109,7 @@ func (a *API) Routes() http.Handler {
 
 func (a *API) PublicRoutes() http.Handler {
 	r := chi.NewRouter()
-	ipLimit := a.portal.IPLimit
-	if ipLimit <= 0 {
-		ipLimit = portalIPLimit
-	}
-	r.Use(portalHeaders, a.portalLimit("ip", ipLimit, time.Minute, portalIPKey))
+	r.Use(portalHeaders, a.PublicIPLimit())
 	r.Route("/{scope}/{token}", func(r chi.Router) {
 		r.Use(a.portalLimit("token", portalTokenLimit, time.Minute, portalTokenKey))
 		r.Get("/", a.getExternalPortal)

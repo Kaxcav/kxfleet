@@ -15,6 +15,9 @@ import (
 
 // TestPortalContentAcceptance confere O QUE cada portal público devolve: validade real do
 // link, ausência de campos internos e cabeçalho da O.S. para a oficina.
+// Documento fictício da empresa do teste: o portal só precisa devolver o que foi cadastrado.
+const fictitiousCompanyDoc = "DOC-FICTICIO-EMPRESA"
+
 func TestPortalContentAcceptance(t *testing.T) {
 	ctx := context.Background()
 	env := newTestEnv(t)
@@ -23,7 +26,7 @@ func TestPortalContentAcceptance(t *testing.T) {
 	require.NoError(t, env.pools.Worker.QueryRow(ctx,
 		`insert into partners (slug, name) values ('partner-cnt', 'Parceiro Cnt') returning id`).Scan(&partnerID))
 	require.NoError(t, env.pools.Worker.QueryRow(ctx,
-		`insert into tenants (partner_id, slug, name, cnpj) values ($1, 'tenant-cnt', 'Transportes Cnt', '12.345.678/0001-90') returning id`, partnerID).Scan(&tenantA))
+		`insert into tenants (partner_id, slug, name, cnpj) values ($1, 'tenant-cnt', 'Transportes Cnt', $2) returning id`, partnerID, fictitiousCompanyDoc).Scan(&tenantA))
 	require.NoError(t, env.pools.Worker.QueryRow(ctx,
 		`insert into units (tenant_id, code, name) values ($1, 'UND-CNT', 'Filial Cnt') returning id`, tenantA).Scan(&unitA))
 	require.NoError(t, env.pools.Worker.QueryRow(ctx,
@@ -85,7 +88,7 @@ func TestPortalContentAcceptance(t *testing.T) {
 		p, err := env.svc.ResolveExternalPortal(ctx, "os_external", order.ExternalToken)
 		require.NoError(t, err)
 		require.Equal(t, "Transportes Cnt", p.TenantName)
-		require.Equal(t, "12.345.678/0001-90", p.Data["tenant_cnpj"])
+		require.Equal(t, fictitiousCompanyDoc, p.Data["tenant_cnpj"])
 		require.Equal(t, "CNT1A23", p.Data["vehicle_plate"])
 		require.Equal(t, "FH 460", p.Data["vehicle_model"])
 		require.Equal(t, order.Code, p.Data["work_order_code"])

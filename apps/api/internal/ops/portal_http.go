@@ -8,6 +8,7 @@ package ops
 // para o Redis em claro.
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -93,6 +94,32 @@ func (a *API) portalLimit(scope string, max int, window time.Duration, key func(
 		}, max, window, func(w http.ResponseWriter, r *http.Request, _ auth.Decision) {
 			httpx.TooMany(w, r, httpx.CodeRateLimited, "Muitas requisições. Aguarde um instante e tente de novo.")
 		})(next)
+	}
+}
+
+type portalIPLimitedKey struct{}
+
+// PublicIPLimit é o limite por IP das rotas públicas, para ser posto ANTES do portão
+// da Central de controle. O portão consulta o banco para achar a empresa dona do link;
+// com o limite na frente, uma rajada de pedidos é barrada antes de chegar ao banco.
+// PublicRoutes aplica o mesmo limite quando é servido sem ele, e o pedido que já passou
+// por aqui não é contado de novo.
+func (a *API) PublicIPLimit() func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		max := a.portal.IPLimit
+		if max <= 0 {
+			max = portalIPLimit
+		}
+		counted := a.portalLimit("ip", max, time.Minute, portalIPKey)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), portalIPLimitedKey{}, true)))
+		}))
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Context().Value(portalIPLimitedKey{}) != nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+			counted.ServeHTTP(w, r)
+		})
 	}
 }
 

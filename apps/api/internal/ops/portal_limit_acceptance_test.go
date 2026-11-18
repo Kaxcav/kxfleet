@@ -130,6 +130,27 @@ func TestPortalLimitsAcceptance(t *testing.T) {
 		require.Equal(t, http.StatusNotFound, do(h, http.MethodGet, "/quote_supplier/ip-token-9", "198.51.100.4", nil, nil).Code)
 	})
 
+	t.Run("limite por IP na frente do portão barra antes de chegar adiante e não conta em dobro", func(t *testing.T) {
+		small := ops.NewAPI(env.svc)
+		small.SetPortalProtection(ops.PortalProtection{Limiter: auth.NewLimiter(rdb), IPLimit: 3})
+		reached := 0
+		gate := func(next http.Handler) http.Handler { // faz as vezes do portão da Central de controle
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				reached++
+				next.ServeHTTP(w, r)
+			})
+		}
+		h := small.PublicIPLimit()(gate(small.PublicRoutes()))
+		for i := 0; i < 3; i++ {
+			rec := do(h, http.MethodGet, "/quote_supplier/frente-"+strconv.Itoa(i), "198.51.100.7", nil, nil)
+			require.Equal(t, http.StatusNotFound, rec.Code, "o limite é 3: com contagem em dobro o 2o pedido já seria 429")
+		}
+		require.Equal(t, 3, reached)
+		rec := do(h, http.MethodGet, "/quote_supplier/frente-9", "198.51.100.7", nil, nil)
+		require.Equal(t, http.StatusTooManyRequests, rec.Code)
+		require.Equal(t, 3, reached, "o pedido barrado não chega ao portão")
+	})
+
 	t.Run("código errado: 5 erros em 15 min travam o link (até o código certo), outro link não", func(t *testing.T) {
 		secretB32, _, err := env.svc.EnrollBudget2FA(ctx, scopeA)
 		require.NoError(t, err)
