@@ -7,6 +7,7 @@ import { Button, Card, CardContent, CardHeader, CardTitle, ChecklistItemRow, Pho
 import { api, apiBaseUrl } from "../../lib/api";
 import { unwrap, useBusinessContext, type ChecklistDetail } from "../shared/api";
 import { downloadFile } from "../shared/download";
+import { ACCESS_KEYS, useAccess } from "../../lib/access-projection";
 import { ErrorState, formatDateTime, PageHeader, PageSkeleton } from "../shared/states";
 import { ChecklistMap } from "./checklist-map";
 import { LGPD_CATEGORIES } from "../../lib/enterprise-lgpd";
@@ -21,6 +22,7 @@ const MASK_PLACEHOLDER = "•••••••••••• [SIGILOSO LGPD]";
 type DetailItem = ChecklistDetail["items"][number];
 
 export function ChecklistDetailPage() {
+  const canPdf = useAccess().isEnabled(ACCESS_KEYS.laudoPdf);
   const { id } = useParams({ from: "/_authenticated/checklists/$id" });
   const [photoIndex, setPhotoIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -85,9 +87,11 @@ export function ChecklistDetailPage() {
         actions={
           <div className="flex flex-wrap gap-2 items-center">
             <StatusBadge status={checklist.result} />
-            <Button variant="outline" onClick={() => pdf.mutate()} disabled={pdf.isPending} title="Baixar o laudo em PDF (dados sigilosos omitidos pelo Hard Gate DLP no servidor)">
-              <FileDown className="size-4 mr-1" /> {pdf.isPending ? "Gerando…" : "Baixar PDF"}
-            </Button>
+            {canPdf ? (
+              <Button variant="outline" onClick={() => pdf.mutate()} disabled={pdf.isPending} title="Baixar o laudo em PDF (dados sigilosos omitidos pelo Hard Gate DLP no servidor)">
+                <FileDown className="size-4 mr-1" /> {pdf.isPending ? "Gerando…" : "Baixar PDF"}
+              </Button>
+            ) : null}
           </div>
         }
       />

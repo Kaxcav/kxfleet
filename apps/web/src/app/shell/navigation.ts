@@ -1,12 +1,13 @@
 import type { LucideIcon } from "lucide-react";
+import { isPathEnabled } from "../../features/controle/menu-map";
 import {
   Activity, Bell, Building2, ChartNoAxesCombined, ClipboardCheck,
   ClipboardList, Database, FileClock, History, KeyRound, LayoutDashboard, Package,
   Palette, ScrollText, Settings2, ShieldCheck, Store, Truck, Users,
-  Warehouse, Wrench, TriangleAlert, CalendarClock, Receipt, BrainCircuit, ShoppingCart, Workflow, UsersRound,
+  Warehouse, Wrench, TriangleAlert, SlidersHorizontal, CalendarClock, Receipt, BrainCircuit, ShoppingCart, Workflow, UsersRound,
 } from "lucide-react";
 
-export interface NavigationItem { to: string; label: string; icon: LucideIcon }
+export interface NavigationItem { to: string; label: string; icon: LucideIcon; adminOnly?: boolean }
 export interface NavigationGroup { label: string; items: NavigationItem[] }
 
 export const navigation: NavigationGroup[] = [
@@ -25,6 +26,7 @@ export const navigation: NavigationGroup[] = [
     { to: "/modulos/cadastros-avancados", label: "Condutores & Comunicação", icon: UsersRound },
   ] },
   { label: "Configurações", items: [
+    { to: "/configuracoes/controle", label: "Central de controle", icon: SlidersHorizontal, adminOnly: true },
     { to: "/configuracoes/marca", label: "Marca, Layout & O365", icon: Palette },
     { to: "/configuracoes/sso", label: "SSO / Entra ID", icon: KeyRound },
     { to: "/configuracoes/budget-2fa", label: "2FA de Orçamento", icon: ShieldCheck },
@@ -49,3 +51,18 @@ export const navigation: NavigationGroup[] = [
 ];
 
 export const developerItem: NavigationItem = { to: "/dev/ui", label: "Galeria de UI", icon: FileClock };
+
+export interface NavigationVisibility { modules: Record<string, boolean> | undefined; isAdmin: boolean }
+
+/**
+ * Menu visível para o usuário: esconde "só admin" de quem não é admin e telas cujas chaves
+ * estão desligadas. Sem projeção (carregando/falhou) o menu fica como era: o servidor recusa.
+ */
+export function visibleNavigation(groups: NavigationGroup[], visibility: NavigationVisibility): NavigationGroup[] {
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => (!item.adminOnly || visibility.isAdmin) && isPathEnabled(item.to, visibility.modules)),
+    }))
+    .filter((group) => group.items.length > 0);
+}

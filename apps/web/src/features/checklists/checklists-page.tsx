@@ -7,6 +7,7 @@ import { Badge, Button, Card, EmptyState, Skeleton, StatusBadge, Tabs, TabsList,
 import { api, apiBaseUrl } from "../../lib/api";
 import { dateTimeEnd, dateTimeStart, periodDates, unwrap, useBusinessContext } from "../shared/api";
 import { downloadFile } from "../shared/download";
+import { ACCESS_KEYS, useAccess } from "../../lib/access-projection";
 import { FilterSelect } from "../shared/filters";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
@@ -18,6 +19,7 @@ const resultOptions = [
 ];
 
 export function ChecklistsPage() {
+  const canExport = useAccess().isEnabled(ACCESS_KEYS.exportarPlanilha);
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
   const sentinel = useRef<HTMLDivElement>(null);
@@ -110,7 +112,7 @@ export function ChecklistsPage() {
       <PageHeader
         title="Vistorias (Checklists)"
         description="Inspeções pré-viagem e pós-viagem realizadas no aplicativo móvel (offline-first), sincronizadas aqui com fotos georreferenciadas, assinatura digital, hash SHA-256 e exportação de laudo em PDF/Excel."
-        actions={
+        actions={canExport ? (
           <Button
             variant="outline"
             disabled={exportExcel.isPending}
@@ -119,7 +121,7 @@ export function ChecklistsPage() {
             <FileSpreadsheet className="size-4" aria-hidden="true" />
             {exportExcel.isPending ? "Exportando…" : "Exportar Excel"}
           </Button>
-        }
+        ) : undefined}
       />
 
       <Tabs defaultValue="grid" className="w-full">

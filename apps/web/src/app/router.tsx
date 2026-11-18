@@ -2,12 +2,14 @@ import {
   createRootRouteWithContext, createRoute, createRouter, lazyRouteComponent,
   Link, notFound, Outlet, redirect, useParams,
 } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import { Button, EmptyState, Skeleton } from "ui";
 import { CircleX } from "lucide-react";
 import { ApiError } from "../lib/api";
 import { bootstrapQueryOptions } from "../lib/auth";
 import { Shell } from "./shell/shell";
+import { ModuleGate } from "../features/controle/module-gate";
 import type { AppSearch } from "../features/shared/search";
 
 const LoginPage = lazyRouteComponent(() => import("../routes/login"), "LoginPage");
@@ -41,6 +43,7 @@ const AlmoxarifadoPage = lazyRouteComponent(() => import("../features/modulos/al
 const PreventivaPage = lazyRouteComponent(() => import("../features/modulos/preventiva-page"), "PreventivaPage");
 const PortalDistribuidorPage = lazyRouteComponent(() => import("../features/modulos/portal-distribuidor-page"), "PortalDistribuidorPage");
 const FinanceiroPage = lazyRouteComponent(() => import("../features/modulos/financeiro-page"), "FinanceiroPage");
+const ControlePage = lazyRouteComponent(() => import("../features/controle/controle-page"), "ControlePage");
 const IaInspecaoPage = lazyRouteComponent(() => import("../features/modulos/ia-inspecao-page"), "IaInspecaoPage");
 const AquisicoesPage = lazyRouteComponent(() => import("../features/modulos/aquisicoes-page"), "AquisicoesPage");
 const OrquestradorPage = lazyRouteComponent(() => import("../features/modulos/orquestrador-page"), "OrquestradorPage");
@@ -83,8 +86,16 @@ const protectedRoute = createRoute({
   component: Shell,
 });
 
-function feature<const Path extends string>(path: Path, component: ReturnType<typeof lazyRouteComponent>) {
-  return createRoute({ getParentRoute: () => protectedRoute, path, component });
+type LazyPage = ReturnType<typeof lazyRouteComponent>;
+/** Envolve a página no portão da Central de controle, preservando o preload da rota. */
+function guarded(path: string, component: LazyPage): LazyPage {
+  const Page = component as unknown as (props: object) => ReactNode;
+  const Guarded = (props: object) => <ModuleGate path={path}><Page {...props} /></ModuleGate>;
+  return Object.assign(Guarded, { preload: component.preload }) as unknown as LazyPage;
+}
+
+function feature<const Path extends string>(path: Path, component: LazyPage) {
+  return createRoute({ getParentRoute: () => protectedRoute, path, component: guarded(path, component) });
 }
 
 const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", component: LoginPage });
@@ -115,6 +126,7 @@ const featureRoutes = [
   feature("/cadastros/templates", TemplatesPage), feature("/cadastros/templates/$id", TemplateEditorPage),
   feature("/configuracoes/marca", MarcaPage), feature("/configuracoes/sso", SsoPage), feature("/configuracoes/budget-2fa", Budget2faPage), feature("/configuracoes/notificacoes", NotificacoesPage),
   feature("/configuracoes/retencao", RetencaoPage), feature("/configuracoes/auditoria", AuditoriaPage),
+  feature("/configuracoes/controle", ControlePage), feature("/brainstorming", ControlePage),
   feature("/modulos/gestao-diaria", GestaoDiariaPage), feature("/modulos/pecas", PecasPage),
   feature("/modulos/almoxarifado", AlmoxarifadoPage),
   feature("/modulos/preventiva", PreventivaPage),

@@ -1,6 +1,7 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "contracts/gen/ts/types";
 import { applyBranding, cacheBranding } from "./branding";
+import { isModuleDisabledProblem, MODULE_DISABLED_MESSAGE } from "./module-disabled";
 
 export type Bootstrap = components["schemas"]["Bootstrap"];
 export type LoginResponse = components["schemas"]["LoginResponse"];
@@ -17,9 +18,12 @@ let unauthorizedListener: (() => void) | undefined;
 
 export class ApiError extends Error {
   constructor(public readonly status: number, public readonly problem?: Problem) {
-    super(problem?.detail ?? problem?.title ?? `Falha na API (${status})`);
+    super(isModuleDisabledProblem(problem) ? MODULE_DISABLED_MESSAGE : problem?.detail ?? problem?.title ?? `Falha na API (${status})`);
     this.name = "ApiError";
   }
+
+  /** Função desligada pela Central de controle (403 com code `module_disabled`). */
+  get moduleDisabled(): boolean { return isModuleDisabledProblem(this.problem); }
 }
 
 export function errorFrom(status: number, error: unknown): ApiError {

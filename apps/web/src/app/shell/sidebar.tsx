@@ -3,7 +3,8 @@ import { LogOut, PanelLeftClose, PanelLeftOpen, ShieldCheck } from "lucide-react
 import { Button, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "ui";
 import { cn } from "cn";
 import type { Bootstrap } from "../../lib/api";
-import { developerItem, navigation } from "./navigation";
+import { developerItem } from "./navigation";
+import { useVisibleNavigation } from "./use-visible-navigation";
 import type { AppSearch } from "../../features/shared/search";
 
 interface SidebarContentProps {
@@ -74,6 +75,7 @@ export function SidebarContent({
   onCollapse,
   onLogout,
 }: SidebarContentProps) {
+  const navigation = useVisibleNavigation();
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground transition-colors duration-200 select-none">
       <Brand bootstrap={bootstrap} collapsed={collapsed} />

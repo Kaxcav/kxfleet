@@ -34,6 +34,7 @@ import { applyBranding } from "../../lib/branding";
 import { useTheme } from "../theme";
 import type { StreamStatus } from "../../lib/sse";
 import { navigation } from "./navigation";
+import { useVisibleNavigation } from "./use-visible-navigation";
 import type { AppSearch } from "../../features/shared/search";
 import { useEnterpriseStore } from "../../lib/enterprise-lgpd";
 
@@ -48,6 +49,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const visibleNavigation = useVisibleNavigation();
   const { theme, toggleTheme } = useTheme();
   const [commandOpen, setCommandOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -340,7 +342,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
         <CommandList>
           <CommandEmpty>Pressione Enter para localizar veículos na frota.</CommandEmpty>
           <CommandGroup heading="Módulos Operacionais">
-            {navigation
+            {visibleNavigation
               .flatMap((group) => group.items)
               .map((item) => (
                 <CommandItem
