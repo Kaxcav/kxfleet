@@ -1,5 +1,6 @@
 import type { DataScope } from "../../src/db/scope";
-import { draftToPayload, type InspectionDraft, type OutboxEntry, type ReferenceDelta, type StoredSession, type Vehicle } from "../../src/types";
+import { type InspectionDraft, type OutboxEntry, type ReferenceDelta, type StoredSession, type Vehicle } from "../../src/types";
+import { draftToPayload } from "../../src/features/vistoria/payload";
 
 export const scopeA: DataScope = { userId: "user-a", tenantId: "tenant-a", deviceId: "device-a" };
 export const scopeB: DataScope = { userId: "user-b", tenantId: "tenant-b", deviceId: "device-b" };

@@ -100,6 +100,9 @@ export function Field({
   autoCapitalize = "none",
   multiline = false,
   testID,
+  prefix,
+  suffix,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -110,25 +113,40 @@ export function Field({
   autoCapitalize?: "none" | "sentences" | "words" | "characters";
   multiline?: boolean;
   testID?: string;
+  /** Texto fixo antes do valor (ex.: "R$"). */
+  prefix?: string;
+  /** Texto fixo depois do valor (ex.: "h"). */
+  suffix?: string;
+  maxLength?: number;
 }) {
   const colors = useColors();
+  const input = (
+    <TextInput
+      accessibilityLabel={label}
+      testID={testID}
+      value={value}
+      onChangeText={onChangeText}
+      placeholder={placeholder}
+      placeholderTextColor={colors.mutedForeground}
+      secureTextEntry={secureTextEntry}
+      keyboardType={keyboardType}
+      autoCapitalize={autoCapitalize}
+      multiline={multiline}
+      maxLength={maxLength}
+      maxFontSizeMultiplier={1.5}
+      style={[styles.input, multiline && styles.multiline, prefix || suffix ? styles.flex : undefined, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.input }]}
+    />
+  );
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: colors.foreground }]}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        testID={testID}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.mutedForeground}
-        secureTextEntry={secureTextEntry}
-        keyboardType={keyboardType}
-        autoCapitalize={autoCapitalize}
-        multiline={multiline}
-        maxFontSizeMultiplier={1.5}
-        style={[styles.input, multiline && styles.multiline, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.input }]}
-      />
+      {prefix || suffix ? (
+        <View style={styles.affixRow}>
+          {prefix ? <Text style={[styles.affix, { color: colors.mutedForeground }]}>{prefix}</Text> : null}
+          {input}
+          {suffix ? <Text style={[styles.affix, { color: colors.mutedForeground }]}>{suffix}</Text> : null}
+        </View>
+      ) : input}
     </View>
   );
 }
@@ -185,5 +203,7 @@ const styles = StyleSheet.create({
   badgeText: { fontSize: tokens.typography.size12, fontWeight: tokens.typography.semibold },
   banner: { padding: tokens.spacing[3], borderRadius: tokens.light.radius },
   message: { fontSize: tokens.typography.size14, lineHeight: 21 },
+  affixRow: { flexDirection: "row", alignItems: "center", gap: tokens.spacing[2] },
+  affix: { fontSize: tokens.typography.size16, fontWeight: tokens.typography.medium },
   divider: { height: 1, width: "100%" },
 });

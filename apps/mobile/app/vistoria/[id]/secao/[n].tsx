@@ -1,11 +1,13 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useState } from "react";
-import { Text, View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { View } from "react-native";
 
 import { getDraft, saveDraft } from "../../../../src/db/database";
-import { parseDecimalInput, validContractNumber } from "../../../../src/features/vistoria/number";
-import { answerKey, type Answer, type DraftAnswer, type InspectionDraft, type TemplateItem } from "../../../../src/types";
-import { Button, Card, Field, Header, Message, OfflineBanner, Screen } from "../../../../src/ui/components";
+import { ItemView } from "../../../../src/features/vistoria/items/ItemView";
+import { nextReachableSection } from "../../../../src/features/vistoria/path";
+import { draftReachable, validateItem } from "../../../../src/features/vistoria/validation";
+import { answerKey, type DraftAnswer, type InspectionDraft } from "../../../../src/types";
+import { Button, Header, Message, OfflineBanner, Screen } from "../../../../src/ui/components";
 import { tokens, useColors } from "../../../../src/ui/theme";
 import { useAppStore } from "../../../../src/store/app";
 
@@ -34,70 +36,30 @@ export default function SectionScreen() {
     await saveDraft(next);
   };
 
-  const respond = async (item: TemplateItem, answer: Answer) => {
-    if (!draft || !section) return;
-    const key = answerKey(section.code, item.code);
-    const previous = draft.answers[key];
-    const nextAnswer: DraftAnswer = {
-      sectionCode: section.code,
-      itemCode: item.code,
-      answer,
-      valueNumber: item.type === "number" ? previous?.valueNumber ?? null : null,
-      valueText: answer === "nok" ? previous?.valueText ?? "" : item.type === "text" ? previous?.valueText ?? "" : null,
-      ...(item.type === "number" ? { numberInput: previous?.numberInput ?? "", numberInvalid: previous?.numberInvalid ?? false } : {}),
-    };
-    await persist({ ...draft, answers: { ...draft.answers, [key]: nextAnswer }, status: "in_progress" });
-  };
+  // Recalcula o caminho a cada resposta; as respostas de itens que saíram dele ficam no rascunho
+  // (o usuário pode voltar atrás) e só são podadas em draftToPayload.
+  const reachable = useMemo(() => (draft ? draftReachable(draft) : new Set<string>()), [draft]);
 
-  const changeValue = async (item: TemplateItem, value: string) => {
+  const change = async (next: DraftAnswer) => {
     if (!draft || !section) return;
-    const key = answerKey(section.code, item.code);
-    const previous = draft.answers[key];
-    if (!previous) return;
-    const parsed = item.type === "number" ? parseDecimalInput(value) : undefined;
-    await persist({
-      ...draft,
-      answers: {
-        ...draft.answers,
-        [key]: {
-          ...previous,
-          valueNumber: parsed?.value ?? null,
-          valueText: item.type === "text" || previous.answer === "nok" ? value : null,
-          ...(parsed ? { numberInput: value, numberInvalid: !parsed.valid } : {}),
-        },
-      },
-    });
+    await persist({ ...draft, answers: { ...draft.answers, [answerKey(section.code, next.itemCode)]: next }, status: "in_progress" });
   };
 
   const next = () => {
     if (!draft || !section) return;
+    const now = new Date();
     for (const item of section.items) {
-      if (item.type === "photo" || item.type === "signature") continue;
-      const answer = draft.answers[answerKey(section.code, item.code)];
-      if (item.required !== false && !answer) {
-        setError(`Responda “${item.label}” antes de continuar.`);
-        return;
-      }
-      if (answer && item.type === "number" && !validContractNumber(answer.valueNumber, answer.numberInvalid)) {
-        setError(`Informe um número finito válido em “${item.label}”. Use vírgula ou ponto para decimais.`);
-        return;
-      }
-      if (answer && item.type === "text" && item.required !== false && !answer.valueText?.trim()) {
-        setError(`Informe o texto em “${item.label}”.`);
-        return;
-      }
-      if (answer?.answer === "nok" && !answer.valueText?.trim()) {
-        setError(`Descreva a não conformidade em “${item.label}” antes de continuar.`);
-        return;
-      }
-      if (answer?.answer === "nok" && item.photo_required_on_nok && !draft.photos.some((photo) => photo.itemCode === item.code)) {
-        setError(`Tire uma foto de “${item.label}” antes de continuar.`);
+      if (!reachable.has(item.code)) continue;
+      const message = validateItem(item, draft.answers[answerKey(section.code, item.code)], draft.photos.filter((photo) => photo.itemCode === item.code), now);
+      if (message) {
+        setError(message);
         return;
       }
     }
     setError("");
-    const destination = sectionNumber + 1 < draft.schema.sections.length
-      ? { pathname: "/vistoria/[id]/secao/[n]" as const, params: { id: draft.id, n: String(sectionNumber + 1) } }
+    const target = nextReachableSection(draft.schema, reachable, sectionNumber);
+    const destination = target >= 0
+      ? { pathname: "/vistoria/[id]/secao/[n]" as const, params: { id: draft.id, n: String(target) } }
       : { pathname: "/vistoria/[id]/finalizar" as const, params: { id: draft.id } };
     router.push(destination);
   };
@@ -114,74 +76,22 @@ export default function SectionScreen() {
         <View style={{ height: 8, width: `${progress}%`, backgroundColor: colors.primary, borderRadius: tokens.light.radius }} />
       </View>
       {!online ? <OfflineBanner /> : null}
-      {section.items.map((item) => {
-        const answer = draft.answers[answerKey(section.code, item.code)];
-        const photos = draft.photos.filter((photo) => photo.itemCode === item.code);
-        return (
-          <Card key={item.code}>
-            <Text style={{ color: colors.foreground, fontSize: tokens.typography.size16, fontWeight: tokens.typography.semibold }}>{item.label}</Text>
-            {item.type === "photo" || item.type === "signature" ? (
-              <Message text="Este item é registrado na etapa de evidências da vistoria." />
-            ) : (
-              <>
-                {item.type !== "number" && item.type !== "text" ? (
-                  <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
-                    {(["ok", "nok", ...(item.type === "ok_nok_na" ? ["na" as const] : [])] as Answer[]).map((option) => {
-                      const label = option === "ok" ? "OK" : option === "nok" ? "NOK" : "N.A.";
-                      const selected = answer?.answer === option;
-                      return (
-                        <Button
-                          key={option}
-                          label={`${label}${selected ? " ✓" : ""}`}
-                          testID={`answer-${section.code}-${item.code}-${option}`}
-                          variant={selected ? "primary" : "secondary"}
-                          style={{ flex: 1, paddingHorizontal: tokens.spacing[2] }}
-                          onPress={() => void respond(item, option)}
-                        />
-                      );
-                    })}
-                  </View>
-                ) : null}
-                {item.type === "number" || item.type === "text" ? (
-                  <>
-                    {!answer ? <Button label="Preencher item" variant="secondary" onPress={() => void respond(item, "ok")} /> : null}
-                    <Field
-                      label={item.type === "number" ? "Valor numérico" : "Texto"}
-                      testID={`value-${section.code}-${item.code}`}
-                      value={item.type === "number" ? answer?.numberInput ?? answer?.valueNumber?.toString() ?? "" : answer?.valueText ?? ""}
-                      onChangeText={(value) => void changeValue(item, value)}
-                      keyboardType={item.type === "number" ? "decimal-pad" : "default"}
-                      multiline={item.type === "text"}
-                    />
-                  </>
-                ) : null}
-                {answer?.answer === "nok" ? (
-                  <>
-                    <Field
-                      label="Observação da não conformidade"
-                      testID={`note-${section.code}-${item.code}`}
-                      value={answer.valueText ?? ""}
-                      onChangeText={(value) => void changeValue(item, value)}
-                      placeholder="Descreva o que foi encontrado"
-                      multiline
-                    />
-                    <Button
-                      label={photos.length ? `Adicionar outra foto (${photos.length})` : item.photo_required_on_nok ? "Tirar foto obrigatória" : "Adicionar foto"}
-                      testID={`photo-${section.code}-${item.code}`}
-                      variant="secondary"
-                      onPress={() => router.push({ pathname: "/vistoria/[id]/foto/[item]", params: { id: draft.id, item: item.code } })}
-                    />
-                  </>
-                ) : null}
-              </>
-            )}
-          </Card>
-        );
-      })}
+      {section.items.filter((item) => reachable.has(item.code)).map((item) => (
+        <ItemView
+          key={item.code}
+          item={item}
+          sectionCode={section.code}
+          answer={draft.answers[answerKey(section.code, item.code)]}
+          photos={draft.photos.filter((photo) => photo.itemCode === item.code)}
+          onChange={(value) => void change(value)}
+          onAddPhoto={() => router.push({ pathname: "/vistoria/[id]/foto/[item]", params: { id: draft.id, item: item.code } })}
+        />
+      ))}
+      {section.items.every((item) => !reachable.has(item.code)) ? <Message text="Nenhum item desta seção se aplica às respostas anteriores." /> : null}
       {error ? <Message text={error} error /> : null}
       <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
         <Button label="Voltar" variant="secondary" style={{ flex: 1 }} onPress={() => router.back()} />
-        <Button label={sectionNumber + 1 === draft.schema.sections.length ? "Finalizar" : "Próxima seção"} testID="next-section" style={{ flex: 2 }} onPress={next} />
+        <Button label={nextReachableSection(draft.schema, reachable, sectionNumber) < 0 ? "Finalizar" : "Próxima seção"} testID="next-section" style={{ flex: 2 }} onPress={next} />
       </View>
     </Screen>
   );

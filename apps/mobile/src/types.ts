@@ -36,6 +36,10 @@ export interface DraftAnswer {
   valueText: string | null;
   numberInput?: string;
   numberInvalid?: boolean;
+  /** Códigos das opções escolhidas (single_choice/dropdown/os_category/multiple_choice). Ausente em rascunhos antigos. */
+  valueOptions?: string[];
+  /** Resposta estruturada (os_appointment, part_items, change_operation). Ausente em rascunhos antigos. */
+  valueJson?: Record<string, unknown>;
 }
 
 export interface CapturedPhoto {
@@ -135,47 +139,4 @@ export interface StoredSession {
 
 export function answerKey(sectionCode: string, itemCode: string): string {
   return `${sectionCode}:${itemCode}`;
-}
-
-export function draftToPayload(draft: InspectionDraft): ChecklistPayload {
-  if (!draft.completedAt || !draft.signature) {
-    throw new Error("A vistoria precisa estar finalizada e assinada.");
-  }
-
-  const photos: SyncPhoto[] = draft.photos.map((photo) => ({
-    client_photo_id: photo.id,
-    item_code: photo.itemCode,
-    sha256: photo.sha256,
-    bytes: photo.bytes,
-    content_type: photo.contentType,
-    taken_at: photo.takenAt,
-  }));
-  const signature: SyncSignature = {
-    sha256: draft.signature.sha256,
-    bytes: draft.signature.bytes,
-    content_type: "image/png",
-  };
-
-  return {
-    client_id: draft.id,
-    template_version_id: draft.templateVersionId,
-    vehicles: draft.vehicles.map((vehicle, index) => ({
-      vehicle_id: vehicle.id,
-      role: index === 0 ? "primary" : "trailer",
-    })),
-    started_at: draft.startedAt,
-    completed_at: draft.completedAt,
-    ...(draft.geoStart ? { geo_start: draft.geoStart } : {}),
-    ...(draft.geoEnd ? { geo_end: draft.geoEnd } : {}),
-    odometer_km: draft.odometerKm,
-    items: Object.values(draft.answers).map((item) => ({
-      section_code: item.sectionCode,
-      item_code: item.itemCode,
-      answer: item.answer,
-      value_number: item.valueNumber,
-      value_text: item.valueText,
-    })),
-    photos,
-    signature,
-  };
 }

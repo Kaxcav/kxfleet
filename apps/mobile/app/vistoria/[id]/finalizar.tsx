@@ -7,10 +7,11 @@ import { v7 as uuidv7 } from "uuid";
 
 import { enqueueInspection, getDraft, saveDraft } from "../../../src/db/database";
 import { base64ToBytes, sha256Bytes } from "../../../src/lib/binary";
-import { inspectionProgress, validateInspection } from "../../../src/features/vistoria/validation";
+import { inspectionProgress, inspectionSummary, validateInspection } from "../../../src/features/vistoria/validation";
 import { useAppStore } from "../../../src/store/app";
 import { withPayloadHash } from "../../../src/sync/hash";
-import { draftToPayload, type InspectionDraft, type OutboxEntry } from "../../../src/types";
+import { type InspectionDraft, type OutboxEntry } from "../../../src/types";
+import { draftToPayload } from "../../../src/features/vistoria/payload";
 import { Button, Card, Header, Message, OfflineBanner, Screen } from "../../../src/ui/components";
 import { tokens, useColors } from "../../../src/ui/theme";
 
@@ -93,13 +94,14 @@ export default function FinishScreen() {
 
   if (!draft) return <Screen><Header title="Finalizar vistoria" /><Message text="Abrindo o resumo salvo…" /></Screen>;
   const progress = inspectionProgress(draft);
+  const summary = inspectionSummary(draft);
   return (
     <Screen>
       <Header title="Finalizar vistoria" subtitle={`${draft.vehicles.map((vehicle) => vehicle.plate).join(" + ")} · ${progress.answered}/${progress.total} itens`} />
       {!online ? <OfflineBanner /> : null}
       <Card>
         <Text style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>Resumo</Text>
-        <Text style={{ color: colors.mutedForeground }}>{draft.photos.length} fotos · {Object.values(draft.answers).filter((answer) => answer.answer === "nok").length} não conformidades</Text>
+        <Text style={{ color: colors.mutedForeground }}>{summary.photos} fotos · {summary.nonConformities} não conformidades</Text>
         <Text style={{ color: colors.mutedForeground }}>Início: {new Date(draft.startedAt).toLocaleString("pt-BR")}</Text>
       </Card>
       <Card>
