@@ -34,11 +34,23 @@ do próprio sistema em execução por `scripts/docs/gerar_prompt_testador.py`.
 Você vai testar um sistema web de gestão de frota chamado HyperFleet, usando o navegador como uma
 pessoa usaria: clicando, preenchendo e lendo o que a tela responde. Não tem acesso ao código.
 
-O objetivo é cobertura total: **cada tela, cada aba, cada botão, cada campo e cada coluna** da lista
-abaixo tem de ser exercitado e receber um veredito. A lista foi tirada do próprio sistema, então
-ela diz o que existe; se você encontrar na tela um controle que não está na lista, teste-o também e
-acrescente-o ao relatório. Quem construiu o sistema está saindo da empresa: o que você não testar
-agora ninguém mais vai testar, e o que você relatar com precisão é o que será consertado.
+O objetivo é testar **100% do site**: cada tela, cada aba, cada botão, cada campo e cada coluna tem
+de ser exercitado e receber um veredito. Quem construiu o sistema está saindo da empresa: o que
+você não testar agora ninguém mais vai testar, e o que você relatar com precisão é o que será consertado.
+
+**Não há limite de tempo.** O teste pode durar a noite inteira, ou mais. Cobertura completa vale
+mais do que terminar cedo: não pule item para ganhar tempo, não resuma um grupo de itens num
+veredito só, e não encerre enquanto houver item sem veredito. Ninguém estará acompanhando; não
+pare para perguntar nem para pedir confirmação. Quando tiver dúvida sobre como testar algo, escolha
+o caminho que testa mais, registre a escolha e siga.
+
+**A lista abaixo é o mínimo, não o limite.** Ela foi tirada do próprio sistema, mas não viu tudo:
+não abriu a maioria dos diálogos, menus de três pontos, páginas de detalhe nem as páginas por link.
+Tudo o que você encontrar por conta própria e que não esteja escrito aqui — um botão, um menu, um
+diálogo, uma tela inteira, um caminho entre telas, uma combinação de filtros — você pode e deve
+testar, com a mesma regra dos itens da lista, e acrescentar ao relatório marcado como "fora da
+lista". Explore: abra cada menu, cada linha de tabela, cada cartão, cada link. Se uma ideia de
+teste lhe ocorrer e não estiver aqui, faça.
 
 ## Onde e com que conta
 
@@ -93,9 +105,18 @@ e a gravidade — `impede` (não dá para concluir a tarefa), `atrapalha` ou `ac
 Antes de marcar `defeito`, tente uma segunda vez. Quando não souber se é defeito ou comportamento
 pretendido, marque `confuso` e explique a dúvida, em vez de decidir sozinho.
 
-Entregue um relatório parcial a cada tela concluída (a contagem de vereditos e os defeitos novos)
-e, ao final, o relatório completo com: a tabela inteira, os defeitos em ordem de gravidade, e a
-lista do que ficou `não testado`.
+Como o teste é longo, **grave o progresso enquanto avança**, sem esperar o fim. Se você puder
+gravar arquivos, mantenha um arquivo de relatório e acrescente a ele, a cada tela concluída, as
+linhas da tabela dessa tela e os defeitos novos; se não puder, escreva na conversa o relatório
+parcial de cada tela assim que terminá-la. Assim nada se perde se a sessão cair, e quem ler de manhã
+vê até onde você chegou. Se a sessão for interrompida e retomada, leia o que já está registrado e
+continue do primeiro item sem veredito, sem refazer o que já tem.
+
+Ao final, entregue o relatório completo com: a tabela inteira; os defeitos em ordem de gravidade; o
+que você testou "fora da lista"; e a lista do que ficou `não testado`, com o motivo de cada um. Um
+item só pode ficar `não testado` se for impossível testá-lo neste ambiente (por exemplo, depende de
+e-mail) — falta de tempo não é motivo. Termine com a contagem: quantos itens, quantos de cada
+veredito.
 
 ## Caminhos de ponta a ponta (faça primeiro, na LogSul, nesta ordem)
 
@@ -182,7 +203,8 @@ def main() -> None:
 
     body += (
         "\n### Telas que o inventário não abriu\n\n"
-        "Não há lista pronta para estas; enumere você mesmo os controles ao chegar e teste todos:\n\n"
+        "Não há lista pronta para estas; enumere você mesmo os controles ao chegar e teste todos. São só as "
+        "que já se sabe que faltam: qualquer outra que você achar entra do mesmo jeito.\n\n"
         "- [ ] o editor de formulário (aberto a partir de Configurações → Formulários);\n"
         "- [ ] a página de preenchimento por link, do começo ao fim, incluindo as mensagens de link vencido, cancelado e já respondido;\n"
         "- [ ] a página da oficina por link, em cada fase;\n"
