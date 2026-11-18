@@ -598,12 +598,14 @@ func (q *Queries) InsertChecklist(ctx context.Context, arg InsertChecklistParams
 const insertChecklistItem = `-- name: InsertChecklistItem :exec
 insert into checklist_items (id, checklist_id, completed_at, tenant_id, section_code, item_code,
                              answer, value_number, value_text, severity,
-                             confidential, classification, value_enc, value_sha256, key_version)
+                             confidential, classification, value_enc, value_sha256, key_version,
+                             value_options, value_json)
 values ($1, $2, $3, $4,
         $5, $6, $7, $8,
         $9, $10,
         $11, $12, $13,
-        $14, $15)
+        $14, $15,
+        $16::text[], $17::jsonb)
 `
 
 type InsertChecklistItemParams struct {
@@ -622,6 +624,8 @@ type InsertChecklistItemParams struct {
 	ValueEnc       []byte             `json:"value_enc"`
 	ValueSha256    []byte             `json:"value_sha256"`
 	KeyVersion     pgtype.Text        `json:"key_version"`
+	ValueOptions   []string           `json:"value_options"`
+	ValueJson      []byte             `json:"value_json"`
 }
 
 func (q *Queries) InsertChecklistItem(ctx context.Context, arg InsertChecklistItemParams) error {
@@ -641,6 +645,8 @@ func (q *Queries) InsertChecklistItem(ctx context.Context, arg InsertChecklistIt
 		arg.ValueEnc,
 		arg.ValueSha256,
 		arg.KeyVersion,
+		arg.ValueOptions,
+		arg.ValueJson,
 	)
 	return err
 }
@@ -861,7 +867,8 @@ func (q *Queries) LinkNonconformityWorkOrder(ctx context.Context, arg LinkNoncon
 const listChecklistItems = `-- name: ListChecklistItems :many
 
 select id, checklist_id, completed_at, tenant_id, section_code, item_code, answer,
-       value_number, value_text, severity, confidential, classification, value_sha256
+       value_number, value_text, severity, confidential, classification, value_sha256,
+       value_options, value_json
 from checklist_items
 where checklist_id = $1 and completed_at = $2
 order by section_code, item_code
@@ -886,6 +893,8 @@ type ListChecklistItemsRow struct {
 	Confidential   bool               `json:"confidential"`
 	Classification pgtype.Text        `json:"classification"`
 	ValueSha256    []byte             `json:"value_sha256"`
+	ValueOptions   []string           `json:"value_options"`
+	ValueJson      []byte             `json:"value_json"`
 }
 
 // checklist_items -------------------------------------------------------------
@@ -912,6 +921,55 @@ func (q *Queries) ListChecklistItems(ctx context.Context, arg ListChecklistItems
 			&i.Confidential,
 			&i.Classification,
 			&i.ValueSha256,
+			&i.ValueOptions,
+			&i.ValueJson,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listChecklistItemsForExport = `-- name: ListChecklistItemsForExport :many
+select checklist_id, section_code, item_code, answer, value_options, value_json
+from checklist_items
+where checklist_id = any($1::uuid[])
+  and confidential = false
+  and (cardinality(value_options) > 0 or value_json is not null)
+order by checklist_id, section_code, item_code
+`
+
+type ListChecklistItemsForExportRow struct {
+	ChecklistID  uuid.UUID `json:"checklist_id"`
+	SectionCode  string    `json:"section_code"`
+	ItemCode     string    `json:"item_code"`
+	Answer       string    `json:"answer"`
+	ValueOptions []string  `json:"value_options"`
+	ValueJson    []byte    `json:"value_json"`
+}
+
+// ListChecklistItemsForExport — respostas de escolha/apontamento (não
+// confidenciais) de vários checklists, para a aba "Respostas" do export.
+func (q *Queries) ListChecklistItemsForExport(ctx context.Context, checklistIds []uuid.UUID) ([]ListChecklistItemsForExportRow, error) {
+	rows, err := q.db.Query(ctx, listChecklistItemsForExport, checklistIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListChecklistItemsForExportRow{}
+	for rows.Next() {
+		var i ListChecklistItemsForExportRow
+		if err := rows.Scan(
+			&i.ChecklistID,
+			&i.SectionCode,
+			&i.ItemCode,
+			&i.Answer,
+			&i.ValueOptions,
+			&i.ValueJson,
 		); err != nil {
 			return nil, err
 		}
@@ -1444,6 +1502,34 @@ func (q *Queries) ListNonconformitiesByChecklist(ctx context.Context, arg ListNo
 	return items, nil
 }
 
+const listVehicleCustomFieldCodes = `-- name: ListVehicleCustomFieldCodes :many
+select code from custom_field_defs
+where tenant_id = $1 and entity = 'vehicle'
+order by code
+`
+
+// Gatilho update_custom_field_code (SPEC §5): atua no veículo primário na mesma
+// tx da ingestão. O odômetro oficial só sobe; custom_fields preserva o resto do metadata.
+func (q *Queries) ListVehicleCustomFieldCodes(ctx context.Context, tenantID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listVehicleCustomFieldCodes, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var code string
+		if err := rows.Scan(&code); err != nil {
+			return nil, err
+		}
+		items = append(items, code)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkOrders = `-- name: ListWorkOrders :many
 select id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
        done_at, created_at, updated_at
@@ -1530,6 +1616,41 @@ func (q *Queries) MarkChecklistPhotoUploaded(ctx context.Context, objectKey stri
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const mergeVehicleCustomFields = `-- name: MergeVehicleCustomFields :exec
+update vehicles
+set metadata = jsonb_set(coalesce(metadata, '{}'::jsonb), '{custom_fields}',
+                         coalesce(metadata->'custom_fields', '{}'::jsonb) || $1::jsonb, true)
+where id = $2
+`
+
+type MergeVehicleCustomFieldsParams struct {
+	Fields []byte    `json:"fields"`
+	ID     uuid.UUID `json:"id"`
+}
+
+func (q *Queries) MergeVehicleCustomFields(ctx context.Context, arg MergeVehicleCustomFieldsParams) error {
+	_, err := q.db.Exec(ctx, mergeVehicleCustomFields, arg.Fields, arg.ID)
+	return err
+}
+
+const raiseVehicleOdometer = `-- name: RaiseVehicleOdometer :execrows
+update vehicles set odometer_km = $1::int
+where id = $2 and (odometer_km is null or odometer_km < $1::int)
+`
+
+type RaiseVehicleOdometerParams struct {
+	OdometerKm int32     `json:"odometer_km"`
+	ID         uuid.UUID `json:"id"`
+}
+
+func (q *Queries) RaiseVehicleOdometer(ctx context.Context, arg RaiseVehicleOdometerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, raiseVehicleOdometer, arg.OdometerKm, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateNonconformityStatus = `-- name: UpdateNonconformityStatus :one

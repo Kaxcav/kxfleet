@@ -127,20 +127,50 @@ values (sqlc.arg(checklist_id), sqlc.arg(completed_at), sqlc.arg(vehicle_id), sq
 
 -- name: ListChecklistItems :many
 select id, checklist_id, completed_at, tenant_id, section_code, item_code, answer,
-       value_number, value_text, severity, confidential, classification, value_sha256
+       value_number, value_text, severity, confidential, classification, value_sha256,
+       value_options, value_json
 from checklist_items
 where checklist_id = sqlc.arg(checklist_id) and completed_at = sqlc.arg(completed_at)
 order by section_code, item_code;
 
+-- ListChecklistItemsForExport — respostas de escolha/apontamento (não
+-- confidenciais) de vários checklists, para a aba "Respostas" do export.
+-- name: ListChecklistItemsForExport :many
+select checklist_id, section_code, item_code, answer, value_options, value_json
+from checklist_items
+where checklist_id = any(sqlc.arg(checklist_ids)::uuid[])
+  and confidential = false
+  and (cardinality(value_options) > 0 or value_json is not null)
+order by checklist_id, section_code, item_code;
+
 -- name: InsertChecklistItem :exec
 insert into checklist_items (id, checklist_id, completed_at, tenant_id, section_code, item_code,
                              answer, value_number, value_text, severity,
-                             confidential, classification, value_enc, value_sha256, key_version)
+                             confidential, classification, value_enc, value_sha256, key_version,
+                             value_options, value_json)
 values (sqlc.arg(id), sqlc.arg(checklist_id), sqlc.arg(completed_at), sqlc.arg(tenant_id),
         sqlc.arg(section_code), sqlc.arg(item_code), sqlc.arg(answer), sqlc.arg(value_number),
         sqlc.arg(value_text), sqlc.arg(severity),
         sqlc.arg(confidential), sqlc.narg(classification), sqlc.narg(value_enc),
-        sqlc.narg(value_sha256), sqlc.narg(key_version));
+        sqlc.narg(value_sha256), sqlc.narg(key_version),
+        sqlc.arg(value_options)::text[], sqlc.narg(value_json)::jsonb);
+
+-- Gatilho update_custom_field_code (SPEC §5): atua no veículo primário na mesma
+-- tx da ingestão. O odômetro oficial só sobe; custom_fields preserva o resto do metadata.
+-- name: ListVehicleCustomFieldCodes :many
+select code from custom_field_defs
+where tenant_id = sqlc.arg(tenant_id) and entity = 'vehicle'
+order by code;
+
+-- name: RaiseVehicleOdometer :execrows
+update vehicles set odometer_km = sqlc.arg(odometer_km)::int
+where id = sqlc.arg(id) and (odometer_km is null or odometer_km < sqlc.arg(odometer_km)::int);
+
+-- name: MergeVehicleCustomFields :exec
+update vehicles
+set metadata = jsonb_set(coalesce(metadata, '{}'::jsonb), '{custom_fields}',
+                         coalesce(metadata->'custom_fields', '{}'::jsonb) || sqlc.arg(fields)::jsonb, true)
+where id = sqlc.arg(id);
 
 -- name: GetConfidentialItem :one
 select id, checklist_id, completed_at, tenant_id, section_code, item_code, answer,

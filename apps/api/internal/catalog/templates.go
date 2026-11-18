@@ -175,15 +175,12 @@ func (h *API) CreateTemplateVersion(ctx context.Context, request genapi.CreateTe
 	return genapi.CreateTemplateVersion201JSONResponse(mapTemplateVersion(version)), nil
 }
 
-// validateTemplateSchema — estrutura e enumerações da Parte 8.3: códigos de
-// seção únicos, códigos de item únicos no schema todo, label/code preenchidos,
-// type/severity dentro das enumerações e nc_category_code existente no
-// tenant. requireSection=true (publish) exige ao menos uma seção.
+// validateTemplateSchema — estrutura e enumerações da Parte 8.3 + SPEC de
+// paridade §4: carrega do banco os conjuntos de códigos válidos (categorias de
+// NC e campos customizados de veículo do tenant) e delega a validação
+// estrutural pura a validateSchemaStructure. requireSection=true (publish)
+// exige ao menos uma seção.
 func validateTemplateSchema(ctx context.Context, q *dbgen.Queries, tenantID uuid.UUID, s genapi.TemplateSchema, requireSection bool) error {
-	vErr := &ValidationError{}
-	if requireSection && len(s.Sections) == 0 {
-		vErr.Fields = append(vErr.Fields, genapi.FieldError{Field: "sections", Message: "ao menos uma seção é obrigatória"})
-	}
 	cats, err := q.ListNCCategories(ctx, tenantID)
 	if err != nil {
 		return fmt.Errorf("templates: nc categories: %w", err)
@@ -192,51 +189,258 @@ func validateTemplateSchema(ctx context.Context, q *dbgen.Queries, tenantID uuid
 	for _, c := range cats {
 		ncCodes[c.Code] = true
 	}
+	fieldCodes, err := q.ListVehicleCustomFieldCodes(ctx, tenantID)
+	if err != nil {
+		return fmt.Errorf("templates: campos customizados: %w", err)
+	}
+	vehicleFields := make(map[string]bool, len(fieldCodes))
+	for _, c := range fieldCodes {
+		vehicleFields[c] = true
+	}
+	if fields := validateSchemaStructure(s, ncCodes, vehicleFields, requireSection); len(fields) > 0 {
+		return &ValidationError{Fields: fields}
+	}
+	return nil
+}
+
+func fe(field, msg string) genapi.FieldError { return genapi.FieldError{Field: field, Message: msg} }
+
+// classes de tipo (SPEC §1) usadas pela validação de publicação.
+var (
+	numericTypes = map[genapi.ItemType]bool{genapi.Number: true, genapi.Decimal: true,
+		genapi.Currency: true, genapi.HourMeter: true, genapi.Rating: true}
+	textTypes = map[genapi.ItemType]bool{genapi.Text: true, genapi.LongText: true,
+		genapi.EmailAddress: true, genapi.ScanCode: true, genapi.PlateChassis: true,
+		genapi.SelectPlate: true, genapi.DateOnly: true, genapi.DateTime: true, genapi.TimeOnly: true}
+	singleChoiceTypes = map[genapi.ItemType]bool{genapi.SingleChoice: true, genapi.Dropdown: true,
+		genapi.OsCategory: true}
+	// todos os tipos válidos (enumeração do contrato)
+	validItemTypes = map[genapi.ItemType]bool{
+		genapi.OkNok: true, genapi.OkNokNa: true, genapi.Photo: true, genapi.Signature: true,
+		genapi.MultipleChoice: true, genapi.OsAppointment: true, genapi.PartItems: true,
+		genapi.ChangeOperation: true, genapi.Video: true, genapi.Attachment: true,
+		genapi.Intro: true, genapi.Conclusion: true, genapi.Preview: true,
+	}
+	weekDays = map[string]bool{"monday": true, "tuesday": true, "wednesday": true,
+		"thursday": true, "friday": true, "saturday": true, "sunday": true}
+)
+
+func init() {
+	for _, m := range []map[genapi.ItemType]bool{numericTypes, textTypes, singleChoiceTypes} {
+		for t := range m {
+			validItemTypes[t] = true
+		}
+	}
+}
+
+// validateSchemaStructure é a validação PURA (sem banco) do schema: recebe os
+// códigos válidos de categorias de NC e de campos customizados de veículo.
+// Devolve os erros no padrão FieldError (vazio = válido).
+func validateSchemaStructure(s genapi.TemplateSchema, ncCodes, vehicleFieldCodes map[string]bool, requireSection bool) []genapi.FieldError {
+	var errs []genapi.FieldError
+	add := func(field, msg string) { errs = append(errs, fe(field, msg)) }
+	if requireSection && len(s.Sections) == 0 {
+		add("sections", "ao menos uma seção é obrigatória")
+	}
+
+	// ordem achatada (para salto só para frente)
+	flatPos := map[string]int{}
+	pos := 0
+	for _, sec := range s.Sections {
+		for _, item := range sec.Items {
+			if _, dup := flatPos[item.Code]; !dup {
+				flatPos[item.Code] = pos
+			}
+			pos++
+		}
+	}
+	checkJump := func(field string, target *string, from int) {
+		if target == nil || *target == "" || *target == checklistEnd {
+			return
+		}
+		to, ok := flatPos[*target]
+		switch {
+		case !ok:
+			add(field, "item de destino inexistente")
+		case to <= from:
+			add(field, "o salto só pode ir para um item posterior")
+		}
+	}
+
 	sectionCodes := map[string]bool{}
 	itemCodes := map[string]bool{}
+	intros, conclusions := 0, 0
+	cur := -1
 	for si, sec := range s.Sections {
 		sf := fmt.Sprintf("sections[%d]", si)
 		if sec.Code == "" {
-			vErr.Fields = append(vErr.Fields, genapi.FieldError{Field: sf + ".code", Message: "código obrigatório"})
+			add(sf+".code", "código obrigatório")
 		} else if sectionCodes[sec.Code] {
-			vErr.Fields = append(vErr.Fields, genapi.FieldError{Field: sf + ".code", Message: "código de seção duplicado"})
+			add(sf+".code", "código de seção duplicado")
 		}
 		sectionCodes[sec.Code] = true
 		if sec.Label == "" {
-			vErr.Fields = append(vErr.Fields, genapi.FieldError{Field: sf + ".label", Message: "rótulo obrigatório"})
+			add(sf+".label", "rótulo obrigatório")
 		}
 		for ii, item := range sec.Items {
+			cur++
 			f := fmt.Sprintf("%s.items[%d]", sf, ii)
 			if item.Code == "" {
-				vErr.Fields = append(vErr.Fields, genapi.FieldError{Field: f + ".code", Message: "código obrigatório"})
+				add(f+".code", "código obrigatório")
 			} else if itemCodes[item.Code] {
-				vErr.Fields = append(vErr.Fields, genapi.FieldError{Field: f + ".code", Message: "código de item duplicado"})
+				add(f+".code", "código de item duplicado")
 			}
 			itemCodes[item.Code] = true
 			if item.Label == "" {
-				vErr.Fields = append(vErr.Fields, genapi.FieldError{Field: f + ".label", Message: "rótulo obrigatório"})
+				add(f+".label", "rótulo obrigatório")
 			}
-			switch item.Type {
-			case genapi.OkNok, genapi.OkNokNa, genapi.Number, genapi.Text, genapi.Photo, genapi.Signature:
-			default:
-				vErr.Fields = append(vErr.Fields, genapi.FieldError{Field: f + ".type", Message: "tipo inválido"})
+			if !validItemTypes[item.Type] {
+				add(f+".type", "tipo inválido")
 			}
 			if item.Severity != nil {
 				switch *item.Severity {
 				case genapi.Low, genapi.Medium, genapi.High, genapi.Critical:
 				default:
-					vErr.Fields = append(vErr.Fields, genapi.FieldError{Field: f + ".severity", Message: "severidade inválida"})
+					add(f+".severity", "severidade inválida")
 				}
 			}
 			if item.NcCategoryCode != nil && *item.NcCategoryCode != "" && !ncCodes[*item.NcCategoryCode] {
-				vErr.Fields = append(vErr.Fields, genapi.FieldError{Field: f + ".nc_category_code", Message: "categoria de NC inexistente"})
+				add(f+".nc_category_code", "categoria de NC inexistente")
+			}
+			switch item.Type {
+			case genapi.Intro:
+				intros++
+				if intros > 1 {
+					add(f+".type", "no máximo um item intro por schema")
+				}
+			case genapi.Conclusion:
+				conclusions++
+				if conclusions > 1 {
+					add(f+".type", "no máximo um item conclusion por schema")
+				}
+			}
+
+			checkJump(f+".next_item_code", item.NextItemCode, cur)
+			validateOptions(f, item, cur, ncCodes, add, checkJump)
+			validateConfig(f, item, add)
+
+			if item.UpdateCustomFieldCode != nil && *item.UpdateCustomFieldCode != "" {
+				code := *item.UpdateCustomFieldCode
+				if !numericTypes[item.Type] && !textTypes[item.Type] && !singleChoiceTypes[item.Type] {
+					add(f+".update_custom_field_code", "só é permitido em tipos numérico, texto ou escolha única")
+				} else if code != "odometer_km" && !vehicleFieldCodes[code] {
+					add(f+".update_custom_field_code", "campo customizado de veículo inexistente")
+				}
+			}
+			if item.Confidential != nil && *item.Confidential {
+				legacy := item.Type == genapi.OkNok || item.Type == genapi.OkNokNa
+				if !numericTypes[item.Type] && !textTypes[item.Type] && !legacy &&
+					item.Type != genapi.Photo && item.Type != genapi.Signature {
+					add(f+".confidential", "item sigiloso só é permitido em tipos numérico, texto, foto ou assinatura")
+				}
 			}
 		}
 	}
-	if len(vErr.Fields) > 0 {
-		return vErr
+
+	if s.Settings != nil && s.Settings.TimePeriods != nil {
+		for pi, tp := range *s.Settings.TimePeriods {
+			pf := fmt.Sprintf("settings.time_periods[%d]", pi)
+			if !weekDays[tp.WeekDay] {
+				add(pf+".week_day", "dia da semana inválido")
+			}
+			for hi, h := range tp.Hours {
+				if h.From >= h.To {
+					add(fmt.Sprintf("%s.hours[%d]", pf, hi), "o início deve ser anterior ao fim")
+				}
+			}
+		}
 	}
-	return nil
+	return errs
+}
+
+// checklistEnd é o alvo de salto que encerra o checklist (SPEC §3).
+const checklistEnd = "$end"
+
+func validateOptions(f string, item genapi.TemplateItemDef, cur int, ncCodes map[string]bool,
+	add func(field, msg string), checkJump func(field string, target *string, from int)) {
+	hasOptions := item.Options != nil && len(*item.Options) > 0
+	useAsBlock := item.Config != nil && item.Config.UseAsBlock != nil && *item.Config.UseAsBlock
+	switch {
+	case item.Type == genapi.OsCategory && useAsBlock:
+		if item.Config.FixedCategoryCode == nil || !ncCodes[*item.Config.FixedCategoryCode] {
+			add(f+".config.fixed_category_code", "categoria de NC fixa obrigatória e existente em os_category usado como bloco")
+		}
+		if hasOptions {
+			add(f+".options", "os_category usado como bloco não aceita opções")
+		}
+	case item.Type == genapi.SingleChoice || item.Type == genapi.Dropdown ||
+		item.Type == genapi.MultipleChoice || item.Type == genapi.OsCategory:
+		if !hasOptions {
+			add(f+".options", "ao menos uma opção é obrigatória")
+		}
+	}
+	if item.Options == nil {
+		return
+	}
+	seen := map[string]bool{}
+	for oi, opt := range *item.Options {
+		of := fmt.Sprintf("%s.options[%d]", f, oi)
+		if opt.Code == "" {
+			add(of+".code", "código obrigatório")
+		} else if seen[opt.Code] {
+			add(of+".code", "código de opção duplicado")
+		}
+		seen[opt.Code] = true
+		if opt.Label == "" {
+			add(of+".label", "rótulo obrigatório")
+		}
+		if item.Type == genapi.MultipleChoice && opt.NextItemCode != nil && *opt.NextItemCode != "" {
+			add(of+".next_item_code", "salto por opção não é permitido em multiple_choice")
+			continue
+		}
+		checkJump(of+".next_item_code", opt.NextItemCode, cur)
+	}
+}
+
+func validateConfig(f string, item genapi.TemplateItemDef, add func(field, msg string)) {
+	cfg := item.Config
+	if cfg == nil {
+		if item.Type == genapi.OsAppointment {
+			add(f+".config.appointments", "ao menos um apontamento é obrigatório (ou allow_dynamic_appointments)")
+		}
+		return
+	}
+	if cfg.MinLength != nil && cfg.MaxLength != nil && *cfg.MinLength > *cfg.MaxLength {
+		add(f+".config.min_length", "min_length não pode ser maior que max_length")
+	}
+	if cfg.MediaLimit != nil && (*cfg.MediaLimit < 1 || *cfg.MediaLimit > 5) {
+		add(f+".config.media_limit", "media_limit deve estar entre 1 e 5")
+	}
+	if item.Type == genapi.OsAppointment {
+		dynamic := cfg.AllowDynamicAppointments != nil && *cfg.AllowDynamicAppointments
+		n := 0
+		if cfg.Appointments != nil {
+			n = len(*cfg.Appointments)
+		}
+		if n == 0 && !dynamic {
+			add(f+".config.appointments", "ao menos um apontamento é obrigatório (ou allow_dynamic_appointments)")
+		}
+		if cfg.Appointments != nil {
+			seen := map[string]bool{}
+			for ai, ap := range *cfg.Appointments {
+				af := fmt.Sprintf("%s.config.appointments[%d]", f, ai)
+				if ap.Code == "" {
+					add(af+".code", "código obrigatório")
+				} else if seen[ap.Code] {
+					add(af+".code", "código de apontamento duplicado")
+				}
+				seen[ap.Code] = true
+				if ap.Label == "" {
+					add(af+".label", "rótulo obrigatório")
+				}
+			}
+		}
+	}
 }
 
 // loadDraft localiza a versão (id, v) do template validando o estado draft.

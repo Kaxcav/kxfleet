@@ -10,6 +10,7 @@ package checklist
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -215,6 +216,16 @@ func (s *Service) GetChecklist(ctx context.Context, p httpx.Principal, id uuid.U
 				sev := genapi.Severity(it.Severity.String)
 				ci.Severity = &sev
 			}
+			if len(it.ValueOptions) > 0 {
+				opts := append([]string(nil), it.ValueOptions...)
+				ci.ValueOptions = &opts
+			}
+			if len(it.ValueJson) > 0 {
+				var obj map[string]interface{}
+				if err := json.Unmarshal(it.ValueJson, &obj); err == nil {
+					ci.ValueJson = &obj
+				}
+			}
 			// Cofre LGPD: valor sigiloso sai mascarado; nunca o claro (só via reveal).
 			if it.Confidential {
 				confidential := true
@@ -223,6 +234,8 @@ func (s *Service) GetChecklist(ctx context.Context, p httpx.Principal, id uuid.U
 				ci.Masked = &masked
 				ci.ValueText = nil
 				ci.ValueNumber = nil
+				ci.ValueOptions = nil
+				ci.ValueJson = nil
 				if it.Classification.Valid {
 					cls := genapi.LgpdClassification(it.Classification.String)
 					ci.Classification = &cls

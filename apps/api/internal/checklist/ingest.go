@@ -224,15 +224,16 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 		for _, c := range cats {
 			catIDs[c.Code] = c.ID.String()
 		}
-		rules, err := SchemaRules(version.Schema, catIDs)
+		compiled, err := CompileSchema(version.Schema, catIDs)
 		if err != nil {
 			return err
 		}
+		rules := compiled.Rules
 		var photos []genapi.SyncPhoto
 		if cl.Photos != nil {
 			photos = *cl.Photos
 		}
-		result, ncPlans, err := Compute(rules, cl.Items, photos)
+		result, ncPlans, err := ComputeWithSchema(compiled, cl.Items, photos)
 		if err != nil {
 			var rErr *RejectError
 			if errors.As(err, &rErr) {
@@ -292,6 +293,11 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 			}
 			vehicleIDs = append(vehicleIDs, v.id.String())
 		}
+		// severidade efetiva por item nok (apontamento crítico eleva para critical)
+		ncSeverity := make(map[string]string, len(ncPlans))
+		for _, plan := range ncPlans {
+			ncSeverity[plan.ItemCode] = plan.Severity
+		}
 		nokCount := 0
 		for _, it := range cl.Items {
 			rule := rules[schemaKey(it.SectionCode, it.ItemCode)]
@@ -302,13 +308,24 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 			severity := pgtype.Text{}
 			if it.Answer == genapi.Nok {
 				nokCount++
-				severity = pgtype.Text{String: rule.Severity, Valid: true}
+				severity = pgtype.Text{String: ncSeverity[it.ItemCode], Valid: true}
 			}
 			params := dbgen.InsertChecklistItemParams{
 				ID: itemID, ChecklistID: checklistID, CompletedAt: pgTS(cl.CompletedAt),
 				TenantID: tenantID, SectionCode: it.SectionCode, ItemCode: it.ItemCode,
 				Answer: string(it.Answer), ValueNumber: pgNumeric(it.ValueNumber),
 				ValueText: pgText(it.ValueText), Severity: severity,
+				ValueOptions: []string{},
+			}
+			if it.ValueOptions != nil && len(*it.ValueOptions) > 0 {
+				params.ValueOptions = *it.ValueOptions
+			}
+			if it.ValueJson != nil {
+				raw, err := json.Marshal(*it.ValueJson)
+				if err != nil {
+					return fmt.Errorf("ingest: serializar value_json: %w", err)
+				}
+				params.ValueJson = raw
 			}
 			// Cofre LGPD: item sigiloso com valor → cifra e derruba o claro.
 			if plan := planConfidential(rule, it); plan.confidential {
@@ -326,6 +343,8 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 				params.KeyVersion = pgtype.Text{String: s.fieldKeyVersion, Valid: true}
 				params.ValueNumber = pgNumeric(nil)
 				params.ValueText = pgText(nil)
+				params.ValueOptions = []string{}
+				params.ValueJson = nil
 			}
 			if err := q.InsertChecklistItem(ctx, params); err != nil {
 				return fmt.Errorf("ingest: inserir item: %w", err)
@@ -381,6 +400,12 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 			if plan.BlocksVehicle && blockItem == "" {
 				blockItem = plan.ItemCode
 			}
+		}
+
+		// gatilho update_custom_field_code (SPEC §5), mesma tx; item confidencial
+		// nunca dispara
+		if err := applyCustomFieldTriggers(ctx, q, tenantID, p.UserID, checklistID, primary.ID, rules, cl.Items); err != nil {
+			return err
 		}
 
 		// bloqueio automático (decisão #8: só active→blocked emite evento)

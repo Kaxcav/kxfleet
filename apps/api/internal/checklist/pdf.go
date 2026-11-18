@@ -39,6 +39,7 @@ type pdfReport struct {
 	tenantName   string
 	signatureKey string
 	generatedAt  time.Time
+	labels       *schemaLabels // rótulos de opções/apontamentos (nil = códigos)
 }
 
 // GetChecklistPDF devolve o PDF de evidência com o mesmo escopo de leitura do detalhe.
@@ -82,6 +83,11 @@ func (s *Service) RenderPDF(ctx context.Context, p httpx.Principal, id uuid.UUID
 			return fmt.Errorf("pdf: ler tenant: %w", err)
 		}
 		report.tenantName = tenant.Name
+		// rótulos das opções/apontamentos pelo schema da versão do checklist;
+		// sem a versão o PDF cai nos códigos (nunca falha por isso)
+		if version, verr := q.GetTemplateVersionByID(ctx, row.TemplateVersionID); verr == nil {
+			report.labels = newSchemaLabels(version.Schema)
+		}
 		if row.SignatureKey.Valid {
 			report.signatureKey = row.SignatureKey.String
 		}
@@ -127,7 +133,7 @@ func renderChecklistPDF(ctx context.Context, report pdfReport, fetcher ObjectFet
 		))
 	}
 
-	addPDFItems(m, report.detail.Items)
+	addPDFItems(m, report.detail.Items, report.labels)
 	addPDFNonconformities(m, report.detail.Nonconformities)
 	addPDFPhotos(ctx, m, report.detail.Photos, fetcher)
 	addPDFSignature(ctx, m, report.signatureKey, fetcher)
@@ -154,7 +160,7 @@ func pdfPairRow(leftLabel, leftValue, rightLabel, rightValue string) core.Row {
 	)
 }
 
-func addPDFItems(m core.Maroto, items []genapi.ChecklistItem) {
+func addPDFItems(m core.Maroto, items []genapi.ChecklistItem, labels *schemaLabels) {
 	m.AddRows(pdfTextRow(9, "Itens por seção", props.Text{Size: 11, Style: fontstyle.Bold}))
 	if len(items) == 0 {
 		m.AddRows(pdfTextRow(7, "Nenhum item registrado.", props.Text{Size: 8}))
@@ -191,6 +197,9 @@ func addPDFItems(m core.Maroto, items []genapi.ChecklistItem) {
 			number = strconv.FormatFloat(float64(*item.ValueNumber), 'f', -1, 32)
 		}
 		valueText := pdfString(item.ValueText)
+		if structured := labels.checklistItemValueText(item); structured != "" {
+			valueText = structured
+		}
 		if masked {
 			number = dlpItemValue(true, number)
 			valueText = dlpItemValue(true, valueText)

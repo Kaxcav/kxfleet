@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,7 +29,21 @@ type checklistExportRow struct {
 	payloadHash   string
 	daysSincePrev *int
 	ncCount       int
+	// answers — respostas de escolha/apontamento já legíveis (rótulos do
+	// schema); vazio para checklists só com os tipos antigos.
+	answers []exportAnswer
 }
+
+type exportAnswer struct {
+	section, item, answer, value string
+}
+
+// exportAnswersSheet é a aba extra do XLSX; só existe quando algum checklist
+// exportado tem resposta de escolha/apontamento.
+const exportAnswersSheet = "Respostas"
+
+// exportAnswersColumn é a coluna extra do CSV (mesma regra da aba do XLSX).
+const exportAnswersColumn = "Respostas (escolhas e apontamentos)"
 
 type checklistExportMetadata struct {
 	payloadHash   []byte
@@ -117,15 +133,126 @@ func (s *Service) collectExportRows(ctx context.Context, p httpx.Principal, filt
 	if err != nil {
 		return nil, err
 	}
+	answers, err := s.loadExportAnswers(ctx, p, summaries)
+	if err != nil {
+		return nil, err
+	}
 	rows := make([]checklistExportRow, 0, len(summaries))
 	for _, summary := range summaries {
 		meta := metadata[summary.Id]
 		rows = append(rows, checklistExportRow{
 			summary: summary, payloadHash: hex.EncodeToString(meta.payloadHash),
 			daysSincePrev: intPtr(meta.daysSincePrev), ncCount: meta.ncCount,
+			answers: answers[summary.Id],
 		})
 	}
 	return rows, nil
+}
+
+// loadExportAnswers resolve as respostas de escolha/apontamento (não
+// confidenciais) dos checklists exportados em texto legível. Itens
+// confidenciais nunca saem daqui (a query os exclui); o gate DLP central
+// continua valendo para o restante da linha.
+func (s *Service) loadExportAnswers(ctx context.Context, p httpx.Principal, summaries []genapi.ChecklistSummary) (map[uuid.UUID][]exportAnswer, error) {
+	out := map[uuid.UUID][]exportAnswer{}
+	if len(summaries) == 0 {
+		return out, nil
+	}
+	ids := make([]uuid.UUID, 0, len(summaries))
+	versionOf := make(map[uuid.UUID]uuid.UUID, len(summaries))
+	for _, summary := range summaries {
+		ids = append(ids, summary.Id)
+		if summary.TemplateVersionId != nil {
+			versionOf[summary.Id] = *summary.TemplateVersionId
+		}
+	}
+	err := s.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+		items, err := q.ListChecklistItemsForExport(ctx, ids)
+		if err != nil {
+			return fmt.Errorf("export: respostas estruturadas: %w", err)
+		}
+		labels := map[uuid.UUID]*schemaLabels{}
+		for _, it := range items {
+			vid := versionOf[it.ChecklistID]
+			l, seen := labels[vid]
+			if !seen {
+				if version, verr := q.GetTemplateVersionByID(ctx, vid); verr == nil {
+					l = newSchemaLabels(version.Schema)
+				}
+				labels[vid] = l
+			}
+			var obj map[string]interface{}
+			if len(it.ValueJson) > 0 {
+				_ = json.Unmarshal(it.ValueJson, &obj)
+			}
+			out[it.ChecklistID] = append(out[it.ChecklistID], exportAnswer{
+				section: it.SectionCode, item: it.ItemCode, answer: it.Answer,
+				value: l.structuredValueText(it.ItemCode, it.ValueOptions, obj),
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// anyExportAnswers diz se alguma linha tem resposta estruturada a exportar.
+func anyExportAnswers(rows []checklistExportRow) bool {
+	for _, r := range rows {
+		if len(r.answers) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// exportAnswersText achata as respostas de uma linha para uma célula/coluna.
+func exportAnswersText(r checklistExportRow) string {
+	parts := make([]string, 0, len(r.answers))
+	for _, a := range r.answers {
+		parts = append(parts, a.item+" = "+a.value)
+	}
+	return strings.Join(parts, " || ")
+}
+
+// writeAnswersSheet escreve a aba "Respostas" (uma linha por item de
+// escolha/apontamento) com os rótulos já resolvidos.
+func writeAnswersSheet(file *excelize.File, rows []checklistExportRow, headerStyle int) error {
+	if _, err := file.NewSheet(exportAnswersSheet); err != nil {
+		return fmt.Errorf("xlsx: criar aba %s: %w", exportAnswersSheet, err)
+	}
+	headers := []string{"ID do checklist", "Veículo (Placa)", "Seção", "Item", "Resposta", "Valor"}
+	for i, header := range headers {
+		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
+		if err := file.SetCellValue(exportAnswersSheet, cell, header); err != nil {
+			return fmt.Errorf("xlsx: cabeçalho %s: %w", cell, err)
+		}
+	}
+	if err := file.SetCellStyle(exportAnswersSheet, "A1", "F1", headerStyle); err != nil {
+		return fmt.Errorf("xlsx: aplicar cabeçalho de %s: %w", exportAnswersSheet, err)
+	}
+	rowNumber := 2
+	for _, r := range rows {
+		for _, a := range r.answers {
+			values := []any{r.summary.Id.String(), pdfString(r.summary.VehiclePlate), a.section, a.item, a.answer, a.value}
+			for column, value := range values {
+				cell, _ := excelize.CoordinatesToCellName(column+1, rowNumber)
+				if err := file.SetCellValue(exportAnswersSheet, cell, value); err != nil {
+					return fmt.Errorf("xlsx: célula %s: %w", cell, err)
+				}
+			}
+			rowNumber++
+		}
+	}
+	for i, width := range []float64{38, 16, 20, 24, 12, 80} {
+		column, _ := excelize.ColumnNumberToName(i + 1)
+		if err := file.SetColWidth(exportAnswersSheet, column, column, width); err != nil {
+			return fmt.Errorf("xlsx: largura da coluna %s: %w", column, err)
+		}
+	}
+	return nil
 }
 
 // exportColumns são os cabeçalhos comuns do export de checklists (XLSX e CSV).
@@ -190,11 +317,20 @@ func writeChecklistsCSV(rows []checklistExportRow) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString("\ufeff") // BOM para Excel abrir UTF-8 corretamente
 	w := csv.NewWriter(&buf)
-	if err := w.Write(exportColumns); err != nil {
+	withAnswers := anyExportAnswers(rows)
+	header := exportColumns
+	if withAnswers {
+		header = append(append([]string(nil), exportColumns...), exportAnswersColumn)
+	}
+	if err := w.Write(header); err != nil {
 		return nil, fmt.Errorf("csv: cabeçalho: %w", err)
 	}
 	for _, r := range rows {
-		if err := w.Write(dlpRedactRow(exportRowValues(r), nil)); err != nil {
+		values := exportRowValues(r)
+		if withAnswers {
+			values = append(values, exportAnswersText(r))
+		}
+		if err := w.Write(dlpRedactRow(values, nil)); err != nil {
 			return nil, fmt.Errorf("csv: linha: %w", err)
 		}
 	}
@@ -342,6 +478,11 @@ func writeChecklistsXLSX(rows []checklistExportRow) ([]byte, error) {
 		Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft",
 	}); err != nil {
 		return nil, fmt.Errorf("xlsx: congelar cabeçalho: %w", err)
+	}
+	if anyExportAnswers(rows) {
+		if err := writeAnswersSheet(file, rows, headerStyle); err != nil {
+			return nil, err
+		}
 	}
 	buffer, err := file.WriteToBuffer()
 	if err != nil {

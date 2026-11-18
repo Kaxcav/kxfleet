@@ -246,6 +246,8 @@ type ChecklistItem struct {
 	ValueEnc       []byte             `json:"value_enc"`
 	ValueSha256    []byte             `json:"value_sha256"`
 	KeyVersion     pgtype.Text        `json:"key_version"`
+	ValueOptions   []string           `json:"value_options"`
+	ValueJson      []byte             `json:"value_json"`
 }
 
 type ChecklistItemsDefault struct {
