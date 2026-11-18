@@ -259,11 +259,6 @@ func (s *Service) DuplicateRobot(ctx context.Context, scope kxdb.Scope, id strin
 	return AutomationRobot{}, friendly("Não foi possível escolher um nome para a cópia.")
 }
 
-func itoa(i int) string {
-	b, _ := json.Marshal(i)
-	return string(b)
-}
-
 // ---- opções do editor e modelos ----
 
 type RobotCatalog struct {

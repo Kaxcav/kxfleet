@@ -49,9 +49,6 @@ func (a *API) Routes() http.Handler {
 	r.Patch("/service-order-appointments/{id}", a.updateServiceOrderAppointment)
 	r.Post("/service-centers", a.createServiceCenter)
 	r.Post("/service-orders/{id}/step", a.advanceServiceOrder)
-	r.Get("/preventive", a.listPreventive)
-	r.Post("/preventive/plans", a.createPreventivePlan)
-	r.Post("/preventive/calculators/{id}/execute", a.executeCalculator)
 	r.Get("/parts", a.listParts)
 	r.Post("/parts-catalog", a.createPartCatalogItem)
 	r.Post("/parts/requests", a.createPartRequest)
@@ -432,50 +429,6 @@ func (a *API) advanceServiceOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := a.svc.AdvanceServiceOrder(r.Context(), p.Scope, chi.URLParam(r, "id"), request.Step)
-	if err != nil {
-		writeServiceError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, out)
-}
-
-func (a *API) listPreventive(w http.ResponseWriter, r *http.Request) {
-	p, ok := opsPrincipal(w, r)
-	if !ok {
-		return
-	}
-	plans, calculators, ruler, err := a.svc.ListPreventive(r.Context(), p.Scope)
-	if err != nil {
-		writeServiceError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"plans": plans, "calculators": calculators, "ruler": ruler})
-}
-
-func (a *API) createPreventivePlan(w http.ResponseWriter, r *http.Request) {
-	p, ok := opsPrincipal(w, r)
-	if !ok {
-		return
-	}
-	var in PreventivePlan
-	if !decodeJSON(w, r, &in) {
-		return
-	}
-	plan, err := a.svc.CreatePreventivePlan(r.Context(), p.Scope, in)
-	if err != nil {
-		writeServiceError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, plan)
-}
-
-func (a *API) executeCalculator(w http.ResponseWriter, r *http.Request) {
-	p, ok := opsPrincipal(w, r)
-	if !ok {
-		return
-	}
-	id := chi.URLParam(r, "id")
-	out, err := a.svc.ExecuteCalculator(r.Context(), p.Scope, id)
 	if err != nil {
 		writeServiceError(w, err)
 		return

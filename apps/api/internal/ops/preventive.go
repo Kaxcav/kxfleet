@@ -320,26 +320,6 @@ func (s *Service) ResetRulerSettings(ctx context.Context, scope kxdb.Scope) (Rul
 	return s.GetRulerSettings(ctx, scope)
 }
 
-// ---------------------------------------------------------------------------------
-// Rotas antigas: handlers.go ainda registra GET /preventive, POST /preventive/plans e
-// POST /preventive/calculators/{id}/execute apontando para estes métodos; routes_preventive.go
-// registra as rotas novas por cima (a última registração vence no chi). Estes métodos só
-// existem para o pacote compilar.
-
-var errLegacyPreventive = friendly("Esta rota foi substituída. Atualize a página.")
-
-func (s *Service) ListPreventive(ctx context.Context, scope kxdb.Scope) ([]PreventivePlan, []PreventiveCalculator, []PreventiveRulerRow, error) {
-	return nil, nil, nil, errLegacyPreventive
-}
-
-func (s *Service) CreatePreventivePlan(ctx context.Context, scope kxdb.Scope, in PreventivePlan) (PreventivePlan, error) {
-	return PreventivePlan{}, errLegacyPreventive
-}
-
-func (s *Service) ExecuteCalculator(ctx context.Context, scope kxdb.Scope, planID string) (map[string]any, error) {
-	return nil, errLegacyPreventive
-}
-
 // PreventiveRulerRow é uma linha da visão geral (um ativo para um plano).
 type PreventiveRulerRow struct {
 	VehicleID     string  `json:"vehicle_id"`

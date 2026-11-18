@@ -563,10 +563,11 @@ func (s *Service) preventiveSubjects(ctx context.Context, scope kxdb.Scope, cfg 
 		want[statuses[st]] = true
 	}
 	plans := cfgStrings(cfg, "plan_ids")
-	_, _, ruler, err := s.ListPreventive(ctx, scope)
+	overview, err := s.PreventiveOverview(ctx, scope)
 	if err != nil {
 		return nil, err
 	}
+	ruler := overview.Ruler
 	units := map[string][2]string{}
 	if err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
 		return queryInto(ctx, tx, `select v.id::text, coalesce(v.unit_id::text, ''), coalesce(u.name, '') from vehicles v left join units u on u.id = v.unit_id`, nil, func(r pgx.Rows) error {
@@ -582,11 +583,11 @@ func (s *Service) preventiveSubjects(ctx context.Context, scope kxdb.Scope, cfg 
 	}
 	var out []stateSubject
 	for _, row := range ruler {
-		if !want[row.Status] || (len(plans) > 0 && !contains(plans, row.planID)) {
+		if !want[row.Status] || (len(plans) > 0 && !contains(plans, row.PlanID)) {
 			continue
 		}
-		out = append(out, stateSubject{key: strings.Join([]string{row.VehicleID, row.planID, row.Status}, "|"),
-			rctx: map[string]any{"vehicle_id": row.VehicleID, "plate": row.VehiclePlate, "plan_id": row.planID,
+		out = append(out, stateSubject{key: strings.Join([]string{row.VehicleID, row.PlanID, row.Status}, "|"),
+			rctx: map[string]any{"vehicle_id": row.VehicleID, "plate": row.VehiclePlate, "plan_id": row.PlanID,
 				"plan_name": row.PlanName, "plan_status": row.Status, "unit_id": units[row.VehicleID][0], "unit_name": units[row.VehicleID][1]}})
 	}
 	return out, nil

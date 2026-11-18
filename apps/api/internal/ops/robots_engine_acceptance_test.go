@@ -17,8 +17,8 @@ import (
 	dbgen "kxfleet/api/internal/gen/db"
 	"kxfleet/api/internal/metrics"
 	"kxfleet/api/internal/ops"
-	"kxfleet/api/internal/platform/events"
 	kxdb "kxfleet/api/internal/platform/db"
+	"kxfleet/api/internal/platform/events"
 	"kxfleet/api/internal/platform/httpx"
 )
 
@@ -432,8 +432,13 @@ func TestRobotsEngineStockPreventiveAndLimits(t *testing.T) {
 	require.Equal(t, 2, notifs("Mínimo Pastilha"), "saiu e voltou: dispara de novo")
 
 	// plano de preventiva: ativo vencido pelo tempo dispara na entrada
-	e.exec(`insert into preventive_plans (tenant_id, name, vehicle_kind, interval_km, interval_days, warning_km) values ($1,'Revisão','light',10000,30,1000)`, e.tenantA)
-	e.exec(`insert into service_orders (tenant_id, vehicle_id, kind, category, title, step, completed_at) values ($1,$2,'preventive','Preventiva','Revisão','completed', now() - interval '50 days')`, e.tenantA, e.vehA)
+	plan, err := svc.CreatePlan(e.ctx, e.scopeA, ops.PlanDetail{Name: "Revisão", VehicleKind: "light", Enabled: true,
+		Intervals:  []ops.PlanInterval{{Unit: "days", Value: 30}},
+		Categories: []ops.PlanCategory{{Name: "Motor", Items: []ops.PlanItem{{Name: "Trocar óleo"}}}}})
+	require.NoError(t, err)
+	_, err = svc.CreatePreventiveRecord(e.ctx, e.scopeA, ops.PreventiveRecordInput{
+		VehicleID: e.vehA.String(), PlanID: plan.ID, DoneAt: time.Now().AddDate(0, 0, -50).Format("2006-01-02")})
+	require.NoError(t, err)
 	_, err = svc.CreateRobot(e.ctx, e.scopeA, ops.AutomationRobot{Name: "Preventiva", Enabled: true, Nodes: nodes(
 		trig("preventive_plan", map[string]any{"statuses": []any{"vencida"}}),
 		act("send_notification", map[string]any{"roles": []any{"manager"}, "title": "Vencida {placa} {plano}", "body": "x"}))})
