@@ -15,4 +15,5 @@ func (a *API) registerWorkshopRoutes(r chi.Router) {
 // saida.portais_externos por conta própria (workshop_links.go, resolveWorkshopLink).
 func (a *API) registerWorkshopPublicRoutes(r chi.Router) {
 	a.workshopPublicRoutes(r)
+	a.financePublicRoutes(r) // conciliar e faturas da oficina (finance_http.go)
 }
