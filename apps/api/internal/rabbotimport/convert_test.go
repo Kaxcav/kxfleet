@@ -121,14 +121,23 @@ func TestTodosOsTipos(t *testing.T) {
 		t.Errorf("datetime: %+v", d2)
 	}
 	foto := item(t, r, "foto_da_frente").Config
+	if foto.MediaMin == nil || *foto.MediaMin != 3 {
+		t.Errorf("limitPhoto numérico deve virar media_min igual: %+v", foto)
+	}
 	if *foto.MediaLimit != 3 || *foto.PhotoGuide != "light_front" || *foto.GuideImageUrl != "https://x/f.png" {
 		t.Errorf("foto: %+v", foto)
 	}
-	if c := item(t, r, "video_do_motor").Config; c != nil && c.MediaLimit != nil {
+	if c := item(t, r, "video_do_motor").Config; c != nil && (c.MediaLimit != nil || c.MediaMin != nil) {
 		t.Errorf("NONE deveria ser sem limite: %+v", c)
 	}
 	if c := item(t, r, "placa_ou_chassi").Config; *c.MediaLimit != 2 || *c.PhotoGuide != "document" {
 		t.Errorf("chassi: %+v", c)
+	}
+	if c := item(t, r, "placa_ou_chassi").Config; c.MediaMin == nil || *c.MediaMin != 2 {
+		t.Errorf("chassi media_min: %+v", c)
+	}
+	if c := item(t, r, "documentos_anexos").Config; *c.MediaLimit != 4 || c.MediaMin == nil || *c.MediaMin != 4 {
+		t.Errorf("fileLimit: %+v", c)
 	}
 	if *item(t, r, "documentos_anexos").Config.MediaLimit != 4 {
 		t.Error("fileLimit")
@@ -212,8 +221,12 @@ func TestTodosOsTipos(t *testing.T) {
 			t.Errorf("sem aviso unmapped_field para %s", f)
 		}
 	}
-	// 3 unmapped_field + 3 custom_field_required + 1 fixed_category_required + 1 invalid_hours (domingo)
-	if len(r.Warnings) != 8 {
+	// onda 3 §F: o pneu tem salto próprio (cor) e a opção "bom" também (acessorios)
+	if countWarn(r, "jump_conflict") != 1 || !hasWarn(r, "jump_conflict", "condicao_do_pneu") {
+		t.Errorf("esperado 1 aviso jump_conflict no pneu: %+v", r.Warnings)
+	}
+	// 3 unmapped_field + 3 custom_field_required + 1 fixed_category_required + 1 invalid_hours (domingo) + 1 jump_conflict
+	if len(r.Warnings) != 9 {
 		t.Errorf("avisos inesperados (%d): %+v", len(r.Warnings), r.Warnings)
 	}
 }
@@ -226,6 +239,9 @@ func TestSettingsHeaderETempo(t *testing.T) {
 	}
 	if str0(s.Usage) != "internal_with_owner" || str0(s.SourceSystem) != "rabbot" || str0(s.SourceFormId) != "form-001" || *s.SourceVersion != 7 {
 		t.Errorf("settings: %+v", s)
+	}
+	if str0(s.Presentation) != "one_per_screen" || s.RequireFinalSignature == nil || *s.RequireFinalSignature {
+		t.Errorf("onda 3 §F: presentation/require_final_signature: %+v", s)
 	}
 	if str0(s.Description) != "Formulário com todos os tipos" {
 		t.Error("description")
@@ -512,6 +528,32 @@ func TestCheckDetectaViolacoes(t *testing.T) {
 		if !strings.Contains(errs, want) {
 			t.Errorf("Check não acusou %q\n%s", want, errs)
 		}
+	}
+}
+
+func TestCheckRegrasDaOnda3(t *testing.T) {
+	bad := genapi.TemplateSchema{Sections: []genapi.TemplateSectionDef{{Code: "geral", Label: "G", Items: []genapi.TemplateItemDef{
+		{Code: "a", Label: "A", Type: genapi.Photo, Config: &genapi.TemplateItemConfig{MediaMin: ptr(0)}},
+		{Code: "b", Label: "B", Type: genapi.Video, Config: &genapi.TemplateItemConfig{MediaMin: ptr(6)}},
+		{Code: "c", Label: "C", Type: genapi.Attachment, Config: &genapi.TemplateItemConfig{MediaMin: ptr(3), MediaLimit: ptr(2)}},
+		{Code: "d", Label: "D", Type: genapi.Text, Config: &genapi.TemplateItemConfig{MediaMin: ptr(1)}},
+		{Code: "e", Label: "E", Type: genapi.PlateChassis, Config: &genapi.TemplateItemConfig{MediaMin: ptr(2), MediaLimit: ptr(2)}},
+	}}}, Settings: &genapi.TemplateSettings{Presentation: ptr("carrossel")}}
+	errs := Check(bad)
+	joined := strings.Join(errs, "\n")
+	for _, want := range []string{"items[0].config.media_min", "items[1].config.media_min", "items[2].config.media_min",
+		"items[3].config.media_min", "settings.presentation"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("Check não acusou %q\n%s", want, joined)
+		}
+	}
+	if strings.Contains(joined, "items[4]") {
+		t.Errorf("plate_chassis com media_min = media_limit deveria passar:\n%s", joined)
+	}
+	ok := genapi.TemplateSchema{Sections: bad.Sections[:1], Settings: &genapi.TemplateSettings{Presentation: ptr("one_per_screen")}}
+	ok.Sections = []genapi.TemplateSectionDef{{Code: "g", Label: "G", Items: []genapi.TemplateItemDef{bad.Sections[0].Items[4]}}}
+	if e := Check(ok); len(e) != 0 {
+		t.Errorf("schema válido acusado: %v", e)
 	}
 }
 

@@ -223,3 +223,42 @@ func TestApplyCampoDeOutraEntidadeFalha(t *testing.T) {
 	require.Contains(t, sums[0].Err.Error(), "entidade")
 	require.Equal(t, 0, count(t, env.Admin, `select count(*) from checklist_templates`))
 }
+
+// Formulário carregado e publicado com o schema ANTIGO (sem presentation,
+// require_final_signature e media_min) é "diferente" na recarga com o
+// conversor novo: vira a versão 2 em rascunho (onda 3 §F) e a 1 segue publicada.
+func TestApplyRecargaComSchemaAntigoGeraNovaVersao(t *testing.T) {
+	env := rbtest.New(t)
+	ctx := context.Background()
+
+	old := load(t, "all_types.json")
+	old[0].Schema.Settings.Presentation = nil
+	old[0].Schema.Settings.RequireFinalSignature = nil
+	for si := range old[0].Schema.Sections {
+		for ii := range old[0].Schema.Sections[si].Items {
+			if cfg := old[0].Schema.Sections[si].Items[ii].Config; cfg != nil {
+				cfg.MediaMin = nil
+			}
+		}
+	}
+	sums, err := rabbotimport.Apply(ctx, env.Admin, env.TenantA.String(), old, rabbotimport.ApplyOptions{Publish: true})
+	require.NoError(t, err)
+	require.NoError(t, sums[0].Err)
+	require.True(t, sums[0].Published)
+
+	cur := load(t, "all_types.json")
+	sums, err = rabbotimport.Apply(ctx, env.Admin, env.TenantA.String(), cur, rabbotimport.ApplyOptions{})
+	require.NoError(t, err)
+	require.NoError(t, sums[0].Err)
+	require.Equal(t, rabbotimport.OutcomeUpdated, sums[0].Outcome)
+	require.Equal(t, 2, sums[0].Version)
+	require.Equal(t, 1, count(t, env.Admin, `select count(*) from checklist_template_versions where status='published' and version=1`))
+	require.Equal(t, 1, count(t, env.Admin, `select count(*) from checklist_template_versions where status='draft' and version=2
+		and schema->'settings'->>'presentation' = 'one_per_screen'
+		and schema->'settings'->>'require_final_signature' = 'false'`))
+
+	// recarregar de novo o mesmo schema novo: pula
+	sums, err = rabbotimport.Apply(ctx, env.Admin, env.TenantA.String(), cur, rabbotimport.ApplyOptions{})
+	require.NoError(t, err)
+	require.Equal(t, rabbotimport.OutcomeSkipped, sums[0].Outcome)
+}

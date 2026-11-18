@@ -152,6 +152,18 @@ func Check(schema genapi.TemplateSchema) []string {
 			if cfg.MediaLimit != nil && (*cfg.MediaLimit < 1 || *cfg.MediaLimit > 5) {
 				add(f+".config.media_limit", "deve estar entre 1 e 5")
 			}
+			if cfg.MediaMin != nil {
+				switch it.Type {
+				case genapi.Photo, genapi.Video, genapi.Attachment, genapi.PlateChassis:
+					if *cfg.MediaMin < 1 || *cfg.MediaMin > 5 {
+						add(f+".config.media_min", "deve estar entre 1 e 5")
+					} else if cfg.MediaLimit != nil && *cfg.MediaMin > *cfg.MediaLimit {
+						add(f+".config.media_min", "maior que media_limit")
+					}
+				default:
+					add(f+".config.media_min", "só vale em photo, video, attachment e plate_chassis")
+				}
+			}
 			if it.UpdateCustomFieldCode != nil && *it.UpdateCustomFieldCode != "" && !customFieldEligible(&it) {
 				add(f+".update_custom_field_code", "tipo %s não aceita atualização de campo", it.Type)
 			}
@@ -164,6 +176,11 @@ func Check(schema genapi.TemplateSchema) []string {
 		add("sections", "mais de um item conclusion (%d)", concs)
 	}
 
+	if st := schema.Settings; st != nil && st.Presentation != nil {
+		if *st.Presentation != "sections" && *st.Presentation != "one_per_screen" {
+			add("settings.presentation", "%q inválido (sections ou one_per_screen)", *st.Presentation)
+		}
+	}
 	if st := schema.Settings; st != nil && st.TimePeriods != nil {
 		for pi, p := range *st.TimePeriods {
 			pf := fmt.Sprintf("settings.time_periods[%d]", pi)

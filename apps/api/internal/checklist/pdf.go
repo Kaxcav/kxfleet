@@ -267,13 +267,14 @@ func addPDFPhotos(ctx context.Context, m core.Maroto, photos []genapi.ChecklistP
 	}
 }
 
-// isNonEmbeddedMedia — vídeo e PDF aparecem só como contagem no laudo.
+// isNonEmbeddedMedia — vídeo e documentos (PDF, planilhas, texto, zip...)
+// aparecem só como contagem no laudo.
 func isNonEmbeddedMedia(ct genapi.PhotoContentType) bool {
 	switch ct {
-	case genapi.PhotoContentTypeVideomp4, genapi.PhotoContentTypeVideoquicktime, genapi.PhotoContentTypeApplicationpdf:
+	case genapi.PhotoContentTypeVideomp4, genapi.PhotoContentTypeVideoquicktime:
 		return true
 	}
-	return false
+	return isDocumentType(ct)
 }
 
 // mediaFileLines agrupa os arquivos não embutidos por item_code (ordem da

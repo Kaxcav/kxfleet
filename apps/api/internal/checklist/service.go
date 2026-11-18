@@ -125,6 +125,24 @@ func extForContentType(ct string) string {
 		return "mov"
 	case "application/pdf":
 		return "pdf"
+	case "text/plain":
+		return "txt"
+	case "text/csv":
+		return "csv"
+	case "application/vnd.ms-excel":
+		return "xls"
+	case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+		return "xlsx"
+	case "application/msword":
+		return "doc"
+	case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+		return "docx"
+	case "application/xml":
+		return "xml"
+	case "application/json":
+		return "json"
+	case "application/zip":
+		return "zip"
 	}
 	return ""
 }

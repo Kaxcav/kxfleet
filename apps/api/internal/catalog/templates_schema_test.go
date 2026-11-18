@@ -88,6 +88,18 @@ func TestValidateSchemaStructure(t *testing.T) {
 		{"time_periods dia inválido", `{"sections":[{"code":"s","label":"S","items":[{"code":"a","label":"A","type":"text"}]}],"settings":{"time_periods":[{"week_day":"segunda","hours":[{"from":"08:00","to":"18:00"}]}]}}`, "settings.time_periods[0].week_day"},
 		{"time_periods from >= to", `{"sections":[{"code":"s","label":"S","items":[{"code":"a","label":"A","type":"text"}]}],"settings":{"time_periods":[{"week_day":"monday","hours":[{"from":"18:00","to":"08:00"}]}]}}`, "settings.time_periods[0].hours[0]"},
 
+		// onda 3: presentation e media_min
+		{"presentation sections", `{"sections":[{"code":"s","label":"S","items":[{"code":"a","label":"A","type":"text"}]}],"settings":{"presentation":"sections"}}`, ""},
+		{"presentation one_per_screen", `{"sections":[{"code":"s","label":"S","items":[{"code":"a","label":"A","type":"text"}]}],"settings":{"presentation":"one_per_screen","require_final_signature":false}}`, ""},
+		{"presentation inválida", `{"sections":[{"code":"s","label":"S","items":[{"code":"a","label":"A","type":"text"}]}],"settings":{"presentation":"carrossel"}}`, "settings.presentation"},
+		{"media_min válido", wrap(`{"code":"a","label":"A","type":"photo","config":{"media_min":2}}`), ""},
+		{"media_min igual ao limite", wrap(`{"code":"a","label":"A","type":"attachment","config":{"media_min":3,"media_limit":3}}`), ""},
+		{"media_min zero", wrap(`{"code":"a","label":"A","type":"photo","config":{"media_min":0}}`), "sections[0].items[0].config.media_min"},
+		{"media_min acima de 5", wrap(`{"code":"a","label":"A","type":"video","config":{"media_min":6}}`), "sections[0].items[0].config.media_min"},
+		{"media_min maior que media_limit", wrap(`{"code":"a","label":"A","type":"photo","config":{"media_min":3,"media_limit":2}}`), "sections[0].items[0].config.media_min"},
+		{"media_min em tipo sem mídia", wrap(`{"code":"a","label":"A","type":"text","config":{"media_min":1}}`), "sections[0].items[0].config.media_min"},
+		{"media_min em plate_chassis", wrap(`{"code":"a","label":"A","type":"plate_chassis","config":{"media_min":1}}`), ""},
+
 		// regras antigas continuam valendo
 		{"categoria de NC inexistente", wrap(`{"code":"a","label":"A","type":"ok_nok","nc_category_code":"NADA"}`), "sections[0].items[0].nc_category_code"},
 		{"código de item duplicado", wrap(`{"code":"a","label":"A","type":"text"},{"code":"a","label":"B","type":"text"}`), "sections[0].items[1].code"},

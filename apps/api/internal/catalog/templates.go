@@ -382,6 +382,14 @@ func validateSchemaStructure(s genapi.TemplateSchema, ncCodes, vehicleFieldCodes
 		}
 	}
 
+	if s.Settings != nil && s.Settings.Presentation != nil {
+		switch *s.Settings.Presentation {
+		case "sections", "one_per_screen":
+		default:
+			add("settings.presentation", "apresentação inválida (use sections ou one_per_screen)")
+		}
+	}
+
 	if s.Settings != nil && s.Settings.TimePeriods != nil {
 		for pi, tp := range *s.Settings.TimePeriods {
 			pf := fmt.Sprintf("settings.time_periods[%d]", pi)
@@ -455,6 +463,18 @@ func validateConfig(f string, item genapi.TemplateItemDef, add func(field, msg s
 	}
 	if cfg.MediaLimit != nil && (*cfg.MediaLimit < 1 || *cfg.MediaLimit > 5) {
 		add(f+".config.media_limit", "media_limit deve estar entre 1 e 5")
+	}
+	if cfg.MediaMin != nil {
+		switch item.Type {
+		case genapi.Photo, genapi.Video, genapi.Attachment, genapi.PlateChassis:
+			if *cfg.MediaMin < 1 || *cfg.MediaMin > 5 {
+				add(f+".config.media_min", "media_min deve estar entre 1 e 5")
+			} else if cfg.MediaLimit != nil && *cfg.MediaMin > *cfg.MediaLimit {
+				add(f+".config.media_min", "media_min não pode ser maior que media_limit")
+			}
+		default:
+			add(f+".config.media_min", "media_min só vale em photo, video, attachment e plate_chassis")
+		}
 	}
 	if item.Type == genapi.OsAppointment {
 		dynamic := cfg.AllowDynamicAppointments != nil && *cfg.AllowDynamicAppointments

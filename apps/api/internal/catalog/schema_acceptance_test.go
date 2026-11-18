@@ -66,3 +66,76 @@ func TestTemplateSchemaJumpsAndNewTypes(t *testing.T) {
 	r = doReq(t, env, http.MethodPost, patch+"/publish", nil, webHdrs(cookie, csrf))
 	require.Equal(t, http.StatusOK, r.status, string(r.body))
 }
+
+// TestListTemplateVersions — GET /templates/{id}/versions (onda 3 §G): template
+// com publicada + rascunho devolve as duas, mais nova primeiro, com schema;
+// outro tenant → 404; papel não admin lê; sem autenticação → 401.
+func TestListTemplateVersions(t *testing.T) {
+	env := newTestEnv(t)
+	fx := seedFixture(t, env)
+	cookie, csrf := loginWeb(t, env, fx.admin.email)
+
+	r := doReq(t, env, http.MethodPost, "/v1/templates",
+		map[string]any{"name": "Versões", "kind": "pre_trip"}, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusCreated, r.status, string(r.body))
+	var tmpl struct {
+		ID uuid.UUID `json:"id"`
+	}
+	require.NoError(t, json.Unmarshal(r.body, &tmpl))
+	base := "/v1/templates/" + tmpl.ID.String()
+
+	r = doReq(t, env, http.MethodPost, base+"/versions", nil, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusCreated, r.status, string(r.body))
+	schema := map[string]any{
+		"settings": map[string]any{"presentation": "one_per_screen", "require_final_signature": false},
+		"sections": []any{map[string]any{"code": "s", "label": "S", "items": []any{
+			map[string]any{"code": "a", "label": "A", "type": "photo",
+				"config": map[string]any{"media_limit": 2, "media_min": 2}}}}}}
+	r = doReq(t, env, http.MethodPatch, base+"/versions/1", schema, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	r = doReq(t, env, http.MethodPost, base+"/versions/1/publish", nil, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	r = doReq(t, env, http.MethodPost, base+"/versions", nil, webHdrs(cookie, csrf)) // v2 rascunho
+	require.Equal(t, http.StatusCreated, r.status, string(r.body))
+
+	type verList struct {
+		Items []struct {
+			Version int             `json:"version"`
+			Status  string          `json:"status"`
+			Schema  json.RawMessage `json:"schema"`
+		} `json:"items"`
+	}
+	check := func(r httpResp) {
+		require.Equal(t, http.StatusOK, r.status, string(r.body))
+		var l verList
+		require.NoError(t, json.Unmarshal(r.body, &l))
+		require.Len(t, l.Items, 2)
+		require.Equal(t, 2, l.Items[0].Version)
+		require.Equal(t, "draft", l.Items[0].Status)
+		require.Equal(t, 1, l.Items[1].Version)
+		require.Equal(t, "published", l.Items[1].Status)
+		require.Contains(t, string(l.Items[1].Schema), "one_per_screen")
+		require.Contains(t, string(l.Items[1].Schema), "media_min")
+	}
+	check(doReq(t, env, http.MethodGet, base+"/versions", nil, webHdrs(cookie, csrf)))
+
+	// papel não admin autenticado consegue ler
+	vCookie, vCsrf := loginWeb(t, env, fx.viewer.email)
+	check(doReq(t, env, http.MethodGet, base+"/versions", nil, webHdrs(vCookie, vCsrf)))
+
+	// template de outro tenant → 404
+	oCookie, oCsrf := loginWeb(t, env, fx.outsider.email)
+	r = doReq(t, env, http.MethodGet, base+"/versions", nil, webHdrs(oCookie, oCsrf))
+	require.Equal(t, http.StatusNotFound, r.status, string(r.body))
+
+	// sem autenticação → 401
+	r = doReq(t, env, http.MethodGet, base+"/versions", nil, nil)
+	require.Equal(t, http.StatusUnauthorized, r.status, string(r.body))
+
+	// schema com presentation inválida é recusado no PATCH
+	bad := map[string]any{"settings": map[string]any{"presentation": "carrossel"},
+		"sections": schema["sections"]}
+	r = doReq(t, env, http.MethodPatch, base+"/versions/2", bad, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusBadRequest, r.status, string(r.body))
+	require.Contains(t, string(r.body), "settings.presentation")
+}

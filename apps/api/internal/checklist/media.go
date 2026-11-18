@@ -13,7 +13,7 @@ import (
 
 const (
 	maxImageBytes = 2 << 20  // 2 MiB: foto, assinatura, anexo em imagem
-	maxPDFBytes   = 15 << 20 // 15 MiB: anexo PDF
+	maxPDFBytes   = 15 << 20 // 15 MiB: anexo PDF e demais documentos (onda 3 §E)
 	maxVideoBytes = 50 << 20 // 50 MiB: vídeo
 )
 
@@ -22,12 +22,31 @@ func mediaMaxBytes(ct genapi.PhotoContentType) int {
 	switch ct {
 	case genapi.PhotoContentTypeImagejpeg, genapi.PhotoContentTypeImagewebp, genapi.PhotoContentTypeImagepng:
 		return maxImageBytes
-	case genapi.PhotoContentTypeApplicationpdf:
+	}
+	if isDocumentType(ct) {
 		return maxPDFBytes
+	}
+	switch ct {
 	case genapi.PhotoContentTypeVideomp4, genapi.PhotoContentTypeVideoquicktime:
 		return maxVideoBytes
 	}
 	return 0
+}
+
+// isDocumentType — content types de documento (pdf e os formatos da onda 3 §E),
+// aceitos só em item attachment, até 15 MiB.
+func isDocumentType(ct genapi.PhotoContentType) bool {
+	switch ct {
+	case genapi.PhotoContentTypeApplicationpdf, genapi.PhotoContentTypeTextplain, genapi.PhotoContentTypeTextcsv,
+		genapi.PhotoContentTypeApplicationvndMsExcel,
+		genapi.PhotoContentTypeApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheet,
+		genapi.PhotoContentTypeApplicationmsword,
+		genapi.PhotoContentTypeApplicationvndOpenxmlformatsOfficedocumentWordprocessingmlDocument,
+		genapi.PhotoContentTypeApplicationxml, genapi.PhotoContentTypeApplicationjson,
+		genapi.PhotoContentTypeApplicationzip:
+		return true
+	}
+	return false
 }
 
 // mediaTypeAllowed informa se o content_type vale para a foto dado o tipo do
@@ -43,7 +62,7 @@ func mediaTypeAllowed(itemType genapi.ItemType, known bool, ct genapi.PhotoConte
 	case genapi.Video:
 		return ct == genapi.PhotoContentTypeVideomp4 || ct == genapi.PhotoContentTypeVideoquicktime
 	case genapi.Attachment:
-		return isImage || ct == genapi.PhotoContentTypeApplicationpdf
+		return isImage || isDocumentType(ct)
 	}
 	return isImage
 }

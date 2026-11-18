@@ -289,7 +289,10 @@ func parseHM(s string) (int, bool) {
 }
 
 func (c *conv) buildSettings(o *obj, id string) *genapi.TemplateSettings {
-	s := &genapi.TemplateSettings{SourceSystem: ptr("rabbot")}
+	// Todo formulário importado se comporta como na plataforma anterior: uma
+	// questão por tela e sem assinatura final (SPEC onda 3 §F).
+	s := &genapi.TemplateSettings{SourceSystem: ptr("rabbot"),
+		Presentation: ptr("one_per_screen"), RequireFinalSignature: ptr(false)}
 	if id != "" {
 		s.SourceFormId = ptr(id)
 	}

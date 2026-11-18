@@ -63,6 +63,15 @@ func (c *conv) lengths(q qctx, cfg *obj, cf *genapi.TemplateItemConfig) {
 	}
 }
 
+// copyInt devolve uma cópia do ponteiro (nil continua nil).
+func copyInt(p *int) *int {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
+}
+
 func (c *conv) mediaLimit(q qctx, cfg *obj, name string) *int {
 	v := cfg.take(name)
 	if emptyVal(v) || strings.EqualFold(str(v), "NONE") {
@@ -296,6 +305,7 @@ func (c *conv) convertQuestion(qm map[string]any, pos, idx int, code string, see
 	case "PHOTO", "VIDEO", "READ_CHASSI":
 		item.Type = map[string]genapi.ItemType{"PHOTO": genapi.Photo, "VIDEO": genapi.Video, "READ_CHASSI": genapi.PlateChassis}[srcType]
 		cf.MediaLimit = c.mediaLimit(q, cfg, "limitPhoto")
+		cf.MediaMin = copyInt(cf.MediaLimit) // N numérico = quantidade exata (onda 3 §F)
 		cf.PhotoGuide = c.photoGuide(q, cfg)
 		if u := str(cfg.take("imageUrl")); u != "" {
 			cf.GuideImageUrl = ptr(u)
@@ -303,6 +313,7 @@ func (c *conv) convertQuestion(qm map[string]any, pos, idx int, code string, see
 	case "FILE":
 		item.Type = genapi.Attachment
 		cf.MediaLimit = c.mediaLimit(q, cfg, "fileLimit")
+		cf.MediaMin = copyInt(cf.MediaLimit)
 	case "START", "FINISH":
 		first := seenIntro
 		item.Type = genapi.Intro
@@ -455,6 +466,15 @@ func (c *conv) convertQuestion(qm map[string]any, pos, idx int, code string, see
 	{
 		tgt := o.take("targetQuestionId")
 		item.NextItemCode = c.jump(q, pos, tgt, "questão")
+		if item.NextItemCode != nil && item.Options != nil {
+			for _, op := range *item.Options {
+				if op.NextItemCode != nil && *op.NextItemCode != "" {
+					c.warn(q, "jump_conflict", "a questão tem salto próprio (%s) e a opção %q também (%s): vale o da questão; os dois foram preservados",
+						*item.NextItemCode, op.Code, *op.NextItemCode)
+					break
+				}
+			}
+		}
 	}
 
 	if cu := str(o.take("updateCustomFieldId")); cu != "" && !strings.EqualFold(cu, "nenhum_campo") {

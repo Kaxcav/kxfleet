@@ -156,7 +156,9 @@ func TestOnda2MidiaVideoPDFAceitosEPresign(t *testing.T) {
 
 func TestOnda2MidiaViolacoesRejeitadas(t *testing.T) {
 	env, fx, at := setupMedia(t)
-	items := func() []map[string]any { return []map[string]any{sItem("fim", "ok", map[string]any{"value_text": "x"})} }
+	items := func() []map[string]any {
+		return []map[string]any{sItem("fim", "ok", map[string]any{"value_text": "x"})}
+	}
 
 	cases := []struct {
 		name   string
@@ -198,7 +200,9 @@ func TestOnda2MidiaViolacoesRejeitadas(t *testing.T) {
 func TestOnda2CabecalhoGravadoDevolvidoERejeitado(t *testing.T) {
 	env, fx, at := setupMedia(t)
 	ctx := context.Background()
-	items := func() []map[string]any { return []map[string]any{sItem("fim", "ok", map[string]any{"value_text": "x"})} }
+	items := func() []map[string]any {
+		return []map[string]any{sItem("fim", "ok", map[string]any{"value_text": "x"})}
+	}
 
 	br, _ := ingestWith(t, env, fx, at, items(),
 		map[string]any{"header_values": map[string]any{"turno": "Noite", "obs": "chuva forte"}})
