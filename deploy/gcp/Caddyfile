@@ -1,0 +1,46 @@
+# Porta de entrada do serviço no Cloud Run: entrega o site e encaminha a API,
+# tudo no mesmo endereço (o cookie de sessão é do próprio host e a conexão ao vivo passa direto).
+{
+	admin off
+	auto_https off
+	servers {
+		# O Cloud Run entrega o pedido a partir da rede interna do Google; o endereço de quem
+		# acessa vem em X-Forwarded-For e é repassado à API.
+		trusted_proxies static 169.254.0.0/16 127.0.0.0/8 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+	}
+}
+
+:{$PORT:8080} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+		-Server
+	}
+
+	@api path /v1/* /healthz /readyz
+	handle @api {
+		reverse_proxy 127.0.0.1:8081 {
+			# envio imediato: a conexão ao vivo (SSE) não pode ficar retida
+			flush_interval -1
+		}
+	}
+
+	# Arquivos com nome carimbado: guardados por um ano no navegador. Um arquivo que não existe
+	# responde 404 (e não a página inicial), para uma aba antiga não guardar HTML no lugar de script.
+	handle /assets/* {
+		root * /srv
+		@found file
+		header @found Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		root * /srv
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
