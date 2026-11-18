@@ -61,10 +61,30 @@ func (s *Service) EnqueueEmail(ctx context.Context, tx pgx.Tx, tenantID, userID 
 		return fmt.Errorf("notifications: payload de e-mail: %w", err)
 	}
 	_, err = dbgen.New(tx).EnqueueNotification(ctx, dbgen.EnqueueNotificationParams{
-		TenantID: tenantID, UserID: userID, Channel: "email", Payload: payload,
+		TenantID: tenantID, UserID: &userID, Channel: "email", Payload: payload,
 	})
 	if err != nil {
 		return fmt.Errorf("notifications: enfileirar e-mail: %w", err)
+	}
+	return nil
+}
+
+// EnqueueExternalEmail enfileira um e-mail para um destinatário SEM usuário no
+// sistema (terceiro que responde um formulário por link): user_id nulo e o
+// endereço em payload.to. sensitive = o corpo traz um segredo (código de acesso)
+// e nunca pode ir para o log do adaptador de demonstração.
+func (s *Service) EnqueueExternalEmail(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, to, subject, html string, sensitive bool) error {
+	payload, err := json.Marshal(map[string]any{
+		"kind": "external", "to": to, "subject": subject, "html": html, "sensitive": sensitive,
+	})
+	if err != nil {
+		return fmt.Errorf("notifications: payload de e-mail externo: %w", err)
+	}
+	_, err = dbgen.New(tx).EnqueueNotification(ctx, dbgen.EnqueueNotificationParams{
+		TenantID: tenantID, Channel: "email", Payload: payload,
+	})
+	if err != nil {
+		return fmt.Errorf("notifications: enfileirar e-mail externo: %w", err)
 	}
 	return nil
 }

@@ -185,8 +185,9 @@ func (s *Service) enqueueFor(ctx context.Context, q *dbgen.Queries, tenantID uui
 	}
 	for _, r := range recipients {
 		for _, ch := range channels {
+			recipientID := r.ID
 			if _, err := q.EnqueueNotification(ctx, dbgen.EnqueueNotificationParams{
-				TenantID: tenantID, UserID: r.ID, Channel: ch, AlertID: alertID, Payload: payload,
+				TenantID: tenantID, UserID: &recipientID, Channel: ch, AlertID: alertID, Payload: payload,
 			}); err != nil {
 				return fmt.Errorf("notifications: enfileirar %s: %w", ch, err)
 			}

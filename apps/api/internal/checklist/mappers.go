@@ -162,7 +162,7 @@ func mapChecklistSummary(r dbgen.ListChecklistsRow) genapi.ChecklistSummary {
 		TemplateVersionId: &r.TemplateVersionID,
 		InspectorUserId:   r.InspectorUserID,
 		UnitName:          textPtr(r.UnitName),
-		InspectorName:     textPtr(r.InspectorName),
+		InspectorName:     textPtr(pgtype.Text{String: r.InspectorName, Valid: r.InspectorName != ""}),
 		OdometerKm:        intPtr(r.OdometerKm),
 		SubmittedAt:       timePtr(r.SubmittedAt),
 	}

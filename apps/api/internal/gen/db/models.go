@@ -553,6 +553,45 @@ type FiscalInvoice struct {
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
 }
 
+type FormLink struct {
+	ID                uuid.UUID          `json:"id"`
+	TenantID          uuid.UUID          `json:"tenant_id"`
+	TemplateID        uuid.UUID          `json:"template_id"`
+	VehicleID         *uuid.UUID         `json:"vehicle_id"`
+	RecipientEmail    pgtype.Text        `json:"recipient_email"`
+	RequireEmailCode  bool               `json:"require_email_code"`
+	Note              pgtype.Text        `json:"note"`
+	TokenHash         []byte             `json:"token_hash"`
+	TokenLast4        string             `json:"token_last4"`
+	ExpiresAt         pgtype.Timestamptz `json:"expires_at"`
+	CreatedBy         *uuid.UUID         `json:"created_by"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	CancelledAt       pgtype.Timestamptz `json:"cancelled_at"`
+	CancelledBy       *uuid.UUID         `json:"cancelled_by"`
+	FirstOpenedAt     pgtype.Timestamptz `json:"first_opened_at"`
+	TemplateVersionID *uuid.UUID         `json:"template_version_id"`
+	AnsweredAt        pgtype.Timestamptz `json:"answered_at"`
+	ChecklistID       *uuid.UUID         `json:"checklist_id"`
+	AnswerClientID    *uuid.UUID         `json:"answer_client_id"`
+	CodeHash          []byte             `json:"code_hash"`
+	CodeExpiresAt     pgtype.Timestamptz `json:"code_expires_at"`
+	CodeSentAt        pgtype.Timestamptz `json:"code_sent_at"`
+	ReceiptHash       []byte             `json:"receipt_hash"`
+	ReceiptExpiresAt  pgtype.Timestamptz `json:"receipt_expires_at"`
+}
+
+type FormLinkUpload struct {
+	ID          uuid.UUID          `json:"id"`
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	LinkID      uuid.UUID          `json:"link_id"`
+	ObjectKey   string             `json:"object_key"`
+	Sha256      []byte             `json:"sha256"`
+	Bytes       int32              `json:"bytes"`
+	ContentType string             `json:"content_type"`
+	ItemCode    pgtype.Text        `json:"item_code"`
+	CreatedAt   pgtype.Timestamptz `json:"created_at"`
+}
+
 type Membership struct {
 	ID        uuid.UUID          `json:"id"`
 	UserID    uuid.UUID          `json:"user_id"`
@@ -612,7 +651,7 @@ type Nonconformity struct {
 type Notification struct {
 	ID            uuid.UUID          `json:"id"`
 	TenantID      uuid.UUID          `json:"tenant_id"`
-	UserID        uuid.UUID          `json:"user_id"`
+	UserID        *uuid.UUID         `json:"user_id"`
 	Channel       string             `json:"channel"`
 	AlertID       *uuid.UUID         `json:"alert_id"`
 	Payload       []byte             `json:"payload"`

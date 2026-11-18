@@ -64,7 +64,7 @@ func (h *API) ListNotifications(ctx context.Context, request genapi.ListNotifica
 	page := genapi.NotificationPage{Items: []genapi.Notification{}}
 	err := h.svc.pools.WithRequestTx(ctx, p.Scope, func(tx pgx.Tx) error {
 		params := dbgen.ListNotificationsByUserParams{
-			UserID: p.UserID, Cursor: cursor, Lim: int32(limit),
+			UserID: &p.UserID, Cursor: cursor, Lim: int32(limit),
 		}
 		if request.Params.Status != nil {
 			params.Status = pgtype.Text{String: string(*request.Params.Status), Valid: true}
@@ -97,7 +97,7 @@ func (h *API) MarkNotificationRead(ctx context.Context, request genapi.MarkNotif
 	}
 	err := h.svc.pools.WithRequestTx(ctx, p.Scope, func(tx pgx.Tx) error {
 		_, err := dbgen.New(tx).MarkNotificationRead(ctx, dbgen.MarkNotificationReadParams{
-			ID: request.Id, UserID: p.UserID,
+			ID: request.Id, UserID: &p.UserID,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errNotFound

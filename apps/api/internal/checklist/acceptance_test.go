@@ -47,6 +47,7 @@ import (
 	"kxfleet/api/internal/catalog"
 	"kxfleet/api/internal/checklist"
 	"kxfleet/api/internal/identity"
+	"kxfleet/api/internal/notifications"
 	"kxfleet/api/internal/platform/auth"
 	"kxfleet/api/internal/platform/db"
 	kxs3 "kxfleet/api/internal/platform/s3"
@@ -209,9 +210,17 @@ func newTestEnv(t *testing.T) *testEnv {
 		FieldKey: mustDecodeKey(t), FieldKeyVersion: "k1"})
 	// Central de controle ligada em TODA a suíte: sem política publicada nada pode mudar.
 	clSvc.SetPolicy(access.NewService(pools))
+	// formulário por link: mesmas dependências do main (fila de e-mail, limites no Redis)
+	notifSvc := notifications.NewService(notifications.Deps{Pools: pools, Email: notifications.NewEmailSender(true, "")})
+	formLinks := checklist.NewFormLinkAPI(clSvc, checklist.FormLinkConfig{
+		WebOrigin: testWebOrigin, Mailer: notifSvc,
+		Limiter: auth.NewLimiter(rdb), Attempts: checklist.NewFormLinkAttemptGuard(rdb),
+		IPLimit: 1000000, // a suíte concentra tudo no mesmo IP; o limite por token segue valendo
+	})
 	mux, err := identity.NewMux(idSvc, identity.MuxDeps{
 		Catalog:   catalog.NewAPI(catSvc),
 		Checklist: checklist.NewAPI(clSvc),
+		FormLinks: formLinks,
 	})
 	require.NoError(t, err)
 	server := httptest.NewServer(mux)

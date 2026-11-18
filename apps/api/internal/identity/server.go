@@ -36,6 +36,8 @@ type MuxDeps struct {
 	// Access: Central de controle (rotas access* + portões das chaves). nil = sem
 	// central: rotas access* caem no 501 e nenhum portão é montado (tudo ligado).
 	Access *access.API
+	// FormLinks: formulário por link (terceiro responde sem usuário). nil = sem as rotas.
+	FormLinks *checklist.FormLinkAPI
 	Stream       http.Handler // SSE /v1/stream (fora do strict: resposta é fluxo)
 	Readyz        http.Handler // GET /readyz (operacional, sem auth)
 }
@@ -95,6 +97,16 @@ func NewMux(svc *Service, d MuxDeps) (http.Handler, error) {
 		}
 		v1.With(public...).Mount("/public/ext", d.Ops.PublicRoutes())
 		v1.With(opsChain...).Mount("/ops", d.Ops.Routes())
+	}
+
+	if d.FormLinks != nil {
+		// admin/gestor criam, listam e cancelam links (autenticado; a chave saida.portais_externos
+		// é aplicada no serviço, e cancelar nunca é bloqueado)
+		formAdmin := []func(http.Handler) http.Handler{svc.Authenticate, svc.ReadRateLimit}
+		v1.With(formAdmin...).Mount("/ops/forms", d.FormLinks.TemplateLinkRoutes())
+		v1.With(formAdmin...).Mount("/ops/form-links", d.FormLinks.LinkRoutes())
+		// terceiro: sem sessão, tudo por token (limites por IP e por token nas próprias rotas)
+		v1.Mount("/public/forms", d.FormLinks.PublicRoutes())
 	}
 
 	vr := chi.NewRouter()

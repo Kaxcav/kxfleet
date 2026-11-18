@@ -166,9 +166,14 @@ func insertAudit(ctx context.Context, q *dbgen.Queries, tenantID, actorID uuid.U
 	if targetID != uuid.Nil {
 		target = &targetID
 	}
+	// ator nulo = ação sem usuário (resposta por link, aberta por terceiro)
+	var actor *uuid.UUID
+	if actorID != uuid.Nil {
+		actor = &actorID
+	}
 	_, err := q.InsertAuditLog(ctx, dbgen.InsertAuditLogParams{
 		TenantID:    tenant,
-		ActorUserID: &actorID,
+		ActorUserID: actor,
 		Action:      action,
 		TargetType:  targetType,
 		TargetID:    target,

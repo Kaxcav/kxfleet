@@ -390,6 +390,42 @@ func TestNotificationRetry(t *testing.T) {
 	require.Equal(t, []string{fx.manager.email}, env.emailAdp.sentTo())
 }
 
+// TestExternalEmailDelivery — e-mail a destinatário SEM usuário (formulário por link):
+// a linha entra com user_id nulo e o endereço em payload.to; o drenador entrega nesse
+// endereço e a linha vira sent.
+func TestExternalEmailDelivery(t *testing.T) {
+	env := newTestEnv(t)
+	fx := seedFixture(t, env)
+	ctx := context.Background()
+
+	err := env.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
+		return env.notifSvc.EnqueueExternalEmail(ctx, tx, fx.tenantA, "oficina@exemplo.com.br",
+			"Seu código", "<p>123456</p>", true)
+	})
+	require.NoError(t, err)
+
+	n, err := env.notifSvc.DrainOnce(ctx)
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+	require.Equal(t, []string{"oficina@exemplo.com.br"}, env.emailAdp.sentTo())
+
+	var status string
+	var hasUser bool
+	require.NoError(t, env.admin.QueryRow(ctx,
+		`select status, user_id is not null from notifications where payload->>'to' = $1`,
+		"oficina@exemplo.com.br").Scan(&status, &hasUser))
+	require.Equal(t, "sent", status)
+	require.False(t, hasUser)
+
+	// sem usuário só e-mail com destinatário: a constraint recusa o resto
+	_, err = env.admin.Exec(ctx,
+		`insert into notifications (tenant_id, channel, payload) values ($1, 'push', '{}'::jsonb)`, fx.tenantA)
+	require.Error(t, err)
+	_, err = env.admin.Exec(ctx,
+		`insert into notifications (tenant_id, channel, payload) values ($1, 'email', '{}'::jsonb)`, fx.tenantA)
+	require.Error(t, err)
+}
+
 // TestAlertEnqueueMatrix — alert.triggered severity critical vai para
 // manager+tenant_admin nos canais da regra ∩ [push,inapp,email]; severity
 // high só para manager em ∩[push,inapp].

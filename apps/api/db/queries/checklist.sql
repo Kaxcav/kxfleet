@@ -36,7 +36,9 @@ select c.id, c.tenant_id, c.unit_id, c.template_version_id, c.inspector_user_id,
        c.geo_end_lat, c.geo_end_lng, c.odometer_km, c.signature_key, c.payload_hash, c.days_since_prev,
        c.synced_at, c.metadata, c.created_at,
        u.name as unit_name,
-       insp.name as inspector_name,
+       -- resposta por link (formulário por link): sem vistoriador, mostra quem respondeu
+       coalesce(insp.name, case when c.metadata #>> '{link,responder,name}' is not null
+                                then (c.metadata #>> '{link,responder,name}') || ' (via link)' end, '')::text as inspector_name,
        pv.plate as vehicle_plate,
        tv.template_id as template_id,
        tpl.name as template_name,

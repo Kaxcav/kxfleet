@@ -116,9 +116,11 @@ func (s *Service) deliverEmail(ctx context.Context, n dbgen.Notification) error 
 		return errors.New("adapter de e-mail não configurado")
 	}
 	var p struct {
-		Subject string `json:"subject"`
-		HTML    string `json:"html"`
-		Title   string `json:"title"`
+		Subject   string `json:"subject"`
+		HTML      string `json:"html"`
+		Title     string `json:"title"`
+		To        string `json:"to"`
+		Sensitive bool   `json:"sensitive"`
 	}
 	if err := json.Unmarshal(n.Payload, &p); err != nil {
 		return fmt.Errorf("payload de e-mail: %w", err)
@@ -127,11 +129,25 @@ func (s *Service) deliverEmail(ctx context.Context, n dbgen.Notification) error 
 	if subject == "" {
 		subject = p.Title
 	}
-	user, err := dbgen.New(s.pools.Worker).GetUser(ctx, n.UserID)
-	if err != nil {
-		return fmt.Errorf("destinatário: %w", err)
+	to := p.To
+	if n.UserID != nil {
+		user, err := dbgen.New(s.pools.Worker).GetUser(ctx, *n.UserID)
+		if err != nil {
+			return fmt.Errorf("destinatário: %w", err)
+		}
+		to = user.Email
 	}
-	return s.email.Send(ctx, user.Email, subject, p.HTML)
+	if to == "" {
+		return errors.New("e-mail sem destinatário")
+	}
+	// segredo no corpo (código de acesso): o adaptador de demonstração loga o corpo,
+	// então ele nunca recebe a mensagem — nada de código em log.
+	if _, demo := s.email.(logSender); demo && p.Sensitive {
+		slog.InfoContext(ctx, "email sensível não enviado (demo/sem RESEND_API_KEY) — corpo omitido",
+			"to", maskEmail(to), "subject", subject)
+		return nil
+	}
+	return s.email.Send(ctx, to, subject, p.HTML)
 }
 
 func (s *Service) deliverPush(ctx context.Context, n dbgen.Notification) error {
@@ -139,7 +155,10 @@ func (s *Service) deliverPush(ctx context.Context, n dbgen.Notification) error {
 	if err != nil {
 		return err
 	}
-	tokens, err := dbgen.New(s.pools.Worker).ListPushTokensByUsers(ctx, []uuid.UUID{n.UserID})
+	if n.UserID == nil {
+		return nil // sem usuário não há dispositivo
+	}
+	tokens, err := dbgen.New(s.pools.Worker).ListPushTokensByUsers(ctx, []uuid.UUID{*n.UserID})
 	if err != nil {
 		return fmt.Errorf("tokens de push: %w", err)
 	}

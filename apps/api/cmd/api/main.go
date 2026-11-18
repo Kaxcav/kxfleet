@@ -171,6 +171,13 @@ func run() error {
 	clSvc.SetPolicy(accessSvc)
 	alertEngine.SetPolicy(accessSvc)
 
+	formLinks := checklist.NewFormLinkAPI(clSvc, checklist.FormLinkConfig{
+		WebOrigin: cfg.WebOrigin,
+		Mailer:    notifSvc,
+		Limiter:   auth.NewLimiter(rdb),
+		Attempts:  checklist.NewFormLinkAttemptGuard(rdb),
+	})
+
 	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion, emailSender)
 	opsSvc.SetPolicy(accessSvc)
 	opsSvc.SetPhotoFetcher(s3Client.GetBytes)
@@ -182,6 +189,7 @@ func run() error {
 		Demo:          demo.NewAPI(demoSvc, cfg.DemoMode),
 		Ops:           ops.NewAPI(opsSvc),
 		Access:        access.NewAPI(accessSvc),
+		FormLinks:     formLinks,
 		Stream:        metricsSvc.StreamHandler(),
 		Readyz:        metricsSvc.ReadyzHandler(),
 	})

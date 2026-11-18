@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5/middleware"
@@ -27,7 +28,7 @@ func CORS(webOrigin string) func(http.Handler) http.Handler {
 			}
 			if r.Method == http.MethodOptions {
 				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
-				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-CSRF-Token, X-Tenant-Id")
+				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-CSRF-Token, X-Tenant-Id, X-Form-Receipt")
 				w.Header().Set("Access-Control-Max-Age", "600")
 				w.WriteHeader(http.StatusNoContent)
 				return
@@ -66,10 +67,34 @@ func Logger(next http.Handler) http.Handler {
 		slog.InfoContext(r.Context(), "http",
 			"trace_id", middleware.GetReqID(r.Context()),
 			"method", r.Method,
-			"path", r.URL.Path,
+			"path", RedactPath(r.URL.Path),
 			"status", ww.Status(),
 			"bytes", ww.BytesWritten(),
 			"duration_ms", time.Since(start).Milliseconds(),
 		)
 	})
+}
+
+// RedactPath tira o token (credencial na URL) do caminho antes de ir para o log:
+// /v1/public/forms/{token}/… e /v1/public/ext/{scope}/{token}.
+func RedactPath(path string) string {
+	const forms, ext = "/v1/public/forms/", "/v1/public/ext/"
+	switch {
+	case strings.HasPrefix(path, forms):
+		rest := path[len(forms):]
+		if i := strings.IndexByte(rest, '/'); i >= 0 {
+			return forms + ":token" + rest[i:]
+		}
+		return forms + ":token"
+	case strings.HasPrefix(path, ext):
+		parts := strings.SplitN(path[len(ext):], "/", 3)
+		if len(parts) >= 2 {
+			out := ext + parts[0] + "/:token"
+			if len(parts) == 3 {
+				out += "/" + parts[2]
+			}
+			return out
+		}
+	}
+	return path
 }

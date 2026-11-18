@@ -78,7 +78,7 @@ returning id, tenant_id, user_id, channel, alert_id, payload, status, attempts,
 
 type EnqueueNotificationParams struct {
 	TenantID uuid.UUID  `json:"tenant_id"`
-	UserID   uuid.UUID  `json:"user_id"`
+	UserID   *uuid.UUID `json:"user_id"`
 	Channel  string     `json:"channel"`
 	AlertID  *uuid.UUID `json:"alert_id"`
 	Payload  []byte     `json:"payload"`
@@ -200,7 +200,7 @@ limit $4
 `
 
 type ListNotificationsByUserParams struct {
-	UserID uuid.UUID   `json:"user_id"`
+	UserID *uuid.UUID  `json:"user_id"`
 	Status pgtype.Text `json:"status"`
 	Cursor *uuid.UUID  `json:"cursor"`
 	Lim    int32       `json:"lim"`
@@ -303,8 +303,8 @@ returning id, tenant_id, user_id, channel, alert_id, payload, status, attempts,
 `
 
 type MarkNotificationReadParams struct {
-	ID     uuid.UUID `json:"id"`
-	UserID uuid.UUID `json:"user_id"`
+	ID     uuid.UUID  `json:"id"`
+	UserID *uuid.UUID `json:"user_id"`
 }
 
 func (q *Queries) MarkNotificationRead(ctx context.Context, arg MarkNotificationReadParams) (Notification, error) {

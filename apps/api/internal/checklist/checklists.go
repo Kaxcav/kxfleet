@@ -193,6 +193,9 @@ func (s *Service) GetChecklist(ctx context.Context, p httpx.Principal, id uuid.U
 				name := u.Name
 				c.InspectorName = &name
 			}
+		} else if name := linkResponderLabel(row.Metadata); name != "" {
+			// resposta por link: sem vistoriador, quem respondeu ocupa o lugar dele
+			c.InspectorName = &name
 		}
 
 		vehicles, err := q.ListChecklistVehiclesEnriched(ctx, dbgen.ListChecklistVehiclesEnrichedParams{
@@ -322,4 +325,23 @@ func (s *Service) GetChecklist(ctx context.Context, p httpx.Principal, id uuid.U
 		return nil, err
 	}
 	return detail, nil
+}
+
+// linkResponderLabel devolve "Nome (via link)" quando o checklist veio de um formulário
+// por link (metadata.link.responder.name); vazio nos demais.
+func linkResponderLabel(metadata []byte) string {
+	if len(metadata) == 0 {
+		return ""
+	}
+	var meta struct {
+		Link struct {
+			Responder struct {
+				Name string `json:"name"`
+			} `json:"responder"`
+		} `json:"link"`
+	}
+	if err := json.Unmarshal(metadata, &meta); err != nil || meta.Link.Responder.Name == "" {
+		return ""
+	}
+	return meta.Link.Responder.Name + " (via link)"
 }

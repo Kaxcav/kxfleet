@@ -224,6 +224,48 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 	var rejected *genapi.SyncRejected
 
 	err := s.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
+		var err error
+		accepted, rejected, err = s.ingestTx(ctx, tx, q, tenantID,
+			ingestWho{UserID: p.UserID, DeviceID: &deviceID}, cl, auto)
+		return err
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return accepted, rejected, nil
+}
+
+// ingestWho diz QUEM está gravando o checklist. O app grava como usuário+aparelho;
+// a resposta por link (formulário por link) grava SEM usuário e SEM aparelho, com a
+// origem em metadata.link e as chaves de mídia vindas dos arquivos já enviados.
+type ingestWho struct {
+	UserID   uuid.UUID // uuid.Nil = sem usuário (resposta por link)
+	DeviceID *uuid.UUID
+	Link     *ingestLink
+}
+
+// ingestLink é o que só a resposta por link traz.
+type ingestLink struct {
+	// Meta vira metadata.link do checklist (origem, link, quem respondeu).
+	Meta map[string]any
+	// MediaKeys: sha256 (hex minúsculo) → chave do objeto já enviado pelo link.
+	MediaKeys map[string]string
+}
+
+func (w ingestWho) inspector() *uuid.UUID {
+	if w.UserID == uuid.Nil {
+		return nil
+	}
+	id := w.UserID
+	return &id
+}
+
+// ingestTx é o miolo da ingestão de UM checklist, dentro da transação do chamador:
+// o app (ingestOne) e a resposta por link usam exatamente a mesma validação, o mesmo
+// cálculo e as mesmas automações. rejected != nil: nada foi persistido de forma que
+// possa ser confirmado — o chamador que já tenha escrito algo fora daqui deve desfazer.
+func (s *Service) ingestTx(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, tenantID uuid.UUID, who ingestWho, cl *genapi.SyncChecklist, auto ingestAutomations) (accepted *genapi.SyncAccepted, rejected *genapi.SyncRejected, err error) {
+	err = func() error {
 		// (a) idempotência por (tenant_id, client_id)
 		existing, err := q.GetChecklistByClientID(ctx, dbgen.GetChecklistByClientIDParams{
 			TenantID: tenantID, ClientID: cl.ClientId})
@@ -237,7 +279,7 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 		}
 
 		// (b) validações da Parte 6.3
-		version, rej, err := s.validateTemplateVersion(ctx, q, cl)
+		version, rej, err := s.validateTemplateVersion(ctx, q, cl, who.Link != nil)
 		if err != nil || rej != nil {
 			rejected = rej
 			return err
@@ -291,10 +333,18 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 			return nil
 		}
 		metadata := []byte("{}")
+		metaDoc := map[string]any{}
 		if cl.HeaderValues != nil && len(*cl.HeaderValues) > 0 {
-			raw, err := json.Marshal(map[string]any{"header_values": *cl.HeaderValues})
+			metaDoc["header_values"] = *cl.HeaderValues
+		}
+		if who.Link != nil {
+			metaDoc["origin"] = "link"
+			metaDoc["link"] = who.Link.Meta
+		}
+		if len(metaDoc) > 0 {
+			raw, err := json.Marshal(metaDoc)
 			if err != nil {
-				return fmt.Errorf("ingest: serializar header_values: %w", err)
+				return fmt.Errorf("ingest: serializar metadata: %w", err)
 			}
 			metadata = raw
 		}
@@ -329,6 +379,14 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 		var signatureKey pgtype.Text
 		if cl.Signature != nil {
 			key := fmt.Sprintf("t/%s/c/%s/%s.png", tenantID, checklistID, strings.ToLower(cl.Signature.Sha256))
+			if who.Link != nil { // link: o arquivo já está no storage, sob a chave do link
+				key = who.Link.MediaKeys[strings.ToLower(cl.Signature.Sha256)]
+				if key == "" {
+					rejected = &genapi.SyncRejected{ClientId: cl.ClientId, Code: "media_not_uploaded",
+						Message: "assinatura não foi enviada por este link"}
+					return nil
+				}
+			}
 			signatureKey = pgtype.Text{String: key, Valid: true}
 		}
 		if _, err := q.InsertChecklist(ctx, dbgen.InsertChecklistParams{
@@ -336,8 +394,8 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 			TenantID:          tenantID,
 			UnitID:            unitID,
 			TemplateVersionID: cl.TemplateVersionId,
-			InspectorUserID:   &p.UserID,
-			DeviceID:          &deviceID,
+			InspectorUserID:   who.inspector(),
+			DeviceID:          who.DeviceID,
 			ClientID:          cl.ClientId,
 			Result:            result,
 			StartedAt:         pgTS(cl.StartedAt),
@@ -430,6 +488,14 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 			}
 			key := fmt.Sprintf("t/%s/c/%s/%s.%s", tenantID, checklistID,
 				strings.ToLower(ph.Sha256), extForContentType(string(ph.ContentType)))
+			if who.Link != nil { // link: o arquivo já foi enviado (e conferido) antes da resposta
+				key = who.Link.MediaKeys[strings.ToLower(ph.Sha256)]
+				if key == "" {
+					rejected = &genapi.SyncRejected{ClientId: cl.ClientId, Code: "media_not_uploaded",
+						Message: "arquivo não foi enviado por este link"}
+					return nil
+				}
+			}
 			if _, err := q.InsertChecklistPhoto(ctx, dbgen.InsertChecklistPhotoParams{
 				TenantID: tenantID, ChecklistID: checklistID, CompletedAt: pgTS(cl.CompletedAt),
 				ItemCode: pgText(ph.ItemCode), ObjectKey: key, Sha256: shaBytes,
@@ -437,6 +503,20 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 				TakenAt: pgTSOpt(ph.TakenAt),
 			}); err != nil {
 				return fmt.Errorf("ingest: inserir foto: %w", err)
+			}
+			if who.Link != nil { // já está no storage: não fica "pendente"
+				up, err := q.MarkChecklistPhotoUploaded(ctx, key)
+				if err != nil {
+					return fmt.Errorf("ingest: marcar foto enviada: %w", err)
+				}
+				// mesmo evento do confirm do app: os agregados de foto contam igual
+				if err := events.Emit(ctx, tx, events.Event{
+					TenantID: tenantID, Type: "photo.uploaded",
+					AggregateType: "photo", AggregateID: up.ID,
+					Payload: map[string]any{"checklist_id": checklistID.String(), "photo_id": up.ID.String()},
+				}); err != nil {
+					return err
+				}
 			}
 		}
 
@@ -465,7 +545,7 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 					"checklist_id": checklistID.String(), "vehicle_id": primary.ID.String(),
 					"unit_id": unitID, "item_code": plan.ItemCode,
 					"nc_category_id": catID, "severity": plan.Severity},
-				ActorUserID: &p.UserID,
+				ActorUserID: who.inspector(),
 			}); err != nil {
 				return err
 			}
@@ -491,7 +571,7 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 			}
 		}
 		if len(serviceOrderCodes) > 0 {
-			if err := insertAudit(ctx, q, tenantID, p.UserID, "checklist.service_order_auto",
+			if err := insertAudit(ctx, q, tenantID, who.UserID, "checklist.service_order_auto",
 				"checklist", checklistID,
 				map[string]any{"checklist_id": checklistID.String(), "codes": serviceOrderCodes},
 				remoteIP(ctx)); err != nil {
@@ -502,7 +582,7 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 		// gatilho update_custom_field_code (SPEC §5), mesma tx; item confidencial
 		// nunca dispara
 		if auto.campoCustomizado { // auto.campo_customizado: desligada, não toca odômetro nem campos
-			if err := applyCustomFieldTriggers(ctx, q, tenantID, p.UserID, checklistID, primary.ID, rules, cl.Items); err != nil {
+			if err := applyCustomFieldTriggers(ctx, q, tenantID, who.UserID, checklistID, primary.ID, rules, cl.Items); err != nil {
 				return err
 			}
 		}
@@ -516,12 +596,12 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 					AggregateType: "vehicle", AggregateID: blocked.ID,
 					Payload: map[string]any{
 						"vehicle_id": blocked.ID.String(), "unit_id": blocked.UnitID,
-						"reason": "NC bloqueante no checklist: " + blockItem, "by": p.UserID.String()},
-					ActorUserID: &p.UserID,
+						"reason": "NC bloqueante no checklist: " + blockItem, "by": uuidOrNil(who.inspector())},
+					ActorUserID: who.inspector(),
 				}); err != nil {
 					return err
 				}
-				if err := insertAudit(ctx, q, tenantID, p.UserID, "checklist.vehicle_block_auto",
+				if err := insertAudit(ctx, q, tenantID, who.UserID, "checklist.vehicle_block_auto",
 					"vehicle", blocked.ID,
 					map[string]any{"status": "blocked", "reason": "NC bloqueante no checklist: " + blockItem,
 						"checklist_id": checklistID.String()}, remoteIP(ctx)); err != nil {
@@ -538,18 +618,18 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 			AggregateType: "checklist", AggregateID: checklistID,
 			Payload: map[string]any{
 				"unit_id": unitID, "vehicle_ids": vehicleIDs,
-				"inspector_user_id": p.UserID.String(), "result": result,
+				"inspector_user_id": uuidOrNil(who.inspector()), "result": result,
 				"completed_at": cl.CompletedAt.UTC().Format(time.RFC3339Nano),
 				"item_count":   len(cl.Items), "nok_count": nokCount,
 				"days_since_prev": intPtrVal(daysSincePrev)},
-			ActorUserID: &p.UserID,
+			ActorUserID: who.inspector(),
 		}); err != nil {
 			return err
 		}
 
 		accepted = &genapi.SyncAccepted{ClientId: cl.ClientId, Id: checklistID, Result: genapi.ChecklistResult(result)}
 		return nil
-	})
+	}()
 	if err != nil {
 		return nil, nil, err
 	}
@@ -558,7 +638,7 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 
 // validateTemplateVersion — a versão precisa existir no tenant e ter sido
 // publicada até o started_at (superseded continua aceita — Parte 9/Etapa 5).
-func (s *Service) validateTemplateVersion(ctx context.Context, q *dbgen.Queries, cl *genapi.SyncChecklist) (dbgen.ChecklistTemplateVersion, *genapi.SyncRejected, error) {
+func (s *Service) validateTemplateVersion(ctx context.Context, q *dbgen.Queries, cl *genapi.SyncChecklist, pinned bool) (dbgen.ChecklistTemplateVersion, *genapi.SyncRejected, error) {
 	version, err := q.GetTemplateVersionByID(ctx, cl.TemplateVersionId)
 	if isNoRows(err) {
 		return version, &genapi.SyncRejected{ClientId: cl.ClientId, Code: "template_version_not_found",
@@ -567,7 +647,8 @@ func (s *Service) validateTemplateVersion(ctx context.Context, q *dbgen.Queries,
 	if err != nil {
 		return version, nil, fmt.Errorf("ingest: template version: %w", err)
 	}
-	if !version.PublishedAt.Valid || version.PublishedAt.Time.After(cl.StartedAt) {
+	// link: a versão foi fixada na abertura (já publicada); o relógio de quem responde não decide
+	if !version.PublishedAt.Valid || (!pinned && version.PublishedAt.Time.After(cl.StartedAt)) {
 		return version, &genapi.SyncRejected{ClientId: cl.ClientId, Code: "template_version_not_published",
 			Message: "versão de template não estava publicada no início da vistoria"}, nil
 	}
@@ -679,4 +760,12 @@ func intPtrVal(i pgtype.Int4) any {
 		return nil
 	}
 	return i.Int32
+}
+
+// uuidOrNil devolve a string do uuid, ou nil quando não há (resposta por link).
+func uuidOrNil(id *uuid.UUID) any {
+	if id == nil {
+		return nil
+	}
+	return id.String()
 }
