@@ -139,7 +139,7 @@ func (s *Service) ListStock(ctx context.Context, scope kxdb.Scope) ([]StockInven
 			return err
 		}
 
-		movRows, err := tx.Query(ctx, stockMovementsSelect+` order by sm.occurred_at desc`)
+		movRows, err := tx.Query(ctx, stockMovementsSelect+` order by sm.occurred_at desc limit 500`)
 		if err != nil {
 			return err
 		}
@@ -163,6 +163,9 @@ func (s *Service) ListStock(ctx context.Context, scope kxdb.Scope) ([]StockInven
 // CreateStockItem cadastra um item no estoque do tenant e devolve a linha
 // completa com os dados do catálogo associado e QR code gerado.
 func (s *Service) CreateStockItem(ctx context.Context, scope kxdb.Scope, in StockInventoryItem) (StockInventoryItem, error) {
+	if in.Balance < 0 {
+		return StockInventoryItem{}, friendly("O saldo inicial não pode ser negativo.")
+	}
 	if in.PartID == "" {
 		return StockInventoryItem{}, validationError("part_id é obrigatório")
 	}
@@ -172,13 +175,20 @@ func (s *Service) CreateStockItem(ctx context.Context, scope kxdb.Scope, in Stoc
 		err := tx.QueryRow(ctx, `
 		  insert into stock_items
 		    (tenant_id, part_id, unit_id, aisle, shelf, bin, balance, reserved, minimum, reorder_point)
-		  values ($1::uuid, $2::uuid, nullif($3,'')::uuid, $4, $5, $6, $7, $8, $9, $10)
+		  values ($1::uuid, $2::uuid, nullif($3,'')::uuid, $4, $5, $6, 0, 0, $7, $8)
 		  returning id::text`,
 			scope.TenantID.String(), in.PartID, in.UnitID, in.Aisle, in.Shelf, in.Bin,
-			in.Balance, in.Reserved, in.Minimum, in.ReorderPoint,
+			in.Minimum, in.ReorderPoint,
 		).Scan(&id)
 		if err != nil {
 			return mapWriteError(err)
+		}
+		// o saldo inicial entra como movimentação, nunca direto na linha
+		if in.Balance > 0 {
+			if _, err := applyStockMove(ctx, tx, scope, stockMove{ItemID: id, Kind: "adjust", Stage: "entry", Quantity: in.Balance, Delta: in.Balance,
+				Origin: "Ajuste de inventário", Reason: "Saldo inicial no cadastro do item"}); err != nil {
+				return err
+			}
 		}
 		out, err = scanStockItem(tx.QueryRow(ctx, stockItemsSelect+` where si.id = $1::uuid`, id))
 		return err

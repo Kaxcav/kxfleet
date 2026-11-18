@@ -1,0 +1,192 @@
+import type {
+  StockApplication, StockItemDetail, StockItemStatus, StockMovementEntry, StockPartKind, StockRequest, StockRequestItem, StockRequestStage,
+} from "../../../lib/ops/stock-api";
+
+/** Colunas do quadro de movimentações, com os nomes literais. */
+export const KANBAN_COLUMNS: readonly { stage: Extract<StockRequestStage, "pending" | "separation" | "conciliation">; title: string; hint: string }[] = [
+  { stage: "pending", title: "SOLICITAÇÕES", hint: "Pedidos novos, esperando triagem." },
+  { stage: "separation", title: "AG. OPERAÇÃO", hint: "O almoxarife separa e entrega as peças." },
+  { stage: "conciliation", title: "AG. CONCILIAÇÃO", hint: "Entregues: confirme o que foi usado e o que voltou." },
+];
+
+export const ITEM_STATUS_LABELS: Record<StockItemStatus, string> = {
+  pending: "Em triagem",
+  unavailable: "Sem saldo",
+  separating: "Em separação",
+  dispatched: "Despachado",
+  delivered: "Entregue",
+  used: "Utilizado",
+  partially_used: "Parcialmente utilizado",
+  unused: "Não utilizado",
+  partially_returned: "Parcialmente devolvido",
+  returned: "Devolvido",
+  received: "Recebido",
+};
+
+export const PART_KIND_LABELS: Record<StockPartKind, string> = {
+  new: "Nova", refurbished: "Recondicionada", obsolete: "Obsoleta", scrap: "Sucata",
+};
+export const APPLICATION_LABELS: Record<StockApplication, string> = {
+  fleet: "Frota", operational: "Operacional", both: "Ambos",
+};
+export const REQUEST_KIND_LABELS = { service_order: "Peças para O.S.", transfer: "Transferência entre unidades" } as const;
+
+export type BadgeTone = "default" | "secondary" | "destructive" | "outline";
+export function itemStatusTone(status: StockItemStatus): BadgeTone {
+  switch (status) {
+    case "unavailable": return "destructive";
+    case "pending": return "outline";
+    case "used": case "received": case "delivered": return "default";
+    default: return "secondary";
+  }
+}
+export function badgeTone(severity: string): BadgeTone {
+  switch (severity) {
+    case "warning": return "destructive";
+    case "success": return "default";
+    case "attention": return "secondary";
+    default: return "outline";
+  }
+}
+
+/** Agrupa as solicitações abertas por coluna; as encerradas não aparecem no quadro. */
+export function groupKanban(requests: readonly StockRequest[]): Record<"pending" | "separation" | "conciliation", StockRequest[]> {
+  const out = { pending: [] as StockRequest[], separation: [] as StockRequest[], conciliation: [] as StockRequest[] };
+  for (const request of requests) {
+    if (request.stage === "pending" || request.stage === "separation" || request.stage === "conciliation") out[request.stage].push(request);
+  }
+  return out;
+}
+
+const hasStatus = (request: StockRequest, ...statuses: StockItemStatus[]) => request.items.some((item) => statuses.includes(item.status));
+
+/** O que cada passo pode fazer agora, conforme a situação dos itens. */
+export function availableSteps(request: StockRequest) {
+  const isOrder = request.kind === "service_order";
+  return {
+    triage: hasStatus(request, "pending", "unavailable"),
+    separate: isOrder && hasStatus(request, "separating"),
+    deliver: isOrder && hasStatus(request, "dispatched"),
+    send: !isOrder && hasStatus(request, "separating"),
+    receive: !isOrder && hasStatus(request, "dispatched"),
+    reconcile: isOrder && hasStatus(request, "delivered"),
+    cancel: request.stage !== "done" && request.stage !== "cancelled"
+      && !hasStatus(request, "delivered", "used", "partially_used", "unused", "received")
+      && !(request.kind === "transfer" && hasStatus(request, "dispatched")),
+  };
+}
+
+export const itemsWithStatus = (request: StockRequest, status: StockItemStatus): StockRequestItem[] => request.items.filter((item) => item.status === status);
+
+/** Linhas da conciliação: cada peça entregue com a quantidade devolvida (começa em zero = tudo consumido). */
+export function reconcileDefaults(request: StockRequest): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const item of itemsWithStatus(request, "delivered")) out[item.id] = 0;
+  return out;
+}
+
+export function clampQuantity(value: number, max: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(Math.max(0, Math.trunc(value)), max);
+}
+
+/** Resumo da conciliação: quantas peças voltam ao saldo e quantas viram baixa definitiva. */
+export function reconcileSummary(request: StockRequest, returned: Record<string, number>): { back: number; used: number } {
+  let back = 0;
+  let used = 0;
+  for (const item of itemsWithStatus(request, "delivered")) {
+    const r = clampQuantity(returned[item.id] ?? 0, item.qty_delivered);
+    back += r;
+    used += item.qty_delivered - r;
+  }
+  return { back, used };
+}
+
+// ---- Inventário -----------------------------------------------------------------------
+
+export const hasLocation = (item: Pick<StockItemDetail, "aisle" | "shelf" | "bin">) => Boolean(item.aisle || item.shelf || item.bin);
+export const locationText = (item: Pick<StockItemDetail, "aisle" | "shelf" | "bin">) => [item.aisle, item.shelf, item.bin].filter(Boolean).join(" · ");
+
+export interface InventoryFilters {
+  search?: string;
+  unitId?: string;
+  kind?: StockPartKind;
+  application?: StockApplication;
+  street?: string;
+  label?: "never" | "printed";
+}
+
+const normalize = (text: string) => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+export function filterInventory(items: readonly StockItemDetail[], filters: InventoryFilters): StockItemDetail[] {
+  const term = normalize(filters.search?.trim() ?? "");
+  return items.filter((item) => {
+    if (filters.unitId && item.unit_id !== filters.unitId) return false;
+    if (filters.kind && item.kind !== filters.kind) return false;
+    if (filters.application && item.application !== filters.application) return false;
+    if (filters.street !== undefined && filters.street !== "" && (item.aisle || "") !== filters.street) return false;
+    if (filters.label === "never" && item.label_printed_at) return false;
+    if (filters.label === "printed" && !item.label_printed_at) return false;
+    if (term) {
+      const haystack = normalize([item.sku, item.name, item.client_code, item.brand, item.category, locationText(item)].join(" "));
+      if (!haystack.includes(term)) return false;
+    }
+    return true;
+  });
+}
+
+/** Ruas (corredores) existentes no recorte, para o filtro `Rua`. */
+export function streetOptions(items: readonly StockItemDetail[]): string[] {
+  return Array.from(new Set(items.map((item) => item.aisle).filter(Boolean))).sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+/** Indicadores do topo do inventário: tudo calculado do recorte, nada fixo. */
+export function inventorySummary(items: readonly StockItemDetail[]) {
+  return {
+    total: items.length,
+    value: items.reduce((sum, item) => sum + item.total_value, 0),
+    withoutLocation: items.filter((item) => !hasLocation(item)).length,
+    withoutLabel: items.filter((item) => !item.label_printed_at).length,
+  };
+}
+
+export function stockLevel(item: Pick<StockItemDetail, "balance" | "minimum" | "reorder_point">): "below" | "reorder" | "safe" {
+  if (item.minimum > 0 && item.balance <= item.minimum) return "below";
+  if (item.reorder_point > 0 && item.balance <= item.reorder_point) return "reorder";
+  return "safe";
+}
+
+// ---- Reposição ------------------------------------------------------------------------
+
+/** Quantidade digitada vira inteiro maior ou igual a zero. */
+export function parseQuantity(text: string): number {
+  const n = Number.parseInt(text, 10);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Linhas da reposição que vão para a compra: quantidade maior que zero. */
+export function replenishmentPayload(rows: readonly { part_id: string; quantity: number }[]): { part_id: string; quantity: number }[] {
+  const byPart = new Map<string, number>();
+  for (const row of rows) if (row.quantity > 0) byPart.set(row.part_id, (byPart.get(row.part_id) ?? 0) + row.quantity);
+  return Array.from(byPart, ([part_id, quantity]) => ({ part_id, quantity }));
+}
+
+// ---- Histórico ------------------------------------------------------------------------
+
+const MOVEMENT_LABELS: Record<string, string> = {
+  "reserve/reserved": "Reserva na triagem",
+  "reserve/separated": "Separação",
+  "out/delivered": "Entrega",
+  "return/returned": "Devolução ao saldo (estorno)",
+  "release/cancelled": "Reserva liberada (cancelamento)",
+  "transfer/dispatched": "Envio da transferência",
+  "transfer/received": "Recebimento da transferência",
+  "in/received": "Entrada de peças recebidas",
+  "adjust/entry": "Ajuste de inventário",
+};
+export function movementLabel(movement: Pick<StockMovementEntry, "kind" | "stage">): string {
+  return MOVEMENT_LABELS[`${movement.kind}/${movement.stage}`] ?? `${movement.kind} / ${movement.stage}`;
+}
+export function formatDelta(delta: number): string {
+  return delta > 0 ? `+${delta}` : String(delta);
+}
