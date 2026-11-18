@@ -87,7 +87,14 @@ func TestOSDeVerdadeCompleteStack(t *testing.T) {
 		}
 	}
 	require.NotNil(t, card, "a O.S. criada pela NC aparece no quadro")
-	require.Equal(t, "triagem", card["column_id"])
+	openStage := ""
+	for _, col := range r.json(t)["items"].([]any)[0].(map[string]any)["columns"].([]any) {
+		if m := col.(map[string]any); openStage == "" && m["step"] == "open" {
+			openStage = m["id"].(string)
+		}
+	}
+	require.NotEmpty(t, openStage)
+	require.Equal(t, openStage, card["column_id"], "a O.S. nova entra na primeira etapa de abertura")
 	require.Equal(t, 0, nc)
 
 	// a mesma NC não abre outra O.S. (409), nem pela rota nova nem pela antiga

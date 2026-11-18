@@ -66,7 +66,7 @@ func TestKanbanAcceptance(t *testing.T) {
 
 	osCard, ok := findCard(boards[0].Cards, "os:")
 	require.True(t, ok, "deve haver um card de OS")
-	require.Equal(t, "execucao", osCard.ColumnID)
+	require.Equal(t, stageOfStep(t, boards[0].Columns, "in_progress"), osCard.ColumnID)
 	require.Equal(t, "KBN1A23", osCard.VehiclePlate)
 	require.Equal(t, osCode, osCard.WorkOrderID)
 	require.Nil(t, osCard.Criticality, "prioridade deduzida saiu: sem criticidade na O.S., o cartão não tem")
@@ -74,7 +74,7 @@ func TestKanbanAcceptance(t *testing.T) {
 
 	ncCard, ok := findCard(boards[0].Cards, "nc:")
 	require.True(t, ok, "deve haver um card de NC")
-	require.Equal(t, "triagem", ncCard.ColumnID)
+	require.Equal(t, stageOfStep(t, boards[0].Columns, "open"), ncCard.ColumnID)
 	require.Nil(t, ncCard.Criticality)
 	require.Empty(t, ncCard.SLADueAt, "cartão de NC sem O.S. não tem prazo")
 	require.False(t, ncCard.SLABreached)
@@ -82,25 +82,25 @@ func TestKanbanAcceptance(t *testing.T) {
 	require.Equal(t, "KBN1A23", ncCard.VehiclePlate)
 
 	// 2. MoveCard do card de OS avança a etapa da OS.
-	moved, err := env.svc.MoveCard(ctx, scopeA, osCard.ID, "pecas")
+	moved, err := env.svc.MoveCard(ctx, scopeA, osCard.ID, stageOfStep(t, boards[0].Columns, "waiting_parts"))
 	require.NoError(t, err)
-	require.Equal(t, "pecas", moved.ColumnID)
+	require.Equal(t, stageOfStep(t, boards[0].Columns, "waiting_parts"), moved.ColumnID)
 
 	boardsAfter, _, err := env.svc.ListKanban(ctx, scopeA)
 	require.NoError(t, err)
 	osAfter, ok := findCard(boardsAfter[0].Cards, "os:")
 	require.True(t, ok)
-	require.Equal(t, "pecas", osAfter.ColumnID)
+	require.Equal(t, stageOfStep(t, boards[0].Columns, "waiting_parts"), osAfter.ColumnID)
 
 	// 3. Card de NC não se move sem OS.
-	_, err = env.svc.MoveCard(ctx, scopeA, ncCard.ID, "execucao")
+	_, err = env.svc.MoveCard(ctx, scopeA, ncCard.ID, stageOfStep(t, boards[0].Columns, "in_progress"))
 	require.Error(t, err)
 
 	// 4. Comentário no card de OS grava no chat da OS, com autor e menções.
 	comment, err := env.svc.AddCardComment(ctx, scopeA, osCard.ID, "@ana.lima conferir torque")
 	require.NoError(t, err)
 	require.Equal(t, "João Gestor", comment.AuthorName)
-	require.Equal(t, []string{"ana.lima"}, comment.Mentions)
+	require.Empty(t, comment.Mentions, "sem pessoa escolhida na lista, nada é gravado como menção")
 
 	boardsCmt, _, err := env.svc.ListKanban(ctx, scopeA)
 	require.NoError(t, err)

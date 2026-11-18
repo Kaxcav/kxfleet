@@ -2,7 +2,6 @@ package ops
 
 import (
 	"context"
-	"regexp"
 	"strings"
 	"time"
 
@@ -11,108 +10,55 @@ import (
 	kxdb "kxfleet/api/internal/platform/db"
 )
 
-// kanban.go — Quadro de Gestão Diária como READ MODEL derivado (migration 0019): as colunas
-// são fixas e cada card é a projeção de uma OS real (pela etapa) ou de uma NC aberta sem OS
-// (em Triagem). Nenhum card é inventado e nenhum número é constante disfarçada de dado: a
-// meta de prazo e as vagas de cada coluna vêm de service_order_step_settings (sem linha, o
-// quadro não mostra meta nem vagas). Mover um card avança a etapa da OS; comentar grava no
-// chat da OS. IDs de card carregam a origem: "os:<uuid>" ou "nc:<uuid>".
-
-var mentionPattern = regexp.MustCompile(`@([a-zA-Z0-9._-]+)`)
+// kanban.go — Quadro Kanban da manutenção. As colunas são as etapas da empresa (board_stages,
+// migration 0060) e cada cartão é a projeção de uma O.S. real (na etapa em que ela está) ou de uma
+// não conformidade aberta sem O.S. (na primeira etapa de abertura). Nenhum cartão é inventado e
+// nenhum número é constante disfarçada de dado. Mover um cartão muda a etapa da O.S. (e a
+// situação dela, se a etapa for de outra situação); comentar grava no chat da O.S. IDs de cartão
+// carregam a origem: "os:<uuid>" ou "nc:<uuid>".
 
 const kanbanBoardID = "gestao-diaria"
 
-type kanbanColumnDef struct {
-	id       string
-	title    string
-	position int
-	step     string
+// BoardView é o quadro como a tela recebe: o quadro com colunas e cartões, mais as listas de
+// apoio (ofensores, etiquetas, membros).
+type BoardView struct {
+	Board     BoardBoard
+	Offenders []OffenderMetric
+	Labels    []BoardLabel
+	Members   []BoardMember
 }
 
-var kanbanColumnDefs = []kanbanColumnDef{
-	{"triagem", "1. Triagem / Abertas", 1, "open"},
-	{"execucao", "2. Em Box / Execução", 2, "in_progress"},
-	{"pecas", "3. Aguardando Peças / Cotação", 3, "waiting_parts"},
-	{"teste", "4. Teste & Liberação", 4, "waiting_approval"},
-	{"liberado", "5. Liberado para Escala", 5, "completed"},
+type BoardBoard struct {
+	ID          string        `json:"id"`
+	TenantID    string        `json:"tenant_id"`
+	Name        string        `json:"name"`
+	Description string        `json:"description"`
+	Kind        string        `json:"kind"`
+	Columns     []BoardColumn `json:"columns"`
+	Cards       []BoardCard   `json:"cards"`
 }
 
-func stepToColumn(step string) string {
-	switch step {
-	case "in_progress":
-		return "execucao"
-	case "waiting_parts":
-		return "pecas"
-	case "waiting_approval":
-		return "teste"
-	case "completed", "cancelled": // cancelada fica na última coluna (48 h), com a marca Cancelada
-		return "liberado"
-	default:
-		return "triagem"
-	}
-}
-
-func columnToStep(column string) (string, bool) {
-	switch column {
-	case "triagem":
-		return "open", true
-	case "execucao":
-		return "in_progress", true
-	case "pecas":
-		return "waiting_parts", true
-	case "teste":
-		return "waiting_approval", true
-	case "liberado":
-		return "completed", true
-	default:
-		return "", false
-	}
-}
-
-func parseMentions(body string) []string {
-	matches := mentionPattern.FindAllStringSubmatch(body, -1)
-	out := make([]string, 0, len(matches))
-	for _, m := range matches {
-		if len(m) > 1 {
-			out = append(out, m[1])
-		}
-	}
-	return out
-}
-
-// ListKanban projeta um único quadro a partir das OS e NCs reais do tenant,
-// mais a lista computada de veículos ofensores.
-func (s *Service) ListKanban(ctx context.Context, scope kxdb.Scope) ([]KanbanBoard, []OffenderMetric, error) {
-	board := KanbanBoard{
-		ID:          kanbanBoardID,
-		TenantID:    scope.TenantID.String(),
-		Name:        "Gestão Diária & Manutenção Pátio",
-		Description: "Fila operacional viva derivada das vistorias, não conformidades e ordens de serviço.",
-		Kind:        "maintenance",
-		Columns:     make([]KanbanColumn, 0, len(kanbanColumnDefs)),
-		Cards:       []KanbanCard{},
-	}
-	offenders := []OffenderMetric{}
+// ListBoard monta o quadro da empresa, com os filtros pedidos. As colunas vêm sempre inteiras e com
+// os totais de antes do filtro; os cartões vêm filtrados e ordenados.
+func (s *Service) ListBoard(ctx context.Context, scope kxdb.Scope, f BoardFilter) (BoardView, error) {
+	view := BoardView{Board: BoardBoard{
+		ID: kanbanBoardID, TenantID: scope.TenantID.String(), Name: "Kanban",
+		Description: "Cada cartão é uma O.S. ou uma não conformidade que ainda espera O.S.",
+		Kind:        "maintenance", Cards: []BoardCard{},
+	}, Offenders: []OffenderMetric{}}
+	now := time.Now()
 
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		settings, err := loadStepSettings(ctx, tx)
+		stages, err := ensureStages(ctx, tx, scope)
 		if err != nil {
 			return err
 		}
-		for _, c := range kanbanColumnDefs {
-			col := KanbanColumn{ID: c.id, Title: c.title, Position: c.position, Step: c.step}
-			if st, ok := settings[c.step]; ok {
-				col.SLAMinutes, col.WIPLimit = st.SLAMinutes, st.WIPLimit
-			}
-			board.Columns = append(board.Columns, col)
-		}
-
 		chat, err := loadKanbanChat(ctx, tx, "")
 		if err != nil {
 			return err
 		}
 
-		// Cards de OS: ativas, ou concluídas/canceladas nas últimas 48h (coluna Liberado).
+		// O.S.: ativas, ou concluídas/canceladas nas últimas 48 h
 		osRows, err := tx.Query(ctx, serviceOrderSelect+`
 			where o.step not in ('completed', 'cancelled')
 			   or coalesce(o.cancelled_at, o.completed_at) > now() - interval '48 hours'
@@ -121,19 +67,41 @@ func (s *Service) ListKanban(ctx context.Context, scope kxdb.Scope) ([]KanbanBoa
 		if err != nil {
 			return err
 		}
-		defer osRows.Close()
+		orders := []ServiceOrderItem{}
 		for osRows.Next() {
 			it, err := scanServiceOrder(osRows)
 			if err != nil {
+				osRows.Close()
 				return err
 			}
-			board.Cards = append(board.Cards, cardFromOrder(it, chat[it.ID]))
+			orders = append(orders, it)
 		}
+		osRows.Close()
 		if err := osRows.Err(); err != nil {
 			return err
 		}
+		ids := make([]string, len(orders))
+		for i, o := range orders {
+			ids[i] = o.ID
+		}
+		extras, err := loadCardExtras(ctx, tx, ids)
+		if err != nil {
+			return err
+		}
+		labels, err := loadCardLabels(ctx, tx, ids)
+		if err != nil {
+			return err
+		}
+		tasks, err := loadCardTasks(ctx, tx, ids, now)
+		if err != nil {
+			return err
+		}
+		all := make([]BoardCard, 0, len(orders))
+		for _, it := range orders {
+			all = append(all, buildBoardCard(it, stages, extras[it.ID], labels[it.ID], tasks[it.ID], chat[it.ID], now))
+		}
 
-		// Cards de NC aberta sem OS (nem direta, nem por apontamento): entram em Triagem, sem prazo.
+		// NC aberta sem O.S. (nem direta, nem por apontamento): primeira etapa de abertura, sem prazo
 		ncRows, err := tx.Query(ctx, `
 			select n.id::text, coalesce(n.item_code, ''),
 			       n.vehicle_id::text, coalesce(v.plate, ''), coalesce(n.unit_id::text, ''), coalesce(u.name, ''),
@@ -150,38 +118,62 @@ func (s *Service) ListKanban(ctx context.Context, scope kxdb.Scope) ([]KanbanBoa
 		if err != nil {
 			return err
 		}
-		defer ncRows.Close()
 		for ncRows.Next() {
 			var (
 				id, itemCode, vehicleID, plate, unitID, unitName, category string
 				createdAt                                                  time.Time
 			)
 			if err := ncRows.Scan(&id, &itemCode, &vehicleID, &plate, &unitID, &unitName, &category, &createdAt); err != nil {
+				ncRows.Close()
 				return err
 			}
-			board.Cards = append(board.Cards, KanbanCard{
-				ID: "nc:" + id, BoardID: kanbanBoardID, ColumnID: "triagem",
+			all = append(all, buildNCBoardCard(KanbanCard{
+				ID: "nc:" + id, BoardID: kanbanBoardID,
 				VehicleID: vehicleID, VehiclePlate: plate, UnitID: unitID, UnitName: unitName,
 				Title: strings.ReplaceAll(itemCode, "_", " "), Description: "Não conformidade aguardando triagem / abertura de OS.",
 				Tags: tagsFor(category), NCID: id, Comments: []KanbanComment{},
 				EnteredStageAt: createdAt.UTC().Format(time.RFC3339), CreatedAt: createdAt.UTC().Format(time.RFC3339),
-			})
+			}, stages, now))
 		}
+		ncRows.Close()
 		if err := ncRows.Err(); err != nil {
 			return err
 		}
 
-		offenders, err = loadOffenders(ctx, tx)
+		columnStats(stages, all)
+		view.Board.Columns = stages
+		view.Board.Cards = f.apply(all)
+
+		if view.Offenders, err = loadOffenders(ctx, tx); err != nil {
+			return err
+		}
+		if view.Labels, err = loadLabels(ctx, tx); err != nil {
+			return err
+		}
+		view.Members, err = loadMembers(ctx, tx, scope.TenantID.String())
 		return err
 	})
+	return view, err
+}
+
+// ListKanban é a forma antiga da listagem (sem filtros, só os campos antigos).
+func (s *Service) ListKanban(ctx context.Context, scope kxdb.Scope) ([]KanbanBoard, []OffenderMetric, error) {
+	v, err := s.ListBoard(ctx, scope, BoardFilter{})
 	if err != nil {
 		return nil, nil, err
 	}
-	return []KanbanBoard{board}, offenders, nil
+	b := KanbanBoard{ID: v.Board.ID, TenantID: v.Board.TenantID, Name: v.Board.Name, Description: v.Board.Description,
+		Kind: v.Board.Kind, Columns: make([]KanbanColumn, len(v.Board.Columns)), Cards: make([]KanbanCard, len(v.Board.Cards))}
+	for i, c := range v.Board.Columns {
+		b.Columns[i] = c.KanbanColumn
+	}
+	for i, c := range v.Board.Cards {
+		b.Cards[i] = c.KanbanCard
+	}
+	return []KanbanBoard{b}, v.Offenders, nil
 }
 
-// cardFromOrder é o único lugar que monta o cartão de uma O.S.: a listagem e a resposta de
-// mover cartão usam o mesmo código, então devolvem o mesmo cartão.
+// cardFromOrder monta a parte antiga do cartão de uma O.S. (buildBoardCard acrescenta o resto).
 func cardFromOrder(it ServiceOrderItem, comments []KanbanComment) KanbanCard {
 	if comments == nil {
 		comments = []KanbanComment{}
@@ -198,7 +190,7 @@ func cardFromOrder(it ServiceOrderItem, comments []KanbanComment) KanbanCard {
 		entered = it.StartedAt
 	}
 	return KanbanCard{
-		ID: "os:" + it.ID, BoardID: kanbanBoardID, ColumnID: stepToColumn(it.Step),
+		ID: "os:" + it.ID, BoardID: kanbanBoardID,
 		VehicleID: it.VehicleID, VehiclePlate: it.VehiclePlate, UnitID: it.UnitID, UnitName: it.UnitName,
 		Title: it.Title, Description: it.Category, Criticality: it.Criticality,
 		SLADueAt: slaDue, SLABreached: breached,
@@ -217,13 +209,47 @@ func tagsFor(category string) []string {
 	return []string{category}
 }
 
-// loadKanbanChat carrega o chat das OS do tenant (ou de uma só, se onlyOrderID != ""),
-// agrupado por OS, como comentários de card (mentions não persistem no chat da OS).
+// loadOneCard monta o cartão de uma O.S. dentro da transação (sem filtro de 48 h).
+func loadOneCard(ctx context.Context, tx pgx.Tx, stages []BoardColumn, osID string) (BoardCard, error) {
+	now := time.Now()
+	it, err := scanServiceOrder(tx.QueryRow(ctx, serviceOrderSelect+` where o.id = $1::uuid`, osID))
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return BoardCard{}, ErrNotFound
+		}
+		return BoardCard{}, mapWriteError(err)
+	}
+	chat, err := loadKanbanChat(ctx, tx, it.ID)
+	if err != nil {
+		return BoardCard{}, err
+	}
+	extras, err := loadCardExtras(ctx, tx, []string{it.ID})
+	if err != nil {
+		return BoardCard{}, err
+	}
+	labels, err := loadCardLabels(ctx, tx, []string{it.ID})
+	if err != nil {
+		return BoardCard{}, err
+	}
+	tasks, err := loadCardTasks(ctx, tx, []string{it.ID}, now)
+	if err != nil {
+		return BoardCard{}, err
+	}
+	return buildBoardCard(it, stages, extras[it.ID], labels[it.ID], tasks[it.ID], chat[it.ID], now), nil
+}
+
+// loadKanbanChat carrega o chat das O.S. da empresa (ou de uma só, se onlyOrderID != ""), agrupado
+// por O.S., como comentários de cartão, com os nomes das pessoas citadas (gravadas em
+// service_order_chat_mentions).
 func loadKanbanChat(ctx context.Context, tx pgx.Tx, onlyOrderID string) (map[string][]KanbanComment, error) {
-	rows, err := tx.Query(ctx, `select service_order_id::text, id::text, sender, text, created_at
-	                            from service_order_chat
-	                            where $1 = '' or service_order_id = nullif($1, '')::uuid
-	                            order by created_at`, onlyOrderID)
+	rows, err := tx.Query(ctx, `
+		select c.service_order_id::text, c.id::text, c.sender, c.text, c.created_at,
+		       coalesce((select array_agg(u.name order by lower(u.name))
+		                   from service_order_chat_mentions m join users u on u.id = m.user_id
+		                  where m.chat_id = c.id), '{}'::text[])
+		  from service_order_chat c
+		 where $1 = '' or c.service_order_id = nullif($1, '')::uuid
+		 order by c.created_at, c.id`, onlyOrderID)
 	if err != nil {
 		return nil, err
 	}
@@ -233,11 +259,10 @@ func loadKanbanChat(ctx context.Context, tx pgx.Tx, onlyOrderID string) (map[str
 		var osID string
 		var c KanbanComment
 		var createdAt time.Time
-		if err := rows.Scan(&osID, &c.ID, &c.AuthorName, &c.Body, &createdAt); err != nil {
+		if err := rows.Scan(&osID, &c.ID, &c.AuthorName, &c.Body, &createdAt, &c.Mentions); err != nil {
 			return nil, err
 		}
 		c.CreatedAt = createdAt.UTC().Format(time.RFC3339)
-		c.Mentions = parseMentions(c.Body)
 		byOS[osID] = append(byOS[osID], c)
 	}
 	return byOS, rows.Err()
@@ -289,82 +314,51 @@ func loadOffenders(ctx context.Context, tx pgx.Tx) ([]OffenderMetric, error) {
 	return offenders, rows.Err()
 }
 
-// MoveCard move um card avançando a etapa da OS de origem. Cards de NC (sem OS)
-// não se movem: a NC precisa primeiro virar OS. Devolve o mesmo cartão que a listagem devolveria.
-func (s *Service) MoveCard(ctx context.Context, scope kxdb.Scope, cardID, columnID string) (KanbanCard, error) {
+// MoveBoardCard move o cartão para uma etapa. Se a etapa é de outra situação, a O.S. muda de
+// situação junto (e o histórico registra); se é da mesma situação, só troca de etapa. Tudo numa
+// transação, com a O.S. e a etapa travadas: duas pessoas movendo ao mesmo tempo esperam uma pela
+// outra. Cartão de não conformidade (sem O.S.) e O.S. cancelada não se movem.
+func (s *Service) MoveBoardCard(ctx context.Context, scope kxdb.Scope, cardID, stageID string) (BoardCard, error) {
 	osID, ok := strings.CutPrefix(cardID, "os:")
 	if !ok {
 		if strings.HasPrefix(cardID, "nc:") {
-			return KanbanCard{}, friendly("Abra uma O.S. para esta não conformidade antes de movê-la no quadro.")
+			return BoardCard{}, friendly("Abra uma O.S. para esta não conformidade antes de movê-la no quadro.")
 		}
-		return KanbanCard{}, ErrNotFound
+		return BoardCard{}, ErrNotFound
 	}
-	step, ok := columnToStep(columnID)
-	if !ok {
-		return KanbanCard{}, friendly("Coluna inválida.")
-	}
-	if _, err := s.AdvanceServiceOrder(ctx, scope, osID, step); err != nil {
-		return KanbanCard{}, err
-	}
-	var card KanbanCard
+	var out BoardCard
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		it, err := scanServiceOrder(tx.QueryRow(ctx, serviceOrderSelect+` where o.id = $1::uuid`, osID))
+		stages, err := ensureStages(ctx, tx, scope)
 		if err != nil {
 			return err
 		}
-		chat, err := loadKanbanChat(ctx, tx, it.ID)
-		if err != nil {
+		i, ok := stageByID(stages, stageID)
+		if !ok {
+			return friendly("Etapa inválida.")
+		}
+		var locked int
+		if err := tx.QueryRow(ctx, `select 1 from board_stages where id = $1::uuid for key share`, stages[i].ID).Scan(&locked); err != nil {
+			return friendly("Etapa inválida.") // a etapa foi excluída enquanto o cartão era movido
+		}
+		if _, err := s.advanceServiceOrderTx(ctx, tx, scope, osID, stages[i].Step, stages[i].ID); err != nil {
 			return err
 		}
-		card = cardFromOrder(it, chat[it.ID])
-		return nil
+		out, err = loadOneCard(ctx, tx, stages, osID)
+		return err
 	})
-	return card, err
+	return out, err
 }
 
-// AddCardComment grava um comentário no chat da OS de origem. Cards de NC não
-// aceitam comentário enquanto não houver OS.
-func (s *Service) AddCardComment(ctx context.Context, scope kxdb.Scope, cardID, body string) (KanbanComment, error) {
-	if strings.TrimSpace(body) == "" {
-		return KanbanComment{}, friendly("Escreva o comentário.")
-	}
-	osID, ok := strings.CutPrefix(cardID, "os:")
-	if !ok {
-		if strings.HasPrefix(cardID, "nc:") {
-			return KanbanComment{}, friendly("Comentários ficam disponíveis em cards com O.S. aberta.")
-		}
-		return KanbanComment{}, ErrNotFound
-	}
-	var out KanbanComment
-	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		author := "Operador"
-		var name string
-		if err := tx.QueryRow(ctx, `select name from users where id = $1`, scope.UserID).Scan(&name); err == nil && strings.TrimSpace(name) != "" {
-			author = name
-		}
-		var id string
-		var createdAt time.Time
-		err := tx.QueryRow(ctx, `
-			insert into service_order_chat (tenant_id, service_order_id, sender, role, text)
-			values ($1::uuid, $2::uuid, $3, 'Operador', $4)
-			returning id::text, created_at`,
-			scope.TenantID.String(), osID, author, body).Scan(&id, &createdAt)
-		if err != nil {
-			return mapWriteError(err)
-		}
-		out = KanbanComment{ID: id, AuthorName: author, Body: body, Mentions: parseMentions(body), CreatedAt: createdAt.UTC().Format(time.RFC3339)}
-		return nil
-	})
-	if err != nil {
-		return KanbanComment{}, err
-	}
-	return out, nil
+// MoveCard é a forma antiga de mover (devolve só os campos antigos do cartão).
+func (s *Service) MoveCard(ctx context.Context, scope kxdb.Scope, cardID, columnID string) (KanbanCard, error) {
+	c, err := s.MoveBoardCard(ctx, scope, cardID, columnID)
+	return c.KanbanCard, err
 }
 
 // ---------------------------------------------------------------------------------
-// Configuração das colunas (meta de prazo e vagas)
+// Configuração das etapas pelas rotas antigas (GET/PUT /ops/boards/settings)
 
-// StepSetting é a configuração de uma coluna do quadro. Campos nulos = não configurado.
+// StepSetting é a configuração de uma etapa. Campos nulos = não configurado.
 type StepSetting struct {
 	Step       string `json:"step"`
 	ColumnID   string `json:"column_id"`
@@ -373,78 +367,47 @@ type StepSetting struct {
 	WIPLimit   *int   `json:"wip_limit"`
 }
 
-// StepSettingInput é um item do PUT /ops/boards/settings. Os dois campos nulos removem a
-// configuração da etapa.
+// StepSettingInput é um item do PUT /ops/boards/settings. Vale para a primeira etapa da situação
+// (ou para a etapa de column_id, se vier). Os dois campos nulos removem a meta e o limite.
 type StepSettingInput struct {
 	Step       string `json:"step"`
+	ColumnID   string `json:"column_id,omitempty"`
 	SLAMinutes *int   `json:"sla_minutes"`
 	WIPLimit   *int   `json:"wip_limit"`
 }
 
-type stepSettingRow struct{ SLAMinutes, WIPLimit *int }
-
-func loadStepSettings(ctx context.Context, tx pgx.Tx) (map[string]stepSettingRow, error) {
-	rows, err := tx.Query(ctx, `select step, sla_minutes, wip_limit from service_order_step_settings`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[string]stepSettingRow{}
-	for rows.Next() {
-		var step string
-		var r stepSettingRow
-		if err := rows.Scan(&step, &r.SLAMinutes, &r.WIPLimit); err != nil {
-			return nil, err
-		}
-		out[step] = r
-	}
-	return out, rows.Err()
-}
-
-func settingsList(settings map[string]stepSettingRow) []StepSetting {
-	out := make([]StepSetting, 0, len(kanbanColumnDefs))
-	for _, c := range kanbanColumnDefs {
-		st := StepSetting{Step: c.step, ColumnID: c.id, Title: c.title}
-		if r, ok := settings[c.step]; ok {
-			st.SLAMinutes, st.WIPLimit = r.SLAMinutes, r.WIPLimit
-		}
-		out = append(out, st)
+func settingsFromStages(stages []BoardColumn) []StepSetting {
+	out := make([]StepSetting, 0, len(stages))
+	for _, c := range stages {
+		out = append(out, StepSetting{Step: c.Step, ColumnID: c.ID, Title: c.Title, SLAMinutes: c.SLAMinutes, WIPLimit: c.WIPLimit})
 	}
 	return out
 }
 
-// GetBoardSettings devolve as cinco colunas, com meta e vagas nulas onde a empresa não configurou.
+// GetBoardSettings devolve uma linha por etapa da empresa, com meta e vagas nulas onde não há.
 func (s *Service) GetBoardSettings(ctx context.Context, scope kxdb.Scope) ([]StepSetting, error) {
-	var out []StepSetting
-	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		settings, err := loadStepSettings(ctx, tx)
-		out = settingsList(settings)
-		return err
-	})
-	return out, err
+	stages, err := s.ListStages(ctx, scope)
+	return settingsFromStages(stages), err
 }
 
-const maxStepSLAMinutes = 60 * 24 * 365
+const maxStepSLAMinutes = maxStageMinutes
 
-// PutBoardSettings grava a meta de prazo (em minutos) e as vagas das colunas informadas; etapas
-// não citadas ficam como estão; os dois campos nulos removem a configuração da etapa.
+// PutBoardSettings grava a meta (em minutos) e as vagas das etapas informadas; etapas não citadas
+// ficam como estão.
 func (s *Service) PutBoardSettings(ctx context.Context, scope kxdb.Scope, in []StepSettingInput) ([]StepSetting, error) {
 	if len(in) == 0 {
 		return nil, friendly("Informe ao menos uma etapa para configurar.")
 	}
 	seen := map[string]bool{}
 	for _, it := range in {
-		known := false
-		for _, c := range kanbanColumnDefs {
-			known = known || c.step == it.Step
-		}
-		if !known {
+		if !contains(boardSteps, it.Step) {
 			return nil, friendly("Etapa inválida.")
 		}
-		if seen[it.Step] {
+		key := it.Step + "|" + it.ColumnID
+		if seen[key] {
 			return nil, friendly("Etapa repetida na configuração.")
 		}
-		seen[it.Step] = true
+		seen[key] = true
 		if it.SLAMinutes != nil && (*it.SLAMinutes <= 0 || *it.SLAMinutes > maxStepSLAMinutes) {
 			return nil, friendly("A meta de prazo deve ser maior que zero.")
 		}
@@ -454,26 +417,42 @@ func (s *Service) PutBoardSettings(ctx context.Context, scope kxdb.Scope, in []S
 	}
 	var out []StepSetting
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		if err := lockStages(ctx, tx, scope); err != nil {
+			return err
+		}
+		stages, err := ensureStages(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
 		for _, it := range in {
-			if it.SLAMinutes == nil && it.WIPLimit == nil {
-				if _, err := tx.Exec(ctx, `delete from service_order_step_settings where tenant_id = $1::uuid and step = $2`,
-					scope.TenantID.String(), it.Step); err != nil {
-					return err
+			target := ""
+			if it.ColumnID != "" {
+				if i, ok := stageByID(stages, it.ColumnID); ok && stages[i].Step == it.Step {
+					target = stages[i].ID
 				}
-				continue
+			} else {
+				for _, st := range stages {
+					if st.Step == it.Step {
+						target = st.ID
+						break
+					}
+				}
+			}
+			if target == "" {
+				return friendly("Sua empresa não tem etapa nessa situação.")
+			}
+			unit := ""
+			if it.SLAMinutes != nil {
+				unit = unitFor(*it.SLAMinutes, "")
 			}
 			if _, err := tx.Exec(ctx, `
-				insert into service_order_step_settings (tenant_id, step, sla_minutes, wip_limit, updated_by, updated_at)
-				values ($1::uuid, $2, $3, $4, $5::uuid, now())
-				on conflict (tenant_id, step) do update
-				   set sla_minutes = excluded.sla_minutes, wip_limit = excluded.wip_limit,
-				       updated_by = excluded.updated_by, updated_at = now()`,
-				scope.TenantID.String(), it.Step, it.SLAMinutes, it.WIPLimit, scope.UserID.String()); err != nil {
-				return err
+				update board_stages set sla_minutes = $2, sla_unit = coalesce(nullif($3, ''), sla_unit), wip_limit = $4
+				 where id = $1::uuid`, target, it.SLAMinutes, unit, it.WIPLimit); err != nil {
+				return mapWriteError(err)
 			}
 		}
-		settings, err := loadStepSettings(ctx, tx)
-		out = settingsList(settings)
+		stages, err = loadStages(ctx, tx)
+		out = settingsFromStages(stages)
 		return err
 	})
 	return out, err
