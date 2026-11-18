@@ -1,0 +1,73 @@
+{
+  "formId": "form-001",
+  "formDesign": {"theme": "dark"},
+  "form": {
+    "id": "form-001",
+    "title": "Vistoria Completa de Saída",
+    "description": "Formulário com todos os tipos",
+    "useType": "INTERNAL_WITH_OWNER",
+    "formType": "VISTORIA",
+    "serviceSupply": "OFICINA",
+    "assetKind": ["0", "LIGHT", "HEAVY"],
+    "splitByPlates": true,
+    "onlyOnline": false,
+    "version": 7,
+    "timeRestriction": {
+      "enable": true,
+      "periods": [
+        {"weekDay": "MONDAY", "hours": [{"from": "08:00", "to": "12:00"}, {"from": "14:00", "to": "18:00"}]},
+        {"weekDay": "TUESDAY", "hours": []},
+        {"weekDay": "SUNDAY", "hours": [{"from": "20:00", "to": "08:00"}]}
+      ]
+    },
+    "header": [
+      {"index": 2, "key": "h2", "title": "Tipo de Operação", "kind": "LIST", "required": true, "options": ["Entrega", "Devolução"]},
+      {"index": 1, "key": "h1", "title": "Motorista", "kind": "TEXT", "required": false, "options": []}
+    ],
+    "questions": [
+      {"index": 99, "key": "k99", "title": "Encerramento", "type": "FINISH", "config": {"imageUrl": "https://x/fim.png"}},
+      {"index": 1, "key": "k01", "title": "Boas-vindas", "type": "START", "config": {"imageUrl": "https://x/ini.png"}},
+      {"index": 2, "key": "k02", "title": "Nome do condutor", "type": "SHORT_TEXT", "required": true, "description": "Digite o nome", "config": {"minCharacters": 3, "maxCharacters": "40"}},
+      {"index": 3, "key": "k03", "title": "Quantidade", "type": "NUMBER", "config": {"minCharacters": 1, "maxCharacters": 5}, "updateCustomFieldId": "odometer_km"},
+      {"index": 4, "key": "k04", "title": "Observações", "type": "LONG_TEXT"},
+      {"index": 5, "key": "k05", "title": "E-mail", "type": "EMAIL"},
+      {"index": 6, "key": "k06", "title": "Valor", "type": "CURRENCY"},
+      {"index": 7, "key": "k07", "title": "Litros", "type": "DECIMAL"},
+      {"index": 8, "key": "k08", "title": "Horímetro", "type": "HOUR_METER", "updateCustomFieldId": "horimetro_atual"},
+      {"index": 9, "key": "k09", "title": "Hora da saída", "type": "TIME"},
+      {"index": 10, "key": "k10", "title": "Data da vistoria", "type": "DATE", "config": {"blockPastDate": true, "limitDate": 30}},
+      {"index": 11, "key": "k11", "title": "Data e hora", "type": "DATETIME", "config": {"blockPastDate": "false", "limitDate": "7"}},
+      {"index": 12, "key": "k12", "title": "Foto da frente", "type": "PHOTO", "config": {"limitPhoto": 3, "photoMask": "LIGHT_VEHICLE_FRONT", "imageUrl": "https://x/f.png"}},
+      {"index": 13, "key": "k13", "title": "Vídeo do motor", "type": "VIDEO", "config": {"limitPhoto": "NONE"}},
+      {"index": 14, "key": "k14", "title": "Placa ou chassi", "type": "READ_CHASSI", "config": {"limitPhoto": "2", "photoMask": "DOCUMENT"}},
+      {"index": 15, "key": "k15", "title": "Documentos anexos", "type": "FILE", "config": {"fileLimit": 4}},
+      {"index": 16, "key": "k16", "title": "Assinatura", "type": "SIGNATURE"},
+      {"index": 17, "key": "k17", "title": "Código de barras", "type": "CODE_SCAN"},
+      {"index": 18, "key": "k18", "title": "Resumo", "type": "PREVIEW"},
+      {"index": 19, "key": "k19", "title": "Selecione a placa", "type": "SELECT_PLATE"},
+      {"index": 20, "key": "k20", "title": "Avaliação do serviço", "type": "RATING", "config": {"ratingFormat": "NUMERIC", "markers": {"leftText": "Ruim", "rightText": "Ótimo"}}},
+      {"index": 21, "key": "k21", "title": "Condição do pneu", "type": "SINGLE_CHOICE", "required": true, "updateCustomFieldId": "condicao_pneu", "config": {"options": [
+        {"key": "o1", "value": "Bom", "attention": false, "targetQuestionId": "k23"},
+        {"key": "o2", "value": "Desgastado", "attention": true, "targetQuestionId": ""},
+        {"key": "o3", "value": "Careca", "attention": true, "targetQuestionId": null}
+      ]}, "targetQuestionId": "k22"},
+      {"index": 22, "key": "k22", "title": "Cor", "type": "LIST", "config": {"options": [{"key": "c1", "value": "Branco"}, {"key": "c2", "value": "Preto", "targetQuestionId": "k24"}], "link": {"label": "Ver tabela", "url": "https://x/tabela"}}},
+      {"index": 23, "key": "k23", "title": "Acessórios", "type": "MULTIPLE_CHOICE", "config": {"options": [{"key": "a1", "item": "Estepe"}, {"key": "a2", "item": "Macaco"}]}},
+      {"index": 24, "key": "k24", "title": "Peças trocadas", "type": "ITENS", "config": {"partList": "pecas-oficina", "hasSearch": true}},
+      {"index": 25, "key": "k25", "title": "Troca de operação", "type": "CHANGE_OPERATION"},
+      {"index": 26, "key": "k26", "title": "Apontamentos de lataria", "type": "OS_APPOINTMENT", "config": {"items": [
+        {"key": "p1", "value": "Amassado", "criticity": "CRITICAL"},
+        {"key": "p2", "value": "Riscado", "criticity": "LOW"}
+      ], "includeNegativeQuestions": true, "allowDynamicAppointments": true, "descriptionEnabled": true}},
+      {"index": 27, "key": "k27", "title": "Apontamentos de pintura", "type": "OS_APPOINTMENT", "config": {"appointmentOptions": [
+        {"key": "q1", "title": "Desbotada"}, {"key": "q2", "value": "Manchada", "criticity": "NONE"}
+      ]}},
+      {"index": 28, "key": "k28", "title": "Bloco elétrica", "type": "CATEGORYAPPOINTMENT", "config": {"useAsBlock": true, "selectedCategoryName": "Elétrica e Bateria", "resolution": true}},
+      {"index": 29, "key": "k29", "title": "Categoria do problema", "type": "DYNAMIC_CATEGORYAPPOINTMENT", "config": {"prevQuestionAssetIdentificationReference": "k19", "categories": [
+        {"key": "g1", "name": "Motor", "targetQuestionId": "k99", "isFinishOption": false},
+        {"key": "g2", "name": "Freios", "isFinishOption": true},
+        {"key": "g3", "name": "Motor", "targetQuestionId": ""}
+      ]}}
+    ]
+  }
+}

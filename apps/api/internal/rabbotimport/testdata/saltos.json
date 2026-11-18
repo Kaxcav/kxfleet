@@ -1,0 +1,26 @@
+{
+  "id": "form-002",
+  "title": "Saltos e Códigos",
+  "useType": "RABBOT",
+  "version": "3",
+  "questions": [
+    {"index": 1, "key": "a", "title": "Início", "type": "START"},
+    {"index": 2, "key": "b", "title": "Início", "type": "START"},
+    {"index": 3, "key": "c", "title": "Ação rápida", "type": "SHORT_TEXT", "targetQuestionId": "a"},
+    {"index": 4, "key": "d", "title": "Ação rápida!", "type": "SHORT_TEXT", "targetQuestionId": "naoexiste"},
+    {"index": 5, "key": "e", "title": "AÇÃO RÁPIDA", "type": "SHORT_TEXT", "targetQuestionId": "e"},
+    {"index": 6, "key": "f", "title": "", "type": "SHORT_TEXT", "subTitle": "algo", "attributes": {"x": 1}},
+    {"index": 7, "key": "g", "title": "???", "type": "SHORT_TEXT", "updateCustomFieldId": "nenhum_campo"},
+    {"index": 8, "key": "h", "title": "Escolha", "type": "SINGLE_CHOICE", "config": {"options": [
+      {"key": "x", "value": "Sim", "targetQuestionId": "c"},
+      {"key": "y", "value": "Não", "targetQuestionId": "j"},
+      {"key": "z", "value": "", "targetQuestionId": "zzz"}
+    ]}},
+    {"index": 9, "key": "i", "title": "Foto", "type": "PHOTO", "updateCustomFieldId": "campo_x", "config": {"limitPhoto": 9, "extra": "valor"}},
+    {"index": 10, "key": "j", "title": "Título muito longo para virar um código sem estourar o limite de quarenta e oito caracteres", "type": "TELEPORT", "description": "ççç"},
+    {"index": 11, "key": "k", "title": "Fim", "type": "FINISH"},
+    {"index": 12, "key": "l", "title": "Fim 2", "type": "FINISH", "required": true},
+    {"index": 13, "key": "m", "title": "Sem opções", "type": "LIST", "config": {"options": []}},
+    {"index": 14, "key": "n", "title": "Bloco sem nome", "type": "CATEGORYAPPOINTMENT", "config": {"useAsBlock": true}}
+  ]
+}
