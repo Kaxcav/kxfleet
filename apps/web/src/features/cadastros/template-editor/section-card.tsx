@@ -1,6 +1,6 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Copy, GripVertical, Plus, Trash2 } from "lucide-react";
+import { Copy, GripVertical, ListPlus, Plus, Trash2 } from "lucide-react";
 import { Button, Card, CardContent, Input, Label } from "ui";
 import { AdvancedCode } from "./advanced-code";
 import { ItemCard } from "./item-card";
@@ -39,6 +39,7 @@ export function SectionCard({ section, categories, customFields, targetsFor, pre
         </SortableContext>
         {section.items.length === 0 ? <div className="rounded-lg border border-dashed p-6 text-center"><p className="text-sm text-muted-foreground">Esta seção ainda não tem perguntas.</p></div> : null}
         <Button className="mt-3" type="button" size="sm" variant="outline" disabled={disabled} onClick={() => callbacks.addItem(section.id)}><Plus aria-hidden="true" />Adicionar pergunta</Button>
+        <Button className="ml-2 mt-3" type="button" size="sm" variant="outline" disabled={disabled} onClick={() => callbacks.openBulkAdd(section.id)}><ListPlus aria-hidden="true" />Adicionar várias questões</Button>
       </div>
     </CardContent>
   </Card>;

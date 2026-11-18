@@ -14,6 +14,8 @@ import { notify } from "../../shared/notify";
 import { formatDateTime, PageHeader } from "../../shared/states";
 import { TOUR } from "../../treinamento/tour-ids";
 import { autoCodeFor } from "./codes";
+import { BulkAddDialog } from "./bulk-add-dialog";
+import { addBulkItems } from "./bulk-add";
 import { SectionCard } from "./section-card";
 import { useLocalDraft } from "./use-local-draft";
 import { changeItemType, draftSaveMessage, flatItems, fromSchema, itemsBefore, jumpTargetsAfter, listProblems, newItem, newSection, patchConfig, patchItem, rewriteCodeReferences, sanitizeJumps, toSchema } from "./schema";
@@ -48,6 +50,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   const [dirty, setDirty] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   // Remoção que espera confirmação (seção com questões preenchidas ou questão já preenchida).
+  const [bulkSectionId, setBulkSectionId] = useState<string>();
   const [removal, setRemoval] = useState<{ kind: "item" | "section"; id: string }>();
   // Questão/seção que acabou de ser criada: recebe foco e rolagem quando aparece na tela.
   const focusId = useRef<string | undefined>(undefined);
@@ -130,6 +133,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
     if (removal?.kind === "item") removeItemNow(removal.id);
     setRemoval(undefined);
   };
+  const bulkSection = sections.find((section) => section.id === bulkSectionId);
   const removingSection = removal?.kind === "section" ? sections.find((section) => section.id === removal.id) : undefined;
   const removingItem = removal?.kind === "item" ? flatItems(sections).find((item) => item.id === removal.id) : undefined;
   const removalName = removingSection ? (removingSection.label.trim() || removingSection.code || "sem nome") : (removingItem?.def.label.trim() || removingItem?.def.code || "sem nome");
@@ -195,6 +199,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
       commit(result.sections);
       focusId.current = result.newItemId;
     },
+    openBulkAdd: (sectionId) => setBulkSectionId(sectionId),
     addItem: (sectionId) => commit(sections.map((section) => (section.id === sectionId ? { ...section, items: [...section.items, newItem()] } : section))),
   };
 
@@ -283,6 +288,19 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
     </Tabs>
 
     <ConfirmDialog open={publishOpen} onOpenChange={(open) => { if (!save.isPending) setPublishOpen(open); }} title={`Publicar a versão ${draft.version} para todos os motoristas?`} description="Passa a valer no aplicativo na próxima vez que ele sincronizar; quem já estiver preenchendo continua na versão anterior." confirmLabel="Publicar" tone="default" pending={save.isPending} onConfirm={() => save.mutate(true)} />
+    <BulkAddDialog
+      open={Boolean(bulkSection)}
+      sectionName={bulkSection?.label.trim() || bulkSection?.code || "sem nome"}
+      onOpenChange={(open) => { if (!open) setBulkSectionId(undefined); }}
+      onConfirm={(labels, model) => {
+        const result = bulkSection ? addBulkItems(sections, bulkSection.id, labels, model) : undefined;
+        setBulkSectionId(undefined);
+        if (!result) return;
+        commit(result.sections);
+        focusId.current = result.firstItemId;
+        notify.success(result.created === 1 ? "1 questão adicionada." : `${result.created} questões adicionadas.`);
+      }}
+    />
     <ConfirmDialog
       open={Boolean(removingSection ?? removingItem)}
       onOpenChange={(open) => { if (!open) setRemoval(undefined); }}

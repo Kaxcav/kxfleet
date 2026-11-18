@@ -53,7 +53,8 @@ export function ItemCard({ item, sectionId, categories, customFields, jumpTarget
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0" aria-label={`Mais ações da questão ${name}`} disabled={disabled}><MoreVertical aria-hidden="true" /></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        {/* O foco vai para a questão criada (ou fica onde estava): não devolve ao botão do menu. */}
+        <DropdownMenuContent align="end" onCloseAutoFocus={(event) => event.preventDefault()}>
           <DropdownMenuItem disabled={isUniqueKindItem(def)} onSelect={() => callbacks.duplicateItem(id)}><Copy aria-hidden="true" />Duplicar</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => callbacks.addItemNextTo(id, "above")}><ArrowUpToLine aria-hidden="true" />Adicionar questão acima</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => callbacks.addItemNextTo(id, "below")}><ArrowDownToLine aria-hidden="true" />Adicionar questão abaixo</DropdownMenuItem>

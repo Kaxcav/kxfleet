@@ -73,6 +73,8 @@ export interface SectionCallbacks extends ItemCallbacks {
   removeSection(id: string): void;
   duplicateSection(id: string): void;
   addItem(sectionId: string): void;
+  /** Abre a caixa "Adicionar várias questões" da seção. */
+  openBulkAdd(sectionId: string): void;
 }
 
 export const END_JUMP = "$end";
