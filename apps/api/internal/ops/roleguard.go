@@ -1,0 +1,89 @@
+package ops
+
+import (
+	"net/http"
+	"strings"
+
+	genapi "kxfleet/api/internal/gen/api"
+	"kxfleet/api/internal/platform/httpx"
+)
+
+// Papel mínimo por rota de /ops. As rotas de /ops são a área de gestão
+// (manutenção, suprimentos, financeiro, robôs); antes deste arquivo bastava
+// estar autenticado, então um condutor ou vistoriador conseguia chamá-las com
+// o token do aplicativo. O portão da Central de controle continua valendo por
+// cima: ele decide se o MÓDULO está ligado; aqui se decide QUEM pode.
+type opsLevel int
+
+const (
+	// opsRead: consultar. Gestor, administrador e o perfil de consulta (viewer).
+	opsRead opsLevel = iota
+	// opsWrite: operar o dia a dia. Gestor e administrador.
+	opsWrite
+	// opsAdmin: configuração da empresa e segurança. Só administrador.
+	opsAdmin
+)
+
+// Consultas feitas por POST (o corpo é só o filtro; nada é gravado).
+var opsReadOnlyPosts = map[string]bool{
+	"/bi/aggregate": true,
+	"/bi/nlq":       true,
+}
+
+// opsRequiredLevel classifica a rota pelo método e pelo caminho relativo a /ops
+// (ex.: "/service-orders/123/cancel"). Na dúvida, o nível é o mais restrito que
+// faz sentido: rota nova de escrita cai em opsWrite sem ninguém lembrar daqui.
+func opsRequiredLevel(method, subpath string) opsLevel {
+	path := "/" + strings.Trim(subpath, "/")
+	if method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions {
+		return opsRead
+	}
+	if method == http.MethodPost && opsReadOnlyPosts[path] {
+		return opsRead
+	}
+	switch {
+	case strings.HasPrefix(path, "/budget-2fa/"), // segundo fator da aprovação de orçamento
+		strings.HasPrefix(path, "/org/"), // empresas, departamentos e setores
+		path == "/custom-fields",         // campos personalizados
+		path == "/boards/settings":       // metas e vagas do quadro
+		return opsAdmin
+	}
+	return opsWrite
+}
+
+// opsAllowed informa se o principal alcança o nível pedido no tenant ativo.
+// partner_admin conta como administrador (regra de HasRole).
+func opsAllowed(p httpx.Principal, level opsLevel) bool {
+	switch level {
+	case opsRead:
+		return p.HasRole(genapi.MembershipRoleTenantAdmin, genapi.MembershipRoleManager, genapi.MembershipRoleViewer)
+	case opsWrite:
+		return p.HasRole(genapi.MembershipRoleTenantAdmin, genapi.MembershipRoleManager)
+	default:
+		return p.HasRole(genapi.MembershipRoleTenantAdmin)
+	}
+}
+
+// opsSubpath devolve o caminho depois de "/ops" (o roteador é montado em
+// /v1/ops; o middleware roda antes de o chi resolver o padrão da rota).
+func opsSubpath(fullPath string) string {
+	const mount = "/ops"
+	i := strings.Index(fullPath, mount+"/")
+	if i < 0 {
+		return "/"
+	}
+	return fullPath[i+len(mount):]
+}
+
+// roleGuard recusa com 403 quem não tem o papel mínimo da rota. Sem principal
+// (não autenticado) deixa passar: o handler responde 401, como sempre.
+func roleGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p, ok := httpx.PrincipalFrom(r.Context())
+		if ok && !opsAllowed(p, opsRequiredLevel(r.Method, opsSubpath(r.URL.Path))) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Seu perfil não permite esta ação. Fale com o administrador da empresa."})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}

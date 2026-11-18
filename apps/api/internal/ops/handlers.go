@@ -31,6 +31,8 @@ func (a *API) PortalTenant(ctx context.Context, scope, token string) (uuid.UUID,
 
 func (a *API) Routes() http.Handler {
 	r := chi.NewRouter()
+	// quem pode: papel mínimo por rota (roleguard.go); o que está ligado: portão da Central
+	r.Use(roleGuard)
 	r.Get("/boards", a.listBoards)
 	r.Get("/boards/settings", a.getBoardSettings)
 	r.Put("/boards/settings", a.putBoardSettings)
