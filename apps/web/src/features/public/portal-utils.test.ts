@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { ApiError } from "../../lib/api";
+import { normalizeTimeline, portalAvailability, portalLoadMessage, portalSubmitMessage, securityCodeReady } from "./portal-utils";
+
+const NOW = new Date("2026-06-01T12:00:00Z").getTime();
+const FUTURE = "2026-07-01T12:00:00Z";
+const PAST = "2026-05-01T12:00:00Z";
+
+describe("disponibilidade do link externo", () => {
+  it("link ativo aceita envio", () => {
+    expect(portalAvailability("quote_supplier", "active", FUTURE, NOW)).toEqual({ unavailable: false, label: "Link ativo" });
+  });
+  it("link expirado ou cancelado não aceita envio e explica o motivo", () => {
+    expect(portalAvailability("os_external", "active", PAST, NOW)).toMatchObject({ unavailable: true, label: "Link expirado" });
+    expect(portalAvailability("os_external", "revoked", FUTURE, NOW)).toMatchObject({ unavailable: true, label: "Link cancelado" });
+  });
+  it("orçamento aguardando decisão continua disponível; decidido não", () => {
+    expect(portalAvailability("budget_approval_2fa", "pending_approval", FUTURE, NOW).unavailable).toBe(false);
+    expect(portalAvailability("budget_approval_2fa", "contested", FUTURE, NOW).unavailable).toBe(false);
+    expect(portalAvailability("budget_approval_2fa", "approved", FUTURE, NOW)).toMatchObject({ unavailable: true, label: "Aprovado" });
+    expect(portalAvailability("budget_approval_2fa", "rejected", FUTURE, NOW)).toMatchObject({ unavailable: true, label: "Reprovado" });
+  });
+});
+
+describe("histórico público do ativo", () => {
+  it("sem eventos da API não inventa nenhum", () => {
+    expect(normalizeTimeline({})).toEqual([]);
+    expect(normalizeTimeline({ events: [] })).toEqual([]);
+    expect(normalizeTimeline({ events: [null, "x", { label: "sem data" }, { at: "data-ruim", label: "x" }] })).toEqual([]);
+  });
+  it("traduz os eventos reais e ordena do mais recente para o mais antigo", () => {
+    const items = normalizeTimeline({
+      events: [
+        { at: "2026-05-01T10:00:00Z", kind: "service_order", label: "OS-12", detail: "Troca de pastilhas", outcome: "waiting_parts" },
+        { at: "2026-05-03T10:00:00Z", kind: "nonconformity", label: "freio_servico", detail: "", outcome: "critical" },
+      ],
+    });
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({ title: "Não conformidade: Freio servico", outcome: "Crítica", description: "Não conformidade registrada neste ativo." });
+    expect(items[1]).toMatchObject({ title: "Ordem de Serviço (O.S.) OS-12", outcome: "Aguardando peças", description: "Troca de pastilhas" });
+  });
+});
+
+describe("mensagens em português", () => {
+  it("link que não existe diz o que fazer", () => {
+    expect(portalLoadMessage(new ApiError(404, { type: "x", title: "Not found", status: 404 }))).toContain("Peça um novo link");
+  });
+  it("traduz os erros do código de segurança sem mostrar o texto do servidor", () => {
+    const invalid = new ApiError(422, { type: "x", title: "t", status: 422, detail: "código 2FA inválido" });
+    expect(portalSubmitMessage(invalid)).toBe("O código de segurança não confere. Confira o código no aplicativo e tente de novo.");
+    const used = new ApiError(422, { type: "x", title: "t", status: 422, detail: "código 2FA já utilizado" });
+    expect(portalSubmitMessage(used)).toContain("já foi usado");
+    expect(portalSubmitMessage(new Error("boom"))).toBe("Não foi possível concluir o envio. Tente de novo.");
+  });
+  it("exige o código de 6 dígitos só quando o orçamento pede", () => {
+    expect(securityCodeReady(false, "")).toBe(true);
+    expect(securityCodeReady(true, "")).toBe(false);
+    expect(securityCodeReady(true, "12345")).toBe(false);
+    expect(securityCodeReady(true, "123456")).toBe(true);
+    expect(securityCodeReady(true, "12345a")).toBe(false);
+  });
+});

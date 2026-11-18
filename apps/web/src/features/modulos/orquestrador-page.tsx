@@ -3,9 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
   Bot, Clock3, Workflow, Plus, Trash2, ArrowRight, PlayCircle, ShieldAlert, Move
 } from "lucide-react";
-import { toast } from "sonner";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Label, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "ui";
 import { opsApi, type AutomationRobot, type RobotTriggerType } from "../../lib/ops-api";
+import { ConfirmDialog } from "../shared/confirm-dialog";
+import { plural } from "../shared/labels";
+import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
 import { useEnterpriseStore, type ChecklistFlowNode, type ChecklistFlowEdge } from "../../lib/enterprise-lgpd";
@@ -16,20 +18,26 @@ const orgQueryKey = ["org"] as const;
 
 const edgeConditionLabels: Record<ChecklistFlowEdge["condition"], string> = {
   on_approved: "Aprovado",
-  on_restrictions: "Com Restrições",
-  on_critical_nc: "Reprovado / NC Crítica",
-  on_confidential_flag: "Campo Sigiloso / LGPD",
+  on_restrictions: "Aprovado com restrições",
+  on_critical_nc: "Reprovado ou não conformidade crítica",
+  on_confidential_flag: "Tem dado protegido",
 };
 
 const robotTriggerLabels: Record<RobotTriggerType, string> = {
-  nc_critical_to_os: "NC crítica sem OS → abrir OS corretiva",
-  stock_replenishment: "Estoque abaixo do ponto → gerar aquisição",
-  overdue_os_alert: "OS fora do SLA → apontar atrasos",
+  nc_critical_to_os: "Abrir O.S. para toda não conformidade crítica sem O.S.",
+  stock_replenishment: "Gerar pedido de compra quando o estoque chegar ao ponto de reposição",
+  overdue_os_alert: "Apontar O.S. fora do prazo",
 };
 const robotTriggerHelp: Record<RobotTriggerType, string> = {
-  nc_critical_to_os: "Varre as não conformidades críticas em aberto que ainda não têm OS e abre uma OS corretiva vinculada para cada uma.",
-  stock_replenishment: "Gera uma cesta de aquisição com os itens do almoxarifado cujo saldo está no ponto de reposição ou abaixo.",
-  overdue_os_alert: "Conta as ordens de serviço em aberto cujo prazo de SLA já venceu. Não altera nada, apenas aponta.",
+  nc_critical_to_os: "Procura as não conformidades críticas em aberto que ainda não têm O.S. e abre uma O.S. corretiva para cada uma. Cria O.S. de verdade.",
+  stock_replenishment: "Cria uma compra com os itens do almoxarifado cujo saldo está no ponto de reposição ou abaixo. Cria a compra de verdade.",
+  overdue_os_alert: "Conta as Ordens de Serviço (O.S.) em aberto que já passaram do prazo. Não altera nada, só avisa.",
+};
+/** Robôs que alteram dados quando executados: pedem confirmação antes. */
+const ROBOT_CHANGES_DATA: Record<RobotTriggerType, boolean> = {
+  nc_critical_to_os: true,
+  stock_replenishment: true,
+  overdue_os_alert: false,
 };
 
 function generateId() {
@@ -43,20 +51,22 @@ export function OrquestradorPage() {
     mutationFn: (id: string) => opsApi.toggleRobot(id),
     onSuccess: (robot) => {
       queryClient.setQueryData<{ items: AutomationRobot[] }>(robotsQueryKey, (current) => current ? { items: current.items.map((item) => item.id === robot.id ? robot : item) } : current);
-      toast.success(robot.enabled ? "Robô ativado." : "Robô pausado.");
+      notify.success(robot.enabled ? `Robô ${robot.name} ligado.` : `Robô ${robot.name} desligado.`);
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => notify.error(error, "Não foi possível mudar o robô."),
   });
   const execute = useMutation({
     mutationFn: (id: string) => opsApi.executeRobot(id),
     onSuccess: (result) => {
       queryClient.setQueryData<{ items: AutomationRobot[] }>(robotsQueryKey, (current) => current ? { items: current.items.map((item) => item.id === result.robot.id ? result.robot : item) } : current);
-      if (!result.executed) toast.info("Robô desabilitado — ative antes de executar.");
-      else toast.success(`${result.robot.name}: ${result.detail}`);
+      if (!result.executed) notify.warning(`O robô ${result.robot.name} está desligado. Ligue-o antes de executar.`);
+      else notify.success(`${result.robot.name}: ${result.detail}`);
     },
-    onError: (error) => toast.error(`Falha ao executar o robô: ${error.message}`),
+    onError: (error) => notify.error(error, "Não foi possível executar o robô."),
   });
   const [robotDialogOpen, setRobotDialogOpen] = useState(false);
+  const [runConfirm, setRunConfirm] = useState<AutomationRobot | null>(null);
+  const [removeConfirm, setRemoveConfirm] = useState<{ kind: "node" | "edge"; id: string; label: string } | null>(null);
   const [robotForm, setRobotForm] = useState({ name: "", description: "", triggerType: "nc_critical_to_os" as RobotTriggerType });
   const createRobot = useMutation({
     mutationFn: (payload: Partial<AutomationRobot>) => opsApi.createRobot(payload),
@@ -64,9 +74,9 @@ export function OrquestradorPage() {
       queryClient.setQueryData<{ items: AutomationRobot[] }>(robotsQueryKey, (current) => current ? { items: [...current.items, robot] } : { items: [robot] });
       setRobotDialogOpen(false);
       setRobotForm({ name: "", description: "", triggerType: "nc_critical_to_os" });
-      toast.success(`Robô ${robot.name} cadastrado.`);
+      notify.success(`Robô ${robot.name} cadastrado.`);
     },
-    onError: (error) => toast.error(`Não foi possível cadastrar o robô: ${error.message}`),
+    onError: (error) => notify.error(error, "Não foi possível cadastrar o robô."),
   });
 
   const orgQuery = useQuery({ queryKey: orgQueryKey, queryFn: () => opsApi.listOrg() });
@@ -273,7 +283,7 @@ export function OrquestradorPage() {
     }));
     resetNodeForm();
     setIsNodeDialogOpen(false);
-    toast.success("Etapa adicionada ao fluxo.");
+    notify.success(`Etapa ${newNode.title} adicionada ao fluxo.`);
   };
 
   const handleDeleteNode = (id: string) => {
@@ -290,8 +300,8 @@ export function OrquestradorPage() {
   const [newEdgeLabel, setNewEdgeLabel] = useState("");
 
   const handleAddEdge = () => {
-    if (!newEdgeFrom || !newEdgeTo) return toast.error("Selecione origem e destino.");
-    if (newEdgeFrom === newEdgeTo) return toast.error("Selecione etapas diferentes para origem e destino.");
+    if (!newEdgeFrom || !newEdgeTo) return notify.errorText("Escolha a etapa de origem e a de destino.");
+    if (newEdgeFrom === newEdgeTo) return notify.errorText("Escolha etapas diferentes para a origem e o destino.");
 
     const newEdge: ChecklistFlowEdge = {
       id: `edge-${generateId()}`,
@@ -309,7 +319,7 @@ export function OrquestradorPage() {
     setNewEdgeLabel("");
     setNewEdgeCondition("on_approved");
     setIsEdgeDialogOpen(false);
-    toast.success("Conexão criada.");
+    notify.success("Etapas ligadas.");
   };
 
   const handleDeleteEdge = (id: string) => {
@@ -393,8 +403,8 @@ export function OrquestradorPage() {
   const header = (
     <ModuleHeader
       slug="orquestrador"
-      title="Orquestrador de Fluxos & Automações Industriais"
-      description="Sequencie etapas de checklist por empresa, departamento e setor, inspecione o caminho estrutural e opere robôs reais de automação."
+      title="Orquestrador"
+      description="Defina a ordem dos checklists por setor e ligue tarefas automáticas, como abrir uma O.S. quando surgir uma não conformidade crítica."
     />
   );
   if (query.isPending) return <>{header}<PageSkeleton cards={4} /></>;
@@ -404,10 +414,10 @@ export function OrquestradorPage() {
     id: n.id,
     step: n.stepOrder,
     title: n.title,
-    template: n.templateName || "—",
-    company: n.companyName || "—",
-    dept: n.departmentName || "—",
-    sector: n.sectorName || "—",
+    template: n.templateName || "--",
+    company: n.companyName || "--",
+    dept: n.departmentName || "--",
+    sector: n.sectorName || "--",
     sla: n.slaMinutes,
     confidential: n.requiresConfidentialCheck,
   }));
@@ -416,13 +426,13 @@ export function OrquestradorPage() {
 
   const gridColumns: EnterpriseExcelGridColumn<FlowGridRow>[] = [
     { key: "step", label: "Ordem", getValue: (r) => r.step },
-    { key: "title", label: "Título da Etapa", getValue: (r) => r.title },
-    { key: "template", label: "Rótulo / Checklist", getValue: (r) => r.template },
+    { key: "title", label: "Etapa", getValue: (r) => r.title },
+    { key: "template", label: "Formulário", getValue: (r) => r.template },
     { key: "company", label: "Empresa", getValue: (r) => r.company },
     { key: "dept", label: "Departamento", getValue: (r) => r.dept },
     { key: "sector", label: "Setor", getValue: (r) => r.sector },
-    { key: "sla", label: "SLA (min)", getValue: (r) => r.sla },
-    { key: "confidential", label: "Trava Sigilo (LGPD)", getValue: (r) => (r.confidential ? "Sim" : "Não") },
+    { key: "sla", label: "Prazo (min)", getValue: (r) => r.sla },
+    { key: "confidential", label: "Exige dado protegido", getValue: (r) => (r.confidential ? "Sim" : "Não") },
   ];
 
   return <div className="space-y-6 pb-20">
@@ -430,12 +440,60 @@ export function OrquestradorPage() {
     
     <Card className="border-border">
       <CardHeader>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Robôs</CardTitle>
+            <CardDescription>Cada robô trabalha com os dados reais da sua operação. Ao executar, você vê o que ele fez.</CardDescription>
+          </div>
+          <Button size="sm" onClick={() => setRobotDialogOpen(true)}>Novo robô</Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {query.data.items.length === 0 ? (
+          <div className="rounded-lg border border-dashed p-8 text-center">
+            <p className="text-sm font-medium">Nenhum robô cadastrado</p>
+            <p className="mt-1 text-sm text-muted-foreground">Crie um robô e escolha o gatilho: abrir O.S. para não conformidade crítica sem O.S., gerar a compra de reposição do almoxarifado ou apontar O.S. fora do prazo.</p>
+            <Button className="mt-4" onClick={() => setRobotDialogOpen(true)}>Novo robô</Button>
+          </div>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {query.data.items.map(robot => (
+              <div key={robot.id} className="rounded border p-4 shadow-sm bg-card border-border">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h4 className="font-semibold text-sm">{robot.name}</h4>
+                    <p className="text-xs text-muted-foreground mt-1">{robot.description || "Sem descrição"}</p>
+                  </div>
+                  <Badge variant={robot.enabled ? "secondary" : "outline"}>{robot.enabled ? "Ligado" : "Desligado"}</Badge>
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">Gatilho: <span className="font-medium text-foreground">{robotTriggerLabels[robot.trigger_type]}</span></p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {plural(robot.runs_count, "execução", "execuções")}{robot.last_run_at ? ` · última em ${formatDateTime(robot.last_run_at)}` : ""}
+                  {robot.last_status ? ` · ${robot.last_status === "success" ? "executou e alterou dados" : robot.last_status === "skipped" ? "não havia nada a fazer" : "falhou"}` : ""}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button size="sm" disabled={!robot.enabled || execute.isPending} onClick={() => { if (ROBOT_CHANGES_DATA[robot.trigger_type]) setRunConfirm(robot); else execute.mutate(robot.id); }}>
+                    {execute.isPending && execute.variables === robot.id ? "Executando..." : "Executar agora"}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => toggle.mutate(robot.id)}>
+                    {robot.enabled ? "Desligar" : "Ligar"}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+
+    <Card className="border-border">
+      <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Workflow className="size-5 text-primary" />
-          Construtor Visual de Fluxo (Canvas DAG)
+          Ordem dos checklists por setor
         </CardTitle>
         <CardDescription>
-          Adicione etapas vinculadas à sua estrutura organizacional e conecte condições de transição entre elas.
+          Monte o caminho que um checklist faz entre as etapas e os setores da sua empresa. Este desenho fica salvo só neste navegador e serve para planejar: ele não executa nada sozinho. Quem executa tarefas de verdade são os robôs.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -449,7 +507,7 @@ export function OrquestradorPage() {
             size="sm"
             className="bg-primary hover:bg-primary/90 text-primary-foreground"
           >
-            <Plus className="mr-1 size-4"/> Nova Etapa
+            <Plus className="mr-1 size-4"/> Nova etapa
           </Button>
           <Button
             onClick={() => {
@@ -464,7 +522,7 @@ export function OrquestradorPage() {
             size="sm"
             className="border-primary/30 text-primary hover:bg-primary/10"
           >
-            <ArrowRight className="mr-1 size-4"/> Conectar Etapas
+            <ArrowRight className="mr-1 size-4"/> Ligar etapas
           </Button>
         </div>
 
@@ -482,9 +540,9 @@ export function OrquestradorPage() {
             <div className="absolute inset-0 flex items-center justify-center p-6">
               <div className="max-w-md rounded-xl border border-dashed border-border bg-card/95 p-8 text-center shadow-sm">
                 <Workflow className="mx-auto size-10 text-muted-foreground/70" />
-                <h3 className="mt-3 text-base font-semibold">Nenhuma etapa cadastrada no fluxo</h3>
+                <h3 className="mt-3 text-base font-semibold">Nenhuma etapa no fluxo</h3>
                 <p className="mt-1.5 text-sm text-muted-foreground">
-                  Adicione a primeira etapa do seu fluxo de checklist usando as empresas, departamentos e setores cadastrados em Unidades.
+                  Adicione a primeira etapa do fluxo escolhendo a empresa, o departamento e o setor cadastrados em Filiais.
                 </p>
                 <Button
                   onClick={() => {
@@ -494,7 +552,7 @@ export function OrquestradorPage() {
                   size="sm"
                   className="mt-4 bg-primary hover:bg-primary/90 text-primary-foreground"
                 >
-                  <Plus className="mr-1.5 size-4" /> Adicionar Primeira Etapa
+                  <Plus className="mr-1.5 size-4" /> Adicionar a primeira etapa
                 </Button>
               </div>
             </div>
@@ -543,7 +601,7 @@ export function OrquestradorPage() {
                         markerEnd={marker}
                         className="opacity-80 transition-all hover:opacity-100 hover:stroke-[4px]"
                         style={{ pointerEvents: "auto", cursor: "pointer" }}
-                        onClick={() => handleDeleteEdge(e.id)}
+                        onClick={() => setRemoveConfirm({ kind: "edge", id: e.id, label: e.label })}
                       />
                       <text
                         x={(startX + endX) / 2}
@@ -579,37 +637,38 @@ export function OrquestradorPage() {
                         variant="ghost"
                         size="sm"
                         className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        aria-label={`Remover a etapa ${n.title}`}
                         onMouseDown={(e) => e.stopPropagation()}
-                        onClick={() => handleDeleteNode(n.id)}
+                        onClick={() => setRemoveConfirm({ kind: "node", id: n.id, label: n.title })}
                       >
                         <Trash2 className="size-4" />
                       </Button>
                     </div>
                     <h4 className="text-sm font-bold leading-tight">{n.title}</h4>
                     <p className="mt-1 text-xs text-muted-foreground line-clamp-1">
-                      {orgSummary || "Sem vínculo organizacional"}
+                      {orgSummary || "Sem setor ligado"}
                     </p>
                     {n.templateName && (
                       <p className="mt-0.5 text-[11px] text-muted-foreground line-clamp-1">
-                        Checklist: {n.templateName}
+                        Formulário: {n.templateName}
                       </p>
                     )}
 
                     <div className="mt-3 flex items-center justify-between">
                       <span className="flex items-center text-[10px] text-muted-foreground">
-                        <Clock3 className="mr-1 size-3" /> {n.slaMinutes} min
+                        <Clock3 className="mr-1 size-3" /> Prazo {n.slaMinutes} min
                       </span>
                       {n.requiresConfidentialCheck && (
                         <Badge variant="secondary" className="bg-muted text-foreground border-border text-[10px]">
-                          <ShieldAlert className="size-3 mr-1" /> LGPD
+                          <ShieldAlert className="size-3 mr-1" /> Dado protegido
                         </Badge>
                       )}
                     </div>
 
                     {/* Output Ports (visual) */}
-                    <div className="absolute -right-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-muted shadow-sm" title="Conector de Saída" />
+                    <div className="absolute -right-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-muted shadow-sm" title="Saída" />
                     {/* Input Ports (visual) */}
-                    <div className="absolute -left-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-muted shadow-sm" title="Conector de Entrada" />
+                    <div className="absolute -left-2 top-1/2 -mt-2 size-4 rounded-full border-2 border-background bg-muted shadow-sm" title="Entrada" />
                   </div>
                 );
               })}
@@ -623,24 +682,24 @@ export function OrquestradorPage() {
       <Card className="lg:col-span-1 border-border">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Workflow className="size-5 text-primary" /> Pré-visualização Estrutural
+            <Workflow className="size-5 text-primary" /> Simular o caminho
           </CardTitle>
           <CardDescription>
-            Percorre apenas as etapas e conexões cadastradas no fluxo para inspecionar o caminho estrutural.
+            Percorre as etapas e ligações do fluxo, como se um checklist passasse por elas, para você conferir o caminho.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {nodes.length === 0 ? (
             <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-              Adicione pelo menos uma etapa no canvas acima para inspecionar o caminho estrutural do fluxo.
+              Adicione pelo menos uma etapa ao fluxo acima para simular o caminho.
             </div>
           ) : (
             <>
               <div className="space-y-1.5">
-                <Label className="text-xs">Etapa Inicial</Label>
+                <Label className="text-xs">Etapa inicial</Label>
                 <Select value={effectivePreviewStartId} onValueChange={setPreviewStartNodeId}>
                   <SelectTrigger className="focus:ring-ring">
-                    <SelectValue placeholder="Selecione a etapa inicial" />
+                    <SelectValue placeholder="Escolha a etapa inicial" />
                   </SelectTrigger>
                   <SelectContent>
                     {sortedNodes.map((n) => (
@@ -652,7 +711,7 @@ export function OrquestradorPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Condição de Transição</Label>
+                <Label className="text-xs">Resultado do checklist</Label>
                 <Select
                   value={previewCondition}
                   onValueChange={(v) => setPreviewCondition(v as ChecklistFlowEdge["condition"])}
@@ -674,7 +733,7 @@ export function OrquestradorPage() {
                   onClick={handlePreviewPath}
                   className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground"
                 >
-                  <PlayCircle className="mr-2 size-4" /> Visualizar Caminho
+                  <PlayCircle className="mr-2 size-4" /> Simular o caminho
                 </Button>
                 {isPreviewVisible && (
                   <Button variant="outline" onClick={() => setIsPreviewVisible(false)}>
@@ -686,8 +745,7 @@ export function OrquestradorPage() {
               {previewTraversal && (
                 <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3 text-xs">
                   <p className="font-medium text-foreground">
-                    Sequência estrutural ({previewTraversal.steps.length}{" "}
-                    {previewTraversal.steps.length === 1 ? "etapa" : "etapas"}):
+                    Caminho percorrido ({plural(previewTraversal.steps.length, "etapa", "etapas")}):
                   </p>
                   <ol className="space-y-2">
                     {previewTraversal.steps.map((step, idx) => (
@@ -717,10 +775,10 @@ export function OrquestradorPage() {
                   </ol>
                   <p className="pt-1 text-[11px] text-muted-foreground">
                     {previewTraversal.stoppedReason === "cycle_detected"
-                      ? `Ciclo estrutural detectado ao retornar para "${previewTraversal.cycleTargetTitle ?? ""}".`
+                      ? `O fluxo volta para "${previewTraversal.cycleTargetTitle ?? ""}" e ficaria rodando em círculo.`
                       : previewTraversal.stoppedReason === "no_matching_condition"
-                        ? `Sem transição cadastrada para "${edgeConditionLabels[previewCondition]}" na última etapa.${previewTraversal.availableNextConditions.length > 0 ? ` Saídas existentes: ${previewTraversal.availableNextConditions.map((c) => edgeConditionLabels[c]).join(", ")}.` : ""}`
-                        : "Fim do caminho estrutural (etapa sem conexões de saída)."}
+                        ? `Não há ligação para "${edgeConditionLabels[previewCondition]}" na última etapa.${previewTraversal.availableNextConditions.length > 0 ? ` Ligações que existem: ${previewTraversal.availableNextConditions.map((c) => edgeConditionLabels[c]).join(", ")}.` : ""}`
+                        : "Fim do fluxo: esta etapa não tem próxima."}
                   </p>
                 </div>
               )}
@@ -731,77 +789,29 @@ export function OrquestradorPage() {
       
       <div className="lg:col-span-2">
         <EnterpriseExcelGrid 
-          title="Matriz de Etapas do Fluxo" 
-          subtitle="Lista das etapas configuradas no fluxo de checklists."
+          title="Etapas do fluxo" 
+          subtitle="As etapas do fluxo de checklists, em ordem."
           moduleName="orquestrador" 
           rows={gridRows} 
           columns={gridColumns} 
           getRowId={(r) => r.id}
-          emptyMessage="Nenhuma etapa cadastrada neste fluxo."
+          emptyMessage="Nenhuma etapa no fluxo. Adicione a primeira em “Nova etapa”."
         />
       </div>
     </div>
 
-    <Card className="border-border">
-      <CardHeader>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2"><Bot className="size-5" /> Robôs de automação</CardTitle>
-            <CardDescription>Cada robô age sobre dados reais da operação. Executar devolve quantos registros foram afetados — nada é simulado.</CardDescription>
-          </div>
-          <Button size="sm" onClick={() => setRobotDialogOpen(true)}>Novo robô</Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {query.data.items.length === 0 ? (
-          <div className="rounded-lg border border-dashed p-8 text-center">
-            <p className="text-sm font-medium">Nenhum robô cadastrado</p>
-            <p className="mt-1 text-sm text-muted-foreground">Cadastre um robô e escolha o gatilho: abrir OS para NC crítica sem OS, gerar ressuprimento do almoxarifado ou apontar OS fora do SLA.</p>
-            <Button className="mt-4" onClick={() => setRobotDialogOpen(true)}>Novo robô</Button>
-          </div>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {query.data.items.map(robot => (
-              <div key={robot.id} className="rounded border p-4 shadow-sm bg-card border-border">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h4 className="font-semibold text-sm">{robot.name}</h4>
-                    <p className="text-xs text-muted-foreground mt-1">{robot.description || "Sem descrição"}</p>
-                  </div>
-                  <Badge variant={robot.enabled ? "secondary" : "outline"}>{robot.enabled ? "Ativo" : "Pausado"}</Badge>
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground">Gatilho: <span className="font-medium text-foreground">{robotTriggerLabels[robot.trigger_type]}</span></p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {robot.runs_count} execução(ões){robot.last_run_at ? ` · última em ${formatDateTime(robot.last_run_at)}` : ""}
-                  {robot.last_status ? ` · ${robot.last_status === "success" ? "afetou registros" : robot.last_status === "skipped" ? "nada a fazer" : "falhou"}` : ""}
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Button size="sm" disabled={!robot.enabled || execute.isPending} onClick={() => execute.mutate(robot.id)}>
-                    {execute.isPending && execute.variables === robot.id ? "Executando..." : "Executar agora"}
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => toggle.mutate(robot.id)}>
-                    {robot.enabled ? "Pausar" : "Ativar"}
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-
     <Dialog open={robotDialogOpen} onOpenChange={(open) => { setRobotDialogOpen(open); if (!open) setRobotForm({ name: "", description: "", triggerType: "nc_critical_to_os" }); }}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Novo robô de automação</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Novo robô</DialogTitle></DialogHeader>
         <div className="space-y-4">
-          <div><Label htmlFor="robot-name">Nome</Label><Input id="robot-name" value={robotForm.name} onChange={(event) => setRobotForm((prev) => ({ ...prev, name: event.target.value }))} placeholder="Ex.: Abrir OS para NC crítica" className="mt-2" /></div>
-          <div><Label htmlFor="robot-desc">Descrição</Label><Input id="robot-desc" value={robotForm.description} onChange={(event) => setRobotForm((prev) => ({ ...prev, description: event.target.value }))} placeholder="O que este robô faz" className="mt-2" /></div>
+          <div><Label htmlFor="robot-name">Nome</Label><Input id="robot-name" value={robotForm.name} onChange={(event) => setRobotForm((prev) => ({ ...prev, name: event.target.value }))} placeholder="Ex.: Abrir O.S. para não conformidade crítica" className="mt-2" /></div>
+          <div><Label htmlFor="robot-desc">Descrição</Label><Input id="robot-desc" value={robotForm.description} onChange={(event) => setRobotForm((prev) => ({ ...prev, description: event.target.value }))} placeholder="O que este robô faz, em uma frase" className="mt-2" /></div>
           <div><Label htmlFor="robot-trigger">Gatilho</Label><Select value={robotForm.triggerType} onValueChange={(value) => setRobotForm((prev) => ({ ...prev, triggerType: value as RobotTriggerType }))}><SelectTrigger id="robot-trigger" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(robotTriggerLabels) as RobotTriggerType[]).map((value) => <SelectItem key={value} value={value}>{robotTriggerLabels[value]}</SelectItem>)}</SelectContent></Select><p className="mt-2 text-xs text-muted-foreground">{robotTriggerHelp[robotForm.triggerType]}</p></div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setRobotDialogOpen(false)}>Cancelar</Button>
           <Button disabled={robotForm.name.trim().length === 0 || createRobot.isPending} onClick={() => createRobot.mutate({ name: robotForm.name.trim(), description: robotForm.description.trim(), trigger_type: robotForm.triggerType, trigger_summary: robotTriggerLabels[robotForm.triggerType], enabled: true })}>
-            {createRobot.isPending ? "Cadastrando..." : "Cadastrar robô"}
+            {createRobot.isPending ? "Criando..." : "Criar robô"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -816,24 +826,24 @@ export function OrquestradorPage() {
       }}
     >
       <DialogContent className="border-border">
-        <DialogHeader><DialogTitle>Adicionar Etapa ao Fluxo</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Adicionar etapa ao fluxo</DialogTitle></DialogHeader>
         <div className="space-y-4 py-2">
           {orgQuery.isPending && (
-            <p className="text-xs text-muted-foreground">Carregando estrutura organizacional...</p>
+            <p className="text-xs text-muted-foreground">Carregando empresas, departamentos e setores...</p>
           )}
           {orgIncomplete && (
             <div className="rounded-md border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-              Cadastre empresas/setores em Unidades primeiro. Você ainda pode criar a etapa informando os nomes abaixo.
+              Cadastre empresas, departamentos e setores em Filiais primeiro. Enquanto isso, você pode digitar os nomes abaixo.
             </div>
           )}
           {orgQuery.isError && (
             <div className="rounded-md border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-              Não foi possível carregar Unidades agora. Você pode informar os nomes manualmente.
+              Não foi possível carregar as Filiais agora. Você pode digitar os nomes manualmente.
             </div>
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="node-title">Título da Etapa</Label>
+            <Label htmlFor="node-title">Nome da etapa</Label>
             <Input
               id="node-title"
               value={newNodeTitle}
@@ -844,12 +854,12 @@ export function OrquestradorPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="node-template">Rótulo do Checklist / Template (opcional)</Label>
+            <Label htmlFor="node-template">Formulário do checklist (opcional)</Label>
             <Input
               id="node-template"
               value={newNodeTemplate}
               onChange={(e) => setNewNodeTemplate(e.target.value)}
-              placeholder="Ex: Checklist padrão de inspeção"
+              placeholder="Ex: Checklist de saída"
               className="focus-visible:ring-ring"
             />
           </div>
@@ -859,7 +869,7 @@ export function OrquestradorPage() {
             {companies.length > 0 ? (
               <Select value={selectedCompanyId} onValueChange={handleCompanySelect}>
                 <SelectTrigger className="focus:ring-ring">
-                  <SelectValue placeholder="Selecione uma empresa cadastrada" />
+                  <SelectValue placeholder="Escolha uma empresa cadastrada" />
                 </SelectTrigger>
                 <SelectContent>
                   {companies.map((c) => (
@@ -885,7 +895,7 @@ export function OrquestradorPage() {
               {availableDepartments.length > 0 ? (
                 <Select value={selectedDeptId} onValueChange={handleDeptSelect}>
                   <SelectTrigger className="focus:ring-ring">
-                    <SelectValue placeholder="Selecione o departamento" />
+                    <SelectValue placeholder="Escolha o departamento" />
                   </SelectTrigger>
                   <SelectContent>
                     {availableDepartments.map((d) => (
@@ -909,7 +919,7 @@ export function OrquestradorPage() {
               {availableSectors.length > 0 ? (
                 <Select value={selectedSectorId} onValueChange={handleSectorSelect}>
                   <SelectTrigger className="focus:ring-ring">
-                    <SelectValue placeholder="Selecione o setor" />
+                    <SelectValue placeholder="Escolha o setor" />
                   </SelectTrigger>
                   <SelectContent>
                     {availableSectors.map((s) => (
@@ -932,7 +942,7 @@ export function OrquestradorPage() {
 
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <Label htmlFor="node-sla">SLA (minutos)</Label>
+              <Label htmlFor="node-sla">Prazo da etapa (minutos)</Label>
               <Input
                 id="node-sla"
                 type="number"
@@ -950,7 +960,7 @@ export function OrquestradorPage() {
                 onChange={(e) => setNewRequiresConfidential(e.target.checked)}
                 className="rounded border-border text-primary focus:ring-ring"
               />
-              <Label htmlFor="conf">Validação Sigilosa LGPD</Label>
+              <Label htmlFor="conf">Exige validação de dado protegido</Label>
             </div>
           </div>
         </div>
@@ -959,7 +969,7 @@ export function OrquestradorPage() {
             Cancelar
           </Button>
           <Button onClick={handleAddNode} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-            Adicionar ao Canvas
+            Adicionar etapa
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -967,12 +977,12 @@ export function OrquestradorPage() {
 
     <Dialog open={isEdgeDialogOpen} onOpenChange={setIsEdgeDialogOpen}>
       <DialogContent className="border-border">
-        <DialogHeader><DialogTitle>Conectar Etapas (Transição)</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Ligar etapas</DialogTitle></DialogHeader>
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label>Etapa de Origem</Label>
+            <Label>Etapa de origem</Label>
             <Select value={newEdgeFrom} onValueChange={setNewEdgeFrom}>
-              <SelectTrigger className="focus:ring-ring"><SelectValue placeholder="Selecione..."/></SelectTrigger>
+              <SelectTrigger className="focus:ring-ring"><SelectValue placeholder="Escolha..."/></SelectTrigger>
               <SelectContent>
                 {sortedNodes.map((n) => (
                   <SelectItem key={n.id} value={n.id}>
@@ -983,21 +993,21 @@ export function OrquestradorPage() {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Condição de Saída</Label>
+            <Label>Quando o resultado for</Label>
             <Select value={newEdgeCondition} onValueChange={(v) => setNewEdgeCondition(v as ChecklistFlowEdge["condition"])}>
               <SelectTrigger className="focus:ring-ring"><SelectValue/></SelectTrigger>
               <SelectContent>
                 <SelectItem value="on_approved">{edgeConditionLabels.on_approved}</SelectItem>
-                <SelectItem value="on_restrictions">{edgeConditionLabels.on_restrictions} (Âmbar)</SelectItem>
-                <SelectItem value="on_critical_nc">{edgeConditionLabels.on_critical_nc} (Vermelho)</SelectItem>
-                <SelectItem value="on_confidential_flag">{edgeConditionLabels.on_confidential_flag} (Carbono)</SelectItem>
+                <SelectItem value="on_restrictions">{edgeConditionLabels.on_restrictions}</SelectItem>
+                <SelectItem value="on_critical_nc">{edgeConditionLabels.on_critical_nc}</SelectItem>
+                <SelectItem value="on_confidential_flag">{edgeConditionLabels.on_confidential_flag}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Etapa de Destino</Label>
+            <Label>Etapa de destino</Label>
             <Select value={newEdgeTo} onValueChange={setNewEdgeTo}>
-              <SelectTrigger className="focus:ring-ring"><SelectValue placeholder="Selecione..."/></SelectTrigger>
+              <SelectTrigger className="focus:ring-ring"><SelectValue placeholder="Escolha..."/></SelectTrigger>
               <SelectContent>
                 {sortedNodes.map((n) => (
                   <SelectItem key={n.id} value={n.id}>
@@ -1008,7 +1018,7 @@ export function OrquestradorPage() {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label>Rótulo Visível (Opcional)</Label>
+            <Label>Texto na seta (opcional)</Label>
             <Input
               value={newEdgeLabel}
               onChange={(e) => setNewEdgeLabel(e.target.value)}
@@ -1022,10 +1032,13 @@ export function OrquestradorPage() {
             Cancelar
           </Button>
           <Button onClick={handleAddEdge} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-            Criar Conexão
+            Ligar etapas
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+
+    {runConfirm ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setRunConfirm(null); }} title={`Executar o robô ${runConfirm.name} agora?`} description={`${robotTriggerHelp[runConfirm.trigger_type]} Confirme para executar.`} confirmLabel="Executar agora" tone="default" pending={execute.isPending} onConfirm={() => execute.mutate(runConfirm.id, { onSettled: () => setRunConfirm(null) })} /> : null}
+    {removeConfirm ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setRemoveConfirm(null); }} title={removeConfirm.kind === "node" ? `Remover a etapa ${removeConfirm.label}?` : "Remover esta ligação entre etapas?"} description={removeConfirm.kind === "node" ? "A etapa e as ligações dela saem do fluxo." : `A ligação "${removeConfirm.label}" sai do fluxo.`} confirmLabel="Remover" onConfirm={() => { if (removeConfirm.kind === "node") handleDeleteNode(removeConfirm.id); else handleDeleteEdge(removeConfirm.id); setRemoveConfirm(null); }} /> : null}
   </div>;
 }

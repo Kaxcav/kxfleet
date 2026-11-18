@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, TriangleAlert } from "lucide-react";
-import { toast } from "sonner";
 import {
   Alert, AlertDescription, AlertTitle, Button, Dialog, DialogContent, DialogDescription,
   DialogFooter, DialogHeader, DialogTitle, Input, Label,
@@ -9,6 +8,7 @@ import {
 import { api } from "../../lib/api";
 import { ACCESS_ME_KEY } from "../../lib/access-projection";
 import { unwrap } from "../shared/api";
+import { notify } from "../shared/notify";
 import { ChangeList } from "./change-list";
 import type { Change, Toggle } from "./policy";
 import { classifyPublishError, type PublishFailure } from "./publish-errors";
@@ -61,7 +61,7 @@ export function PublishDialog({ open, onOpenChange, catalog, draft, changes, onR
       queryClient.setQueryData(POLICY_KEY, state);
       void queryClient.invalidateQueries({ queryKey: VERSIONS_KEY });
       void queryClient.invalidateQueries({ queryKey: [ACCESS_ME_KEY] });
-      toast.success("Publicado. As mudanças já valem para todos os usuários.");
+      notify.success(`Mudanças publicadas (versão ${state.published.version}). Já valem para todos os usuários da empresa.`);
       setNote("");
       setPassword("");
       setFailure(null);

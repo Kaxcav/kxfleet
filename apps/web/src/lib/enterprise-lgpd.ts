@@ -21,27 +21,27 @@ export interface LgpdCategoryMeta {
 export const LGPD_CATEGORIES: Record<LgpdClassification, LgpdCategoryMeta> = {
   PII_ART5: {
     id: "PII_ART5",
-    label: "Dado Pessoal (LGPD Art. 5º, I)",
-    shortLabel: "PII · Art. 5º",
-    badge: "PII · Art. 5º",
-    legalBasis: "Art. 5º, I e Art. 7º, V da Lei nº 13.709/2018",
-    description: "CPF, CNH, telefone pessoal, endereço residencial ou identificação direta de pessoa natural.",
+    label: "Dado pessoal",
+    shortLabel: "Dado pessoal",
+    badge: "Dado pessoal",
+    legalBasis: "Lei nº 13.709/2018, art. 5º, I e art. 7º, V",
+    description: "CPF, CNH, telefone pessoal, endereço residencial ou qualquer dado que identifique uma pessoa.",
   },
   SENSITIVE_ART11: {
     id: "SENSITIVE_ART11",
-    label: "Dado Pessoal Sensível (LGPD Art. 11)",
-    shortLabel: "Sensível · Art. 11",
-    badge: "Sensível · Art. 11",
-    legalBasis: "Art. 5º, II e Art. 11, II da Lei nº 13.709/2018",
-    description: "Dados de saúde, teste de alcoolemia/bafômetro, ocorrência médica em acidente ou biometria.",
+    label: "Dado pessoal sensível",
+    shortLabel: "Dado sensível",
+    badge: "Dado sensível",
+    legalBasis: "Lei nº 13.709/2018, art. 5º, II e art. 11, II",
+    description: "Dados de saúde, teste do bafômetro, ocorrência médica em acidente ou biometria.",
   },
   OPERATIONAL_SECRET: {
     id: "OPERATIONAL_SECRET",
-    label: "Segredo Operacional & Segurança Patrimonial",
-    shortLabel: "Segredo Operacional",
-    badge: "Segredo Operacional",
-    legalBasis: "Art. 46 da LGPD + Política Corporativa de Segurança Patrimonial",
-    description: "Código de lacre de carga de alto valor, senha de cofre/escolta, rota crítica ou valor segurado.",
+    label: "Segredo da operação e segurança patrimonial",
+    shortLabel: "Segredo da operação",
+    badge: "Segredo da operação",
+    legalBasis: "Lei nº 13.709/2018, art. 46, e a política de segurança patrimonial da empresa",
+    description: "Número do lacre de carga de alto valor, senha de cofre ou escolta, rota crítica ou valor segurado.",
   },
 };
 
@@ -174,11 +174,44 @@ export interface EnterpriseState {
 const STORAGE_KEY = "kxfleet.enterprise.v5";
 const EVENT_NAME = "kxfleet:enterprise-updated";
 
+/** Texto que marca um valor protegido (na tela e dentro dos arquivos exportados). */
+export const PROTECTED_MARK = "[Dado protegido]";
+/** Marcas antigas: continuam sendo reconhecidas como dado protegido, para nada vazar numa exportação. */
+const LEGACY_PROTECTED_MARKS = /\[SIGILOSO/i;
+
 export function maskConfidentialString(plain: string): string {
   const trimmed = plain.trim();
-  if (!trimmed) return "•••••••• [SIGILOSO LGPD]";
-  if (trimmed.length <= 4) return "•••• [SIGILOSO LGPD]";
-  return `${trimmed.slice(0, 2)}••••••••${trimmed.slice(-2)} [SIGILOSO LGPD]`;
+  if (!trimmed) return `•••••••• ${PROTECTED_MARK}`;
+  if (trimmed.length <= 4) return `•••• ${PROTECTED_MARK}`;
+  return `${trimmed.slice(0, 2)}••••••••${trimmed.slice(-2)} ${PROTECTED_MARK}`;
+}
+
+function pluralPt(count: number, singular: string, pluralForm: string): string {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
+/**
+ * Frase em português claro que vai no cabeçalho do arquivo exportado.
+ * Ex.: "Este arquivo não traz dados protegidos. 2 colunas com dado protegido não foram incluídas e 1 célula com dado protegido foi ocultada."
+ */
+export function protectionNotice(omittedColumns: number, hiddenCells: number): string {
+  const base = "Este arquivo não traz dados protegidos.";
+  const parts: string[] = [];
+  if (omittedColumns > 0) {
+    parts.push(`${pluralPt(omittedColumns, "coluna", "colunas")} com dado protegido ${omittedColumns === 1 ? "não foi incluída" : "não foram incluídas"}`);
+  }
+  if (hiddenCells > 0) {
+    parts.push(`${pluralPt(hiddenCells, "célula", "células")} com dado protegido ${hiddenCells === 1 ? "foi ocultada" : "foram ocultadas"}`);
+  }
+  return parts.length === 0 ? base : `${base} ${parts.join(" e ")}.`;
+}
+
+/** Quem gerou o arquivo, sem mostrar "<>" quando não há nome ou e-mail. */
+export function exportedByText(name: string, email: string): string {
+  const cleanName = name.trim();
+  const cleanEmail = email.trim();
+  if (cleanName && cleanEmail) return `${cleanName} <${cleanEmail}>`;
+  return cleanName || cleanEmail || "--";
 }
 
 const DEFAULT_STATE: EnterpriseState = {
@@ -214,7 +247,7 @@ const DEFAULT_STATE: EnterpriseState = {
     sidebarStyle: "expanded",
     excelGridBorders: true,
     showDlpWatermarkInExports: true,
-    customPortalTitle: "KxFleet · Governança LGPD",
+    customPortalTitle: "kxfleet",
     accentPreset: "emerald",
   },
   companies: [],
@@ -331,7 +364,8 @@ export interface SanitizedExportDataset {
 }
 
 const SENSITIVE_VALUE_PATTERNS = [
-  /\[SIGILOSO/i,
+  LEGACY_PROTECTED_MARKS,
+  /\[Dado protegido\]/i,
   /••••••••/,
   /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/, // CPF explícito
   /LACRE-BR-/i,
@@ -344,7 +378,7 @@ export function isValueMarkedConfidential(val: unknown): boolean {
 }
 
 /**
- * HARD GATE DLP (Item 6 — LGPD Art. 46):
+ * Barreira de proteção das exportações (LGPD, art. 46):
  * Garante matematicamente que NENHUM dado sigiloso saia em exportações PDF, Excel (.xlsx) ou CSV.
  * Colunas inteiras marcadas como `confidential: true` são excluídas da exportação (ou redigidas),
  * e células individuais marcadas como sigilosas durante o checklist são suprimidas.
@@ -362,7 +396,7 @@ export function sanitizeDatasetForNonConfidentialExport<T>(
   maybeTitle?: string
 ): SanitizedExportDataset {
   const isParamsObj = !Array.isArray(paramsOrRows) && "data" in paramsOrRows;
-  const title = isParamsObj ? paramsOrRows.title : (maybeTitle ?? "Exportação Auditada KxFleet");
+  const title = isParamsObj ? paramsOrRows.title : (maybeTitle ?? "Exportação");
   const data = isParamsObj ? paramsOrRows.data : (paramsOrRows as readonly T[]);
   const columns = isParamsObj ? paramsOrRows.columns : (maybeColumns ?? []);
   const excludeCols = isParamsObj ? (paramsOrRows.excludeConfidentialColumnsCompletely ?? true) : true;
@@ -384,24 +418,24 @@ export function sanitizeDatasetForNonConfidentialExport<T>(
     activeColumns.map((col) => {
       if (col.confidential) {
         redactedCellsCount += 1;
-        return "[OMITIDO — DADO SIGILOSO LGPD]";
+        return PROTECTED_MARK;
       }
       if (col.isRowCellConfidential?.(row)) {
         redactedCellsCount += 1;
-        return "[OMITIDO — CAMPO SIGILOSO NO CHECKLIST]";
+        return PROTECTED_MARK;
       }
       const raw = col.getValue(row);
       const str = raw === null || raw === undefined ? "" : String(raw);
       if (isValueMarkedConfidential(str)) {
         redactedCellsCount += 1;
-        return "[OMITIDO — DADO SIGILOSO LGPD]";
+        return PROTECTED_MARK;
       }
       return str;
     })
   );
 
   const nowIso = new Date().toISOString();
-  const dlpSealText = `CONFORMIDADE DLP & LGPD (Lei 13.709/2018 - Art. 46): Exportação gerada contendo ESTRITAMENTE DADOS NÃO SIGILOSOS (${omittedColumnsCount} coluna(s) sigilosa(s) excluída(s) e ${redactedCellsCount} célula(s) sigilosa(s) suprimida(s) na origem).`;
+  const dlpSealText = protectionNotice(omittedColumnsCount, redactedCellsCount);
 
   return {
     title,
@@ -415,7 +449,7 @@ export function sanitizeDatasetForNonConfidentialExport<T>(
     redactedCellsCount,
     redactedCellCount: redactedCellsCount,
     generatedAtIso: nowIso,
-    generatedBy: `${state.o365Profile.displayName} <${state.o365Profile.email}>`,
+    generatedBy: exportedByText(state.o365Profile.displayName, state.o365Profile.email),
     dlpSealText,
   };
 }
@@ -445,7 +479,7 @@ function resolveDatasetAndFilename<T>(
   }
   const rows = datasetOrRows as readonly T[];
   const columns = Array.isArray(filenameOrCols) ? (filenameOrCols as readonly ExportColumnSpec<T>[]) : [];
-  const title = maybeFilename ? (maybeTitleOrFilename ?? "Relatório Auditado KxFleet") : "Relatório Auditado KxFleet";
+  const title = maybeFilename ? (maybeTitleOrFilename ?? "Relatório") : "Relatório";
   const filenameBase = (maybeFilename ?? maybeTitleOrFilename ?? "exportacao-kxfleet").replace(/\.(csv|xlsx|pdf)$/i, "");
   const dataset = sanitizeDatasetForNonConfidentialExport({
     title,
@@ -465,13 +499,13 @@ export function exportSanitizedToCsv<T = unknown>(
   const { dataset, filenameBase } = resolveDatasetAndFilename(datasetOrRows, filenameOrCols, maybeTitleOrFilename, maybeFilename);
   const escapeCsv = (val: string) => `"${val.replaceAll('"', '""').replace(/\r?\n/g, " ")}"`;
   const lines: string[] = [
-    `# ${dataset.title} — Exportado em ${new Date(dataset.generatedAtIso).toLocaleString("pt-BR")}`,
+    `# ${dataset.title} - Exportado em ${new Date(dataset.generatedAtIso).toLocaleString("pt-BR")}`,
     `# ${dataset.dlpSealText}`,
     dataset.headers.map(escapeCsv).join(";"),
     ...dataset.rows.map((r) => r.map(escapeCsv).join(";")),
   ];
   const csvContent = "\uFEFF" + lines.join("\r\n");
-  triggerBrowserDownload(new Blob([csvContent], { type: "text/csv;charset=utf-8;" }), `${filenameBase}-nao-sigiloso-lgpd.csv`);
+  triggerBrowserDownload(new Blob([csvContent], { type: "text/csv;charset=utf-8;" }), `${filenameBase}-sem-dados-protegidos.csv`);
   return dataset;
 }
 
@@ -527,9 +561,9 @@ export function exportSanitizedToExcelXlsx<T = unknown>(
   <Style ss:ID="sHeader"><Font ss:Bold="1" ss:Size="10" ss:Color="${xc.headerFg}"/><Interior ss:Color="${xc.headerBg}" ss:Pattern="Solid"/></Style>
   <Style ss:ID="sCell"><Font ss:Size="10" ss:Color="${xc.cell}"/></Style>
  </Styles>
- <Worksheet ss:Name="Dados Nao Sigilosos LGPD">
+ <Worksheet ss:Name="Dados">
   <Table>
-   <Row><Cell ss:StyleID="sTitle"><Data ss:Type="String">${escXml(dataset.title)} — KxFleet Enterprise</Data></Cell></Row>
+   <Row><Cell ss:StyleID="sTitle"><Data ss:Type="String">${escXml(dataset.title)}</Data></Cell></Row>
    <Row><Cell ss:StyleID="sDlp"><Data ss:Type="String">${escXml(dataset.dlpSealText)}</Data></Cell></Row>
    <Row><Cell ss:StyleID="sCell"><Data ss:Type="String">Exportado por: ${escXml(dataset.generatedBy)} | Data: ${new Date(dataset.generatedAtIso).toLocaleString("pt-BR")}</Data></Cell></Row>
    <Row>${headerCells}</Row>
@@ -540,7 +574,7 @@ export function exportSanitizedToExcelXlsx<T = unknown>(
 
   triggerBrowserDownload(
     new Blob([workbookXml], { type: "application/vnd.ms-excel;charset=utf-8" }),
-    `${filenameBase}-nao-sigiloso-lgpd.xlsx`
+    `${filenameBase}-sem-dados-protegidos.xlsx`
   );
   return dataset;
 }
@@ -556,8 +590,8 @@ function toAsciiPdfSafe(input: string): string {
 }
 
 /**
- * Gera um arquivo PDF 100% válido (ISO 32000-1 PDF 1.4 multipágina) diretamente no navegador
- * contendo o Carimbo Jurídico DLP/LGPD e apenas dados não sigilosos.
+ * Gera um arquivo PDF válido (PDF 1.4, várias páginas) direto no navegador,
+ * com o aviso de proteção e apenas dados não protegidos.
  */
 export function exportSanitizedToPdf<T = unknown>(
   datasetOrRows: SanitizedExportDataset | readonly T[],
@@ -567,7 +601,7 @@ export function exportSanitizedToPdf<T = unknown>(
 ): SanitizedExportDataset {
   const { dataset, filenameBase } = resolveDatasetAndFilename(datasetOrRows, filenameOrCols, maybeTitleOrFilename, maybeFilename);
   const lines: string[] = [];
-  lines.push(`KXFLEET ENTERPRISE - RELATORIO AUDITADO (SEM DADOS SIGILOSOS - LGPD)`);
+  lines.push(`kxfleet - relatorio (sem dados protegidos)`);
   lines.push(`Titulo: ${dataset.title}`);
   lines.push(`Gerado em: ${new Date(dataset.generatedAtIso).toLocaleString("pt-BR")} | Por: ${dataset.generatedBy}`);
   lines.push(dataset.dlpSealText);
@@ -579,7 +613,7 @@ export function exportSanitizedToPdf<T = unknown>(
     lines.push(row.map((c) => c.slice(0, 22).padEnd(23, " ")).join(" | "));
   }
   lines.push("-".repeat(105));
-  lines.push(`Total de registros exportados: ${dataset.totalRows} | Campos sigilosos omitidos por DLP: ${dataset.omittedColumnsCount + dataset.redactedCellsCount}`);
+  lines.push(`Registros exportados: ${dataset.totalRows} | Colunas com dado protegido nao incluidas: ${dataset.omittedColumnsCount} | Celulas ocultadas: ${dataset.redactedCellsCount}`);
 
   const linesPerPage = 44;
   const pages: string[][] = [];
@@ -634,6 +668,6 @@ export function exportSanitizedToPdf<T = unknown>(
   }
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
 
-  triggerBrowserDownload(new Blob([pdf], { type: "application/pdf" }), `${filenameBase}-nao-sigiloso-lgpd.pdf`);
+  triggerBrowserDownload(new Blob([pdf], { type: "application/pdf" }), `${filenameBase}-sem-dados-protegidos.pdf`);
   return dataset;
 }

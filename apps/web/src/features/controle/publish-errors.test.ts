@@ -20,6 +20,17 @@ describe("classifyPublishError", () => {
     expect(classifyPublishError(problem(401)).kind).toBe("identity");
     expect(classifyPublishError(problem(403)).kind).toBe("identity");
   });
+  it("429 diz que foram muitas tentativas de senha", () => {
+    const failure = classifyPublishError(problem(429));
+    expect(failure.kind).toBe("rate_limit");
+    expect(failure.message).toBe("Muitas tentativas de senha. Tente de novo em alguns minutos.");
+    expect(failure.details).toEqual([]);
+  });
+  it("erro do servidor não mostra o texto técnico", () => {
+    const failure = classifyPublishError(problem(500, { detail: "pq: deadlock detected" }));
+    expect(failure.kind).toBe("other");
+    expect(failure.message).not.toContain("deadlock");
+  });
   it("erro de rede vira mensagem genérica amigável", () => {
     expect(classifyPublishError(new TypeError("Failed to fetch")).kind).toBe("other");
   });

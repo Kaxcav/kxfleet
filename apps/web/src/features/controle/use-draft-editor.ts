@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { ApiError, api } from "../../lib/api";
 import { unwrap, unwrapEmpty } from "../shared/api";
+import { notify } from "../shared/notify";
 import { computeChanges, withValue, type Change, type PolicyDocument, type Toggle } from "./policy";
 import { POLICY_KEY, type PolicyState } from "./queries";
 
@@ -66,7 +66,7 @@ export function useDraftEditor(catalog: readonly Toggle[], state: PolicyState): 
         setConflict(true);
         return;
       }
-      toast.error(`Não foi possível salvar o rascunho. ${error.message}`);
+      notify.error(error, "Não foi possível salvar o rascunho.");
       resync();
     },
     onSettled: () => { inflight.current = Math.max(0, inflight.current - 1); },
@@ -88,9 +88,9 @@ export function useDraftEditor(catalog: readonly Toggle[], state: PolicyState): 
       queryClient.setQueryData<PolicyState>(POLICY_KEY, (old) => (old ? { published: old.published } : old));
       setOverlay(null);
       setConflict(false);
-      toast.success("Rascunho descartado. Nada mudou para os usuários.");
+      notify.success("Rascunho descartado. Nada mudou para os usuários.");
     },
-    onError: (error) => toast.error(`Não foi possível descartar o rascunho. ${error.message}`),
+    onError: (error) => notify.error(error, "Não foi possível descartar o rascunho."),
   });
 
   const changes = useMemo(() => computeChanges(catalog, state.published.document, doc), [catalog, state.published.document, doc]);

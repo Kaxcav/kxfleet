@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { History, RotateCcw } from "lucide-react";
-import { toast } from "sonner";
 import { Badge, Button, Card, CardContent, EmptyState, Skeleton } from "ui";
 import { api } from "../../lib/api";
 import { unwrap } from "../shared/api";
+import { ConfirmDialog } from "../shared/confirm-dialog";
+import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime } from "../shared/states";
 import { ChangeList } from "./change-list";
-import { ConfirmDialog } from "./confirm-dialog";
 import type { Toggle } from "./policy";
 import { versionsQueryOptions, type PolicyState, type PolicyVersion } from "./queries";
 
@@ -61,13 +61,13 @@ export function HistoryTab({ catalog, hasPendingChanges, onRestored }: HistoryTa
     onSuccess: (state) => {
       setTarget(null);
       if ((state.draft?.changes.length ?? 0) === 0) {
-        toast.info("Esta versão já é a que está valendo. Não há nada para publicar.");
+        notify.warning("Esta versão já é a que está valendo. Não há nada para publicar.");
       }
       onRestored(state);
     },
     onError: (error) => {
       setTarget(null);
-      toast.error(`Não foi possível voltar para essa versão. ${error.message}`);
+      notify.error(error, "Não foi possível voltar para essa versão.");
     },
   });
 

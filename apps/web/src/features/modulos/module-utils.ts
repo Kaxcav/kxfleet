@@ -47,3 +47,39 @@ export function rowText(row: Record<string, unknown>, key: string, fallback = "�
   const value = row[key];
   return typeof value === "string" && value.length > 0 ? value : fallback;
 }
+
+/** Média, em horas, do tempo que os cartões estão na etapa atual (para "Atual" do quadro). `undefined` sem cartões. */
+export function averageHoursInStage(enteredAt: readonly string[], now: Date): number | undefined {
+  const hours = enteredAt
+    .map((value) => (now.getTime() - new Date(value).getTime()) / 3_600_000)
+    .filter((value) => Number.isFinite(value))
+    .map((value) => Math.max(0, value));
+  if (hours.length === 0) return undefined;
+  return hours.reduce((sum, value) => sum + value, 0) / hours.length;
+}
+
+/** "3 de 5 vagas" ou "3 cartões" (etapa sem limite). */
+export function stageCapacityLabel(count: number, limit: number | undefined): string {
+  if (limit === undefined) return count === 1 ? "1 cartão" : `${count} cartões`;
+  return `${count} de ${limit} ${limit === 1 ? "vaga" : "vagas"}`;
+}
+
+/** Nomes das etapas do quadro de manutenção, na ordem (nomes conhecidos pelos colaboradores). */
+export const STAGE_TITLES = ["Triagem", "Em execução", "Aguardando peças", "Teste e liberação", "Liberado"] as const;
+
+export type PreventiveStatusCode = "em_dia" | "proxima" | "em_atraso" | "vencida";
+
+/** Régua da preventiva com os nomes que os colaboradores conhecem. "em_atraso" é tratado como Vencida. */
+export const PREVENTIVE_STATUS_LABELS: Record<PreventiveStatusCode, string> = {
+  em_dia: "Em dia",
+  proxima: "Perto de vencer",
+  vencida: "Vencida",
+  em_atraso: "Vencida",
+};
+
+/** Filtro da régua: "vencida" também reúne "em_atraso", que significa a mesma coisa. */
+export function preventiveStatusMatches(filter: PreventiveStatusCode | "todos", status: PreventiveStatusCode): boolean {
+  if (filter === "todos") return true;
+  if (filter === "vencida") return status === "vencida" || status === "em_atraso";
+  return status === filter;
+}

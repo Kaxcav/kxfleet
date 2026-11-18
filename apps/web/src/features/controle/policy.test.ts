@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyLegacy, blockedByParent, computeChanges, disabledToggles, effectiveValues, filterToggles,
-  groupToggles, legacyTargets, summarizeChanges, withValue, EMPTY_FILTER, type Toggle,
+  controleTabFromSearch, groupLabel, groupToggles, legacyTargets, summarizeChanges, withValue, EMPTY_FILTER, type Toggle,
 } from "./policy";
 
 const t = (id: string, over: Partial<Toggle> = {}): Toggle => ({
@@ -111,5 +111,26 @@ describe("agrupamento, filtro e dependência", () => {
     const eff = effectiveValues(catalog, { modules: { "ia.inspecao_visual": false } });
     expect(blockedByParent(at("ia.abrir_nc"), catalog, eff)?.id).toBe("ia.inspecao_visual");
     expect(blockedByParent(at("auto.robos"), catalog, eff)).toBeUndefined();
+  });
+});
+
+describe("grupos novos e aba pedida pela URL", () => {
+  it("mostra o grupo Ajuda e treinamento e dá nome legível a qualquer grupo desconhecido", () => {
+    expect(groupLabel("ajuda")).toBe("Ajuda e treinamento");
+    expect(groupLabel("modulos")).toBe("Módulos");
+    expect(groupLabel("relatorios_extras")).toBe("Relatorios extras");
+  });
+  it("não esconde o grupo novo: ele entra na lista, depois dos grupos conhecidos e antes do aplicativo", () => {
+    const groups = groupToggles([t("a", { group: "xyz" }), t("b", { group: "ajuda" }), t("c", { group: "aplicativo" }), t("d", { group: "modulos" })]);
+    expect(groups.map((g) => g.group)).toEqual(["modulos", "ajuda", "aplicativo", "xyz"]);
+    expect(groups.find((g) => g.group === "ajuda")?.label).toBe("Ajuda e treinamento");
+    expect(groups.find((g) => g.group === "xyz")?.label).toBe("Xyz");
+  });
+  it("abre a aba pedida em ?tab= e cai na Visão geral quando o valor não existe", () => {
+    expect(controleTabFromSearch("aplicativo")).toBe("aplicativo");
+    expect(controleTabFromSearch("funcoes")).toBe("funcoes");
+    expect(controleTabFromSearch("historico")).toBe("historico");
+    expect(controleTabFromSearch(undefined)).toBe("geral");
+    expect(controleTabFromSearch("nao-existe")).toBe("geral");
   });
 });

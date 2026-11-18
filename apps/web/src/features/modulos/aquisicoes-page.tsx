@@ -2,19 +2,28 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2, ExternalLink, GitCompareArrows, MessageSquare, PackageCheck, PackagePlus, Plus, Send, ShieldCheck, ShoppingCart, TimerReset, Trophy } from "lucide-react";
-import { toast } from "sonner";
 import {
   Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog,
   DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState,
   Input, KpiTile, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger,
 } from "ui";
-import { api, ApiError, errorFrom } from "../../lib/api";
+import { api } from "../../lib/api";
 import { computeBestMix, opsApi, type AcquisitionOrder, type BudgetApproval, type Distributor, type ServiceOrderItem } from "../../lib/ops-api";
 import { unwrap, useBusinessContext } from "../shared/api";
+import { ConfirmDialog } from "../shared/confirm-dialog";
+import { UserError } from "../shared/errors";
+import { plural } from "../shared/labels";
+import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
 import { formatCurrency, formatPercent } from "./module-utils";
+
+type PendingConfirm =
+  | { type: "advance"; acquisition: AcquisitionOrder; phaseId: AcquisitionOrder["phase"]; phaseLabel: string }
+  | { type: "revoke_invite"; inviteId: string; supplier: string }
+  | { type: "revoke_budget"; budget: BudgetApproval }
+  | { type: "reject_budget"; budget: BudgetApproval };
 
 interface AcquisitionsData { acquisitions: AcquisitionOrder[]; budgets: BudgetApproval[]; distributors: Distributor[] }
 
@@ -22,25 +31,19 @@ const emptyNewAcquisition = { title: "", unitId: "none", priority: "normal" as A
 const emptyNewItem = { name: "", sku: "", quantity: "1", price: "" };
 
 const phases: { id: AcquisitionOrder["phase"]; label: string }[] = [
-  { id: "1_regulation", label: "1. Regulação" },
-  { id: "2_quoting", label: "2. Cotação" },
-  { id: "3_technical_approval", label: "3. Aprovação Técnica" },
-  { id: "4_purchase_orders", label: "4. Pedidos (PO)" },
-  { id: "5_completed", label: "5. Concluído / NF" },
+  { id: "1_regulation", label: "Regulação" },
+  { id: "2_quoting", label: "Cotação" },
+  { id: "3_technical_approval", label: "Aprovação técnica" },
+  { id: "4_purchase_orders", label: "Pedidos" },
+  { id: "5_completed", label: "Concluído" },
 ];
-const priorityLabels: Record<AcquisitionOrder["priority"], string> = { normal: "Normal", urgent: "Urgente", critical_aog: "Crítica · Veículo parado (AOG)" };
-const budgetStatusLabels: Record<BudgetApproval["status"], string> = { pending_approval: "Aguardando aprovação", approved: "Aprovado", contested: "Contestado", rejected: "Rejeitado" };
+const priorityLabels: Record<AcquisitionOrder["priority"], string> = { normal: "Normal", urgent: "Urgente", critical_aog: "Crítica · ativo parado" };
+const budgetStatusLabels: Record<BudgetApproval["status"], string> = { pending_approval: "Aguardando aprovação", approved: "Aprovado", contested: "Contestado", rejected: "Reprovado" };
 const chatChannels: { id: AcquisitionOrder["chats"][number]["channel"]; label: string }[] = [
   { id: "supplier", label: "Fornecedor" },
-  { id: "internal", label: "Equipe Interna" },
+  { id: "internal", label: "Equipe interna" },
   { id: "approver", label: "Aprovadores" },
 ];
-
-function budgetErrorMessage(error: unknown): string {
-  if (error instanceof ApiError) return error.message;
-  if (error instanceof Error) return error.message;
-  return errorFrom(500, error).message;
-}
 
 export function AquisicoesPage() {
   const queryClient = useQueryClient();
@@ -65,6 +68,7 @@ export function AquisicoesPage() {
   const [budgetParts, setBudgetParts] = useState("");
   const [budgetLabor, setBudgetLabor] = useState("");
   const [requires2fa, setRequires2fa] = useState(true);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const query = useQuery<AcquisitionsData>({ queryKey: ["aquisicoes", tenantId], queryFn: () => opsApi.listAcquisitions() });
   const soQuery = useQuery({ queryKey: ["service-orders", tenantId], queryFn: () => opsApi.listServiceOrders() });
   const items = soQuery.data?.items ?? [];
@@ -82,17 +86,17 @@ export function AquisicoesPage() {
       prependAcquisition(created);
       setCreateOpen(false);
       setNewAcquisition(emptyNewAcquisition);
-      toast.success(`${created.code} criada na fase de regulação.`);
+      notify.success(`Aquisição ${created.code} criada na fase Regulação.`);
     },
-    onError: (error) => toast.error(`Não foi possível criar a aquisição: ${error.message}`),
+    onError: (error) => notify.error(error, "Não foi possível criar a aquisição."),
   });
   const replenish = useMutation({
     mutationFn: () => opsApi.generateReplenishmentAcquisition(typeof search.unit === "string" ? search.unit : undefined),
     onSuccess: (created) => {
       prependAcquisition(created);
-      toast.success(`${created.code} gerada com ${created.items.length} item(ns) abaixo do ponto de ressuprimento.`);
+      notify.success(`Lista de reposição criada: ${created.code} com ${plural(created.items.length, "item", "itens")} abaixo do estoque mínimo de reposição.`);
     },
-    onError: (error) => toast.error(`Não foi possível gerar o ressuprimento: ${error.message}`),
+    onError: (error) => notify.error(error, "Não foi possível gerar a lista de reposição."),
   });
   const addItem = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: Partial<AcquisitionOrder["items"][number]> }) => opsApi.addAcquisitionItem(id, payload),
@@ -100,9 +104,9 @@ export function AquisicoesPage() {
       updateAcquisition(updated);
       setItemOpen(false);
       setNewItem(emptyNewItem);
-      toast.success(`Item incluído em ${updated.code}.`);
+      notify.success(`Item incluído em ${updated.code}.`);
     },
-    onError: (error) => toast.error(`Não foi possível incluir o item: ${error.message}`),
+    onError: (error) => notify.error(error, "Não foi possível incluir o item."),
   });
   const shownAcquisitionId = selectedId || query.data?.acquisitions[0]?.id || "";
   const invitesQuery = useQuery({
@@ -113,20 +117,20 @@ export function AquisicoesPage() {
   const invites = invitesQuery.data?.items ?? [];
   const createInvite = useMutation({
     mutationFn: ({ id, supplier }: { id: string; supplier: string }) => opsApi.createAcquisitionInvite(id, { supplier_name: supplier }),
-    onSuccess: () => {
+    onSuccess: (_result, variables) => {
       setInviteName("");
       void queryClient.invalidateQueries({ queryKey: ["aquisicoes-invites"] });
-      toast.success("Convite gerado. Cada fornecedor recebe o seu link.");
+      notify.success(`Convite criado para ${variables.supplier}. Cada fornecedor recebe o seu próprio link.`);
     },
-    onError: (error) => toast.error(`Não foi possível gerar o convite: ${error.message}`),
+    onError: (error) => notify.error(error, "Não foi possível criar o convite."),
   });
   const revokeInvite = useMutation({
-    mutationFn: (inviteId: string) => opsApi.revokeAcquisitionInvite(inviteId),
-    onSuccess: () => {
+    mutationFn: ({ inviteId }: { inviteId: string; supplier: string }) => opsApi.revokeAcquisitionInvite(inviteId),
+    onSuccess: (_result, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["aquisicoes-invites"] });
-      toast.success("Convite revogado — aquele link deixa de abrir.");
+      notify.success(`Convite de ${variables.supplier} cancelado. Aquele link deixou de abrir.`);
     },
-    onError: (error) => toast.error(`Não foi possível revogar: ${error.message}`),
+    onError: (error) => notify.error(error, "Não foi possível cancelar o convite."),
   });
   const sendChat = useMutation({
     mutationFn: ({ id, channel, message }: { id: string; channel: AcquisitionOrder["chats"][number]["channel"]; message: string }) => opsApi.addAcquisitionChat(id, channel, "Comprador", message),
@@ -134,29 +138,29 @@ export function AquisicoesPage() {
       updateAcquisition(updated);
       setChatDraft("");
     },
-    onError: (error) => toast.error(`Não foi possível enviar a mensagem: ${error.message}`),
+    onError: (error) => notify.error(error, "Não foi possível enviar a mensagem."),
   });
   const advancePhase = useMutation({
     mutationFn: ({ id, phase }: { id: string; phase: AcquisitionOrder["phase"] }) => opsApi.advanceAcquisitionPhase(id, phase),
     onSuccess: (updated) => {
       updateAcquisition(updated);
-      toast.success(`${updated.code} avançou para ${phases.find((phase) => phase.id === updated.phase)?.label ?? updated.phase}.`);
+      notify.success(`Aquisição ${updated.code} avançou para ${phases.find((phase) => phase.id === updated.phase)?.label ?? "a próxima fase"}.`);
     },
-    onError: (error) => toast.error(`Não foi possível avançar a aquisição: ${error.message}`),
+    onError: (error) => notify.error(error, "Não foi possível avançar a aquisição."),
   });
   const submitQuote = useMutation({
     mutationFn: ({ acquisitionId, cell }: { acquisitionId: string; cell: Parameters<typeof opsApi.submitSupplierQuote>[1] }) => opsApi.submitSupplierQuote(acquisitionId, cell),
     onSuccess: (updated) => {
       updateAcquisition(updated);
       setQuoteDialogOpen(false);
-      toast.success(`Cotação atualizada em ${updated.code}. O Best-Mix foi recalculado.`);
+      notify.success(`Cotação atualizada em ${updated.code}. A melhor combinação de compra foi recalculada.`);
     },
-    onError: (error) => toast.error(`Não foi possível salvar a cotação: ${error.message}`),
+    onError: (error) => notify.error(error, "Não foi possível salvar a cotação."),
   });
   const createBudget = useMutation({
     mutationFn: () => {
       if (!selectedOs || !selectedWorkshopId) {
-        throw new Error("Selecione uma Ordem de Serviço e uma oficina.");
+        throw new UserError("Escolha uma Ordem de Serviço (O.S.) e uma oficina.");
       }
       return opsApi.createBudget({
         total_parts: Math.max(0, Number(budgetParts) || 0),
@@ -174,37 +178,59 @@ export function AquisicoesPage() {
       setBudgetParts("");
       setBudgetLabor("");
       setRequires2fa(true);
-      toast.success(`Orçamento ${created.code} criado.`);
+      notify.success(`Orçamento ${created.code} criado e enviado para aprovação.`);
     },
-    onError: (error) => toast.error(`Não foi possível criar o orçamento: ${budgetErrorMessage(error)}`),
+    onError: (error) => notify.error(error, "Não foi possível criar o orçamento."),
   });
   const revokeBudgetLink = useMutation({
-    mutationFn: (budgetId: string) => opsApi.revokePortalToken("budget", budgetId),
-    onSuccess: () => {
+    mutationFn: ({ budget }: { budget: BudgetApproval }) => opsApi.revokePortalToken("budget", budget.id),
+    onSuccess: (_result, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["aquisicoes", tenantId] });
-      toast.success("Link de aprovação revogado");
+      notify.success(`Link de aprovação do orçamento ${variables.budget.code} cancelado.`);
     },
-    onError: (error) => toast.error(`Não foi possível revogar o link: ${budgetErrorMessage(error)}`),
+    onError: (error) => notify.error(error, "Não foi possível cancelar o link."),
   });
   const contestBudget = useMutation({
     mutationFn: (budgetId: string) => opsApi.setBudgetStatus(budgetId, "contested"),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["aquisicoes", tenantId] });
-      toast.success("Orçamento marcado como contestado.");
+      notify.success("Orçamento marcado como contestado.");
     },
-    onError: (error) => toast.error(`Não foi possível contestar o orçamento: ${budgetErrorMessage(error)}`),
+    onError: (error) => notify.error(error, "Não foi possível contestar o orçamento."),
   });
   const rejectBudget = useMutation({
-    mutationFn: (budgetId: string) => opsApi.setBudgetStatus(budgetId, "rejected"),
-    onSuccess: () => {
+    mutationFn: ({ budget }: { budget: BudgetApproval }) => opsApi.setBudgetStatus(budget.id, "rejected"),
+    onSuccess: (_result, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["aquisicoes", tenantId] });
-      toast.success("Orçamento rejeitado.");
+      notify.success(`Orçamento ${variables.budget.code} reprovado.`);
     },
-    onError: (error) => toast.error(`Não foi possível rejeitar o orçamento: ${budgetErrorMessage(error)}`),
+    onError: (error) => notify.error(error, "Não foi possível reprovar o orçamento."),
   });
 
-  if (query.isPending) return <><ModuleHeader slug="aquisicoes" title="Aquisições e cotações" description="P2P, comparação de propostas e otimização Best-Mix." /><PageSkeleton cards={4} /></>;
-  if (query.error) return <><ModuleHeader slug="aquisicoes" title="Aquisições e cotações" description="P2P, comparação de propostas e otimização Best-Mix." /><ErrorState error={query.error} onRetry={() => void query.refetch()} /></>;
+  const renderConfirm = () => {
+    const close = (open: boolean) => { if (!open) setPendingConfirm(null); };
+    const done = { onSettled: () => setPendingConfirm(null) };
+    if (pendingConfirm?.type === "advance") {
+      const { acquisition, phaseId, phaseLabel } = pendingConfirm;
+      return <ConfirmDialog open onOpenChange={close} title={`Avançar ${acquisition.code} para ${phaseLabel}?`} description="A aquisição passa para a próxima fase e não volta para a anterior." confirmLabel={`Avançar para ${phaseLabel}`} tone="default" pending={advancePhase.isPending} onConfirm={() => advancePhase.mutate({ id: acquisition.id, phase: phaseId }, done)} />;
+    }
+    if (pendingConfirm?.type === "revoke_invite") {
+      const { inviteId, supplier } = pendingConfirm;
+      return <ConfirmDialog open onOpenChange={close} title={`Cancelar o convite de ${supplier}?`} description="O link enviado a esse fornecedor deixa de abrir. As propostas que ele já enviou continuam na comparação." confirmLabel="Cancelar convite" cancelLabel="Voltar" pending={revokeInvite.isPending} onConfirm={() => revokeInvite.mutate({ inviteId, supplier }, done)} />;
+    }
+    if (pendingConfirm?.type === "revoke_budget") {
+      const { budget } = pendingConfirm;
+      return <ConfirmDialog open onOpenChange={close} title={`Cancelar o link de aprovação do orçamento ${budget.code}?`} description="O link enviado ao aprovador deixa de funcionar. Você não poderá reativar este mesmo link." confirmLabel="Cancelar link" cancelLabel="Voltar" pending={revokeBudgetLink.isPending} onConfirm={() => revokeBudgetLink.mutate({ budget }, done)} />;
+    }
+    if (pendingConfirm?.type === "reject_budget") {
+      const { budget } = pendingConfirm;
+      return <ConfirmDialog open onOpenChange={close} title={`Reprovar o orçamento ${budget.code}?`} description={`O orçamento de ${budget.workshop_name} será marcado como reprovado e deixará de aguardar aprovação.`} confirmLabel="Reprovar orçamento" pending={rejectBudget.isPending} onConfirm={() => rejectBudget.mutate({ budget }, done)} />;
+    }
+    return null;
+  };
+
+  if (query.isPending) return <><ModuleHeader slug="aquisicoes" title="Aquisição de Peças" description="Do pedido de cotação ao recebimento da nota fiscal." /><PageSkeleton cards={4} /></>;
+  if (query.error) return <><ModuleHeader slug="aquisicoes" title="Aquisição de Peças" description="Do pedido de cotação ao recebimento da nota fiscal." /><ErrorState error={query.error} onRetry={() => void query.refetch()} /></>;
 
   const { acquisitions, budgets, distributors } = query.data;
   const selected = acquisitions.find((acquisition) => acquisition.id === selectedId) ?? acquisitions[0];
@@ -232,7 +258,7 @@ export function AquisicoesPage() {
   };
   const saveQuote = () => {
     if (!selected || !quoteItemId || !quoteSupplierId || unitPrice <= 0 || leadDays < 0 || !brand.trim()) {
-      toast.error("Informe preço, prazo e marca oferecida para salvar a cotação.");
+      notify.errorText("Informe preço, prazo e marca oferecida para salvar a cotação.");
       return;
     }
     const supplier = suppliers.find((candidate) => candidate.id === quoteSupplierId);
@@ -242,67 +268,67 @@ export function AquisicoesPage() {
   };
 
   return <div>
-    <ModuleHeader slug="aquisicoes" title="Aquisições e cotações" description="Cinco fases do P2P, mapa comparativo e decisão automatizada por custo e lead time." actions={<div className="flex flex-wrap items-center gap-2"><Badge variant="outline"><ShoppingCart aria-hidden="true" />{acquisitions.length} aquisição(ões)</Badge><Button size="sm" variant="outline" disabled={replenish.isPending} onClick={() => replenish.mutate()}><PackagePlus aria-hidden="true" />{replenish.isPending ? "Gerando..." : "Gerar ressuprimento"}</Button><Button size="sm" onClick={() => { setNewAcquisition(emptyNewAcquisition); setCreateOpen(true); }}><Plus aria-hidden="true" />Nova aquisição</Button></div>} />
+    <ModuleHeader slug="aquisicoes" title="Aquisição de Peças" description="Do pedido ao recebimento da nota, com a comparação das propostas dos fornecedores." actions={<div className="flex flex-wrap items-center gap-2"><Button size="sm" variant="outline" disabled={replenish.isPending} onClick={() => replenish.mutate()}><PackagePlus aria-hidden="true" />{replenish.isPending ? "Gerando..." : "Gerar lista de reposição"}</Button><Button size="sm" onClick={() => { setNewAcquisition(emptyNewAcquisition); setCreateOpen(true); }}><Plus aria-hidden="true" />Nova aquisição</Button></div>} />
     <section aria-label="Resumo de aquisições" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <KpiTile label="Aquisições em andamento" value={acquisitions.filter((acquisition) => acquisition.phase !== "5_completed").length} intent="neutral" />
       <KpiTile label="Em cotação" value={acquisitions.filter((acquisition) => acquisition.phase === "2_quoting").length} intent="warn" />
-      <KpiTile label="Economia potencial Best-Mix" value={formatCurrency(potentialSavings)} intent="ok" />
-      <KpiTile label="Orçamentos aguardando 2FA" value={budgets.filter((budget) => budget.status === "pending_approval" && budget.requires_2fa).length} intent="warn" />
+      <KpiTile label="Economia possível" value={formatCurrency(potentialSavings)} intent="ok" />
+      <KpiTile label="Orçamentos aguardando código de segurança" value={budgets.filter((budget) => budget.status === "pending_approval" && budget.requires_2fa).length} intent="warn" />
     </section>
 
-    {!selected ? <Card className="mt-6"><CardContent><EmptyState icon={ShoppingCart} title="Nenhuma aquisição cadastrada" description="Crie uma cesta de compra ou gere o ressuprimento automático a partir dos itens do almoxarifado que estão abaixo do ponto de reposição." action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => { setNewAcquisition(emptyNewAcquisition); setCreateOpen(true); }}><Plus aria-hidden="true" />Nova aquisição</Button><Button variant="outline" disabled={replenish.isPending} onClick={() => replenish.mutate()}><PackagePlus aria-hidden="true" />Gerar ressuprimento</Button></div>} /></CardContent></Card> : <>
+    {!selected ? <Card className="mt-6"><CardContent><EmptyState icon={ShoppingCart} title="Nenhuma aquisição cadastrada" description="Crie uma aquisição ou gere a lista de reposição com os itens do almoxarifado que estão abaixo do estoque mínimo." action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => { setNewAcquisition(emptyNewAcquisition); setCreateOpen(true); }}><Plus aria-hidden="true" />Nova aquisição</Button><Button variant="outline" disabled={replenish.isPending} onClick={() => replenish.mutate()}><PackagePlus aria-hidden="true" />Gerar lista de reposição</Button></div>} /></CardContent></Card> : <>
       <Card className="mt-6">
         <CardHeader><div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div><CardTitle>{selected.code} · {selected.title}</CardTitle><CardDescription>{selected.unit_name}{selected.vehicle_plate ? ` · ${selected.vehicle_plate}` : ""}{selected.work_order_code ? ` · ${selected.work_order_code}` : ""} · aberta em {formatDateTime(selected.created_at)}</CardDescription></div><Badge variant={selected.priority === "critical_aog" ? "destructive" : "secondary"}>{priorityLabels[selected.priority]}</Badge></div></CardHeader>
         <CardContent><div className="flex flex-col gap-3 sm:flex-row sm:items-end"><div className="min-w-64 flex-1"><Label htmlFor="acquisition-selector">Aquisição em análise</Label><Select value={selected.id} onValueChange={setSelectedId}><SelectTrigger id="acquisition-selector" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{acquisitions.map((acquisition) => <SelectItem key={acquisition.id} value={acquisition.id}>{acquisition.code} · {acquisition.title}</SelectItem>)}</SelectContent></Select></div><div className="text-xs text-muted-foreground">O link de cotação é por fornecedor, logo abaixo.</div></div></CardContent>
       </Card>
 
       <Card className="mt-6">
-        <CardHeader><CardTitle>5 Fases do P2P</CardTitle><CardDescription>Fluxo auditável da regulação da demanda ao recebimento da nota fiscal.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>Etapas da compra</CardTitle><CardDescription>Do pedido ao recebimento da nota fiscal. Cada passo fica registrado.</CardDescription></CardHeader>
         <CardContent><ol className="grid gap-3 md:grid-cols-5">{phases.map((phase, index) => <li key={phase.id} aria-current={index === phaseIndex ? "step" : undefined} className={`rounded-lg border p-3 ${index === phaseIndex ? "border-primary" : ""}`}><div className="flex items-center gap-2">{index < phaseIndex ? <CheckCircle2 className="size-5 shrink-0 text-status-ok" aria-hidden="true" /> : <span className={`flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-xs ${index === phaseIndex ? "border-primary" : ""}`}>{index + 1}</span>}<span className={`text-sm font-medium ${index <= phaseIndex ? "" : "text-muted-foreground"}`}>{phase.label}</span></div></li>)}</ol>
-          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="text-sm text-muted-foreground">{selected.purchase_order_code ? <span className="mr-4">PO: <strong className="font-mono text-foreground">{selected.purchase_order_code}</strong></span> : null}{selected.nf_number ? <span>NF: <strong className="font-mono text-foreground">{selected.nf_number}</strong></span> : null}{!selected.purchase_order_code && !selected.nf_number ? `Fase atual: ${phases[phaseIndex]?.label ?? selected.phase}` : null}</div><Button disabled={!nextPhase || advancePhase.isPending} onClick={() => { if (nextPhase) advancePhase.mutate({ id: selected.id, phase: nextPhase.id }); }}>{advancePhase.isPending ? "Avançando..." : nextPhase ? <>Avançar para {nextPhase.label}<ArrowRight aria-hidden="true" /></> : <><CheckCircle2 aria-hidden="true" />P2P concluído</>}</Button></div>
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="text-sm text-muted-foreground">{selected.purchase_order_code ? <span className="mr-4">Pedido de compra: <strong className="font-mono text-foreground">{selected.purchase_order_code}</strong></span> : null}{selected.nf_number ? <span>Nota fiscal: <strong className="font-mono text-foreground">{selected.nf_number}</strong></span> : null}{!selected.purchase_order_code && !selected.nf_number ? `Fase atual: ${phases[phaseIndex]?.label ?? selected.phase}` : null}</div><Button disabled={!nextPhase || advancePhase.isPending} onClick={() => { if (nextPhase) setPendingConfirm({ type: "advance", acquisition: selected, phaseId: nextPhase.id, phaseLabel: nextPhase.label }); }}>{advancePhase.isPending ? "Avançando..." : nextPhase ? <>Avançar para {nextPhase.label}<ArrowRight aria-hidden="true" /></> : <><CheckCircle2 aria-hidden="true" />Compra concluída</>}</Button></div>
         </CardContent>
       </Card>
 
       <Card className="mt-6">
-        <CardHeader><CardTitle className="flex items-center gap-2"><ExternalLink className="size-5" aria-hidden="true" />Convites de cotação</CardTitle><CardDescription>Cada fornecedor recebe um link próprio. O nome que entra na proposta vem do convite, então um convidado não consegue enviar nem alterar a proposta de outro. Revogar fecha aquele link.</CardDescription></CardHeader>
+        <CardHeader><CardTitle className="flex items-center gap-2"><ExternalLink className="size-5" aria-hidden="true" />Convites de cotação</CardTitle><CardDescription>Cada fornecedor recebe um link próprio. O nome que aparece na proposta vem do convite, então um fornecedor não consegue enviar nem alterar a proposta de outro. Se cancelar o convite, aquele link deixa de abrir.</CardDescription></CardHeader>
         <CardContent>
           <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); if (inviteName.trim().length === 0) return; createInvite.mutate({ id: selected.id, supplier: inviteName.trim() }); }}>
             <Input aria-label="Nome do fornecedor" value={inviteName} onChange={(event) => setInviteName(event.target.value)} placeholder="Nome do fornecedor a convidar" />
             <Button type="submit" disabled={inviteName.trim().length === 0 || createInvite.isPending}><Plus aria-hidden="true" />{createInvite.isPending ? "Gerando..." : "Gerar convite"}</Button>
           </form>
           {invites.length === 0 ? <p className="mt-4 text-sm text-muted-foreground">Nenhum fornecedor convidado ainda.</p> : <ul className="mt-4 space-y-2">{invites.map((invite) => <li key={invite.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
-            <div className="min-w-0"><strong className="text-sm">{invite.supplier_name}</strong>{invite.revoked ? <Badge className="ml-2" variant="outline">Revogado</Badge> : null}<code className="mt-1 block break-all font-mono text-xs text-muted-foreground">/cotacao-externa/{invite.token}</code></div>
-            <div className="flex gap-2">{invite.revoked ? null : <><Button size="sm" variant="outline" asChild><a href={`/cotacao-externa/${invite.token}`} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Abrir</a></Button><Button size="sm" variant="ghost" disabled={revokeInvite.isPending} onClick={() => revokeInvite.mutate(invite.id)}>Revogar</Button></>}</div>
+            <div className="min-w-0"><strong className="text-sm">{invite.supplier_name}</strong>{invite.revoked ? <Badge className="ml-2" variant="outline">Cancelado</Badge> : null}<code className="mt-1 block break-all font-mono text-xs text-muted-foreground">/cotacao-externa/{invite.token}</code></div>
+            <div className="flex gap-2">{invite.revoked ? null : <><Button size="sm" variant="outline" asChild><a href={`/cotacao-externa/${invite.token}`} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Abrir</a></Button><Button size="sm" variant="ghost" disabled={revokeInvite.isPending} onClick={() => setPendingConfirm({ type: "revoke_invite", inviteId: invite.id, supplier: invite.supplier_name })}>Cancelar convite</Button></>}</div>
           </li>)}</ul>}
         </CardContent>
       </Card>
 
       <Card className="mt-6">
-        <CardHeader><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><CardTitle className="flex items-center gap-2"><GitCompareArrows className="size-5" aria-hidden="true" />Mapa Comparativo de Cotação Lado a Lado</CardTitle><CardDescription>Itens nas linhas × fornecedores nas colunas. Os selos destacam menor preço e menor prazo por item; clique em uma célula para enviar ou revisar a proposta.</CardDescription></div><Button size="sm" variant="outline" onClick={() => { setNewItem(emptyNewItem); setItemOpen(true); }}><Plus aria-hidden="true" />Adicionar item</Button></div></CardHeader>
-        <CardContent>{selected.items.length === 0 ? <EmptyState title="Nenhum item na aquisição" description="Inclua itens na regulação para iniciar o mapa comparativo." action={<Button onClick={() => { setNewItem(emptyNewItem); setItemOpen(true); }}><Plus aria-hidden="true" />Adicionar item</Button>} /> : <Table><TableHeader><TableRow><TableHead className="min-w-56">Item</TableHead>{suppliers.map((supplier) => <TableHead key={supplier.id} className="min-w-56">{supplier.name}</TableHead>)}</TableRow></TableHeader><TableBody>{selected.items.map((item) => {
+        <CardHeader><div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"><div><CardTitle className="flex items-center gap-2"><GitCompareArrows className="size-5" aria-hidden="true" />Comparação das cotações</CardTitle><CardDescription>Os itens ficam nas linhas e os fornecedores nas colunas. Os selos mostram o menor preço e o menor prazo de cada item. Toque em uma célula para informar ou revisar a proposta.</CardDescription></div><Button size="sm" variant="outline" onClick={() => { setNewItem(emptyNewItem); setItemOpen(true); }}><Plus aria-hidden="true" />Adicionar item</Button></div></CardHeader>
+        <CardContent>{selected.items.length === 0 ? <EmptyState title="Nenhum item na aquisição" description="Inclua os itens da compra para começar a comparar as cotações." action={<Button onClick={() => { setNewItem(emptyNewItem); setItemOpen(true); }}><Plus aria-hidden="true" />Adicionar item</Button>} /> : <Table><TableHeader><TableRow><TableHead className="min-w-56">Item</TableHead>{suppliers.map((supplier) => <TableHead key={supplier.id} className="min-w-56">{supplier.name}</TableHead>)}</TableRow></TableHeader><TableBody>{selected.items.map((item) => {
           const itemQuotes = selected.quotes.filter((quote) => quote.item_id === item.id);
           const minPrice = itemQuotes.length > 0 ? Math.min(...itemQuotes.map((quote) => quote.unit_price)) : undefined;
           const minLead = itemQuotes.length > 0 ? Math.min(...itemQuotes.map((quote) => quote.lead_days)) : undefined;
-          return <TableRow key={item.id}><TableCell className="whitespace-normal"><strong>{item.name}</strong><span className="mt-1 block font-mono text-xs text-muted-foreground">{item.sku} · {item.quantity} un.</span><span className="mt-1 block text-xs text-muted-foreground">Referência: {formatCurrency(item.reference_price)}/un.</span></TableCell>{suppliers.map((supplier) => {
+          return <TableRow key={item.id}><TableCell className="whitespace-normal"><strong>{item.name}</strong><span className="mt-1 block font-mono text-xs text-muted-foreground">{item.sku} · {plural(item.quantity, "unidade", "unidades")}</span><span className="mt-1 block text-xs text-muted-foreground">Referência: {formatCurrency(item.reference_price)}/un.</span></TableCell>{suppliers.map((supplier) => {
             const quote = selected.quotes.find((candidate) => candidate.item_id === item.id && candidate.supplier_id === supplier.id);
-            return <TableCell key={supplier.id} className="whitespace-normal">{quote ? <div className="rounded-md border p-3"><div className="flex flex-wrap items-center gap-2"><strong className="font-mono text-base tabular-nums">{formatCurrency(quote.unit_price)}</strong>{quote.unit_price === minPrice ? <Badge variant="secondary">Menor preço</Badge> : null}{quote.lead_days === minLead ? <Badge variant="outline">Menor prazo</Badge> : null}</div><p className="mt-2 text-sm">{quote.lead_days} dia(s) · {quote.in_stock ? "em estoque" : "sob encomenda"}</p><p className="mt-1 text-xs text-muted-foreground">{quote.brand_offered}</p><p className="mt-2 font-mono text-xs">Total: {formatCurrency(quote.unit_price * item.quantity)}</p><Button size="xs" variant="ghost" className="mt-2" onClick={() => openQuote(item.id, supplier.id)}>Revisar cotação</Button></div> : <Button size="sm" variant="outline" className="w-full" onClick={() => openQuote(item.id, supplier.id)}>Informar cotação</Button>}</TableCell>;
+            return <TableCell key={supplier.id} className="whitespace-normal">{quote ? <div className="rounded-md border p-3"><div className="flex flex-wrap items-center gap-2"><strong className="font-mono text-base tabular-nums">{formatCurrency(quote.unit_price)}</strong>{quote.unit_price === minPrice ? <Badge variant="secondary">Menor preço</Badge> : null}{quote.lead_days === minLead ? <Badge variant="outline">Menor prazo</Badge> : null}</div><p className="mt-2 text-sm">{plural(quote.lead_days, "dia")} · {quote.in_stock ? "em estoque" : "sob encomenda"}</p><p className="mt-1 text-xs text-muted-foreground">{quote.brand_offered}</p><p className="mt-2 font-mono text-xs">Total: {formatCurrency(quote.unit_price * item.quantity)}</p><Button size="xs" variant="ghost" className="mt-2" onClick={() => openQuote(item.id, supplier.id)}>Revisar cotação</Button></div> : <Button size="sm" variant="outline" className="w-full" onClick={() => openQuote(item.id, supplier.id)}>Informar cotação</Button>}</TableCell>;
           })}</TableRow>;
         })}</TableBody></Table>}</CardContent>
       </Card>
 
       <Card className="mt-6">
-        <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="size-5" aria-hidden="true" />Motor Otimizador Best-Mix (Diferencial Superior ao Rabbot v3)</CardTitle><CardDescription>Três estratégias calculadas sobre as mesmas propostas. Preço de referência da cesta: {bestMix ? formatCurrency(bestMix.reference_total) : "—"}.{bestMix && bestMix.quoted_item_count < bestMix.item_count ? ` Atenção: ${bestMix.quoted_item_count} de ${bestMix.item_count} itens receberam proposta — os números abaixo cobrem só esses itens.` : ""}</CardDescription></CardHeader>
-        <CardContent>{!bestMix ? <EmptyState icon={GitCompareArrows} title="Aguardando cotações" description="Informe ao menos uma proposta no mapa comparativo para calcular as estratégias de compra." /> : <div className="grid items-start gap-4 xl:grid-cols-3">
-          <article className="rounded-lg border p-4"><div className="flex items-center gap-2"><Trophy className="size-5 text-status-ok" aria-hidden="true" /><h3 className="font-semibold">Compra Fatiada Menor Preço (Best-Mix)</h3></div><p className="mt-4 font-mono text-2xl font-semibold tabular-nums">{formatCurrency(bestMix.lowest_price_mix.total)}</p><div className="mt-3 flex flex-wrap gap-2"><Badge variant="secondary">Economia de {formatCurrency(bestMix.lowest_price_mix.savings)}</Badge><Badge variant="secondary">{formatPercent(bestMix.lowest_price_mix.savings_pct)} sobre os itens cotados</Badge></div><p className="mt-3 text-sm text-muted-foreground">Lead time máximo: {bestMix.lowest_price_mix.max_lead_days} dia(s)</p><ul className="mt-4 space-y-3">{bestMix.lowest_price_mix.allocations.map((allocation) => <li key={allocation.item_id} className="border-t pt-3 text-sm"><strong>{allocation.item_name}</strong><span className="mt-1 block text-xs text-muted-foreground">{allocation.quantity} un. · {allocation.supplier_name} · {allocation.lead_days} dia(s)</span><span className="mt-1 block font-mono text-xs">{formatCurrency(allocation.unit_price)}/un. · {formatCurrency(allocation.total_price)}</span></li>)}</ul></article>
-          <article className="rounded-lg border p-4"><div className="flex items-center gap-2"><TimerReset className="size-5" aria-hidden="true" /><h3 className="font-semibold">Compra Mais Rápida (Menor Lead Time)</h3></div>{selected.priority === "critical_aog" ? <Badge className="mt-3" variant="destructive">Prioridade AOG · veículo parado</Badge> : null}<p className="mt-4 font-mono text-2xl font-semibold tabular-nums">{formatCurrency(bestMix.fastest_delivery_mix.total)}</p><p className="mt-3 text-lg font-medium">Entrega em até {bestMix.fastest_delivery_mix.max_lead_days} dia(s)</p><p className="mt-2 text-sm text-muted-foreground">Economia de {formatCurrency(bestMix.fastest_delivery_mix.savings)} sobre a referência</p><ul className="mt-4 space-y-3">{bestMix.fastest_delivery_mix.allocations.map((allocation) => <li key={allocation.item_id} className="border-t pt-3 text-sm"><strong>{allocation.item_name}</strong><span className="mt-1 block text-xs text-muted-foreground">{allocation.supplier_name} · {allocation.lead_days} dia(s)</span></li>)}</ul></article>
-          <article className="rounded-lg border p-4"><div className="flex items-center gap-2"><PackageCheck className="size-5" aria-hidden="true" /><h3 className="font-semibold">Melhor Fornecedor Único</h3></div>{hasCompleteSingleSupplier ? <><p className="mt-4 text-lg font-semibold">{bestMix.single_supplier_best.supplier_name}</p><p className="mt-2 font-mono text-2xl font-semibold tabular-nums">{formatCurrency(bestMix.single_supplier_best.total)}</p><p className="mt-3 text-sm text-muted-foreground">Lead time máximo: {bestMix.single_supplier_best.max_lead_days} dia(s)</p><p className="mt-2 text-sm text-muted-foreground">Diferença para o Best-Mix: {formatCurrency(Math.max(0, bestMix.single_supplier_best.total - bestMix.lowest_price_mix.total))}</p></> : <p className="mt-4 text-sm text-muted-foreground">Nenhum fornecedor cotou todos os itens. Complete o mapa para comparar uma compra sem fatiamento.</p>}</article>
+        <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="size-5" aria-hidden="true" />Melhor combinação de compra</CardTitle><CardDescription>Três formas de comprar, calculadas sobre as mesmas propostas. Preço de referência da compra: {bestMix ? formatCurrency(bestMix.reference_total) : "--"}.{bestMix && bestMix.quoted_item_count < bestMix.item_count ? ` Atenção: só ${bestMix.quoted_item_count} de ${plural(bestMix.item_count, "item", "itens")} receberam proposta. Os números abaixo cobrem apenas esses itens.` : ""}</CardDescription></CardHeader>
+        <CardContent>{!bestMix ? <EmptyState icon={GitCompareArrows} title="Aguardando cotações" description="Informe ao menos uma proposta na comparação das cotações para ver as formas de comprar." /> : <div className="grid items-start gap-4 xl:grid-cols-3">
+          <article className="rounded-lg border p-4"><div className="flex items-center gap-2"><Trophy className="size-5 text-status-ok" aria-hidden="true" /><h3 className="font-semibold">Comprar de vários fornecedores (menor preço)</h3></div><p className="mt-4 font-mono text-2xl font-semibold tabular-nums">{formatCurrency(bestMix.lowest_price_mix.total)}</p><div className="mt-3 flex flex-wrap gap-2"><Badge variant="secondary">Economia de {formatCurrency(bestMix.lowest_price_mix.savings)}</Badge><Badge variant="secondary">{formatPercent(bestMix.lowest_price_mix.savings_pct)} sobre os itens cotados</Badge></div><p className="mt-3 text-sm text-muted-foreground">Prazo máximo de entrega: {plural(bestMix.lowest_price_mix.max_lead_days, "dia")}</p><ul className="mt-4 space-y-3">{bestMix.lowest_price_mix.allocations.map((allocation) => <li key={allocation.item_id} className="border-t pt-3 text-sm"><strong>{allocation.item_name}</strong><span className="mt-1 block text-xs text-muted-foreground">{plural(allocation.quantity, "unidade", "unidades")} · {allocation.supplier_name} · {plural(allocation.lead_days, "dia")}</span><span className="mt-1 block font-mono text-xs">{formatCurrency(allocation.unit_price)}/un. · {formatCurrency(allocation.total_price)}</span></li>)}</ul></article>
+          <article className="rounded-lg border p-4"><div className="flex items-center gap-2"><TimerReset className="size-5" aria-hidden="true" /><h3 className="font-semibold">Comprar o que chega mais rápido</h3></div>{selected.priority === "critical_aog" ? <Badge className="mt-3" variant="destructive">Prioridade máxima · ativo parado</Badge> : null}<p className="mt-4 font-mono text-2xl font-semibold tabular-nums">{formatCurrency(bestMix.fastest_delivery_mix.total)}</p><p className="mt-3 text-lg font-medium">Entrega em até {plural(bestMix.fastest_delivery_mix.max_lead_days, "dia")}</p><p className="mt-2 text-sm text-muted-foreground">Economia de {formatCurrency(bestMix.fastest_delivery_mix.savings)} sobre a referência</p><ul className="mt-4 space-y-3">{bestMix.fastest_delivery_mix.allocations.map((allocation) => <li key={allocation.item_id} className="border-t pt-3 text-sm"><strong>{allocation.item_name}</strong><span className="mt-1 block text-xs text-muted-foreground">{allocation.supplier_name} · {plural(allocation.lead_days, "dia")}</span></li>)}</ul></article>
+          <article className="rounded-lg border p-4"><div className="flex items-center gap-2"><PackageCheck className="size-5" aria-hidden="true" /><h3 className="font-semibold">Comprar de um só fornecedor</h3></div>{hasCompleteSingleSupplier ? <><p className="mt-4 text-lg font-semibold">{bestMix.single_supplier_best.supplier_name}</p><p className="mt-2 font-mono text-2xl font-semibold tabular-nums">{formatCurrency(bestMix.single_supplier_best.total)}</p><p className="mt-3 text-sm text-muted-foreground">Prazo máximo de entrega: {plural(bestMix.single_supplier_best.max_lead_days, "dia")}</p><p className="mt-2 text-sm text-muted-foreground">Diferença para comprar de vários fornecedores: {formatCurrency(Math.max(0, bestMix.single_supplier_best.total - bestMix.lowest_price_mix.total))}</p></> : <p className="mt-4 text-sm text-muted-foreground">Nenhum fornecedor cotou todos os itens. Complete as cotações para comparar uma compra em um só fornecedor.</p>}</article>
         </div>}</CardContent>
       </Card>
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[1.2fr_1fr]">
-        <Card><CardHeader><CardTitle className="flex items-center gap-2"><MessageSquare className="size-5" aria-hidden="true" />Chat Triplo Independente</CardTitle><CardDescription>Conversas segregadas por público, sem misturar negociação, operação e aprovação.</CardDescription></CardHeader><CardContent><Tabs key={selected.id} defaultValue="supplier"><TabsList className="mb-4 flex h-auto flex-wrap justify-start">{chatChannels.map((channel) => <TabsTrigger key={channel.id} value={channel.id}>{channel.label} ({selected.chats.filter((message) => message.channel === channel.id).length})</TabsTrigger>)}</TabsList>{chatChannels.map((channel) => {
+        <Card><CardHeader><CardTitle className="flex items-center gap-2"><MessageSquare className="size-5" aria-hidden="true" />Conversas da compra</CardTitle><CardDescription>Três conversas separadas, para não misturar negociação com o fornecedor, equipe interna e aprovadores.</CardDescription></CardHeader><CardContent><Tabs key={selected.id} defaultValue="supplier"><TabsList className="mb-4 flex h-auto flex-wrap justify-start">{chatChannels.map((channel) => <TabsTrigger key={channel.id} value={channel.id}>{channel.label} ({selected.chats.filter((message) => message.channel === channel.id).length})</TabsTrigger>)}</TabsList>{chatChannels.map((channel) => {
           const messages = selected.chats.filter((message) => message.channel === channel.id);
-          return <TabsContent key={channel.id} value={channel.id}>{messages.length === 0 ? <p className="rounded-lg border py-8 text-center text-sm text-muted-foreground">Nenhuma mensagem no canal {channel.label}.</p> : <ol className="space-y-3">{messages.map((message) => <li key={message.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{message.author}</strong><time className="text-xs text-muted-foreground" dateTime={message.created_at}>{formatDateTime(message.created_at)}</time></div><p className="mt-2 text-sm">{message.message}</p></li>)}</ol>}
+          return <TabsContent key={channel.id} value={channel.id}>{messages.length === 0 ? <p className="rounded-lg border py-8 text-center text-sm text-muted-foreground">Nenhuma mensagem em {channel.label}. Escreva abaixo para começar a conversa.</p> : <ol className="space-y-3">{messages.map((message) => <li key={message.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{message.author}</strong><time className="text-xs text-muted-foreground" dateTime={message.created_at}>{formatDateTime(message.created_at)}</time></div><p className="mt-2 text-sm">{message.message}</p></li>)}</ol>}
             <form className="mt-4 flex gap-2" onSubmit={(event) => { event.preventDefault(); if (chatDraft.trim().length === 0) return; sendChat.mutate({ id: selected.id, channel: channel.id, message: chatDraft.trim() }); }}>
               <Input aria-label={`Mensagem para ${channel.label}`} value={chatDraft} onChange={(event) => setChatDraft(event.target.value)} placeholder={`Escrever para ${channel.label}…`} />
               <Button type="submit" size="icon" variant="outline" disabled={chatDraft.trim().length === 0 || sendChat.isPending} aria-label="Enviar mensagem"><Send aria-hidden="true" /></Button>
@@ -314,12 +340,12 @@ export function AquisicoesPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2"><Plus className="size-5" aria-hidden="true" />Novo orçamento</CardTitle>
-              <CardDescription>Crie um orçamento vinculado a uma Ordem de Serviço e oficina para aprovação.</CardDescription>
+              <CardDescription>Crie um orçamento ligado a uma Ordem de Serviço (O.S.) e a uma oficina, para aprovação.</CardDescription>
             </CardHeader>
             <CardContent>
               {!soQuery.isPending && (items.length === 0 || workshops.length === 0) ? (
                 <p role="alert" className="mb-4 rounded-lg border border-dashed p-3 text-sm text-muted-foreground">
-                  Cadastre Ordens de Serviço e Oficinas em Serviços/OS primeiro
+                  Cadastre uma O.S. e uma oficina em Serviços antes de criar um orçamento.
                 </p>
               ) : null}
               <form
@@ -331,14 +357,14 @@ export function AquisicoesPage() {
                 }}
               >
                 <div>
-                  <Label htmlFor="budget-os">Ordem de Serviço</Label>
+                  <Label htmlFor="budget-os">Ordem de Serviço (O.S.)</Label>
                   <Select
                     value={selectedOs?.id ?? ""}
                     onValueChange={(value) => setSelectedOs(items.find((os) => os.id === value) ?? null)}
                     disabled={items.length === 0 || workshops.length === 0 || createBudget.isPending}
                   >
                     <SelectTrigger id="budget-os" className="mt-2 w-full">
-                      <SelectValue placeholder="Selecione a Ordem de Serviço" />
+                      <SelectValue placeholder="Selecione a O.S." />
                     </SelectTrigger>
                     <SelectContent>
                       {items.map((os) => (
@@ -378,7 +404,7 @@ export function AquisicoesPage() {
                       step="0.01"
                       value={budgetParts}
                       onChange={(event) => setBudgetParts(event.target.value)}
-                      placeholder="0.00"
+                      placeholder="0,00"
                       disabled={items.length === 0 || workshops.length === 0 || createBudget.isPending}
                       className="mt-2 font-mono"
                     />
@@ -399,7 +425,7 @@ export function AquisicoesPage() {
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
-                  <Label htmlFor="budget-requires-2fa" className="cursor-pointer">Exige 2FA na aprovação</Label>
+                  <Label htmlFor="budget-requires-2fa" className="cursor-pointer">Exige código de segurança na aprovação</Label>
                   <Switch
                     id="budget-requires-2fa"
                     checked={requires2fa}
@@ -421,12 +447,12 @@ export function AquisicoesPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5" aria-hidden="true" />Orçamentos com Aprovação 2FA</CardTitle>
-              <CardDescription>Acesso direto e seguro à aprovação externa dos orçamentos vinculados às OS.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5" aria-hidden="true" />Orçamentos para aprovação</CardTitle>
+              <CardDescription>Orçamentos ligados às O.S., com o link que o aprovador usa para aprovar sem entrar no sistema.</CardDescription>
             </CardHeader>
             <CardContent>
               {budgets.length === 0 ? (
-                <EmptyState title="Nenhum orçamento" description="Não há orçamentos aguardando aprovação." />
+                <EmptyState title="Nenhum orçamento" description="Ainda não há orçamentos. Crie o primeiro no formulário ao lado." />
               ) : (
                 <div className="space-y-4">
                   {budgets.map((budget) => (
@@ -445,7 +471,7 @@ export function AquisicoesPage() {
                         <div><dt className="text-muted-foreground">Total</dt><dd className="mt-1 font-mono font-semibold">{formatCurrency(budget.total_amount)}</dd></div>
                       </dl>
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                        {budget.requires_2fa ? <Badge variant="outline"><ShieldCheck aria-hidden="true" />2FA obrigatório</Badge> : <Badge variant="outline">Sem 2FA</Badge>}
+                        {budget.requires_2fa ? <Badge variant="outline"><ShieldCheck aria-hidden="true" />Exige código de segurança</Badge> : <Badge variant="outline">Sem código de segurança</Badge>}
                         <div className="flex flex-wrap items-center gap-2">
                           {budget.external_token ? (
                             <>
@@ -459,17 +485,13 @@ export function AquisicoesPage() {
                                 size="sm"
                                 variant="outline"
                                 disabled={revokeBudgetLink.isPending}
-                                onClick={() => {
-                                  if (window.confirm(`Revogar o link externo de aprovação do orçamento ${budget.code}? O link enviado ao aprovador deixará de funcionar.`)) {
-                                    revokeBudgetLink.mutate(budget.id);
-                                  }
-                                }}
+                                onClick={() => setPendingConfirm({ type: "revoke_budget", budget })}
                               >
-                                {revokeBudgetLink.isPending ? "Revogando..." : "Revogar link"}
+                                {revokeBudgetLink.isPending ? "Cancelando..." : "Cancelar link"}
                               </Button>
                             </>
                           ) : (
-                            <Badge variant="outline">Link revogado</Badge>
+                            <Badge variant="outline">Link cancelado</Badge>
                           )}
                           {budget.status === "pending_approval" ? (
                             <>
@@ -487,9 +509,9 @@ export function AquisicoesPage() {
                                 size="sm"
                                 variant="destructive"
                                 disabled={rejectBudget.isPending}
-                                onClick={() => rejectBudget.mutate(budget.id)}
+                                onClick={() => setPendingConfirm({ type: "reject_budget", budget })}
                               >
-                                {rejectBudget.isPending ? "Rejeitando..." : "Rejeitar"}
+                                {rejectBudget.isPending ? "Reprovando..." : "Reprovar"}
                               </Button>
                             </>
                           ) : null}
@@ -507,14 +529,14 @@ export function AquisicoesPage() {
 
     <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) setNewAcquisition(emptyNewAcquisition); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader><DialogTitle>Nova aquisição</DialogTitle><DialogDescription>Abra uma cesta de compra na fase de regulação. Inclua o primeiro item agora ou adicione depois no mapa comparativo.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Nova aquisição</DialogTitle><DialogDescription>Abra uma compra na fase Regulação. Inclua o primeiro item agora ou depois, na comparação das cotações.</DialogDescription></DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2"><Label htmlFor="acq-title">Título da aquisição</Label><Input id="acq-title" value={newAcquisition.title} onChange={(event) => setNewAcquisition((prev) => ({ ...prev, title: event.target.value }))} placeholder="Ex.: Reposição de pneus da frota pesada" className="mt-2" /></div>
-          <div><Label htmlFor="acq-unit">Unidade</Label><Select value={newAcquisition.unitId} onValueChange={(value) => setNewAcquisition((prev) => ({ ...prev, unitId: value }))}><SelectTrigger id="acq-unit" className="mt-2 w-full"><SelectValue placeholder="Selecione a unidade" /></SelectTrigger><SelectContent><SelectItem value="none">Sem unidade</SelectItem>{units.map((unit) => <SelectItem key={unit.id} value={unit.id}>{unit.name}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label htmlFor="acq-unit">Filial</Label><Select value={newAcquisition.unitId} onValueChange={(value) => setNewAcquisition((prev) => ({ ...prev, unitId: value }))}><SelectTrigger id="acq-unit" className="mt-2 w-full"><SelectValue placeholder="Selecione a filial" /></SelectTrigger><SelectContent><SelectItem value="none">Sem filial</SelectItem>{units.map((unit) => <SelectItem key={unit.id} value={unit.id}>{unit.name}</SelectItem>)}</SelectContent></Select></div>
           <div><Label htmlFor="acq-priority">Prioridade</Label><Select value={newAcquisition.priority} onValueChange={(value) => setNewAcquisition((prev) => ({ ...prev, priority: value as AcquisitionOrder["priority"] }))}><SelectTrigger id="acq-priority" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(priorityLabels) as AcquisitionOrder["priority"][]).map((value) => <SelectItem key={value} value={value}>{priorityLabels[value]}</SelectItem>)}</SelectContent></Select></div>
           <div className="sm:col-span-2 border-t pt-4"><p className="text-sm font-medium">Primeiro item (opcional)</p></div>
           <div><Label htmlFor="acq-item-name">Descrição do item</Label><Input id="acq-item-name" value={newAcquisition.itemName} onChange={(event) => setNewAcquisition((prev) => ({ ...prev, itemName: event.target.value }))} placeholder="Ex.: Pneu 295/80 R22.5" className="mt-2" /></div>
-          <div><Label htmlFor="acq-item-sku">SKU</Label><Input id="acq-item-sku" value={newAcquisition.itemSku} onChange={(event) => setNewAcquisition((prev) => ({ ...prev, itemSku: event.target.value }))} placeholder="Ex.: PN-29580-R225" className="mt-2 font-mono" /></div>
+          <div><Label htmlFor="acq-item-sku">Código (SKU)</Label><Input id="acq-item-sku" value={newAcquisition.itemSku} onChange={(event) => setNewAcquisition((prev) => ({ ...prev, itemSku: event.target.value }))} placeholder="Ex.: PN-29580-R225" className="mt-2 font-mono" /></div>
           <div><Label htmlFor="acq-item-qty">Quantidade</Label><Input id="acq-item-qty" inputMode="numeric" value={newAcquisition.itemQuantity} onChange={(event) => setNewAcquisition((prev) => ({ ...prev, itemQuantity: event.target.value }))} className="mt-2 font-mono" /></div>
           <div><Label htmlFor="acq-item-price">Preço de referência (R$/un.)</Label><Input id="acq-item-price" inputMode="decimal" value={newAcquisition.itemPrice} onChange={(event) => setNewAcquisition((prev) => ({ ...prev, itemPrice: event.target.value }))} placeholder="0,00" className="mt-2 font-mono" /></div>
         </div>
@@ -529,10 +551,10 @@ export function AquisicoesPage() {
 
     <Dialog open={itemOpen} onOpenChange={(open) => { setItemOpen(open); if (!open) setNewItem(emptyNewItem); }}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Adicionar item</DialogTitle><DialogDescription>{selected ? `Incluir um item na cesta ${selected.code}.` : ""}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Adicionar item</DialogTitle><DialogDescription>{selected ? `Incluir um item na aquisição ${selected.code}.` : ""}</DialogDescription></DialogHeader>
         <div className="space-y-4">
           <div><Label htmlFor="item-name">Descrição do item</Label><Input id="item-name" value={newItem.name} onChange={(event) => setNewItem((prev) => ({ ...prev, name: event.target.value }))} placeholder="Ex.: Kit de freio" className="mt-2" /></div>
-          <div><Label htmlFor="item-sku">SKU</Label><Input id="item-sku" value={newItem.sku} onChange={(event) => setNewItem((prev) => ({ ...prev, sku: event.target.value }))} className="mt-2 font-mono" /></div>
+          <div><Label htmlFor="item-sku">Código (SKU)</Label><Input id="item-sku" value={newItem.sku} onChange={(event) => setNewItem((prev) => ({ ...prev, sku: event.target.value }))} className="mt-2 font-mono" /></div>
           <div><Label htmlFor="item-qty">Quantidade</Label><Input id="item-qty" inputMode="numeric" value={newItem.quantity} onChange={(event) => setNewItem((prev) => ({ ...prev, quantity: event.target.value }))} className="mt-2 font-mono" /></div>
           <div><Label htmlFor="item-price">Preço de referência (R$/un.)</Label><Input id="item-price" inputMode="decimal" value={newItem.price} onChange={(event) => setNewItem((prev) => ({ ...prev, price: event.target.value }))} placeholder="0,00" className="mt-2 font-mono" /></div>
         </div>
@@ -550,6 +572,7 @@ export function AquisicoesPage() {
       <div><Label htmlFor="quote-lead-days">Prazo de entrega (dias)</Label><Input id="quote-lead-days" type="number" min={0} step={1} value={leadDays} onChange={(event) => setLeadDays(Number.isFinite(event.target.valueAsNumber) ? Math.max(0, Math.trunc(event.target.valueAsNumber)) : 0)} className="mt-2" /></div>
       <div><Label htmlFor="quote-brand">Marca oferecida</Label><Input id="quote-brand" value={brand} onChange={(event) => setBrand(event.target.value)} placeholder="Fabricante e especificação da peça" className="mt-2" /></div>
       <div><Label htmlFor="quote-stock">Disponibilidade</Label><Select value={inStock ? "yes" : "no"} onValueChange={(value) => setInStock(value === "yes")}><SelectTrigger id="quote-stock" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="yes">Em estoque</SelectItem><SelectItem value="no">Sob encomenda</SelectItem></SelectContent></Select></div>
-    </div><DialogFooter><Button variant="outline" onClick={() => setQuoteDialogOpen(false)}>Cancelar</Button><Button disabled={unitPrice <= 0 || !brand.trim() || submitQuote.isPending} onClick={saveQuote}><CheckCircle2 aria-hidden="true" />{submitQuote.isPending ? "Salvando..." : "Salvar cotação e recalcular"}</Button></DialogFooter></DialogContent></Dialog>
+    </div><DialogFooter><Button variant="outline" onClick={() => setQuoteDialogOpen(false)}>Cancelar</Button><Button disabled={unitPrice <= 0 || !brand.trim() || submitQuote.isPending} onClick={saveQuote}><CheckCircle2 aria-hidden="true" />{submitQuote.isPending ? "Salvando..." : "Salvar cotação"}</Button></DialogFooter></DialogContent></Dialog>
+    {renderConfirm()}
   </div>;
 }

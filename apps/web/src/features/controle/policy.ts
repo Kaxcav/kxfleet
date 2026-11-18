@@ -1,4 +1,5 @@
 import type { components } from "contracts/gen/ts/types";
+import { humanizeCode } from "../shared/labels";
 
 export type Toggle = components["schemas"]["AccessToggle"];
 export type PolicyDocument = components["schemas"]["AccessPolicyDocument"];
@@ -7,14 +8,25 @@ export type Change = components["schemas"]["AccessChange"];
 /** Ordem e nome dos grupos exibidos ao usuário. Grupos desconhecidos entram ao final, na ordem do catálogo. */
 export const GROUP_LABELS: Record<string, string> = {
   modulos: "Módulos",
-  ia: "IA",
+  ia: "Inteligência artificial",
   automacoes: "Automações",
   saidas: "Saídas",
+  ajuda: "Ajuda e treinamento",
   aplicativo: "Aplicativo",
 };
 const GROUP_ORDER = Object.keys(GROUP_LABELS);
 
-export function groupLabel(group: string): string { return GROUP_LABELS[group] ?? group; }
+/** O catálogo vem do servidor: um grupo novo aparece com nome legível (nunca o código cru) em vez de ser escondido. */
+export function groupLabel(group: string): string { return GROUP_LABELS[group] ?? humanizeCode(group); }
+
+/** Abas da Central de controle. O Hub de Configurações abre a aba pelo `?tab=` (ex.: aplicativo). */
+export type ControleTab = "geral" | "funcoes" | "aplicativo" | "historico";
+const CONTROLE_TABS: readonly ControleTab[] = ["geral", "funcoes", "aplicativo", "historico"];
+
+/** Aba pedida na URL; valor desconhecido abre a Visão geral. */
+export function controleTabFromSearch(value: string | undefined): ControleTab {
+  return CONTROLE_TABS.find((tab) => tab === value) ?? "geral";
+}
 
 /** Valor próprio da chave no documento (sem olhar a mãe). Núcleo é sempre ligado. */
 export function ownValue(toggle: Toggle, doc: PolicyDocument): boolean {

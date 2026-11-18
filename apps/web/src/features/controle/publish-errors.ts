@@ -1,6 +1,7 @@
 import { ApiError } from "../../lib/api";
+import { friendlyError } from "../shared/errors";
 
-export type PublishFailureKind = "conflict" | "validation" | "identity" | "other";
+export type PublishFailureKind = "conflict" | "validation" | "identity" | "rate_limit" | "other";
 
 export interface PublishFailure {
   kind: PublishFailureKind;
@@ -25,6 +26,9 @@ export function classifyPublishError(error: unknown): PublishFailure {
       details: details.length > 0 ? details : error.problem?.detail ? [error.problem.detail] : [],
     };
   }
+  if (error.status === 429) {
+    return { kind: "rate_limit", message: "Muitas tentativas de senha. Tente de novo em alguns minutos.", details: [] };
+  }
   if (error.status === 401 || error.status === 403) {
     return {
       kind: "identity",
@@ -32,5 +36,5 @@ export function classifyPublishError(error: unknown): PublishFailure {
       details: error.problem?.detail ? [error.problem.detail] : [],
     };
   }
-  return { kind: "other", message: error.message, details: [] };
+  return { kind: "other", message: friendlyError(error), details: [] };
 }

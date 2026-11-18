@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
-import { CheckCircle2, FlaskConical } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle, Badge } from "ui";
+import { FlaskConical } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "ui";
 import { bootstrapQueryOptions } from "../../lib/auth";
 import type { Bootstrap } from "../../lib/api";
 import { PageHeader } from "../shared/states";
@@ -18,32 +18,20 @@ export function useModuleMode(slug: string): "preview" | "live" {
   return settings?.features?.modules?.[slug]?.mode ?? "live";
 }
 
+/**
+ * Cabeçalho padrão dos módulos. Sem selos decorativos: só o aviso de "em teste" aparece, e apenas
+ * quando a administração da empresa deixou este módulo em modo de teste.
+ */
 export function ModuleHeader({ slug, title, description, actions }: { slug: string; title: string; description: string; actions?: ReactNode }) {
-  const mode = useModuleMode(slug);
-  const preview = mode === "preview";
+  const preview = useModuleMode(slug) === "preview";
   return <>
-    <PageHeader
-      title={title}
-      description={description}
-      actions={<>
-        {preview ? (
-          <Badge variant="secondary" title="Integração com eventos de vistoria e ordens de serviço">
-            <FlaskConical aria-hidden="true" />Prévia operacional
-          </Badge>
-        ) : (
-          <Badge variant="outline" title="Módulo operacional conectado ao motor v3+">
-            <CheckCircle2 className="text-status-ok" aria-hidden="true" />Operação ao vivo
-          </Badge>
-        )}
-        {actions}
-      </>}
-    />
+    <PageHeader title={title} description={description} actions={actions} />
     {preview ? (
       <Alert className="mb-6" role="status">
         <FlaskConical aria-hidden="true" />
-        <AlertTitle>Prévia conectada à operação</AlertTitle>
+        <AlertTitle>Este módulo está em teste na sua empresa</AlertTitle>
         <AlertDescription>
-          A evolução deste módulo acompanha os eventos de vistoria e ordens de serviço. Informações ilustrativas estão identificadas; veículos, unidades, vistorias e NCs vêm da API quando disponíveis.
+          Alguns recursos ainda podem mudar. Os registros que você vê aqui são os da sua operação.
         </AlertDescription>
       </Alert>
     ) : null}

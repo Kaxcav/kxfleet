@@ -49,6 +49,7 @@ import {
   exportSanitizedToPdf,
   maskConfidentialString,
   useEnterpriseStore,
+  PROTECTED_MARK,
 } from "../../lib/enterprise-lgpd";
 import { MISSING_VALUE, plural } from "./labels";
 import { clampPage, DEFAULT_PAGE_SIZE, EMPTY_TABLE_TEXT, pageSlice, PAGE_SIZES, rangeLabel, totalPages } from "./table-format";
@@ -314,7 +315,7 @@ export function EnterpriseExcelGrid<Row>({
                     title="Campo protegido. Para ver o valor, abra o detalhe do checklist."
                   >
                     <Lock className="size-3 shrink-0" aria-hidden="true" />
-                    {maskConfidentialString(stringValue).replace(" [SIGILOSO LGPD]", "")}
+                    {maskConfidentialString(stringValue).replace(` ${PROTECTED_MARK}`, "")}
                   </span>
                   <span className="text-[11px] text-muted-foreground">Protegido</span>
                 </div>

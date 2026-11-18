@@ -1,22 +1,20 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { RefreshCw, ShieldAlert, Undo2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle, Button, EmptyState, Tabs, TabsContent, TabsList, TabsTrigger } from "ui";
 import { useAccess } from "../../lib/access-projection";
+import { ConfirmDialog } from "../shared/confirm-dialog";
 import { ErrorState, PageHeader, PageSkeleton } from "../shared/states";
-import { ConfirmDialog } from "./confirm-dialog";
 import { DraftBar } from "./draft-bar";
 import { HistoryTab } from "./history-tab";
 import { LegacyDialog } from "./legacy-dialog";
 import { OverviewTab } from "./overview-tab";
-import { applyLegacy, legacyTargets, type Toggle } from "./policy";
+import { applyLegacy, controleTabFromSearch, legacyTargets, type ControleTab, type Toggle } from "./policy";
 import { PublishDialog } from "./publish-dialog";
 import { catalogQueryOptions, policyQueryOptions, POLICY_KEY, type PolicyState } from "./queries";
 import { TogglesTab } from "./toggles-tab";
 import { useDraftEditor } from "./use-draft-editor";
-
-type TabId = "geral" | "funcoes" | "aplicativo" | "historico";
 
 function ConflictAlert({ onReload }: { onReload(): void }) {
   return (
@@ -34,7 +32,10 @@ function ConflictAlert({ onReload }: { onReload(): void }) {
 function ControleContent({ catalog, state }: { catalog: readonly Toggle[]; state: PolicyState }) {
   const queryClient = useQueryClient();
   const editor = useDraftEditor(catalog, state);
-  const [tab, setTab] = useState<TabId>("geral");
+  const search = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const tab = controleTabFromSearch(search.tab);
+  const setTab = (next: ControleTab) => { void navigate({ to: "/configuracoes/controle", search: (previous) => ({ ...previous, tab: next }), replace: true }); };
   const [publishOpen, setPublishOpen] = useState(false);
   const [legacyOpen, setLegacyOpen] = useState(false);
   const [discardOpen, setDiscardOpen] = useState(false);
@@ -51,7 +52,7 @@ function ControleContent({ catalog, state }: { catalog: readonly Toggle[]; state
       />
       {editor.conflict ? <ConflictAlert onReload={editor.reload} /> : null}
 
-      <Tabs value={tab} onValueChange={(value) => setTab(value as TabId)}>
+      <Tabs value={tab} onValueChange={(value) => setTab(controleTabFromSearch(value))}>
         <TabsList className="mb-6 h-auto flex-wrap justify-start">
           <TabsTrigger value="geral">Visão geral</TabsTrigger>
           <TabsTrigger value="funcoes">Módulos e funções</TabsTrigger>
