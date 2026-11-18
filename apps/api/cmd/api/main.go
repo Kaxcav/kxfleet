@@ -160,7 +160,12 @@ func run() error {
 		return err
 	})
 
-	runner := metrics.NewRunner(pools, metricsSvc, alertEngine, notifSvc)
+	// robôs: o consumidor de eventos precisa da política da Central de controle desde o primeiro evento
+	accessSvc := access.NewService(pools)
+	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion, emailSender)
+	opsSvc.SetPolicy(accessSvc)
+
+	runner := metrics.NewRunner(pools, metricsSvc, alertEngine, notifSvc, opsSvc.RobotConsumer())
 	runner.AddVolatile(metricsSvc.NewSSEForwarder())
 
 	if cfg.APIInstances > 1 {
@@ -179,12 +184,12 @@ func run() error {
 	}()
 	go metricsSvc.RunTickers(shutdownCtx, alertEngine)
 	go notifSvc.RunQueue(shutdownCtx)
+	go opsSvc.RunRobots(shutdownCtx)
 	if cfg.APIInstances > 1 {
 		go metricsSvc.Hub().RunRedisBridge(shutdownCtx)
 	}
 
 	// Central de controle: leitor da política (chaves liga/desliga) compartilhado pelos módulos.
-	accessSvc := access.NewService(pools)
 	accessSvc.SetAttemptGuard(access.NewConfirmAttemptGuard(rdb))
 	catSvc.SetPolicy(accessSvc)
 	clSvc.SetPolicy(accessSvc)
@@ -197,8 +202,6 @@ func run() error {
 		Attempts:  checklist.NewFormLinkAttemptGuard(rdb),
 	})
 
-	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion, emailSender)
-	opsSvc.SetPolicy(accessSvc)
 	opsSvc.SetPhotoFetcher(s3Client.GetBytes)
 	handler, err := identity.NewMux(svc, identity.MuxDeps{
 		Catalog:       catalog.NewAPI(catSvc),
