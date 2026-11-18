@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
@@ -55,10 +56,35 @@ func TestOpsRequiredLevel(t *testing.T) {
 	}
 }
 
-func TestOpsSubpath(t *testing.T) {
-	require.Equal(t, "/service-orders/1/cancel", opsSubpath("/v1/ops/service-orders/1/cancel"))
-	require.Equal(t, "/boards", opsSubpath("/ops/boards"))
-	require.Equal(t, "/", opsSubpath("/v1/outra-coisa"))
+// TestRoleGuardKnowsItsPathWhereverMounted — a rota só de administrador continua
+// sendo reconhecida com o roteador montado em qualquer prefixo (em produção,
+// /v1/ops) e também chamado direto, sem prefixo.
+func TestRoleGuardKnowsItsPathWhereverMounted(t *testing.T) {
+	tenant := uuid.New()
+	sub := chi.NewRouter()
+	sub.Use(roleGuard)
+	sub.Post("/budget-2fa/disable", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	sub.Post("/service-orders/{id}/cancel", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mounted := chi.NewRouter()
+	mounted.Mount("/v1/ops", sub)
+	other := chi.NewRouter()
+	other.Mount("/api/gestao", sub)
+
+	manager := principalWithRole(tenant, "manager")
+	call := func(h http.Handler, path string) int {
+		req := httptest.NewRequest(http.MethodPost, path, nil)
+		req = req.WithContext(httpx.WithPrincipal(req.Context(), manager))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	for name, c := range map[string]struct {
+		h      http.Handler
+		prefix string
+	}{"/v1/ops": {mounted, "/v1/ops"}, "outro prefixo": {other, "/api/gestao"}, "direto": {sub, ""}} {
+		require.Equal(t, http.StatusForbidden, call(c.h, c.prefix+"/budget-2fa/disable"), "%s: gestor não configura segurança", name)
+		require.Equal(t, http.StatusNoContent, call(c.h, c.prefix+"/service-orders/0191/cancel"), "%s: gestor opera", name)
+	}
 }
 
 // TestRoleGuard: condutor e vistoriador não entram em /ops; o perfil de consulta
@@ -86,9 +112,9 @@ func TestRoleGuard(t *testing.T) {
 		return rec.Code
 	}
 	const (
-		read  = "/v1/ops/service-orders"
-		write = "/v1/ops/service-orders/0191/cancel"
-		admin = "/v1/ops/budget-2fa/disable"
+		read  = "/service-orders"
+		write = "/service-orders/0191/cancel"
+		admin = "/budget-2fa/disable"
 	)
 	type want struct{ read, write, admin int }
 	ok, no := http.StatusNoContent, http.StatusForbidden
@@ -114,7 +140,7 @@ func TestRoleGuard(t *testing.T) {
 
 	// consulta feita por POST continua permitida ao perfil de consulta
 	viewer := principalWithRole(tenant, "viewer")
-	require.Equal(t, ok, call(&viewer, http.MethodPost, "/v1/ops/bi/aggregate"))
+	require.Equal(t, ok, call(&viewer, http.MethodPost, "/bi/aggregate"))
 
 	// sem principal o guard não decide: o handler devolve o 401 de sempre
 	require.Equal(t, ok, call(nil, http.MethodPost, write))

@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/go-chi/chi/v5"
+
 	genapi "kxfleet/api/internal/gen/api"
 	"kxfleet/api/internal/platform/httpx"
 )
@@ -64,15 +66,14 @@ func opsAllowed(p httpx.Principal, level opsLevel) bool {
 	}
 }
 
-// opsSubpath devolve o caminho depois de "/ops" (o roteador é montado em
-// /v1/ops; o middleware roda antes de o chi resolver o padrão da rota).
-func opsSubpath(fullPath string) string {
-	const mount = "/ops"
-	i := strings.Index(fullPath, mount+"/")
-	if i < 0 {
-		return "/"
+// opsRoutePath devolve o caminho relativo ao roteador de /ops, esteja ele montado
+// onde estiver: quando o chi monta um sub-roteador, guarda em RoutePath o que
+// sobrou do caminho; chamado direto (testes), o caminho do pedido já é o relativo.
+func opsRoutePath(r *http.Request) string {
+	if rctx := chi.RouteContext(r.Context()); rctx != nil && rctx.RoutePath != "" {
+		return rctx.RoutePath
 	}
-	return fullPath[i+len(mount):]
+	return r.URL.Path
 }
 
 // roleGuard recusa com 403 quem não tem o papel mínimo da rota. Sem principal
@@ -80,7 +81,7 @@ func opsSubpath(fullPath string) string {
 func roleGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, ok := httpx.PrincipalFrom(r.Context())
-		if ok && !opsAllowed(p, opsRequiredLevel(r.Method, opsSubpath(r.URL.Path))) {
+		if ok && !opsAllowed(p, opsRequiredLevel(r.Method, opsRoutePath(r))) {
 			writeJSON(w, http.StatusForbidden, map[string]string{"error": "Seu perfil não permite esta ação. Fale com o administrador da empresa."})
 			return
 		}

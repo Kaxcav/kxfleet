@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 
+	dbgen "kxfleet/api/internal/gen/db"
 	"kxfleet/api/internal/ops"
 	kxdb "kxfleet/api/internal/platform/db"
 	"kxfleet/api/internal/platform/httpx"
@@ -72,7 +73,12 @@ func TestBudget2FAAcceptance(t *testing.T) {
 		req := httptest.NewRequest(method, path, &buf)
 		req.Header.Set("Content-Type", "application/json")
 		if scope != nil {
-			req = req.WithContext(httpx.WithPrincipal(req.Context(), httpx.Principal{Scope: *scope}))
+			tenantID := scope.TenantID
+			req = req.WithContext(httpx.WithPrincipal(req.Context(), httpx.Principal{
+				Scope: *scope, ActiveTenantID: tenantID,
+				// as rotas de /ops exigem papel; o segundo fator é só do administrador
+				Memberships: []dbgen.Membership{{ScopeType: "tenant", TenantID: &tenantID, Role: "tenant_admin"}},
+			}))
 		}
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)

@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	dbgen "kxfleet/api/internal/gen/db"
 	"kxfleet/api/internal/ops"
 	kxdb "kxfleet/api/internal/platform/db"
 	"kxfleet/api/internal/platform/httpx"
@@ -635,8 +636,11 @@ func TestServiceOrderRoutes(t *testing.T) {
 			rdr = strings.NewReader("")
 		}
 		req := httptest.NewRequest(method, path, rdr)
+		tenantA := f.tenantA
 		req = req.WithContext(httpx.WithPrincipal(req.Context(), httpx.Principal{
-			UserID: f.userA, ActiveTenantID: f.tenantA, Scope: f.scopeA}))
+			UserID: f.userA, ActiveTenantID: f.tenantA, Scope: f.scopeA,
+			// as rotas de /ops exigem papel; metas do quadro são só do administrador
+			Memberships: []dbgen.Membership{{ScopeType: "tenant", TenantID: &tenantA, Role: "tenant_admin"}}}))
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
 		var out map[string]any
