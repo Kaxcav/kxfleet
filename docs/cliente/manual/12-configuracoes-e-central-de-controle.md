@@ -74,7 +74,7 @@ As funções criadas no HyperFleet que não existiam no sistema anterior trazem 
 
 1. No canto superior direito da **Central de controle**, clique em **Deixar igual à plataforma anterior**.
 2. Na janela **Deixar igual à plataforma anterior**, confira a lista das funções novas que serão desligadas.
-3. Clique em **Desligar estas 6 funções no rascunho** (o número muda conforme quantas funções novas estiverem ligadas no momento).
+3. Clique em **Desligar estas N funções no rascunho** (N é a quantidade de funções) (o número muda conforme quantas funções novas estiverem ligadas no momento).
 4. Na barra de rascunho no rodapé, clique em **Publicar**, informe o campo **Por que você está fazendo esta mudança? ***, digite **Sua senha** e clique em **Publicar agora**.
 
 #### Consultar o histórico e voltar a uma versão anterior
@@ -179,7 +179,7 @@ Você acessa esta tela em **Configurações → Login único (SSO)** (exclusiva 
 A tela apresenta dois quadros:
 
 - **Dados de conexão com a Microsoft**: traz o interruptor **Ligar o login único** e os campos **Código do diretório (Directory ID) ***, **Código do aplicativo (Client ID) ***, **Chave secreta (Client Secret)**, **Endereço de retorno (Redirect URI) ***, **Endereço do emissor (opcional)** e **Domínios de e-mail permitidos**.
-- **Perfis por grupo da Microsoft**: permite clicar em **Adicionar grupo** para associar cada **Código do grupo na Microsoft (Object ID) #1** a um **Perfil no sistema** (administrador, gestor, vistoriador, condutor ou consulta), finalizando no botão **Salvar**.
+- **Perfis por grupo da Microsoft**: permite clicar em **Adicionar grupo** para associar cada **Código do grupo na Microsoft (Object ID)** a um **Perfil no sistema** (administrador, gestor, vistoriador, condutor ou consulta), finalizando no botão **Salvar**.
 
 > **Atenção.** O login com conta Microsoft não está configurado neste ambiente. Todos os usuários devem entrar no HyperFleet com o e-mail e a senha cadastrados na plataforma.
 

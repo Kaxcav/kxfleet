@@ -162,7 +162,7 @@ No menu lateral, clique em**Gestão diária**. A tela exibe no topo os quatro in
 No quadro**Kanban**, as colunas representam as etapas configuradas pela empresa e reúnem dois tipos de cartão:
 
 -**Cartões de O.S.**: mostram tipo (**Corretiva** ou**Preventiva**), marcas (**APP**,**SOS**,**Cancelada**,**Atrasado**), título,**Placa**,**OS #**,**Filial**,**Oficina**,**Responsável**,**Executor**,**Criticidade**,**Apontamentos**,**Prazo limite**, etiquetas,**Data de entrega**, selos**Entrega** e**Etapa**,**Tempo na etapa**,**Tempo no processo** e os botões**Detalhar O.S**,**Tarefas (0/0)** e**Comentários (0)**.
--**Cartões de não conformidade sem O.S.**: ficam na primeira etapa com a indicação**Não conformidade aguardando abertura de O.S.**.
+-Cartões de não conformidade sem O.S.: ficam na primeira etapa com a indicação**Não conformidade aguardando abertura de O.S.**.
 
 ![Detalhe da O.S. aberto pela tela Gestão diária](imagens/gestao-diaria--detalhe.png)
 
