@@ -18,7 +18,7 @@ test("troca de tema sem perder a preferência", async ({ page }) => {
 
 test("partner_admin alterna tenant e atualiza marca", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Selecionar tenant").click();
+  await page.getByLabel("Trocar de empresa").click();
   await page.getByRole("option", { name: "LogSul" }).click();
   await expect(page).toHaveURL(new RegExp(`tenant=${tenantLogsul.id}`));
   await expect(page.locator("html")).toHaveCSS("--primary", "oklch(0.78 0.14 150)");
@@ -29,10 +29,12 @@ const routes = [
   { path: "/cadastros/usuarios", heading: "Usuários" },
   { path: "/cadastros/templates", heading: "Templates de vistoria" },
   { path: "/cadastros/templates/template-e2e", heading: "Vistoria Pré-Viagem" },
-  { path: "/configuracoes/marca", heading: "Marca white-label" },
+  { path: "/configuracoes", heading: "Configurações" },
+  { path: "/ajuda", heading: "Ajuda" },
+  { path: "/configuracoes/marca", heading: "Aparência da empresa" },
   { path: "/configuracoes/notificacoes", heading: "Notificações" },
-  { path: "/configuracoes/retencao", heading: "Retenção de dados" },
-  { path: "/configuracoes/auditoria", heading: "Auditoria" },
+  { path: "/configuracoes/retencao", heading: "Guarda de fotos e dados" },
+  { path: "/configuracoes/auditoria", heading: "Histórico de ações" },
   { path: "/modulos/gestao-diaria", heading: "Gestão diária" },
   { path: "/modulos/pecas", heading: "Peças" },
   { path: "/modulos/almoxarifado", heading: "Almoxarifado" },

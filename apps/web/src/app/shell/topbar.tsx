@@ -1,18 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import {
-  Bell,
-  Building2,
-  CalendarDays,
-  ChevronRight,
-  MapPin,
-  Menu,
-  Moon,
-  Search,
-  ShieldCheck,
-  Sun,
-} from "lucide-react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { CalendarDays, ChevronRight, MapPin, Menu, Moon, Search, Sun } from "lucide-react";
 import {
   Button,
   CommandDialog,
@@ -33,10 +22,11 @@ import type { Bootstrap } from "../../lib/api";
 import { applyBranding } from "../../lib/branding";
 import { useTheme } from "../theme";
 import type { StreamStatus } from "../../lib/sse";
-import { navigation } from "./navigation";
+import { footerNavigation, pageTitleFor } from "./navigation";
+import { filtersForPath } from "./topbar-filters";
+import { NotificationBell } from "./notification-bell";
 import { useVisibleNavigation } from "./use-visible-navigation";
 import type { AppSearch } from "../../features/shared/search";
-import { useEnterpriseStore } from "../../lib/enterprise-lgpd";
 
 interface TopbarProps {
   bootstrap: Bootstrap;
@@ -44,6 +34,13 @@ interface TopbarProps {
   stream: { status: StreamStatus; updatedAt: Date | null };
   onOpenMenu(): void;
 }
+
+const PERIOD_OPTIONS: readonly { value: NonNullable<AppSearch["period"]>; label: string }[] = [
+  { value: "today", label: "Hoje" },
+  { value: "7d", label: "Últimos 7 dias" },
+  { value: "30d", label: "Últimos 30 dias" },
+  { value: "month", label: "Este mês" },
+];
 
 export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
   const navigate = useNavigate();
@@ -53,7 +50,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
   const { theme, toggleTheme } = useTheme();
   const [commandOpen, setCommandOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const { state: entState, update: updateEnt } = useEnterpriseStore();
+  const filters = filtersForPath(location.pathname);
 
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
@@ -76,22 +73,18 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
     void navigate({ to: "/veiculos", search: (previous: AppSearch) => ({ ...previous, q: value }) });
   };
 
-  const allNavItems = navigation.flatMap((g) => g.items);
-  const currentNav =
-    allNavItems.find((item) =>
-      item.to === "/" ? location.pathname === "/" : location.pathname.startsWith(item.to)
-    ) ?? { label: "Operação" };
+  const pageTitle = pageTitleFor(location.pathname);
+  const showFilters = filters.unit || filters.period;
 
   return (
     <header className="sticky top-0 z-20 flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-background/90 px-4 py-2 backdrop-blur-md md:px-6">
-      {/* Left: Contextual Breadcrumb & Tenant Switcher */}
       <div className="flex items-center gap-2">
         <Button
           variant="ghost"
           size="icon"
           className="size-8 lg:hidden"
           onClick={onOpenMenu}
-          aria-label="Abrir navegação"
+          aria-label="Abrir menu"
         >
           <Menu className="size-4" aria-hidden="true" />
         </Button>
@@ -99,7 +92,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
         {bootstrap.tenants.length > 1 ? (
           <div>
             <Label htmlFor="tenant-selector" className="sr-only">
-              Empresa ativa
+              Empresa
             </Label>
             <Select
               value={bootstrap.active_tenant.id}
@@ -115,7 +108,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
             >
               <SelectTrigger
                 id="tenant-selector"
-                aria-label="Selecionar tenant"
+                aria-label="Trocar de empresa"
                 className="h-8 border-transparent bg-transparent px-2 text-[13px] font-semibold shadow-none hover:bg-muted/60"
               >
                 <SelectValue placeholder="Empresa" />
@@ -137,150 +130,83 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
 
         <ChevronRight className="size-3.5 text-muted-foreground/60" aria-hidden="true" />
         <span className="text-[13px] font-semibold tracking-[-0.015em] text-foreground">
-          {currentNav.label}
+          {pageTitle}
         </span>
       </div>
 
-      {/* Center: Unified Segmented Filter Bar (Linear / Attio Style) */}
-      <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border/80 bg-muted/35 p-1">
-        <div>
-          <Label htmlFor="unit-selector" className="sr-only">
-            Unidade Operacional
-          </Label>
-          <Select
-            value={search.unit ?? "all"}
-            onValueChange={(unit) => updateSearch({ unit: unit === "all" ? undefined : unit })}
-          >
-            <SelectTrigger
-              id="unit-selector"
-              aria-label="Selecionar unidade"
-              className="h-7 max-w-40 border-0 bg-transparent px-2.5 text-xs font-medium shadow-none hover:bg-background/80"
-            >
-              <MapPin className="size-3.5 text-primary" aria-hidden="true" />
-              <SelectValue placeholder="Todos os polos" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os polos</SelectItem>
-              {bootstrap.units.map((unit) => (
-                <SelectItem key={unit.id} value={unit.id}>
-                  {unit.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      {showFilters ? (
+        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border/80 bg-muted/35 p-1">
+          {filters.unit ? (
+            <div>
+              <Label htmlFor="unit-selector" className="sr-only">
+                Filial
+              </Label>
+              <Select
+                value={search.unit ?? "all"}
+                onValueChange={(unit) => updateSearch({ unit: unit === "all" ? undefined : unit })}
+              >
+                <SelectTrigger
+                  id="unit-selector"
+                  aria-label="Selecionar filial"
+                  className="h-7 max-w-44 border-0 bg-transparent px-2.5 text-xs font-medium shadow-none hover:bg-background/80"
+                >
+                  <MapPin className="size-3.5 text-primary" aria-hidden="true" />
+                  <SelectValue placeholder="Todas as filiais" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas as filiais</SelectItem>
+                  {bootstrap.units.map((unit) => (
+                    <SelectItem key={unit.id} value={unit.id}>
+                      {unit.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
+
+          {filters.unit && filters.period ? <span className="hidden h-4 w-px bg-border sm:block" aria-hidden="true" /> : null}
+
+          {filters.period ? (
+            <div>
+              <Label htmlFor="period-selector" className="sr-only">
+                Período
+              </Label>
+              <Select
+                value={search.period ?? "today"}
+                onValueChange={(period) =>
+                  updateSearch({ period: period as AppSearch["period"], from: undefined, to: undefined })
+                }
+              >
+                <SelectTrigger
+                  id="period-selector"
+                  aria-label="Selecionar período"
+                  className="h-7 border-0 bg-transparent px-2.5 text-xs font-medium shadow-none hover:bg-background/80"
+                >
+                  <CalendarDays className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PERIOD_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : null}
         </div>
+      ) : null}
 
-        <span className="hidden h-4 w-px bg-border lg:block" />
-
-        <div className="hidden lg:flex items-center gap-1">
-          <Label htmlFor="dept-selector" className="sr-only">
-            Departamento
-          </Label>
-          <Select
-            value={entState.activeDepartmentId}
-            onValueChange={(dept) =>
-              updateEnt((prev) => ({ ...prev, activeDepartmentId: dept, activeSectorId: "all" }))
-            }
-          >
-            <SelectTrigger
-              id="dept-selector"
-              className="h-7 max-w-40 border-0 bg-transparent px-2.5 text-xs font-medium shadow-none hover:bg-background/80"
-            >
-              <Building2 className="mr-1 size-3.5 text-muted-foreground" />
-              <SelectValue placeholder="Departamento" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os Departamentos</SelectItem>
-              {entState.departments.map((d) => (
-                <SelectItem key={d.id} value={d.id}>
-                  {d.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <span className="h-4 w-px bg-border" />
-
-          <Select
-            value={entState.activeSectorId}
-            onValueChange={(sec) => updateEnt((prev) => ({ ...prev, activeSectorId: sec }))}
-          >
-            <SelectTrigger className="h-7 max-w-38 border-0 bg-transparent px-2.5 text-xs font-medium shadow-none hover:bg-background/80">
-              <SelectValue placeholder="Setor Ativo" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os Setores</SelectItem>
-              {entState.sectors
-                .filter(
-                  (s) =>
-                    entState.activeDepartmentId === "all" ||
-                    s.departmentId === entState.activeDepartmentId
-                )
-                .map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        <span className="desktop-only h-4 w-px bg-border" />
-
-        <div className="desktop-only">
-          <Label htmlFor="period-selector" className="sr-only">
-            Período
-          </Label>
-          <Select
-            value={search.period ?? "today"}
-            onValueChange={(period) =>
-              updateSearch({
-                period: period as AppSearch["period"],
-                from: undefined,
-                to: undefined,
-              })
-            }
-          >
-            <SelectTrigger
-              id="period-selector"
-              aria-label="Selecionar período"
-              className="h-7 border-0 bg-transparent px-2.5 text-xs font-medium shadow-none hover:bg-background/80"
-            >
-              <CalendarDays className="size-3.5 text-muted-foreground" aria-hidden="true" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="today">Hoje</SelectItem>
-              <SelectItem value="7d">Últimos 7 dias</SelectItem>
-              <SelectItem value="30d">Últimos 30 dias</SelectItem>
-              <SelectItem value="month">Mês vigente</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      {/* Right: Spotlight Search, Governance Status & Executive Pitch */}
       <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={() => setCommandOpen(true)}
+          title="Atalho: Ctrl K"
           className="hidden h-8 items-center gap-2.5 rounded-lg border border-border/80 bg-muted/25 px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground xl:inline-flex"
         >
           <Search className="size-3.5" aria-hidden="true" />
-          <span>Buscar frota ou módulo</span>
-          <kbd className="rounded bg-background px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground shadow-2xs border border-border/60">
-            Ctrl K
-          </kbd>
+          <span>Buscar placa ou tela</span>
         </button>
-
-        <Link
-          to="/configuracoes/auditoria"
-          className="hidden items-center gap-1.5 rounded-lg border border-status-ok/25 bg-status-ok/[0.06] px-2.5 py-1.5 text-xs font-semibold text-status-ok transition-colors hover:bg-status-ok/12 2xl:inline-flex"
-          title="Trilha de auditoria e políticas de retenção"
-        >
-          <ShieldCheck className="size-3.5 text-primary" />
-          <span>Auditoria</span>
-        </Link>
 
         <div className="desktop-only px-0.5">
           <LiveIndicator
@@ -294,21 +220,11 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
           size="icon"
           className="size-8 rounded-lg xl:hidden"
           onClick={() => setCommandOpen(true)}
-          aria-label="Abrir busca"
+          aria-label="Buscar placa ou tela"
         >
           <Search className="size-4" aria-hidden="true" />
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-8 rounded-lg"
-          onClick={() =>
-            void navigate({ to: "/alertas", search: (previous: AppSearch) => previous })
-          }
-          aria-label="Abrir alertas e notificações"
-        >
-          <Bell className="size-4" aria-hidden="true" />
-        </Button>
+        <NotificationBell tenantId={bootstrap.active_tenant.id} />
         <Button
           variant="ghost"
           size="icon"
@@ -327,8 +243,8 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
       <CommandDialog
         open={commandOpen}
         onOpenChange={setCommandOpen}
-        title="Navegação Rápida"
-        description="Busque por placa cegonheira, chassi ou operador, ou salte para qualquer módulo."
+        title="Buscar"
+        description="Digite a placa de um veículo ou o nome de uma tela."
       >
         <CommandInput
           value={query}
@@ -336,27 +252,25 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
           onKeyDown={(event) => {
             if (event.key === "Enter") runSearch();
           }}
-          placeholder="Placa, frota ou motorista"
-          aria-label="Buscar placa, frota ou motorista"
+          placeholder="Placa ou nome da tela"
+          aria-label="Buscar placa ou tela"
         />
         <CommandList>
-          <CommandEmpty>Pressione Enter para localizar veículos na frota.</CommandEmpty>
-          <CommandGroup heading="Módulos Operacionais">
-            {visibleNavigation
-              .flatMap((group) => group.items)
-              .map((item) => (
-                <CommandItem
-                  key={item.to}
-                  value={`${item.label} ${item.to}`}
-                  onSelect={() => {
-                    setCommandOpen(false);
-                    void navigate({ to: item.to, search: (previous: AppSearch) => previous });
-                  }}
-                >
-                  <item.icon aria-hidden="true" />
-                  {item.label}
-                </CommandItem>
-              ))}
+          <CommandEmpty>Aperte Enter para buscar este veículo.</CommandEmpty>
+          <CommandGroup heading="Ir para a tela">
+            {[...visibleNavigation.flatMap((group) => group.items), ...footerNavigation].map((item) => (
+              <CommandItem
+                key={item.to}
+                value={`${item.label} ${item.to}`}
+                onSelect={() => {
+                  setCommandOpen(false);
+                  void navigate({ to: item.to, search: (previous: AppSearch) => previous });
+                }}
+              >
+                <item.icon aria-hidden="true" />
+                {item.label}
+              </CommandItem>
+            ))}
           </CommandGroup>
         </CommandList>
       </CommandDialog>

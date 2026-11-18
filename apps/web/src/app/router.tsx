@@ -1,14 +1,14 @@
 import {
   createRootRouteWithContext, createRoute, createRouter, lazyRouteComponent,
-  Link, notFound, Outlet, redirect, useParams,
+  notFound, Outlet, redirect, useParams,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import { Button, EmptyState, Skeleton } from "ui";
-import { CircleX } from "lucide-react";
+import { Skeleton } from "ui";
 import { ApiError } from "../lib/api";
 import { bootstrapQueryOptions } from "../lib/auth";
 import { Shell } from "./shell/shell";
+import { NotFoundPage, RouteErrorPage } from "./error-pages";
 import { ModuleGate } from "../features/controle/module-gate";
 import type { AppSearch } from "../features/shared/search";
 
@@ -48,6 +48,8 @@ const IaInspecaoPage = lazyRouteComponent(() => import("../features/modulos/ia-i
 const AquisicoesPage = lazyRouteComponent(() => import("../features/modulos/aquisicoes-page"), "AquisicoesPage");
 const OrquestradorPage = lazyRouteComponent(() => import("../features/modulos/orquestrador-page"), "OrquestradorPage");
 const CadastrosAvancadosPage = lazyRouteComponent(() => import("../features/modulos/cadastros-avancados-page"), "CadastrosAvancadosPage");
+const ConfiguracoesPage = lazyRouteComponent(() => import("../features/configuracoes/configuracoes-page"), "ConfiguracoesPage");
+const AjudaPage = lazyRouteComponent(() => import("../features/ajuda/ajuda-page"), "AjudaPage");
 const ExtPortalPage = lazyRouteComponent(() => import("../features/public/ext-portal-page"), "ExtPortalPage");
 
 export interface RouterContext { queryClient: QueryClient }
@@ -68,7 +70,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
     vehicle_id: text(search.vehicle_id), inspector_user_id: text(search.inspector_user_id), unit_id: text(search.unit_id), nc_category_id: text(search.nc_category_id), attention: text(search.attention), tour: text(search.tour),
   }),
   component: Outlet,
-  errorComponent: ({ error }) => <div className="mx-auto flex min-h-screen max-w-xl items-center p-6"><EmptyState icon={CircleX} title="Não foi possível abrir esta página" description={error instanceof Error ? error.message : "Ocorreu um erro inesperado."} action={<Button asChild><Link to="/">Voltar para Hoje</Link></Button>} /></div>,
+  errorComponent: ({ error }) => <RouteErrorPage error={error} />,
   pendingComponent: () => <div className="p-6"><Skeleton className="h-64 w-full" /></div>,
 });
 
@@ -113,7 +115,7 @@ const quoteExtRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cot
 const budgetExtRoute = createRoute({ getParentRoute: () => rootRoute, path: "/orcamento-aprovacao/$token", component: BudgetExtRoute });
 const timelineExtRoute = createRoute({ getParentRoute: () => rootRoute, path: "/timeline-publica/$token", component: TimelineExtRoute });
 const devRoute = createRoute({ getParentRoute: () => protectedRoute, path: "/dev/ui", beforeLoad: () => { if (!import.meta.env.DEV) throw notFound(); }, component: lazyRouteComponent(() => import("../routes/dev-ui"), "DevUiPage") });
-const notFoundRoute = createRoute({ getParentRoute: () => rootRoute, path: "$", component: () => <div className="mx-auto flex min-h-screen max-w-xl items-center p-6"><EmptyState title="Página não encontrada" description="O endereço não existe ou não está disponível neste ambiente." action={<Button asChild><Link to="/">Ir para Hoje</Link></Button>} /></div> });
+const notFoundRoute = createRoute({ getParentRoute: () => rootRoute, path: "$", component: NotFoundPage });
 const hiddenRoutes = [
   createRoute({ getParentRoute: () => protectedRoute, path: "/apresentacao", beforeLoad: () => { throw notFound(); } }),
 ];
@@ -124,6 +126,7 @@ const featureRoutes = [
   feature("/alertas", AlertasPage), feature("/alertas/regras", AlertRulesPage),
   feature("/cadastros/unidades", UnidadesPage), feature("/cadastros/usuarios", UsuariosPage),
   feature("/cadastros/templates", TemplatesPage), feature("/cadastros/templates/$id", TemplateEditorPage),
+  feature("/configuracoes", ConfiguracoesPage), feature("/ajuda", AjudaPage),
   feature("/configuracoes/marca", MarcaPage), feature("/configuracoes/sso", SsoPage), feature("/configuracoes/budget-2fa", Budget2faPage), feature("/configuracoes/notificacoes", NotificacoesPage),
   feature("/configuracoes/retencao", RetencaoPage), feature("/configuracoes/auditoria", AuditoriaPage),
   feature("/configuracoes/controle", ControlePage), feature("/brainstorming", ControlePage),

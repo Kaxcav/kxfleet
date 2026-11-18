@@ -1,53 +1,59 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { AlertOctagon, ArrowRight, BellRing, CheckCircle2, Lock, Network, ShieldCheck } from "lucide-react";
-import { toast } from "sonner";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-  AttentionList,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  LiveFeed,
-  StatusBadge,
-  type AttentionAction,
-  type AttentionListItem,
-} from "ui";
+import { AlertOctagon, ArrowRight, BellRing, ClipboardCheck, Eye } from "lucide-react";
+import { Button, Card, CardContent, CardHeader, CardTitle, StatusBadge, type AttentionAction, type AttentionListItem } from "ui";
 import { api } from "../../lib/api";
-import { invalidateBusiness, unwrap, useBusinessContext, type AlertItem, type Today } from "../shared/api";
-import { routeWithSearch } from "../shared/links";
+import { invalidateBusiness, unwrap, useBusinessContext, type AlertItem, type Nonconformity, type Today } from "../shared/api";
+import { UserError } from "../shared/errors";
+import { humanizeCode } from "../shared/labels";
+import { notify } from "../shared/notify";
+import type { AppSearch } from "../shared/search";
 import { ErrorState, formatDateTime, FreshnessWarning, PageHeader, PageSkeleton } from "../shared/states";
+import { AttentionQueue } from "./attention-queue";
+import { RecentChecklists } from "./recent-checklists";
 
-async function createWorkOrder(item: AttentionListItem): Promise<void> {
+async function openNonconformityOf(item: AttentionListItem): Promise<Nonconformity> {
   const critical = await unwrap(
-    api.GET("/nonconformities", {
-      params: { query: { vehicle_id: item.vehicle.id, status: "open", severity: "critical", limit: 1 } },
-    })
+    api.GET("/nonconformities", { params: { query: { vehicle_id: item.vehicle.id, status: "open", severity: "critical", limit: 1 } } }),
   );
-  const page =
-    critical.items.length > 0
-      ? critical
-      : await unwrap(
-          api.GET("/nonconformities", {
-            params: { query: { vehicle_id: item.vehicle.id, status: "open", limit: 1 } },
-          })
-        );
+  const page = critical.items.length > 0
+    ? critical
+    : await unwrap(api.GET("/nonconformities", { params: { query: { vehicle_id: item.vehicle.id, status: "open", limit: 1 } } }));
   const nc = page.items[0];
   if (!nc) {
-    throw new Error(`Nenhuma NC aberta encontrada para ${item.vehicle.plate}. Abra a vistoria para revisar o conjunto.`);
+    throw new UserError(`Não há não conformidade aberta para ${item.vehicle.plate}, então não foi criada a O.S. Abra o checklist do veículo para conferir.`);
   }
+  return nc;
+}
+
+async function createWorkOrder(item: AttentionListItem): Promise<void> {
+  const nc = await openNonconformityOf(item);
   await unwrap(
     api.POST("/nonconformities/{id}/work-order", {
       params: { path: { id: nc.id } },
-      body: {
-        title: `Correção técnica de ${nc.item_code.replaceAll("_", " ")} · ${item.vehicle.plate}`,
-        note: item.reason,
-      },
-    })
+      body: { title: `Correção de ${humanizeCode(nc.item_code).toLowerCase()} · ${item.vehicle.plate}`, note: item.reason },
+    }),
+  );
+}
+
+type SummaryLink = { status?: AppSearch["status"]; severity?: AppSearch["severity"]; result?: AppSearch["result"]; attention?: string; period?: AppSearch["period"] };
+
+function SummaryCard({ to, filter, label, value, suffix, hint, className }: {
+  to: string; filter: SummaryLink; label: string; value: number; suffix?: string; hint: string; className?: string;
+}) {
+  return (
+    <Link
+      to={to}
+      search={(previous: AppSearch) => ({ ...previous, ...filter, from: undefined, to: undefined })}
+      className={`group bg-card p-5 transition-colors hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring ${className ?? ""}`}
+    >
+      <div className="text-xs font-medium text-muted-foreground">{label}</div>
+      <div className="mt-2.5 text-3xl font-bold tabular-nums tracking-[-0.03em] text-foreground">
+        {value}
+        {suffix ? <span className="ml-1.5 text-sm font-medium text-muted-foreground">{suffix}</span> : null}
+      </div>
+      <p className="mt-1.5 text-xs text-muted-foreground group-hover:text-foreground">{hint} →</p>
+    </Link>
   );
 }
 
@@ -61,46 +67,38 @@ export function HojePage() {
     queryFn: () => unwrap(api.GET("/today", { params: { query: { unit: search.unit } } })),
   });
   const action = useMutation({
-    mutationFn: async ({ item, type }: { item: AttentionListItem; type: AttentionAction }) => {
+    mutationFn: async ({ item, type, reason }: { item: AttentionListItem; type: AttentionAction; reason?: string }) => {
       if (type === "create_work_order") return createWorkOrder(item);
       if (type === "block") {
-        await unwrap(
-          api.POST("/vehicles/{id}/block", {
-            params: { path: { id: item.vehicle.id } },
-            body: { reason: item.reason },
-          })
-        );
+        await unwrap(api.POST("/vehicles/{id}/block", { params: { path: { id: item.vehicle.id } }, body: { reason: reason ?? item.reason } }));
       }
       if (type === "unblock") {
         await unwrap(api.POST("/vehicles/{id}/unblock", { params: { path: { id: item.vehicle.id } } }));
       }
     },
-    onSuccess: (_, variables) => {
-      toast.success(
-        variables.type === "create_work_order"
-          ? "Ordem de serviço criada na oficina."
-          : variables.type === "block"
-            ? "Conjunto cegonheiro bloqueado na portaria."
-            : "Conjunto cegonheiro liberado para viagem."
+    onSuccess: (_, { item, type }) => {
+      const plate = item.vehicle.plate;
+      notify.success(
+        type === "create_work_order" ? `O.S. criada para ${plate}.` : type === "block" ? `Veículo ${plate} bloqueado.` : `Veículo ${plate} liberado.`,
       );
       invalidateBusiness(queryClient);
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => notify.error(error, "Não foi possível concluir a ação. Tente de novo."),
   });
   const acknowledge = useMutation({
     mutationFn: (alert: AlertItem) => unwrap(api.POST("/alerts/{id}/ack", { params: { path: { id: alert.id } } })),
-    onSuccess: () => {
-      toast.success("Alerta operacional reconhecido.");
+    onSuccess: (_, alert) => {
+      notify.success(`Alerta ${alert.rule_name ?? alert.subject_label ?? ""} marcado como visto.`.replace("  ", " "));
       invalidateBusiness(queryClient);
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => notify.error(error, "Não foi possível marcar o alerta como visto."),
   });
 
   if (query.isPending) return <PageSkeleton cards={5} />;
   if (query.error) {
     return (
       <>
-        <PageHeader title="Central de Operações" />
+        <PageHeader title="Início" />
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       </>
     );
@@ -110,183 +108,69 @@ export function HojePage() {
   const openChecklist = (item: AttentionListItem) =>
     void navigate({
       to: "/checklists",
-      search: (previous) => ({
-        ...previous,
-        vehicle_id: item.vehicle.id,
-        result: undefined,
-        period: "today",
-        from: undefined,
-        to: undefined,
-      }),
+      search: (previous) => ({ ...previous, vehicle_id: item.vehicle.id, result: undefined, period: "today", from: undefined, to: undefined }),
     });
-  const onAction = (item: AttentionListItem, type: AttentionAction) => {
+  const onAction = (item: AttentionListItem, type: AttentionAction, reason?: string) => {
     if (type === "open_checklist") openChecklist(item);
-    else action.mutate({ item, type });
+    else action.mutate({ item, type, reason });
   };
-  const pendingKey =
-    action.isPending && action.variables ? `${action.variables.item.vehicle.id}:${action.variables.type}` : undefined;
+  const pendingKey = action.isPending && action.variables ? `${action.variables.item.vehicle.id}:${action.variables.type}` : undefined;
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-3 border-b border-border/70 pb-4 md:flex-row md:items-end">
-        <div>
-          <h1 className="text-2xl font-bold tracking-[-0.025em] text-foreground">
-            Comando Diário da Frota
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Monitoramento em tempo real de vistorias pré-viagem, bloqueios de rampa, desvios críticos e conformidade LGPD.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" asChild className="h-8 rounded-lg text-xs font-medium">
-            <Link to="/modulos/orquestrador">
-              <Network className="size-3.5 text-primary" />
-              Fluxo Conectável
-            </Link>
-          </Button>
-          <Button size="sm" variant="outline" asChild className="h-8 rounded-lg text-xs font-medium">
-            <Link to="/configuracoes/auditoria">
-              <Lock className="size-3.5 text-primary" />
-              Cofre LGPD & Testes
-            </Link>
-          </Button>
-          <Button size="sm" asChild className="h-8 rounded-lg text-xs font-semibold">
-            <Link to="/checklists">
-              <CheckCircle2 className="size-3.5" />
-              Nova Vistoria Técnica
-            </Link>
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Início"
+        description="Situação da frota hoje: o que precisa da sua atenção."
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link to="/alertas" search={(previous: AppSearch): AppSearch => ({ ...previous, status: "triggered" })}>Ver alertas</Link>
+            </Button>
+            <Button asChild>
+              <Link to="/checklists" search={(previous: AppSearch): AppSearch => ({ ...previous, period: "today", from: undefined, to: undefined })}>
+                <ClipboardCheck aria-hidden="true" />
+                Ver checklists de hoje
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
       <FreshnessWarning seconds={data.freshness_s} />
 
-      {/* Architectural Bento Grid (Calm Density, Tabular Sans) */}
-      <section
-        aria-label="Indicadores de hoje"
-        className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/80 bg-border/80 xl:grid-cols-5"
-      >
-        <a
-          href={routeWithSearch("/checklists", search, { period: "today", from: undefined, to: undefined })}
-          className="group bg-card p-5 transition-colors hover:bg-accent/40"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>Vistorias no turno</span>
-            <span className="font-semibold text-primary">Meta diária</span>
-          </div>
-          <div className="mt-2.5 text-3xl font-bold tabular-nums tracking-[-0.03em] text-foreground">
-            {summary.checklists_today}
-            <span className="text-lg font-medium text-muted-foreground">/{summary.expected}</span>
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground group-hover:text-foreground">
-            Conjuntos inspecionados hoje →
-          </p>
-        </a>
-
-        <a
-          href={routeWithSearch("/checklists", search, { result: "rejected", period: "today", from: undefined, to: undefined })}
-          className="group bg-card p-5 transition-colors hover:bg-accent/40"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>Laudos reprovados</span>
-            <span className={summary.rejected_today > 0 ? "font-semibold text-destructive" : "font-semibold text-primary"}>
-              {summary.rejected_today > 0 ? "Atenção" : "Nominal"}
-            </span>
-          </div>
-          <div className="mt-2.5 text-3xl font-bold tabular-nums tracking-[-0.03em] text-foreground">
-            {summary.rejected_today}
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground group-hover:text-foreground">
-            Retidos em triagem de pátio →
-          </p>
-        </a>
-
-        <a
-          href={routeWithSearch("/nao-conformidades", search, { status: "open", severity: "critical" })}
-          className="group bg-card p-5 transition-colors hover:bg-accent/40"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>NC críticas abertas</span>
-            <span className={summary.critical_nc_open > 0 ? "font-semibold text-destructive" : "font-semibold text-primary"}>
-              SLA Oficina
-            </span>
-          </div>
-          <div className="mt-2.5 text-3xl font-bold tabular-nums tracking-[-0.03em] text-foreground">
-            {summary.critical_nc_open}
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground group-hover:text-foreground">
-            Avarias exigindo O.S. imediata →
-          </p>
-        </a>
-
-        <a
-          href={routeWithSearch("/veiculos", search, { status: "blocked" })}
-          className="group bg-card p-5 transition-colors hover:bg-accent/40"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>Frota bloqueada</span>
-            <span className="font-semibold text-status-warn">Portaria</span>
-          </div>
-          <div className="mt-2.5 text-3xl font-bold tabular-nums tracking-[-0.03em] text-foreground">
-            {summary.vehicles_blocked}
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground group-hover:text-foreground">
-            Impedidos de saída fiscal →
-          </p>
-        </a>
-
-        <a
-          href={routeWithSearch("/veiculos", search, { attention: "overdue" })}
-          className="group col-span-2 bg-card p-5 transition-colors hover:bg-accent/40 xl:col-span-1"
-        >
-          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-            <span>Pendentes de inspeção</span>
-            <span className="text-muted-foreground">&gt; 48h</span>
-          </div>
-          <div className="mt-2.5 text-3xl font-bold tabular-nums tracking-[-0.03em] text-foreground">
-            {summary.vehicles_overdue}
-          </div>
-          <p className="mt-1.5 text-xs text-muted-foreground group-hover:text-foreground">
-            Aguardando checklist pré-viagem →
-          </p>
-        </a>
+      <section aria-label="Resumo de hoje" className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/80 bg-border/80 xl:grid-cols-5">
+        <SummaryCard to="/checklists" filter={{ period: "today" }} label="Checklists feitos hoje" value={summary.checklists_today} suffix={`de ${summary.expected} previstos`} hint="Ver checklists" />
+        <SummaryCard to="/checklists" filter={{ result: "rejected", period: "today" }} label="Checklists reprovados hoje" value={summary.rejected_today} hint="Ver reprovados" />
+        <SummaryCard to="/nao-conformidades" filter={{ status: "open", severity: "critical" }} label="Não conformidades críticas abertas" value={summary.critical_nc_open} hint="Ver e abrir O.S." />
+        <SummaryCard to="/veiculos" filter={{ status: "blocked" }} label="Veículos bloqueados" value={summary.vehicles_blocked} hint="Veículos que não podem sair" />
+        <SummaryCard to="/veiculos" filter={{ attention: "overdue" }} label="Sem checklist há mais de 48 h" value={summary.vehicles_overdue} hint="Ver veículos" className="col-span-2 xl:col-span-1" />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card className="rounded-xl border-border/80 shadow-none">
           <CardHeader className="border-b border-border/70 py-4">
-            <CardTitle className="flex items-center justify-between text-sm font-semibold">
-              <span className="flex items-center gap-2">
-                <AlertOctagon className="size-4 text-status-critical" aria-hidden="true" />
-                Fila de Intervenção Imediata (Pátio & Oficina)
-              </span>
-              <span className="text-xs font-medium text-muted-foreground">
-                Prioridade crítica
-              </span>
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+              <AlertOctagon className="size-4 text-status-critical" aria-hidden="true" />
+              Veículos que precisam de ação agora
             </CardTitle>
           </CardHeader>
           <CardContent className="pt-4">
-            <AttentionList items={data.attention} onAction={onAction} pendingKey={pendingKey} />
+            <AttentionQueue items={data.attention} onAction={onAction} pendingKey={pendingKey} />
           </CardContent>
         </Card>
 
         <Card className="rounded-xl border-border/80 shadow-none">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border/70 py-4">
-            <CardTitle className="text-sm font-semibold">
-              Vistorias Recentes em Tempo Real
-            </CardTitle>
+            <CardTitle className="text-sm font-semibold">Checklists recentes</CardTitle>
             <Button variant="ghost" size="sm" asChild className="h-7 text-xs font-medium">
-              <a href={routeWithSearch("/checklists", search)}>
-                Abrir todas
+              <Link to="/checklists" search={(previous: AppSearch) => previous}>
+                Ver todos
                 <ArrowRight className="size-3.5" aria-hidden="true" />
-              </a>
+              </Link>
             </Button>
           </CardHeader>
           <CardContent className="pt-4">
-            <LiveFeed
-              events={data.recent_checklists}
-              onOpen={(id) => void navigate({ to: "/checklists/$id", params: { id } })}
-            />
+            <RecentChecklists events={data.recent_checklists} onOpen={(id) => void navigate({ to: "/checklists/$id", params: { id } })} />
           </CardContent>
         </Card>
       </div>
@@ -295,52 +179,35 @@ export function HojePage() {
         <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border/70 py-4">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <BellRing className="size-4 text-primary" aria-hidden="true" />
-            Alertas de Anomalia & Regras Operacionais
+            Alertas abertos
           </CardTitle>
           <Button variant="ghost" size="sm" asChild className="h-7 text-xs font-medium">
-            <a href={routeWithSearch("/alertas", search, { status: "triggered" })}>
-              Gerenciar regras
+            <Link to="/alertas" search={(previous: AppSearch): AppSearch => ({ ...previous, status: "triggered" })}>
+              Ver todos os alertas
               <ArrowRight className="size-3.5" aria-hidden="true" />
-            </a>
+            </Link>
           </Button>
         </CardHeader>
         <CardContent className="pt-4">
           {data.alerts_open.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              Nenhum desvio estatístico ativo. Todos os polos operam dentro dos limites de SLA.
-            </p>
+            <p className="text-sm text-muted-foreground">Nenhum alerta aberto. Tudo certo por aqui.</p>
           ) : (
             <ul className="divide-y divide-border/70">
               {data.alerts_open.map((alert) => (
-                <li
-                  key={alert.id}
-                  className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 md:flex-row md:items-center"
-                >
+                <li key={alert.id} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 md:flex-row md:items-center">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge status={alert.severity} />
-                      <strong className="text-sm font-semibold">
-                        {alert.rule_name ?? "Alerta operacional"}
-                      </strong>
+                      <strong className="text-sm font-semibold">{alert.rule_name ?? "Alerta"}</strong>
                     </div>
                     <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-                      {alert.subject_label ?? alert.subject_id} · observado{" "}
-                      {alert.explanation.observed ?? "0"} · baseline{" "}
-                      {alert.explanation.baseline ?? "0"}
+                      {alert.subject_label ?? "--"} · Hoje: {alert.explanation.observed ?? "0"} · Média normal: {alert.explanation.baseline ?? "0"}
                     </p>
-                    <time className="text-xs tabular-nums text-muted-foreground" dateTime={alert.triggered_at}>
-                      {formatDateTime(alert.triggered_at)}
-                    </time>
+                    <time className="text-xs tabular-nums text-muted-foreground" dateTime={alert.triggered_at}>{formatDateTime(alert.triggered_at)}</time>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 rounded-lg text-xs font-medium"
-                    disabled={acknowledge.isPending}
-                    onClick={() => acknowledge.mutate(alert)}
-                  >
-                    <ShieldCheck className="size-3.5 text-primary" />
-                    Reconhecer desvio
+                  <Button size="sm" variant="outline" disabled={acknowledge.isPending} onClick={() => acknowledge.mutate(alert)}>
+                    <Eye aria-hidden="true" />
+                    Marcar como visto
                   </Button>
                 </li>
               ))}
@@ -348,13 +215,6 @@ export function HojePage() {
           )}
         </CardContent>
       </Card>
-
-      {action.error ? (
-        <Alert variant="destructive" className="mt-4">
-          <AlertTitle>Ação não concluída</AlertTitle>
-          <AlertDescription>{action.error.message}</AlertDescription>
-        </Alert>
-      ) : null}
     </div>
   );
 }

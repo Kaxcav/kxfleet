@@ -8,6 +8,7 @@ import { bootstrapQueryOptions } from "../../lib/auth";
 import { logout, setActiveTenant } from "../../lib/api";
 import { useEnterpriseStore } from "../../lib/enterprise-lgpd";
 import { useStream } from "../../lib/sse";
+import { friendlyError } from "../../features/shared/errors";
 import { DesktopSidebar, MobileSidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 
@@ -51,18 +52,18 @@ export function Shell() {
     return (
       <div className="p-6">
         <Alert variant="destructive">
-          <AlertTitle>Não foi possível carregar o shell</AlertTitle>
-          <AlertDescription>{error.message}</AlertDescription>
+          <AlertTitle>Não foi possível abrir o sistema</AlertTitle>
+          <AlertDescription>{friendlyError(error)}</AlertDescription>
         </Alert>
         <Button className="mt-4" onClick={() => void refetch()}>
-          Tentar novamente
+          Tentar de novo
         </Button>
       </div>
     );
   }
   if (isPending || !bootstrap) {
     return (
-      <div className="p-6" aria-label="Carregando shell">
+      <div className="p-6" aria-label="Carregando">
         <Skeleton className="h-16 w-full" />
         <div className="mt-6 grid grid-cols-4 gap-4">
           <Skeleton className="h-64" />
@@ -104,7 +105,7 @@ export function Shell() {
         onLogout={doLogout}
       />
 
-      {/* 2026 Linear / Attio Floating Architectural Sheet (Daylight Sage-Alabaster & Obsidian-Forest) */}
+      {/* Folha flutuante com o conteúdo da tela */}
       <div
         className={cn(
           "min-h-screen transition-[padding] duration-200 lg:py-2.5 lg:pr-2.5",
@@ -122,10 +123,12 @@ export function Shell() {
             <Alert className="rounded-none border-x-0 border-t-0" role="status">
               <WifiOff aria-hidden="true" />
               <AlertTitle>
-                {!online ? "Sem conexão com a internet" : "Reconectando à operação ao vivo"}
+                {!online ? "Você está sem internet" : "Conexão instável"}
               </AlertTitle>
               <AlertDescription>
-                Os dados exibidos podem estar desatualizados até que a conexão seja restabelecida.
+                {!online
+                  ? "O que você vê pode estar desatualizado. Volte a conectar para atualizar."
+                  : "Estamos tentando reconectar. Os números na tela podem estar atrasados."}
               </AlertDescription>
             </Alert>
           )}

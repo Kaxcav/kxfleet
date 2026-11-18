@@ -11,6 +11,6 @@ setup("login reutilizável", async ({ page }) => {
   await page.getByLabel("Senha", { exact: true }).fill("senha-de-teste-e2e");
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page).toHaveURL("http://127.0.0.1:5173/");
-  await expect(page.getByRole("heading", { name: "Hoje" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
   await page.context().storageState({ path: "playwright/.auth/user.json" });
 });

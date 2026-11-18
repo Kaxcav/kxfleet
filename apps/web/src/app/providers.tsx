@@ -25,7 +25,7 @@ function Application() {
     });
     return () => { unsubscribe(); stopRum(); setUnauthorizedListener(undefined); };
   }, []);
-  return <><RouterProvider router={router} context={{ queryClient }} /><Toaster theme={theme} position="top-right" closeButton containerAriaLabel="Notificações do sistema" /></>;
+  return <><RouterProvider router={router} context={{ queryClient }} /><Toaster theme={theme} position="bottom-left" closeButton containerAriaLabel="Avisos do sistema" /></>;
 }
 
 export function App() {

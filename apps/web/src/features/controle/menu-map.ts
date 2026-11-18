@@ -14,22 +14,23 @@ export interface AccessRoute {
   label: string;
 }
 
+/** Telas de núcleo dentro de /modulos/*: não têm chave e não podem ser desligadas (usam só rotas de núcleo ou compartilhadas). */
+export const CORE_MODULE_PATHS: readonly string[] = ["/modulos/dados-operacao", "/modulos/visao-historica"];
+
 export const ACCESS_ROUTES: readonly AccessRoute[] = [
-  { path: "/indicadores", keys: ["mod.indicadores"], label: "BI & Indicadores" },
+  { path: "/indicadores", keys: ["mod.indicadores"], label: "Indicadores" },
   { path: "/alertas", keys: ["mod.alertas"], label: "Alertas" },
   { path: "/modulos/gestao-diaria", keys: ["mod.gestao_diaria"], label: "Gestão diária" },
-  { path: "/modulos/servicos", keys: ["mod.servicos"], label: "Serviços e OS" },
+  { path: "/modulos/servicos", keys: ["mod.servicos"], label: "Serviços" },
   { path: "/modulos/pecas", keys: ["mod.pecas"], label: "Peças" },
   { path: "/modulos/almoxarifado", keys: ["mod.almoxarifado"], label: "Almoxarifado" },
   { path: "/modulos/preventiva", keys: ["mod.preventiva"], label: "Preventiva" },
-  { path: "/modulos/aquisicoes", keys: ["mod.aquisicoes"], label: "Aquisições" },
-  { path: "/modulos/portal-distribuidor", keys: ["mod.portal_distribuidor"], label: "Portal do distribuidor" },
+  { path: "/modulos/aquisicoes", keys: ["mod.aquisicoes"], label: "Aquisição de Peças" },
+  { path: "/modulos/portal-distribuidor", keys: ["mod.portal_distribuidor"], label: "Portal Distribuidor" },
   { path: "/modulos/financeiro", keys: ["mod.financeiro"], label: "Financeiro" },
-  { path: "/modulos/ia-inspecao", keys: ["ia.consulta", "ia.inspecao_visual"], label: "IA de inspeção" },
+  { path: "/modulos/ia-inspecao", keys: ["ia.consulta", "ia.inspecao_visual"], label: "Assistente de dados" },
   { path: "/modulos/orquestrador", keys: ["mod.orquestrador"], label: "Orquestrador" },
-  { path: "/modulos/dados-operacao", keys: ["mod.dados_operacao"], label: "Dados da operação" },
-  { path: "/modulos/visao-historica", keys: ["mod.visao_historica"], label: "Visão histórica" },
-  { path: "/modulos/cadastros-avancados", keys: ["mod.cadastros_avancados"], label: "Condutores & Comunicação" },
+  { path: "/modulos/cadastros-avancados", keys: ["mod.cadastros_avancados"], label: "Condutores e cadastros" },
 ];
 
 function matches(pathname: string, prefix: string): boolean {

@@ -109,11 +109,11 @@ export async function postRum(sample: RUMSample, keepalive = false): Promise<voi
 
 export function authErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 401) return "E-mail ou senha incorretos. Confira os dados e tente novamente.";
+    if (error.status === 401) return "E-mail ou senha incorretos. Confira e tente de novo, ou clique em \"Esqueci minha senha\".";
     if (error.status === 410) return "Este link expirou ou já foi utilizado. Solicite um novo link.";
     if (error.status === 429) return "Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.";
     if (error.status === 403) return "Você não tem permissão para concluir esta ação.";
-    return error.message;
+    return "Algo deu errado. Tente de novo; se continuar, avise o suporte.";
   }
-  return "Não foi possível falar com o servidor. Verifique sua conexão e tente novamente.";
+  return "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.";
 }

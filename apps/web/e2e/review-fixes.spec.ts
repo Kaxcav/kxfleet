@@ -4,7 +4,7 @@ import { mockApi, mockLiveEventSource, tenantLogsul } from "./fixtures";
 test.beforeEach(async ({ page }) => { await mockApi(page); });
 
 async function selectLogsul(page: Page): Promise<void> {
-  await page.getByLabel("Selecionar tenant").click();
+  await page.getByLabel("Trocar de empresa").click();
   await page.getByRole("option", { name: tenantLogsul.name, exact: true }).click();
 }
 
@@ -46,7 +46,7 @@ test("seletor de unidade altera os alertas efetivamente exibidos", async ({ page
   await page.goto("/alertas?unit=unit-sbc");
   await expect(page.getByRole("heading", { name: "NC crítica de segurança" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Alerta de Betim" })).toHaveCount(0);
-  await page.getByLabel("Selecionar unidade").click();
+  await page.getByLabel("Selecionar filial").click();
   const request = page.waitForRequest((candidate) => {
     const url = new URL(candidate.url());
     return url.pathname === "/v1/alerts" && url.searchParams.get("unit_id") === "unit-betim";
@@ -133,9 +133,10 @@ test("contador visual não altera a live region a cada segundo", async ({ page }
   expect(await status.textContent()).toBe(accessibleBefore);
 });
 
-test("sino navega para alertas sem afirmar ausência de dados", async ({ page }) => {
+test("sino lista os alertas abertos e leva para a tela de alertas", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Abrir alertas e notificações" }).click();
+  await page.getByRole("button", { name: /^Notificações/ }).click();
+  await page.getByRole("link", { name: "Ver todos os alertas" }).click();
   await expect(page.getByRole("heading", { name: "Alertas" })).toBeVisible();
   await expect(page.getByText("Nenhuma notificação nova nesta sessão.")).toHaveCount(0);
 });

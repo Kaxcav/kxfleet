@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ImagePlus, KeyRound, LayoutTemplate, Network, Palette, Save, SunMoon } from "lucide-react";
-import { toast } from "sonner";
 import {
   Alert,
   AlertDescription,
@@ -27,7 +26,10 @@ import {
   type LayoutDensity,
   useEnterpriseStore,
 } from "../../lib/enterprise-lgpd";
+import { hexToOklch, oklchToHex, PICKER_FALLBACK } from "../../lib/color-convert";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
+import { friendlyError, UserError } from "../shared/errors";
+import { notify } from "../shared/notify";
 import { ErrorState, PageHeader, PageSkeleton } from "../shared/states";
 
 function isLogoType(value: string): value is Schema["PhotoContentType"] {
@@ -64,10 +66,10 @@ const CORPORATE_PRESETS: readonly CorporateThemePreset[] = [
   },
   {
     id: "m365-azure",
-    label: "Azul Corporativo Microsoft 365",
+    label: "Azul corporativo",
     lightOklch: "oklch(0.55 0.15 250)",
     darkOklch: "oklch(0.68 0.15 255)",
-    badge: "Entra ID / O365",
+    badge: "Azul",
   },
   {
     id: "executive-slate",
@@ -137,7 +139,7 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
       queryClient.setQueryData(["tenant", saved.id], saved);
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
       setFormError("");
-      toast.success("Marca white-label, cores e layout atualizados no ambiente.");
+      notify.success("Aparência salva.");
     },
     onError: (error) => {
       applyBranding(originalBranding.current, document.documentElement);
@@ -149,19 +151,19 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
           .includes("contraste")
       ) {
         setFormError(
-          "A API recusou a cor porque o contraste ficou abaixo de 4,5:1. Escolha uma primária com mais contraste para os temas claro e escuro.",
+          "Essa cor é clara demais e o texto fica difícil de ler. Escolha uma cor mais escura.",
         );
       } else {
-        setFormError(error.message);
+        setFormError(friendlyError(error, { fallback: "Não foi possível salvar a aparência. Tente de novo." }));
       }
     },
   });
 
   const uploadLogo = useMutation({
     mutationFn: async (file: File) => {
-      if (!isLogoType(file.type)) throw new Error("Use uma imagem JPEG, PNG ou WebP.");
+      if (!isLogoType(file.type)) throw new UserError("Use uma imagem JPEG, PNG ou WebP.");
       if (file.size === 0 || file.size > 2 * 1024 * 1024)
-        throw new Error("O logo deve ter entre 1 byte e 2 MiB.");
+        throw new UserError("A logo deve ter no máximo 2 MB.");
       const hash = await sha256(file);
       const presign = await unwrap(
         api.POST("/tenant/logo/presign", {
@@ -174,7 +176,7 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
         body: file,
       });
       if (!response.ok)
-        throw new Error(`O armazenamento recusou o envio do logo (${response.status}).`);
+        throw new UserError("Não foi possível enviar a logo agora. Tente de novo em instantes.");
       const publicUrl = new URL(presign.upload_url);
       publicUrl.search = "";
       publicUrl.hash = "";
@@ -185,22 +187,22 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
       objectUrl.current = URL.createObjectURL(file);
       setLogoPreview(objectUrl.current);
       preview({ ...branding, logo_url: logoUrl });
-      toast.success("Logo enviado com validação SHA-256. Salve a marca para concluir.");
+      notify.success("Logo enviada. Clique em Salvar para aplicar.");
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => notify.error(error, "Não foi possível enviar a logo."),
   });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (branding.primary_oklch && !parseOklch(branding.primary_oklch)) {
       setFormError(
-        "Informe a cor clara no formato oklch(L C H), por exemplo oklch(0.666 0.179 58).",
+        "O código da cor clara não está no formato esperado. Escolha a cor pelo seletor.",
       );
       return;
     }
     if (branding.primary_dark_oklch && !parseOklch(branding.primary_dark_oklch)) {
       setFormError(
-        "Informe a cor escura no formato oklch(L C H), por exemplo oklch(0.75 0.17 60).",
+        "O código da cor escura não está no formato esperado. Escolha a cor pelo seletor.",
       );
       return;
     }
@@ -219,7 +221,7 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
       primary_dark_oklch: preset.darkOklch,
     };
     preview(nextBranding, previewTheme);
-    toast.success(`Preset "${preset.label}" aplicado em tempo real.`);
+    notify.success(`Cores "${preset.label}" aplicadas. Clique em Salvar para manter.`);
   };
 
   return (
@@ -230,19 +232,19 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Palette aria-hidden="true" />
-                Identidade Visual White-Label (Logo & Cores OKLCH WCAG AA)
+                Logo e cores
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-5">
               {formError ? (
                 <Alert variant="destructive" role="alert">
-                  <AlertTitle>Não foi possível salvar a marca</AlertTitle>
+                  <AlertTitle>Não foi possível salvar a aparência</AlertTitle>
                   <AlertDescription>{formError}</AlertDescription>
                 </Alert>
               ) : null}
 
               <div>
-                <Label>Presets Homologados de Tema Corporativo (Aplicação em 1 Clique)</Label>
+                <Label>Cores prontas</Label>
                 <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                   {CORPORATE_PRESETS.map((preset) => (
                     <button
@@ -257,16 +259,18 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                           {preset.badge}
                         </Badge>
                       </div>
-                      <span className="font-mono text-[10px] text-muted-foreground">
-                        {preset.lightOklch}
-                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="h-3 w-full rounded-sm"
+                        style={{ backgroundColor: preset.lightOklch }}
+                      />
                     </button>
                   ))}
                 </div>
               </div>
 
               <div>
-                <Label htmlFor="brand-name">Nome exibido da Plataforma / Empresa</Label>
+                <Label htmlFor="brand-name">Nome da empresa</Label>
                 <Input
                   id="brand-name"
                   className="mt-2"
@@ -278,40 +282,60 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <Label htmlFor="brand-primary">Primária no tema claro (OKLCH)</Label>
-                  <Input
+                  <Label htmlFor="brand-primary">Cor principal (tema claro)</Label>
+                  <input
                     id="brand-primary"
-                    className="mt-2 font-mono text-xs"
-                    required
-                    value={branding.primary_oklch}
+                    type="color"
+                    className="mt-2 block h-10 w-full cursor-pointer rounded-md border border-input bg-background p-1"
+                    value={oklchToHex(branding.primary_oklch ?? "") ?? PICKER_FALLBACK}
                     onChange={(event) =>
-                      preview({ ...branding, primary_oklch: event.target.value })
+                      preview({ ...branding, primary_oklch: hexToOklch(event.target.value) ?? branding.primary_oklch })
                     }
-                    placeholder="oklch(0.666 0.179 58)"
                     aria-describedby="brand-color-help"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="brand-primary-dark">Primária no tema escuro (OKLCH)</Label>
-                  <Input
+                  <Label htmlFor="brand-primary-dark">Cor principal (tema escuro)</Label>
+                  <input
                     id="brand-primary-dark"
-                    className="mt-2 font-mono text-xs"
-                    required
-                    value={branding.primary_dark_oklch}
+                    type="color"
+                    className="mt-2 block h-10 w-full cursor-pointer rounded-md border border-input bg-background p-1"
+                    value={oklchToHex(branding.primary_dark_oklch ?? "") ?? PICKER_FALLBACK}
                     onChange={(event) =>
-                      preview({ ...branding, primary_dark_oklch: event.target.value })
+                      preview({ ...branding, primary_dark_oklch: hexToOklch(event.target.value) ?? branding.primary_dark_oklch })
                     }
-                    placeholder="oklch(0.75 0.17 60)"
                     aria-describedby="brand-color-help"
                   />
                 </div>
               </div>
               <p id="brand-color-help" className="text-xs text-muted-foreground">
-                Use valores OKLCH. A API valida matematicamente contraste mínimo de 4,5:1 (WCAG AA)
-                nos dois temas antes de gravar.
+                Escolha cores que deixem o texto fácil de ler. Se a cor for clara demais, avisamos ao salvar.
               </p>
+              <details className="rounded-lg border p-3">
+                <summary className="cursor-pointer text-sm font-medium">Avançado: código da cor</summary>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="brand-primary-code">Código da cor (tema claro)</Label>
+                    <Input
+                      id="brand-primary-code"
+                      className="mt-2 font-mono text-xs"
+                      value={branding.primary_oklch}
+                      onChange={(event) => preview({ ...branding, primary_oklch: event.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="brand-primary-dark-code">Código da cor (tema escuro)</Label>
+                    <Input
+                      id="brand-primary-dark-code"
+                      className="mt-2 font-mono text-xs"
+                      value={branding.primary_dark_oklch}
+                      onChange={(event) => preview({ ...branding, primary_dark_oklch: event.target.value })}
+                    />
+                  </div>
+                </div>
+              </details>
               <div>
-                <Label htmlFor="brand-logo">Logo do tenant (Validação de integridade SHA-256)</Label>
+                <Label htmlFor="brand-logo">Logo da empresa</Label>
                 <Input
                   id="brand-logo"
                   className="mt-2"
@@ -324,16 +348,16 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                   }}
                 />
                 <p className="mt-1 text-xs text-muted-foreground">
-                  JPEG, PNG ou WebP, até 2 MiB. O hash SHA-256 é assinado no navegador antes do PUT S3.
+                  Imagem JPEG, PNG ou WebP, até 2 MB.
                 </p>
                 {uploadLogo.isPending ? (
                   <p className="mt-2 text-sm text-muted-foreground" role="status">
-                    Calculando hash SHA-256 e enviando logo…
+                    Enviando a logo…
                   </p>
                 ) : null}
               </div>
               <div>
-                <Label htmlFor="brand-logo-url">URL pública do logo</Label>
+                <Label htmlFor="brand-logo-url">Link da logo (opcional)</Label>
                 <Input
                   id="brand-logo-url"
                   className="mt-2"
@@ -351,7 +375,7 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                 disabled={save.isPending || uploadLogo.isPending || !name.trim()}
               >
                 <Save aria-hidden="true" />
-                {save.isPending ? "Salvando…" : "Salvar marca white-label"}
+                {save.isPending ? "Salvando…" : "Salvar"}
               </Button>
             </CardContent>
           </Card>
@@ -360,13 +384,13 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <LayoutTemplate aria-hidden="true" />
-                Personalização de Layout Operacional & Densidade Estilo Excel (Requisitos 1 & 2.2)
+                Tamanho dos textos e do menu
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <Label>Densidade Visual das Tabelas e Grids</Label>
+                  <Label>Tamanho das linhas das tabelas</Label>
                   <Select
                     value={enterpriseState.layout.density}
                     onValueChange={(val) => setDensity(val as LayoutDensity)}
@@ -375,14 +399,14 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="compact">Compacta (Estilo Planilha Excel)</SelectItem>
-                      <SelectItem value="standard">Padrão Corporativo</SelectItem>
-                      <SelectItem value="comfortable">Confortável (Pátio / Tablet Luva)</SelectItem>
+                      <SelectItem value="compact">Compacta</SelectItem>
+                      <SelectItem value="standard">Padrão</SelectItem>
+                      <SelectItem value="comfortable">Confortável (bom para tablet)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 <div>
-                  <Label>Comportamento da Barra Lateral (Sidebar)</Label>
+                  <Label>Menu lateral</Label>
                   <Select
                     value={enterpriseState.layout.sidebarStyle}
                     onValueChange={(val) =>
@@ -399,9 +423,9 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="expanded">Expandida Completa</SelectItem>
-                      <SelectItem value="compact">Recolhida em Ícones</SelectItem>
-                      <SelectItem value="floating">Modo Foco Operacional</SelectItem>
+                      <SelectItem value="expanded">Aberto</SelectItem>
+                      <SelectItem value="compact">Recolhido (só ícones)</SelectItem>
+                      <SelectItem value="floating">Menu recolhido</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -420,22 +444,7 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                     }
                   />
                   <span className="font-medium">
-                    Ativar Bordas de Célula Estilo Planilha Excel em Todos os Grids Operacionais
-                  </span>
-                </label>
-                <label className="flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={enterpriseState.layout.showDlpWatermarkInExports}
-                    onChange={(e) =>
-                      update((prev) => ({
-                        ...prev,
-                        layout: { ...prev.layout, showDlpWatermarkInExports: e.target.checked },
-                      }))
-                    }
-                  />
-                  <span className="font-medium">
-                    Estampar Carimbo Jurídico LGPD Art. 46 nas Exportações PDF, Excel (.xlsx) e CSV
+                    Mostrar linhas de grade nas tabelas
                   </span>
                 </label>
               </div>
@@ -446,19 +455,18 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Network aria-hidden="true" />
-                Federação IAM & Microsoft 365
+                Login com Microsoft
               </CardTitle>
               <CardDescription>
-                A configuração do SSO (tenant, client, domínios e mapeamento de grupos) é feita
-                na tela de SSO, que grava no servidor. Esta seção existia aqui com campos que só
-                ficavam no navegador e não valiam para nenhum login.
+                O login com a conta Microsoft (código do diretório, aplicativo, domínios e grupos) é
+                configurado na tela de Login único (SSO).
               </CardDescription>
             </CardHeader>
             <CardContent>
               <Button variant="outline" asChild>
                 <Link to="/configuracoes/sso">
                   <KeyRound aria-hidden="true" />
-                  Abrir configuração de SSO
+                  Abrir Login único (SSO)
                 </Link>
               </Button>
             </CardContent>
@@ -470,7 +478,7 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <SunMoon aria-hidden="true" />
-                Preview ao vivo
+                Prévia
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -481,7 +489,7 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                   variant={previewTheme === "light" ? "default" : "outline"}
                   onClick={() => selectPreviewTheme("light")}
                 >
-                  Cor clara
+                  Tema claro
                 </Button>
                 <Button
                   type="button"
@@ -489,7 +497,7 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                   variant={previewTheme === "dark" ? "default" : "outline"}
                   onClick={() => selectPreviewTheme("dark")}
                 >
-                  Cor escura
+                  Tema escuro
                 </Button>
               </div>
               <div className="rounded-lg border bg-card p-4">
@@ -497,7 +505,7 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                   {logoPreview ? (
                     <img
                       src={logoPreview}
-                      alt={`Preview do logo ${name}`}
+                      alt={`Prévia da logo de ${name}`}
                       className="size-12 rounded-md object-contain"
                     />
                   ) : (
@@ -506,23 +514,18 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                     </span>
                   )}
                   <div>
-                    <p className="font-semibold">{name || "Nome do tenant"}</p>
+                    <p className="font-semibold">{name || "Nome da empresa"}</p>
                     <p className="text-xs text-muted-foreground">
-                      Densidade: {enterpriseState.layout.density}
+                      Linhas: {enterpriseState.layout.density === "compact" ? "compactas" : enterpriseState.layout.density === "comfortable" ? "confortáveis" : "padrão"}
                     </p>
                   </div>
                 </div>
                 <Button type="button" className="mt-5 w-full">
-                  Ação com a nova marca
+                  Botão principal
                 </Button>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Badge>Destaque</Badge>
-                  <Badge variant="secondary">WCAG AA &gt;= 4,5:1</Badge>
-                  <Badge variant="outline">LGPD Art. 46</Badge>
-                </div>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
-                O botão principal e a densidade das tabelas mudam em tempo real durante a edição.
+                O botão principal e o tamanho das linhas mudam aqui na hora, enquanto você edita.
               </p>
             </CardContent>
           </Card>
@@ -542,15 +545,15 @@ export function MarcaPage() {
   if (query.error)
     return (
       <>
-        <PageHeader title="Marca white-label" />
+        <PageHeader title="Aparência da empresa" />
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       </>
     );
   return (
     <div>
       <PageHeader
-        title="Marca, Layout & Integração Office 365 (IAM)"
-        description="Personalize logotipo SHA-256, paleta OKLCH, densidade estilo Excel e federação Microsoft Entra ID."
+        title="Aparência da empresa"
+        description="Logo, cor e tamanho dos textos do sistema."
       />
       <BrandForm
         key={`${query.data.id}-${query.data.updated_at ?? "original"}`}

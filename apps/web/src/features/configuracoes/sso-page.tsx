@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeyRound, Plus, Save, Trash2, Users } from "lucide-react";
-import { toast } from "sonner";
 import {
   Alert,
   AlertDescription,
@@ -23,6 +22,7 @@ import {
 } from "ui";
 import { ApiError, api, apiBaseUrl, errorFrom } from "../../lib/api";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
+import { notify } from "../shared/notify";
 import { ErrorState, PageHeader, PageSkeleton } from "../shared/states";
 
 interface RoleMappingRow {
@@ -40,11 +40,11 @@ const ROLE_OPTIONS: readonly {
   value: Schema["TenantSSORoleMapping"]["role"];
   label: string;
 }[] = [
-  { value: "tenant_admin", label: "Administrador (tenant_admin)" },
-  { value: "manager", label: "Gerente (manager)" },
-  { value: "inspector", label: "Vistoriador (inspector)" },
-  { value: "driver", label: "Motorista (driver)" },
-  { value: "viewer", label: "Visualizador (viewer)" },
+  { value: "tenant_admin", label: "Administrador" },
+  { value: "manager", label: "Gestor" },
+  { value: "inspector", label: "Vistoriador" },
+  { value: "driver", label: "Motorista" },
+  { value: "viewer", label: "Somente leitura" },
 ];
 
 function SsoForm({ config, tenantId }: SsoFormProps) {
@@ -81,10 +81,10 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
       queryClient.setQueryData(["tenant-sso", tenantId], saved);
       void queryClient.invalidateQueries({ queryKey: ["tenant-sso", tenantId] });
       setClientSecret("");
-      toast.success("Configuração de SSO salva com sucesso.");
+      notify.success("Login único (SSO) salvo.");
     },
     onError: (error) => {
-      toast.error(error.message);
+      notify.error(error, "Não foi possível salvar o login único.");
     },
   });
 
@@ -148,23 +148,23 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
     <form onSubmit={handleSubmit} className="space-y-6">
       {!config && (
         <Alert>
-          <AlertTitle>SSO ainda não configurado</AlertTitle>
+          <AlertTitle>Login único (SSO) ainda não configurado</AlertTitle>
           <AlertDescription>
-            Preencha os parâmetros de conexão do Microsoft Entra ID abaixo para habilitar o login único corporativo.
+            Preencha os dados de conexão da Microsoft abaixo para deixar sua equipe entrar com a conta de trabalho.
           </AlertDescription>
         </Alert>
       )}
 
       {config && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>Status do provedor:</span>
+          <span>Situação:</span>
           <Badge variant={config.enabled ? "default" : "secondary"}>
-            {config.enabled ? "SSO Habilitado" : "SSO Desabilitado"}
+            {config.enabled ? "Ligado" : "Desligado"}
           </Badge>
           {config.secret_set && (
             <Badge variant="outline">
-              <KeyRound className="mr-1 size-3" />
-              Client Secret configurado
+              <KeyRound className="mr-1 size-3" aria-hidden="true" />
+              Chave secreta configurada
             </Badge>
           )}
         </div>
@@ -174,17 +174,17 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <KeyRound aria-hidden="true" />
-            Parâmetros do Microsoft Entra ID (OIDC)
+            Dados de conexão com a Microsoft
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-center justify-between rounded-lg border border-border bg-card p-4">
             <div className="space-y-0.5">
               <Label htmlFor="sso-enabled" className="text-sm font-medium">
-                Habilitar autenticação SSO
+                Ligar o login único
               </Label>
               <p className="text-xs text-muted-foreground">
-                Permite que os usuários deste tenant façam login via Microsoft 365 / Entra ID.
+                Permite que os usuários da empresa entrem com a conta de trabalho da Microsoft.
               </p>
             </div>
             <Switch
@@ -197,7 +197,7 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="sso-entra-tenant-id">
-                Directory (Tenant) ID <span className="text-destructive">*</span>
+                Código do diretório (Directory ID) <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="sso-entra-tenant-id"
@@ -208,13 +208,13 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
                 className="font-mono text-xs"
               />
               <p className="text-xs text-muted-foreground">
-                ID do locatário Microsoft Entra da organização.
+                Código do diretório da sua empresa na Microsoft.
               </p>
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="sso-client-id">
-                Application (Client) ID <span className="text-destructive">*</span>
+                Código do aplicativo (Client ID) <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="sso-client-id"
@@ -225,14 +225,14 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
                 className="font-mono text-xs"
               />
               <p className="text-xs text-muted-foreground">
-                ID da aplicação registrada no portal Azure / Entra ID.
+                Código do aplicativo registrado no portal da Microsoft.
               </p>
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="sso-client-secret">Client Secret</Label>
+              <Label htmlFor="sso-client-secret">Chave secreta (Client Secret)</Label>
               <Input
                 id="sso-client-secret"
                 type="password"
@@ -241,21 +241,21 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
                 onChange={(e) => setClientSecret(e.target.value)}
                 placeholder={
                   config?.secret_set
-                    ? "•••••• (configurado — deixe em branco para manter)"
-                    : "Informe o client secret"
+                    ? "•••••• (já configurada; deixe em branco para manter)"
+                    : "Informe a chave secreta"
                 }
                 className="font-mono text-xs"
               />
               <p className="text-xs text-muted-foreground">
                 {config?.secret_set
                   ? "Chave secreta configurada. Deixe em branco para preservar a atual."
-                  : "Chave secreta gerada no portal da Microsoft. Cifrada no cofre do servidor."}
+                  : "Chave gerada no portal da Microsoft. Ela é guardada com proteção."}
               </p>
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="sso-redirect-uri">
-                Redirect URI <span className="text-destructive">*</span>
+                Endereço de retorno (Redirect URI) <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="sso-redirect-uri"
@@ -266,14 +266,14 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
                 className="font-mono text-xs"
               />
               <p className="text-xs text-muted-foreground">
-                URI de retorno registrada na Microsoft para recebimento do token OIDC.
+                Endereço cadastrado na Microsoft para devolver o usuário ao sistema depois do login.
               </p>
             </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="sso-issuer">Emissor OIDC (Issuer URL — Opcional)</Label>
+              <Label htmlFor="sso-issuer">Endereço do emissor (opcional)</Label>
               <Input
                 id="sso-issuer"
                 value={issuer}
@@ -282,7 +282,7 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
                 className="font-mono text-xs"
               />
               <p className="text-xs text-muted-foreground">
-                Opcional. Se vazio, utiliza o emissor padrão da Microsoft.
+                Se ficar vazio, usamos o endereço padrão da Microsoft.
               </p>
             </div>
 
@@ -295,7 +295,7 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
                 placeholder="empresa.com.br, grupo.com"
               />
               <p className="text-xs text-muted-foreground">
-                Domínios autorizados separados por vírgula. Filtra acessos federados.
+                Só e-mails desses domínios podem entrar. Separe por vírgula.
               </p>
             </div>
           </div>
@@ -307,10 +307,10 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
           <div>
             <CardTitle className="flex items-center gap-2">
               <Users aria-hidden="true" />
-              Mapeamento de Grupos do Entra ID para Perfis KxFleet
+              Perfis por grupo da Microsoft
             </CardTitle>
             <p className="mt-1 text-xs text-muted-foreground">
-              Vincule grupos de segurança do Microsoft Entra aos perfis operacionais do sistema.
+              Escolha qual perfil do sistema cada grupo da Microsoft recebe ao entrar.
             </p>
           </div>
           <Button
@@ -326,7 +326,7 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
         <CardContent className="space-y-3">
           {roleRows.length === 0 ? (
             <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-              Nenhum mapeamento de grupo configurado. Clique em &quot;Adicionar grupo&quot; para mapear grupos de segurança.
+              Nenhum grupo vinculado ainda. Clique em &quot;Adicionar grupo&quot; para vincular um grupo da Microsoft a um perfil.
             </p>
           ) : (
             <div className="space-y-2">
@@ -337,7 +337,7 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
                 >
                   <div className="flex-1 space-y-1">
                     <Label htmlFor={`group-id-${row.id}`} className="text-xs">
-                      Object ID do Grupo Entra ID #{index + 1}
+                      Código do grupo na Microsoft (Object ID) #{index + 1}
                     </Label>
                     <Input
                       id={`group-id-${row.id}`}
@@ -349,7 +349,7 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
                   </div>
                   <div className="w-full space-y-1 sm:w-60">
                     <Label htmlFor={`group-role-${row.id}`} className="text-xs">
-                      Perfil no KxFleet
+                      Perfil no sistema
                     </Label>
                     <Select
                       value={row.role}
@@ -375,7 +375,7 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
                       variant="ghost"
                       size="icon"
                       onClick={() => handleRemoveRoleRow(row.id)}
-                      aria-label={`Remover mapeamento do grupo ${row.groupObjectId || `#${index + 1}`}`}
+                      aria-label={`Remover o grupo ${row.groupObjectId || `#${index + 1}`}`}
                       className="text-muted-foreground hover:text-destructive"
                     >
                       <Trash2 className="size-4" aria-hidden="true" />
@@ -394,7 +394,7 @@ function SsoForm({ config, tenantId }: SsoFormProps) {
           disabled={save.isPending || !entraTenantId.trim() || !clientId.trim()}
         >
           <Save className="size-4" aria-hidden="true" />
-          {save.isPending ? "Salvando…" : "Salvar configuração"}
+          {save.isPending ? "Salvando…" : "Salvar"}
         </Button>
       </div>
     </form>
@@ -424,13 +424,13 @@ export function SsoPage() {
       return (
         <div className="space-y-6">
           <PageHeader
-            title="SSO / Microsoft Entra ID"
-            description="Configuração do provedor de identidade Microsoft 365 e Entra ID para autenticação única corporativa."
+            title="Login único (SSO)"
+            description="Deixe seus colaboradores entrarem com a conta de trabalho da Microsoft. Esta tela é para quem cuida do TI da empresa."
           />
           <Alert>
             <AlertTitle>Acesso restrito</AlertTitle>
             <AlertDescription>
-              Requer perfil administrador do tenant.
+              Só administradores podem ver esta tela.
             </AlertDescription>
           </Alert>
         </div>
@@ -438,7 +438,7 @@ export function SsoPage() {
     }
     return (
       <div className="space-y-6">
-        <PageHeader title="SSO / Microsoft Entra ID" />
+        <PageHeader title="Login único (SSO)" />
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       </div>
     );
@@ -447,8 +447,8 @@ export function SsoPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="SSO / Microsoft Entra ID"
-        description="Configuração do provedor de identidade Microsoft 365 e Entra ID para autenticação única corporativa."
+        title="Login único (SSO)"
+        description="Deixe seus colaboradores entrarem com a conta de trabalho da Microsoft. Esta tela é para quem cuida do TI da empresa."
       />
       <SsoForm
         key={

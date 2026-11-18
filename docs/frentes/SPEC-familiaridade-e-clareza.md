@@ -171,3 +171,18 @@ frente, usando os padrões compartilhados.
   principal ≥ 4,5:1.
 - Primeiro uso: três cartões "Como funciona" (novo checklist, funciona sem internet, onde
   ver os enviados), dispensáveis e reabertos em Conta > "Ver como funciona".
+
+## Padrões compartilhados já prontos (frente Web-A) — USE, não recrie
+
+Todos em `apps/web/src/features/shared/` (cada arquivo documenta o uso no topo):
+
+- `confirm-dialog.tsx` — `ConfirmDialog` com `variant` `simple` | `typed` (`confirmWord="EXCLUIR"`) | `reason` (`reasonLabel`, `onConfirm={(reason) => …}`); props `title`, `description`, `confirmLabel`, `tone`, `pending`.
+- `labels.ts` — mapas (`VEHICLE_KIND_LABELS`, `VEHICLE_STATUS_LABELS`, `CHANNEL_LABELS`, `PORTAL_STATUS_LABELS`, `EVENT_TYPE_LABELS`, `ROLE_LABELS`, `SEVERITY_LABELS`, `ALERT_STATUS_LABELS`, `CHECKLIST_RESULT_LABELS`), `labelOf(MAPA, codigo)`, `humanizeCode`, `MISSING_VALUE` (`--`), `plural(n, "ativo", "ativos")`, `countLabel`.
+- `errors.ts` — `friendlyError(error, { fallback })`, `UserError`; nunca mostrar `error.message` cru.
+- `notify.ts` — `notify.success("Ativo ABC1D23 bloqueado.")`, `notify.error(error, "frase")`, `notify.warning(msg)`.
+- `states.tsx` — `ErrorState` (aceita `unknown`), `formatDateTime`.
+- `table-format.ts` — `PAGE_SIZES`, `EMPTY_TABLE_TEXT`, `VIEW_MODE_LABELS` (`Tabela`/`Cartões`), `rangeLabel(page, size, total)`.
+- `password-input.tsx` — `PasswordInput`.
+- Topo: `apps/web/src/app/shell/topbar-filters.ts` (`filtersForPath`) — tela que lê Filial/Período entra nessa lista; título por `pageTitleFor` em `app/shell/navigation.ts`.
+- Hub de Configurações abre telas com `?tab=`: `cadastros-avancados` (`drivers`, `fields`, `uploads`, `templates`) e `controle` (`aplicativo`) precisam LER `search.tab` para abrir na aba certa.
+- Ajuda: ponto de extensão dos treinamentos em `apps/web/src/features/ajuda/training-slot.tsx` (`useTrainingItems()`, `replayTraining()`).

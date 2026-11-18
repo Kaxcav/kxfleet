@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { Check, Copy, KeyRound, ShieldCheck, ShieldOff } from "lucide-react";
-import { toast } from "sonner";
 import {
   Alert,
   AlertDescription,
@@ -16,8 +15,8 @@ import {
   Input,
   Label,
 } from "ui";
-import { ApiError } from "../../lib/api";
 import { opsApi } from "../../lib/ops-api";
+import { notify } from "../shared/notify";
 import { ErrorState, PageHeader, PageSkeleton, formatDateTime } from "../shared/states";
 
 interface EnrollmentData {
@@ -36,19 +35,12 @@ function formatActivatedAt(value: string | null): string | null {
   return formatDateTime(value);
 }
 
-function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError || error instanceof Error) {
-    return error.message || fallback;
-  }
-  return fallback;
-}
-
 export function Budget2faPage() {
   const queryClient = useQueryClient();
   const [enrollment, setEnrollment] = useState<EnrollmentData | null>(null);
   const [code, setCode] = useState("");
   const [confirmDisable, setConfirmDisable] = useState(false);
-  const [copiedField, setCopiedField] = useState<"secret" | "uri" | null>(null);
+  const [copiedField, setCopiedField] = useState<"secret" | null>(null);
 
   const statusQuery = useQuery({
     queryKey: ["budget-2fa"],
@@ -61,10 +53,10 @@ export function Budget2faPage() {
       setEnrollment(data);
       setCode("");
       setCopiedField(null);
-      toast.success("Novo segredo gerado. Conclua a ativação com o código do aplicativo.");
+      notify.success("QR gerado. Leia com o aplicativo e digite o código para concluir.");
     },
     onError: (error) => {
-      toast.error(getErrorMessage(error, "Não foi possível gerar o segredo de 2FA."));
+      notify.error(error, "Não foi possível preparar o código de segurança.");
     },
   });
 
@@ -75,10 +67,10 @@ export function Budget2faPage() {
       setCode("");
       setCopiedField(null);
       void queryClient.invalidateQueries({ queryKey: ["budget-2fa"] });
-      toast.success("2FA ativado");
+      notify.success("Código de segurança ligado.");
     },
     onError: (error) => {
-      toast.error(getErrorMessage(error, "Não foi possível ativar o 2FA. Verifique o código."));
+      notify.error(error, "Não foi possível ligar o código de segurança. Confira o código digitado.");
     },
   });
 
@@ -87,20 +79,20 @@ export function Budget2faPage() {
     onSuccess: () => {
       setConfirmDisable(false);
       void queryClient.invalidateQueries({ queryKey: ["budget-2fa"] });
-      toast.success("2FA desativado. Será necessário um novo cadastro para reativar.");
+      notify.success("Código de segurança desligado. Para ligar de novo, será preciso refazer o cadastro.");
     },
     onError: (error) => {
-      toast.error(getErrorMessage(error, "Não foi possível desativar o 2FA."));
+      notify.error(error, "Não foi possível desligar o código de segurança.");
     },
   });
 
-  const copyToClipboard = async (value: string, field: "secret" | "uri", successMessage: string) => {
+  const copyToClipboard = async (value: string, field: "secret", successMessage: string) => {
     try {
       await navigator.clipboard.writeText(value);
       setCopiedField(field);
-      toast.success(successMessage);
+      notify.success(successMessage);
     } catch {
-      toast.error("Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.");
+      notify.errorText("Não foi possível copiar sozinho. Selecione o texto e copie à mão.");
     }
   };
 
@@ -108,14 +100,14 @@ export function Budget2faPage() {
     event.preventDefault();
     const cleaned = code.replace(/\D/g, "").slice(0, 6);
     if (cleaned.length !== 6) {
-      toast.error("Informe o código de 6 dígitos do aplicativo autenticador.");
+      notify.errorText("Digite os 6 números que aparecem no aplicativo.");
       return;
     }
     activateMutation.mutate(cleaned);
   };
 
   const pageDescription =
-    "Orçamentos marcados com 2FA só são aprovados no portal mediante um código TOTP; configure aqui um app autenticador (Google Authenticator, Authy, etc.).";
+    "Quem aprovar um orçamento no portal precisará digitar um código de 6 números gerado por um aplicativo no celular (Google Authenticator ou Authy).";
 
   if (statusQuery.isPending) {
     return <PageSkeleton cards={1} />;
@@ -124,9 +116,9 @@ export function Budget2faPage() {
   if (statusQuery.error || !statusQuery.data) {
     return (
       <div className="space-y-6">
-        <PageHeader title="2FA de Aprovação de Orçamento" description={pageDescription} />
+        <PageHeader title="Código de segurança de orçamentos" description={pageDescription} />
         <ErrorState
-          error={statusQuery.error ?? new Error("Não foi possível verificar o status do 2FA.")}
+          error={statusQuery.error ?? new Error("status")}
           onRetry={() => void statusQuery.refetch()}
         />
       </div>
@@ -138,28 +130,28 @@ export function Budget2faPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="2FA de Aprovação de Orçamento" description={pageDescription} />
+      <PageHeader title="Código de segurança de orçamentos" description={pageDescription} />
 
       {status.enabled ? (
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle className="flex items-center gap-2">
               <ShieldCheck className="size-5" aria-hidden="true" />
-              Autenticação em duas etapas
+              Código de segurança
             </CardTitle>
-            <Badge variant="default">2FA ativo</Badge>
+            <Badge variant="default">Ligado</Badge>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
               {activatedAtLabel
-                ? `2FA ativo — ativado em ${activatedAtLabel}.`
-                : "O segundo fator TOTP está ativo para aprovações de orçamento neste tenant."}
+                ? `Ligado desde ${activatedAtLabel}.`
+                : "O código de segurança está ligado para aprovações de orçamento."}
             </p>
 
             <Alert>
-              <AlertTitle>Atenção ao desativar</AlertTitle>
+              <AlertTitle>Atenção ao desligar</AlertTitle>
               <AlertDescription>
-                Ao desativar o 2FA, a chave atual deixa de valer imediatamente e será necessário realizar um novo cadastro para reativar.
+                Ao desligar, o cadastro atual deixa de valer na hora. Para ligar de novo será preciso refazer o cadastro.
               </AlertDescription>
             </Alert>
 
@@ -170,10 +162,10 @@ export function Budget2faPage() {
                 className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4"
               >
                 <p id="disable-2fa-title" className="text-sm font-medium text-destructive">
-                  Confirmar desativação do 2FA?
+                  Desligar o código de segurança?
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Orçamentos protegidos não poderão validar códigos até que um novo segredo seja gerado e ativado. Desativar exige novo cadastro para reativar.
+                  Os orçamentos protegidos não poderão ser aprovados até que o código seja ligado de novo, com um novo cadastro.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -183,7 +175,7 @@ export function Budget2faPage() {
                     onClick={() => disableMutation.mutate()}
                   >
                     <ShieldOff className="size-4" aria-hidden="true" />
-                    {disableMutation.isPending ? "Desativando…" : "Confirmar desativação"}
+                    {disableMutation.isPending ? "Desligando…" : "Desligar código"}
                   </Button>
                   <Button
                     type="button"
@@ -204,7 +196,7 @@ export function Budget2faPage() {
                   onClick={() => setConfirmDisable(true)}
                 >
                   <ShieldOff className="size-4" aria-hidden="true" />
-                  Desativar 2FA
+                  Desligar código de segurança
                 </Button>
               </div>
             )}
@@ -216,13 +208,13 @@ export function Budget2faPage() {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2">
                 <ShieldCheck className="size-5" aria-hidden="true" />
-                Cadastro de aplicativo autenticador (TOTP)
+                Ligar o código de segurança
               </CardTitle>
-              <Badge variant="secondary">2FA inativo</Badge>
+              <Badge variant="secondary">Desligado</Badge>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                Gere uma chave secreta para cadastrar manualmente no seu aplicativo autenticador e confirme com um código de 6 dígitos para ativar.
+                Para ligar, vamos mostrar um QR para você ler com o aplicativo autenticador. Depois, digite o código de 6 números que ele mostrar.
               </p>
               <div>
                 <Button
@@ -231,7 +223,7 @@ export function Budget2faPage() {
                   onClick={() => enrollMutation.mutate()}
                 >
                   <KeyRound className="size-4" aria-hidden="true" />
-                  {enrollMutation.isPending ? "Gerando segredo…" : "Gerar novo segredo"}
+                  {enrollMutation.isPending ? "Preparando…" : "Ligar código de segurança"}
                 </Button>
               </div>
             </CardContent>
@@ -242,19 +234,19 @@ export function Budget2faPage() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <KeyRound className="size-5" aria-hidden="true" />
-                  Inserir chave de configuração manualmente
+                  Cadastre no aplicativo
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-5">
                 <Alert>
-                  <AlertTitle>Guarde esta chave durante o cadastro</AlertTitle>
+                  <AlertTitle>Conclua o cadastro antes de sair desta tela</AlertTitle>
                   <AlertDescription>
-                    Este segredo só aparece uma vez e não é recuperável depois. Conclua a ativação abaixo antes de sair desta tela.
+                    Este QR só aparece uma vez e não dá para ver de novo. Termine o cadastro abaixo.
                   </AlertDescription>
                 </Alert>
 
                 <p className="text-sm text-muted-foreground">
-                  Abra seu app autenticador e escaneie o QR Code abaixo. Se preferir, escolha &apos;inserir chave de configuração&apos; / conta manual e digite a chave (tipo: baseada em tempo).
+                  Abra o aplicativo autenticador no celular e leia o QR abaixo.
                 </p>
 
                 <div className="flex flex-col items-center gap-2">
@@ -264,14 +256,16 @@ export function Budget2faPage() {
                       size={180}
                       level="M"
                       marginSize={0}
-                      aria-label="QR Code para cadastro do autenticador"
+                      aria-label="QR para cadastrar o aplicativo autenticador"
                     />
                   </div>
-                  <span className="text-xs text-muted-foreground">Escaneie com o app autenticador</span>
+                  <span className="text-xs text-muted-foreground">Leia com o aplicativo autenticador</span>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="budget-2fa-secret">Ou insira a chave manualmente (Base32)</Label>
+                <details className="rounded-lg border p-3">
+                <summary className="cursor-pointer text-sm font-medium">Não consegue ler o QR? Digite a chave</summary>
+                <div className="mt-3 space-y-2">
+                  <Label htmlFor="budget-2fa-secret">Chave para digitar no aplicativo</Label>
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <code
                       id="budget-2fa-secret"
@@ -299,40 +293,11 @@ export function Budget2faPage() {
                     </Button>
                   </div>
                 </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="budget-2fa-otpauth">URI otpauth</Label>
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-                    <pre
-                      id="budget-2fa-otpauth"
-                      className="flex-1 select-all overflow-x-auto whitespace-pre-wrap break-all rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs text-muted-foreground"
-                    >
-                      {enrollment.otpauth_uri}
-                    </pre>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() =>
-                        void copyToClipboard(
-                          enrollment.otpauth_uri,
-                          "uri",
-                          "URI otpauth copiada para a área de transferência.",
-                        )
-                      }
-                    >
-                      {copiedField === "uri" ? (
-                        <Check className="size-4" aria-hidden="true" />
-                      ) : (
-                        <Copy className="size-4" aria-hidden="true" />
-                      )}
-                      {copiedField === "uri" ? "Copiado" : "Copiar URI"}
-                    </Button>
-                  </div>
-                </div>
+                </details>
 
                 <form onSubmit={handleActivateSubmit} className="space-y-3 border-t border-border pt-4">
                   <div className="max-w-xs space-y-1.5">
-                    <Label htmlFor="budget-2fa-code">Código de verificação (6 dígitos)</Label>
+                    <Label htmlFor="budget-2fa-code">Código de 6 números do aplicativo</Label>
                     <Input
                       id="budget-2fa-code"
                       inputMode="numeric"
@@ -352,7 +317,7 @@ export function Budget2faPage() {
                     disabled={activateMutation.isPending || code.length !== 6}
                   >
                     <ShieldCheck className="size-4" aria-hidden="true" />
-                    {activateMutation.isPending ? "Ativando…" : "Ativar"}
+                    {activateMutation.isPending ? "Ligando…" : "Ligar"}
                   </Button>
                 </form>
               </CardContent>

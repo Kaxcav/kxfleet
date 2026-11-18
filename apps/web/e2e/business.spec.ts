@@ -54,7 +54,7 @@ test("erro oferece retry e dados stale exibem aviso", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Não foi possível carregar os dados")).toBeVisible();
   await page.getByRole("button", { name: "Tentar novamente" }).click();
-  await expect(page.getByRole("heading", { name: "Hoje" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Início" })).toBeVisible();
   await page.unroute("http://127.0.0.1:8080/v1/today**");
   await page.route("http://127.0.0.1:8080/v1/today**", async (route) => route.fulfill({ json: { summary: { checklists_today: 0, expected: 0, rejected_today: 0, critical_nc_open: 0, vehicles_blocked: 0, vehicles_overdue: 0 }, attention: [], recent_checklists: [], alerts_open: [], generated_at: new Date().toISOString(), data_version: 1, freshness_s: 91 } }));
   await page.reload();
@@ -63,7 +63,7 @@ test("erro oferece retry e dados stale exibem aviso", async ({ page }) => {
 
 test("KPIs de Hoje não herdam um período diferente da URL", async ({ page }) => {
   await page.goto("/?period=30d&from=2026-10-01&to=2026-10-31");
-  await page.getByRole("link", { name: "Vistorias hoje: 312/348" }).click();
+  await page.getByRole("link", { name: /Checklists feitos hoje/ }).click();
   const url = new URL(page.url());
   expect(url.pathname).toBe("/checklists");
   expect(url.searchParams.get("period")).toBe("today");
@@ -112,7 +112,7 @@ test("alertas carregam a próxima página keyset", async ({ page }) => {
 });
 
 const accessibilityRoutes = [
-  { path: "/", heading: "Hoje" },
+  { path: "/", heading: "Início" },
   { path: "/indicadores", heading: "Indicadores" },
   { path: "/checklists", heading: "Vistorias" },
   { path: "/checklists/checklist-e2e", heading: "Vistoria ABC1D23" },
