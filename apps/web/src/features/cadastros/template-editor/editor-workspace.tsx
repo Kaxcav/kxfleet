@@ -1,0 +1,128 @@
+import { useState } from "react";
+import { DndContext, KeyboardSensor, PointerSensor, closestCorners, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { ArrowLeft, ClipboardList, Lock, Plus, Save, Send, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, EmptyState } from "ui";
+import { api } from "../../../lib/api";
+import { unwrap, type Schema } from "../../shared/api";
+import { PageHeader } from "../../shared/states";
+import { SectionCard } from "./section-card";
+import { changeItemType, fromSchema, jumpTargetsAfter, newItem, newSection, patchConfig, patchItem, sanitizeJumps, toSchema, validationMessage } from "./schema";
+import type { CustomFieldOption, EditorSection, SectionCallbacks } from "./types";
+
+interface EditorWorkspaceProps {
+  templateId: string;
+  templateName: string;
+  draft: Schema["TemplateVersion"];
+  categories: Schema["NCCategory"][];
+  customFields: CustomFieldOption[] | undefined;
+  onNewDraft(): void;
+  creatingNext: boolean;
+}
+
+export function EditorWorkspace({ templateId, templateName, draft, categories, customFields, onNewDraft, creatingNext }: EditorWorkspaceProps) {
+  const queryClient = useQueryClient();
+  const [doc] = useState(() => fromSchema(draft.schema));
+  const [sections, setSections] = useState<EditorSection[]>(doc.sections);
+  const [versionStatus, setVersionStatus] = useState(draft.status);
+  const [dirty, setDirty] = useState(false);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const editable = versionStatus === "draft";
+  const problem = validationMessage(sections, categories.map((category) => category.code));
+
+  const commit = (next: EditorSection[]) => { setSections(next); setDirty(true); };
+  /** Operações estruturais (remover/reordenar): limpa saltos que ficaram inválidos e avisa. */
+  const commitStructural = (next: EditorSection[]) => {
+    const { sections: clean, cleared } = sanitizeJumps(next);
+    commit(clean);
+    for (const message of cleared) toast.warning(message);
+  };
+  const mapItem = (itemId: string, update: (def: EditorSection["items"][number]["def"]) => EditorSection["items"][number]["def"]) =>
+    commit(sections.map((section) => ({ ...section, items: section.items.map((item) => (item.id === itemId ? { ...item, def: update(item.def) } : item)) })));
+
+  const callbacks: SectionCallbacks = {
+    updateSection: (id, patch) => commit(sections.map((section) => (section.id === id ? { ...section, ...patch } : section))),
+    removeSection: (id) => commitStructural(sections.filter((section) => section.id !== id)),
+    updateItem: (itemId, patch) => mapItem(itemId, (def) => patchItem(def, patch)),
+    updateConfig: (itemId, patch) => mapItem(itemId, (def) => patchConfig(def, patch)),
+    changeType: (itemId, type) => mapItem(itemId, (def) => changeItemType(def, type)),
+    removeItem: (itemId) => commitStructural(sections.map((section) => ({ ...section, items: section.items.filter((item) => item.id !== itemId) }))),
+    addItem: (sectionId) => commit(sections.map((section) => (section.id === sectionId ? { ...section, items: [...section.items, newItem()] } : section))),
+  };
+
+  const save = useMutation({
+    mutationFn: async (publishAfterSaving: boolean) => {
+      const saved = await unwrap(api.PATCH("/templates/{id}/versions/{v}", { params: { path: { id: templateId, v: draft.version } }, body: toSchema({ extras: doc.extras, sections }) }));
+      if (!publishAfterSaving) return saved;
+      return unwrap(api.POST("/templates/{id}/versions/{v}/publish", { params: { path: { id: templateId, v: draft.version } } }));
+    },
+    onSuccess: (version, publishAfterSaving) => {
+      setVersionStatus(version.status);
+      setDirty(false);
+      queryClient.setQueryData(["template-draft", templateId], version);
+      void queryClient.invalidateQueries({ queryKey: ["templates"] });
+      void queryClient.invalidateQueries({ queryKey: ["reference"] });
+      toast.success(publishAfterSaving ? `Versão ${version.version} publicada e disponibilizada no aplicativo.` : "Rascunho salvo.");
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const dragEnd = ({ active, over }: DragEndEvent) => {
+    if (!editable || !over || active.id === over.id) return;
+    if (active.data.current?.type === "section") {
+      commitStructural(arrayMove(sections, sections.findIndex((section) => section.id === active.id), sections.findIndex((section) => section.id === over.id)));
+      return;
+    }
+    if (active.data.current?.type !== "item") return;
+    const sourceId = String(active.data.current.sectionId);
+    const targetId = over.data.current?.type === "item" ? String(over.data.current.sectionId) : String(over.id);
+    const sourceIndex = sections.findIndex((section) => section.id === sourceId);
+    const targetIndex = sections.findIndex((section) => section.id === targetId);
+    const source = sections[sourceIndex];
+    const target = sections[targetIndex];
+    if (!source || !target) return;
+    const oldIndex = source.items.findIndex((item) => item.id === active.id);
+    if (oldIndex < 0) return;
+    if (sourceIndex === targetIndex) {
+      const newIndex = target.items.findIndex((item) => item.id === over.id);
+      if (newIndex < 0) return;
+      commitStructural(sections.map((section, index) => (index === sourceIndex ? { ...section, items: arrayMove(section.items, oldIndex, newIndex) } : section)));
+      return;
+    }
+    const moved = source.items[oldIndex];
+    if (!moved) return;
+    const overIndex = target.items.findIndex((item) => item.id === over.id);
+    const insertionIndex = overIndex < 0 ? target.items.length : overIndex;
+    commitStructural(sections.map((section, index) => {
+      if (index === sourceIndex) return { ...section, items: section.items.filter((item) => item.id !== active.id) };
+      if (index === targetIndex) return { ...section, items: [...section.items.slice(0, insertionIndex), moved, ...section.items.slice(insertionIndex)] };
+      return section;
+    }));
+  };
+
+  const totalItems = sections.reduce((total, section) => total + section.items.length, 0);
+  // Contagem real de itens sigilosos (sem selo falso de conformidade).
+  const confidentialCount = sections.reduce((total, section) => total + section.items.filter((item) => item.def.confidential).length, 0);
+
+  return <div>
+    <Button variant="ghost" size="sm" className="mb-3" asChild><Link to="/cadastros/templates"><ArrowLeft aria-hidden="true" />Voltar para templates</Link></Button>
+    <PageHeader title={templateName} description={`Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.`} actions={<>{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(problem) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || Boolean(problem)} onClick={() => save.mutate(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button>}</>} />
+
+    <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <Card className="border-status-ok/30 bg-status-ok/10"><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold">Itens sigilosos</p><p className="mt-1 font-mono text-2xl font-bold">{confidentialCount}</p></div><ShieldCheck className="size-8 text-status-ok opacity-80" aria-hidden="true" /></CardContent></Card>
+      <Card><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold text-muted-foreground">Itens públicos</p><p className="mt-1 font-mono text-2xl font-bold">{totalItems - confidentialCount}</p></div><ClipboardList className="size-8 text-muted-foreground opacity-30" aria-hidden="true" /></CardContent></Card>
+      <Card className="border-status-fail/30 bg-status-fail/10 sm:col-span-2"><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold text-status-fail">Itens sigilosos (Cofre AES-256-GCM)</p><p className="mt-1 font-mono text-2xl font-bold text-status-fail">{confidentialCount}</p></div><Lock className="size-8 text-status-fail opacity-80" aria-hidden="true" /></CardContent></Card>
+    </div>
+
+    {!editable ? <Alert className="mb-4"><AlertTitle>Versão {versionStatus === "published" ? "publicada" : "substituída"}</AlertTitle><AlertDescription>Esta versão está somente para leitura. Crie um novo rascunho para continuar editando sem alterar o histórico.</AlertDescription></Alert> : null}
+    {dirty && editable ? <p className="mb-4 text-sm text-muted-foreground" role="status">Há alterações ainda não salvas.</p> : null}
+    {problem && dirty && editable ? <Alert variant="destructive" className="mb-4"><AlertTitle>Revise o template</AlertTitle><AlertDescription>{problem}</AlertDescription></Alert> : null}
+    {sections.length === 0
+      ? <EmptyState icon={ClipboardList} title="O template está vazio" description="Adicione a primeira seção para começar a montar a vistoria." action={<Button disabled={!editable} onClick={() => commit([newSection()])}><Plus aria-hidden="true" />Adicionar seção</Button>} />
+      : <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={dragEnd}><SortableContext items={sections.map((section) => section.id)} strategy={verticalListSortingStrategy}><div className="space-y-4">{sections.map((section) => <SectionCard key={section.id} section={section} categories={categories} customFields={customFields} targetsFor={(itemId) => jumpTargetsAfter(sections, itemId)} disabled={!editable} callbacks={callbacks} />)}</div></SortableContext></DndContext>}
+    {editable ? <div className="mt-4 flex flex-wrap items-center gap-3"><Button variant="outline" onClick={() => commit([...sections, newSection()])}><Plus aria-hidden="true" />Adicionar seção</Button><Badge variant="secondary">{sections.length} seção(ões) · {totalItems} item(ns)</Badge></div> : null}
+  </div>;
+}

@@ -5,11 +5,12 @@ import { ArrowLeft, FileDown, MapPin, ShieldAlert, Lock, Eye } from "lucide-reac
 import { toast } from "sonner";
 import { Button, Card, CardContent, CardHeader, CardTitle, ChecklistItemRow, PhotoLightbox, Separator, StatusBadge, Badge, Input } from "ui";
 import { api, apiBaseUrl } from "../../lib/api";
-import { unwrap, useBusinessContext, type ChecklistDetail } from "../shared/api";
+import { unwrap, useBusinessContext, type ChecklistDetail, type Schema } from "../shared/api";
 import { downloadFile } from "../shared/download";
 import { ErrorState, formatDateTime, PageHeader, PageSkeleton } from "../shared/states";
 import { ChecklistMap } from "./checklist-map";
 import { LGPD_CATEGORIES } from "../../lib/enterprise-lgpd";
+import { describeItemValue } from "./item-value";
 
 const sectionLabels: Record<string, string> = { cabine: "Cabine", seguranca: "Segurança", exterior: "Exterior", documentos: "Documentos", pneus: "Pneus e rodas" };
 const MASK_PLACEHOLDER = "•••••••••••• [SIGILOSO LGPD]";
@@ -28,6 +29,16 @@ export function ChecklistDetailPage() {
   const [breakGlassReason, setBreakGlassReason] = useState("");
 
   const query = useQuery({ queryKey: ["checklist", tenantId, id], queryFn: () => unwrap(api.GET("/checklists/{id}", { params: { path: { id } } })) });
+  // Schema da versão do template (via /sync/reference, só versões recentes) para traduzir códigos de
+  // opção em rótulos. Sem ele, a resposta mostra os códigos como a API devolveu.
+  const reference = useQuery({ queryKey: ["reference", tenantId], queryFn: () => unwrap(api.GET("/sync/reference", { params: { query: {} } })), retry: false });
+  const itemDefs = useMemo(() => {
+    const versionId = query.data?.checklist.template_version_id;
+    const defs = new Map<string, Schema["TemplateItemDef"]>();
+    const version = reference.data?.templates.flatMap((entry) => entry.versions).find((candidate) => candidate.id === versionId);
+    for (const section of version?.schema.sections ?? []) for (const item of section.items) defs.set(`${section.code}/${item.code}`, item);
+    return defs;
+  }, [query.data, reference.data]);
   const pdf = useMutation({ mutationFn: () => downloadFile(`${apiBaseUrl()}/checklists/${id}/pdf`, `vistoria-${id}.pdf`), onError: (error) => toast.error(error.message) });
 
   const reveal = useMutation({
@@ -143,7 +154,7 @@ export function ChecklistDetailPage() {
           )}
 
           <Card><CardHeader><CardTitle>Resumo</CardTitle></CardHeader><CardContent><dl className="grid gap-4 sm:grid-cols-2"><div><dt className="text-xs text-muted-foreground">Inspetor</dt><dd className="mt-1 text-sm">{checklist.inspector_name ?? "Não identificado"}</dd></div><div><dt className="text-xs text-muted-foreground">Odômetro</dt><dd className="mt-1 font-mono text-sm tabular-nums">{checklist.odometer_km !== undefined && checklist.odometer_km !== null ? `${new Intl.NumberFormat("pt-BR").format(checklist.odometer_km)} km` : "—"}</dd></div><div><dt className="text-xs text-muted-foreground">Início</dt><dd className="mt-1 text-sm">{formatDateTime(checklist.started_at)}</dd></div><div><dt className="text-xs text-muted-foreground">Envio</dt><dd className="mt-1 text-sm">{formatDateTime(checklist.submitted_at)}</dd></div></dl><Separator className="my-4" /><div className="flex flex-wrap gap-2">{data.vehicles.map((vehicle) => <Link key={vehicle.vehicle_id} to="/veiculos/$id" params={{ id: vehicle.vehicle_id }} className="rounded-md border px-3 py-2 font-mono text-sm font-semibold hover:bg-accent"><span className="mr-2 font-sans text-xs font-normal text-muted-foreground">{vehicle.role === "primary" ? "Cavalo" : "Carreta"}</span>{vehicle.plate ?? vehicle.vehicle_id}</Link>)}</div></CardContent></Card>
-          <Card><CardHeader><CardTitle>Itens da vistoria</CardTitle></CardHeader><CardContent>{[...sections.entries()].map(([section, items]) => <section key={section} className="mb-6 last:mb-0"><h3 className="border-b pb-2 text-sm font-semibold">{sectionLabels[section] ?? section.replaceAll("_", " ")}</h3><div className="divide-y">{items.map((item) => <ChecklistItemRow key={`${item.section_code}-${item.item_code}`} item={item} photos={data.photos.filter((photo) => photo.item_code === item.item_code)} onPhotoClick={openPhoto} />)}</div></section>)}</CardContent></Card>
+          <Card><CardHeader><CardTitle>Itens da vistoria</CardTitle></CardHeader><CardContent>{[...sections.entries()].map(([section, items]) => <section key={section} className="mb-6 last:mb-0"><h3 className="border-b pb-2 text-sm font-semibold">{sectionLabels[section] ?? section.replaceAll("_", " ")}</h3><div className="divide-y">{items.map((item) => { const def = itemDefs.get(`${item.section_code}/${item.item_code}`); return <ChecklistItemRow key={`${item.section_code}-${item.item_code}`} item={{ ...item, label: def?.label, value_text: describeItemValue(item, def), value_number: null }} photos={data.photos.filter((photo) => photo.item_code === item.item_code)} onPhotoClick={openPhoto} />; })}</div></section>)}</CardContent></Card>
           <Card><CardHeader><CardTitle>Não conformidades</CardTitle></CardHeader><CardContent>{data.nonconformities.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma NC foi aberta nesta vistoria.</p> : <ul className="divide-y">{data.nonconformities.map((nc) => <li key={nc.id} className="flex flex-wrap items-center gap-2 py-3 first:pt-0 last:pb-0"><span className="font-medium">{nc.item_code.replaceAll("_", " ")}</span><StatusBadge status={nc.severity} /><StatusBadge status={nc.status} /><span className="ml-auto text-xs text-muted-foreground">{nc.nc_category_code ?? "Sem categoria"}</span></li>)}</ul>}</CardContent></Card>
         </div>
         <aside className="space-y-6">
