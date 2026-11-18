@@ -1,0 +1,109 @@
+/** Cliente do quadro Kanban configurável (`/ops/boards`): etapas, cartões, etiquetas, tarefas e comentários. */
+import { requestOpsStrict, type Criticality, type KanbanCard, type KanbanComment, type OffenderMetric, type ServiceOrderStep } from "../ops-api";
+
+export type StageStep = Exclude<ServiceOrderStep, "cancelled">;
+export type DurationUnit = "days" | "hours" | "minutes";
+export type DueState = "none" | "on_time" | "near" | "late" | "done";
+export type SlaState = "none" | "on_time" | "near" | "late";
+
+export interface BoardLabel { id: string; name: string; color: string }
+export interface BoardMember { id: string; name: string }
+export interface BoardTask { id: string; title: string; done: boolean; due_at?: string; overdue: boolean }
+export type BoardComment = KanbanComment;
+
+export interface BoardStage {
+  id: string;
+  title: string;
+  position: number;
+  step: StageStep;
+  color: string;
+  sla_minutes: number | null;
+  sla_value: number | null;
+  sla_unit: DurationUnit;
+  wip_limit: number | null;
+  /** Todos os cartões da etapa, sem filtro. */
+  card_count: number;
+  avg_minutes_in_stage: number | null;
+  overdue_count: number;
+}
+
+export interface BoardCard extends Omit<KanbanCard, "comments"> {
+  comments: BoardComment[];
+  /** Data de entrega (RFC3339); ausente = sem data. */
+  due_at?: string;
+  due_state: DueState;
+  /** Negativo = atrasado há N minutos. */
+  due_remaining_minutes: number | null;
+  sla_state: SlaState;
+  sla_limit_minutes: number | null;
+  time_in_stage_minutes: number;
+  time_in_process_minutes: number;
+  last_moved_at: string;
+  labels: BoardLabel[];
+  tasks: BoardTask[];
+  tasks_total: number;
+  tasks_done: number;
+  tasks_overdue: number;
+  comments_count: number;
+}
+
+export interface Board {
+  id: string;
+  tenant_id: string;
+  name: string;
+  description: string;
+  kind: "maintenance";
+  columns: BoardStage[];
+  cards: BoardCard[];
+}
+
+export interface DeadlineRule { sla_near_percent: number; due_near_percent: number }
+
+export interface BoardsResponse {
+  items: Board[];
+  offenders: OffenderMetric[];
+  labels: BoardLabel[];
+  members: BoardMember[];
+  deadline_rule: DeadlineRule;
+}
+
+export interface StageCreateInput { name?: string; color?: string; step?: StageStep; side: "left" | "right"; relative_to: string }
+export interface StagePatch {
+  name?: string;
+  color?: string;
+  step?: StageStep;
+  sla_value?: number | null;
+  sla_unit?: DurationUnit;
+  wip_limit?: number | null;
+}
+export interface CardPatch { delivery_at?: string | null; label_ids?: string[] }
+export interface AssetOption { id: string; plate: string; description: string; unit_name: string }
+export type { Criticality };
+
+const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
+const base = "/ops/boards";
+
+export const boardsApi = {
+  list: (queryString: string) => requestOpsStrict<BoardsResponse>(`${base}${queryString}`),
+
+  createStage: (input: StageCreateInput) => requestOpsStrict<{ stages: BoardStage[] }>(`${base}/stages`, json("POST", input)),
+  patchStage: (id: string, patch: StagePatch) => requestOpsStrict<{ stages: BoardStage[] }>(`${base}/stages/${id}`, json("PATCH", patch)),
+  moveStage: (id: string, direction: "left" | "right") => requestOpsStrict<{ stages: BoardStage[] }>(`${base}/stages/${id}/move`, json("POST", { direction })),
+  deleteStage: (id: string) => requestOpsStrict<{ ok: true }>(`${base}/stages/${id}`, json("DELETE")),
+
+  moveCard: (boardId: string, cardId: string, columnId: string) => requestOpsStrict<BoardCard>(`${base}/${boardId}/cards/${cardId}/move`, json("POST", { column_id: columnId })),
+  createCard: (boardId: string, vehicleId: string) => requestOpsStrict<BoardCard>(`${base}/${boardId}/cards`, json("POST", { vehicle_id: vehicleId })),
+  searchAssets: (q: string) => requestOpsStrict<{ items: AssetOption[] }>(`${base}/assets/search`, json("POST", { q })),
+  patchCard: (boardId: string, cardId: string, patch: CardPatch) => requestOpsStrict<BoardCard>(`${base}/${boardId}/cards/${cardId}`, json("PATCH", patch)),
+
+  addComment: (boardId: string, cardId: string, body: string, mentionIds: string[]) =>
+    requestOpsStrict<BoardComment>(`${base}/${boardId}/cards/${cardId}/comments`, json("POST", { body, mention_ids: mentionIds })),
+  addTask: (boardId: string, cardId: string, title: string, dueAt?: string) =>
+    requestOpsStrict<BoardTask>(`${base}/${boardId}/cards/${cardId}/tasks`, json("POST", { title, due_at: dueAt })),
+  toggleTask: (boardId: string, cardId: string, taskId: string) => requestOpsStrict<BoardTask>(`${base}/${boardId}/cards/${cardId}/tasks/${taskId}/toggle`, json("POST")),
+  deleteTask: (boardId: string, cardId: string, taskId: string) => requestOpsStrict<{ ok: true }>(`${base}/${boardId}/cards/${cardId}/tasks/${taskId}`, json("DELETE")),
+
+  createLabel: (input: { name: string; color: string }) => requestOpsStrict<BoardLabel>(`${base}/labels`, json("POST", input)),
+  updateLabel: (id: string, patch: { name?: string; color?: string }) => requestOpsStrict<BoardLabel>(`${base}/labels/${id}`, json("PATCH", patch)),
+  deleteLabel: (id: string) => requestOpsStrict<{ ok: true }>(`${base}/labels/${id}`, json("DELETE")),
+};

@@ -359,47 +359,63 @@ func (s *Service) AdvanceServiceOrder(ctx context.Context, scope kxdb.Scope, id,
 		return ServiceOrderItem{}, friendly("Etapa inválida.")
 	}
 	var out ServiceOrderItem
-	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		var current, vehicleID string
-		if err := tx.QueryRow(ctx, `select step, vehicle_id::text from service_orders where id = $1::uuid for update`, id).Scan(&current, &vehicleID); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrNotFound
-			}
-			return mapWriteError(err)
-		}
-		if current == "cancelled" {
-			return friendly("Esta O.S. foi cancelada e não muda mais de etapa.")
-		}
-		_, err := tx.Exec(ctx, `
-		  update service_orders
-		     set step = $2,
-		         completed_at = case when $2 = 'completed' then now() else completed_at end,
-		         updated_at = now()
-		   where id = $1::uuid`, id, step)
-		if err != nil {
-			return mapWriteError(err)
-		}
-		if current != step {
-			if err := insertHistory(ctx, tx, scope, id, "", "step_changed", current, step, ""); err != nil {
-				return err
-			}
-			if step == "completed" {
-				if err := emitWorkOrderEvent(ctx, tx, scope, "work_order.done", id, vehicleID, nil); err != nil {
-					return err
-				}
-				// preventiva concluída: grava a data e a KM da última preventiva (preventive_orders.go)
-				if err := s.recordPreventiveOrderDone(ctx, tx, scope, id); err != nil {
-					return err
-				}
-			}
-		}
-		out, err = scanServiceOrder(tx.QueryRow(ctx, serviceOrderSelect+` where o.id = $1::uuid`, id))
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) (err error) {
+		out, err = s.advanceServiceOrderTx(ctx, tx, scope, id, step, "")
 		return err
 	})
 	if err != nil {
 		return ServiceOrderItem{}, err
 	}
 	return out, nil
+}
+
+// advanceServiceOrderTx é o miolo de AdvanceServiceOrder, dentro de uma transação já aberta.
+// stageID != "" também escolhe a etapa do quadro (tem de ser da situação informada); vazio deixa o
+// gatilho do banco levar a O.S. para a primeira etapa da nova situação.
+func (s *Service) advanceServiceOrderTx(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, id, step, stageID string) (ServiceOrderItem, error) {
+	var current, currentStage, vehicleID string
+	if err := tx.QueryRow(ctx, `select step, coalesce(stage_id::text, ''), vehicle_id::text from service_orders where id = $1::uuid for update`, id).Scan(&current, &currentStage, &vehicleID); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ServiceOrderItem{}, ErrNotFound
+		}
+		return ServiceOrderItem{}, mapWriteError(err)
+	}
+	if current == "cancelled" {
+		return ServiceOrderItem{}, friendly("Esta O.S. foi cancelada e não muda mais de etapa.")
+	}
+	_, err := tx.Exec(ctx, `
+	  update service_orders
+	     set step = $2,
+	         stage_id = case when $3 = '' then stage_id else $3::uuid end,
+	         completed_at = case when $2 = 'completed' then now() else completed_at end,
+	         updated_at = now()
+	   where id = $1::uuid`, id, step, stageID)
+	if err != nil {
+		return ServiceOrderItem{}, mapWriteError(err)
+	}
+	if current != step {
+		if err := insertHistory(ctx, tx, scope, id, "", "step_changed", current, step, ""); err != nil {
+			return ServiceOrderItem{}, err
+		}
+		if step == "completed" {
+			if err := emitWorkOrderEvent(ctx, tx, scope, "work_order.done", id, vehicleID, nil); err != nil {
+				return ServiceOrderItem{}, err
+			}
+			// preventiva concluída: grava a data e a KM da última preventiva (preventive_orders.go)
+			if err := s.recordPreventiveOrderDone(ctx, tx, scope, id); err != nil {
+				return ServiceOrderItem{}, err
+			}
+		}
+	} else if stageID != "" && stageID != currentStage {
+		// troca de etapa dentro da mesma situação: o histórico guarda os nomes das etapas
+		var fromName, toName string
+		_ = tx.QueryRow(ctx, `select coalesce((select name from board_stages where id = nullif($1, '')::uuid), '')`, currentStage).Scan(&fromName)
+		_ = tx.QueryRow(ctx, `select coalesce((select name from board_stages where id = $1::uuid), '')`, stageID).Scan(&toName)
+		if err := insertHistory(ctx, tx, scope, id, "", "step_changed", fromName, toName, "etapa do quadro"); err != nil {
+			return ServiceOrderItem{}, err
+		}
+	}
+	return scanServiceOrder(tx.QueryRow(ctx, serviceOrderSelect+` where o.id = $1::uuid`, id))
 }
 
 // ListParts devolve o catálogo técnico e as requisições do tenant.

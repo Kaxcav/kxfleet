@@ -442,7 +442,7 @@ func TestBoardSettingsAndCards(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 90, *got[0].SLAMinutes)
 	require.Equal(t, 4, *got[0].WIPLimit)
-	require.Equal(t, "triagem", got[0].ColumnID)
+	require.Equal(t, boards[0].Columns[0].ID, got[0].ColumnID)
 	require.Equal(t, 90, *got[1].SLAMinutes)
 	require.Nil(t, got[1].WIPLimit)
 	require.Nil(t, got[2].SLAMinutes)
@@ -500,7 +500,7 @@ func TestBoardSettingsAndCards(t *testing.T) {
 	require.NotEmpty(t, card.SLADueAt, "a O.S. tem prazo próprio (sla_hours)")
 
 	// mover devolve exatamente o cartão que a listagem devolve depois
-	moved, err := svc.MoveCard(ctx, f.scopeA, card.ID, "execucao")
+	moved, err := svc.MoveCard(ctx, f.scopeA, card.ID, stageOfStep(t, boards[0].Columns, "in_progress"))
 	require.NoError(t, err)
 	boards, _, err = svc.ListKanban(ctx, f.scopeA)
 	require.NoError(t, err)
@@ -511,7 +511,7 @@ func TestBoardSettingsAndCards(t *testing.T) {
 		}
 	}
 	require.Equal(t, listed, moved)
-	require.Equal(t, "execucao", moved.ColumnID)
+	require.Equal(t, stageOfStep(t, boards[0].Columns, "in_progress"), moved.ColumnID)
 
 	// cancelada aparece na última coluna com a marca; some depois de 48 h
 	_, err = svc.CancelServiceOrder(ctx, f.scopeA, o.ID, "erro de cadastro")
@@ -524,7 +524,7 @@ func TestBoardSettingsAndCards(t *testing.T) {
 			listed = c
 		}
 	}
-	require.Equal(t, "liberado", listed.ColumnID)
+	require.Equal(t, stageOfStep(t, boards[0].Columns, "completed"), listed.ColumnID)
 	require.True(t, listed.Cancelled)
 	require.False(t, listed.SLABreached)
 	_, err = f.env.pools.Worker.Exec(ctx, `update service_orders set cancelled_at = now() - interval '49 hours' where id = $1`, o.ID)
@@ -713,11 +713,11 @@ func TestServiceOrderRoutes(t *testing.T) {
 	board := out["items"].([]any)[0].(map[string]any)
 	require.EqualValues(t, 120, board["columns"].([]any)[0].(map[string]any)["sla_minutes"])
 	card := board["cards"].([]any)[0].(map[string]any)
-	require.NotContains(t, card, "tasks", "lista de tarefas que nunca existiu saiu do cartão")
+	require.Equal(t, []any{}, card["tasks"], "a lista de tarefas é real (tabela service_order_tasks): vazia enquanto ninguém cria")
 	require.NotContains(t, card, "priority")
 	require.Equal(t, "high", card["criticality"])
 
-	// a rota de marcar tarefa (sempre dava erro) não existe mais
+	// a rota de marcar tarefa agora existe de verdade; cartão ou tarefa que não existe dá 404
 	code, _ = call(http.MethodPost, "/boards/b/cards/c/tasks/t/toggle", nil)
 	require.True(t, code == http.StatusNotFound || code == http.StatusMethodNotAllowed, code)
 

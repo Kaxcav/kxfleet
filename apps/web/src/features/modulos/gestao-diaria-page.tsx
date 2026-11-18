@@ -1,16 +1,15 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
-import { AlertOctagon, ArrowRight, BellRing, CheckCircle2, Clock3, Columns3, MessageSquare, Settings2, Unlock, Wrench } from "lucide-react";
+import { AlertOctagon, BellRing, CheckCircle2, Unlock, Wrench } from "lucide-react";
 import {
   Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, CardDescription,
-  CardHeader, CardTitle, EmptyState, KpiTile, Label, Progress, Select, SelectContent,
-  SelectItem, SelectTrigger, SelectValue, StatusBadge, Table, TableBody, TableCell, TableHead,
+  CardHeader, CardTitle, EmptyState, KpiTile, Progress, StatusBadge, Table, TableBody, TableCell, TableHead,
   TableHeader, TableRow,
 } from "ui";
 import { api } from "../../lib/api";
 import { bootstrapQueryOptions } from "../../lib/auth";
-import { opsApi, type KanbanCard } from "../../lib/ops-api";
+import { opsApi } from "../../lib/ops-api";
 import {
   calendarDate, dateTimeEnd, dateTimeStart, invalidateBusiness, unwrap,
   useBusinessContext, type Nonconformity,
@@ -22,37 +21,28 @@ import { routeWithSearch } from "../shared/links";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDate, formatDateTime, FreshnessWarning, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
-import { averageHoursInStage, formatDecimal, formatPercent, STAGE_TITLES, stageCapacityLabel } from "./module-utils";
+import { formatDecimal, formatPercent } from "./module-utils";
 import { TOUR } from "../treinamento/tour-ids";
 import { invalidateOrders, useOsAccess, useOsDetailRoute } from "./os/os-data";
-import { OsCardSummary } from "./os/os-card";
+import { QuadroKanban } from "./quadro/quadro-kanban";
 import { OsDetailDialog } from "./os/os-detail";
-import { StepSettingsDialog } from "./os/os-step-settings";
-import { cardCanMove, formatMinutes, workOrderFromNcErrorMessage } from "./os/os-logic";
+import { workOrderFromNcErrorMessage } from "./os/os-logic";
 import { notifyOrderCreated } from "./os/os-notify";
 
 type NcAction = "work_order" | "resolved";
-interface CardMutation { boardId: string; cardId: string }
-interface MoveCardMutation extends CardMutation { columnId: string }
-interface CommentMutation extends CardMutation { body: string }
-
 type PendingConfirm =
   | { type: "resolve"; nc: Nonconformity }
-  | { type: "unblock"; vehicleId: string; plate: string }
-  | { type: "move"; boardId: string; cardId: string; columnId: string; plate: string; columnTitle: string };
+  | { type: "unblock"; vehicleId: string; plate: string };
 
 export function GestaoDiariaPage() {
   const search = useSearch({ strict: false });
   const queryClient = useQueryClient();
   const { tenantId, timeZone } = useBusinessContext();
-  const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const { canOperate, isAdmin } = useOsAccess();
+  const { canOperate } = useOsAccess();
   const detail = useOsDetailRoute();
   const bootstrapQuery = useQuery(bootstrapQueryOptions(search.tenant));
   const today = calendarDate(new Date(), timeZone);
-  const boardsQueryKey = ["ops-boards", tenantId] as const;
   const query = useQuery({
     queryKey: ["gestao-diaria", tenantId, search.unit, today],
     queryFn: async () => {
@@ -67,7 +57,7 @@ export function GestaoDiariaPage() {
     },
   });
   const boardsQuery = useQuery({
-    queryKey: boardsQueryKey,
+    queryKey: ["ops-boards", tenantId],
     queryFn: opsApi.listBoards,
   });
   const ncAction = useMutation({
@@ -93,47 +83,6 @@ export function GestaoDiariaPage() {
     onSuccess: (_result, variables) => { notify.success(`Ativo ${variables.plate} liberado para a operação.`); invalidateBusiness(queryClient); },
     onError: (error) => notify.error(error, "Não foi possível liberar o ativo."),
   });
-  const moveCard = useMutation({
-    mutationFn: ({ boardId, cardId, columnId }: MoveCardMutation) => opsApi.moveCard(boardId, cardId, columnId),
-    onSuccess: (card) => {
-      const columns = [...(boardsQuery.data?.items.find((board) => board.id === card.board_id)?.columns ?? [])].sort((a, b) => a.position - b.position);
-      const index = columns.findIndex((item) => item.id === card.column_id);
-      notify.success(`Cartão ${card.vehicle_plate} movido para ${STAGE_TITLES[index] ?? columns[index]?.title ?? "a nova etapa"}.`);
-    },
-    onError: (error) => notify.error(error, "Não foi possível mover o cartão."),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: boardsQueryKey }),
-  });
-  const addComment = useMutation({
-    mutationFn: ({ boardId, cardId, body }: CommentMutation) => opsApi.addCardComment(boardId, cardId, body),
-    onSuccess: (_comment, variables) => {
-      setCommentDrafts((current) => ({ ...current, [variables.cardId]: "" }));
-      notify.success("Comentário adicionado ao cartão.");
-    },
-    onError: (error) => notify.error(error, "Não foi possível adicionar o comentário."),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: boardsQueryKey }),
-  });
-
-  const submitComment = (event: FormEvent<HTMLFormElement>, boardId: string, card: KanbanCard) => {
-    event.preventDefault();
-    const body = (commentDrafts[card.id] ?? "").trim();
-    if (!body) {
-      notify.errorText("Escreva um comentário antes de enviar.");
-      return;
-    }
-    addComment.mutate({ boardId, cardId: card.id, body });
-  };
-
-  const requestMove = (boardId: string, card: KanbanCard, columns: { id: string; title: string }[], columnId: string) => {
-    const target = columns.find((item) => item.id === columnId);
-    if (!target) return;
-    // A última etapa libera o ativo: pede confirmação antes de mover.
-    if (columns[columns.length - 1]?.id === columnId) {
-      setPendingConfirm({ type: "move", boardId, cardId: card.id, columnId, plate: card.vehicle_plate, columnTitle: target.title });
-      return;
-    }
-    moveCard.mutate({ boardId, cardId: card.id, columnId });
-  };
-
   const renderConfirm = () => {
     const close = (open: boolean) => { if (!open) setPendingConfirm(null); };
     if (pendingConfirm?.type === "resolve") {
@@ -144,10 +93,6 @@ export function GestaoDiariaPage() {
     if (pendingConfirm?.type === "unblock") {
       const { vehicleId, plate } = pendingConfirm;
       return <ConfirmDialog open onOpenChange={close} title={`Liberar o ativo ${plate}?`} description="O bloqueio será retirado e o ativo volta a poder rodar. Confirme que o problema foi resolvido." confirmLabel="Liberar ativo" tone="default" pending={unblock.isPending} onConfirm={() => unblock.mutate({ vehicleId, plate }, { onSettled: () => setPendingConfirm(null) })} />;
-    }
-    if (pendingConfirm?.type === "move") {
-      const { boardId, cardId, columnId, plate, columnTitle } = pendingConfirm;
-      return <ConfirmDialog open onOpenChange={close} title={`Mover ${plate} para ${columnTitle}?`} description="Esta é a última etapa do quadro. Confirme que o ativo passou nos testes e está pronto." confirmLabel={`Mover para ${columnTitle}`} tone="default" pending={moveCard.isPending} onConfirm={() => moveCard.mutate({ boardId, cardId, columnId }, { onSettled: () => setPendingConfirm(null) })} />;
     }
     return null;
   };
@@ -163,10 +108,6 @@ export function GestaoDiariaPage() {
   const rejectionRate = data.summary.checklists_today > 0 ? (data.summary.rejected_today / data.summary.checklists_today) * 100 : 0;
   const units = (bootstrapQuery.data?.units ?? []).filter((unit) => !search.unit || unit.id === search.unit);
   const selectedUnitName = units.length === 1 ? units[0]?.name : undefined;
-  const boards = (boardsQuery.data?.items ?? []).map((board) => ({
-    ...board,
-    cards: board.cards.filter((card) => !search.unit || card.unit_id === search.unit),
-  }));
   const offenders = (boardsQuery.data?.offenders ?? []).filter((offender) => !selectedUnitName || offender.unit_name === selectedUnitName);
 
   return <div>
@@ -179,71 +120,7 @@ export function GestaoDiariaPage() {
       <KpiTile label="Reprovação no dia" value={formatPercent(rejectionRate)} intent="neutral" href={routeWithSearch("/checklists", search, { result: "rejected", period: "today", from: undefined, to: undefined })} />
     </section>
 
-    <Card className="mt-6">
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2"><Columns3 className="size-5" aria-hidden="true" />Quadro de manutenção</CardTitle>
-            <CardDescription className="mt-1.5">Cada cartão é uma O.S. ou uma não conformidade que ainda espera O.S. Quando a empresa define a meta de tempo e as vagas de uma etapa, elas aparecem no alto da coluna.</CardDescription>
-          </div>
-          {isAdmin ? <Button variant="outline" onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" />Configurar metas das etapas</Button> : null}
-        </div>
-      </CardHeader>
-      <CardContent>
-        {boardsQuery.isPending ? <div className="rounded-lg border p-6 text-sm text-muted-foreground" role="status">Carregando o quadro...</div> : null}
-        {boardsQuery.error ? <Alert variant="destructive"><AlertTitle>Não foi possível carregar o quadro</AlertTitle><AlertDescription>{friendlyError(boardsQuery.error)} <Button variant="link" onClick={() => void boardsQuery.refetch()}>Tentar novamente</Button></AlertDescription></Alert> : null}
-        {!boardsQuery.isPending && !boardsQuery.error && boards.length === 0 ? <EmptyState title="Nenhum quadro de manutenção" description="Sua empresa ainda não tem um quadro configurado. Peça a um administrador para criar o quadro." /> : null}
-        <div className="space-y-6">
-          {boards.map((board) => {
-            const columns = [...board.columns].sort((a, b) => a.position - b.position).map((column, index) => ({ ...column, title: STAGE_TITLES[index] ?? column.title }));
-            return <section key={board.id} aria-label={board.name}>
-              <div className="mb-4"><h3 className="font-medium">{board.name}</h3></div>
-              <div className="flex items-stretch gap-4 overflow-x-auto pb-3">
-                {columns.map((column, columnIndex) => {
-                  const cards = board.cards.filter((card) => card.column_id === column.id);
-                  const nextColumn = columns[columnIndex + 1];
-                  const wipExceeded = column.wip_limit !== null && cards.length > column.wip_limit;
-                  const averageHours = averageHoursInStage(cards.map((card) => card.entered_stage_at), new Date());
-                  const overdueCount = cards.filter((card) => card.sla_breached).length;
-                  return <div key={column.id} className="w-80 shrink-0 rounded-lg border bg-muted/20 p-3">
-                    <div className="mb-3 space-y-2">
-                      <div className="flex items-start justify-between gap-2"><h4 className="text-sm font-semibold leading-5">{column.title}</h4><Badge variant={wipExceeded ? "destructive" : "secondary"}>{stageCapacityLabel(cards.length, column.wip_limit ?? undefined)}</Badge></div>
-                      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground"><span className="inline-flex items-center gap-1"><Clock3 className="size-3.5" aria-hidden="true" />{column.sla_minutes !== null ? `Meta: ${formatMinutes(column.sla_minutes)} / ` : ""}Atual: {averageHours === undefined ? "--" : `${formatDecimal(averageHours, 1)} h`}</span>{wipExceeded ? <span className="font-medium text-status-fail">Etapa cheia</span> : null}</div>
-                      <p className={`text-xs ${overdueCount > 0 ? "font-medium text-status-fail" : "text-muted-foreground"}`}>Cartões fora do prazo: {overdueCount}</p>
-                    </div>
-                    <div className="space-y-3">
-                      {cards.length === 0 ? <p className="rounded-md border border-dashed p-4 text-center text-xs text-muted-foreground">Nenhum cartão nesta etapa.</p> : null}
-                      {cards.map((card) => <article key={card.id} className="rounded-lg border bg-card p-3 shadow-sm">
-                        <OsCardSummary card={card} onDetail={detail.open} />
-
-                        {cardCanMove(card, canOperate) ? <div className="mt-4 border-t pt-3">
-                          <Label htmlFor={`move-${card.id}`}>Mover para outra etapa</Label>
-                          <Select value={card.column_id} disabled={moveCard.isPending} onValueChange={(columnId) => { if (columnId !== card.column_id) requestMove(board.id, card, columns, columnId); }}>
-                            <SelectTrigger id={`move-${card.id}`} className="mt-2 w-full"><SelectValue /></SelectTrigger>
-                            <SelectContent>{columns.map((target) => <SelectItem key={target.id} value={target.id}>{target.title}</SelectItem>)}</SelectContent>
-                          </Select>
-                          {nextColumn ? <Button size="sm" variant="outline" className="mt-2 w-full" disabled={moveCard.isPending} onClick={() => requestMove(board.id, card, columns, nextColumn.id)}>Avançar para {nextColumn.title}<ArrowRight aria-hidden="true" /></Button> : <Badge className="mt-2 w-full justify-center" variant="secondary">Última etapa</Badge>}
-                        </div> : null}
-
-                        {card.comments.length > 0 || canOperate ? <div className="mt-4 border-t pt-3">
-                          <h6 className="flex items-center gap-1 text-xs font-semibold"><MessageSquare className="size-3.5" aria-hidden="true" />Comentários ({card.comments.length})</h6>
-                          <ul className="mt-2 space-y-2">{card.comments.map((comment) => <li key={comment.id} className="rounded-md bg-muted/50 p-2 text-xs"><div className="flex items-center justify-between gap-2"><strong>{comment.author_name}</strong><time className="text-muted-foreground" dateTime={comment.created_at}>{formatDateTime(comment.created_at)}</time></div><p className="mt-1 whitespace-pre-wrap leading-5">{comment.body}</p>{comment.mentions.length > 0 ? <div className="mt-1 flex flex-wrap gap-1">{comment.mentions.map((mention) => <Badge key={mention} variant="outline">@{mention}</Badge>)}</div> : null}</li>)}</ul>
-                          {canOperate ? <form className="mt-3 space-y-2" onSubmit={(event) => submitComment(event, board.id, card)}>
-                            <Label htmlFor={`comment-${card.id}`}>Adicionar comentário (use @ para citar alguém)</Label>
-                            <textarea id={`comment-${card.id}`} value={commentDrafts[card.id] ?? ""} onChange={(event) => setCommentDrafts((current) => ({ ...current, [card.id]: event.target.value }))} placeholder="Escreva o comentário" rows={3} className="border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex w-full rounded-md border bg-transparent px-3 py-2 text-xs shadow-xs outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50" disabled={addComment.isPending} />
-                            <Button type="submit" size="sm" className="w-full" disabled={addComment.isPending || !(commentDrafts[card.id] ?? "").trim()}><MessageSquare aria-hidden="true" />Comentar</Button>
-                          </form> : null}
-                        </div> : null}
-                      </article>)}
-                    </div>
-                  </div>;
-                })}
-              </div>
-            </section>;
-          })}
-        </div>
-      </CardContent>
-    </Card>
+    <QuadroKanban />
 
     <Card className="mt-6">
       <CardHeader><CardTitle>Ativos com mais não conformidades</CardTitle><CardDescription>Ativos com mais não conformidades registradas e problemas repetidos, com o atraso médio e o tempo médio de reparo.</CardDescription></CardHeader>
@@ -287,7 +164,6 @@ export function GestaoDiariaPage() {
     </Card>
     {renderConfirm()}
     <OsDetailDialog osId={detail.osId} onClose={detail.close} onOpenOrder={detail.open} />
-    {isAdmin ? <StepSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} /> : null}
     {ncAction.error || unblock.error ? <Alert variant="destructive" className="mt-4"><AlertTitle>Ação não concluída</AlertTitle><AlertDescription>{friendlyError(ncAction.error ?? unblock.error)}</AlertDescription></Alert> : null}
   </div>;
 }
