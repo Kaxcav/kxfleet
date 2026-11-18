@@ -243,4 +243,19 @@ describe("pendências para publicar x estrutura mínima do rascunho", () => {
     const big = fromSchema({ sections: [{ code: "s", label: "S", items: [{ code: "a", label: "x".repeat(1001), type: "text" }] }] } as unknown as EditableSchema).sections;
     expect(draftSaveMessage(big)).toContain("grande demais");
   });
+
+  it("categoria de NC e campo do ativo que não existem nesta empresa viram pendência", () => {
+    const sections = fromSchema({ sections: [{ code: "s", label: "S", items: [
+      { code: "a", label: "A", type: "ok_nok", nc_category_code: "freios" },
+      { code: "b", label: "B", type: "text", update_custom_field_code: "cor" },
+      { code: "c", label: "C", type: "number", update_custom_field_code: "odometer_km" },
+    ] }] } as unknown as EditableSchema).sections;
+    const problems = listProblems(sections, ["motor"], ["placa_extra"]);
+    expect(problems.map((problem) => problem.itemId)).toStrictEqual([sections[0]?.items[0]?.id, sections[0]?.items[1]?.id]);
+    expect(problems[0]?.message).toContain("categoria de não conformidade “freios” não existe");
+    expect(problems[1]?.message).toContain("campo do ativo “cor” não existe");
+    expect(listProblems(sections, ["freios"], ["cor"])).toStrictEqual([]);
+    // Sem a lista (não deu para carregar), não acusa o que não dá para conferir.
+    expect(listProblems(sections)).toStrictEqual([]);
+  });
 });

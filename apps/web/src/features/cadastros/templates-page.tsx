@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Archive, ClipboardList, Copy, Link2, MoreVertical, Pencil, Plus, Search } from "lucide-react";
+import { Archive, ClipboardList, Copy, Download, Link2, MoreVertical, Pencil, Plus, Search, Upload } from "lucide-react";
 import {
   Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuTrigger, EmptyState, Input, Label, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -19,12 +19,37 @@ import { canGenerateLink } from "./form-links/form-link-logic";
 import { FormLinksDialog, type FormLinksView } from "./form-links/form-links-dialog";
 import { copyName, copySourceVersion } from "./template-editor/copy-template";
 import { clearSourceSettings } from "./template-editor/settings";
+import { buildExportFile, downloadTextFile, exportFileName, exportSourceVersion, MAX_FILE_BYTES, parseImportText, serializeExportFile, type TemplateKind } from "./template-editor/template-file";
 import { ARCHIVE_WORD, filterByTitle, KIND_LABELS, realizedText, situationText, templateSituation } from "./templates-list";
 import { TOUR } from "../treinamento/tour-ids";
 
 type Template = Schema["Template"];
 
 class CopyPartialError extends UserError {}
+
+/** Textos de cada fluxo que cria um formulário novo já com conteúdo (duplicar, importar). */
+const DUPLICATE_WORDS = { done: "duplicado", again: "duplique" };
+const IMPORT_WORDS = { done: "importado", again: "importe" };
+
+/**
+ * Cria o formulário e um RASCUNHO com o conteúdo, nunca publica. São três chamadas, não atômicas: se a
+ * criação do formulário falhar, nada ficou; se falhar depois, o formulário existe sem conteúdo e a mensagem diz o que fazer.
+ */
+async function createFormWithDraft(title: string, kind: Template["kind"], schema: Schema["TemplateSchema"], words: { done: string; again: string }) {
+  let created: Template;
+  try {
+    created = await unwrap(api.POST("/templates", { body: { name: title, kind } }));
+  } catch (error) {
+    throw new UserError(`Nada foi ${words.done}. Não foi possível criar “${title}”. ${friendlyError(error)}`);
+  }
+  try {
+    const empty = await unwrap(api.POST("/templates/{id}/versions", { params: { path: { id: created.id } } }));
+    const draft = await unwrap(api.PATCH("/templates/{id}/versions/{v}", { params: { path: { id: created.id, v: empty.version } }, body: schema }));
+    return { created, draft };
+  } catch (error) {
+    throw new CopyPartialError(`O formulário “${title}” foi criado, mas o conteúdo não foi gravado. ${friendlyError(error)} Abra “${title}” na lista e monte as perguntas pelo editor, ou arquive-o e ${words.again} de novo.`);
+  }
+}
 
 export function TemplatesPage() {
   const queryClient = useQueryClient();
@@ -72,22 +97,8 @@ export function TemplatesPage() {
         if (error instanceof UserError) throw error;
         throw new UserError(`Nada foi duplicado. Não foi possível ler a última versão de “${original.name}”. ${friendlyError(error)}`);
       }
-      // 2. Cria o formulário da cópia.
-      const copyTitle = copyName(original.name);
-      let created: Template;
-      try {
-        created = await unwrap(api.POST("/templates", { body: { name: copyTitle, kind: original.kind } }));
-      } catch (error) {
-        throw new UserError(`Nada foi duplicado. Não foi possível criar “${copyTitle}”. ${friendlyError(error)}`);
-      }
-      // 3. Cria o rascunho e grava o conteúdo (sem a identificação de origem do formulário importado).
-      try {
-        const empty = await unwrap(api.POST("/templates/{id}/versions", { params: { path: { id: created.id } } }));
-        const draft = await unwrap(api.PATCH("/templates/{id}/versions/{v}", { params: { path: { id: created.id, v: empty.version } }, body: clearSourceSettings(source) }));
-        return { created, draft };
-      } catch (error) {
-        throw new CopyPartialError(`O formulário “${copyTitle}” foi criado, mas o conteúdo não foi gravado. ${friendlyError(error)} Abra “${copyTitle}” na lista e monte as perguntas pelo editor, ou arquive-o e duplique de novo.`);
-      }
+      // 2 e 3. Cria o formulário da cópia e o rascunho com o conteúdo (sem a identificação de origem do formulário importado).
+      return createFormWithDraft(copyName(original.name), original.kind, clearSourceSettings(source), DUPLICATE_WORDS);
     },
     onSuccess: ({ created }) => {
       notify.success(`Cópia “${created.name}” criada em rascunho.`);
@@ -99,6 +110,59 @@ export function TemplatesPage() {
       if (error instanceof CopyPartialError) refresh();
     },
   });
+  // Exportar: baixa a última versão (rascunho, se houver; senão a publicada) como <nome>.formulario.json.
+  const exportForm = useMutation({
+    mutationFn: async (template: Template) => {
+      let schema: Schema["TemplateSchema"];
+      try {
+        const list = await unwrap(api.GET("/templates/{id}/versions", { params: { path: { id: template.id } } }));
+        const version = exportSourceVersion(list.items);
+        if (!version) throw new UserError("O formulário ainda não tem nenhuma versão para exportar. Monte uma versão pelo editor e tente de novo.");
+        if (version.schema.sections.length === 0) throw new UserError("O formulário ainda não tem nenhuma seção para exportar. Adicione as perguntas pelo editor e tente de novo.");
+        schema = version.schema;
+      } catch (error) {
+        if (error instanceof UserError) throw error;
+        throw new UserError(`Não foi possível ler a última versão de “${template.name}”. ${friendlyError(error)}`);
+      }
+      const fileName = exportFileName(template.name);
+      downloadTextFile(fileName, serializeExportFile(buildExportFile({ name: template.name, kind: template.kind as TemplateKind }, schema)));
+      return fileName;
+    },
+    onSuccess: (fileName, template) => notify.success(`Formulário “${template.name}” exportado no arquivo “${fileName}”.`),
+    onError: (error) => notify.error(error),
+  });
+  // Importar: cria o formulário e um rascunho (nunca publica) a partir do arquivo e abre o editor.
+  const importForm = useMutation({
+    mutationFn: (file: { name: string; kind: TemplateKind; schema: Schema["TemplateSchema"] }) => createFormWithDraft(file.name, file.kind, file.schema, IMPORT_WORDS),
+    onSuccess: ({ created }) => {
+      notify.success(`Formulário “${created.name}” importado em rascunho. Revise as pendências antes de publicar.`);
+      refresh();
+      void navigate({ to: "/cadastros/templates/$id", params: { id: created.id } });
+    },
+    onError: (error) => {
+      notify.error(error);
+      if (error instanceof CopyPartialError) refresh();
+    },
+  });
+  const fileInput = useRef<HTMLInputElement>(null);
+  const chooseFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = ""; // permite escolher o mesmo arquivo de novo
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".json")) { notify.errorText("Escolha um arquivo .json exportado pelo sistema."); return; }
+    let text = "";
+    if (file.size <= MAX_FILE_BYTES) {
+      try {
+        text = await file.text();
+      } catch {
+        notify.errorText("Não foi possível ler este arquivo. Tente escolher de novo.");
+        return;
+      }
+    }
+    const parsed = parseImportText(text, file.size);
+    if (!parsed.ok) { notify.errorText(parsed.message); return; }
+    importForm.mutate(parsed);
+  };
   const archive = useMutation({
     mutationFn: (template: Template) => unwrap(api.POST("/templates/{id}/archive", { params: { path: { id: template.id } } })),
     onSuccess: (_result, template) => {
@@ -114,7 +178,8 @@ export function TemplatesPage() {
   const submitCreate = (event: FormEvent) => { event.preventDefault(); if (name.trim()) create.mutate(name.trim()); };
 
   return <div>
-    <PageHeader title="Formulários" description="Crie os modelos de checklist que os motoristas preenchem no aplicativo." actions={<Button onClick={() => setCreateOpen(true)} data-tour={TOUR.formulariosNovo}><Plus aria-hidden="true" />Novo formulário</Button>} />
+    <PageHeader title="Formulários" description="Crie os modelos de checklist que os motoristas preenchem no aplicativo." actions={<div className="flex flex-wrap gap-2"><Button variant="outline" disabled={importForm.isPending} onClick={() => fileInput.current?.click()}><Upload aria-hidden="true" />{importForm.isPending ? "Importando…" : "Importar formulário"}</Button><Button onClick={() => setCreateOpen(true)} data-tour={TOUR.formulariosNovo}><Plus aria-hidden="true" />Novo formulário</Button></div>} />
+    <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(event) => void chooseFile(event)} />
     {query.isPending ? <div className="space-y-2" aria-label="Carregando formulários">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div>
       : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       : all.length === 0 ? <EmptyState icon={ClipboardList} title="Nenhum formulário cadastrado" description="Crie o primeiro formulário e adicione as perguntas que o motorista vai responder no aplicativo." action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo formulário</Button>} />
@@ -148,6 +213,7 @@ export function TemplatesPage() {
                         <DropdownMenuItem onSelect={() => void navigate({ to: "/cadastros/templates/$id", params: { id: template.id } })}><Pencil aria-hidden="true" />Editar</DropdownMenuItem>
                         {canGenerateLink(template, linksEnabled) ? <DropdownMenuItem onSelect={() => setLinks({ template, view: "generate" })}><Link2 aria-hidden="true" />Gerar link de preenchimento</DropdownMenuItem> : null}
                         {situation !== "draft" ? <DropdownMenuItem onSelect={() => setLinks({ template, view: "list" })}><Link2 aria-hidden="true" />Links de preenchimento</DropdownMenuItem> : null}
+                        <DropdownMenuItem disabled={exportForm.isPending} onSelect={() => exportForm.mutate(template)}><Download aria-hidden="true" />{exportForm.isPending && exportForm.variables?.id === template.id ? "Exportando…" : "Exportar"}</DropdownMenuItem>
                         {situation !== "archived" ? <>
                           <DropdownMenuItem disabled={copy.isPending} onSelect={() => copy.mutate(template)}><Copy aria-hidden="true" />{copy.isPending && copy.variables?.id === template.id ? "Duplicando…" : "Duplicar"}</DropdownMenuItem>
                           <DropdownMenuItem onSelect={() => setArchiving(template)}><Archive aria-hidden="true" />Arquivar</DropdownMenuItem>

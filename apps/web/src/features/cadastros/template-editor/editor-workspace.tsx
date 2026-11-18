@@ -69,7 +69,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   const blocker = useBlocker({ shouldBlockFn: () => hasUnsaved, enableBeforeUnload: () => hasUnsaved, disabled: !hasUnsaved, withResolver: true });
   // Pendências que impedem PUBLICAR (cada uma aponta a seção/questão). Salvar rascunho só exige a estrutura mínima.
   const settingsProblem = validateSettings(settings);
-  const problems = listProblems(sections, categories.map((category) => category.code));
+  const problems = listProblems(sections, categories.map((category) => category.code), customFields?.map((field) => field.code));
   const pendingCount = problems.length + (settingsProblem ? 1 : 0);
   const saveBlocker = draftSaveMessage(sections);
 

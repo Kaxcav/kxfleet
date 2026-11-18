@@ -223,7 +223,7 @@ function duplicateOf(values: string[]): string | undefined {
   return undefined;
 }
 
-function validateItem(def: ItemDef, position: number, indexByCode: Map<string, number>, categoryCodes: string[] | undefined): string | undefined {
+function validateItem(def: ItemDef, position: number, indexByCode: Map<string, number>, categoryCodes: string[] | undefined, customFieldCodes: string[] | undefined): string | undefined {
   const name = `Item “${displayName(def)}”`;
   const config = def.config;
   const type = def.type;
@@ -235,6 +235,8 @@ function validateItem(def: ItemDef, position: number, indexByCode: Map<string, n
     return undefined;
   };
   if ((def.help_text?.length ?? 0) > 250) return `${name}: o texto de ajuda passa de 250 caracteres.`;
+  if (def.nc_category_code && categoryCodes && !categoryCodes.includes(def.nc_category_code)) return `${name}: a categoria de não conformidade “${def.nc_category_code}” não existe nesta empresa. Escolha outra ou “Sem categoria”.`;
+  if (def.update_custom_field_code && customFieldCodes && def.update_custom_field_code !== "odometer_km" && !customFieldCodes.includes(def.update_custom_field_code)) return `${name}: o campo do ativo “${def.update_custom_field_code}” não existe nesta empresa. Escolha outro ou “Não atualizar”.`;
   const jump = checkJump(def.next_item_code, "o salto “Ir para”");
   if (jump) return jump;
   if (def.confidential && !supportsConfidential(type)) return `${name}: este tipo de pergunta não pode ser um dado protegido.`;
@@ -300,9 +302,10 @@ export interface FormProblem {
 
 /**
  * Espelha a SPEC §4. Devolve TODAS as pendências para publicar (no máximo uma por seção/questão), na
- * mesma ordem em que `validationMessage` as acharia. `categoryCodes` (opcional) valida a categoria fixa da O.S.
+ * mesma ordem em que `validationMessage` as acharia. `categoryCodes` e `customFieldCodes` (opcionais; `undefined` = não deu para carregar) valem para a categoria de NC,
+ * a categoria fixa da O.S. e o campo do ativo que a resposta atualiza.
  */
-export function listProblems(sections: EditorSection[], categoryCodes?: string[]): FormProblem[] {
+export function listProblems(sections: EditorSection[], categoryCodes?: string[], customFieldCodes?: string[]): FormProblem[] {
   if (sections.length === 0) return [{ message: "Adicione pelo menos uma seção para poder publicar." }];
   const problems: FormProblem[] = [];
   const flagged = new Set<string>();
@@ -335,7 +338,7 @@ export function listProblems(sections: EditorSection[], categoryCodes?: string[]
   for (let position = 0; position < flat.length; position += 1) {
     const item = flat[position];
     if (!item || flagged.has(item.id)) continue;
-    const problem = validateItem(item.def, position, indexByCode, categoryCodes);
+    const problem = validateItem(item.def, position, indexByCode, categoryCodes, customFieldCodes);
     if (problem) flag(problem, { itemId: item.id });
   }
   return problems;

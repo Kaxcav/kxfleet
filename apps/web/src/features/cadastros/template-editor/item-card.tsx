@@ -83,7 +83,7 @@ export function ItemCard({ item, sectionId, categories, customFields, jumpTarget
           <Label htmlFor={`${id}-category`}>Categoria de não conformidade</Label>
           <Select value={def.nc_category_code ?? "none"} disabled={disabled} onValueChange={(category) => callbacks.updateItem(id, { nc_category_code: category === "none" ? undefined : category })}>
             <SelectTrigger id={`${id}-category`} className="mt-2"><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem value="none">Sem categoria</SelectItem>{categories.map((category) => <SelectItem key={category.id} value={category.code}>{category.label}</SelectItem>)}</SelectContent>
+            <SelectContent><SelectItem value="none">Sem categoria</SelectItem>{categories.map((category) => <SelectItem key={category.id} value={category.code}>{category.label}</SelectItem>)}{def.nc_category_code && !categories.some((category) => category.code === def.nc_category_code) ? <SelectItem value={def.nc_category_code}>Categoria não encontrada ({def.nc_category_code})</SelectItem> : null}</SelectContent>
           </Select>
         </div>
       </> : null}
