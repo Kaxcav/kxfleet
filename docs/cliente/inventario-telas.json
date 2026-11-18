@@ -1,0 +1,1735 @@
+{
+  "base": "https://hyperfleet-759835246302.southamerica-east1.run.app",
+  "conta": "admin@transnorte.demo",
+  "geradoEm": "2026-11-18T17:53:09.151Z",
+  "menu": [
+    "Início",
+    "Indicadores",
+    "Gestão diária",
+    "Aquisição de Peças",
+    "Almoxarifado",
+    "Dados da operação",
+    "Visão histórica",
+    "Orquestrador",
+    "Portal Distribuidor",
+    "Serviços",
+    "Ativos",
+    "Não conformidades",
+    "Alertas",
+    "Preventiva",
+    "Peças",
+    "Financeiro",
+    "Assistente de dados",
+    "Configurações",
+    "Ajuda"
+  ],
+  "telas": [
+    {
+      "id": "entrada",
+      "rota": "/login",
+      "titulos": [
+        "Cada veículo checado, cada problema resolvido.",
+        "Acessar o HyperFleet"
+      ],
+      "abas": [],
+      "botoes": [
+        "Entrar"
+      ],
+      "colunas": [],
+      "campos": [
+        "E-mail",
+        "Senha"
+      ],
+      "avisos": [
+        "Checklists de veículos, ordens de serviço e alertas da sua frota em um só lugar.",
+        "Entre com o e-mail e a senha da sua conta."
+      ]
+    },
+    {
+      "id": "inicio",
+      "rota": "/",
+      "titulos": [
+        "Início"
+      ],
+      "abas": [],
+      "botoes": [
+        "Abrir checklist",
+        "Criar O.S.",
+        "Bloquear",
+        "12:14 Araquari/SC HNQ1F66 Aprovado Carlos Pereira (por link)",
+        "11:19 Araquari/SC HNQ1F66 Aprovado Carlos Pereira (por link)",
+        "11:18 Araquari/SC HNQ1F66 Aprovado Carlos Pereira (por link)",
+        "08:49 Goiana/PE ZHN5T78 Aprovado com restrições Inspetor(a) João Menezes",
+        "08:49 Betim/MG PBB7M39 Aprovado com restrições Inspetor(a) Leonardo Menezes",
+        "08:49 Pátio Central/DF JQL1P60 Aprovado com restrições Inspetor(a) Douglas Menezes",
+        "08:49 Betim/MG WDW5T20 Aprovado Inspetor(a) Vanessa Menezes",
+        "08:49 Goiana/PE GHL8N23 Aprovado com restrições Inspetor(a) Maria Menezes",
+        "08:49 Araquari/SC WGF1V03 Aprovado Inspetor(a) Vinícius Menezes",
+        "08:49 Igarapé/MG CVF9L07 Aprovado com restrições Inspetor(a) Antônio Menezes",
+        "08:49 Igarapé/MG DZS7T88 Aprovado com restrições Inspetor(a) Patrícia Menezes",
+        "08:48 Anchieta/ES FVT9C89 Aprovado Inspetor(a) Viviane Menezes",
+        "08:48 Araquari/SC QVZ1F99 Aprovado Inspetor(a) Beatriz Menezes",
+        "08:48 Betim/MG WPL2B68 Aprovado Inspetor(a) Tatiane Menezes",
+        "08:48 Betim/MG PTG5W29 Aprovado Inspetor(a) Vanessa Menezes",
+        "08:48 Araquari/SC DHC9B65 Aprovado com restrições Inspetor(a) Vinícius Menezes",
+        "08:48 Gravataí/RS LBQ3T35 Aprovado com restrições Inspetor(a) Bruno Menezes",
+        "08:47 Pátio Central/DF LKT2B15 Aprovado Inspetor(a) Igor Menezes",
+        "08:47 Araquari/SC GWF1M12 Aprovado Inspetor(a) Beatriz Menezes",
+        "08:46 Igarapé/MG ZGJ5K99 Aprovado com restrições Inspetor(a) Patrícia Menezes",
+        "Marcar como visto"
+      ],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Situação da frota hoje: o que precisa da sua atenção.",
+        "Ativos que não podem sair →",
+        "Saúde do ativo: 0 · 10 NCs altas abertas",
+        "Saúde do ativo: 0 · 14 NCs altas abertas",
+        "Saúde do ativo: 0 · 11 NCs altas abertas",
+        "Saúde do ativo: 0 · 9 NCs altas abertas",
+        "Saúde do ativo: 0 · 23 NCs altas abertas",
+        "Saúde do ativo: 0 · 8 NCs altas abertas",
+        "Saúde do ativo: 0 · 13 NCs altas abertas",
+        "Saúde do ativo: 0 · 18 NCs médias abertas",
+        "THX0C17 · Hoje: 1 · Média normal: 0",
+        "ZKP7B44 · Hoje: 1 · Média normal: 0"
+      ]
+    },
+    {
+      "id": "indicadores",
+      "rota": "/indicadores",
+      "titulos": [
+        "Indicadores",
+        "Meus gráficos",
+        "Tabela dos gráficos"
+      ],
+      "abas": [
+        "Meus gráficos",
+        "Checklists",
+        "Não conformidades",
+        "Ativos",
+        "Operadores"
+      ],
+      "botoes": [
+        "Meus gráficos",
+        "Checklists",
+        "Não conformidades",
+        "Ativos",
+        "Operadores",
+        "Novo gráfico",
+        "Exportar PDF",
+        "Exportar planilha (.xlsx)",
+        "Exportar CSV",
+        "Sem agrupamento",
+        "Linhas padrão",
+        "Configurar colunas (7/7)",
+        "Gráfico",
+        "Dimensão",
+        "Grupo",
+        "Métrica",
+        "Valor medido",
+        "Itens",
+        "Fora do normal",
+        "20"
+      ],
+      "colunas": [
+        "Gráfico",
+        "Dimensão",
+        "Grupo",
+        "Métrica",
+        "Valor medido",
+        "Itens",
+        "Fora do normal"
+      ],
+      "campos": [],
+      "avisos": [
+        "Período de 20/10/2026 a 18/11/2026. Monte seus próprios gráficos com as respostas dos checklists.",
+        "Os mesmos números dos gráficos acima, para filtrar e exportar em PDF, Excel ou CSV."
+      ]
+    },
+    {
+      "id": "gestao-diaria",
+      "rota": "/modulos/gestao-diaria",
+      "titulos": [
+        "Gestão diária",
+        "Pátio sem bloqueios"
+      ],
+      "abas": [],
+      "botoes": [
+        "Adicionar card",
+        "Configurar etiquetas",
+        "Kanban",
+        "Quadro",
+        "Lista",
+        "Alterar intervalo",
+        "Todas etapas",
+        "Ordem padrão",
+        "Todos os prazos",
+        "Todos os SLA",
+        "Todas as etiquetas",
+        "Todos",
+        "Todas",
+        "Limpar filtros",
+        "Detalhar O.S",
+        "Tarefas (0/0)",
+        "Comentários (0)",
+        "Tarefas (0/3)",
+        "Resolver não conformidade",
+        "Criar O.S."
+      ],
+      "colunas": [
+        "Ativo",
+        "Filial",
+        "Categoria",
+        "Não conformidades do ativo",
+        "Atraso médio",
+        "Tempo médio de reparo",
+        "Problemas repetidos",
+        "Checklists recentes",
+        "Não conformidades abertas",
+        "O.S. em andamento",
+        "Alertas"
+      ],
+      "campos": [
+        "Etapa",
+        "Ordenar por",
+        "Prazo",
+        "SLA",
+        "Etiqueta",
+        "Responsável",
+        "Executor",
+        "Filial",
+        "Criticidade",
+        "Tipo"
+      ],
+      "avisos": [
+        "Resumo de 18/11/2026, atualizado em 18/11/2026, 14:51.",
+        "Data de entrega 21/11/2026, 11:29",
+        "Não conformidade aguardando abertura de O.S.",
+        "Data de entrega 22/11/2026, 11:29",
+        "Data de entrega 20/11/2026, 11:29",
+        "Data de entrega 19/11/2026, 11:29",
+        "Pátio Central/DF · BORRACHAO · 18/11/2026, 10:55",
+        "Pátio Central/DF · CONTRA GOLPE · 18/11/2026, 10:55",
+        "Pátio Central/DF · LAUDO OPACIDADE · 18/11/2026, 10:55",
+        "Pátio Central/DF · PROT EVA · 18/11/2026, 10:55",
+        "Pátio Central/DF · OLEO · 18/11/2026, 10:55",
+        "Araquari/SC · PROT EVA · 18/11/2026, 10:55"
+      ],
+      "detalhe": {
+        "rota": "/modulos/gestao-diaria",
+        "titulos": [
+          "O.S. OS-2026-0108",
+          "CLASSIFICAÇÃO E RESPONSÁVEIS",
+          "APONTAMENTOS",
+          "O.S. EXTERNA",
+          "DIRECIONAMENTO DA OFICINA",
+          "CONVERSA COM A OFICINA",
+          "Nenhuma mensagem",
+          "OBSERVAÇÕES",
+          "TEMPO EM CADA ETAPA E HISTÓRICO"
+        ],
+        "abas": [],
+        "botoes": [
+          "Média",
+          "Baixo Esforço",
+          "Administrador transnorte",
+          "Não definido",
+          "Não resolvido",
+          "Arquivar apontamento",
+          "Salvar resolução",
+          "Selecione a categoria",
+          "Adicionar",
+          "Centro Diesel Norte",
+          "Adicionar email",
+          "Reenviar link",
+          "Cancelar link",
+          "Enviar mensagem interna",
+          "Salvar observações",
+          "Imprimir O.S. para preenchimento",
+          "Cancelar O.S.",
+          "Fechar"
+        ],
+        "colunas": [
+          "OFICINA",
+          "STATUS",
+          "ENVIADO EM",
+          "RESPONDIDO EM"
+        ],
+        "campos": [
+          "Criticidade",
+          "Complexidade",
+          "Responsável",
+          "Executor",
+          "Marcar como SOS",
+          "Mudar situação",
+          "Resolução",
+          "Nome do Apontamento *",
+          "Categoria *",
+          "Descrição",
+          "Apontamento crítico",
+          "Oficina",
+          "Emails de contato",
+          "WhatsApp",
+          "Enviar o link por e-mail",
+          "Mensagem",
+          "Mostrar para a oficina",
+          "Observações da O.S."
+        ],
+        "avisos": [
+          "Borrachão meio esquerdo danificado",
+          "Indica urgência máxima — motorista parado na estrada aguardando atendimento.",
+          "Apontado no checklist pré-viagem",
+          "Aberto em: 18/11/2026, 12:01",
+          "Link gerado, ainda não enviado por e-mail",
+          "Aguardando resposta da oficina...",
+          "Vale até 18/12/2026, 11:32 · final 2kwE",
+          "Oficina selecionada: Centro Diesel Norte",
+          "Situação do link atual: Ativo.",
+          "Esta O.S. ainda não tem mensagens.",
+          "Mensagem interna: só a equipe da empresa lê.",
+          "Aberta a partir de uma não conformidade"
+        ]
+      }
+    },
+    {
+      "id": "aquisicao-de-pecas",
+      "rota": "/modulos/aquisicoes",
+      "titulos": [
+        "Aquisição de Peças",
+        "Nenhuma cotação ainda"
+      ],
+      "abas": [
+        "Cotações",
+        "Orçamentos de oficina"
+      ],
+      "botoes": [
+        "Gerar reposição do almoxarifado",
+        "Solicitar orçamento",
+        "Cotações",
+        "Orçamentos de oficina",
+        "Quadro",
+        "Lista",
+        "Responsável",
+        "Tipo",
+        "Criticidade",
+        "Filial",
+        "Todas as fases",
+        "Mais recentes"
+      ],
+      "colunas": [],
+      "campos": [
+        "Responsável",
+        "Tipo",
+        "Criticidade",
+        "Filial",
+        "Fase",
+        "Ordenar por",
+        "Mostrar canceladas"
+      ],
+      "avisos": [
+        "Do pedido de cotação à compra concluída.",
+        "Use o botão Solicitar orçamento para criar a primeira."
+      ]
+    },
+    {
+      "id": "almoxarifado",
+      "rota": "/modulos/almoxarifado",
+      "titulos": [
+        "Almoxarifado"
+      ],
+      "abas": [
+        "Inventário",
+        "Movimentações",
+        "Histórico de movimentações"
+      ],
+      "botoes": [
+        "Inventário",
+        "Movimentações",
+        "Histórico de movimentações",
+        "Novo item de estoque",
+        "Entrada manual",
+        "Solicitar compra para reposição",
+        "Classificar peças",
+        "Todas as unidades",
+        "Tipo: todos",
+        "Aplicação: todas",
+        "Rua: todas",
+        "Etiqueta: todas",
+        "Definir locação",
+        "Definir categoria",
+        "Imprimir etiquetas (todo o recorte)"
+      ],
+      "colunas": [
+        "Código",
+        "Nome",
+        "Cód. cliente",
+        "Localização",
+        "Etiqueta",
+        "Tipo",
+        "Aplicação",
+        "Categoria",
+        "Curva",
+        "Marcas",
+        "Qtd. Total",
+        "Estoque Mín.",
+        "Valor Total",
+        "Ações"
+      ],
+      "campos": [
+        "Busca",
+        "Filtrar por unidade",
+        "Filtrar por tipo",
+        "Filtrar por aplicação",
+        "Filtrar por rua",
+        "Filtrar por etiqueta"
+      ],
+      "avisos": [
+        "Estoque por unidade: inventário, pedidos de peças, transferências e reposição."
+      ]
+    },
+    {
+      "id": "dados-da-operacao",
+      "rota": "/checklists",
+      "titulos": [
+        "Checklists realizados"
+      ],
+      "abas": [],
+      "botoes": [
+        "Exportar planilha",
+        "Todos os formulários",
+        "Todos os responsáveis",
+        "Todos os resultados",
+        "Todos",
+        "Filtrar por questão",
+        "Semanal",
+        "B608159E",
+        "7C35ADAE",
+        "813B26ED",
+        "F3F0DAE5",
+        "D8513A7B",
+        "0745A9A9",
+        "B809437C",
+        "25D5A3F2",
+        "9D8F35EE",
+        "56D9019B",
+        "1099142E",
+        "DEEECD31",
+        "4E801311",
+        "2E417679",
+        "594589CF",
+        "0B21E7C4",
+        "47EC05DA",
+        "2185C75A",
+        "89A74F65",
+        "6E764C40",
+        "Ocultar gráfico",
+        "20"
+      ],
+      "colunas": [
+        "ID",
+        "Formulário",
+        "Data de finalização",
+        "Data de sincronização",
+        "Endereço",
+        "Filial",
+        "Responsável",
+        "Ativo",
+        "Resultado",
+        "Problemas"
+      ],
+      "campos": [
+        "Formulário",
+        "Filtrar por responsável",
+        "Filtrar por resultado",
+        "Filtrar por origem",
+        "Só com problemas apontados",
+        "Agrupar por",
+        "Linhas"
+      ],
+      "avisos": [
+        "Checklists feitos no aplicativo, com fotos, local e assinatura. Clique em um para ver o resultado completo."
+      ],
+      "detalhe": {
+        "rota": "/checklists",
+        "titulos": [
+          "Checklist de saída (demonstração)"
+        ],
+        "abas": [],
+        "botoes": [
+          "Anterior",
+          "Próximo",
+          "Ver checklist",
+          "Fechar"
+        ],
+        "colunas": [],
+        "campos": [
+          "Filtrar problemas apontados"
+        ],
+        "avisos": [
+          "Nenhuma foto neste checklist.",
+          "Cinto de segurança funcionando?",
+          "Luzes e setas funcionando?",
+          "Extintor dentro da validade?",
+          "Documentos do veículo na cabine?",
+          "Nenhuma não conformidade neste checklist.",
+          "Prova de que este checklist não foi alterado depois do envio."
+        ]
+      }
+    },
+    {
+      "id": "visao-historica",
+      "rota": "/modulos/visao-historica",
+      "titulos": [
+        "Visão histórica"
+      ],
+      "abas": [],
+      "botoes": [
+        "Últimos 180 dias"
+      ],
+      "colunas": [
+        "Mês",
+        "Índice",
+        "Não conformidades",
+        "Checklists",
+        "Detalhar",
+        "Posição",
+        "Filial",
+        "Reprovadas",
+        "Disponibilidade",
+        "Categoria",
+        "Abertas",
+        "Resolvidas",
+        "Críticas",
+        "Drill-down",
+        "Ativo",
+        "Não conformidades do ativo",
+        "Atraso médio (h)",
+        "Tempo médio de reparo (h)",
+        "Problemas repetidos (%)"
+      ],
+      "campos": [
+        "Período do histórico"
+      ],
+      "avisos": [
+        "Como a frota evoluiu nos últimos meses: disponibilidade, checklists e não conformidades.",
+        "Período atual: 23/05/2026 a 18/11/2026. Comparado com os 180 dias imediatamente anteriores.",
+        "O índice mais recente é 0,75 não conformidade por checklist; o maior do período é 0,75.",
+        "Araquari/SC · 18/11/2026, 12:14",
+        "Araquari/SC · 18/11/2026, 11:19",
+        "Araquari/SC · 18/11/2026, 11:18",
+        "Goiana/PE · 18/11/2026, 08:49",
+        "Betim/MG · 18/11/2026, 08:49",
+        "Pátio Central/DF · 18/11/2026, 08:49"
+      ]
+    },
+    {
+      "id": "orquestrador",
+      "rota": "/modulos/orquestrador",
+      "titulos": [
+        "Orquestrador",
+        "Planejamento de ordem dos checklists por setor (rascunho só neste navegador)",
+        "Nenhuma etapa no fluxo",
+        "Etapas do fluxo"
+      ],
+      "abas": [
+        "Robôs",
+        "Histórico de atividades"
+      ],
+      "botoes": [
+        "Novo Robô",
+        "Robôs",
+        "Histórico de atividades",
+        "Nova etapa",
+        "Ligar etapas",
+        "Adicionar a primeira etapa",
+        "Exportar PDF",
+        "Exportar planilha (.xlsx)",
+        "Exportar CSV",
+        "Sem agrupamento",
+        "Linhas padrão",
+        "Configurar colunas (8/8)",
+        "Ordem",
+        "Etapa",
+        "Formulário",
+        "Empresa",
+        "Departamento",
+        "Setor",
+        "Prazo (min)",
+        "Exige dado protegido",
+        "20"
+      ],
+      "colunas": [
+        "Ordem",
+        "Etapa",
+        "Formulário",
+        "Empresa",
+        "Departamento",
+        "Setor",
+        "Prazo (min)",
+        "Exige dado protegido"
+      ],
+      "campos": [
+        "Situação",
+        "Gatilho"
+      ],
+      "avisos": [
+        "Crie o primeiro robô: escolha o gatilho, as condições e as ações.",
+        "Esta parte é separada dos robôs: é só um desenho para planejar, guardado neste navegador.",
+        "Adicione a primeira etapa do fluxo escolhendo a empresa, o departamento e o setor cadastrados em Filiais.",
+        "As etapas do fluxo de checklists, em ordem."
+      ],
+      "novo": {
+        "titulos": [
+          "Orquestrador",
+          "Novo Robô",
+          "Planejamento de ordem dos checklists por setor (rascunho só neste navegador)",
+          "Nenhuma etapa no fluxo",
+          "Etapas do fluxo"
+        ],
+        "abas": [],
+        "botoes": [
+          "Usar este modelo",
+          "Começar em branco",
+          "Cancelar",
+          "Nova etapa",
+          "Ligar etapas",
+          "Adicionar a primeira etapa",
+          "Exportar PDF",
+          "Exportar planilha (.xlsx)",
+          "Exportar CSV",
+          "Sem agrupamento",
+          "Linhas padrão",
+          "Configurar colunas (8/8)",
+          "Ordem",
+          "Etapa",
+          "Formulário",
+          "Empresa",
+          "Departamento",
+          "Setor",
+          "Prazo (min)",
+          "Exige dado protegido",
+          "20"
+        ],
+        "colunas": [
+          "Ordem",
+          "Etapa",
+          "Formulário",
+          "Empresa",
+          "Departamento",
+          "Setor",
+          "Prazo (min)",
+          "Exige dado protegido"
+        ],
+        "campos": [],
+        "avisos": [
+          "Analisa a resposta do checklist para adicionar um card em determinada etapa do processo.",
+          "Esta parte é separada dos robôs: é só um desenho para planejar, guardado neste navegador.",
+          "Adicione a primeira etapa do fluxo escolhendo a empresa, o departamento e o setor cadastrados em Filiais.",
+          "As etapas do fluxo de checklists, em ordem."
+        ]
+      }
+    },
+    {
+      "id": "portal-distribuidor",
+      "rota": "/modulos/portal-distribuidor",
+      "titulos": [
+        "Portal Distribuidor",
+        "Nenhum distribuidor aprovado"
+      ],
+      "abas": [],
+      "botoes": [
+        "Novo distribuidor"
+      ],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Fornecedores aprovados, o que cada um vende e garantias.",
+        "Cadastre o primeiro distribuidor aprovado da sua rede de fornecedores.",
+        "Cadastre distribuidores aprovados para acompanhar os casos de garantia."
+      ]
+    },
+    {
+      "id": "servicos",
+      "rota": "/modulos/servicos",
+      "titulos": [
+        "Serviços",
+        "Aberta",
+        "Em Progresso",
+        "Aguardando peças",
+        "Aguardando aprovação",
+        "Concluída",
+        "Centro Diesel Norte",
+        "Oficina Rota Sul"
+      ],
+      "abas": [],
+      "botoes": [
+        "Nova oficina",
+        "Nova O.S.",
+        "Data de criação (mais recentes)",
+        "Criticidade",
+        "Tipo",
+        "Origem",
+        "Responsável",
+        "Executor",
+        "Filial",
+        "Detalhar O.S",
+        "Conversa (0)",
+        "Link da oficina",
+        "Criar O.S. filha",
+        "Avançar para Em Progresso",
+        "Avançar para Aguardando peças",
+        "Avançar para Concluída"
+      ],
+      "colunas": [],
+      "campos": [
+        "Buscar por código ou placa",
+        "Ordenar por",
+        "Filtrar por criticidade",
+        "Filtrar por tipo",
+        "Filtrar por origem",
+        "Filtrar por responsável",
+        "Filtrar por executor",
+        "Filtrar por filial",
+        "Mostrar apenas atrasados",
+        "Mostrar apenas SOS"
+      ],
+      "avisos": [
+        "Ordens de Serviço (O.S.) por etapa, com O.S. pai e O.S. filha, oficinas credenciadas e liberação dos ativos.",
+        "Borracharia · Centro Diesel Norte",
+        "Elétrica · Centro Diesel Norte",
+        "Arrefecimento · Centro Diesel Norte",
+        "Direção · Centro Diesel Norte"
+      ],
+      "novo": {
+        "titulos": [
+          "Nova Ordem de Serviço (O.S.)",
+          "Apontamentos"
+        ],
+        "abas": [],
+        "botoes": [
+          "Corretiva",
+          "WLH5S00 · 163",
+          "Sem oficina (O.S. interna)",
+          "Sem O.S. pai",
+          "Sem não conformidade ligada",
+          "Sem criticidade",
+          "Sem complexidade",
+          "Não definido",
+          "Novo apontamento",
+          "Cancelar",
+          "Criar O.S.",
+          "Fechar"
+        ],
+        "colunas": [],
+        "campos": [
+          "Serviço",
+          "Tipo",
+          "Ativo",
+          "Oficina (opcional)",
+          "O.S. pai",
+          "Não conformidade",
+          "Criticidade",
+          "Complexidade",
+          "Responsável",
+          "Executor",
+          "Odômetro (km)",
+          "Prazo (horas)",
+          "Custo estimado (R$)",
+          "Marcar como SOS",
+          "Observações"
+        ],
+        "avisos": [
+          "Escolha o ativo, a não conformidade e a oficina. A O.S. nasce na etapa Aberta.",
+          "Indica urgência máxima — motorista parado na estrada aguardando atendimento.",
+          "Sem apontamentos por enquanto. Você pode adicioná-los agora ou depois, no detalhe da O.S."
+        ]
+      },
+      "detalhe": {
+        "rota": "/modulos/servicos",
+        "titulos": [
+          "O.S. OS-2026-0108",
+          "CLASSIFICAÇÃO E RESPONSÁVEIS",
+          "APONTAMENTOS",
+          "O.S. EXTERNA",
+          "DIRECIONAMENTO DA OFICINA",
+          "CONVERSA COM A OFICINA",
+          "Nenhuma mensagem",
+          "OBSERVAÇÕES",
+          "TEMPO EM CADA ETAPA E HISTÓRICO"
+        ],
+        "abas": [],
+        "botoes": [
+          "Média",
+          "Baixo Esforço",
+          "Administrador transnorte",
+          "Não definido",
+          "Não resolvido",
+          "Arquivar apontamento",
+          "Salvar resolução",
+          "Selecione a categoria",
+          "Adicionar",
+          "Centro Diesel Norte",
+          "Adicionar email",
+          "Reenviar link",
+          "Cancelar link",
+          "Enviar mensagem interna",
+          "Salvar observações",
+          "Imprimir O.S. para preenchimento",
+          "Cancelar O.S.",
+          "Fechar"
+        ],
+        "colunas": [
+          "OFICINA",
+          "STATUS",
+          "ENVIADO EM",
+          "RESPONDIDO EM"
+        ],
+        "campos": [
+          "Criticidade",
+          "Complexidade",
+          "Responsável",
+          "Executor",
+          "Marcar como SOS",
+          "Mudar situação",
+          "Resolução",
+          "Nome do Apontamento *",
+          "Categoria *",
+          "Descrição",
+          "Apontamento crítico",
+          "Oficina",
+          "Emails de contato",
+          "WhatsApp",
+          "Enviar o link por e-mail",
+          "Mensagem",
+          "Mostrar para a oficina",
+          "Observações da O.S."
+        ],
+        "avisos": [
+          "Borrachão meio esquerdo danificado",
+          "Indica urgência máxima — motorista parado na estrada aguardando atendimento.",
+          "Apontado no checklist pré-viagem",
+          "Aberto em: 18/11/2026, 12:01",
+          "Link gerado, ainda não enviado por e-mail",
+          "Aguardando resposta da oficina...",
+          "Vale até 18/12/2026, 11:32 · final 2kwE",
+          "Oficina selecionada: Centro Diesel Norte",
+          "Situação do link atual: Ativo.",
+          "Esta O.S. ainda não tem mensagens.",
+          "Mensagem interna: só a equipe da empresa lê.",
+          "Aberta a partir de uma não conformidade"
+        ]
+      }
+    },
+    {
+      "id": "ativos",
+      "rota": "/veiculos",
+      "titulos": [
+        "Ativos"
+      ],
+      "abas": [],
+      "botoes": [
+        "Novo ativo",
+        "Buscar",
+        "Todas as situações",
+        "Tabela",
+        "Cartões",
+        "Exportar PDF",
+        "Exportar planilha (.xlsx)",
+        "Exportar CSV",
+        "Sem agrupamento",
+        "Linhas padrão",
+        "Configurar colunas (7/7)",
+        "ID (Ex. Placa)",
+        "Nº da frota",
+        "Tipo de ativo",
+        "Modelo",
+        "Ano",
+        "Odômetro (km)",
+        "Situação",
+        "20",
+        "Carregar mais ativos"
+      ],
+      "colunas": [
+        "ID (Ex. Placa)",
+        "Nº da frota",
+        "Tipo de ativo",
+        "Modelo",
+        "Ano",
+        "Odômetro (km)",
+        "Situação"
+      ],
+      "campos": [
+        "Buscar ativo",
+        "Filtrar por situação"
+      ],
+      "avisos": [
+        "Todos os ativos da frota: situação, placa e dados."
+      ],
+      "detalhe": {
+        "rota": "/veiculos/00292741-4b09-5503-99c0-5795a7bfc6d9",
+        "titulos": [
+          "WLH5S00",
+          "Saúde do ativo"
+        ],
+        "abas": [
+          "Formulários",
+          "Gestão diária",
+          "Atividades"
+        ],
+        "botoes": [
+          "Editar",
+          "Imprimir QR",
+          "Bloquear",
+          "Formulários",
+          "Gestão diária",
+          "Atividades",
+          "Ver mais"
+        ],
+        "colunas": [],
+        "campos": [],
+        "avisos": []
+      }
+    },
+    {
+      "id": "nao-conformidades",
+      "rota": "/nao-conformidades",
+      "titulos": [
+        "Não conformidades",
+        "Controle de não conformidades"
+      ],
+      "abas": [],
+      "botoes": [
+        "Todas as situações",
+        "Todas as severidades",
+        "Limpar filtros",
+        "Marcar todas",
+        "Exportar PDF",
+        "Exportar planilha (.xlsx)",
+        "Exportar CSV",
+        "Sem agrupamento",
+        "Linhas padrão",
+        "Configurar colunas (7/7)",
+        "Selecionar",
+        "Severidade",
+        "Situação",
+        "Item / Categoria",
+        "Ativo",
+        "Abertura",
+        "Ações",
+        "Resolver",
+        "Criar O.S.",
+        "20",
+        "Carregar mais não conformidades"
+      ],
+      "colunas": [
+        "Selecionar",
+        "Severidade",
+        "Situação",
+        "Item / Categoria",
+        "Ativo",
+        "Abertura",
+        "Ações"
+      ],
+      "campos": [
+        "Filtrar não conformidade por situação",
+        "Filtrar não conformidade por severidade"
+      ],
+      "avisos": [
+        "Trate cada não conformidade ou várias de uma vez, sem perder o vínculo com a evidência do checklist."
+      ]
+    },
+    {
+      "id": "alertas",
+      "rota": "/alertas",
+      "titulos": [
+        "Alertas",
+        "Veículo bloqueado",
+        "Pico de NC por categoria",
+        "Taxa de NC acima da baseline"
+      ],
+      "abas": [],
+      "botoes": [
+        "Todas as situações",
+        "Todas as severidades",
+        "Marcar como visto",
+        "Resolver"
+      ],
+      "colunas": [],
+      "campos": [
+        "Filtrar alerta por situação",
+        "Filtrar alerta por severidade"
+      ],
+      "avisos": [
+        "Avisos que o sistema gera quando algo foge do normal."
+      ]
+    },
+    {
+      "id": "alertas-regras",
+      "rota": "/alertas/regras",
+      "titulos": [
+        "Regras de alertas",
+        "Taxa de NC acima da baseline",
+        "Veículo sem vistoria",
+        "Pico de NC por categoria",
+        "Veículo bloqueado"
+      ],
+      "abas": [],
+      "botoes": [
+        "Nova regra",
+        "Editar",
+        "Excluir"
+      ],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Escolha quando o sistema deve avisar e quem recebe.",
+        "Mais não conformidades que o normal",
+        "Aumento súbito em uma categoria"
+      ]
+    },
+    {
+      "id": "preventiva",
+      "rota": "/modulos/preventiva",
+      "titulos": [
+        "Preventiva",
+        "Régua da preventiva"
+      ],
+      "abas": [
+        "Frota",
+        "Planos",
+        "Calculador de Preventivas"
+      ],
+      "botoes": [
+        "Frota",
+        "Planos",
+        "Calculador de Preventivas",
+        "Em dia 4",
+        "Prevista 3",
+        "Perto de vencer 3",
+        "Vencida 2",
+        "Sem histórico de preventiva 688",
+        "Salvar régua",
+        "Restaurar padrão",
+        "Criar nova O.S",
+        "Registrar última preventiva"
+      ],
+      "colunas": [
+        "Placa",
+        "Frota",
+        "Filial",
+        "Plano",
+        "KM atual",
+        "Última (data/KM)",
+        "Próxima (KM/data)",
+        "Restante",
+        "Situação",
+        "Ação"
+      ],
+      "campos": [
+        "Prevista (até)",
+        "Perto de vencer (até)",
+        "Buscar ativo ou plano"
+      ],
+      "avisos": [
+        "Veja a situação da preventiva de cada ativo, cadastre os planos e configure os calculadores.",
+        "Configure os ranges de KM faltante / tempo restante para classificar o status do ativo.",
+        "Estes são os valores padrão. Você pode editá-los.",
+        "Em dia: acima do limite de Prevista. Vencida: abaixo de zero."
+      ]
+    },
+    {
+      "id": "pecas",
+      "rota": "/modulos/pecas",
+      "titulos": [
+        "Peças",
+        "Correia do alternador",
+        "Filtro de óleo",
+        "Lâmpada da lanterna traseira",
+        "Óleo de motor 15W40 (litro)",
+        "Pastilha de freio dianteira"
+      ],
+      "abas": [
+        "Peças",
+        "Lista de peças",
+        "Pedidos de peça"
+      ],
+      "botoes": [
+        "Pedir peça",
+        "Peças",
+        "Lista de peças",
+        "Pedidos de peça",
+        "Configurar Colunas",
+        "Adicionar Peça",
+        "Editar Peça",
+        "Excluir peça",
+        "Pedir esta peça"
+      ],
+      "colunas": [
+        "Código (SKU)",
+        "Nome",
+        "Categoria",
+        "Marca",
+        "Custo unitário",
+        "Fornecedor",
+        "Curva",
+        "Ações"
+      ],
+      "campos": [
+        "Pesquisar"
+      ],
+      "avisos": [
+        "Catálogo de peças, listas de peças e pedidos de peça para os ativos."
+      ]
+    },
+    {
+      "id": "financeiro",
+      "rota": "/modulos/financeiro",
+      "titulos": [
+        "Financeiro"
+      ],
+      "abas": [
+        "Não conciliados",
+        "Conciliados",
+        "Faturas",
+        "Nota fiscal lançada à mão"
+      ],
+      "botoes": [
+        "Não conciliados",
+        "Conciliados",
+        "Faturas",
+        "Nota fiscal lançada à mão",
+        "Conciliar"
+      ],
+      "colunas": [
+        "Selecionar",
+        "O.S.",
+        "ID/Placa",
+        "Datas da O.S.",
+        "Valor",
+        "Finalizada em",
+        "Status NF",
+        "Valor oficina"
+      ],
+      "campos": [
+        "Buscar por O.S. ou placa"
+      ],
+      "avisos": [
+        "Concilie as O.S. feitas por oficina externa, acompanhe as faturas e confira notas fiscais."
+      ]
+    },
+    {
+      "id": "assistente-de-dados",
+      "rota": "/modulos/ia-inspecao",
+      "titulos": [
+        "Assistente de dados",
+        "Nenhum modelo cadastrado"
+      ],
+      "abas": [],
+      "botoes": [
+        "Cadastrar modelo",
+        "Perguntar"
+      ],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Pergunte em português sobre os seus checklists e acompanhe os modelos de inteligência artificial que sua operação usa.",
+        "Cadastre um modelo de inteligência artificial e ligue-o a uma categoria de não conformidade para acompanhar os números da frota."
+      ]
+    },
+    {
+      "id": "dados-operacao-modulo",
+      "rota": "/modulos/dados-operacao",
+      "titulos": [
+        "Utilização da frota",
+        "Nenhum campo personalizado"
+      ],
+      "abas": [],
+      "botoes": [
+        "Ativo · Placa ou ID",
+        "Igual a",
+        "Adicionar filtro"
+      ],
+      "colunas": [
+        "Ativo",
+        "Tipo",
+        "Odômetro",
+        "Checklists",
+        "Conformidade",
+        "Cavalo",
+        "Carreta",
+        "Resultado",
+        "Concluído em"
+      ],
+      "campos": [
+        "Filtrar por",
+        "Condição",
+        "Valor"
+      ],
+      "avisos": [
+        "Odômetro, checklists e conformidade de cada ativo, para comparar a frota.",
+        "Nenhum filtro ativo. Adicione uma condição para recortar os ativos e os checklists.",
+        "Crie campos personalizados para acompanhar, por exemplo, o horímetro ou o número do lacre em cada checklist.",
+        "Os números desta tela vêm dos registros da sua operação. Nada é estimado."
+      ]
+    },
+    {
+      "id": "cadastros-avancados",
+      "rota": "/modulos/cadastros-avancados",
+      "titulos": [
+        "Condutores",
+        "Nenhum condutor cadastrado"
+      ],
+      "abas": [
+        "Condutores",
+        "Campos customizados",
+        "Templates",
+        "Uploads",
+        "Links externos"
+      ],
+      "botoes": [
+        "Novo condutor",
+        "Condutores",
+        "Campos customizados",
+        "Templates",
+        "Uploads",
+        "Links externos"
+      ],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Habilitação (CNH) e checklists realizados de cada condutor.",
+        "Cadastre o primeiro condutor para acompanhar a CNH e a nota de segurança."
+      ]
+    },
+    {
+      "id": "configuracoes",
+      "rota": "/configuracoes",
+      "titulos": [
+        "Configurações",
+        "PESSOAS E ACESSO",
+        "DADOS E CAMPOS",
+        "MANUTENÇÃO",
+        "PLATAFORMA"
+      ],
+      "abas": [],
+      "botoes": [],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Ajuste pessoas, dados, manutenção e a aparência do sistema para a sua empresa."
+      ]
+    },
+    {
+      "id": "formularios",
+      "rota": "/cadastros/templates",
+      "titulos": [
+        "Formulários"
+      ],
+      "abas": [],
+      "botoes": [
+        "Importar formulário",
+        "Novo formulário"
+      ],
+      "colunas": [
+        "Título",
+        "Tipo",
+        "Descrição",
+        "Última edição",
+        "Realizados (últimos 30 dias)",
+        "Situação",
+        "Ações"
+      ],
+      "campos": [
+        "Pesquisar formulário pelo título"
+      ],
+      "avisos": [
+        "Crie os modelos de checklist que os motoristas preenchem no aplicativo."
+      ],
+      "novo": {
+        "titulos": [
+          "Novo formulário"
+        ],
+        "abas": [],
+        "botoes": [
+          "Cancelar",
+          "Próximo",
+          "Fechar"
+        ],
+        "colunas": [],
+        "campos": [
+          "Nome do formulário"
+        ],
+        "avisos": [
+          "Dê um nome ao formulário. Em seguida você adiciona as questões no editor."
+        ]
+      }
+    },
+    {
+      "id": "filiais",
+      "rota": "/cadastros/unidades",
+      "titulos": [
+        "Filiais e setores",
+        "Goiana/PE",
+        "Igarapé/MG",
+        "Gravataí/RS",
+        "Araquari/SC",
+        "São Bernardo do Campo/SP",
+        "Betim/MG",
+        "Pátio Central/DF",
+        "Anchieta/ES"
+      ],
+      "abas": [],
+      "botoes": [
+        "Resumo",
+        "Empresas (0)",
+        "Departamentos (0)",
+        "Setores (0)",
+        "Filiais (8)",
+        "Nova filial",
+        "Editar"
+      ],
+      "colunas": [],
+      "campos": [
+        "Buscar filiais"
+      ],
+      "avisos": [
+        "Cadastre suas filiais, departamentos e setores. Cada veículo e usuário fica ligado a uma filial.",
+        "Cidade e estado não informados",
+        "Fuso horário: Brasília (UTC-3)"
+      ]
+    },
+    {
+      "id": "usuarios",
+      "rota": "/cadastros/usuarios",
+      "titulos": [
+        "Usuários"
+      ],
+      "abas": [],
+      "botoes": [
+        "Convidar usuário",
+        "Buscar",
+        "Tabela",
+        "Cartões",
+        "Exportar PDF",
+        "Exportar planilha (.xlsx)",
+        "Exportar CSV",
+        "Sem agrupamento",
+        "Linhas padrão",
+        "Configurar colunas (6/6)",
+        "Nome",
+        "E-mail",
+        "Situação",
+        "Perfil",
+        "Formulários do app",
+        "Ações",
+        "Acessos",
+        "Dados do motorista",
+        "Suspender",
+        "20",
+        "Carregar mais usuários"
+      ],
+      "colunas": [
+        "Nome",
+        "E-mail",
+        "Situação",
+        "Perfil",
+        "Formulários do app",
+        "Ações"
+      ],
+      "campos": [
+        "Buscar usuários"
+      ],
+      "avisos": [
+        "Convide pessoas e defina o perfil, onde vale o acesso e os dados de motorista."
+      ]
+    },
+    {
+      "id": "central-de-controle",
+      "rota": "/configuracoes/controle",
+      "titulos": [
+        "Central de controle",
+        "Desligado agora",
+        "Tudo ligado — o sistema está no padrão"
+      ],
+      "abas": [
+        "Visão geral",
+        "Módulos e funções",
+        "Aplicativo",
+        "Histórico"
+      ],
+      "botoes": [
+        "Deixar igual à plataforma anterior",
+        "Visão geral",
+        "Módulos e funções",
+        "Aplicativo",
+        "Histórico",
+        "Ver histórico"
+      ],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Ligue ou desligue módulos e funções da sua empresa, sem atrapalhar o trabalho de quem usa o sistema.",
+        "Publicada em 18/11/2026, 11:25 por Administrador transnorte.",
+        "“Teste de demonstração da Central de controle.”",
+        "Nada em rascunho. Para mudar algo, vá em “Módulos e funções”."
+      ]
+    },
+    {
+      "id": "config-ordem-de-servico",
+      "rota": "/configuracoes/ordem-de-servico",
+      "titulos": [
+        "Configuração de Ordem de Serviço"
+      ],
+      "abas": [],
+      "botoes": [
+        "Salvar",
+        "Adicionar",
+        "Começar com as categorias mais comuns",
+        "Selecione um formulário"
+      ],
+      "colunas": [],
+      "campos": [
+        "Nome da categoria",
+        "Código hexadecimal:",
+        "Nome do nível 1",
+        "Nome do nível 2",
+        "Nome do nível 3",
+        "Nome do nível 4",
+        "Selecione o formulário de tratativa utilizado nas ordens de serviço"
+      ],
+      "avisos": [
+        "Categorias, prioridades, complexidades e o formulário de tratativa das ordens de serviço.",
+        "As etapas da O.S. se configuram no Kanban, em Gestão diária.",
+        "Quando há categorias cadastradas, os apontamentos só aceitam uma delas. As categorias são salvas na hora, sem precisar clicar em Salvar.",
+        "Dê o nome e a cor de cada prioridade, da menor para a maior.",
+        "Dê o nome e a cor de cada nível de esforço, do menor para o maior."
+      ]
+    },
+    {
+      "id": "config-lista-de-servicos",
+      "rota": "/configuracoes/lista-de-servicos",
+      "titulos": [
+        "Lista de Serviços",
+        "Nenhum serviço cadastrado"
+      ],
+      "abas": [],
+      "botoes": [
+        "Novo serviço",
+        "Cadastrar primeiro serviço"
+      ],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Gerencie a lista de serviços disponíveis para as operações de manutenção.",
+        "Você ainda não possui serviços cadastrados. Cadastre o primeiro pelo formulário."
+      ]
+    },
+    {
+      "id": "config-condicoes-de-pagamento",
+      "rota": "/configuracoes/condicoes-de-pagamento",
+      "titulos": [
+        "Condições de Pagamento",
+        "Nenhuma condição cadastrada"
+      ],
+      "abas": [],
+      "botoes": [
+        "Nova condição",
+        "Cadastrar primeira condição"
+      ],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Lista de condições de pagamento que a oficina ou o distribuidor pode escolher ao responder uma cotação.",
+        "Cadastre as condições que você aceita, como à vista ou 30 dias."
+      ]
+    },
+    {
+      "id": "config-almoxarifado",
+      "rota": "/configuracoes/almoxarifado",
+      "titulos": [
+        "Setup do Almoxarifado"
+      ],
+      "abas": [],
+      "botoes": [
+        "Salvar"
+      ],
+      "colunas": [],
+      "campos": [
+        "Placa",
+        "Frota",
+        "Marca",
+        "Modelo",
+        "Ano",
+        "Tipo",
+        "Hodômetro (km)"
+      ],
+      "avisos": [
+        "Informações do ativo nos pedidos de peça."
+      ]
+    },
+    {
+      "id": "config-aquisicao",
+      "rota": "/configuracoes/aquisicao",
+      "titulos": [
+        "Aquisição de Peças",
+        "Definir Níveis de Aprovação",
+        "Definir Compradores"
+      ],
+      "abas": [],
+      "botoes": [
+        "Adicionar Nível",
+        "Salvar níveis",
+        "Adicionar Comprador",
+        "Salvar compradores"
+      ],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Configure os aprovadores e os compradores do seu processo de aquisição de peças.",
+        "Configure os níveis e contatos aprovadores para o processo de aquisição",
+        "Nenhum nível cadastrado. Sem níveis, nenhuma aprovação por contato é exigida.",
+        "Compradores que podem assumir cotações e são enviados nas integrações.",
+        "Nenhum comprador cadastrado"
+      ]
+    },
+    {
+      "id": "config-manutencao-externa",
+      "rota": "/configuracoes/manutencao-externa",
+      "titulos": [
+        "Manutenção Externa",
+        "Definir Níveis de Aprovação"
+      ],
+      "abas": [],
+      "botoes": [
+        "Adicionar Nível",
+        "Salvar níveis"
+      ],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Defina quem aprova os orçamentos das oficinas externas.",
+        "Configure os contatos aprovadores de cada nível. O Nível 1 corresponde à fase de Regulação. É possível adicionar até 6 níveis no total.",
+        "Nenhum nível cadastrado. Sem níveis, nenhuma aprovação por contato é exigida."
+      ]
+    },
+    {
+      "id": "config-integracoes",
+      "rota": "/configuracoes/integracoes",
+      "titulos": [
+        "Integrações",
+        "Nenhuma integração configurada"
+      ],
+      "abas": [],
+      "botoes": [
+        "Nova integração",
+        "Criar primeira integração"
+      ],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Avise o sistema da sua empresa, por webhook, quando algo acontece aqui: por exemplo, quando uma ordem de serviço é aberta."
+      ]
+    },
+    {
+      "id": "config-notificacoes",
+      "rota": "/configuracoes/notificacoes",
+      "titulos": [
+        "Notificações"
+      ],
+      "abas": [],
+      "botoes": [
+        "Salvar"
+      ],
+      "colunas": [],
+      "campos": [
+        "Nome do remetente"
+      ],
+      "avisos": [
+        "Como os e-mails da sua empresa chegam a quem recebe.",
+        "Deixe em branco para usar “HyperFleet”. Sinais como aspas, vírgula e @ não entram no nome.",
+        "HyperFleet <noreply@hyperfleet.app>",
+        "O endereço de envio é sempre noreply@hyperfleet.app e as respostas a ele não são lidas."
+      ]
+    },
+    {
+      "id": "config-aparencia",
+      "rota": "/configuracoes/marca",
+      "titulos": [
+        "Aparência da empresa"
+      ],
+      "abas": [],
+      "botoes": [
+        "Verde Esmeralda Padrão",
+        "Verde ESG ESG",
+        "Azul corporativo Azul",
+        "Carbono Industrial Industrial",
+        "Salvar",
+        "Padrão",
+        "Aberto",
+        "Tema claro",
+        "Tema escuro",
+        "Botão principal"
+      ],
+      "colunas": [],
+      "campos": [
+        "Cores prontas",
+        "Nome da empresa",
+        "Cor principal (tema claro)",
+        "Cor principal (tema escuro)",
+        "Logo da empresa",
+        "Link da logo (opcional)",
+        "Tamanho das linhas das tabelas",
+        "Menu lateral",
+        "Mostrar linhas de grade nas tabelas"
+      ],
+      "avisos": [
+        "Logo, cor e tamanho dos textos do sistema.",
+        "Escolha cores que deixem o texto fácil de ler. Se a cor for clara demais, avisamos ao salvar.",
+        "Imagem JPEG, PNG ou WebP, até 2 MB.",
+        "O botão principal e o tamanho das linhas mudam aqui na hora, enquanto você edita."
+      ]
+    },
+    {
+      "id": "config-retencao",
+      "rota": "/configuracoes/retencao",
+      "titulos": [
+        "Guarda de fotos e dados"
+      ],
+      "abas": [],
+      "botoes": [
+        "Salvar prazo"
+      ],
+      "colunas": [],
+      "campos": [
+        "Guardar por quantos dias"
+      ],
+      "avisos": [
+        "Defina por quanto tempo as fotos e assinaturas dos checklists ficam guardadas.",
+        "Equivale a aproximadamente 2 anos. Se você reduzir o prazo, o que passar do novo limite é apagado na próxima limpeza automática."
+      ]
+    },
+    {
+      "id": "config-auditoria",
+      "rota": "/configuracoes/auditoria",
+      "titulos": [
+        "Histórico de ações",
+        "Form link answer",
+        "Form link first open",
+        "Form link create",
+        "Catalog template archive",
+        "Funções da empresa publicadas",
+        "O.S. criada a partir de checklist",
+        "Catalog template publish",
+        "Catalog template version update",
+        "Catalog template version create",
+        "Catalog template create",
+        "Demo seed critical resolve",
+        "Ativo bloqueado automaticamente por checklist"
+      ],
+      "abas": [],
+      "botoes": [
+        "Todas as ações",
+        "Todos os usuários",
+        "Aplicar filtros",
+        "Limpar filtros"
+      ],
+      "colunas": [],
+      "campos": [
+        "Tipo de ação",
+        "Usuário",
+        "Data inicial",
+        "Data final"
+      ],
+      "avisos": [
+        "Quem fez o quê e quando no sistema."
+      ]
+    },
+    {
+      "id": "config-segundo-fator",
+      "rota": "/configuracoes/budget-2fa",
+      "titulos": [
+        "Código de segurança de orçamentos"
+      ],
+      "abas": [],
+      "botoes": [
+        "Ligar código de segurança"
+      ],
+      "colunas": [],
+      "campos": [],
+      "avisos": [
+        "Para ligar, vamos mostrar um QR para você ler com o aplicativo autenticador. Depois, digite o código de 6 números que ele mostrar."
+      ]
+    },
+    {
+      "id": "config-login-unico",
+      "rota": "/configuracoes/sso",
+      "titulos": [
+        "Login único (SSO)"
+      ],
+      "abas": [],
+      "botoes": [
+        "Adicionar grupo",
+        "Salvar"
+      ],
+      "colunas": [],
+      "campos": [
+        "Ligar o login único",
+        "Código do diretório (Directory ID) *",
+        "Código do aplicativo (Client ID) *",
+        "Chave secreta (Client Secret)",
+        "Endereço de retorno (Redirect URI) *",
+        "Endereço do emissor (opcional)",
+        "Domínios de e-mail permitidos"
+      ],
+      "avisos": [
+        "Deixe seus colaboradores entrarem com a conta de trabalho da Microsoft. Esta tela é para quem cuida do TI da empresa.",
+        "Permite que os usuários da empresa entrem com a conta de trabalho da Microsoft.",
+        "Código do diretório da sua empresa na Microsoft.",
+        "Código do aplicativo registrado no portal da Microsoft.",
+        "Chave gerada no portal da Microsoft. Ela é guardada com proteção.",
+        "Endereço cadastrado na Microsoft para devolver o usuário ao sistema depois do login.",
+        "Se ficar vazio, usamos o endereço padrão da Microsoft.",
+        "Só e-mails desses domínios podem entrar. Separe por vírgula.",
+        "Escolha qual perfil do sistema cada grupo da Microsoft recebe ao entrar.",
+        "Nenhum grupo vinculado ainda. Clique em \"Adicionar grupo\" para vincular um grupo da Microsoft a um perfil."
+      ]
+    },
+    {
+      "id": "ajuda",
+      "rota": "/ajuda",
+      "titulos": [
+        "Ajuda",
+        "Onde ficou cada coisa",
+        "Treinamentos"
+      ],
+      "abas": [],
+      "botoes": [
+        "Ver de novo",
+        "Salvar contato"
+      ],
+      "colunas": [
+        "O que você usava",
+        "Onde está agora"
+      ],
+      "campos": [
+        "Mostrar treinamentos na tela",
+        "Contato do suporte (aparece para todos da empresa)"
+      ],
+      "avisos": [
+        "Onde encontrar cada coisa, rever os treinamentos e falar com o suporte.",
+        "Os nomes que você já conhece continuam no menu. Esta tabela mostra para onde cada um foi.",
+        "Boas-vindas ao HyperFleet Pulado",
+        "Onde ficou o menu que você conhece e o que há de novo.",
+        "A situação da frota hoje e o que precisa da sua atenção.",
+        "Dados da operação (checklists realizados) Pulado",
+        "A lista dos checklists realizados.",
+        "Detalhe do checklist (painel lateral) Novo",
+        "O que o painel que abre ao clicar num checklist mostra e permite.",
+        "Os modelos dos checklists: criar, editar e publicar.",
+        "Montar seções e questões, salvar o rascunho e publicar. Para rever, escolha um formulário na lista.",
+        "A lista da sua frota e a ficha de cada ativo."
+      ]
+    }
+  ]
+}
