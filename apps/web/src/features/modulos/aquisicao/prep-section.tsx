@@ -1,0 +1,152 @@
+import { useState } from "react";
+import { Copy, ExternalLink, Plus } from "lucide-react";
+import {
+  Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogFooter,
+  DialogHeader, DialogTitle, EmptyState, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "ui";
+import { acquisitionApi, type AcqDetail, type AcqSupplier } from "../../../lib/ops/acquisition-api";
+import { ConfirmDialog } from "../../shared/confirm-dialog";
+import { notify } from "../../shared/notify";
+import { formatCurrency } from "../module-utils";
+import { parseDecimal, supplierQuoteLink } from "./acquisition-logic";
+import { useAcqAction, useInvites, usePaymentTerms } from "./use-acquisition";
+
+const NONE = "none";
+
+function ItemsCard({ detail, editable }: { detail: AcqDetail; editable: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ name: "", sku: "", quantity: "1", price: "" });
+  const add = useAcqAction(detail.id, (value: typeof form) => acquisitionApi.addItem(detail.id, { name: value.name.trim(), sku: value.sku.trim(), quantity: Math.trunc(parseDecimal(value.quantity)) || 1, reference_price: parseDecimal(value.price) }),
+    { success: "Peça incluída na cotação.", error: "Não foi possível incluir a peça." }, () => { setOpen(false); setForm({ name: "", sku: "", quantity: "1", price: "" }); });
+  const addButton = <Button size="sm" variant="outline" onClick={() => setOpen(true)}><Plus aria-hidden="true" />Adicionar peça</Button>;
+  return <Card>
+    <CardHeader><div className="flex flex-wrap items-start justify-between gap-2"><div><CardTitle>Peças da cotação</CardTitle><CardDescription>As peças que os distribuidores vão cotar.</CardDescription></div>{editable ? addButton : null}</div></CardHeader>
+    <CardContent>
+      {detail.items.length === 0 ? <EmptyState title="Nenhuma peça na cotação" description="Inclua as peças para poder enviar para cotação." /> : <Table>
+        <TableHeader><TableRow><TableHead>Peça</TableHead><TableHead>Código</TableHead><TableHead>Qtd</TableHead><TableHead>Preço de referência</TableHead></TableRow></TableHeader>
+        <TableBody>{detail.items.map((item) => <TableRow key={item.id}><TableCell>{item.name}</TableCell><TableCell className="font-mono">{item.sku || "—"}</TableCell><TableCell>{item.quantity}</TableCell><TableCell>{item.reference_price > 0 ? formatCurrency(item.reference_price) : "—"}</TableCell></TableRow>)}</TableBody>
+      </Table>}
+    </CardContent>
+    <Dialog open={open} onOpenChange={setOpen}><DialogContent>
+      <DialogHeader><DialogTitle>Adicionar peça</DialogTitle><DialogDescription>Inclua uma peça em {detail.code}.</DialogDescription></DialogHeader>
+      <div className="space-y-4">
+        <div><Label htmlFor="acq-item-name">Nome da peça</Label><Input id="acq-item-name" className="mt-2" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></div>
+        <div><Label htmlFor="acq-item-sku">Código (opcional)</Label><Input id="acq-item-sku" className="mt-2 font-mono" value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} /></div>
+        <div className="grid grid-cols-2 gap-3">
+          <div><Label htmlFor="acq-item-qty">Qtd</Label><Input id="acq-item-qty" inputMode="numeric" className="mt-2 font-mono" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} /></div>
+          <div><Label htmlFor="acq-item-price">Preço de referência (opcional)</Label><Input id="acq-item-price" inputMode="decimal" className="mt-2 font-mono" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></div>
+        </div>
+      </div>
+      <DialogFooter><Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button disabled={form.name.trim() === "" || add.isPending} onClick={() => add.mutate(form)}>{add.isPending ? "Incluindo…" : "Incluir peça"}</Button></DialogFooter>
+    </DialogContent></Dialog>
+  </Card>;
+}
+
+function InvitesCard({ detail, editable }: { detail: AcqDetail; editable: boolean }) {
+  const invites = useInvites(detail.id, true);
+  const [name, setName] = useState("");
+  const [revoking, setRevoking] = useState<{ id: string; supplier: string } | null>(null);
+  const create = useAcqAction(detail.id, (supplier: string) => acquisitionApi.createInvite(detail.id, supplier), { success: "Convite criado. Cada distribuidor recebe o seu próprio link.", error: "Não foi possível criar o convite." }, () => { setName(""); void invites.refetch(); });
+  const revoke = useAcqAction(detail.id, (value: { id: string; supplier: string }) => acquisitionApi.revokeInvite(value.id), { success: "Convite cancelado. Aquele link deixou de abrir.", error: "Não foi possível cancelar o convite." }, () => { setRevoking(null); void invites.refetch(); });
+  const copy = (token: string) => {
+    const link = supplierQuoteLink(window.location.origin, token);
+    navigator.clipboard.writeText(link).then(() => notify.success("Link copiado."), () => notify.errorText("Não foi possível copiar. Selecione o link e copie à mão."));
+  };
+  return <Card>
+    <CardHeader><CardTitle>Convites de cotação</CardTitle><CardDescription>Cada distribuidor recebe um link próprio para enviar a proposta. Se cancelar o convite, aquele link deixa de abrir.</CardDescription></CardHeader>
+    <CardContent>
+      {editable ? <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); if (name.trim() !== "") create.mutate(name.trim()); }}>
+        <Input aria-label="Nome do distribuidor" placeholder="Nome do distribuidor a convidar" value={name} onChange={(event) => setName(event.target.value)} />
+        <Button type="submit" disabled={name.trim() === "" || create.isPending}><Plus aria-hidden="true" />{create.isPending ? "Gerando…" : "Gerar convite"}</Button>
+      </form> : null}
+      {invites.isPending ? <p role="status" className="mt-4 text-sm text-muted-foreground">Carregando convites…</p> : invites.error ? <p role="alert" className="mt-4 text-sm text-destructive">Não foi possível carregar os convites. <Button size="xs" variant="outline" onClick={() => void invites.refetch()}>Tentar novamente</Button></p>
+        : (invites.data?.items ?? []).length === 0 ? <p className="mt-4 text-sm text-muted-foreground">Nenhum distribuidor convidado ainda.</p>
+        : <ul className="mt-4 space-y-2">{(invites.data?.items ?? []).map((invite) => <li key={invite.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+          <div className="min-w-0"><strong className="text-sm">{invite.supplier_name}</strong>{invite.revoked ? <Badge className="ml-2" variant="outline">Cancelado</Badge> : null}
+            {invite.revoked ? null : <code className="mt-1 block break-all font-mono text-xs text-muted-foreground">{supplierQuoteLink(window.location.origin, invite.token)}</code>}</div>
+          {invite.revoked ? null : <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={() => copy(invite.token)}><Copy aria-hidden="true" />Copiar link</Button>
+            <Button size="sm" variant="outline" asChild><a href={supplierQuoteLink(window.location.origin, invite.token)} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Abrir</a></Button>
+            {editable ? <Button size="sm" variant="ghost" onClick={() => setRevoking({ id: invite.id, supplier: invite.supplier_name })}>Cancelar convite</Button> : null}
+          </div>}
+        </li>)}</ul>}
+    </CardContent>
+    {revoking ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setRevoking(null); }} title={`Cancelar o convite de ${revoking.supplier}?`} description="O link enviado a esse distribuidor deixa de abrir. As propostas que ele já enviou continuam na comparação." confirmLabel="Cancelar convite" cancelLabel="Voltar" pending={revoke.isPending} onConfirm={() => revoke.mutate(revoking)} /> : null}
+  </Card>;
+}
+
+function QuoteDialog({ detail, open, onOpenChange }: { detail: AcqDetail; open: boolean; onOpenChange(open: boolean): void }) {
+  const blank = { itemId: "", supplier: "", price: "", days: "", brand: "", inStock: "yes" };
+  const [form, setForm] = useState(blank);
+  const send = useAcqAction(detail.id, (value: typeof blank) => acquisitionApi.submitQuote(detail.id, {
+    item_id: value.itemId, supplier_name: value.supplier.trim(), unit_price: parseDecimal(value.price), lead_days: Math.max(0, Math.trunc(parseDecimal(value.days))), brand_offered: value.brand.trim(), in_stock: value.inStock === "yes",
+  }), { success: "Cotação salva.", error: "Não foi possível salvar a cotação." }, () => { setForm(blank); onOpenChange(false); });
+  const valid = form.itemId !== "" && form.supplier.trim() !== "" && parseDecimal(form.price) > 0;
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent>
+    <DialogHeader><DialogTitle>Digitar cotação de um fornecedor</DialogTitle><DialogDescription>Use quando o distribuidor passou o preço por telefone ou mensagem.</DialogDescription></DialogHeader>
+    <div className="space-y-4">
+      <div><Label htmlFor="acq-q-item">Peça</Label><Select value={form.itemId} onValueChange={(value) => setForm({ ...form, itemId: value })}><SelectTrigger id="acq-q-item" className="mt-2 w-full"><SelectValue placeholder="Escolha a peça" /></SelectTrigger><SelectContent>{detail.items.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label htmlFor="acq-q-supplier">Fornecedor</Label><Input id="acq-q-supplier" list="acq-q-suppliers" className="mt-2" value={form.supplier} onChange={(event) => setForm({ ...form, supplier: event.target.value })} /><datalist id="acq-q-suppliers">{detail.suppliers.map((supplier) => <option key={supplier.name} value={supplier.name} />)}</datalist></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><Label htmlFor="acq-q-price">Preço unitário (R$)</Label><Input id="acq-q-price" inputMode="decimal" className="mt-2 font-mono" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></div>
+        <div><Label htmlFor="acq-q-days">Prazo de entrega (dias)</Label><Input id="acq-q-days" inputMode="numeric" className="mt-2 font-mono" value={form.days} onChange={(event) => setForm({ ...form, days: event.target.value })} /></div>
+      </div>
+      <div><Label htmlFor="acq-q-brand">Marca oferecida</Label><Input id="acq-q-brand" className="mt-2" value={form.brand} onChange={(event) => setForm({ ...form, brand: event.target.value })} /></div>
+      <div><Label htmlFor="acq-q-stock">Disponibilidade</Label><Select value={form.inStock} onValueChange={(value) => setForm({ ...form, inStock: value })}><SelectTrigger id="acq-q-stock" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="yes">Em estoque</SelectItem><SelectItem value="no">Sob encomenda</SelectItem></SelectContent></Select></div>
+    </div>
+    <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button><Button disabled={!valid || send.isPending} onClick={() => send.mutate(form)}>{send.isPending ? "Salvando…" : "Salvar cotação"}</Button></DialogFooter>
+  </DialogContent></Dialog>;
+}
+
+function TermsRow({ detail, supplier, terms }: { detail: AcqDetail; supplier: AcqSupplier; terms: { id: string; code: string; description: string }[] }) {
+  const [freight, setFreight] = useState(supplier.terms.freight > 0 ? String(supplier.terms.freight).replace(".", ",") : "");
+  const [discount, setDiscount] = useState(supplier.terms.discount > 0 ? String(supplier.terms.discount).replace(".", ",") : "");
+  const [code, setCode] = useState(supplier.terms.payment_term_code || NONE);
+  const [days, setDays] = useState(supplier.terms.payment_days > 0 ? String(supplier.terms.payment_days) : "");
+  const save = useAcqAction(detail.id, () => acquisitionApi.setTerms(detail.id, {
+    supplier_name: supplier.name, freight: parseDecimal(freight), discount: parseDecimal(discount),
+    payment_term_code: terms.length > 0 && code !== NONE ? code : "", payment_days: terms.length > 0 ? supplier.terms.payment_days : Math.max(0, Math.trunc(parseDecimal(days))),
+  }), { success: `Condições de ${supplier.name} salvas.`, error: "Não foi possível salvar as condições." });
+  const id = `acq-terms-${supplier.name.replace(/\W+/g, "-")}`;
+  return <li className="rounded-lg border p-3">
+    <strong className="text-sm">{supplier.name}</strong>
+    <div className="mt-2 grid gap-3 sm:grid-cols-4">
+      <div><Label htmlFor={`${id}-freight`}>Frete (R$)</Label><Input id={`${id}-freight`} inputMode="decimal" className="mt-2 font-mono" value={freight} onChange={(event) => setFreight(event.target.value)} /></div>
+      <div><Label htmlFor={`${id}-discount`}>Desconto (R$)</Label><Input id={`${id}-discount`} inputMode="decimal" className="mt-2 font-mono" value={discount} onChange={(event) => setDiscount(event.target.value)} /></div>
+      {terms.length > 0 ? <div><Label htmlFor={`${id}-term`}>Prazo de pagamento</Label><Select value={code} onValueChange={setCode}><SelectTrigger id={`${id}-term`} className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>Sem prazo definido</SelectItem>{terms.map((term) => <SelectItem key={term.id} value={term.code}>{term.description || term.code}</SelectItem>)}</SelectContent></Select></div>
+        : <div><Label htmlFor={`${id}-days`}>Prazo de pagamento (dias)</Label><Input id={`${id}-days`} inputMode="numeric" className="mt-2 font-mono" value={days} onChange={(event) => setDays(event.target.value)} /></div>}
+      <div className="flex items-end"><Button size="sm" variant="outline" disabled={save.isPending} onClick={() => save.mutate(undefined)}>{save.isPending ? "Salvando…" : "Salvar condições"}</Button></div>
+    </div>
+  </li>;
+}
+
+function TermsCard({ detail }: { detail: AcqDetail }) {
+  const terms = usePaymentTerms(true);
+  const suppliers = detail.suppliers.filter((supplier) => supplier.invited || supplier.quoted);
+  if (suppliers.length === 0) return null;
+  return <Card>
+    <CardHeader><CardTitle>Condições por fornecedor</CardTitle><CardDescription>Frete, desconto e prazo de pagamento entram no total de cada fornecedor.</CardDescription></CardHeader>
+    <CardContent>{terms.isPending ? <p role="status" className="text-sm text-muted-foreground">Carregando prazos de pagamento…</p> : <ul className="space-y-3">{suppliers.map((supplier) => <TermsRow key={`${supplier.name}-${supplier.terms.payment_term_code}-${supplier.terms.freight}-${supplier.terms.discount}`} detail={detail} supplier={supplier} terms={terms.data?.items ?? []} />)}</ul>}</CardContent>
+  </Card>;
+}
+
+function SuppliersCard({ detail }: { detail: AcqDetail }) {
+  const quoted = detail.suppliers.filter((supplier) => supplier.quoted).length;
+  return <p className="text-sm text-muted-foreground" role="status">{detail.suppliers.length === 0 ? "Nenhum fornecedor convidado ainda." : `${quoted} de ${detail.suppliers.length} fornecedores já enviaram cotação.`}</p>;
+}
+
+/** Fases 1 e 2: peças, convites, cotação digitada e condições por fornecedor. */
+export function PrepSection({ detail, editable }: { detail: AcqDetail; editable: boolean }) {
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  return <div className="space-y-6">
+    <ItemsCard detail={detail} editable={editable} />
+    <InvitesCard detail={detail} editable={editable} />
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <SuppliersCard detail={detail} />
+      {editable && detail.items.length > 0 ? <Button size="sm" variant="outline" onClick={() => setQuoteOpen(true)}><Plus aria-hidden="true" />Digitar cotação de fornecedor</Button> : null}
+    </div>
+    {editable ? <TermsCard detail={detail} /> : null}
+    {editable ? <QuoteDialog detail={detail} open={quoteOpen} onOpenChange={setQuoteOpen} /> : null}
+  </div>;
+}

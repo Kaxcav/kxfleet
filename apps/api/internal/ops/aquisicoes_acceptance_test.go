@@ -178,7 +178,7 @@ func TestAcquisitionsAcceptance(t *testing.T) {
 	require.Error(t, err)
 
 	// A fase só anda uma por vez: não pula e não volta.
-	_, err = env.svc.AdvanceAcquisitionPhase(ctx, scopeA, acqID, "4_purchase_orders")
+	_, err = env.svc.AdvanceAcquisitionPhase(ctx, scopeA, acqID, "5_purchase_orders")
 	require.ErrorIs(t, err, ops.ErrValidation, "pular fase deve ser recusado")
 	_, err = env.svc.AdvanceAcquisitionPhase(ctx, scopeA, acqID, "1_regulation")
 	require.ErrorIs(t, err, ops.ErrValidation, "repetir a fase atual deve ser recusado")
@@ -190,14 +190,10 @@ func TestAcquisitionsAcceptance(t *testing.T) {
 	require.ErrorIs(t, err, ops.ErrValidation, "voltar fase deve ser recusado")
 	advancedAcq, err = env.svc.AdvanceAcquisitionPhase(ctx, scopeA, acqID, "3_technical_approval")
 	require.NoError(t, err)
-	advancedAcq, err = env.svc.AdvanceAcquisitionPhase(ctx, scopeA, acqID, "4_purchase_orders")
-	require.NoError(t, err)
-	require.Equal(t, "4_purchase_orders", advancedAcq.Phase)
-	require.True(t, strings.HasPrefix(advancedAcq.PurchaseOrderCode, "PO-"))
-	_, err = env.svc.AdvanceAcquisitionPhase(ctx, scopeA, acqID, "5_completed")
-	require.NoError(t, err)
-	_, err = env.svc.AdvanceAcquisitionPhase(ctx, scopeA, acqID, "5_completed")
-	require.ErrorIs(t, err, ops.ErrValidation, "depois de concluída não avança mais")
+	require.Equal(t, "3_technical_approval", advancedAcq.Phase)
+	// aprovação não se faz pelo avanço de fase: tem rota própria, com alçada (acquisition_flow_acceptance_test.go)
+	_, err = env.svc.AdvanceAcquisitionPhase(ctx, scopeA, acqID, "4_commercial_approval")
+	require.ErrorIs(t, err, ops.ErrValidation)
 
 	_, err = env.svc.AdvanceAcquisitionPhase(ctx, scopeA, acqID, "9_x")
 	require.Error(t, err)

@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+import { boardQueryString } from "../../../lib/ops/acquisition-api";
+import {
+  actionRules, approvalLine, approverText, cancelBanner, clampReceivedQty, digitsOnly, EMPTY_FILTERS, filtersToQuery,
+  hasActiveFilters, isValidNfKey, originLabel, parseDecimal, paymentTermText, phaseLabel, phaseStripState, priorityLabel,
+  receiptLabel, supplierQuoteLink,
+} from "./acquisition-logic";
+
+const base = { phase: "3_technical_approval" as const, canceled: false, owner_id: "", origin: "os" as const, items: [{ id: "i" }], map: [] };
+const detail = (patch: Record<string, unknown> = {}) => ({ ...base, ...patch }) as unknown as Parameters<typeof actionRules>[0];
+
+describe("rótulos", () => {
+  it("usa o rótulo do servidor e cai no mapa de reserva", () => {
+    expect(phaseLabel("2_quoting", [{ key: "2_quoting", label: "Cotando" }])).toBe("Cotando");
+    expect(phaseLabel("4_commercial_approval", [])).toBe("Aprovação Compras");
+    expect(phaseLabel("xyz")).toBe("xyz");
+  });
+  it("origem e criticidade", () => {
+    expect(originLabel("os")).toBe("O.S");
+    expect(originLabel("replenishment")).toBe("Reposição");
+    expect(originLabel("later")).toBe("—");
+    expect(priorityLabel("critical_aog")).toBe("Crítica · ativo parado");
+  });
+  it("recebimento", () => {
+    expect(receiptLabel("pending")).toBe("Pendente");
+    expect(receiptLabel("not_received")).toBe("Não recebido");
+  });
+});
+
+describe("filtros", () => {
+  it("sem filtro não manda nada", () => {
+    expect(boardQueryString(filtersToQuery(EMPTY_FILTERS))).toBe("");
+    expect(hasActiveFilters(EMPTY_FILTERS)).toBe(false);
+  });
+  it("monta a consulta do servidor", () => {
+    const query = filtersToQuery({ ...EMPTY_FILTERS, q: " ABC ", owner: "me", origin: "os", priority: "urgent", unit: "u1", phase: "2_quoting", oldestFirst: true });
+    expect(boardQueryString(query)).toBe("?q=ABC&owner=me&origin=os&priority=urgent&unit_id=u1&phase=2_quoting&order=old");
+  });
+  it("canceladas", () => {
+    expect(boardQueryString(filtersToQuery({ ...EMPTY_FILTERS, showCanceled: true }))).toBe("?show_canceled=1");
+    expect(boardQueryString(filtersToQuery({ ...EMPTY_FILTERS, phase: "canceled" }))).toBe("?phase=canceled&show_canceled=1");
+  });
+});
+
+describe("link do fornecedor", () => {
+  it("junta origem e token", () => {
+    expect(supplierQuoteLink("https://app.exemplo.com", "tok")).toBe("https://app.exemplo.com/cotacao-externa/tok");
+    expect(supplierQuoteLink("https://app.exemplo.com/", "tok")).toBe("https://app.exemplo.com/cotacao-externa/tok");
+  });
+});
+
+describe("botões por fase, papel e cancelamento", () => {
+  it("quem só consulta não vê ação", () => {
+    const rules = actionRules(detail(), false);
+    expect(rules.canAssume || rules.canCancel || rules.canSelect || rules.canDecide || rules.canReceive).toBe(false);
+    expect(rules.readOnly).toBe(true);
+  });
+  it("seleção só na aprovação técnica", () => {
+    expect(actionRules(detail(), true).canSelect).toBe(true);
+    expect(actionRules(detail({ phase: "4_commercial_approval" }), true).canSelect).toBe(false);
+    expect(actionRules(detail({ phase: "4_commercial_approval" }), true).canDecide).toBe(true);
+  });
+  it("cotação cancelada esconde tudo", () => {
+    const rules = actionRules(detail({ canceled: true }), true);
+    expect(Object.entries(rules).filter(([key, value]) => key !== "readOnly" && key !== "showMap" && value === true)).toEqual([]);
+    expect(rules.readOnly).toBe(true);
+  });
+  it("concluída é consulta", () => {
+    const rules = actionRules(detail({ phase: "6_completed" }), true);
+    expect(rules.canCancel).toBe(false);
+    expect(rules.readOnly).toBe(true);
+    expect(rules.showMap).toBe(true);
+  });
+  it("responsável e vínculo", () => {
+    expect(actionRules(detail(), true).canAssume).toBe(true);
+    expect(actionRules(detail({ owner_id: "u" }), true).canAssume).toBe(false);
+    expect(actionRules(detail({ owner_id: "u" }), true).canRemoveOwner).toBe(true);
+    expect(actionRules(detail({ origin: "replenishment" }), true).canLinkOrder).toBe(false);
+  });
+  it("fases 1 e 2", () => {
+    const one = actionRules(detail({ phase: "1_regulation" }), true);
+    expect(one.canSendToQuoting).toBe(true);
+    expect(one.canEditPreparation).toBe(true);
+    expect(one.showMap).toBe(false);
+    expect(actionRules(detail({ phase: "1_regulation", items: [] }), true).canSendToQuoting).toBe(false);
+    expect(actionRules(detail({ phase: "2_quoting" }), true).canSendToApproval).toBe(true);
+  });
+  it("recebimento só em Pedidos", () => {
+    expect(actionRules(detail({ phase: "5_purchase_orders" }), true).canReceive).toBe(true);
+    expect(actionRules(detail({ phase: "5_purchase_orders" }), false).canReceive).toBe(false);
+  });
+});
+
+describe("recebimento e nota fiscal", () => {
+  it("quantidade nunca passa da pedida", () => {
+    expect(clampReceivedQty(15, 10)).toBe(10);
+    expect(clampReceivedQty(-1, 10)).toBe(0);
+    expect(clampReceivedQty(Number.NaN, 10)).toBe(0);
+    expect(clampReceivedQty(4, 10)).toBe(4);
+  });
+  it("chave com 44 números ou vazia", () => {
+    expect(isValidNfKey("")).toBe(true);
+    expect(isValidNfKey("1".repeat(44))).toBe(true);
+    expect(isValidNfKey("1".repeat(43))).toBe(false);
+    expect(isValidNfKey("a".repeat(44))).toBe(false);
+    expect(digitsOnly("12 ab-34", 44)).toBe("1234");
+    expect(digitsOnly("1".repeat(50))).toHaveLength(44);
+  });
+  it("prazo de pagamento", () => {
+    expect(paymentTermText("30/60 dias", 45)).toBe("30/60 dias");
+    expect(paymentTermText("", 28)).toBe("28 dias");
+    expect(paymentTermText("", 0)).toBe("—");
+  });
+});
+
+describe("textos", () => {
+  it("decimal brasileiro", () => {
+    expect(parseDecimal("1.234,56")).toBe(1234.56);
+    expect(parseDecimal("12,5")).toBe(12.5);
+    expect(parseDecimal("7.5")).toBe(7.5);
+    expect(parseDecimal("")).toBe(0);
+    expect(parseDecimal("abc")).toBe(0);
+  });
+  it("aprovadores", () => {
+    expect(approverText({ mode: "single", level: 0, approvers: [] })).toBe("Aprovação única por gestor ou administrador");
+    expect(approverText({ mode: "levels", level: 2, approvers: [{ name: "Ana" }, { name: "Bia" }] })).toBe("Nível 2: Ana, Bia");
+  });
+  it("histórico e cancelamento", () => {
+    expect(approvalLine({ decision: "approved", user_name: "Ana", phase_label: "Aprovação Técnica", reason: "" }, "01/01/2026")).toBe("Aprovado nesta etapa por Ana em 01/01/2026 — Aprovação Técnica");
+    expect(approvalLine({ decision: "refused", user_name: "Ana", phase_label: "Aprovação Técnica", reason: "caro" }, "01/01/2026")).toContain("Motivo: caro");
+    expect(cancelBanner({ by: "Ana", reason: "duplicada" })).toBe("Cancelada por Ana. Motivo: duplicada");
+  });
+  it("faixa de fases", () => {
+    expect(phaseStripState(0, 2)).toBe("done");
+    expect(phaseStripState(2, 2)).toBe("current");
+    expect(phaseStripState(3, 2)).toBe("next");
+  });
+});
+
+import { buildRequestInput, type RequestDraft } from "./acquisition-logic";
+
+const draft = (patch: Partial<RequestDraft> = {}): RequestDraft => ({
+  origin: "later", title: "", serviceOrderId: "", serviceOrderVehicleId: "", vehicleId: "", unitId: "", priority: "normal",
+  items: [{ key: "k", part_id: "p1", sku: "S1", name: "Filtro", quantity: 2, reference_price: 0 }], ...patch,
+});
+
+describe("pedido de orçamento", () => {
+  it("exige o que a origem pede", () => {
+    expect(buildRequestInput(draft({ origin: "" })).ok).toBe(false);
+    expect(buildRequestInput(draft({ origin: "os" })).ok).toBe(false);
+    expect(buildRequestInput(draft({ origin: "replenishment" })).ok).toBe(false);
+    expect(buildRequestInput(draft({ items: [] })).ok).toBe(false);
+  });
+  it("vincular depois não exige nada além da peça", () => {
+    const result = buildRequestInput(draft());
+    expect(result.ok && result.input.origin).toBe("later");
+    expect(result.ok && result.input.items[0]?.reference_price).toBeUndefined();
+  });
+  it("O.S. leva o ativo da O.S. quando nenhum foi escolhido", () => {
+    const result = buildRequestInput(draft({ origin: "os", serviceOrderId: "o1", serviceOrderVehicleId: "v9" }));
+    expect(result.ok && result.input.vehicle_id).toBe("v9");
+    expect(result.ok && result.input.service_order_id).toBe("o1");
+  });
+  it("reposição leva a filial e nenhum ativo", () => {
+    const result = buildRequestInput(draft({ origin: "replenishment", unitId: "u1", vehicleId: "v1" }));
+    expect(result.ok && result.input.unit_id).toBe("u1");
+    expect(result.ok && result.input.vehicle_id).toBeUndefined();
+  });
+});
