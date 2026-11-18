@@ -17,7 +17,8 @@ import (
 )
 
 type API struct {
-	svc *Service
+	svc    *Service
+	portal PortalProtection // limites da rota pública /public/ext (portal_http.go)
 }
 
 func NewAPI(svc *Service) *API { return &API{svc: svc} }
@@ -108,8 +109,16 @@ func (a *API) Routes() http.Handler {
 
 func (a *API) PublicRoutes() http.Handler {
 	r := chi.NewRouter()
-	r.Get("/{scope}/{token}", a.getExternalPortal)
-	r.Post("/{scope}/{token}", a.submitExternalPortal)
+	ipLimit := a.portal.IPLimit
+	if ipLimit <= 0 {
+		ipLimit = portalIPLimit
+	}
+	r.Use(portalHeaders, a.portalLimit("ip", ipLimit, time.Minute, portalIPKey))
+	r.Route("/{scope}/{token}", func(r chi.Router) {
+		r.Use(a.portalLimit("token", portalTokenLimit, time.Minute, portalTokenKey))
+		r.Get("/", a.getExternalPortal)
+		r.Post("/", a.submitExternalPortal)
+	})
 	return r
 }
 
@@ -1315,7 +1324,20 @@ func (a *API) submitExternalPortal(w http.ResponseWriter, r *http.Request) {
 	if payload == nil {
 		payload = map[string]any{}
 	}
-	result, err := a.svc.SubmitExternalPortal(r.Context(), chi.URLParam(r, "scope"), chi.URLParam(r, "token"), payload)
+	scope, token := chi.URLParam(r, "scope"), chi.URLParam(r, "token")
+	// Aprovação de orçamento: código errado em massa é travado por link (5 em 15 min).
+	guarded := scope == "budget_approval_2fa" && a.portal.Attempts != nil
+	if guarded && a.codeBlocked(w, r, token) {
+		return
+	}
+	result, err := a.svc.SubmitExternalPortal(r.Context(), scope, token, payload)
+	if guarded {
+		if isWrongCode(err) {
+			_ = a.portal.Attempts.RegisterFail(r.Context(), portalCodeKey(token))
+		} else if err == nil {
+			_ = a.portal.Attempts.Reset(r.Context(), portalCodeKey(token))
+		}
+	}
 	if err != nil {
 		writeServiceError(w, err)
 		return

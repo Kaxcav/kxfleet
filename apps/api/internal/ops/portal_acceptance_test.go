@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 
+	dbgen "kxfleet/api/internal/gen/db"
 	"kxfleet/api/internal/ops"
 	kxdb "kxfleet/api/internal/platform/db"
 	"kxfleet/api/internal/platform/httpx"
@@ -317,7 +318,10 @@ func TestPortalAcceptance(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/portals/revoke", bytes.NewReader(raw))
 		req.Header.Set("Content-Type", "application/json")
 		if withAuth {
-			req = req.WithContext(httpx.WithPrincipal(req.Context(), httpx.Principal{Scope: scopeA}))
+			req = req.WithContext(httpx.WithPrincipal(req.Context(), httpx.Principal{
+				Scope: scopeA, ActiveTenantID: tenantA,
+				Memberships: []dbgen.Membership{{ScopeType: "tenant", TenantID: &tenantA, Role: "tenant_admin"}},
+			}))
 		}
 		rec := httptest.NewRecorder()
 		routes.ServeHTTP(rec, req)

@@ -359,10 +359,10 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 
 				step, ok := verifyTotp(rawSecret, otpCode, time.Now().UTC(), totpDefaultWin)
 				if !ok {
-					return validationError("código 2FA inválido")
+					return wrongCodeError{msg: "código 2FA inválido"}
 				}
 				if step <= lastUsedStep {
-					return validationError("código 2FA já utilizado")
+					return wrongCodeError{msg: "código 2FA já utilizado"}
 				}
 
 				if _, err := tx.Exec(ctx, `

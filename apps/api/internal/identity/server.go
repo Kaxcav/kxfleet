@@ -88,6 +88,10 @@ func NewMux(svc *Service, d MuxDeps) (http.Handler, error) {
 
 	v1 := chi.NewRouter()
 	if d.Ops != nil {
+		if svc.redis != nil {
+			// limites da rota pública por IP e por token + trava de código errado (como o formulário por link)
+			d.Ops.SetPortalProtection(ops.PortalProtection{Limiter: svc.limiter, Attempts: ops.NewPortalAttemptGuard(svc.redis)})
+		}
 		public := []func(http.Handler) http.Handler{}
 		opsChain := []func(http.Handler) http.Handler{svc.Authenticate, svc.ReadRateLimit}
 		if d.Access != nil {
