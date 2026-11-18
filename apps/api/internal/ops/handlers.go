@@ -104,6 +104,16 @@ func (a *API) Routes() http.Handler {
 	r.Get("/distributors", a.listDistributors)
 	r.Post("/distributors", a.createDistributor)
 	r.Post("/bi/aggregate", a.aggregateBi)
+	// cada área registra as suas rotas no próprio arquivo routes_<área>.go
+	a.registerWorkshopRoutes(r)
+	a.registerBoardRoutes(r)
+	a.registerRobotRoutes(r)
+	a.registerStockRoutes(r)
+	a.registerAcquisitionRoutes(r)
+	a.registerPreventiveRoutes(r)
+	a.registerSetupRoutes(r)
+	a.registerIntegrationRoutes(r)
+	a.registerFinanceRoutes(r)
 	return r
 }
 
@@ -114,6 +124,8 @@ func (a *API) PublicRoutes() http.Handler {
 		r.Use(a.portalLimit("token", portalTokenLimit, time.Minute, portalTokenKey))
 		r.Get("/", a.getExternalPortal)
 		r.Post("/", a.submitExternalPortal)
+		// sub-rotas do portal da oficina (herdam os limites por IP e por token)
+		a.registerWorkshopPublicRoutes(r)
 	})
 	return r
 }

@@ -794,7 +794,8 @@ export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
 // Módulos com backend relacional real (Serviços/OS e Peças, migration 0015): sem
 // fallback fictício. Um erro da API sobe para o ErrorState da página em vez de
 // mascarar com dados falsos.
-async function requestOpsStrict<T>(path: string, init?: RequestInit): Promise<T> {
+/** Pedido às rotas /ops: use este em clientes de área novos (apps/web/src/lib/ops/<área>-api.ts). */
+export async function requestOpsStrict<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   headers.set("Content-Type", "application/json");
   const tenant = getActiveTenant();

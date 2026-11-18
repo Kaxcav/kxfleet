@@ -105,6 +105,9 @@ type PathRule struct {
 //   - /ops/portals/revoke: revogar um link nunca pode ser bloqueado (só reduz exposição).
 var pathRules = []PathRule{
 	{"POST", "/ops/boards/**", all(KeyGestaoDiaria)},
+	{"PATCH", "/ops/boards/**", all(KeyGestaoDiaria)},
+	{"PUT", "/ops/boards/**", all(KeyGestaoDiaria)},
+	{"DELETE", "/ops/boards/**", all(KeyGestaoDiaria)},
 	// meta de prazo e vagas de cada coluna do quadro (O.S. de verdade)
 	{"GET", "/ops/boards/settings", all(KeyGestaoDiaria)},
 	{"PUT", "/ops/boards/settings", all(KeyGestaoDiaria)},
@@ -115,6 +118,10 @@ var pathRules = []PathRule{
 	{"POST", "/ops/service-orders", all(KeyServicos)},
 	{"POST", "/ops/service-orders/**", all(KeyServicos)},
 	{"PATCH", "/ops/service-orders/**", all(KeyServicos)},
+	{"PUT", "/ops/service-orders/**", all(KeyServicos)},
+	{"DELETE", "/ops/service-orders/**", all(KeyServicos)},
+	{"GET", "/ops/service-orders/{id}/**", anyOf(KeyServicos, KeyGestaoDiaria)},
+	{"", "/ops/service-centers/**", all(KeyServicos)},
 	{"PATCH", "/ops/service-order-appointments/**", all(KeyServicos)},
 	{"POST", "/ops/service-centers", all(KeyServicos)},
 
@@ -123,6 +130,8 @@ var pathRules = []PathRule{
 	{"GET", "/ops/parts", anyOf(KeyPecas, KeyAlmoxarifado)},
 	{"POST", "/ops/parts-catalog", all(KeyPecas)},
 	{"POST", "/ops/parts/**", all(KeyPecas)},
+	{"", "/ops/parts-catalog/**", all(KeyPecas)},
+	{"", "/ops/part-lists/**", all(KeyPecas)},
 
 	{"", "/ops/stock-items", all(KeyAlmoxarifado)},
 	{"POST", "/ops/stock/replenishment", anyOf(KeyAlmoxarifado, KeyAquisicoes)},
