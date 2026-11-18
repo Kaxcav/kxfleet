@@ -269,6 +269,30 @@ func (s *Service) GetChecklist(ctx context.Context, p httpx.Principal, id uuid.U
 			}
 		}
 
+		// campos de cabeçalho (metadata.header_values) e schema da versão
+		if len(row.Metadata) > 0 {
+			var meta struct {
+				HeaderValues map[string]string `json:"header_values"`
+			}
+			if err := json.Unmarshal(row.Metadata, &meta); err == nil && len(meta.HeaderValues) > 0 {
+				c.HeaderValues = &meta.HeaderValues
+			}
+		}
+		if version, verr := q.GetTemplateVersionByID(ctx, row.TemplateVersionID); verr == nil {
+			var schema genapi.TemplateSchema
+			if json.Unmarshal(version.Schema, &schema) == nil {
+				detail.TemplateSchema = &schema
+			}
+		}
+		soCodes, err := q.ListServiceOrderCodesByChecklist(ctx, dbgen.ListServiceOrderCodesByChecklistParams{
+			TenantID: row.TenantID, ChecklistID: &row.ID})
+		if err != nil {
+			return fmt.Errorf("checklist: O.S. automáticas: %w", err)
+		}
+		if len(soCodes) > 0 {
+			c.ServiceOrderCodes = &soCodes
+		}
+
 		ncs, err := q.ListNonconformitiesByChecklist(ctx, dbgen.ListNonconformitiesByChecklistParams{
 			TenantID: p.ActiveTenantID, ChecklistID: row.ID})
 		if err != nil {

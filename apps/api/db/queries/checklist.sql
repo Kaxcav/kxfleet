@@ -363,3 +363,20 @@ where device_id = sqlc.arg(device_id) and client_batch_id = sqlc.arg(client_batc
 insert into sync_batches (tenant_id, device_id, client_batch_id, item_count, result)
 values (sqlc.arg(tenant_id), sqlc.arg(device_id), sqlc.arg(client_batch_id), sqlc.arg(item_count), sqlc.arg(result))
 returning id, tenant_id, device_id, client_batch_id, item_count, result, created_at;
+
+-- O.S. automática por apontamentos (onda 2, §C) ------------------------------
+
+-- InsertAutoServiceOrder abre a O.S. corretiva de um item os_appointment nok
+-- (mesma tx da ingestão); code e demais colunas vêm dos defaults da tabela.
+-- name: InsertAutoServiceOrder :one
+insert into service_orders (tenant_id, vehicle_id, unit_id, kind, category, title, odometer_km,
+                            checklist_id, nc_id)
+values (sqlc.arg(tenant_id), sqlc.arg(vehicle_id), sqlc.arg(unit_id), 'corrective',
+        sqlc.arg(category), sqlc.arg(title), sqlc.arg(odometer_km),
+        sqlc.arg(checklist_id), sqlc.arg(nc_id))
+returning id, code;
+
+-- name: ListServiceOrderCodesByChecklist :many
+select code from service_orders
+where tenant_id = sqlc.arg(tenant_id) and checklist_id = sqlc.arg(checklist_id)
+order by created_at, id;

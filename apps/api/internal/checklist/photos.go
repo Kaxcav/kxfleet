@@ -66,6 +66,11 @@ func (s *Service) PresignUploads(ctx context.Context, p httpx.Principal, photos 
 			if err != nil || len(shaBytes) != 32 {
 				return fieldErr(fmt.Sprintf("photos[%d].sha256", i), "sha256 inválido")
 			}
+			// limite por tipo (o schema aceita até 50 MiB; o real é por content_type)
+			if max := mediaMaxBytes(ph.ContentType); ph.Bytes <= 0 || ph.Bytes > max {
+				return fieldErr(fmt.Sprintf("photos[%d].bytes", i),
+					fmt.Sprintf("tamanho máximo para %s: %d bytes", ph.ContentType, max))
+			}
 			key := ""
 			photo, err := q.GetPendingPhotoForUpload(ctx, dbgen.GetPendingPhotoForUploadParams{
 				TenantID: p.ActiveTenantID, Sha256: shaBytes,

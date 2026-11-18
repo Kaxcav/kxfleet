@@ -119,6 +119,12 @@ func extForContentType(ct string) string {
 		return "webp"
 	case "image/png":
 		return "png"
+	case "video/mp4":
+		return "mp4"
+	case "video/quicktime":
+		return "mov"
+	case "application/pdf":
+		return "pdf"
 	}
 	return ""
 }

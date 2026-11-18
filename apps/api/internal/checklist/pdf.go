@@ -126,6 +126,7 @@ func renderChecklistPDF(ctx context.Context, report pdfReport, fetcher ObjectFet
 		pdfTextRow(7, "Payload Hash (SHA-256 canônico)", props.Text{Size: 9, Style: fontstyle.Bold}),
 		pdfTextRow(8, pdfString(c.PayloadHash), props.Text{Size: 8}),
 	)
+	addPDFHeaderFields(m, report.detail)
 	if hash := pdfString(c.PayloadHash); hash != "-" {
 		m.AddRows(row.New(35).Add(
 			code.NewQrCol(3, hash, props.Rect{Center: true, Percent: 90}),
@@ -236,7 +237,20 @@ func addPDFPhotos(ctx context.Context, m core.Maroto, photos []genapi.ChecklistP
 		m.AddRows(pdfTextRow(7, "Nenhuma foto registrada.", props.Text{Size: 8}))
 		return
 	}
+	// vídeo e anexo PDF não são embutidos: uma linha "N arquivo(s)" por item
+	var files []genapi.ChecklistPhoto
 	for _, photo := range photos {
+		if isNonEmbeddedMedia(photo.ContentType) {
+			files = append(files, photo)
+		}
+	}
+	for _, line := range mediaFileLines(files) {
+		m.AddRows(pdfTextRow(7, line, props.Text{Size: 7}))
+	}
+	for _, photo := range photos {
+		if isNonEmbeddedMedia(photo.ContentType) {
+			continue
+		}
 		metadata := fmt.Sprintf("item_code: %s | sha256: %s", pdfString(photo.ItemCode), photo.Sha256)
 		body, contentType, err := fetchPDFObject(ctx, fetcher, photo.ObjectKey)
 		if err != nil {
@@ -250,6 +264,67 @@ func addPDFPhotos(ctx context.Context, m core.Maroto, photos []genapi.ChecklistP
 		}
 		m.AddRows(pdfTextRow(7, metadata, props.Text{Size: 7}))
 		m.AddRows(row.New(65).Add(image.NewFromBytesCol(12, normalized, ext, props.Rect{Center: true, Percent: 95})))
+	}
+}
+
+// isNonEmbeddedMedia — vídeo e PDF aparecem só como contagem no laudo.
+func isNonEmbeddedMedia(ct genapi.PhotoContentType) bool {
+	switch ct {
+	case genapi.PhotoContentTypeVideomp4, genapi.PhotoContentTypeVideoquicktime, genapi.PhotoContentTypeApplicationpdf:
+		return true
+	}
+	return false
+}
+
+// mediaFileLines agrupa os arquivos não embutidos por item_code (ordem da
+// primeira aparição) e devolve "item <código>: N arquivo(s)".
+func mediaFileLines(files []genapi.ChecklistPhoto) []string {
+	var order []string
+	counts := map[string]int{}
+	for _, f := range files {
+		code := pdfString(f.ItemCode)
+		if counts[code] == 0 {
+			order = append(order, code)
+		}
+		counts[code]++
+	}
+	lines := make([]string, 0, len(order))
+	for _, code := range order {
+		lines = append(lines, fmt.Sprintf("item %s: %d arquivo(s)", code, counts[code]))
+	}
+	return lines
+}
+
+// addPDFHeaderFields imprime os campos de cabeçalho (rótulo: valor) no topo,
+// na ordem de settings.header_fields; sem header_values não imprime nada.
+func addPDFHeaderFields(m core.Maroto, detail genapi.ChecklistDetail) {
+	values := detail.Checklist.HeaderValues
+	if values == nil || len(*values) == 0 {
+		return
+	}
+	var lines []string
+	seen := map[string]bool{}
+	if detail.TemplateSchema != nil && detail.TemplateSchema.Settings != nil && detail.TemplateSchema.Settings.HeaderFields != nil {
+		for _, f := range *detail.TemplateSchema.Settings.HeaderFields {
+			if v, ok := (*values)[f.Code]; ok {
+				lines = append(lines, f.Label+": "+v)
+				seen[f.Code] = true
+			}
+		}
+	}
+	extra := make([]string, 0)
+	for code := range *values {
+		if !seen[code] {
+			extra = append(extra, code)
+		}
+	}
+	sort.Strings(extra)
+	for _, code := range extra {
+		lines = append(lines, code+": "+(*values)[code])
+	}
+	m.AddRows(pdfTextRow(8, "Campos de cabeçalho", props.Text{Size: 11, Style: fontstyle.Bold}))
+	for _, line := range lines {
+		m.AddAutoRow(text.NewCol(12, line, props.Text{Size: 8}))
 	}
 }
 

@@ -43,6 +43,9 @@ type ItemRule struct {
 type CompiledSchema struct {
 	Schema genapi.TemplateSchema
 	Rules  map[string]ItemRule
+	// Defs indexa a definição do item pelo código (o primeiro vence, como em
+	// Reachable): mídia e O.S. automática só conhecem o item_code.
+	Defs map[string]genapi.TemplateItemDef
 }
 
 // NCPlan é a NC a abrir para um item nok.
@@ -85,8 +88,12 @@ func CompileSchema(schemaJSON []byte, ncCategoryIDs map[string]string) (*Compile
 		return nil, fmt.Errorf("checklist: schema da versão ilegível: %w", err)
 	}
 	rules := make(map[string]ItemRule)
+	defs := make(map[string]genapi.TemplateItemDef)
 	for _, sec := range schema.Sections {
 		for _, item := range sec.Items {
+			if _, dup := defs[item.Code]; !dup {
+				defs[item.Code] = item
+			}
 			rule := ItemRule{Type: item.Type, Severity: "medium"}
 			if item.Severity != nil && *item.Severity != "" {
 				rule.Severity = string(*item.Severity)
@@ -131,7 +138,7 @@ func CompileSchema(schemaJSON []byte, ncCategoryIDs map[string]string) (*Compile
 			rules[schemaKey(sec.Code, item.Code)] = rule
 		}
 	}
-	return &CompiledSchema{Schema: schema, Rules: rules}, nil
+	return &CompiledSchema{Schema: schema, Rules: rules, Defs: defs}, nil
 }
 
 // Compute valida os itens respondidos contra as regras e devolve o result da
@@ -147,17 +154,23 @@ func Compute(rules map[string]ItemRule, items []genapi.SyncItem, photos []genapi
 // ComputeWithSchema é Compute + a rejeição unreachable_item (SPEC §3): resposta
 // em item fora do caminho condicional dado as demais respostas.
 func ComputeWithSchema(cs *CompiledSchema, items []genapi.SyncItem, photos []genapi.SyncPhoto) (string, []NCPlan, error) {
+	reach := make(map[string]bool)
+	for _, code := range ReachableForItems(cs, items) {
+		reach[code] = true
+	}
+	return compute(cs.Rules, reach, items, photos)
+}
+
+// ReachableForItems é Reachable alimentado pelas respostas (value_options) do
+// batch; devolve os códigos visitados na ordem do schema.
+func ReachableForItems(cs *CompiledSchema, items []genapi.SyncItem) []string {
 	answers := make(map[string][]string, len(items))
 	for _, it := range items {
 		if it.ValueOptions != nil {
 			answers[it.ItemCode] = *it.ValueOptions
 		}
 	}
-	reach := make(map[string]bool)
-	for _, code := range Reachable(cs.Schema, answers) {
-		reach[code] = true
-	}
-	return compute(cs.Rules, reach, items, photos)
+	return Reachable(cs.Schema, answers)
 }
 
 func compute(rules map[string]ItemRule, reachable map[string]bool, items []genapi.SyncItem, photos []genapi.SyncPhoto) (string, []NCPlan, error) {

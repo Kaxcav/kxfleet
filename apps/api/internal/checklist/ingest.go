@@ -243,6 +243,42 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 			return err
 		}
 
+		// mídia por item (SPEC onda 2 §A) e campos de cabeçalho (§B): validados
+		// depois do Compute para manter a precedência dos códigos antigos
+		reach := make(map[string]bool)
+		for _, code := range ReachableForItems(compiled, cl.Items) {
+			reach[code] = true
+		}
+		if rErr := ValidateMedia(compiled, reach, photos); rErr != nil {
+			rejected = &genapi.SyncRejected{ClientId: cl.ClientId, Code: rErr.Code, Message: rErr.Message}
+			return nil
+		}
+		if rErr := ValidateHeader(compiled.Schema, cl.HeaderValues); rErr != nil {
+			rejected = &genapi.SyncRejected{ClientId: cl.ClientId, Code: rErr.Code, Message: rErr.Message}
+			return nil
+		}
+		metadata := []byte("{}")
+		if cl.HeaderValues != nil && len(*cl.HeaderValues) > 0 {
+			raw, err := json.Marshal(map[string]any{"header_values": *cl.HeaderValues})
+			if err != nil {
+				return fmt.Errorf("ingest: serializar header_values: %w", err)
+			}
+			metadata = raw
+		}
+
+		// categoria vigente do caminho: classifica NCs sem categoria própria e
+		// dá a categoria das O.S. automáticas (SPEC §C)
+		catRefs := make([]NCCategoryRef, 0, len(cats))
+		for _, c := range cats {
+			catRefs = append(catRefs, NCCategoryRef{ID: c.ID.String(), Code: c.Code, Label: c.Label})
+		}
+		currentCats := CurrentCategories(compiled, cl.Items, catRefs)
+		ncPlans = ApplyCurrentCategory(ncPlans, currentCats)
+		soPlans := map[string]ServiceOrderPlan{}
+		for _, sp := range PlanServiceOrders(compiled, cl.Items, currentCats, catRefs) {
+			soPlans[sp.ItemCode] = sp
+		}
+
 		// days_since_prev: último checklist do veículo primário, em dias
 		// civis no fuso da unidade (decisão #16)
 		daysSincePrev, err := s.daysSincePrev(ctx, q, tenantID, unitID, primary.ID, cl.CompletedAt)
@@ -279,7 +315,7 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 			SignatureKey:      signatureKey,
 			PayloadHash:       mustHashBytes(cl),
 			DaysSincePrev:     daysSincePrev,
-			Metadata:          []byte("{}"),
+			Metadata:          metadata,
 		}); err != nil {
 			return fmt.Errorf("ingest: inserir checklist: %w", err)
 		}
@@ -371,6 +407,7 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 
 		// NCs dos itens nok (sempre no veículo primário) + evento por NC
 		blockItem := ""
+		var serviceOrderCodes []string
 		for _, plan := range ncPlans {
 			var catID *uuid.UUID
 			if plan.NcCategoryID != "" {
@@ -397,8 +434,33 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 			}); err != nil {
 				return err
 			}
+			// O.S. automática do item os_appointment nok (SPEC §C), ligada à NC
+			if sp, ok := soPlans[plan.ItemCode]; ok {
+				odometer := int32(0)
+				if cl.OdometerKm != nil {
+					odometer = int32(*cl.OdometerKm)
+				}
+				ncID := nc.ID
+				so, err := q.InsertAutoServiceOrder(ctx, dbgen.InsertAutoServiceOrderParams{
+					TenantID: tenantID, VehicleID: primary.ID, UnitID: unitID,
+					Category: sp.Category, Title: sp.Title, OdometerKm: odometer,
+					ChecklistID: &checklistID, NcID: &ncID,
+				})
+				if err != nil {
+					return fmt.Errorf("ingest: abrir O.S. automática: %w", err)
+				}
+				serviceOrderCodes = append(serviceOrderCodes, so.Code)
+			}
 			if plan.BlocksVehicle && blockItem == "" {
 				blockItem = plan.ItemCode
+			}
+		}
+		if len(serviceOrderCodes) > 0 {
+			if err := insertAudit(ctx, q, tenantID, p.UserID, "checklist.service_order_auto",
+				"checklist", checklistID,
+				map[string]any{"checklist_id": checklistID.String(), "codes": serviceOrderCodes},
+				remoteIP(ctx)); err != nil {
+				return err
 			}
 		}
 

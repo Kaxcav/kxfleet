@@ -507,6 +507,51 @@ func (q *Queries) GetWorkOrder(ctx context.Context, id uuid.UUID) (WorkOrder, er
 	return i, err
 }
 
+const insertAutoServiceOrder = `-- name: InsertAutoServiceOrder :one
+
+insert into service_orders (tenant_id, vehicle_id, unit_id, kind, category, title, odometer_km,
+                            checklist_id, nc_id)
+values ($1, $2, $3, 'corrective',
+        $4, $5, $6,
+        $7, $8)
+returning id, code
+`
+
+type InsertAutoServiceOrderParams struct {
+	TenantID    uuid.UUID  `json:"tenant_id"`
+	VehicleID   uuid.UUID  `json:"vehicle_id"`
+	UnitID      *uuid.UUID `json:"unit_id"`
+	Category    string     `json:"category"`
+	Title       string     `json:"title"`
+	OdometerKm  int32      `json:"odometer_km"`
+	ChecklistID *uuid.UUID `json:"checklist_id"`
+	NcID        *uuid.UUID `json:"nc_id"`
+}
+
+type InsertAutoServiceOrderRow struct {
+	ID   uuid.UUID `json:"id"`
+	Code string    `json:"code"`
+}
+
+// O.S. automática por apontamentos (onda 2, §C) ------------------------------
+// InsertAutoServiceOrder abre a O.S. corretiva de um item os_appointment nok
+// (mesma tx da ingestão); code e demais colunas vêm dos defaults da tabela.
+func (q *Queries) InsertAutoServiceOrder(ctx context.Context, arg InsertAutoServiceOrderParams) (InsertAutoServiceOrderRow, error) {
+	row := q.db.QueryRow(ctx, insertAutoServiceOrder,
+		arg.TenantID,
+		arg.VehicleID,
+		arg.UnitID,
+		arg.Category,
+		arg.Title,
+		arg.OdometerKm,
+		arg.ChecklistID,
+		arg.NcID,
+	)
+	var i InsertAutoServiceOrderRow
+	err := row.Scan(&i.ID, &i.Code)
+	return i, err
+}
+
 const insertChecklist = `-- name: InsertChecklist :one
 insert into checklists (id, tenant_id, unit_id, template_version_id, inspector_user_id, device_id,
                         client_id, result, started_at, completed_at, geo_start_lat, geo_start_lng,
@@ -1495,6 +1540,37 @@ func (q *Queries) ListNonconformitiesByChecklist(ctx context.Context, arg ListNo
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listServiceOrderCodesByChecklist = `-- name: ListServiceOrderCodesByChecklist :many
+select code from service_orders
+where tenant_id = $1 and checklist_id = $2
+order by created_at, id
+`
+
+type ListServiceOrderCodesByChecklistParams struct {
+	TenantID    uuid.UUID  `json:"tenant_id"`
+	ChecklistID *uuid.UUID `json:"checklist_id"`
+}
+
+func (q *Queries) ListServiceOrderCodesByChecklist(ctx context.Context, arg ListServiceOrderCodesByChecklistParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, listServiceOrderCodesByChecklist, arg.TenantID, arg.ChecklistID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var code string
+		if err := rows.Scan(&code); err != nil {
+			return nil, err
+		}
+		items = append(items, code)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
