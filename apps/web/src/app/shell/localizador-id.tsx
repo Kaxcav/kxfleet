@@ -91,7 +91,7 @@ export function LocalizadorId({ tenantId, collapsed = false, onNavigate, onExpan
 
   if (collapsed) {
     return (
-      <div className="px-2 pb-2">
+      <div className="px-2 pb-2" data-tour="localizador-id">
         <Button variant="ghost" size="icon" className="w-full text-sidebar-foreground/80 hover:bg-sidebar-accent" onClick={onExpand} aria-label="Abrir o Localizador ID" title="Localizador ID">
           <Search className="size-4" aria-hidden="true" />
         </Button>
@@ -100,7 +100,7 @@ export function LocalizadorId({ tenantId, collapsed = false, onNavigate, onExpan
   }
 
   return (
-    <div ref={rootRef} className="relative px-3 pb-2">
+    <div ref={rootRef} className="relative px-3 pb-2" data-tour="localizador-id">
       <Label htmlFor={inputId} className="sr-only">Localizador ID</Label>
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-sidebar-foreground/60" aria-hidden="true" />

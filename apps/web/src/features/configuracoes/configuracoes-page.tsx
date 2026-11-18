@@ -40,14 +40,16 @@ export function ConfiguracoesPage() {
       ) : sections.length === 0 ? (
         <EmptyState icon={Settings} title="Nenhuma configuração disponível" description="Seu perfil não abre nenhuma configuração. Peça a um administrador da sua empresa." />
       ) : (
-        sections.map((section) => (
+        <div className="space-y-8" data-tour="configuracoes-grade">
+        {sections.map((section) => (
           <section key={section.id} aria-labelledby={`hub-${section.id}`}>
             <h2 id={`hub-${section.id}`} className="mb-3 text-xs font-semibold tracking-[0.08em] text-muted-foreground">{section.title}</h2>
             <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {section.cards.map((card) => <li key={card.id}><HubCardLink card={card} /></li>)}
             </ul>
           </section>
-        ))
+        ))}
+        </div>
       )}
     </div>
   );

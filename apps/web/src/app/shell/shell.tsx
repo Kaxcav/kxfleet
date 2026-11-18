@@ -11,6 +11,7 @@ import { useStream } from "../../lib/sse";
 import { friendlyError } from "../../features/shared/errors";
 import { DesktopSidebar, MobileSidebar } from "./sidebar";
 import { Topbar } from "./topbar";
+import { TrainingProvider } from "../../features/treinamento/training-provider";
 
 export function Shell() {
   const search = useSearch({ strict: false });
@@ -74,6 +75,7 @@ export function Shell() {
   }
 
   return (
+    <TrainingProvider key={`${bootstrap.user.id}:${bootstrap.active_tenant.id}`} userId={bootstrap.user.id} tenantId={bootstrap.active_tenant.id}>
     <div
       className="min-h-screen bg-sidebar text-foreground transition-colors duration-200"
       data-density={enterpriseState.layout.density}
@@ -148,5 +150,6 @@ export function Shell() {
         </div>
       </div>
     </div>
+    </TrainingProvider>
   );
 }

@@ -135,7 +135,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
       </div>
 
       {showFilters ? (
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border/80 bg-muted/35 p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-border/80 bg-muted/35 p-1" data-tour="topo-filtros">
           {filters.unit ? (
             <div>
               <Label htmlFor="unit-selector" className="sr-only">
@@ -202,13 +202,14 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
           type="button"
           onClick={() => setCommandOpen(true)}
           title="Atalho: Ctrl K"
+          data-tour="topo-buscar"
           className="hidden h-8 items-center gap-2.5 rounded-lg border border-border/80 bg-muted/25 px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground xl:inline-flex"
         >
           <Search className="size-3.5" aria-hidden="true" />
           <span>Buscar placa ou tela</span>
         </button>
 
-        <div className="desktop-only px-0.5">
+        <div className="desktop-only px-0.5" data-tour="ao-vivo">
           <LiveIndicator
             updatedAt={stream.updatedAt}
             connected={stream.status === "connected"}
@@ -224,7 +225,7 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
         >
           <Search className="size-4" aria-hidden="true" />
         </Button>
-        <NotificationBell tenantId={bootstrap.active_tenant.id} />
+        <span data-tour="sino" className="inline-flex"><NotificationBell tenantId={bootstrap.active_tenant.id} /></span>
         <Button
           variant="ghost"
           size="icon"

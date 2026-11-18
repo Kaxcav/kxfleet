@@ -138,7 +138,7 @@ export function HojePage() {
 
       <FreshnessWarning seconds={data.freshness_s} />
 
-      <section aria-label="Resumo de hoje" className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/80 bg-border/80 xl:grid-cols-5">
+      <section aria-label="Resumo de hoje" data-tour="inicio-resumo" className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/80 bg-border/80 xl:grid-cols-5">
         <SummaryCard to="/checklists" filter={{ period: "today" }} label="Checklists feitos hoje" value={summary.checklists_today} suffix={`de ${summary.expected} previstos`} hint="Ver checklists" />
         <SummaryCard to="/checklists" filter={{ result: "rejected", period: "today" }} label="Checklists reprovados hoje" value={summary.rejected_today} hint="Ver reprovados" />
         <SummaryCard to="/nao-conformidades" filter={{ status: "open", severity: "critical" }} label="Não conformidades críticas abertas" value={summary.critical_nc_open} hint="Ver e abrir O.S." />
@@ -147,7 +147,7 @@ export function HojePage() {
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Card className="rounded-xl border-border/80 shadow-none">
+        <Card data-tour="inicio-acao" className="rounded-xl border-border/80 shadow-none">
           <CardHeader className="border-b border-border/70 py-4">
             <CardTitle className="flex items-center gap-2 text-sm font-semibold">
               <AlertOctagon className="size-4 text-status-critical" aria-hidden="true" />
@@ -175,7 +175,7 @@ export function HojePage() {
         </Card>
       </div>
 
-      <Card className="rounded-xl border-border/80 shadow-none">
+      <Card data-tour="inicio-alertas" className="rounded-xl border-border/80 shadow-none">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b border-border/70 py-4">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <BellRing className="size-4 text-primary" aria-hidden="true" />

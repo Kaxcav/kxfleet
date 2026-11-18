@@ -12,6 +12,7 @@ import { useVisibleNavigation } from "./use-visible-navigation";
 import { LocalizadorId } from "./localizador-id";
 import { ProfileDialog } from "./profile-dialog";
 import type { AppSearch } from "../../features/shared/search";
+import { menuTourId } from "../../features/treinamento/tour-ids";
 
 interface SidebarContentProps {
   bootstrap: Bootstrap;
@@ -79,6 +80,7 @@ function NavLink({ item, collapsed, onNavigate }: { item: NavigationItem; collap
   return (
     <Link
       to={item.to}
+      data-tour={menuTourId(item.to)}
       search={(previous: AppSearch) => previous}
       onClick={onNavigate}
       title={collapsed ? item.label : undefined}
@@ -157,6 +159,7 @@ export function SidebarContent({
       <nav
         className="scrollbar-thin flex-1 space-y-4 overflow-y-auto px-3 py-2"
         aria-label="Navegação principal"
+        data-tour="menu-principal"
       >
         {navigation.map((group) => (
           <div key={group.id}>
@@ -195,7 +198,7 @@ export function SidebarContent({
             ))}
           </ul>
         </nav>
-        <div className="mt-2">
+        <div className="mt-2" data-tour="menu-usuario">
           <UserMenu bootstrap={bootstrap} collapsed={collapsed} onNavigate={onNavigate} onLogout={onLogout} />
         </div>
       </div>

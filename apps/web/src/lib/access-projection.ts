@@ -11,6 +11,8 @@ export type AccessModules = AccessProjection["modules"];
 export const ACCESS_KEYS = {
   laudoPdf: "saida.laudo_pdf",
   exportarPlanilha: "saida.exportar_planilha",
+  /** Desliga o treinamento na tela para toda a empresa (ausente = ligado). */
+  ajudaTreinamento: "ajuda.treinamento",
 } as const;
 
 /** Sem projeção (carregando, falhou) ou chave desconhecida = ligado: o portão de verdade é o do servidor. */
