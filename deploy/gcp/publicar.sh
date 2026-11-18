@@ -10,9 +10,12 @@
 # Nenhum segredo é escrito neste arquivo nem impresso na tela: as senhas novas ficam em
 # .demo-local/nuvem/senhas.sh (fora do git) e seguem para o Secret Manager.
 set -eu
-export MSYS_NO_PATHCONV=1 CLOUDSDK_CORE_DISABLE_PROMPTS=1
+export CLOUDSDK_CORE_DISABLE_PROMPTS=1
+# No Git Bash, caminhos como /dados não podem ser convertidos ao chamar o Docker; o gcloud, ao
+# contrário, precisa da conversão. Por isso a trava vale só para o Docker.
+D="env MSYS_NO_PATHCONV=1 docker"
 
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd -W 2>/dev/null || pwd)"
 LOCAL="$ROOT/.demo-local"
 NUVEM="$LOCAL/nuvem"
 mkdir -p "$NUVEM"
@@ -61,16 +64,16 @@ put_secret() {
 
 # Ponte local até o banco na nuvem (para criar papéis e restaurar o dump a partir desta máquina).
 proxy_up() {
-  docker network inspect kxnuvem >/dev/null 2>&1 || docker network create kxnuvem >/dev/null
-  docker rm -f kxnuvem-sql >/dev/null 2>&1 || true
-  docker run -d --name kxnuvem-sql --network kxnuvem gcr.io/cloud-sql-connectors/cloud-sql-proxy:latest \
+  $D network inspect kxnuvem >/dev/null 2>&1 || $D network create kxnuvem >/dev/null
+  $D rm -f kxnuvem-sql >/dev/null 2>&1 || true
+  $D run -d --name kxnuvem-sql --network kxnuvem gcr.io/cloud-sql-connectors/cloud-sql-proxy:latest \
     --address=0.0.0.0 --port=5432 --token="$(gcloud auth print-access-token --quiet)" "$SQL_CONNECTION" >/dev/null
   sleep 5
 }
-proxy_down() { docker rm -f kxnuvem-sql >/dev/null 2>&1 || true; }
+proxy_down() { $D rm -f kxnuvem-sql >/dev/null 2>&1 || true; }
 # psql/pg_restore de dentro de um contêiner postgres:17, como o dono do banco.
 pg() {
-  docker run --rm -i --network kxnuvem -e PGPASSWORD="$PG_OWNER_PASSWORD" -v "$(cd "$NUVEM" && pwd -W):/dados" postgres:17 "$@"
+  $D run --rm -i --network kxnuvem -e PGPASSWORD="$PG_OWNER_PASSWORD" -v "$(cd "$NUVEM" && pwd -W):/dados" postgres:17 "$@"
 }
 
 fase_base() {
@@ -161,7 +164,7 @@ fase_bucket() {
 fase_arquivos() {
   say "Copia fotos e assinaturas da demonstração local para o bucket"
   mkdir -p "$NUVEM/arquivos"
-  docker run --rm --network kxfleet-central-de-controle_default -e AWS_ACCESS_KEY_ID=kxfleet -e AWS_SECRET_ACCESS_KEY=kxfleet-dev \
+  $D run --rm --network kxfleet-central-de-controle_default -e AWS_ACCESS_KEY_ID=kxfleet -e AWS_SECRET_ACCESS_KEY=kxfleet-dev \
     -e AWS_DEFAULT_REGION=auto -v "$(cd "$NUVEM/arquivos" && pwd -W):/saida" amazon/aws-cli \
     --endpoint-url http://rustfs:9000 s3 sync s3://kxfleet-dev /saida --only-show-errors
   echo "   $(find "$NUVEM/arquivos" -type f | wc -l) arquivos locais"
@@ -192,11 +195,11 @@ fase_imagens() {
   (cd "$ROOT/apps/web" && VITE_API_URL="$PUBLIC_URL" npx vite build --outDir dist-nuvem >/dev/null 2>&1)
   # Só o que o site usa: propostas e documentos soltos na pasta pública não vão para a imagem.
   rm -f "$ROOT"/apps/web/dist-nuvem/*.docx "$ROOT"/apps/web/dist-nuvem/*.pdf "$ROOT"/apps/web/dist-nuvem/_headers
-  (cd "$ROOT" && docker build -q -f apps/api/Dockerfile -t "$API_IMAGE" . >/dev/null)
-  (cd "$ROOT" && docker build -q -f deploy/gcp/web.Dockerfile --build-arg DIST=apps/web/dist-nuvem -t "$WEB_IMAGE" . >/dev/null)
-  docker run --rm "$WEB_IMAGE" caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 && echo "   Caddyfile válido"
-  docker push -q "$API_IMAGE"
-  docker push -q "$WEB_IMAGE"
+  (cd "$ROOT" && $D build -q -f apps/api/Dockerfile -t "$API_IMAGE" . >/dev/null)
+  (cd "$ROOT" && $D build -q -f deploy/gcp/web.Dockerfile --build-arg DIST=apps/web/dist-nuvem -t "$WEB_IMAGE" . >/dev/null)
+  $D run --rm "$WEB_IMAGE" caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1 && echo "   Caddyfile válido"
+  $D push -q "$API_IMAGE"
+  $D push -q "$WEB_IMAGE"
 }
 
 fase_servico() {
