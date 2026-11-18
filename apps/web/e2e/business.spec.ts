@@ -69,7 +69,7 @@ test("erro oferece retry e dados stale exibem aviso", async ({ page }) => {
   await page.unroute("http://127.0.0.1:8080/v1/today**");
   await page.route("http://127.0.0.1:8080/v1/today**", async (route) => route.fulfill({ json: { summary: { checklists_today: 0, expected: 0, rejected_today: 0, critical_nc_open: 0, vehicles_blocked: 0, vehicles_overdue: 0 }, attention: [], recent_checklists: [], alerts_open: [], generated_at: new Date().toISOString(), data_version: 1, freshness_s: 91 } }));
   await page.reload();
-  await expect(page.getByText("Dados desatualizados")).toBeVisible();
+  await expect(page.getByText(/Última mudança nos dados/)).toBeVisible();
 });
 
 test("os números do Início não herdam um período diferente da URL", async ({ page }) => {

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AlertCircle, Clock3, RefreshCw } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle, Button, EmptyState, Skeleton } from "ui";
+import { Button, EmptyState, Skeleton } from "ui";
 import { friendlyError } from "./errors";
 import { MISSING_VALUE } from "./labels";
 
@@ -19,9 +19,23 @@ export function ErrorState({ error, onRetry, title = "Não foi possível carrega
   return <EmptyState icon={AlertCircle} title={title} description={friendlyError(error)} action={<Button onClick={onRetry}><RefreshCw aria-hidden="true" />Tentar novamente</Button>} />;
 }
 
+/** Tempo decorrido em palavras: "há 5 min", "há 2 h 36 min", "há 3 dias". Nunca em segundos. */
+export function elapsedLabel(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return `há ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return minutes % 60 === 0 ? `há ${hours} h` : `há ${hours} h ${minutes % 60} min`;
+  const days = Math.floor(hours / 24);
+  return `há ${days} ${days === 1 ? "dia" : "dias"}`;
+}
+
+/**
+ * Há quanto tempo os dados da empresa mudaram pela última vez. Informa, não alarma: uma empresa
+ * sem movimento não está com dados errados, só não teve nada novo.
+ */
 export function FreshnessWarning({ seconds }: { seconds: number }) {
   if (seconds <= 60) return null;
-  return <Alert className="mb-4" role="status"><Clock3 aria-hidden="true" /><AlertTitle>Dados desatualizados</AlertTitle><AlertDescription>Os dados foram atualizados há {Math.round(seconds)} segundos. A tela se renova sozinha quando houver informação nova.</AlertDescription></Alert>;
+  return <p className="mb-4 flex items-center gap-2 text-sm text-muted-foreground" role="status"><Clock3 className="size-4 shrink-0" aria-hidden="true" />Última mudança nos dados {elapsedLabel(seconds)}. A tela se renova sozinha quando houver informação nova.</p>;
 }
 
 export function formatDateTime(value: string | null | undefined): string {
