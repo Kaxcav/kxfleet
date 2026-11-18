@@ -46,17 +46,21 @@ func TestTemplateSchemaJumpsAndNewTypes(t *testing.T) {
 			}}}}
 	}
 
-	// salto de "b" para trás ("a") → 400 no campo certo
+	// salto de "b" para trás ("a"): o rascunho salva e publicar recusa no campo certo
 	r = doReq(t, env, http.MethodPatch, patch, build("a"), webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	r = doReq(t, env, http.MethodPost, patch+"/publish", nil, webHdrs(cookie, csrf))
 	require.Equal(t, http.StatusBadRequest, r.status, string(r.body))
 	require.Contains(t, string(r.body), "sections[0].items[1].next_item_code")
 
-	// salto da opção para trás também é recusado
+	// salto da opção para trás também é recusado ao publicar
 	bad := build("c")
 	bad["sections"].([]any)[0].(map[string]any)["items"].([]any)[2].(map[string]any)["type"] = "single_choice"
 	bad["sections"].([]any)[0].(map[string]any)["items"].([]any)[2].(map[string]any)["options"] = []any{
 		map[string]any{"code": "z", "label": "Z", "next_item_code": "a"}}
 	r = doReq(t, env, http.MethodPatch, patch, bad, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	r = doReq(t, env, http.MethodPost, patch+"/publish", nil, webHdrs(cookie, csrf))
 	require.Equal(t, http.StatusBadRequest, r.status, string(r.body))
 	require.Contains(t, string(r.body), "sections[0].items[2].options[0].next_item_code")
 

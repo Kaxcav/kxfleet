@@ -431,7 +431,8 @@ func TestTemplateLifecycle(t *testing.T) {
 		fmt.Sprintf("/v1/templates/%s/versions/1/publish", tmpl.ID), nil, webHdrs(cookie, csrf))
 	require.Equal(t, http.StatusBadRequest, r.status, string(r.body))
 
-	// schema com nc_category inexistente → 400 já no PATCH
+	// schema com nc_category inexistente: o rascunho salva (pendência a resolver) e
+	// a recusa acontece ao publicar, no campo certo
 	badSchema := map[string]any{"sections": []any{map[string]any{
 		"code": "cabine", "label": "Cabine",
 		"items": []any{map[string]any{
@@ -441,6 +442,9 @@ func TestTemplateLifecycle(t *testing.T) {
 	}}}
 	r = doReq(t, env, http.MethodPatch,
 		fmt.Sprintf("/v1/templates/%s/versions/1", tmpl.ID), badSchema, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	r = doReq(t, env, http.MethodPost,
+		fmt.Sprintf("/v1/templates/%s/versions/1/publish", tmpl.ID), nil, webHdrs(cookie, csrf))
 	require.Equal(t, http.StatusBadRequest, r.status, string(r.body))
 	require.Contains(t, string(r.body), "nc_category_code")
 
