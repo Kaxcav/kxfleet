@@ -591,3 +591,9 @@ func (f *intFixture) process(t *testing.T) {
 	_, err := f.runner.ProcessOnce(context.Background(), "webhooks")
 	require.NoError(t, err)
 }
+
+// Vetor fixo: o mesmo valor é conferido no teste do site (exemplo de verificação mostrado na tela).
+func TestIntegrationSignatureVector(t *testing.T) {
+	require.Equal(t, "sha256=5323d55c2564daef9e3c0d8275cb5dec83d60d95c95e9aa9742f83ce146c1609",
+		ops.SignIntegrationPayload("whsec_exemplo", 1700000000, []byte(`{"a":1}`)))
+}

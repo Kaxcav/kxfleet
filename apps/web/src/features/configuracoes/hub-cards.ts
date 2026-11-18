@@ -10,7 +10,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   Bell, Building2, CalendarClock, ClipboardList, ClipboardPen, CreditCard, DatabaseBackup, History, KeyRound, ListChecks, ListPlus, Mail,
-  MonitorSmartphone, Package, Palette, ShieldCheck, ShoppingCart, SlidersHorizontal, Store, Truck, Upload, UserRound, Users, Warehouse, Wrench,
+  MonitorSmartphone, Package, Palette, ShieldCheck, ShoppingCart, SlidersHorizontal, Store, Truck, Upload, UserRound, Users, Warehouse, Webhook, Wrench,
 } from "lucide-react";
 import { isPathEnabled } from "../controle/menu-map";
 
@@ -64,6 +64,7 @@ export const HUB_CARDS: readonly HubCard[] = [
   { id: "aplicativo", section: "plataforma", title: "Aplicativo", description: "Escolha o que o aplicativo do operador pode fazer no preenchimento de checklists.", to: "/configuracoes/controle", tab: "aplicativo", icon: MonitorSmartphone, adminOnly: true },
   { id: "templates", section: "plataforma", title: "Templates", description: "Padronize os modelos de e-mail e de mensagens que o sistema envia.", to: CADASTROS, tab: "templates", icon: Mail },
   { id: "aparencia", section: "plataforma", title: "Aparência da empresa", description: "Nome, logo, cores e tamanho das linhas das tabelas.", to: "/configuracoes/marca", icon: Palette, adminOnly: true },
+  { id: "integracoes", section: "plataforma", title: "Integrações", description: "Avise o sistema da sua empresa, por webhook, quando uma ordem de serviço é aberta e em outros acontecimentos.", to: "/configuracoes/integracoes", icon: Webhook, adminOnly: true },
   { id: "notificacoes", section: "plataforma", title: "Notificações", description: "Escolha o nome que aparece como remetente dos e-mails da sua empresa.", to: "/configuracoes/notificacoes", icon: Bell, adminOnly: true },
   { id: "retencao", section: "plataforma", title: "Guarda de fotos e dados", description: "Defina por quanto tempo as fotos e assinaturas dos checklists ficam guardadas.", to: "/configuracoes/retencao", icon: DatabaseBackup, adminOnly: true },
   { id: "auditoria", section: "plataforma", title: "Histórico de ações", description: "Veja quem fez o quê e quando no sistema.", to: "/configuracoes/auditoria", icon: History, adminOnly: true },
