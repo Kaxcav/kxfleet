@@ -94,15 +94,18 @@ func TestAccessPolicyOnVisionReviewAndRobots(t *testing.T) {
 	require.Equal(t, 1, ncCount())
 
 	// 3. robôs: auto.robos desligada → não executa, nada é criado
+	exec(`insert into memberships (user_id, scope_type, scope_id, tenant_id, role) values ($1,'tenant',$2,$2,'manager')`, reviewerID, tenantA)
 	robot, err := env.svc.CreateRobot(ctx, scope, ops.AutomationRobot{
-		Name: "Robô NC crítica", Enabled: true, TriggerType: "nc_critical_to_os", TriggerSummary: "NC crítica sem OS",
-		Nodes: []ops.RobotNode{{NodeKey: "n1", NodeKind: "trigger", Type: "trigger:nc", Label: "NC crítica",
-			Config: map[string]any{"severity": "critical"}, ParentKeys: []string{}, ChildrenKeys: []string{}}},
+		Name: "Aviso diário", Enabled: true,
+		Nodes: []ops.RobotNode{
+			{NodeKind: "trigger", Type: "schedule", Config: map[string]any{"time": "08:00", "weekdays": []any{}}},
+			{NodeKind: "action", Type: "send_notification", Config: map[string]any{"branch": "yes", "user_ids": []any{reviewerID.String()}, "title": "Oi", "body": "Teste"}},
+		},
 	})
 	require.NoError(t, err)
 	orders := func() int {
 		var n int
-		require.NoError(t, env.pools.Worker.QueryRow(ctx, `select count(*) from service_orders where tenant_id=$1`, tenantA).Scan(&n))
+		require.NoError(t, env.pools.Worker.QueryRow(ctx, `select count(*) from notifications where tenant_id=$1 and payload->>'kind' = 'robot'`, tenantA).Scan(&n))
 		return n
 	}
 	setPolicy(4, `{"modules":{"auto.robos":false}}`)
@@ -121,7 +124,7 @@ func TestAccessPolicyOnVisionReviewAndRobots(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, res.Executed)
 
-	// religado: executa de verdade e cria a O.S. da NC crítica
+	// religado: executa de verdade e avisa
 	setPolicy(6, `{}`)
 	res, err = env.svc.ExecuteRobot(ctx, scope, robot.ID)
 	require.NoError(t, err)

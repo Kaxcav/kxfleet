@@ -1,19 +1,18 @@
 import { useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { 
-  Bot, Clock3, Workflow, Plus, Trash2, ArrowRight, PlayCircle, ShieldAlert, Move
+  Clock3, Workflow, Plus, Trash2, ArrowRight, PlayCircle, ShieldAlert, Move
 } from "lucide-react";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Label, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "ui";
-import { opsApi, type AutomationRobot, type RobotTriggerType } from "../../lib/ops-api";
+import { opsApi } from "../../lib/ops-api";
 import { ConfirmDialog } from "../shared/confirm-dialog";
 import { plural } from "../shared/labels";
 import { notify } from "../shared/notify";
-import { ErrorState, formatDateTime, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
+import { RobotsSection } from "./robos/robots-section";
 import { useEnterpriseStore, type ChecklistFlowNode, type ChecklistFlowEdge } from "../../lib/enterprise-lgpd";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 
-const robotsQueryKey = ["ops", "robots"] as const;
 const orgQueryKey = ["org"] as const;
 
 const edgeConditionLabels: Record<ChecklistFlowEdge["condition"], string> = {
@@ -23,61 +22,12 @@ const edgeConditionLabels: Record<ChecklistFlowEdge["condition"], string> = {
   on_confidential_flag: "Tem dado protegido",
 };
 
-const robotTriggerLabels: Record<RobotTriggerType, string> = {
-  nc_critical_to_os: "Abrir O.S. para toda não conformidade crítica sem O.S.",
-  stock_replenishment: "Gerar pedido de compra quando o estoque chegar ao ponto de reposição",
-  overdue_os_alert: "Apontar O.S. fora do prazo",
-};
-const robotTriggerHelp: Record<RobotTriggerType, string> = {
-  nc_critical_to_os: "Procura as não conformidades críticas em aberto que ainda não têm O.S. e abre uma O.S. corretiva para cada uma. Cria O.S. de verdade.",
-  stock_replenishment: "Cria uma compra com os itens do almoxarifado cujo saldo está no ponto de reposição ou abaixo. Cria a compra de verdade.",
-  overdue_os_alert: "Conta as Ordens de Serviço (O.S.) em aberto que já passaram do prazo. Não altera nada e não avisa ninguém: só mostra o total a quem clicou em “Executar agora”.",
-};
-/** Robôs que alteram dados quando executados: pedem confirmação antes. */
-const ROBOT_CHANGES_DATA: Record<RobotTriggerType, boolean> = {
-  nc_critical_to_os: true,
-  stock_replenishment: true,
-  overdue_os_alert: false,
-};
-
 function generateId() {
   return Math.random().toString(36).substring(2, 9);
 }
 
 export function OrquestradorPage() {
-  const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: robotsQueryKey, queryFn: () => opsApi.listRobots() });
-  const toggle = useMutation({
-    mutationFn: (id: string) => opsApi.toggleRobot(id),
-    onSuccess: (robot) => {
-      queryClient.setQueryData<{ items: AutomationRobot[] }>(robotsQueryKey, (current) => current ? { items: current.items.map((item) => item.id === robot.id ? robot : item) } : current);
-      notify.success(robot.enabled ? `Robô ${robot.name} ligado.` : `Robô ${robot.name} desligado.`);
-    },
-    onError: (error) => notify.error(error, "Não foi possível mudar o robô."),
-  });
-  const execute = useMutation({
-    mutationFn: (id: string) => opsApi.executeRobot(id),
-    onSuccess: (result) => {
-      queryClient.setQueryData<{ items: AutomationRobot[] }>(robotsQueryKey, (current) => current ? { items: current.items.map((item) => item.id === result.robot.id ? result.robot : item) } : current);
-      if (!result.executed) notify.warning(`O robô ${result.robot.name} está desligado. Ligue-o antes de executar.`);
-      else notify.success(`${result.robot.name}: ${result.detail}`);
-    },
-    onError: (error) => notify.error(error, "Não foi possível executar o robô."),
-  });
-  const [robotDialogOpen, setRobotDialogOpen] = useState(false);
-  const [runConfirm, setRunConfirm] = useState<AutomationRobot | null>(null);
   const [removeConfirm, setRemoveConfirm] = useState<{ kind: "node" | "edge"; id: string; label: string } | null>(null);
-  const [robotForm, setRobotForm] = useState({ name: "", description: "", triggerType: "nc_critical_to_os" as RobotTriggerType });
-  const createRobot = useMutation({
-    mutationFn: (payload: Partial<AutomationRobot>) => opsApi.createRobot(payload),
-    onSuccess: (robot) => {
-      queryClient.setQueryData<{ items: AutomationRobot[] }>(robotsQueryKey, (current) => current ? { items: [...current.items, robot] } : { items: [robot] });
-      setRobotDialogOpen(false);
-      setRobotForm({ name: "", description: "", triggerType: "nc_critical_to_os" });
-      notify.success(`Robô ${robot.name} cadastrado.`);
-    },
-    onError: (error) => notify.error(error, "Não foi possível cadastrar o robô."),
-  });
 
   const orgQuery = useQuery({ queryKey: orgQueryKey, queryFn: () => opsApi.listOrg() });
   const companies = useMemo(() => orgQuery.data?.companies ?? [], [orgQuery.data]);
@@ -404,11 +354,9 @@ export function OrquestradorPage() {
     <ModuleHeader
       slug="orquestrador"
       title="Orquestrador"
-      description="Defina a ordem dos checklists por setor e ligue tarefas automáticas, como abrir uma O.S. quando surgir uma não conformidade crítica."
+      description="Crie robôs que fazem tarefas sozinhos quando algo acontece e veja o histórico do que eles fizeram. Mais abaixo, planeje a ordem dos checklists por setor."
     />
   );
-  if (query.isPending) return <>{header}<PageSkeleton cards={4} /></>;
-  if (query.error) return <>{header}<ErrorState error={query.error} onRetry={() => void query.refetch()} /></>;
 
   const gridRows = sortedNodes.map((n) => ({
     id: n.id,
@@ -438,53 +386,13 @@ export function OrquestradorPage() {
   return <div className="space-y-6 pb-20">
     {header}
     
-    <Card className="border-border">
-      <CardHeader>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2"><Bot className="size-5" aria-hidden="true" /> Robôs</CardTitle>
-            <CardDescription>Cada robô trabalha com os dados reais da sua operação. Ao executar, você vê o que ele fez.</CardDescription>
-          </div>
-          <Button size="sm" onClick={() => setRobotDialogOpen(true)}>Novo robô</Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {query.data.items.length === 0 ? (
-          <div className="rounded-lg border border-dashed p-8 text-center">
-            <p className="text-sm font-medium">Nenhum robô cadastrado</p>
-            <p className="mt-1 text-sm text-muted-foreground">Crie um robô e escolha o gatilho: abrir O.S. para não conformidade crítica sem O.S., gerar a compra de reposição do almoxarifado ou apontar O.S. fora do prazo.</p>
-            <Button className="mt-4" onClick={() => setRobotDialogOpen(true)}>Novo robô</Button>
-          </div>
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {query.data.items.map(robot => (
-              <div key={robot.id} className="rounded border p-4 shadow-sm bg-card border-border">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h4 className="font-semibold text-sm">{robot.name}</h4>
-                    <p className="text-xs text-muted-foreground mt-1">{robot.description || "Sem descrição"}</p>
-                  </div>
-                  <Badge variant={robot.enabled ? "secondary" : "outline"}>{robot.enabled ? "Ligado" : "Desligado"}</Badge>
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground">Gatilho: <span className="font-medium text-foreground">{robotTriggerLabels[robot.trigger_type]}</span></p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {plural(robot.runs_count, "execução", "execuções")}{robot.last_run_at ? ` · última em ${formatDateTime(robot.last_run_at)}` : ""}
-                  {robot.last_status ? ` · ${robot.last_status === "success" ? "executou e alterou dados" : robot.last_status === "skipped" ? "não havia nada a fazer" : "falhou"}` : ""}
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Button size="sm" disabled={!robot.enabled || execute.isPending} onClick={() => { if (ROBOT_CHANGES_DATA[robot.trigger_type]) setRunConfirm(robot); else execute.mutate(robot.id); }}>
-                    {execute.isPending && execute.variables === robot.id ? "Executando..." : "Executar agora"}
-                  </Button>
-                  <Button size="sm" variant="outline" onClick={() => toggle.mutate(robot.id)}>
-                    {robot.enabled ? "Desligar" : "Ligar"}
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <RobotsSection />
+
+    <section aria-labelledby="planejamento-checklists" className="space-y-6 border-t pt-8">
+      <div>
+        <h2 id="planejamento-checklists" className="text-lg font-semibold">Planejamento de ordem dos checklists por setor (rascunho só neste navegador)</h2>
+        <p className="text-sm text-muted-foreground">Esta parte é separada dos robôs: é só um desenho para planejar, guardado neste navegador.</p>
+      </div>
 
     <Card className="border-border">
       <CardHeader>
@@ -800,22 +708,7 @@ export function OrquestradorPage() {
       </div>
     </div>
 
-    <Dialog open={robotDialogOpen} onOpenChange={(open) => { setRobotDialogOpen(open); if (!open) setRobotForm({ name: "", description: "", triggerType: "nc_critical_to_os" }); }}>
-      <DialogContent>
-        <DialogHeader><DialogTitle>Novo robô</DialogTitle></DialogHeader>
-        <div className="space-y-4">
-          <div><Label htmlFor="robot-name">Nome</Label><Input id="robot-name" value={robotForm.name} onChange={(event) => setRobotForm((prev) => ({ ...prev, name: event.target.value }))} placeholder="Ex.: Abrir O.S. para não conformidade crítica" className="mt-2" /></div>
-          <div><Label htmlFor="robot-desc">Descrição</Label><Input id="robot-desc" value={robotForm.description} onChange={(event) => setRobotForm((prev) => ({ ...prev, description: event.target.value }))} placeholder="O que este robô faz, em uma frase" className="mt-2" /></div>
-          <div><Label htmlFor="robot-trigger">Gatilho</Label><Select value={robotForm.triggerType} onValueChange={(value) => setRobotForm((prev) => ({ ...prev, triggerType: value as RobotTriggerType }))}><SelectTrigger id="robot-trigger" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(robotTriggerLabels) as RobotTriggerType[]).map((value) => <SelectItem key={value} value={value}>{robotTriggerLabels[value]}</SelectItem>)}</SelectContent></Select><p className="mt-2 text-xs text-muted-foreground">{robotTriggerHelp[robotForm.triggerType]}</p></div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setRobotDialogOpen(false)}>Cancelar</Button>
-          <Button disabled={robotForm.name.trim().length === 0 || createRobot.isPending} onClick={() => createRobot.mutate({ name: robotForm.name.trim(), description: robotForm.description.trim(), trigger_type: robotForm.triggerType, trigger_summary: robotTriggerLabels[robotForm.triggerType], enabled: true })}>
-            {createRobot.isPending ? "Criando..." : "Criar robô"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    </section>
 
     {/* Dialogs */}
     <Dialog
@@ -1038,7 +931,6 @@ export function OrquestradorPage() {
       </DialogContent>
     </Dialog>
 
-    {runConfirm ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setRunConfirm(null); }} title={`Executar o robô ${runConfirm.name} agora?`} description={`${robotTriggerHelp[runConfirm.trigger_type]} Confirme para executar.`} confirmLabel="Executar agora" tone="default" pending={execute.isPending} onConfirm={() => execute.mutate(runConfirm.id, { onSettled: () => setRunConfirm(null) })} /> : null}
     {removeConfirm ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setRemoveConfirm(null); }} title={removeConfirm.kind === "node" ? `Remover a etapa ${removeConfirm.label}?` : "Remover esta ligação entre etapas?"} description={removeConfirm.kind === "node" ? "A etapa e as ligações dela saem do fluxo." : `A ligação "${removeConfirm.label}" sai do fluxo.`} confirmLabel="Remover" onConfirm={() => { if (removeConfirm.kind === "node") handleDeleteNode(removeConfirm.id); else handleDeleteEdge(removeConfirm.id); setRemoveConfirm(null); }} /> : null}
   </div>;
 }
