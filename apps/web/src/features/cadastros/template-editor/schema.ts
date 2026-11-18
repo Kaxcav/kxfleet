@@ -1,9 +1,10 @@
 import {
   canResultNok, configKeysFor, supportsConfidential, supportsCustomField, supportsOptionJump, usesOptions, isDisplayOnly,
 } from "./item-type-meta";
+import { slugifyCode } from "./codes";
 import { END_JUMP } from "./types";
 import type {
-  EditableSchema, EditorDoc, EditorItem, EditorSection, ItemConfig, ItemDef, ItemType, JumpTarget, SectionDef, TemplateSchema,
+  EditableSchema, EditorDoc, EditorItem, EditorSection, ItemConfig, ItemDef, ItemType, JumpTarget, OptionDef, SectionDef, TemplateSchema,
 } from "./types";
 
 let editorSequence = 0;
@@ -95,7 +96,14 @@ export function changeItemType(def: ItemDef, type: ItemType): ItemDef {
   if (!supportsConfidential(type)) { delete out.confidential; delete out.classification; }
   if (!supportsCustomField(type, out.config)) delete out.update_custom_field_code;
   if (!canResultNok(type)) { delete out.severity; delete out.nc_category_code; delete out.photo_required_on_nok; delete out.blocks_vehicle_on_nok; }
+  if (type === "single_choice" && (out.options?.length ?? 0) === 0) out.options = yesNoOptions();
   return out;
+}
+
+/** Opções "Sim" e "Não" (atenção desligada: o administrador marca qual delas é a de atenção). */
+export function yesNoOptions(): OptionDef[] {
+  const yes = { code: slugifyCode("Sim", []), label: "Sim" };
+  return [yes, { code: slugifyCode("Não", [yes.code]), label: "Não" }];
 }
 
 export function flatItems(sections: EditorSection[]): EditorItem[] {

@@ -102,6 +102,19 @@ describe("troca de tipo", () => {
     expect(toNumber.update_custom_field_code).toBe("odometer_km");
     expect(toNumber.confidential).toBe(true);
   });
+
+  it("ao virar Sim – Não sem opções, cria “Sim” e “Não” com atenção desligada e códigos distintos", () => {
+    const def = changeItemType({ code: "a", label: "A", type: "ok_nok" }, "single_choice");
+    expect(def.options).toStrictEqual([{ code: "sim", label: "Sim" }, { code: "nao", label: "Não" }]);
+    expect(def.options?.some((option) => option.attention === true)).toBe(false);
+  });
+
+  it("não sobrescreve opções que já existem nem cria opções em outros tipos", () => {
+    const withOptions: ItemDef = { code: "a", label: "A", type: "dropdown", options: [{ code: "x", label: "X" }] };
+    expect(changeItemType(withOptions, "single_choice").options).toStrictEqual([{ code: "x", label: "X" }]);
+    expect(changeItemType({ code: "a", label: "A", type: "ok_nok" }, "dropdown").options).toBeUndefined();
+    expect(changeItemType({ code: "a", label: "A", type: "ok_nok" }, "multiple_choice").options).toBeUndefined();
+  });
 });
 
 describe("saltos ao reordenar/remover", () => {
