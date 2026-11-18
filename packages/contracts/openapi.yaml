@@ -2314,8 +2314,13 @@ components:
       enum: [queued, sent, failed, read]
     PhotoContentType:
       type: string
-      description: image/png só para assinatura
-      enum: [image/jpeg, image/webp, image/png]
+      description: |
+        Tipo do arquivo de evidência. image/jpeg e image/webp: fotos (até 2 MiB).
+        image/png: assinatura do checklist ou de um item signature (até 2 MiB).
+        video/mp4 e video/quicktime: só em item video (até 50 MiB).
+        application/pdf: só em item attachment (até 15 MiB); item attachment também
+        aceita image/jpeg e image/webp.
+      enum: [image/jpeg, image/webp, image/png, video/mp4, video/quicktime, application/pdf]
     PhotoStatus:
       type: string
       enum: [pending, uploaded]
@@ -3529,7 +3534,8 @@ components:
           pattern: "^[0-9a-f]{64}$"
         bytes:
           type: integer
-          maximum: 2097152
+          maximum: 52428800
+          description: Limite por tipo aplicado no servidor (foto/assinatura 2 MiB, PDF 15 MiB, vídeo 50 MiB)
         content_type:
           $ref: "#/components/schemas/PhotoContentType"
         taken_at:
@@ -3594,6 +3600,11 @@ components:
             $ref: "#/components/schemas/SyncPhoto"
         signature:
           $ref: "#/components/schemas/SyncSignature"
+        header_values:
+          type: object
+          additionalProperties:
+            type: string
+          description: Respostas dos campos de cabeçalho do formulário (settings.header_fields), por código do campo
         payload_hash:
           type: string
           pattern: "^[0-9a-f]{64}$"
@@ -3660,7 +3671,8 @@ components:
           pattern: "^[0-9a-f]{64}$"
         bytes:
           type: integer
-          maximum: 2097152
+          maximum: 52428800
+          description: Limite por tipo aplicado no servidor (foto/assinatura 2 MiB, PDF 15 MiB, vídeo 50 MiB)
         content_type:
           $ref: "#/components/schemas/PhotoContentType"
     PresignedUpload:
@@ -3934,6 +3946,18 @@ components:
                   type: string
                   format: uri
                   description: URL assinada da assinatura (15 min)
+                header_values:
+                  type: object
+                  additionalProperties:
+                    type: string
+                  description: Respostas dos campos de cabeçalho do formulário
+                service_order_codes:
+                  type: array
+                  description: Códigos das O.S. abertas automaticamente por este checklist
+                  items:
+                    type: string
+        template_schema:
+          $ref: "#/components/schemas/TemplateSchema"
         vehicles:
           type: array
           items:

@@ -483,7 +483,13 @@ type SyncPhoto = {
   content_type: PhotoContentType;
   taken_at?: string | undefined;
 };
-type PhotoContentType = "image/jpeg" | "image/webp" | "image/png";
+type PhotoContentType =
+  | "image/jpeg"
+  | "image/webp"
+  | "image/png"
+  | "video/mp4"
+  | "video/quicktime"
+  | "application/pdf";
 type SyncChecklist = {
   client_id: string;
   template_version_id: string;
@@ -496,6 +502,7 @@ type SyncChecklist = {
   items: Array<SyncItem>;
   photos?: Array<SyncPhoto> | undefined;
   signature?: SyncSignature | undefined;
+  header_values?: {} | undefined;
   payload_hash: string;
 };
 type GeoPoint = {
@@ -610,7 +617,10 @@ type ChecklistDetail = {
       days_since_prev: number | null;
       payload_hash: string;
       signature_url: string;
+      header_values: {};
+      service_order_codes: Array<string>;
     }>;
+  template_schema?: TemplateSchema | undefined;
   vehicles: Array<ChecklistVehicle>;
   items: Array<ChecklistItem>;
   photos: Array<ChecklistPhoto>;
@@ -1096,11 +1106,18 @@ const TenantPatch: z.ZodType<TenantPatch> = z
   })
   .partial()
   .passthrough();
-const PhotoContentType = z.enum(["image/jpeg", "image/webp", "image/png"]);
+const PhotoContentType = z.enum([
+  "image/jpeg",
+  "image/webp",
+  "image/png",
+  "video/mp4",
+  "video/quicktime",
+  "application/pdf",
+]);
 const PhotoRequest: z.ZodType<PhotoRequest> = z
   .object({
     sha256: z.string().regex(/^[0-9a-f]{64}$/),
-    bytes: z.number().int().lte(2097152),
+    bytes: z.number().int().lte(52428800),
     content_type: PhotoContentType,
   })
   .passthrough();
@@ -1503,7 +1520,7 @@ const SyncPhoto: z.ZodType<SyncPhoto> = z
     client_photo_id: z.string().uuid(),
     item_code: z.string().nullish(),
     sha256: z.string().regex(/^[0-9a-f]{64}$/),
-    bytes: z.number().int().lte(2097152),
+    bytes: z.number().int().lte(52428800),
     content_type: PhotoContentType,
     taken_at: z.string().datetime({ offset: true }).optional(),
   })
@@ -1528,6 +1545,7 @@ const SyncChecklist: z.ZodType<SyncChecklist> = z
     items: z.array(SyncItem),
     photos: z.array(SyncPhoto).optional(),
     signature: SyncSignature.optional(),
+    header_values: z.record(z.string()).optional(),
     payload_hash: z.string().regex(/^[0-9a-f]{64}$/),
   })
   .passthrough();
@@ -1650,10 +1668,13 @@ const ChecklistDetail: z.ZodType<ChecklistDetail> = z
           days_since_prev: z.number().int().nullable(),
           payload_hash: z.string(),
           signature_url: z.string().url(),
+          header_values: z.record(z.string()),
+          service_order_codes: z.array(z.string()),
         })
         .partial()
         .passthrough()
     ),
+    template_schema: TemplateSchema.optional(),
     vehicles: z.array(ChecklistVehicle),
     items: z.array(ChecklistItem),
     photos: z.array(ChecklistPhoto),

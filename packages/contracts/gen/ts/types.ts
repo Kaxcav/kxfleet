@@ -1164,10 +1164,14 @@ export interface components {
         /** @enum {string} */
         NotificationStatus: "queued" | "sent" | "failed" | "read";
         /**
-         * @description image/png só para assinatura
+         * @description Tipo do arquivo de evidência. image/jpeg e image/webp: fotos (até 2 MiB).
+         *     image/png: assinatura do checklist ou de um item signature (até 2 MiB).
+         *     video/mp4 e video/quicktime: só em item video (até 50 MiB).
+         *     application/pdf: só em item attachment (até 15 MiB); item attachment também
+         *     aceita image/jpeg e image/webp.
          * @enum {string}
          */
-        PhotoContentType: "image/jpeg" | "image/webp" | "image/png";
+        PhotoContentType: "image/jpeg" | "image/webp" | "image/png" | "video/mp4" | "video/quicktime" | "application/pdf";
         /** @enum {string} */
         PhotoStatus: "pending" | "uploaded";
         /** @enum {string} */
@@ -1810,6 +1814,7 @@ export interface components {
             client_photo_id: string;
             item_code?: string | null;
             sha256: string;
+            /** @description Limite por tipo aplicado no servidor (foto/assinatura 2 MiB, PDF 15 MiB, vídeo 50 MiB) */
             bytes: number;
             content_type: components["schemas"]["PhotoContentType"];
             /** Format: date-time */
@@ -1840,6 +1845,10 @@ export interface components {
             items: components["schemas"]["SyncItem"][];
             photos?: components["schemas"]["SyncPhoto"][];
             signature?: components["schemas"]["SyncSignature"];
+            /** @description Respostas dos campos de cabeçalho do formulário (settings.header_fields), por código do campo */
+            header_values?: {
+                [key: string]: string;
+            };
             /** @description hex sha256 de JCS(checklist sem o campo payload_hash) */
             payload_hash: string;
         };
@@ -1870,6 +1879,7 @@ export interface components {
         };
         PhotoRequest: {
             sha256: string;
+            /** @description Limite por tipo aplicado no servidor (foto/assinatura 2 MiB, PDF 15 MiB, vídeo 50 MiB) */
             bytes: number;
             content_type: components["schemas"]["PhotoContentType"];
         };
@@ -2017,7 +2027,14 @@ export interface components {
                  * @description URL assinada da assinatura (15 min)
                  */
                 signature_url?: string;
+                /** @description Respostas dos campos de cabeçalho do formulário */
+                header_values?: {
+                    [key: string]: string;
+                };
+                /** @description Códigos das O.S. abertas automaticamente por este checklist */
+                service_order_codes?: string[];
             };
+            template_schema?: components["schemas"]["TemplateSchema"];
             vehicles: components["schemas"]["ChecklistVehicle"][];
             items: components["schemas"]["ChecklistItem"][];
             photos: components["schemas"]["ChecklistPhoto"][];
