@@ -27,7 +27,7 @@ export const ORIGIN_LABELS: Record<ServiceOrderOrigin, string> = { internal: "In
 export const ORIGIN_OPTIONS = [{ value: "internal", label: "Interna" }, { value: "app", label: "APP" }];
 
 export const STEP_LABELS: Record<ServiceOrderStep, string> = {
-  open: "Aberta", in_progress: "Em execução", waiting_parts: "Aguardando peças",
+  open: "Aberta", in_progress: "Em Progresso", waiting_parts: "Aguardando peças",
   waiting_approval: "Aguardando aprovação", completed: "Concluída", cancelled: "Cancelada",
 };
 

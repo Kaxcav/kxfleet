@@ -130,7 +130,7 @@ func (s *Service) ListBoard(ctx context.Context, scope kxdb.Scope, f BoardFilter
 			all = append(all, buildNCBoardCard(KanbanCard{
 				ID: "nc:" + id, BoardID: kanbanBoardID,
 				VehicleID: vehicleID, VehiclePlate: plate, UnitID: unitID, UnitName: unitName,
-				Title: strings.ReplaceAll(itemCode, "_", " "), Description: "Não conformidade aguardando triagem / abertura de OS.",
+				Title: ncCardTitle(itemCode), Description: "Não conformidade aguardando abertura de O.S.",
 				Tags: tagsFor(category), NCID: id, Comments: []KanbanComment{},
 				EnteredStageAt: createdAt.UTC().Format(time.RFC3339), CreatedAt: createdAt.UTC().Format(time.RFC3339),
 			}, stages, now))
@@ -456,4 +456,15 @@ func (s *Service) PutBoardSettings(ctx context.Context, scope kxdb.Scope, in []S
 		return err
 	})
 	return out, err
+}
+
+// ncCardTitle transforma o código do item ("selo_vistoria_valido") no nome que a tela
+// de não conformidades mostra ("Selo vistoria valido"): espaços e primeira letra maiúscula.
+func ncCardTitle(itemCode string) string {
+	title := strings.TrimSpace(strings.ReplaceAll(itemCode, "_", " "))
+	if title == "" {
+		return "Não conformidade"
+	}
+	r := []rune(title)
+	return strings.ToUpper(string(r[0])) + string(r[1:])
 }

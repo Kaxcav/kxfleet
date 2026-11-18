@@ -20,6 +20,9 @@ import {
 } from "./os-logic";
 import { notifyOrderCreated } from "./os-notify";
 
+/** Valor do seletor para "sem oficina": a O.S. interna não precisa de oficina. */
+const NO_WORKSHOP = "sem-oficina";
+
 const NONE = "none";
 const textareaClass = "border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -57,7 +60,7 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, ncs, onOpenOrde
   const [title, setTitle] = useState(parent ? `Serviço complementar — ${parent.category}` : "");
   const [kind, setKind] = useState<ServiceOrderItem["kind"]>(parent?.kind ?? "corrective");
   const [vehicleId, setVehicleId] = useState(firstVehicle?.id ?? "");
-  const [workshopId, setWorkshopId] = useState(parent?.workshop_id ?? centers[0]?.id ?? "");
+  const [workshopId, setWorkshopId] = useState(parent?.workshop_id ?? "");
   const [parentId, setParentId] = useState(parent?.id ?? NONE);
   const [ncId, setNcId] = useState(parent?.nc_id ?? NONE);
   const [odometer, setOdometer] = useState(parent?.odometer_km ?? firstVehicle?.odometer_km ?? 0);
@@ -121,7 +124,7 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, ncs, onOpenOrde
     const workshop = centers.find((center) => center.id === workshopId);
     const parentOrder = parentCandidates.find((order) => order.id === parentId);
     const nc = ncs.find((item) => item.id === ncId);
-    if (!title.trim() || !vehicle || !workshop) { notify.errorText("Informe o serviço, o ativo e a oficina responsável."); return; }
+    if (!title.trim() || !vehicle) { notify.errorText("Informe o serviço e o ativo."); return; }
     for (const draft of drafts) {
       const problem = validateAppointmentDraft(draft);
       if (problem) { notify.errorText(`${problem} (apontamento ${drafts.indexOf(draft) + 1})`); return; }
@@ -131,7 +134,7 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, ncs, onOpenOrde
     const payload: ServiceOrderCreateInput = {
       title: title.trim(), kind, vehicle_id: vehicle.id, vehicle_plate: vehicle.plate,
       unit_id: vehicle.unit_id ?? parentOrder?.unit_id ?? nc?.unit_id ?? "", parent_id: parentOrder?.id, nc_id: nc?.id,
-      workshop_id: workshop.id, workshop_name: workshop.name, odometer_km: odometer, estimated_cost: estimatedCost,
+      workshop_id: workshop?.id ?? "", workshop_name: workshop?.name ?? "", odometer_km: odometer, estimated_cost: estimatedCost,
       sla_hours: Number.isInteger(hours) && hours > 0 ? hours : undefined,
       criticality: criticality === NONE ? null : criticality, complexity: complexity === NONE ? null : complexity,
       responsible_id: responsibleId === NONE ? undefined : responsibleId, executor_id: executorId === NONE ? undefined : executorId,
@@ -174,7 +177,7 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, ncs, onOpenOrde
       <div className="sm:col-span-2"><Label htmlFor="service-title">Serviço</Label><Input id="service-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Descreva o serviço a executar" className="mt-2" /></div>
       <div><Label htmlFor="service-type">Tipo</Label><Select value={kind} onValueChange={(value) => setKind(value as ServiceOrderItem["kind"])}><SelectTrigger id="service-type" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{KIND_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="service-vehicle">Ativo</Label><Select value={vehicleId} onValueChange={(value) => { setVehicleId(value); setOdometer(vehicles.find((vehicle) => vehicle.id === value)?.odometer_km ?? 0); }}><SelectTrigger id="service-vehicle" className="mt-2 w-full"><SelectValue placeholder="Selecione o ativo" /></SelectTrigger><SelectContent>{vehicles.map((vehicle) => <SelectItem key={vehicle.id} value={vehicle.id}>{vehicle.plate}{vehicle.fleet_number ? ` · ${vehicle.fleet_number}` : ""}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label htmlFor="service-workshop">Oficina credenciada</Label><Select value={workshopId} onValueChange={setWorkshopId}><SelectTrigger id="service-workshop" className="mt-2 w-full"><SelectValue placeholder="Selecione a oficina" /></SelectTrigger><SelectContent>{centers.map((center) => { const distance = centerDistanceLabel(center, formatDecimal); return <SelectItem key={center.id} value={center.id}>{center.name}{distance ? ` · ${distance}` : ""}</SelectItem>; })}</SelectContent></Select></div>
+      <div><Label htmlFor="service-workshop">Oficina (opcional)</Label><Select value={workshopId || NO_WORKSHOP} onValueChange={(value) => setWorkshopId(value === NO_WORKSHOP ? "" : value)}><SelectTrigger id="service-workshop" className="mt-2 w-full"><SelectValue placeholder="Selecione a oficina" /></SelectTrigger><SelectContent><SelectItem value={NO_WORKSHOP}>Sem oficina (O.S. interna)</SelectItem>{centers.map((center) => { const distance = centerDistanceLabel(center, formatDecimal); return <SelectItem key={center.id} value={center.id}>{center.name}{distance ? ` · ${distance}` : ""}</SelectItem>; })}</SelectContent></Select></div>
       <div><Label htmlFor="service-parent">O.S. pai</Label><Select value={parentId} onValueChange={setParentId}><SelectTrigger id="service-parent" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>Sem O.S. pai</SelectItem>{parentCandidates.filter((order) => !order.parent_id && order.step !== "completed" && order.step !== "cancelled").map((order) => <SelectItem key={order.id} value={order.id}>{order.code} · {order.vehicle_plate}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="service-nc">Não conformidade</Label><Select value={ncId} onValueChange={setNcId}><SelectTrigger id="service-nc" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>Sem não conformidade ligada</SelectItem>{ncs.map((nc) => <SelectItem key={nc.id} value={nc.id}>{nc.vehicle_plate ?? nc.vehicle_id} · {humanizeCode(nc.item_code)}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="service-criticality">Criticidade</Label><Select value={criticality} onValueChange={(value) => setCriticality(value as Criticality | typeof NONE)}><SelectTrigger id="service-criticality" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>{NO_CRITICALITY_LABEL}</SelectItem>{CRITICALITY_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
@@ -207,6 +210,6 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, ncs, onOpenOrde
       {!categories.isPending && !categories.error && categoryOptions.length === 0 && drafts.length > 0 ? <p className="mt-2 text-xs text-muted-foreground">A empresa ainda não tem categorias de não conformidade cadastradas.</p> : null}
     </section>
 
-    <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button><Button disabled={!title.trim() || !vehicleId || !workshopId || busy} onClick={() => void submit()}><CheckCircle2 aria-hidden="true" />{busy ? "Criando..." : "Criar O.S."}</Button></DialogFooter>
+    <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button><Button disabled={!title.trim() || !vehicleId || busy} onClick={() => void submit()}><CheckCircle2 aria-hidden="true" />{busy ? "Criando..." : "Criar O.S."}</Button></DialogFooter>
   </>;
 }

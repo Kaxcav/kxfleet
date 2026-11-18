@@ -38,17 +38,17 @@ interface BaseData { ncs: Nonconformity[]; vehicles: Vehicle[] }
 
 type PendingConfirm = { type: "release"; order: ServiceOrderItem };
 
-const stages: { id: "open" | "in_progress" | "waiting_parts" | "completed"; label: string }[] = [
+const stages: { id: "open" | "in_progress" | "waiting_parts" | "waiting_approval" | "completed"; label: string }[] = [
   { id: "open", label: "Aberta" },
-  { id: "in_progress", label: "Em execução" },
+  { id: "in_progress", label: "Em Progresso" },
   { id: "waiting_parts", label: "Aguardando peças" },
+  { id: "waiting_approval", label: "Aguardando aprovação" },
   { id: "completed", label: "Concluída" },
 ];
 const nextSteps: Partial<Record<ServiceStep, ServiceStep>> = { open: "in_progress", in_progress: "waiting_parts", waiting_parts: "completed", waiting_approval: "completed" };
 
-/** Aguardando aprovação aparece em Aguardando peças; cancelada fica na última coluna, com a marca Cancelada. */
+/** As colunas são as mesmas situações do Kanban; cancelada fica na última coluna, com a marca Cancelada. */
 function boardStep(step: ServiceStep): (typeof stages)[number]["id"] {
-  if (step === "waiting_approval") return "waiting_parts";
   return step === "cancelled" ? "completed" : step;
 }
 
@@ -200,7 +200,7 @@ export function ServicosPage() {
   const chatOrder = orders.find((order) => order.id === chatOrderId);
   const units = (bootstrap.data?.units ?? []).map((unit) => ({ value: unit.id, label: unit.name }));
   const personOptions = (users.data ?? []).map((person) => ({ value: person.id, label: person.name }));
-  const canCreate = canOperate && vehicles.length > 0 && centers.length > 0;
+  const canCreate = canOperate && vehicles.length > 0;
 
   return <div>
     <ModuleHeader slug="servicos" title="Serviços" description="Ordens de Serviço (O.S.) por etapa, com O.S. pai e O.S. filha, oficinas credenciadas e liberação dos ativos." actions={canOperate ? <div className="flex flex-wrap gap-2" data-tour={TOUR.servicosAcoes}><Button onClick={() => setCenterDialogOpen(true)}><Plus aria-hidden="true" />Nova oficina</Button><Button onClick={() => setCreateFor({})} disabled={!canCreate}><Plus aria-hidden="true" />Nova O.S.</Button></div> : undefined} />
@@ -213,7 +213,7 @@ export function ServicosPage() {
     <p className="mt-2 text-xs text-muted-foreground">A idade média conta, para cada O.S. corretiva ainda aberta, o tempo desde a abertura até agora. Não é o tempo de reparo das O.S. concluídas.{filtersActive ? " Os números acima consideram só as O.S. que passam pelos filtros." : ""}</p>
 
     <Card className="mt-6">
-      <CardHeader><CardTitle className="flex items-center gap-2"><Wrench className="size-5" aria-hidden="true" />Quadro de Ordens de Serviço (O.S.)</CardTitle><CardDescription>Avance na sequência Aberta, Em execução, Aguardando peças e Concluída. Uma O.S. filha nasce de outra O.S. (por exemplo, uma peça extra encontrada na oficina) e fica ligada à O.S. pai. O.S. cancelada fica na última coluna, com a marca Cancelada.</CardDescription></CardHeader>
+      <CardHeader><CardTitle className="flex items-center gap-2"><Wrench className="size-5" aria-hidden="true" />Quadro de Ordens de Serviço (O.S.)</CardTitle><CardDescription>As colunas seguem as mesmas situações do Kanban: Aberta, Em Progresso, Aguardando peças, Aguardando aprovação e Concluída. Uma O.S. filha nasce de outra O.S. (por exemplo, uma peça extra encontrada na oficina) e fica ligada à O.S. pai. O.S. cancelada fica na última coluna, com a marca Cancelada.</CardDescription></CardHeader>
       <CardContent>
         <div className="mb-4 space-y-3" role="search" aria-label="Filtros das O.S.">
           <div className="flex flex-wrap items-center gap-2">
@@ -233,7 +233,7 @@ export function ServicosPage() {
             {users.error ? <span className="text-xs text-muted-foreground">A lista de pessoas não carregou; os filtros de Responsável e Executor ficam sem opções.</span> : null}
           </div>
         </div>
-        {orders.length === 0 ? <EmptyState icon={CheckCircle2} title="Nenhuma O.S. neste quadro" description={filtersActive ? "Nenhuma O.S. combina com os filtros escolhidos. Mude ou limpe os filtros para ver as demais." : "Ainda não há ordens de serviço neste recorte. Use “Nova O.S.” para abrir a primeira."} action={filtersActive ? <Button onClick={() => setFilters(DEFAULT_SERVICE_FILTERS)}>Limpar filtros</Button> : canCreate ? <Button onClick={() => setCreateFor({})}><Plus aria-hidden="true" />Nova O.S.</Button> : undefined} /> : <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">{stages.map((stage) => {
+        {orders.length === 0 ? <EmptyState icon={CheckCircle2} title="Nenhuma O.S. neste quadro" description={filtersActive ? "Nenhuma O.S. combina com os filtros escolhidos. Mude ou limpe os filtros para ver as demais." : "Ainda não há ordens de serviço neste recorte. Use “Nova O.S.” para abrir a primeira."} action={filtersActive ? <Button onClick={() => setFilters(DEFAULT_SERVICE_FILTERS)}>Limpar filtros</Button> : canCreate ? <Button onClick={() => setCreateFor({})}><Plus aria-hidden="true" />Nova O.S.</Button> : undefined} /> : <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-5">{stages.map((stage) => {
           const stageOrders = orders.filter((order) => boardStep(order.step) === stage.id);
           return <section key={stage.id} aria-label={`O.S. em ${stage.label}`} className="rounded-lg border bg-muted/20 p-3"><div className="mb-3 flex items-center justify-between gap-2"><h3 className="font-medium">{stage.label}</h3><Badge variant="secondary">{stageOrders.length}</Badge></div>{stageOrders.length === 0 ? <p className="py-8 text-center text-xs text-muted-foreground">Nenhuma O.S. nesta etapa.</p> : <div className="space-y-3">{stageOrders.map((order) => {
             const targetStep = nextSteps[order.step];
@@ -244,7 +244,7 @@ export function ServicosPage() {
             const closed = orderIsClosed(order);
             return <article key={order.id} className="rounded-md border bg-card p-3">
               <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs font-semibold">{order.code}</span><Badge variant={order.kind === "corrective" ? "destructive" : "secondary"}>{KIND_LABELS[order.kind]}</Badge>{marks.map((mark) => <Badge key={mark.key} variant={mark.key === "app" ? "outline" : "destructive"} title={mark.title}>{mark.label}</Badge>)}{order.parent_id ? <Badge variant="outline"><GitBranch aria-hidden="true" />O.S. filha</Badge> : order.children_count > 0 ? <Badge variant="outline"><GitBranch aria-hidden="true" />O.S. pai · {plural(order.children_count, "filha")}</Badge> : null}</div>
-              <h4 className="mt-3 text-sm font-semibold">{order.title}</h4><p className="mt-1 text-xs text-muted-foreground">{order.categories.length > 0 ? order.categories.join(", ") : order.category} · {order.workshop_name}</p>
+              <h4 className="mt-3 text-sm font-semibold">{order.title}</h4><p className="mt-1 text-xs text-muted-foreground">{[order.categories.length > 0 ? order.categories.join(", ") : order.category, order.workshop_name].filter(Boolean).join(" · ")}</p>
               {parent ? <p className="mt-2 text-xs text-muted-foreground">Filha da O.S. pai <span className="font-mono">{parent.code}</span></p> : null}
               <div className="mt-3 flex items-center justify-between gap-2"><Link to="/veiculos/$id" params={{ id: order.vehicle_id }} className="font-mono text-sm font-medium hover:underline">{order.vehicle_plate}</Link>{!closed ? <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Clock3 className="size-3.5" aria-hidden="true" />{formatHours(hours)}</span> : null}</div><p className="mt-1 text-xs text-muted-foreground">{order.unit_name}{order.odometer_km > 0 ? ` · ${new Intl.NumberFormat("pt-BR").format(order.odometer_km)} km` : ""}</p>
               {nc ? <Link to="/checklists/$id" params={{ id: nc.checklist_id }} className="mt-2 inline-block text-xs hover:underline">Não conformidade: {humanizeCode(nc.item_code)}</Link> : null}
@@ -265,7 +265,7 @@ export function ServicosPage() {
       </CardContent>
     </Card>
 
-    <Card className="mt-6"><CardHeader><CardTitle className="flex items-center gap-2"><MapPin className="size-5" aria-hidden="true" />Oficinas credenciadas</CardTitle><CardDescription>Serviços que atendem e boxes ocupados de cada oficina aprovada. A nota é a média das avaliações das O.S. finalizadas; sem avaliação, não aparece nota.</CardDescription></CardHeader><CardContent>{centers.length === 0 ? <EmptyState title="Nenhuma oficina credenciada" description={canOperate ? "Cadastre a primeira oficina em “Nova oficina” para poder abrir O.S." : "Nenhuma oficina foi cadastrada ainda."} /> : <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">{centers.map((center) => {
+    <Card className="mt-6"><CardHeader><CardTitle className="flex items-center gap-2"><MapPin className="size-5" aria-hidden="true" />Oficinas credenciadas</CardTitle><CardDescription>Serviços que atendem e boxes ocupados de cada oficina aprovada. A nota é a média das avaliações das O.S. finalizadas; sem avaliação, não aparece nota.</CardDescription></CardHeader><CardContent>{centers.length === 0 ? <EmptyState title="Nenhuma oficina credenciada" description={canOperate ? "Cadastre a primeira oficina em “Nova oficina” para poder abrir O.S." : "Nenhuma oficina foi cadastrada ainda."} /> : <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-5">{centers.map((center) => {
       const occupation = center.capacity_boxes > 0 ? Math.min(100, (center.active_orders / center.capacity_boxes) * 100) : 0;
       const distance = centerDistanceLabel(center, formatDecimal);
       return <article key={center.id} className="rounded-lg border p-4"><div className="flex items-start justify-between gap-2"><Wrench className="size-5 text-muted-foreground" aria-hidden="true" />{center.homologated ? <Badge variant="secondary">Aprovada</Badge> : <Badge variant="destructive">Não aprovada</Badge>}</div><h3 className="mt-3 font-semibold">{center.name}</h3>{center.cnpj ? <p className="mt-1 text-xs text-muted-foreground">CNPJ {center.cnpj}</p> : null}<div className="mt-4 rounded-md border p-3"><p className="flex items-center gap-2 text-sm"><MapPin className="size-4 text-muted-foreground" aria-hidden="true" />{[center.city && center.state ? `${center.city}/${center.state}` : center.city || center.state, distance].filter(Boolean).join(" · ") || "Local não informado"}</p>{centerHasRating(center) ? <div className="mt-3"><RatingStars rating={center.rating} /></div> : null}</div><div className="mt-3 flex flex-wrap gap-1.5">{center.segments.map((segment) => <Badge key={segment} variant="outline">{segment}</Badge>)}</div><div className="mt-4"><div className="mb-2 flex justify-between gap-2 text-xs"><span className="text-muted-foreground">Boxes ocupados</span><span className="font-mono tabular-nums">{center.active_orders}/{center.capacity_boxes}</span></div><Progress value={occupation} aria-label={`${center.name}: ${center.active_orders} de ${center.capacity_boxes} boxes ocupados`} /></div>{center.phone ? <p className="mt-3 text-xs text-muted-foreground">{center.phone}</p> : null}</article>;

@@ -57,8 +57,8 @@ export function ChecklistSeriesChart({ tenantId, filters, period, timeZone, buck
             <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
               <XAxis dataKey="label" tick={{ fontSize: 12 }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 12 }} width={32} />
-              <Tooltip />
+              <YAxis allowDecimals={false} tick={{ fontSize: 12 }} width={56} tickFormatter={(value: number) => value.toLocaleString("pt-BR")} />
+              <Tooltip formatter={(value) => Number(value).toLocaleString("pt-BR")} contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--popover-foreground)" }} labelStyle={{ color: "var(--popover-foreground)" }} itemStyle={{ color: "var(--popover-foreground)" }} />
               <Line type="linear" dataKey="total" name="Checklists realizados" stroke="var(--primary)" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
               <Line type="linear" dataKey="problems" name="Com problemas apontados" stroke="var(--status-fail)" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
               <Legend />

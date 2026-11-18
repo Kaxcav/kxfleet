@@ -227,7 +227,7 @@ describe("histórico", () => {
   it("traduz tipos e valores conhecidos", () => {
     expect(historyKindLabel("step_changed")).toBe("Mudança de etapa");
     expect(historyKindLabel("algo_novo")).toBe("Algo novo");
-    expect(historyValueLabel("in_progress")).toBe("Em execução");
+    expect(historyValueLabel("in_progress")).toBe("Em Progresso");
     expect(historyValueLabel("unresolved")).toBe("Não resolvido");
     expect(historyValueLabel("")).toBeUndefined();
   });
