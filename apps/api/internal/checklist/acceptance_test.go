@@ -1069,7 +1069,24 @@ func TestWorkOrderFromNC(t *testing.T) {
 	require.Equal(t, "in_progress", ncStatus, "NC vinculada vai para in_progress")
 	require.Equal(t, wo.ID, ncWO)
 
+	// O.S. de verdade: a OS é uma linha de service_orders (mesmo id), de origem interna, com
+	// histórico; nada é gravado em work_orders
+	var soStep, soOrigin, soTitle, soNote, soNC string
+	require.NoError(t, env.admin.QueryRow(ctx,
+		`select step, origin, title, note, nc_id::text from service_orders where id = $1`, wo.ID).
+		Scan(&soStep, &soOrigin, &soTitle, &soNote, &soNC))
+	require.Equal(t, "open", soStep)
+	require.Equal(t, "internal", soOrigin)
+	require.Equal(t, "Trocar luz do farol", soTitle)
+	require.Equal(t, "peça em estoque", soNote)
+	require.Equal(t, ncID, soNC)
 	var cnt int
+	require.NoError(t, env.admin.QueryRow(ctx, `select count(*) from work_orders`).Scan(&cnt))
+	require.Equal(t, 0, cnt, "work_orders não recebe mais escrita")
+	require.NoError(t, env.admin.QueryRow(ctx,
+		`select count(*) from service_order_history where service_order_id = $1 and kind = 'created'`, wo.ID).Scan(&cnt))
+	require.Equal(t, 1, cnt)
+
 	require.NoError(t, env.admin.QueryRow(ctx,
 		`select count(*) from events where type = 'work_order.created'`).Scan(&cnt))
 	require.Equal(t, 1, cnt)

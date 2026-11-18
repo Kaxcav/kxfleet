@@ -361,11 +361,9 @@ func (s *Service) ingestTx(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, ten
 		}
 		currentCats := CurrentCategories(compiled, cl.Items, catRefs)
 		ncPlans = ApplyCurrentCategory(ncPlans, currentCats)
-		soPlans := map[string]ServiceOrderPlan{}
+		var soPlan *ServiceOrderPlan
 		if auto.osPorApontamento { // auto.os_por_apontamento: desligada, a NC abre e a O.S. não
-			for _, sp := range PlanServiceOrders(compiled, cl.Items, currentCats, catRefs) {
-				soPlans[sp.ItemCode] = sp
-			}
+			soPlan = PlanServiceOrder(compiled, cl.Items, currentCats, catRefs)
 		}
 
 		// days_since_prev: último checklist do veículo primário, em dias
@@ -527,6 +525,7 @@ func (s *Service) ingestTx(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, ten
 		// NCs dos itens nok (sempre no veículo primário) + evento por NC
 		blockItem := ""
 		var serviceOrderCodes []string
+		ncByItem := map[string]uuid.UUID{} // item → NC aberta por ele (liga o apontamento à NC)
 		for _, plan := range ncPlans {
 			var catID *uuid.UUID
 			if plan.NcCategoryID != "" {
@@ -553,26 +552,20 @@ func (s *Service) ingestTx(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, ten
 			}); err != nil {
 				return err
 			}
-			// O.S. automática do item os_appointment nok (SPEC §C), ligada à NC
-			if sp, ok := soPlans[plan.ItemCode]; ok {
-				odometer := int32(0)
-				if cl.OdometerKm != nil {
-					odometer = int32(*cl.OdometerKm)
-				}
-				ncID := nc.ID
-				so, err := q.InsertAutoServiceOrder(ctx, dbgen.InsertAutoServiceOrderParams{
-					TenantID: tenantID, VehicleID: primary.ID, UnitID: unitID,
-					Category: sp.Category, Title: sp.Title, OdometerKm: odometer,
-					ChecklistID: &checklistID, NcID: &ncID,
-				})
-				if err != nil {
-					return fmt.Errorf("ingest: abrir O.S. automática: %w", err)
-				}
-				serviceOrderCodes = append(serviceOrderCodes, so.Code)
-			}
+			ncByItem[plan.ItemCode] = nc.ID
 			if plan.BlocksVehicle && blockItem == "" {
 				blockItem = plan.ItemCode
 			}
+		}
+		// O.S. do checklist (SPEC "O.S. de verdade" §4): UMA por checklist, origin app, com um
+		// apontamento por apontamento reprovado. Mesma tx do checklist: o reenvio devolve o
+		// aceite original no passo (a) e nunca chega aqui, então não duplica O.S. nem apontamento.
+		if soPlan != nil {
+			code, err := s.insertChecklistServiceOrder(ctx, tx, q, tenantID, who, cl, checklistID, primary, version, soPlan, ncByItem)
+			if err != nil {
+				return err
+			}
+			serviceOrderCodes = append(serviceOrderCodes, code)
 		}
 		if len(serviceOrderCodes) > 0 {
 			if err := insertAudit(ctx, q, tenantID, who.UserID, "checklist.service_order_auto",
@@ -779,4 +772,59 @@ func noteRejectedItem(who ingestWho, rErr *RejectError) {
 	if who.Link != nil && rErr != nil {
 		who.Link.RejectedItem = rErr.ItemCode
 	}
+}
+
+// insertChecklistServiceOrder abre a O.S. do checklist e grava os apontamentos reprovados
+// (nc_id = a NC do item, quando a resposta também abriu NC). Devolve o código da O.S.
+func (s *Service) insertChecklistServiceOrder(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, tenantID uuid.UUID,
+	who ingestWho, cl *genapi.SyncChecklist, checklistID uuid.UUID, primary *dbgen.Vehicle,
+	version dbgen.ChecklistTemplateVersion, plan *ServiceOrderPlan, ncByItem map[string]uuid.UUID) (string, error) {
+	templateName, err := q.GetTemplateNameByVersion(ctx, version.ID)
+	if err != nil && !isNoRows(err) {
+		return "", fmt.Errorf("ingest: nome do formulário: %w", err)
+	}
+	odometer := int32(0)
+	if cl.OdometerKm != nil {
+		odometer = int32(*cl.OdometerKm)
+	}
+	so, err := q.InsertAutoServiceOrder(ctx, dbgen.InsertAutoServiceOrderParams{
+		TenantID: tenantID, VehicleID: primary.ID, UnitID: primary.UnitID,
+		Category: plan.Category, Title: serviceOrderTitle(templateName, primary.Plate),
+		OdometerKm: odometer, ChecklistID: &checklistID,
+	})
+	if err != nil {
+		return "", fmt.Errorf("ingest: abrir O.S. automática: %w", err)
+	}
+	for _, ap := range plan.Appointments {
+		var ncID *uuid.UUID
+		if id, ok := ncByItem[ap.ItemCode]; ok {
+			ncID = &id
+		}
+		if err := q.InsertServiceOrderAppointment(ctx, dbgen.InsertServiceOrderAppointmentParams{
+			TenantID: tenantID, ServiceOrderID: so.ID, Name: ap.Name, Description: pgTxt(ap.Description),
+			Category: ap.Category, Critical: ap.Critical, ChecklistID: &checklistID,
+			ChecklistItemCode: pgTxt(ap.ItemCode), NcID: ncID,
+		}); err != nil {
+			return "", fmt.Errorf("ingest: gravar apontamento da O.S.: %w", err)
+		}
+	}
+	if err := q.InsertServiceOrderHistory(ctx, dbgen.InsertServiceOrderHistoryParams{
+		TenantID: tenantID, ServiceOrderID: so.ID, Kind: "created", ToValue: pgTxt("open"),
+		Detail: pgTxt("Aberta a partir de um checklist"), ActorUserID: who.inspector(),
+	}); err != nil {
+		return "", fmt.Errorf("ingest: histórico da O.S.: %w", err)
+	}
+	// mesmo evento da O.S. aberta pela não conformidade: a ficha do ativo, as notificações e
+	// os robôs passam a enxergar também a O.S. que nasceu do aplicativo
+	if err := events.Emit(ctx, tx, events.Event{
+		TenantID: tenantID, Type: "work_order.created",
+		AggregateType: "work_order", AggregateID: so.ID,
+		Payload: map[string]any{
+			"work_order_id": so.ID.String(), "vehicle_id": primary.ID.String(),
+			"checklist_id": checklistID.String(), "origin": "app", "by": uuidOrNil(who.inspector())},
+		ActorUserID: who.inspector(),
+	}); err != nil {
+		return "", err
+	}
+	return so.Code, nil
 }

@@ -221,12 +221,15 @@ func TestCategoriaVigenteEOSAutomatica(t *testing.T) {
 	require.Equal(t, CurrentCategory{Label: "Pneus"}, cur["ap2"])
 	require.Equal(t, CurrentCategory{Label: "Pneus"}, cur["okn"])
 
-	plans := PlanServiceOrders(cs, items, cur, osCats)
-	require.Equal(t, []ServiceOrderPlan{
-		{ItemCode: "ap0", Title: "Apontamentos A: Lanterna", Category: "Freios"},      // regra 2 (nc_category_code)
-		{ItemCode: "ap1", Title: "Apontamentos B: Pneu", Category: "Elétrica"},        // regra 1 (bloco)
-		{ItemCode: "ap2", Title: "Apontamentos C: Lanterna; Pneu", Category: "Pneus"}, // regra 1 vence a 2
-	}, plans)
+	// uma O.S. por checklist, um apontamento por apontamento reprovado; categoria da O.S.
+	// = a do primeiro apontamento
+	plan := PlanServiceOrder(cs, items, cur, osCats)
+	require.Equal(t, &ServiceOrderPlan{Category: "Freios", Appointments: []AppointmentPlan{
+		{ItemCode: "ap0", Name: "Lanterna", Category: "Freios"}, // regra 2 (nc_category_code)
+		{ItemCode: "ap1", Name: "Pneu", Category: "Elétrica"},   // regra 1 (bloco)
+		{ItemCode: "ap2", Name: "Lanterna", Category: "Pneus"},  // regra 1 vence a 2
+		{ItemCode: "ap2", Name: "Pneu", Category: "Pneus"},
+	}}, plan)
 
 	// NC sem categoria própria herda a vigente (só se ela existe em nc_categories)
 	ncs := ApplyCurrentCategory([]NCPlan{
@@ -256,8 +259,9 @@ func TestOSSemCategoriaCaiEmGeralEEscolhaNaoAbreOS(t *testing.T) {
 		{SectionCode: "s", ItemCode: "esc", Answer: genapi.Nok, ValueOptions: &[]string{"ruim"}},
 		{SectionCode: "s", ItemCode: "ok", Answer: genapi.Nok},
 	}
-	plans := PlanServiceOrders(cs, items, CurrentCategories(cs, items, nil), nil)
-	require.Equal(t, []ServiceOrderPlan{{ItemCode: "ap", Title: "Ap: Um", Category: "Geral"}}, plans)
+	plan := PlanServiceOrder(cs, items, CurrentCategories(cs, items, nil), nil)
+	require.Equal(t, &ServiceOrderPlan{Category: "Geral", Appointments: []AppointmentPlan{
+		{ItemCode: "ap", Name: "Um", Category: "Geral"}}}, plan)
 
 	// os_category sem resposta não cria categoria vigente
 	require.Empty(t, CurrentCategories(cs, items, nil)["ok"].Label)
@@ -265,21 +269,33 @@ func TestOSSemCategoriaCaiEmGeralEEscolhaNaoAbreOS(t *testing.T) {
 	// apontamento ok não abre O.S.
 	okAns := items[0]
 	okAns.Answer = genapi.Ok
-	require.Empty(t, PlanServiceOrders(cs, []genapi.SyncItem{okAns}, nil, nil))
+	require.Nil(t, PlanServiceOrder(cs, []genapi.SyncItem{okAns}, nil, nil))
 }
 
 func TestTituloDaOSCortaEm200Runes(t *testing.T) {
-	def := genapi.TemplateItemDef{Label: "Item"}
-	require.Equal(t, "Item: A; B", serviceOrderTitle(def, []string{"A", "B"}))
-	require.Equal(t, "Item", serviceOrderTitle(def, nil))
+	require.Equal(t, "Inspeção diária — ABC1D23", serviceOrderTitle("Inspeção diária", "ABC1D23"))
+	require.Equal(t, "Inspeção diária", serviceOrderTitle("Inspeção diária", ""))
 
 	long := strings.Repeat("ã", 300) // multibyte: corta por rune, não por byte
-	title := serviceOrderTitle(def, []string{long})
+	title := serviceOrderTitle(long, "ABC1D23")
 	require.Equal(t, 200, len([]rune(title)))
-	require.True(t, strings.HasPrefix(title, "Item: ã"))
+	require.True(t, strings.HasPrefix(title, "ã"))
 	// exatamente 200 não é cortado
-	exact := serviceOrderTitle(genapi.TemplateItemDef{Label: strings.Repeat("x", 200)}, nil)
+	exact := serviceOrderTitle(strings.Repeat("x", 200), "")
 	require.Equal(t, 200, len([]rune(exact)))
+}
+
+func TestApontamentoCriticoEObservacaoViramLinhaDaOS(t *testing.T) {
+	cs, err := CompileSchema([]byte(`{"sections":[{"code":"s","label":"S","items":[
+ {"code":"ap","label":"Ap","type":"os_appointment","config":{"appointments":[
+  {"code":"a1","label":"Um","critical":true},{"code":"a2","label":"Dois"}]}}]}]}`), map[string]string{})
+	require.NoError(t, err)
+	vj := map[string]interface{}{"appointments": []any{
+		map[string]any{"code": "a1", "ok": false, "note": " solta "},
+		map[string]any{"code": "a2", "ok": true}}}
+	items := []genapi.SyncItem{{SectionCode: "s", ItemCode: "ap", Answer: genapi.Nok, ValueJson: &vj}}
+	plan := PlanServiceOrder(cs, items, nil, nil)
+	require.Equal(t, []AppointmentPlan{{ItemCode: "ap", Name: "Um", Description: "solta", Category: "Geral", Critical: true}}, plan.Appointments)
 }
 
 func TestMediaFileLinesAgrupaPorItem(t *testing.T) {

@@ -298,7 +298,9 @@ func ncFromChecklist(r dbgen.ListNonconformitiesByChecklistRow) ncColumns {
 		r.Note, r.CreatedAt, r.VehiclePlate, r.UnitName, r.NcCategoryCode}
 }
 
-func mapWorkOrder(w dbgen.WorkOrder) genapi.WorkOrder {
+// mapWorkOrder devolve a O.S. no formato do contrato (WorkOrder): a linha vem de service_orders
+// e o status já foi traduzido na consulta (open, in_progress, done, cancelled).
+func mapWorkOrder(w dbgen.CreateWorkOrderRow) genapi.WorkOrder {
 	return genapi.WorkOrder{
 		Id:         w.ID,
 		TenantId:   w.TenantID,

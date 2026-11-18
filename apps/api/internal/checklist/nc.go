@@ -3,7 +3,7 @@ package checklist
 // nc.go — GET /nonconformities (keyset por (created_at,id) desc, enriched),
 // GET /nonconformities/{id}, PATCH /nonconformities/{id} (resolved|dismissed
 // com guarda de transição, evento e auditoria) e
-// POST /nonconformities/{id}/work-order (cria work_orders, NC → in_progress,
+// POST /nonconformities/{id}/work-order (cria a O.S. em service_orders, NC → in_progress,
 // work_order.created + auditoria — tudo na mesma tx).
 // Leitura de NC exige nc:read (manager/viewer/tenant_admin/partner_admin —
 // inspector/driver recebem 403, Parte 6.2); mutações são manager/tenant_admin.
@@ -238,7 +238,8 @@ func (h *API) UpdateNonconformity(ctx context.Context, request genapi.UpdateNonc
 	return genapi.UpdateNonconformity200JSONResponse(*out), nil
 }
 
-// CreateWorkOrderFromNC — POST /nonconformities/{id}/work-order: cria a OS,
+// CreateWorkOrderFromNC — POST /nonconformities/{id}/work-order: cria a OS (uma linha de
+// service_orders, origin internal; a resposta mantém o formato antigo de WorkOrder),
 // vincula a NC (open → in_progress; guarda SQL impede dupla OS) e emite
 // work_order.created com auditoria — tudo na mesma transação.
 func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWorkOrderFromNCRequestObject) (genapi.CreateWorkOrderFromNCResponseObject, error) {
@@ -259,7 +260,7 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 				problemOf(fieldErr("title", "título obrigatório")))}, nil
 	}
 
-	var wo dbgen.WorkOrder
+	var wo dbgen.CreateWorkOrderRow
 	err := h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		nc, err := q.GetNonconformity(ctx, request.Id)
 		if isNoRows(err) {
@@ -270,6 +271,12 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 		}
 		if !inUnitScope(p, nc.UnitID) {
 			return ErrForbidden
+		}
+		// a NC que já virou O.S. (direta ou por apontamento de checklist) não abre outra
+		if has, err := q.ExistsServiceOrderForNonconformity(ctx, nc.ID); err != nil {
+			return fmt.Errorf("work-order: conferir O.S. da NC: %w", err)
+		} else if has {
+			return ErrConflict
 		}
 		created, err := q.CreateWorkOrder(ctx, dbgen.CreateWorkOrderParams{
 			TenantID: p.ActiveTenantID, UnitID: nc.UnitID, VehicleID: nc.VehicleID,
@@ -287,6 +294,12 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 			return fmt.Errorf("work-order: vincular NC: %w", err)
 		}
 		wo = created
+		if err := q.InsertServiceOrderHistory(ctx, dbgen.InsertServiceOrderHistoryParams{
+			TenantID: p.ActiveTenantID, ServiceOrderID: created.ID, Kind: "created",
+			ToValue: pgTxt("open"), Detail: pgTxt("Aberta a partir de uma não conformidade"),
+			ActorUserID: &p.UserID}); err != nil {
+			return fmt.Errorf("work-order: histórico: %w", err)
+		}
 		if err := events.Emit(ctx, tx, events.Event{
 			TenantID: p.ActiveTenantID, Type: "work_order.created",
 			AggregateType: "work_order", AggregateID: created.ID,

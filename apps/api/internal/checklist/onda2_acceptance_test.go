@@ -309,45 +309,65 @@ func TestOnda2OrdemDeServicoAutomatica(t *testing.T) {
 	require.Len(t, br.Accepted, 1, "%+v", br.Rejected)
 	checklistID := br.Accepted[0].ID
 
-	type so struct {
-		code, category, title, kind string
-		odometer                    int
-		ncItem                      string
-		checklistID                 string
-		vehicleID                   uuid.UUID
+	// uma O.S. por checklist (origin app), com um apontamento por apontamento reprovado
+	var (
+		soID                                uuid.UUID
+		soCode, soCategory, soTitle, soKind string
+		soOrigin, soChecklistID             string
+		soOdometer                          int
+		soVehicleID                         uuid.UUID
+		soCriticality                       *string
+		plate                               string
+	)
+	require.NoError(t, env.admin.QueryRow(ctx, `
+		select s.id, s.code, s.category, s.title, s.kind, s.origin, s.odometer_km, s.checklist_id::text,
+		       s.vehicle_id, s.criticality, v.plate
+		from service_orders s join vehicles v on v.id = s.vehicle_id`).
+		Scan(&soID, &soCode, &soCategory, &soTitle, &soKind, &soOrigin, &soOdometer, &soChecklistID,
+			&soVehicleID, &soCriticality, &plate))
+	require.Equal(t, "corrective", soKind)
+	require.Equal(t, "app", soOrigin)
+	require.Equal(t, 123456, soOdometer)
+	require.Equal(t, checklistID, soChecklistID)
+	require.Equal(t, fx.vehicleAID, soVehicleID)
+	require.Nil(t, soCriticality, "criticidade nasce vazia (Sem criticidade)")
+	require.Equal(t, "Freios", soCategory, "categoria da O.S. = a do primeiro apontamento")
+	require.Equal(t, "Apontamentos O.S. — "+plate, soTitle, "título = formulário — placa")
+
+	type ap struct {
+		item, name, category, status string
+		critical                     bool
+		nc                           *string
 	}
 	rows, err := env.admin.Query(ctx, `
-		select s.code, s.category, s.title, s.kind, s.odometer_km, n.item_code, s.checklist_id::text, s.vehicle_id
-		from service_orders s join nonconformities n on n.id = s.nc_id
-		order by s.created_at, s.id`)
+		select a.checklist_item_code, a.name, a.category, a.status, a.critical, n.item_code
+		from service_order_appointments a left join nonconformities n on n.id = a.nc_id
+		where a.service_order_id = $1 order by a.created_at, a.id`, soID)
 	require.NoError(t, err)
-	var got []so
+	var got []ap
 	for rows.Next() {
-		var x so
-		require.NoError(t, rows.Scan(&x.code, &x.category, &x.title, &x.kind, &x.odometer, &x.ncItem, &x.checklistID, &x.vehicleID))
+		var x ap
+		require.NoError(t, rows.Scan(&x.item, &x.name, &x.category, &x.status, &x.critical, &x.nc))
 		got = append(got, x)
 	}
 	rows.Close()
 	require.NoError(t, rows.Err())
-	require.Len(t, got, 3, "ap0, ap1 e ap2 abrem O.S.; ok_nok, escolha e apontamento ok não")
-
-	byItem := map[string]so{}
+	require.Len(t, got, 4, "ap0:1 + ap1:1 + ap2:2 apontamentos reprovados; ok_nok, escolha e apontamento ok não")
 	for _, x := range got {
-		byItem[x.ncItem] = x
-		require.Equal(t, "corrective", x.kind)
-		require.Equal(t, 123456, x.odometer)
-		require.Equal(t, checklistID, x.checklistID)
-		require.Equal(t, fx.vehicleAID, x.vehicleID)
+		require.Equal(t, "unresolved", x.status)
+		require.NotNil(t, x.nc, "a resposta abriu NC: o apontamento aponta para ela")
+		require.Equal(t, x.item, *x.nc)
 	}
 	// regra 2: sem categoria vigente → categoria de NC do próprio item
-	require.Equal(t, "Freios", byItem["ap0"].category)
-	require.Equal(t, "Apontamentos A: Lanterna", byItem["ap0"].title)
+	require.Equal(t, ap{"ap0", "Lanterna", "Freios", "unresolved", false, got[0].nc}, got[0])
 	// regra 1 por bloco: fixed_category_code ELETRICA → "Elétrica"
-	require.Equal(t, "Elétrica", byItem["ap1"].category)
-	require.Equal(t, "Apontamentos B: Pneu", byItem["ap1"].title)
+	require.Equal(t, "Pneu", got[1].name)
+	require.Equal(t, "Elétrica", got[1].category)
 	// regra 1 por os_category respondido (x_fre → "Freios") vence o nc_category_code ELETRICA do item
-	require.Equal(t, "Freios", byItem["ap2"].category)
-	require.Equal(t, "Apontamentos C: Lanterna; Pneu", byItem["ap2"].title)
+	require.Equal(t, "Lanterna", got[2].name)
+	require.Equal(t, "Freios", got[2].category)
+	require.Equal(t, "Pneu", got[3].name)
+	require.Equal(t, "Freios", got[3].category)
 
 	// NCs: ap1 e okn herdam a categoria vigente; ap0/ap2 mantêm a própria
 	ncCat := func(item string) *uuid.UUID {
@@ -362,11 +382,17 @@ func TestOnda2OrdemDeServicoAutomatica(t *testing.T) {
 	require.Equal(t, fx.ncEletrica, *ncCat("ap2"), "categoria própria do item é mantida")
 	require.Equal(t, fx.ncFreios, *ncCat("okn"), "okn herda a categoria vigente (opção x_fre)")
 
-	// nc_id aponta para a NC do item e não há O.S. do okn
-	var noOS int
+	// okn, cat e ap3 não geram apontamento
+	var noAppointment int
 	require.NoError(t, env.admin.QueryRow(ctx,
-		`select count(*) from service_orders s join nonconformities n on n.id = s.nc_id where n.item_code in ('okn','cat','ap3')`).Scan(&noOS))
-	require.Equal(t, 0, noOS)
+		`select count(*) from service_order_appointments where checklist_item_code in ('okn','cat','ap3')`).Scan(&noAppointment))
+	require.Equal(t, 0, noAppointment)
+
+	// histórico: a O.S. nasce com um fato "created"
+	var hist int
+	require.NoError(t, env.admin.QueryRow(ctx,
+		`select count(*) from service_order_history where service_order_id = $1 and kind = 'created'`, soID).Scan(&hist))
+	require.Equal(t, 1, hist)
 
 	// auditoria única com os códigos
 	var audits int
@@ -385,15 +411,20 @@ func TestOnda2OrdemDeServicoAutomatica(t *testing.T) {
 		} `json:"checklist"`
 	}
 	require.NoError(t, json.Unmarshal(r.body, &detail))
-	want := []string{byItem["ap0"].code, byItem["ap1"].code, byItem["ap2"].code}
-	require.ElementsMatch(t, want, detail.Checklist.ServiceOrderCodes)
+	require.Equal(t, []string{soCode}, detail.Checklist.ServiceOrderCodes)
 
-	// replay do mesmo client_id (idempotência) não abre O.S. nova
+	// replay do mesmo client_id (idempotência) não abre O.S. nem apontamento novos e
+	// devolve o mesmo aceite
 	r = postBatch(t, env, fx.inspectorTok, mkBatch(t, fx.inspectorDev, cl))
 	require.Equal(t, http.StatusOK, r.status, string(r.body))
-	var total int
+	replay := parseBatchResult(t, r.body)
+	require.Len(t, replay.Accepted, 1)
+	require.Equal(t, checklistID, replay.Accepted[0].ID)
+	var total, totalAp int
 	require.NoError(t, env.admin.QueryRow(ctx, `select count(*) from service_orders`).Scan(&total))
-	require.Equal(t, 3, total)
+	require.Equal(t, 1, total)
+	require.NoError(t, env.admin.QueryRow(ctx, `select count(*) from service_order_appointments`).Scan(&totalAp))
+	require.Equal(t, 4, totalAp)
 }
 
 func TestOnda2ChecklistLegadoNaoMuda(t *testing.T) {
