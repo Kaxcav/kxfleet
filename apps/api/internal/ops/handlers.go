@@ -32,11 +32,18 @@ func (a *API) PortalTenant(ctx context.Context, scope, token string) (uuid.UUID,
 func (a *API) Routes() http.Handler {
 	r := chi.NewRouter()
 	r.Get("/boards", a.listBoards)
+	r.Get("/boards/settings", a.getBoardSettings)
+	r.Put("/boards/settings", a.putBoardSettings)
 	r.Post("/boards/{boardId}/cards/{cardId}/move", a.moveCard)
 	r.Post("/boards/{boardId}/cards/{cardId}/comments", a.addCardComment)
-	r.Post("/boards/{boardId}/cards/{cardId}/tasks/{taskId}/toggle", a.toggleCardTask)
 	r.Get("/service-orders", a.listServiceOrders)
 	r.Post("/service-orders", a.createServiceOrder)
+	r.Get("/service-orders/{id}", a.getServiceOrder)
+	r.Patch("/service-orders/{id}", a.updateServiceOrder)
+	r.Post("/service-orders/{id}/cancel", a.cancelServiceOrder)
+	r.Post("/service-orders/{id}/link-decision", a.decideServiceOrderLink)
+	r.Post("/service-orders/{id}/appointments", a.addServiceOrderAppointment)
+	r.Patch("/service-order-appointments/{id}", a.updateServiceOrderAppointment)
 	r.Post("/service-centers", a.createServiceCenter)
 	r.Post("/service-orders/{id}/step", a.advanceServiceOrder)
 	r.Get("/preventive", a.listPreventive)
@@ -128,6 +135,11 @@ func writeServiceError(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, ErrValidation):
+		var fe friendlyError
+		if errors.As(err, &fe) {
+			writeError(w, http.StatusBadRequest, fe.msg) // já em português simples
+			return
+		}
 		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, access.ErrUnavailable):
 		writeError(w, http.StatusServiceUnavailable, "política da Central de controle indisponível")
@@ -205,25 +217,12 @@ func (a *API) addCardComment(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, comment)
 }
 
-func (a *API) toggleCardTask(w http.ResponseWriter, r *http.Request) {
-	p, ok := opsPrincipal(w, r)
-	if !ok {
-		return
-	}
-	result, err := a.svc.ToggleCardTask(r.Context(), p.Scope, chi.URLParam(r, "taskId"))
-	if err != nil {
-		writeServiceError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, result)
-}
-
 func (a *API) listServiceOrders(w http.ResponseWriter, r *http.Request) {
 	p, ok := opsPrincipal(w, r)
 	if !ok {
 		return
 	}
-	orders, centers, err := a.svc.ListMaintenance(r.Context(), p.Scope)
+	orders, centers, err := a.svc.ListServiceOrders(r.Context(), p.Scope, ParseServiceOrderFilter(r.URL.Query()))
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -236,16 +235,153 @@ func (a *API) createServiceOrder(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var in ServiceOrderItem
+	var in struct {
+		ServiceOrderItem
+		Appointments []AppointmentInput `json:"appointments"`
+	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	out, err := a.svc.CreateServiceOrder(r.Context(), p.Scope, in)
+	out, err := a.svc.CreateServiceOrderWithAppointments(r.Context(), p.Scope, in.ServiceOrderItem, in.Appointments)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) getServiceOrder(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	out, err := a.svc.GetServiceOrderDetail(r.Context(), p.Scope, chi.URLParam(r, "id"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) updateServiceOrder(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var patch map[string]json.RawMessage
+	if !decodeJSON(w, r, &patch) {
+		return
+	}
+	out, err := a.svc.UpdateServiceOrder(r.Context(), p.Scope, chi.URLParam(r, "id"), patch)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) cancelServiceOrder(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		Reason string `json:"reason"`
+	}
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	out, err := a.svc.CancelServiceOrder(r.Context(), p.Scope, chi.URLParam(r, "id"), request.Reason)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) decideServiceOrderLink(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		Action string `json:"action"`
+	}
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	out, err := a.svc.DecideServiceOrderLink(r.Context(), p.Scope, chi.URLParam(r, "id"), request.Action)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) addServiceOrderAppointment(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in AppointmentInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.AddServiceOrderAppointment(r.Context(), p.Scope, chi.URLParam(r, "id"), in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) updateServiceOrderAppointment(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var patch map[string]json.RawMessage
+	if !decodeJSON(w, r, &patch) {
+		return
+	}
+	out, err := a.svc.UpdateAppointment(r.Context(), p.Scope, chi.URLParam(r, "id"), patch)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) getBoardSettings(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	out, err := a.svc.GetBoardSettings(r.Context(), p.Scope)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"settings": out})
+}
+
+func (a *API) putBoardSettings(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var request struct {
+		Settings []StepSettingInput `json:"settings"`
+	}
+	if !decodeJSON(w, r, &request) {
+		return
+	}
+	out, err := a.svc.PutBoardSettings(r.Context(), p.Scope, request.Settings)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"settings": out})
 }
 
 func (a *API) createServiceCenter(w http.ResponseWriter, r *http.Request) {

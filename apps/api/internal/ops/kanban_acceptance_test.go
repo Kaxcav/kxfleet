@@ -69,13 +69,15 @@ func TestKanbanAcceptance(t *testing.T) {
 	require.Equal(t, "execucao", osCard.ColumnID)
 	require.Equal(t, "KBN1A23", osCard.VehiclePlate)
 	require.Equal(t, osCode, osCard.WorkOrderID)
-	require.Equal(t, "high", osCard.Priority)
-	require.Empty(t, osCard.Tasks)
+	require.Nil(t, osCard.Criticality, "prioridade deduzida saiu: sem criticidade na O.S., o cartão não tem")
+	require.Equal(t, "Freios", osCard.Description)
 
 	ncCard, ok := findCard(boards[0].Cards, "nc:")
 	require.True(t, ok, "deve haver um card de NC")
 	require.Equal(t, "triagem", ncCard.ColumnID)
-	require.Equal(t, "high", ncCard.Priority)
+	require.Nil(t, ncCard.Criticality)
+	require.Empty(t, ncCard.SLADueAt, "cartão de NC sem O.S. não tem prazo")
+	require.False(t, ncCard.SLABreached)
 	require.Equal(t, "freio vazamento", ncCard.Title)
 	require.Equal(t, "KBN1A23", ncCard.VehiclePlate)
 
@@ -106,10 +108,8 @@ func TestKanbanAcceptance(t *testing.T) {
 	require.Len(t, osCmt.Comments, 1)
 	require.Equal(t, "João Gestor", osCmt.Comments[0].AuthorName)
 
-	// 5. Card de NC não aceita comentário; ToggleCardTask indisponível.
+	// 5. Card de NC não aceita comentário.
 	_, err = env.svc.AddCardComment(ctx, scopeA, ncCard.ID, "teste")
-	require.Error(t, err)
-	_, err = env.svc.ToggleCardTask(ctx, scopeA, uuid.New().String())
 	require.Error(t, err)
 
 	// 6. Isolamento RLS: tenant B vê o board (estrutura fixa) mas sem cards nem ofensores.

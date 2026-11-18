@@ -16,18 +16,16 @@ var (
 	ErrValidation = errors.New("ops: requisição inválida")
 )
 
+// KanbanColumn é uma coluna do quadro. SLAMinutes e WIPLimit só existem quando a empresa
+// configurou a coluna (service_order_step_settings); sem configuração vêm nulos e o quadro
+// não mostra meta nem vagas.
 type KanbanColumn struct {
-	ID       string `json:"id"`
-	Title    string `json:"title"`
-	Position int    `json:"position"`
-	SLAHours int    `json:"sla_hours"`
-	WIPLimit int    `json:"wip_limit,omitempty"`
-}
-
-type KanbanTask struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Done  bool   `json:"done"`
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	Position   int    `json:"position"`
+	Step       string `json:"step"`
+	SLAMinutes *int   `json:"sla_minutes"`
+	WIPLimit   *int   `json:"wip_limit"`
 }
 
 type KanbanComment struct {
@@ -38,27 +36,37 @@ type KanbanComment struct {
 	CreatedAt  string   `json:"created_at"`
 }
 
+// KanbanCard é a projeção de uma O.S. (ou de uma não conformidade sem O.S.) no quadro.
+// Criticality vem da O.S. (nulo = sem criticidade; cartão de NC não tem). SLADueAt só existe
+// quando há O.S. (cartão de NC sem O.S. não tem prazo). AssigneeName é o responsável real.
 type KanbanCard struct {
-	ID             string          `json:"id"`
-	BoardID        string          `json:"board_id"`
-	ColumnID       string          `json:"column_id"`
-	VehicleID      string          `json:"vehicle_id"`
-	VehiclePlate   string          `json:"vehicle_plate"`
-	UnitID         string          `json:"unit_id"`
-	UnitName       string          `json:"unit_name"`
-	Title          string          `json:"title"`
-	Description    string          `json:"description"`
-	Priority       string          `json:"priority"`
-	SLADueAt       string          `json:"sla_due_at"`
-	SLABreached    bool            `json:"sla_breached"`
-	Tags           []string        `json:"tags"`
-	AssigneeName   string          `json:"assignee_name"`
-	WorkOrderID    string          `json:"work_order_id,omitempty"`
-	NCID           string          `json:"nc_id,omitempty"`
-	Tasks          []KanbanTask    `json:"tasks"`
-	Comments       []KanbanComment `json:"comments"`
-	EnteredStageAt string          `json:"entered_stage_at"`
-	CreatedAt      string          `json:"created_at"`
+	ID                string          `json:"id"`
+	BoardID           string          `json:"board_id"`
+	ColumnID          string          `json:"column_id"`
+	VehicleID         string          `json:"vehicle_id"`
+	VehiclePlate      string          `json:"vehicle_plate"`
+	UnitID            string          `json:"unit_id"`
+	UnitName          string          `json:"unit_name"`
+	Title             string          `json:"title"`
+	Description       string          `json:"description"`
+	Criticality       *string         `json:"criticality"`
+	SLADueAt          string          `json:"sla_due_at,omitempty"`
+	SLABreached       bool            `json:"sla_breached"`
+	Tags              []string        `json:"tags"`
+	AssigneeName      string          `json:"assignee_name"`
+	ExecutorName      string          `json:"executor_name,omitempty"`
+	Kind              string          `json:"kind,omitempty"`
+	WorkshopName      string          `json:"workshop_name,omitempty"`
+	SOS               bool            `json:"sos"`
+	Cancelled         bool            `json:"cancelled"`
+	Origin            string          `json:"origin,omitempty"`
+	AppointmentsOpen  int             `json:"appointments_open"`
+	AppointmentsTotal int             `json:"appointments_total"`
+	WorkOrderID       string          `json:"work_order_id,omitempty"`
+	NCID              string          `json:"nc_id,omitempty"`
+	Comments          []KanbanComment `json:"comments"`
+	EnteredStageAt    string          `json:"entered_stage_at"`
+	CreatedAt         string          `json:"created_at"`
 }
 
 type KanbanBoard struct {
@@ -71,15 +79,17 @@ type KanbanBoard struct {
 	Cards       []KanbanCard   `json:"cards"`
 }
 
+// OffenderMetric: NonconformityCount é o número de não conformidades do ativo (o campo antigo
+// "breaches" se chamava como se contasse estouros de prazo).
 type OffenderMetric struct {
-	SubjectID      string  `json:"subject_id"`
-	SubjectLabel   string  `json:"subject_label"`
-	UnitName       string  `json:"unit_name"`
-	Category       string  `json:"category"`
-	Breaches       int     `json:"breaches"`
-	AvgDelayHours  float64 `json:"avg_delay_hours"`
-	MTTRHours      float64 `json:"mttr_hours"`
-	RecurrentCount int     `json:"recurrent_count"`
+	SubjectID          string  `json:"subject_id"`
+	SubjectLabel       string  `json:"subject_label"`
+	UnitName           string  `json:"unit_name"`
+	Category           string  `json:"category"`
+	NonconformityCount int     `json:"nonconformity_count"`
+	AvgDelayHours      float64 `json:"avg_delay_hours"`
+	MTTRHours          float64 `json:"mttr_hours"`
+	RecurrentCount     int     `json:"recurrent_count"`
 }
 
 type ServiceOrderChatMessage struct {
@@ -115,6 +125,34 @@ type ServiceOrderItem struct {
 	ExternalToken string                    `json:"external_token,omitempty"`
 	ChildrenCount int                       `json:"children_count"`
 	ChatMessages  []ServiceOrderChatMessage `json:"chat_messages"`
+
+	// O.S. de verdade (migration 0040). Criticality e Complexity nulos = sem classificação.
+	Criticality     *string `json:"criticality"`
+	Complexity      *string `json:"complexity"`
+	Origin          string  `json:"origin"`
+	ResponsibleID   string  `json:"responsible_id,omitempty"`
+	ResponsibleName string  `json:"responsible_name,omitempty"`
+	ExecutorID      string  `json:"executor_id,omitempty"`
+	ExecutorName    string  `json:"executor_name,omitempty"`
+	SOS             bool    `json:"sos"`
+	Note            string  `json:"note,omitempty"`
+	CreatedBy       string  `json:"created_by,omitempty"`
+	CreatedAt       string  `json:"created_at,omitempty"`
+	CancelledAt     string  `json:"cancelled_at,omitempty"`
+	CancelledBy     string  `json:"cancelled_by,omitempty"`
+	CancelReason    string  `json:"cancel_reason,omitempty"`
+	PendingLinkTo   string  `json:"pending_link_to,omitempty"`
+	MergedIntoID    string  `json:"merged_into_id,omitempty"`
+	// Categories: categorias distintas dos apontamentos (a da O.S. se não houver apontamento).
+	Categories []string `json:"categories"`
+	// AppointmentCounts: quantidade por situação (todas as seis chaves sempre presentes);
+	// AppointmentsOpen = não resolvido + em progresso + aguardando validação;
+	// AppointmentsTotal = todos menos os arquivados.
+	AppointmentCounts map[string]int `json:"appointment_counts"`
+	AppointmentsOpen  int            `json:"appointments_open"`
+	AppointmentsTotal int            `json:"appointments_total"`
+
+	enteredStageAt string // quando entrou na etapa atual (histórico); só o quadro usa
 }
 
 type ServiceCenter struct {

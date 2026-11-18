@@ -25,29 +25,76 @@ const serviceOrderSelect = `
          o.sla_hours, o.started_at, o.completed_at, coalesce(o.checklist_id::text, ''),
          coalesce(o.nc_id::text, ''),
          case when o.external_token_revoked_at is null and (o.external_token_expires_at is null or o.external_token_expires_at > now()) then o.external_token else '' end,
-         (select count(*) from service_orders c where c.parent_id = o.id)::int
+         (select count(*) from service_orders c where c.parent_id = o.id)::int,
+         o.criticality, o.complexity, o.origin,
+         coalesce(o.responsible_id::text, ''), coalesce(ru.name, ''),
+         coalesce(o.executor_id::text, ''), coalesce(eu.name, ''),
+         o.sos, coalesce(o.note, ''), coalesce(o.created_by::text, ''), o.created_at,
+         o.cancelled_at, coalesce(o.cancelled_by::text, ''), coalesce(o.cancel_reason, ''),
+         coalesce(o.pending_link_to::text, ''), coalesce(o.merged_into_id::text, ''),
+         coalesce(ap.categories, '{}'::text[]),
+         ap.unresolved, ap.in_resolution, ap.awaiting_validation, ap.resolved, ap.no_action_needed, ap.archived,
+         coalesce((select max(h.created_at) from service_order_history h
+                    where h.service_order_id = o.id and h.kind in ('created', 'step_changed', 'cancelled')), o.started_at)
   from service_orders o
   left join vehicles v on v.id = o.vehicle_id
   left join units u on u.id = o.unit_id
-  left join service_centers sc on sc.id = o.workshop_id`
+  left join service_centers sc on sc.id = o.workshop_id
+  left join users ru on ru.id = o.responsible_id
+  left join users eu on eu.id = o.executor_id
+  left join lateral (
+    select count(*) filter (where a.status = 'unresolved')::int as unresolved,
+           count(*) filter (where a.status = 'in_resolution')::int as in_resolution,
+           count(*) filter (where a.status = 'awaiting_validation')::int as awaiting_validation,
+           count(*) filter (where a.status = 'resolved')::int as resolved,
+           count(*) filter (where a.status = 'no_action_needed')::int as no_action_needed,
+           count(*) filter (where a.status = 'archived')::int as archived,
+           (select array_agg(g.category order by g.first_at, g.category)
+              from (select x.category, min(x.created_at) as first_at
+                      from service_order_appointments x where x.service_order_id = o.id
+                     group by x.category) g) as categories
+      from service_order_appointments a where a.service_order_id = o.id) ap on true`
 
 func scanServiceOrder(row pgx.Row) (ServiceOrderItem, error) {
 	var (
-		it          ServiceOrderItem
-		startedAt   time.Time
-		completedAt *time.Time
+		it                                  ServiceOrderItem
+		startedAt, createdAt                time.Time
+		completedAt, cancelledAt            *time.Time
+		unresolved, inRes, awaiting, resolv int
+		noAction, archived                  int
+		enteredAt                           time.Time
 	)
 	if err := row.Scan(
 		&it.ID, &it.Code, &it.ParentID, &it.VehicleID, &it.VehiclePlate, &it.UnitID, &it.UnitName,
 		&it.Kind, &it.Category, &it.Step, &it.Title, &it.WorkshopID, &it.WorkshopName,
 		&it.OdometerKM, &it.EstimatedCost, &it.ActualCost, &it.SLAHours,
 		&startedAt, &completedAt, &it.ChecklistID, &it.NCID, &it.ExternalToken, &it.ChildrenCount,
+		&it.Criticality, &it.Complexity, &it.Origin,
+		&it.ResponsibleID, &it.ResponsibleName, &it.ExecutorID, &it.ExecutorName,
+		&it.SOS, &it.Note, &it.CreatedBy, &createdAt,
+		&cancelledAt, &it.CancelledBy, &it.CancelReason, &it.PendingLinkTo, &it.MergedIntoID,
+		&it.Categories,
+		&unresolved, &inRes, &awaiting, &resolv, &noAction, &archived, &enteredAt,
 	); err != nil {
 		return ServiceOrderItem{}, err
 	}
 	it.StartedAt = startedAt.UTC().Format(time.RFC3339)
+	it.CreatedAt = createdAt.UTC().Format(time.RFC3339)
+	it.enteredStageAt = enteredAt.UTC().Format(time.RFC3339)
 	if completedAt != nil {
 		it.CompletedAt = completedAt.UTC().Format(time.RFC3339)
+	}
+	if cancelledAt != nil {
+		it.CancelledAt = cancelledAt.UTC().Format(time.RFC3339)
+	}
+	it.AppointmentCounts = map[string]int{
+		"unresolved": unresolved, "in_resolution": inRes, "awaiting_validation": awaiting,
+		"resolved": resolv, "no_action_needed": noAction, "archived": archived,
+	}
+	it.AppointmentsOpen = unresolved + inRes + awaiting
+	it.AppointmentsTotal = unresolved + inRes + awaiting + resolv + noAction
+	if len(it.Categories) == 0 {
+		it.Categories = []string{it.Category}
 	}
 	it.ChatMessages = []ServiceOrderChatMessage{}
 	return it, nil
@@ -78,7 +125,7 @@ const serviceCenterSelect = `
   select sc.id::text, sc.name, sc.cnpj, sc.city, sc.state, sc.lat, sc.lng,
          sc.distance_km::float8, sc.rating::float8, sc.segments, sc.capacity_boxes,
          sc.phone, sc.homologated,
-         (select count(*) from service_orders o where o.workshop_id = sc.id and o.step <> 'completed')::int
+         (select count(*) from service_orders o where o.workshop_id = sc.id and o.step not in ('completed', 'cancelled'))::int
   from service_centers sc`
 
 func scanServiceCenter(row pgx.Row) (ServiceCenter, error) {
@@ -97,10 +144,19 @@ func scanServiceCenter(row pgx.Row) (ServiceCenter, error) {
 // ListMaintenance devolve as OS (com chat e contagem de filhas) e as oficinas do
 // tenant (com ocupação de boxes calculada pelas OS abertas).
 func (s *Service) ListMaintenance(ctx context.Context, scope kxdb.Scope) ([]ServiceOrderItem, []ServiceCenter, error) {
+	return s.ListServiceOrders(ctx, scope, ServiceOrderFilter{})
+}
+
+// ListServiceOrders é a listagem de O.S. com filtros e ordenação (GET /ops/service-orders).
+func (s *Service) ListServiceOrders(ctx context.Context, scope kxdb.Scope, f ServiceOrderFilter) ([]ServiceOrderItem, []ServiceCenter, error) {
+	where, args, order, err := f.sql()
+	if err != nil {
+		return nil, nil, err
+	}
 	orders := []ServiceOrderItem{}
 	centers := []ServiceCenter{}
-	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, serviceOrderSelect+` order by o.started_at desc`)
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, serviceOrderSelect+where+order, args...)
 		if err != nil {
 			return err
 		}
@@ -180,17 +236,38 @@ func (s *Service) CreateServiceCenter(ctx context.Context, scope kxdb.Scope, in 
 // resolvida (placa, unidade, oficina). code/external_token/started_at vêm dos
 // defaults da tabela.
 func (s *Service) CreateServiceOrder(ctx context.Context, scope kxdb.Scope, in ServiceOrderItem) (ServiceOrderItem, error) {
-	if in.Title == "" {
-		return ServiceOrderItem{}, validationError("title é obrigatório")
+	return s.CreateServiceOrderWithAppointments(ctx, scope, in, nil)
+}
+
+// CreateServiceOrderWithAppointments cria a O.S. (origin sempre internal: aberta no site) com
+// os campos novos e os apontamentos informados, na mesma transação. Se o ativo já tem outra
+// O.S. corretiva aberta, a nova nasce com pending_link_to apontando para a mais antiga.
+func (s *Service) CreateServiceOrderWithAppointments(ctx context.Context, scope kxdb.Scope, in ServiceOrderItem, appts []AppointmentInput) (ServiceOrderItem, error) {
+	if strings.TrimSpace(in.Title) == "" {
+		return ServiceOrderItem{}, friendly("Informe o título da O.S.")
 	}
 	if in.VehicleID == "" {
-		return ServiceOrderItem{}, validationError("vehicle_id é obrigatório")
+		return ServiceOrderItem{}, friendly("Informe o veículo da O.S.")
 	}
 	kind := in.Kind
 	if kind != "preventive" {
 		kind = "corrective"
 	}
-	category := in.Category
+	if err := validateCriticality(in.Criticality); err != nil {
+		return ServiceOrderItem{}, err
+	}
+	if err := validateComplexity(in.Complexity); err != nil {
+		return ServiceOrderItem{}, err
+	}
+	for i := range appts {
+		if err := appts[i].normalize(); err != nil {
+			return ServiceOrderItem{}, err
+		}
+	}
+	category := strings.TrimSpace(in.Category)
+	if category == "" && len(appts) > 0 {
+		category = appts[0].Category
+	}
 	if category == "" {
 		category = "Geral"
 	}
@@ -200,19 +277,66 @@ func (s *Service) CreateServiceOrder(ctx context.Context, scope kxdb.Scope, in S
 	}
 	var out ServiceOrderItem
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		// a chave estrangeira não passa pela RLS: confere sob a RLS que o veículo e os demais
+		// vínculos são da empresa antes de gravar
+		for _, ref := range []struct{ table, id, msg string }{
+			{"vehicles", in.VehicleID, "Veículo não encontrado."},
+			{"units", in.UnitID, "Unidade não encontrada."},
+			{"service_centers", in.WorkshopID, "Oficina não encontrada."},
+			{"service_orders", in.ParentID, "O.S. pai não encontrada."},
+		} {
+			if ref.id == "" {
+				continue
+			}
+			var found bool
+			if err := tx.QueryRow(ctx, `select exists (select 1 from `+ref.table+` where id::text = $1)`, strings.ToLower(strings.TrimSpace(ref.id))).Scan(&found); err != nil {
+				return mapWriteError(err)
+			}
+			if !found {
+				return friendly(ref.msg)
+			}
+		}
+		if err := requireActiveMember(ctx, tx, scope, in.ResponsibleID, "O responsável"); err != nil {
+			return err
+		}
+		if err := requireActiveMember(ctx, tx, scope, in.ExecutorID, "O executor"); err != nil {
+			return err
+		}
 		var id string
 		err := tx.QueryRow(ctx, `
 		  insert into service_orders
 		    (tenant_id, parent_id, vehicle_id, unit_id, kind, category, title, workshop_id,
-		     odometer_km, estimated_cost, sla_hours, nc_id, checklist_id)
+		     odometer_km, estimated_cost, sla_hours, nc_id, checklist_id,
+		     criticality, complexity, origin, responsible_id, executor_id, sos, note, created_by,
+		     pending_link_to)
 		  values ($1::uuid, nullif($2,'')::uuid, $3::uuid, nullif($4,'')::uuid, $5, $6, $7,
-		          nullif($8,'')::uuid, $9, $10, $11, nullif($12,'')::uuid, nullif($13,'')::uuid)
+		          nullif($8,'')::uuid, $9, $10, $11, nullif($12,'')::uuid, nullif($13,'')::uuid,
+		          $14, $15, 'internal', nullif($16,'')::uuid, nullif($17,'')::uuid, $18, nullif($19,''),
+		          (select x.id from users x where x.id = $20::uuid),
+		          case when $5 = 'corrective' and nullif($2,'') is null then
+		            (select o.id from service_orders o
+		              where o.vehicle_id = $3::uuid and o.kind = 'corrective'
+		                and o.step not in ('completed', 'cancelled')
+		              order by o.created_at, o.id limit 1) end)
 		  returning id::text`,
-			scope.TenantID.String(), in.ParentID, in.VehicleID, in.UnitID, kind, category, in.Title,
+			scope.TenantID.String(), in.ParentID, in.VehicleID, in.UnitID, kind, category, strings.TrimSpace(in.Title),
 			in.WorkshopID, in.OdometerKM, in.EstimatedCost, slaHours, in.NCID, in.ChecklistID,
+			in.Criticality, in.Complexity, in.ResponsibleID, in.ExecutorID, in.SOS, strings.TrimSpace(in.Note),
+			scope.UserID.String(),
 		).Scan(&id)
 		if err != nil {
 			return mapWriteError(err)
+		}
+		for _, a := range appts {
+			if err := insertAppointment(ctx, tx, scope, id, a, false); err != nil {
+				return err
+			}
+		}
+		if err := insertHistory(ctx, tx, scope, id, "", "created", "", "open", "Aberta no site"); err != nil {
+			return err
+		}
+		if err := emitWorkOrderEvent(ctx, tx, scope, "work_order.created", id, in.VehicleID, map[string]any{"origin": "internal"}); err != nil {
+			return err
 		}
 		out, err = scanServiceOrder(tx.QueryRow(ctx, serviceOrderSelect+` where o.id = $1::uuid`, id))
 		return err
@@ -224,16 +348,29 @@ func (s *Service) CreateServiceOrder(ctx context.Context, scope kxdb.Scope, in S
 }
 
 // AdvanceServiceOrder move a OS para a etapa informada; 'completed' carimba
-// completed_at. Devolve a linha completa.
+// completed_at. Devolve a linha completa. O.S. cancelada não muda mais de etapa; para
+// cancelar existe CancelServiceOrder (exige o motivo).
 func (s *Service) AdvanceServiceOrder(ctx context.Context, scope kxdb.Scope, id, step string) (ServiceOrderItem, error) {
 	switch step {
 	case "open", "in_progress", "waiting_parts", "waiting_approval", "completed":
+	case "cancelled":
+		return ServiceOrderItem{}, friendly("Para cancelar a O.S., use Cancelar O.S. e informe o motivo do cancelamento.")
 	default:
-		return ServiceOrderItem{}, validationError("step inválido")
+		return ServiceOrderItem{}, friendly("Etapa inválida.")
 	}
 	var out ServiceOrderItem
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `
+		var current, vehicleID string
+		if err := tx.QueryRow(ctx, `select step, vehicle_id::text from service_orders where id = $1::uuid for update`, id).Scan(&current, &vehicleID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return mapWriteError(err)
+		}
+		if current == "cancelled" {
+			return friendly("Esta O.S. foi cancelada e não muda mais de etapa.")
+		}
+		_, err := tx.Exec(ctx, `
 		  update service_orders
 		     set step = $2,
 		         completed_at = case when $2 = 'completed' then now() else completed_at end,
@@ -242,8 +379,15 @@ func (s *Service) AdvanceServiceOrder(ctx context.Context, scope kxdb.Scope, id,
 		if err != nil {
 			return mapWriteError(err)
 		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
+		if current != step {
+			if err := insertHistory(ctx, tx, scope, id, "", "step_changed", current, step, ""); err != nil {
+				return err
+			}
+			if step == "completed" {
+				if err := emitWorkOrderEvent(ctx, tx, scope, "work_order.done", id, vehicleID, nil); err != nil {
+					return err
+				}
+			}
 		}
 		out, err = scanServiceOrder(tx.QueryRow(ctx, serviceOrderSelect+` where o.id = $1::uuid`, id))
 		return err

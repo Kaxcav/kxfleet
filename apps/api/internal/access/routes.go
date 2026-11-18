@@ -105,10 +105,17 @@ type PathRule struct {
 //   - /ops/portals/revoke: revogar um link nunca pode ser bloqueado (só reduz exposição).
 var pathRules = []PathRule{
 	{"POST", "/ops/boards/**", all(KeyGestaoDiaria)},
+	// meta de prazo e vagas de cada coluna do quadro (O.S. de verdade)
+	{"GET", "/ops/boards/settings", all(KeyGestaoDiaria)},
+	{"PUT", "/ops/boards/settings", all(KeyGestaoDiaria)},
 
 	{"GET", "/ops/service-orders", anyOf(KeyServicos, KeyAquisicoes, KeyFinanceiro)},
+	// detalhe da O.S. (apontamentos, histórico): Serviços e o quadro da Gestão diária que abre o cartão
+	{"GET", "/ops/service-orders/{id}", anyOf(KeyServicos, KeyGestaoDiaria)},
 	{"POST", "/ops/service-orders", all(KeyServicos)},
 	{"POST", "/ops/service-orders/**", all(KeyServicos)},
+	{"PATCH", "/ops/service-orders/**", all(KeyServicos)},
+	{"PATCH", "/ops/service-order-appointments/**", all(KeyServicos)},
 	{"POST", "/ops/service-centers", all(KeyServicos)},
 
 	{"", "/ops/preventive/**", all(KeyPreventiva)},

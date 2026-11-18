@@ -207,6 +207,7 @@ func (s *Service) ExecuteRobot(ctx context.Context, scope kxdb.Scope, id string)
 			  where nc.severity = 'critical'
 			    and nc.status in ('open', 'in_progress')
 			    and not exists (select 1 from service_orders so where so.nc_id = nc.id)
+			    and not exists (select 1 from service_order_appointments sa where sa.nc_id = nc.id)
 			  order by nc.completed_at asc, nc.id asc
 			  limit 50`)
 			if err != nil {
@@ -232,22 +233,35 @@ func (s *Service) ExecuteRobot(ctx context.Context, scope kxdb.Scope, id string)
 				// on conflict do nothing + índice único parcial em nc_id: duas
 				// execuções simultâneas do robô não abrem duas OS para a mesma NC.
 				// Só conta como afetada a NC cuja OS esta execução realmente abriu.
-				tag, err := tx.Exec(ctx, `
+				var newOrderID string
+				err := tx.QueryRow(ctx, `
 				  insert into service_orders
-				    (tenant_id, vehicle_id, unit_id, kind, category, title, nc_id, sla_hours)
-				  values ($1::uuid, $2::uuid, nullif($3,'')::uuid, 'corrective', 'Automação', $4, $5::uuid, 8)
-				  on conflict (nc_id) where nc_id is not null do nothing`,
+				    (tenant_id, vehicle_id, unit_id, kind, category, title, nc_id, sla_hours, pending_link_to)
+				  values ($1::uuid, $2::uuid, nullif($3,'')::uuid, 'corrective', 'Automação', $4, $5::uuid, 8,
+				          (select o.id from service_orders o
+				            where o.vehicle_id = $2::uuid and o.kind = 'corrective'
+				              and o.step not in ('completed', 'cancelled')
+				            order by o.created_at, o.id limit 1))
+				  on conflict (nc_id) where nc_id is not null do nothing
+				  returning id::text`,
 					scope.TenantID.String(), r.vehicleID, r.unitID, title, r.id,
-				)
+				).Scan(&newOrderID)
+				if errors.Is(err, pgx.ErrNoRows) {
+					continue
+				}
 				if err != nil {
 					return mapWriteError(err)
 				}
-				if tag.RowsAffected() == 0 {
-					continue
+				if err := insertHistory(ctx, tx, scope, newOrderID, "", "created", "", "open", "Aberta pelo robô a partir de uma não conformidade crítica"); err != nil {
+					return err
+				}
+				if err := emitWorkOrderEvent(ctx, tx, scope, "work_order.created", newOrderID, r.vehicleID,
+					map[string]any{"source_nc_id": r.id, "origin": "robot"}); err != nil {
+					return err
 				}
 
-				// O vínculo NC↔OS do módulo vive em service_orders.nc_id:
-				// nonconformities.work_order_id referencia a tabela legada work_orders.
+				// O vínculo NC↔OS do módulo vive em service_orders.nc_id (a tabela legada
+				// work_orders não é mais usada).
 				_, err = tx.Exec(ctx, `
 				  update nonconformities
 				  set status = 'in_progress', updated_at = now()
@@ -285,7 +299,7 @@ func (s *Service) ExecuteRobot(ctx context.Context, scope kxdb.Scope, id string)
 			return tx.QueryRow(ctx, `
 			  select count(*)
 			  from service_orders
-			  where step <> 'completed'
+			  where step not in ('completed', 'cancelled')
 			    and started_at + make_interval(hours => sla_hours) < now()`,
 			).Scan(&affected)
 		})
