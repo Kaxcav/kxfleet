@@ -14,15 +14,15 @@ describe("hub de Configurações", () => {
   });
   it("quem não administra só vê cartões abertos a todos", () => {
     const visible = ids({ modules: {}, isAdmin: false });
-    expect(visible).toEqual(["condutores", "filiais", "campos", "formularios", "uploads", "preventiva", "lista-pecas", "distribuidores", "oficinas", "templates"]);
+    expect(visible).toEqual(["condutores", "filiais", "campos", "formularios", "uploads", "ordem-de-servico", "manutencao-externa", "aquisicao", "preventiva", "oficinas", "lista-servicos", "lista-pecas", "condicoes-pagamento", "distribuidores", "almoxarifado", "templates"]);
     expect(visible).not.toContain("usuarios");
     expect(visible).not.toContain("controle");
   });
   it("função desligada esconde o cartão da tela e a seção vazia some", () => {
     const off = { "mod.cadastros_avancados": false, "mod.preventiva": false, "mod.pecas": false, "mod.portal_distribuidor": false, "mod.servicos": false };
     const visible = ids({ modules: off, isAdmin: false });
-    expect(visible).toEqual(["filiais", "formularios"]);
-    expect(visibleHubSections({ modules: off, isAdmin: false }).map((section) => section.id)).toEqual(["dados"]);
+    expect(visible).toEqual(["filiais", "formularios", "ordem-de-servico", "manutencao-externa", "aquisicao", "lista-servicos", "condicoes-pagamento", "almoxarifado"]);
+    expect(visibleHubSections({ modules: off, isAdmin: false }).map((section) => section.id)).toEqual(["dados", "manutencao"]);
   });
   it("todo cartão tem título, descrição e destino", () => {
     for (const card of HUB_CARDS) {

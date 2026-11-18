@@ -9,8 +9,8 @@
  */
 import type { LucideIcon } from "lucide-react";
 import {
-  Bell, Building2, CalendarClock, ClipboardList, DatabaseBackup, History, KeyRound, ListPlus, Mail, MonitorSmartphone,
-  Package, Palette, ShieldCheck, SlidersHorizontal, Store, Upload, UserRound, Users, Wrench,
+  Bell, Building2, CalendarClock, ClipboardList, ClipboardPen, CreditCard, DatabaseBackup, History, KeyRound, ListChecks, ListPlus, Mail,
+  MonitorSmartphone, Package, Palette, ShieldCheck, ShoppingCart, SlidersHorizontal, Store, Truck, Upload, UserRound, Users, Warehouse, Wrench,
 } from "lucide-react";
 import { isPathEnabled } from "../controle/menu-map";
 
@@ -50,10 +50,16 @@ export const HUB_CARDS: readonly HubCard[] = [
   { id: "formularios", section: "dados", title: "Formulários", description: "Personalize formulários garantindo uma coleta de dados eficiente.", to: "/cadastros/templates", icon: ClipboardList },
   { id: "uploads", section: "dados", title: "Uploads", description: "Importe sua base de ativos e condutores em massa.", to: CADASTROS, tab: "uploads", icon: Upload },
 
+  { id: "ordem-de-servico", section: "manutencao", title: "Ordem de Serviço", description: "Configure categorias, prioridades e regras de responsável e executor das Ordens de Serviço.", to: "/configuracoes/ordem-de-servico", icon: ClipboardPen },
+  { id: "manutencao-externa", section: "manutencao", title: "Manutenção Externa", description: "Defina quem aprova os orçamentos das oficinas externas.", to: "/configuracoes/manutencao-externa", icon: Truck },
+  { id: "aquisicao", section: "manutencao", title: "Aquisição de Peças", description: "Configure seu processo de aquisição de peças e sua lista de contatos.", to: "/configuracoes/aquisicao", icon: ShoppingCart },
   { id: "preventiva", section: "manutencao", title: "Preventiva", description: "Crie seus intervalos e planos de preventiva.", to: "/modulos/preventiva", icon: CalendarClock },
-  { id: "lista-pecas", section: "manutencao", title: "Lista de Peças", description: "Gerencie a lista de peças disponíveis para as operações de manutenção.", to: "/modulos/pecas", icon: Package },
-  { id: "distribuidores", section: "manutencao", title: "Distribuidores", description: "Gerencie a base de distribuidores cadastrados na plataforma.", to: "/modulos/portal-distribuidor", icon: Store },
   { id: "oficinas", section: "manutencao", title: "Oficinas", description: "Gerencie as oficinas disponíveis para atendimento externo.", to: "/modulos/servicos", icon: Wrench },
+  { id: "lista-servicos", section: "manutencao", title: "Lista de Serviços", description: "Gerencie a lista de serviços disponíveis para as operações de manutenção.", to: "/configuracoes/lista-de-servicos", icon: ListChecks },
+  { id: "lista-pecas", section: "manutencao", title: "Lista de Peças", description: "Gerencie a lista de peças disponíveis para as operações de manutenção.", to: "/modulos/pecas", icon: Package },
+  { id: "condicoes-pagamento", section: "manutencao", title: "Condições de Pagamento", description: "Lista de condições de pagamento que a oficina ou o distribuidor pode escolher ao responder uma cotação.", to: "/configuracoes/condicoes-de-pagamento", icon: CreditCard },
+  { id: "distribuidores", section: "manutencao", title: "Distribuidores", description: "Gerencie a base de distribuidores cadastrados na plataforma.", to: "/modulos/portal-distribuidor", icon: Store },
+  { id: "almoxarifado", section: "manutencao", title: "Almoxarifado", description: "Escolha as informações do ativo que aparecem nos pedidos de peça do almoxarifado.", to: "/configuracoes/almoxarifado", icon: Warehouse },
 
   { id: "aplicativo", section: "plataforma", title: "Aplicativo", description: "Escolha o que o aplicativo do operador pode fazer no preenchimento de checklists.", to: "/configuracoes/controle", tab: "aplicativo", icon: MonitorSmartphone, adminOnly: true },
   { id: "templates", section: "plataforma", title: "Templates", description: "Padronize os modelos de e-mail e de mensagens que o sistema envia.", to: CADASTROS, tab: "templates", icon: Mail },
