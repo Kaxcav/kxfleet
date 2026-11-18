@@ -77,11 +77,20 @@ func (s *Service) ResolvePortalTenant(ctx context.Context, scope, token string) 
 		         where l.token_hash = $1 and l.cancelled_at is null and l.expires_at > now()
 		           and o.step <> 'cancelled'`
 	case "quote_supplier":
+		// convite de cotação e link de orçamento: só o hash do token é guardado (0106)
+		if !workshopTokenShapeOK(token) {
+			return uuid.Nil, access.ErrPortalNotResolved
+		}
+		arg = workshopTokenHash(token)
 		query = `select a.tenant_id from acquisition_invites i
 		         join acquisitions a on a.id = i.acquisition_id
-		         where i.token = $1 and i.revoked_at is null`
+		         where i.token_hash = $1 and i.revoked_at is null and i.expires_at > now()`
 	case "budget_approval_2fa":
-		query = `select tenant_id from budgets where external_token = $1
+		if !workshopTokenShapeOK(token) {
+			return uuid.Nil, access.ErrPortalNotResolved
+		}
+		arg = workshopTokenHash(token)
+		query = `select tenant_id from budgets where external_token_hash = $1
 		         and external_token_revoked_at is null
 		         and (external_token_expires_at is null or external_token_expires_at > now())`
 	default: // checklist_open e timeline_preview: capability por veículo (qr_code)
@@ -98,6 +107,16 @@ func (s *Service) ResolvePortalTenant(ctx context.Context, scope, token string) 
 		return uuid.Nil, err
 	}
 	return tenantID, nil
+}
+
+// portalLinkHash é o hash que o banco guarda do token de convite de cotação ou de orçamento
+// (o mesmo do link da oficina). Token com formato que não pode ser válido vira um hash que nunca casa.
+func portalLinkHash(token string) []byte {
+	token = strings.TrimSpace(token)
+	if !workshopTokenShapeOK(token) {
+		return nil
+	}
+	return workshopTokenHash(token)
 }
 
 // portalExpiry formata a validade real do token (RFC 3339, UTC). Sem validade gravada
@@ -188,13 +207,13 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 			  join acquisitions a on a.id = i.acquisition_id
 			  join tenants t on t.id = a.tenant_id
 			  left join units u on u.id = a.unit_id
-			  where i.token = $1 and i.revoked_at is null`, token).
+			  where i.token_hash = $1 and i.revoked_at is null and i.expires_at > now()`, portalLinkHash(token)).
 				Scan(&out.TenantName, &code, &title, &unitName, &createdAt, &itemCount, &supplier); err != nil {
 				return err
 			}
 			// O fornecedor precisa saber O QUE cotar: sem os itens, o formulário
 			// não tinha como mandar item_id e nenhuma proposta era aceita.
-			items, err := loadQuoteItems(ctx, tx, token)
+			items, err := loadQuoteItems(ctx, tx, portalLinkHash(token))
 			if err != nil {
 				return err
 			}
@@ -220,9 +239,9 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 			  left join service_orders so on so.id = b.service_order_id
 			  left join vehicles v on v.id = b.vehicle_id
 			  left join service_centers sc on sc.id = b.workshop_id
-			  where b.external_token = $1
+			  where b.external_token_hash = $1
 			    and b.external_token_revoked_at is null
-			    and (b.external_token_expires_at is null or b.external_token_expires_at > now())`, token).
+			    and (b.external_token_expires_at is null or b.external_token_expires_at > now())`, portalLinkHash(token)).
 				Scan(&out.TenantName, &code, &osCode, &plate, &workshop, &parts, &labor, &status, &out.Requires2FA, &createdAt, &expiresAt); err != nil {
 				return err
 			}
@@ -354,10 +373,10 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 			if err := tx.QueryRow(ctx, `
 			  select id::text, tenant_id::text, requires_2fa
 			  from budgets
-			  where external_token = $1
+			  where external_token_hash = $1
 			    and external_token_revoked_at is null
 			    and (external_token_expires_at is null or external_token_expires_at > now())
-			  for update`, token).Scan(&budgetID, &tenantID, &requires2FA); err != nil {
+			  for update`, portalLinkHash(token)).Scan(&budgetID, &tenantID, &requires2FA); err != nil {
 				return err
 			}
 
@@ -444,7 +463,7 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 			  select a.id::text, a.tenant_id::text, a.code, i.supplier_name
 			  from acquisition_invites i
 			  join acquisitions a on a.id = i.acquisition_id
-			  where i.token = $1 and i.revoked_at is null`, token).
+			  where i.token_hash = $1 and i.revoked_at is null and i.expires_at > now()`, portalLinkHash(token)).
 				Scan(&acquisitionID, &tenantID, &code, &supplier); err != nil {
 				return err
 			}
@@ -576,7 +595,7 @@ type quoteItem struct {
 
 // loadQuoteItems lista os itens da cotação junto com a proposta JÁ enviada por
 // ESTE convite — o fornecedor revisa a própria oferta e não enxerga a dos outros.
-func loadQuoteItems(ctx context.Context, tx pgx.Tx, inviteToken string) ([]quoteItem, error) {
+func loadQuoteItems(ctx context.Context, tx pgx.Tx, inviteTokenHash []byte) ([]quoteItem, error) {
 	items := []quoteItem{}
 	rows, err := tx.Query(ctx, `
 	  select ai.id::text, ai.name, ai.sku, ai.quantity,
@@ -585,8 +604,8 @@ func loadQuoteItems(ctx context.Context, tx pgx.Tx, inviteToken string) ([]quote
 	  join acquisition_items ai on ai.acquisition_id = i.acquisition_id
 	  left join acquisition_quotes q
 	         on q.item_id = ai.id and q.supplier_name = i.supplier_name
-	  where i.token = $1 and i.revoked_at is null
-	  order by ai.created_at`, inviteToken)
+	  where i.token_hash = $1 and i.revoked_at is null and i.expires_at > now()
+	  order by ai.created_at`, inviteTokenHash)
 	if err != nil {
 		return nil, err
 	}

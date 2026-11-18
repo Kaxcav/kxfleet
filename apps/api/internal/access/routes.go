@@ -146,6 +146,8 @@ var pathRules = []PathRule{
 	// convite de cotação é Aquisições E link externo
 	{"POST", "/ops/acquisitions/{id}/invites", all(KeyAquisicoes, KeySaidaPortaisExt)},
 	{"", "/ops/acquisitions/**", all(KeyAquisicoes)},
+	// reemitir o link de um convite entrega um link externo novo: Aquisições E link externo, como criar
+	{"POST", "/ops/acquisition-invites/{id}/reissue-link", all(KeyAquisicoes, KeySaidaPortaisExt)},
 	{"", "/ops/acquisition-invites/**", all(KeyAquisicoes)},
 
 	// orçamentos aparecem em Aquisições e no Portal do distribuidor
