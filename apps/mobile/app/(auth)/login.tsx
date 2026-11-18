@@ -41,8 +41,8 @@ export default function LoginScreen() {
 
   return (
     <Screen style={{ justifyContent: "center" }}>
-      <View accessibilityLabel="Identidade visual kxfleet" style={{ gap: tokens.spacing[2] }}>
-        <Text accessibilityRole="header" style={{ color: colors.primary, fontSize: tokens.typography.size32, fontWeight: tokens.typography.semibold }}>kxfleet</Text>
+      <View accessibilityLabel="Identidade visual HyperFleet" style={{ gap: tokens.spacing[2] }}>
+        <Text accessibilityRole="header" style={{ color: colors.primary, fontSize: tokens.typography.size32, fontWeight: tokens.typography.semibold }}>HyperFleet</Text>
         <Text style={{ color: colors.mutedForeground, fontSize: tokens.typography.size16 }}>Checklists da frota, mesmo sem sinal.</Text>
       </View>
       {!online ? <OfflineBanner /> : null}

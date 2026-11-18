@@ -154,7 +154,7 @@ por que, onde pluga, obrigatório?**
 ### 5.3 E-mail transacional (obrigatório p/ convite/reset)
 | Serviço | Variáveis | Notas |
 |---|---|---|
-| Resend | `RESEND_API_KEY` | verificar domínio (SPF/DKIM). Chave `dummy` ou vazia ⇒ e-mail só em log (não envia). Remetente fixo `kxfleet <noreply@kxfleet.app>` (decisão #3) — trocar para o domínio do cliente |
+| Resend | `RESEND_API_KEY` | verificar domínio (SPF/DKIM). Chave `dummy` ou vazia ⇒ e-mail só em log (não envia). Remetente fixo `HyperFleet <noreply@hyperfleet.app>` (decisão #3) — trocar para o domínio do cliente |
 
 ### 5.4 Push mobile (obrigatório p/ alertas no app)
 | Serviço | Variáveis / artefatos | Notas |

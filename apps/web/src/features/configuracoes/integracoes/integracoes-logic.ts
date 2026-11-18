@@ -94,7 +94,7 @@ export function inputFromDraft(d: IntegrationDraft): IntegrationInput {
 
 // ---------- como conferir a assinatura ----------
 
-export const SIGNATURE_HEADERS = { signature: "X-Kxfleet-Signature", timestamp: "X-Kxfleet-Timestamp", delivery: "X-Kxfleet-Delivery", event: "X-Kxfleet-Event" } as const;
+export const SIGNATURE_HEADERS = { signature: "X-Hyperfleet-Signature", timestamp: "X-Hyperfleet-Timestamp", delivery: "X-Hyperfleet-Delivery", event: "X-Hyperfleet-Event" } as const;
 
 export const SIGNATURE_STEPS: readonly string[] = [
   `Pegue o texto exato recebido (o corpo), sem alterar nada, e o valor do cabeçalho ${SIGNATURE_HEADERS.timestamp}.`,
@@ -109,13 +109,13 @@ export const SIGNATURE_EXAMPLE = `// Exemplo em Node.js: "corpoBruto" é o corpo
 const crypto = require("crypto");
 
 function confere(corpoBruto, cabecalhos, segredo) {
-  const horario = cabecalhos["x-kxfleet-timestamp"];
+  const horario = cabecalhos["x-hyperfleet-timestamp"];
   if (Math.abs(Date.now() / 1000 - Number(horario)) > 300) return false;
   const esperado = "sha256=" + crypto
     .createHmac("sha256", segredo)
     .update(horario + "." + corpoBruto)
     .digest("hex");
-  const recebido = cabecalhos["x-kxfleet-signature"] || "";
+  const recebido = cabecalhos["x-hyperfleet-signature"] || "";
   return esperado.length === recebido.length &&
     crypto.timingSafeEqual(Buffer.from(esperado), Buffer.from(recebido));
 }`;

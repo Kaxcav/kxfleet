@@ -13,8 +13,8 @@ describe("nome do remetente dos e-mails", () => {
   });
 
   it("mostra o remetente como quem recebe vê; vazio usa o nome padrão", () => {
-    expect(senderPreview("Frota Aurora")).toBe("Frota Aurora <noreply@kxfleet.app>");
-    expect(senderPreview("   ")).toBe("kxfleet <noreply@kxfleet.app>");
-    expect(senderPreview("<>@")).toBe("kxfleet <noreply@kxfleet.app>");
+    expect(senderPreview("Frota Aurora")).toBe("Frota Aurora <noreply@hyperfleet.app>");
+    expect(senderPreview("   ")).toBe("HyperFleet <noreply@hyperfleet.app>");
+    expect(senderPreview("<>@")).toBe("HyperFleet <noreply@hyperfleet.app>");
   });
 });

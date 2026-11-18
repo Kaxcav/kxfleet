@@ -11,8 +11,8 @@ package ops
 //     seja 2xx (inclusive redirecionamento, que nunca é seguido) encerra como "falhou".
 //     Falha pode ser reenviada à mão.
 //
-// Cada envio leva: X-Kxfleet-Delivery (id único), X-Kxfleet-Event, X-Kxfleet-Timestamp (segundos
-// Unix) e X-Kxfleet-Signature = "sha256=" + hex(HMAC-SHA256(segredo, timestamp + "." + corpo)).
+// Cada envio leva: X-Hyperfleet-Delivery (id único), X-Hyperfleet-Event, X-Hyperfleet-Timestamp (segundos
+// Unix) e X-Hyperfleet-Signature = "sha256=" + hex(HMAC-SHA256(segredo, timestamp + "." + corpo)).
 
 import (
 	"bytes"
@@ -341,11 +341,11 @@ func (d *IntegrationDispatcher) send(ctx context.Context, c claimedDelivery, url
 	}
 	ts := started.Unix()
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "Kxfleet-Webhook/1")
-	req.Header.Set("X-Kxfleet-Event", c.eventType)
-	req.Header.Set("X-Kxfleet-Delivery", c.id.String())
-	req.Header.Set("X-Kxfleet-Timestamp", strconv.FormatInt(ts, 10))
-	req.Header.Set("X-Kxfleet-Signature", SignIntegrationPayload(string(secret), ts, body))
+	req.Header.Set("User-Agent", "Hyperfleet-Webhook/1")
+	req.Header.Set("X-Hyperfleet-Event", c.eventType)
+	req.Header.Set("X-Hyperfleet-Delivery", c.id.String())
+	req.Header.Set("X-Hyperfleet-Timestamp", strconv.FormatInt(ts, 10))
+	req.Header.Set("X-Hyperfleet-Signature", SignIntegrationPayload(string(secret), ts, body))
 
 	resp, err := integrationHTTPClient().Do(req)
 	elapsed := time.Since(started)

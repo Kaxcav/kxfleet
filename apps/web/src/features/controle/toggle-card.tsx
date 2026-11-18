@@ -40,7 +40,7 @@ export function ToggleCard({ toggle, enabled, changed, blockedBy, disabled = fal
           <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor={inputId} className="text-[15px] font-semibold leading-tight">{toggle.label}</Label>
             {toggle.origin === "novo" ? (
-              <Badge variant="secondary" className="gap-1"><Sparkles aria-hidden="true" className="size-3" />Novo no kxfleet</Badge>
+              <Badge variant="secondary" className="gap-1"><Sparkles aria-hidden="true" className="size-3" />Novo no HyperFleet</Badge>
             ) : null}
             {changed ? <Badge variant="outline" className="border-primary/60 text-primary">Mudou neste rascunho</Badge> : null}
           </div>

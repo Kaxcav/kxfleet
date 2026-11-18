@@ -196,8 +196,8 @@ func TestIntegrationHeaderRules(t *testing.T) {
 		return err
 	}
 	for _, bad := range []ops.IntegrationHeader{
-		{Name: "Host", Value: "interno"}, {Name: "content-length", Value: "1"}, {Name: "X-Kxfleet-Signature", Value: "sha256=x"},
-		{Name: "X-Kxfleet-Timestamp", Value: "1"}, {Name: "Cookie", Value: "a=b"}, {Name: "Proxy-Authorization", Value: "x"},
+		{Name: "Host", Value: "interno"}, {Name: "content-length", Value: "1"}, {Name: "X-Hyperfleet-Signature", Value: "sha256=x"},
+		{Name: "X-Hyperfleet-Timestamp", Value: "1"}, {Name: "Cookie", Value: "a=b"}, {Name: "Proxy-Authorization", Value: "x"},
 		{Name: "Transfer-Encoding", Value: "chunked"}, {Name: "X-A", Value: "linha1\r\nX-B: 2"}, {Name: "X-A", Value: "a\nb"},
 		{Name: "Nome Inválido", Value: "x"}, {Name: "X-Vazio", Value: ""},
 	} {
@@ -248,13 +248,13 @@ func TestIntegrationDeliveryEndToEnd(t *testing.T) {
 	h := dest.last()
 	require.Equal(t, "Bearer segredo-do-destino", h.header.Get("Authorization"))
 	require.Equal(t, "application/json", h.header.Get("Content-Type"))
-	require.Equal(t, "work_order.created", h.header.Get("X-Kxfleet-Event"))
-	ts, err := strconv.ParseInt(h.header.Get("X-Kxfleet-Timestamp"), 10, 64)
+	require.Equal(t, "work_order.created", h.header.Get("X-Hyperfleet-Event"))
+	ts, err := strconv.ParseInt(h.header.Get("X-Hyperfleet-Timestamp"), 10, 64)
 	require.NoError(t, err)
 	require.WithinDuration(t, time.Now(), time.Unix(ts, 0), time.Minute)
 	// a assinatura confere com o segredo mostrado na criação (e só com ele)
-	require.Equal(t, ops.SignIntegrationPayload(secret, ts, h.body), h.header.Get("X-Kxfleet-Signature"))
-	require.NotEqual(t, ops.SignIntegrationPayload(secret+"x", ts, h.body), h.header.Get("X-Kxfleet-Signature"))
+	require.Equal(t, ops.SignIntegrationPayload(secret, ts, h.body), h.header.Get("X-Hyperfleet-Signature"))
+	require.NotEqual(t, ops.SignIntegrationPayload(secret+"x", ts, h.body), h.header.Get("X-Hyperfleet-Signature"))
 	var env struct {
 		ID      string `json:"id"`
 		EventID string `json:"event_id"`
@@ -263,7 +263,7 @@ func TestIntegrationDeliveryEndToEnd(t *testing.T) {
 		Data                           map[string]any
 	}
 	require.NoError(t, json.Unmarshal(h.body, &env))
-	require.Equal(t, h.header.Get("X-Kxfleet-Delivery"), env.ID)
+	require.Equal(t, h.header.Get("X-Hyperfleet-Delivery"), env.ID)
 	require.Equal(t, list[0].ID, env.ID)
 	require.Equal(t, evID.String(), env.EventID)
 	require.False(t, env.Test)
@@ -312,9 +312,9 @@ func TestIntegrationDeliveryEndToEnd(t *testing.T) {
 	require.True(t, d2.Test)
 	f.dispatchAll(t)
 	h2 := dest.last()
-	ts2, _ := strconv.ParseInt(h2.header.Get("X-Kxfleet-Timestamp"), 10, 64)
-	require.Equal(t, ops.SignIntegrationPayload(secret2, ts2, h2.body), h2.header.Get("X-Kxfleet-Signature"))
-	require.NotEqual(t, ops.SignIntegrationPayload(secret, ts2, h2.body), h2.header.Get("X-Kxfleet-Signature"))
+	ts2, _ := strconv.ParseInt(h2.header.Get("X-Hyperfleet-Timestamp"), 10, 64)
+	require.Equal(t, ops.SignIntegrationPayload(secret2, ts2, h2.body), h2.header.Get("X-Hyperfleet-Signature"))
+	require.NotEqual(t, ops.SignIntegrationPayload(secret, ts2, h2.body), h2.header.Get("X-Hyperfleet-Signature"))
 	var env2 struct {
 		Test  bool
 		Event string
@@ -391,7 +391,7 @@ func TestIntegrationRetryLimitAndResend(t *testing.T) {
 	// o mesmo corpo e o mesmo identificador em todas as tentativas
 	for _, h := range dest.hits[1:] {
 		require.Equal(t, dest.hits[0].body, h.body)
-		require.Equal(t, dest.hits[0].header.Get("X-Kxfleet-Delivery"), h.header.Get("X-Kxfleet-Delivery"))
+		require.Equal(t, dest.hits[0].header.Get("X-Hyperfleet-Delivery"), h.header.Get("X-Hyperfleet-Delivery"))
 	}
 	detail, err := f.env.svc.GetDelivery(ctx, f.scopeA, view.ID, d.ID)
 	require.NoError(t, err)

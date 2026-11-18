@@ -10,7 +10,7 @@ export default function Index() {
   const colors = useColors();
   if (status === "loading") {
     return (
-      <View accessibilityLabel="Carregando o kxfleet" style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: tokens.spacing[3], backgroundColor: colors.background }}>
+      <View accessibilityLabel="Carregando o HyperFleet" style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: tokens.spacing[3], backgroundColor: colors.background }}>
         <ActivityIndicator color={colors.primary} size="large" />
         <Text style={{ color: colors.mutedForeground, fontSize: tokens.typography.size16 }}>{TEXTOS.abrindoKxfleet}</Text>
       </View>

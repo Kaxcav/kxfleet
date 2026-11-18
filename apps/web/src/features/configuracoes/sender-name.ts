@@ -3,8 +3,8 @@
 // exatamente o que vai no e-mail.
 
 /** Endereço real de envio (fixo: é o único que o provedor de e-mail aceita). */
-export const SENDER_ADDRESS = "noreply@kxfleet.app";
-export const DEFAULT_SENDER_NAME = "kxfleet";
+export const SENDER_ADDRESS = "noreply@hyperfleet.app";
+export const DEFAULT_SENDER_NAME = "HyperFleet";
 export const SENDER_NAME_MAX = 60;
 
 const DROPPED = new Set(["<", ">", "\"", "'", "\\", ",", ";", ":", "@"]);

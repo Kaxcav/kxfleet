@@ -196,7 +196,7 @@ type IntegrationHeader struct {
 }
 
 // validateIntegrationHeaders recusa cabeçalhos que tentem trocar Host, Content-Length, a assinatura
-// ou a autenticação do próprio sistema (cookie, proxy e tudo que começa com X-Kxfleet-), e valores
+// ou a autenticação do próprio sistema (cookie, proxy e tudo que começa com X-Hyperfleet-), e valores
 // com quebra de linha ou caracteres de controle. Authorization é permitido: é a credencial do
 // DESTINO (ex.: "Bearer ..."), nunca a do kxfleet.
 func validateIntegrationHeaders(list []IntegrationHeader) ([]IntegrationHeader, error) {
@@ -214,7 +214,7 @@ func validateIntegrationHeaders(list []IntegrationHeader) ([]IntegrationHeader, 
 			return nil, friendly("Nome de cabeçalho inválido: use só letras, números e hífen.")
 		}
 		low := strings.ToLower(name)
-		if reservedHeaders[low] || strings.HasPrefix(low, "x-kxfleet-") || strings.HasPrefix(low, "proxy-") || strings.HasPrefix(low, "sec-") {
+		if reservedHeaders[low] || strings.HasPrefix(low, "x-hyperfleet-") || strings.HasPrefix(low, "proxy-") || strings.HasPrefix(low, "sec-") {
 			return nil, friendly("O cabeçalho " + name + " é controlado pelo sistema e não pode ser alterado.")
 		}
 		if seen[low] {

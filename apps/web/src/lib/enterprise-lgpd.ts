@@ -247,7 +247,7 @@ const DEFAULT_STATE: EnterpriseState = {
     sidebarStyle: "expanded",
     excelGridBorders: true,
     showDlpWatermarkInExports: true,
-    customPortalTitle: "kxfleet",
+    customPortalTitle: "HyperFleet",
     accentPreset: "emerald",
   },
   companies: [],
@@ -474,13 +474,13 @@ function resolveDatasetAndFilename<T>(
   if (!Array.isArray(datasetOrRows) && "headers" in datasetOrRows && "dlpSealText" in datasetOrRows) {
     return {
       dataset: datasetOrRows,
-      filenameBase: typeof filenameOrCols === "string" ? filenameOrCols : "exportacao-kxfleet",
+      filenameBase: typeof filenameOrCols === "string" ? filenameOrCols : "exportacao-hyperfleet",
     };
   }
   const rows = datasetOrRows as readonly T[];
   const columns = Array.isArray(filenameOrCols) ? (filenameOrCols as readonly ExportColumnSpec<T>[]) : [];
   const title = maybeFilename ? (maybeTitleOrFilename ?? "Relatório") : "Relatório";
-  const filenameBase = (maybeFilename ?? maybeTitleOrFilename ?? "exportacao-kxfleet").replace(/\.(csv|xlsx|pdf)$/i, "");
+  const filenameBase = (maybeFilename ?? maybeTitleOrFilename ?? "exportacao-hyperfleet").replace(/\.(csv|xlsx|pdf)$/i, "");
   const dataset = sanitizeDatasetForNonConfidentialExport({
     title,
     data: rows,
@@ -601,7 +601,7 @@ export function exportSanitizedToPdf<T = unknown>(
 ): SanitizedExportDataset {
   const { dataset, filenameBase } = resolveDatasetAndFilename(datasetOrRows, filenameOrCols, maybeTitleOrFilename, maybeFilename);
   const lines: string[] = [];
-  lines.push(`kxfleet - relatorio (sem dados protegidos)`);
+  lines.push(`HyperFleet - relatorio (sem dados protegidos)`);
   lines.push(`Titulo: ${dataset.title}`);
   lines.push(`Gerado em: ${new Date(dataset.generatedAtIso).toLocaleString("pt-BR")} | Por: ${dataset.generatedBy}`);
   lines.push(dataset.dlpSealText);

@@ -87,16 +87,16 @@ describe("como conferir a assinatura", () => {
     const confere = new Function("require", "Date", `${SIGNATURE_EXAMPLE}\nreturn confere;`)((name: string) => (name === "crypto" ? { createHmac, timingSafeEqual: (a: Buffer, b: Buffer) => a.equals(b) } : null), { now: () => 1700000000 * 1000 }) as
       (corpo: string, cab: Record<string, string>, segredo: string) => boolean;
     const sig = "sha256=5323d55c2564daef9e3c0d8275cb5dec83d60d95c95e9aa9742f83ce146c1609";
-    expect(confere(body, { "x-kxfleet-timestamp": "1700000000", "x-kxfleet-signature": sig }, "whsec_exemplo")).toBe(true);
-    expect(confere(body, { "x-kxfleet-timestamp": "1700000000", "x-kxfleet-signature": sig }, "outro")).toBe(false);
-    expect(confere(body + " ", { "x-kxfleet-timestamp": "1700000000", "x-kxfleet-signature": sig }, "whsec_exemplo")).toBe(false);
-    expect(confere(body, { "x-kxfleet-timestamp": "1699990000", "x-kxfleet-signature": sig }, "whsec_exemplo")).toBe(false);
+    expect(confere(body, { "x-hyperfleet-timestamp": "1700000000", "x-hyperfleet-signature": sig }, "whsec_exemplo")).toBe(true);
+    expect(confere(body, { "x-hyperfleet-timestamp": "1700000000", "x-hyperfleet-signature": sig }, "outro")).toBe(false);
+    expect(confere(body + " ", { "x-hyperfleet-timestamp": "1700000000", "x-hyperfleet-signature": sig }, "whsec_exemplo")).toBe(false);
+    expect(confere(body, { "x-hyperfleet-timestamp": "1699990000", "x-hyperfleet-signature": sig }, "whsec_exemplo")).toBe(false);
   });
   it("explica os passos e cita os cabeçalhos certos", () => {
     const text = SIGNATURE_STEPS.join(" ");
-    expect(text).toContain("X-Kxfleet-Signature");
-    expect(text).toContain("X-Kxfleet-Timestamp");
-    expect(text).toContain("X-Kxfleet-Delivery");
+    expect(text).toContain("X-Hyperfleet-Signature");
+    expect(text).toContain("X-Hyperfleet-Timestamp");
+    expect(text).toContain("X-Hyperfleet-Delivery");
   });
   it("mostra o corpo com recuo quando é JSON", () => {
     expect(prettyBody('{"a":1}')).toBe('{\n  "a": 1\n}');

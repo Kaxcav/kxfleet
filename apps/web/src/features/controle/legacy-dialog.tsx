@@ -22,8 +22,8 @@ export function LegacyDialog({ open, onOpenChange, targets, onConfirm }: LegacyD
           <DialogTitle>Deixar igual à plataforma anterior</DialogTitle>
           <DialogDescription>
             {nothing
-              ? "Nenhuma função nova do kxfleet está ligada. Já está igual à plataforma anterior."
-              : "Vamos desligar as funções que só existem no kxfleet. Isso entra no rascunho: nada muda para os usuários até você publicar."}
+              ? "Nenhuma função nova do HyperFleet está ligada. Já está igual à plataforma anterior."
+              : "Vamos desligar as funções que só existem no HyperFleet. Isso entra no rascunho: nada muda para os usuários até você publicar."}
           </DialogDescription>
         </DialogHeader>
         {nothing ? (

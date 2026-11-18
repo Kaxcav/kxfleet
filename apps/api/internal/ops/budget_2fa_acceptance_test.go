@@ -130,7 +130,7 @@ func TestBudget2FAAcceptance(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(enrollRec.Body.Bytes(), &enrollBody))
 	require.NotEmpty(t, enrollBody.Secret)
-	require.True(t, strings.HasPrefix(enrollBody.OtpauthURI, "otpauth://totp/KxFleet:aprovacao-orcamento?"))
+	require.True(t, strings.HasPrefix(enrollBody.OtpauthURI, "otpauth://totp/HyperFleet:aprovacao-orcamento?"))
 	require.Contains(t, enrollBody.OtpauthURI, "secret="+enrollBody.Secret)
 	require.NotContains(t, enrollBody.OtpauthURI, tenantA.String())
 

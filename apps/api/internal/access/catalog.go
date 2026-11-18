@@ -27,7 +27,7 @@ const (
 // Origens (AccessToggle.origin no contrato).
 const (
 	OriginAnterior = "anterior" // já existia na plataforma anterior (validado pelo time de qualidade)
-	OriginNovo     = "novo"     // introduzido pelo kxfleet
+	OriginNovo     = "novo"     // introduzido pelo HyperFleet
 )
 
 // Ids estáveis das chaves. Os pontos de aplicação fora de rota usam estas

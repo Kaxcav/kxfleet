@@ -372,7 +372,7 @@ func (s *Service) Forgot(ctx context.Context, email string) error {
 		}
 		link := s.cfg.WebOrigin + "/esqueci-senha?token=" + token
 		if err := s.mailQueue.EnqueueEmail(ctx, tx, tenantUUID, lookup.UserID,
-			"Redefinição de senha — kxfleet",
+			"Redefinição de senha — HyperFleet",
 			fmt.Sprintf(`<p>Recebemos um pedido de redefinição de senha.</p><p><a href="%s">Redefinir senha</a> (válido por 1 hora).</p><p>Se não foi você, ignore este e-mail.</p>`, link)); err != nil {
 			return fmt.Errorf("forgot: enfileirar e-mail: %w", err)
 		}

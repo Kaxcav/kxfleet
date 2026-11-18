@@ -254,8 +254,8 @@ func (h *API) InviteUser(ctx context.Context, request genapi.InviteUserRequestOb
 		if h.svc.mailQueue != nil {
 			link := h.svc.cfg.WebOrigin + "/convite/" + token
 			if err := h.svc.mailQueue.EnqueueEmail(ctx, tx, p.ActiveTenantID, newID,
-				"Convite para o kxfleet",
-				fmt.Sprintf(`<p>Você foi convidado para o kxfleet.</p><p><a href="%s">Criar sua conta</a> (válido por 7 dias).</p>`, link)); err != nil {
+				"Convite para o HyperFleet",
+				fmt.Sprintf(`<p>Você foi convidado para o HyperFleet.</p><p><a href="%s">Criar sua conta</a> (válido por 7 dias).</p>`, link)); err != nil {
 				return fmt.Errorf("invite: enfileirar e-mail: %w", err)
 			}
 		}

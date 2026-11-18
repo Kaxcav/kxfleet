@@ -38,7 +38,7 @@ export function InvitePage({ token }: { token: string }) {
   return (
     <AuthLayout
       title="Aceitar convite"
-      description={`${company ? `Você foi convidado para usar o kxfleet na empresa ${company}` : "Você foi convidado para usar o kxfleet"}, com o e-mail ${invite.data.email}. Complete seu cadastro para entrar.`}
+      description={`${company ? `Você foi convidado para usar o HyperFleet na empresa ${company}` : "Você foi convidado para usar o HyperFleet"}, com o e-mail ${invite.data.email}. Complete seu cadastro para entrar.`}
     >
       <form onSubmit={submit} className="space-y-5" noValidate>
         <div className="space-y-2">

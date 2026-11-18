@@ -27,9 +27,9 @@ func TestSanitizeSenderNameLimitsLength(t *testing.T) {
 }
 
 func TestFormatFrom(t *testing.T) {
-	require.Equal(t, "Transportadora Exemplo <noreply@kxfleet.app>", FormatFrom("  Transportadora   Exemplo "))
-	require.Equal(t, "kxfleet <noreply@kxfleet.app>", FormatFrom(""))
-	require.Equal(t, "kxfleet <noreply@kxfleet.app>", FormatFrom("<>\"\r\n"))
+	require.Equal(t, "Transportadora Exemplo <noreply@hyperfleet.app>", FormatFrom("  Transportadora   Exemplo "))
+	require.Equal(t, "HyperFleet <noreply@hyperfleet.app>", FormatFrom(""))
+	require.Equal(t, "HyperFleet <noreply@hyperfleet.app>", FormatFrom("<>\"\r\n"))
 }
 
 func TestSenderNameFromSettings(t *testing.T) {
@@ -47,7 +47,7 @@ func TestResendSendFromUsesNameAndFixedAddress(t *testing.T) {
 	defer srv.Close()
 	s := &resendSender{apiKey: "k", client: srv.Client(), endpoint: srv.URL}
 	require.NoError(t, s.SendFrom(context.Background(), "Acme\r\nBcc: a@b.c", "a@b.com", "assunto", "<p>oi</p>"))
-	require.Equal(t, "Acme Bcc ab.c <noreply@kxfleet.app>", got["from"])
+	require.Equal(t, "Acme Bcc ab.c <noreply@hyperfleet.app>", got["from"])
 	require.NoError(t, s.Send(context.Background(), "a@b.com", "assunto", "<p>oi</p>"))
-	require.Equal(t, "kxfleet <noreply@kxfleet.app>", got["from"])
+	require.Equal(t, "HyperFleet <noreply@hyperfleet.app>", got["from"])
 }

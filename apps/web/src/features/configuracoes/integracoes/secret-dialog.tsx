@@ -17,7 +17,7 @@ export function SecretDialog({ open, name, secret, onClose }: { open: boolean; n
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Segredo da integração {name}</DialogTitle>
-          <DialogDescription>Use este segredo no seu sistema para conferir que os avisos vêm mesmo do kxfleet.</DialogDescription>
+          <DialogDescription>Use este segredo no seu sistema para conferir que os avisos vêm mesmo do HyperFleet.</DialogDescription>
         </DialogHeader>
         <Alert>
           <AlertTitle>Guarde agora: ele só aparece esta vez</AlertTitle>

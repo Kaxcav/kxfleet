@@ -30,14 +30,14 @@ export const TRAININGS: readonly Training[] = [
     id: "boas-vindas",
     screen: "/",
     version: 1,
-    title: "Boas-vindas ao kxfleet",
+    title: "Boas-vindas ao HyperFleet",
     summary: "Onde ficou o menu que você conhece e o que há de novo.",
     steps: [
       {
         id: "menu",
         anchor: tour(TOUR.menuPrincipal),
         title: "Seu menu, na ordem que você conhece",
-        text: "Continua igual: Indicadores, Gestão diária, Aquisição de Peças, Almoxarifado, Dados da operação e os outros nomes de antes estão na mesma ordem. O que mudou: o grupo Frota, logo abaixo, reúne o que o kxfleet traz a mais, como Ativos, Não conformidades e Alertas.",
+        text: "Continua igual: Indicadores, Gestão diária, Aquisição de Peças, Almoxarifado, Dados da operação e os outros nomes de antes estão na mesma ordem. O que mudou: o grupo Frota, logo abaixo, reúne o que o HyperFleet traz a mais, como Ativos, Não conformidades e Alertas.",
       },
       {
         id: "localizador",
@@ -55,7 +55,7 @@ export const TRAININGS: readonly Training[] = [
         id: "ajuda",
         anchor: tour(menuTourId("/ajuda")),
         title: "A Ajuda fica no rodapé",
-        text: "Continua igual: a Ajuda está no rodapé do menu. O que mudou: ela abre dentro do kxfleet, com a tabela Onde ficou cada coisa, o contato do suporte da sua empresa e estes treinamentos, para rever quando quiser.",
+        text: "Continua igual: a Ajuda está no rodapé do menu. O que mudou: ela abre dentro do HyperFleet, com a tabela Onde ficou cada coisa, o contato do suporte da sua empresa e estes treinamentos, para rever quando quiser.",
       },
       {
         id: "novidades",

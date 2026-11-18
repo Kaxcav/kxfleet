@@ -78,7 +78,7 @@ export const CONFORMIDADE: Record<"ok" | "nok" | "na", string> = { ok: "OK", nok
 /** Textos que se repetem em várias telas. */
 export const TEXTOS = {
   carregando: "Abrindo…",
-  abrindoKxfleet: "Abrindo o kxfleet…",
+  abrindoKxfleet: "Abrindo o HyperFleet…",
   novoChecklist: "Novo checklist",
   iniciarChecklist: "Iniciar checklist",
   continuar: "Continuar",

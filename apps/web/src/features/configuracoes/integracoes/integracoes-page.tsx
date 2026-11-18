@@ -31,7 +31,7 @@ function HowItWorks({ options }: { options: IntegrationOptions }) {
           </ul>
         </details>
         <details className="rounded-md border p-3">
-          <summary className="cursor-pointer font-medium">Como conferir que o aviso veio do kxfleet</summary>
+          <summary className="cursor-pointer font-medium">Como conferir que o aviso veio do HyperFleet</summary>
           <p className="mt-2">Toda entrega leva a assinatura no cabeçalho {SIGNATURE_HEADERS.signature} e o horário em {SIGNATURE_HEADERS.timestamp}. Só quem tem o segredo da integração consegue gerar uma assinatura que confere.</p>
           <ol className="mt-2 list-decimal space-y-1 pl-5">{SIGNATURE_STEPS.map((step) => <li key={step}>{step}</li>)}</ol>
           <pre className="mt-3 overflow-auto rounded-md border bg-muted p-3 text-xs">{SIGNATURE_EXAMPLE}</pre>

@@ -19,7 +19,7 @@ mkdir -p "$NUVEM"
 
 PROJECT="${PROJECT:-kxfleet}"
 REGION="${REGION:-southamerica-east1}"
-SERVICE="${SERVICE:-kxfleet}"
+SERVICE="${SERVICE:-hyperfleet}"
 SQL_INSTANCE="${SQL_INSTANCE:-kxfleet-pg}"
 SQL_TIER="${SQL_TIER:-db-g1-small}"
 REPO="${REPO:-kxfleet}"
@@ -94,12 +94,12 @@ fase_banco() {
   if ! $G sql instances describe "$SQL_INSTANCE" >/dev/null 2>&1; then
     $G sql instances create "$SQL_INSTANCE" --database-version=POSTGRES_17 --edition=enterprise --tier="$SQL_TIER" \
       --region="$REGION" --availability-type=zonal --storage-type=SSD --storage-size=20GB --storage-auto-increase \
-      --backup-start-time=06:00 --root-password="$PG_OWNER_PASSWORD"
+      --backup-start-time=06:00 --root-password "$PG_OWNER_PASSWORD"
   fi
   $G sql databases describe kxfleet --instance="$SQL_INSTANCE" >/dev/null 2>&1 ||
     $G sql databases create kxfleet --instance="$SQL_INSTANCE"
-  $G sql users create kxfleet --instance="$SQL_INSTANCE" --password="$PG_OWNER_PASSWORD" >/dev/null 2>&1 ||
-    $G sql users set-password kxfleet --instance="$SQL_INSTANCE" --password="$PG_OWNER_PASSWORD" >/dev/null
+  $G sql users create kxfleet --instance="$SQL_INSTANCE" --password "$PG_OWNER_PASSWORD" >/dev/null 2>&1 ||
+    $G sql users set-password kxfleet --instance="$SQL_INSTANCE" --password "$PG_OWNER_PASSWORD" >/dev/null
   $G sql instances describe "$SQL_INSTANCE" --format='value(state,settings.tier,databaseVersion)'
 }
 
@@ -172,7 +172,8 @@ fase_arquivos() {
 fase_segredos() {
   say "Segredos no Secret Manager"
   . "$LOCAL/env.sh"
-  db() { printf 'postgres://%s:%s@127.0.0.1:5432/kxfleet?sslmode=disable' "$1" "$2"; }
+  # Endereço do banco para cada papel (a ponte do Cloud SQL escuta em 127.0.0.1:5432 dentro do serviço).
+  db() { printf '%s://%s:%s@%s/kxfleet?sslmode=disable' postgres "$1" "$2" 127.0.0.1:5432; }
   db kxfleet_api "$PG_API_PASSWORD" | put_secret kxfleet-database-url
   db kxfleet_worker "$PG_WORKER_PASSWORD" | put_secret kxfleet-database-url-worker
   db kxfleet_migrate "$PG_MIGRATE_PASSWORD" | put_secret kxfleet-database-url-migrate

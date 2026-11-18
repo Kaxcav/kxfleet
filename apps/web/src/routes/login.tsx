@@ -50,7 +50,7 @@ export function LoginPage() {
   };
 
   return (
-    <AuthLayout title="Acessar o KxFleet" description="Entre com o e-mail e a senha da sua conta.">
+    <AuthLayout title="Acessar o HyperFleet" description="Entre com o e-mail e a senha da sua conta.">
       <form onSubmit={submit} className="space-y-4" noValidate>
         <div className="space-y-1.5">
           <Label htmlFor="email">E-mail</Label>

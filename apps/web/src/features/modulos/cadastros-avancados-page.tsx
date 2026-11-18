@@ -188,9 +188,9 @@ const defaultPreviewValues: Record<string, string> = {
   acquisition_code: "(aquisição)",
   budget_code: "(orçamento)",
   total_amount: "(valor)",
-  form_web_url: "https://exemplo.kxfleet/checklist/aberto/{token}",
-  client_view_url: "https://exemplo.kxfleet/timeline-publica/{token}",
-  document_url: "https://exemplo.kxfleet/os-externa/{token}",
+  form_web_url: "https://exemplo.hyperfleet/checklist/aberto/{token}",
+  client_view_url: "https://exemplo.hyperfleet/timeline-publica/{token}",
+  document_url: "https://exemplo.hyperfleet/os-externa/{token}",
 };
 
 function variableKey(variable: string): string {

@@ -27,7 +27,7 @@ function FilterBar({ filter, onChange, idPrefix }: { filter: ToggleFilter; onCha
       </div>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filtros">
         <Button type="button" size="sm" variant={filter.onlyOff ? "default" : "outline"} aria-pressed={filter.onlyOff} onClick={() => onChange({ ...filter, onlyOff: !filter.onlyOff })}>Só desligadas</Button>
-        <Button type="button" size="sm" variant={filter.onlyNew ? "default" : "outline"} aria-pressed={filter.onlyNew} onClick={() => onChange({ ...filter, onlyNew: !filter.onlyNew })}>Só novas no kxfleet</Button>
+        <Button type="button" size="sm" variant={filter.onlyNew ? "default" : "outline"} aria-pressed={filter.onlyNew} onClick={() => onChange({ ...filter, onlyNew: !filter.onlyNew })}>Só novas no HyperFleet</Button>
       </div>
     </div>
   );

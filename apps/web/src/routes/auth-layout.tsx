@@ -21,7 +21,7 @@ export function AuthLayout({
         <Link to="/login" className="flex w-fit items-center gap-3 text-base font-bold tracking-tight text-sidebar-foreground">
           <BrandEmblem />
           <div>
-            <span className="block leading-none">KxFleet</span>
+            <span className="block leading-none">HyperFleet</span>
             <span className="mt-1 block text-xs font-normal text-sidebar-foreground/60">Gestão de frota e checklists</span>
           </div>
         </Link>
@@ -45,7 +45,7 @@ export function AuthLayout({
           </ul>
         </div>
 
-        <p className="border-t border-sidebar-border pt-4 text-xs text-sidebar-foreground/50">KxFleet</p>
+        <p className="border-t border-sidebar-border pt-4 text-xs text-sidebar-foreground/50">HyperFleet</p>
       </section>
 
       <main className="relative flex items-center justify-center bg-background p-4 sm:p-8">
@@ -61,7 +61,7 @@ export function AuthLayout({
         <div className="w-full max-w-md">
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
             <BrandEmblem />
-            <span className="text-base font-bold tracking-tight">KxFleet</span>
+            <span className="text-base font-bold tracking-tight">HyperFleet</span>
           </div>
           <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
           <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{description}</p>

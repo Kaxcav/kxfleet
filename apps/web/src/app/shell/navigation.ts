@@ -76,7 +76,7 @@ export function pageTitleFor(pathname: string): string {
   const found = all
     .filter((item) => (item.to === "/" ? pathname === "/" : matches(pathname, item.to)))
     .sort((a, b) => b.to.length - a.to.length)[0];
-  return found?.label ?? "kxfleet";
+  return found?.label ?? "HyperFleet";
 }
 
 export interface NavigationVisibility { modules: Record<string, boolean> | undefined; isAdmin: boolean }

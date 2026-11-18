@@ -4,7 +4,7 @@ Cole o bloco abaixo inteiro. Troque `ENDEREÇO` pelo endereço publicado antes d
 
 ---
 
-Você vai testar um sistema web de gestão de frota chamado kxfleet, usando o navegador como uma
+Você vai testar um sistema web de gestão de frota chamado HyperFleet, usando o navegador como uma
 pessoa usaria: clicando, preenchendo e lendo o que a tela responde. Não tem acesso ao código e não
 precisa dele. O objetivo é encontrar tudo o que um cliente notaria numa demonstração: erro, botão
 que não responde, tela em branco, número que não bate, texto confuso ou em inglês, dado que some.

@@ -165,7 +165,7 @@ function LegacyPortal({ scope, token }: { scope: ExternalPortalPayload["scope"];
   const query = useQuery({ queryKey: ["external-portal", scope, token], queryFn: () => opsApi.getExternalPortal(scope, token) });
   const submission = useMutation({ mutationFn: (payload: Record<string, unknown>) => opsApi.submitExternalPortal(scope, token, payload) });
 
-  if (query.isPending) return <main className="min-h-screen bg-muted/30 px-4 py-8"><div className="mx-auto max-w-4xl"><div className="mb-6 flex items-center gap-2 font-semibold"><Truck className="size-6" aria-hidden="true" />kxfleet</div><Skeleton className="h-24 w-full" /><Skeleton className="mt-4 h-96 w-full" /></div></main>;
+  if (query.isPending) return <main className="min-h-screen bg-muted/30 px-4 py-8"><div className="mx-auto max-w-4xl"><div className="mb-6 flex items-center gap-2 font-semibold"><Truck className="size-6" aria-hidden="true" />HyperFleet</div><Skeleton className="h-24 w-full" /><Skeleton className="mt-4 h-96 w-full" /></div></main>;
   if (query.error) {
     // Link que não vale mais responde "não encontrado": tentar de novo não adianta, só pedir outro.
     const gone = errorKind(query.error) === "not_found";
@@ -186,7 +186,7 @@ function LegacyPortal({ scope, token }: { scope: ExternalPortalPayload["scope"];
 
   return <main className="min-h-screen bg-muted/30 px-4 py-6 sm:py-10">
     <div className="mx-auto max-w-5xl">
-      <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-2 font-semibold"><Truck className="size-6" aria-hidden="true" />{scope === "os_external" ? portal.tenant_name : "kxfleet"}</div><Badge className="print:hidden" variant="outline"><Link2 aria-hidden="true" />Link de acesso único, sem senha</Badge></header>
+      <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-2 font-semibold"><Truck className="size-6" aria-hidden="true" />{scope === "os_external" ? portal.tenant_name : "HyperFleet"}</div><Badge className="print:hidden" variant="outline"><Link2 aria-hidden="true" />Link de acesso único, sem senha</Badge></header>
       <Card>
         <CardHeader className="border-b">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div className="flex items-start gap-3"><div className="rounded-lg border bg-muted/30 p-3"><ScopeIcon scope={scope} /></div><div><p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground"><Building2 className="size-3.5" aria-hidden="true" />{portal.tenant_name}</p><CardTitle className="text-xl leading-7">{SCOPE_TITLES[scope]}</CardTitle><CardDescription className="mt-2 leading-6">{SCOPE_DESCRIPTIONS[scope]}</CardDescription></div></div><Badge variant={availability.unavailable ? "destructive" : "secondary"}>{availability.label}</Badge></div>

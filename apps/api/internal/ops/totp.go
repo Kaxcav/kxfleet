@@ -18,7 +18,7 @@ const (
 	totpPeriodSecs  = 30
 	totpDigits      = 6
 	totpDefaultWin  = 1
-	totpIssuer      = "KxFleet"
+	totpIssuer      = "HyperFleet"
 	totpAccount     = "aprovacao-orcamento"
 )
 

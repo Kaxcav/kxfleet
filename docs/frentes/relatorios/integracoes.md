@@ -88,9 +88,9 @@ Nunca vêm segredo nem valores de cabeçalho.
 - Histórico apagado depois de **30 dias** (entregas encerradas). Limite de **10 integrações** por empresa, **60 tentativas por minuto**
   por empresa (acima disso as entregas esperam na fila, sem gastar tentativa) e **5 testes por minuto** por integração.
 
-**Assinatura:** `X-Kxfleet-Signature: sha256=<hex(HMAC-SHA256(segredo, horário + "." + corpo))>` e `X-Kxfleet-Timestamp` (segundos Unix).
+**Assinatura:** `X-Hyperfleet-Signature: sha256=<hex(HMAC-SHA256(segredo, horário + "." + corpo))>` e `X-Hyperfleet-Timestamp` (segundos Unix).
 Incluir o horário na conta barra reenvio de pedido antigo; cada tentativa é assinada de novo com horário novo. Também vão
-`X-Kxfleet-Event` e `X-Kxfleet-Delivery` (id único, igual em todas as repetições). A tela explica em passos simples e traz um
+`X-Hyperfleet-Event` e `X-Hyperfleet-Delivery` (id único, igual em todas as repetições). A tela explica em passos simples e traz um
 exemplo em Node.js que o teste do site executa contra um vetor fixo (o mesmo vetor está no teste em Go: os dois lados batem).
 
 **Segredo:** `whsec_` + 32 bytes aleatórios. Para assinar o servidor precisa do valor, então ele fica **cifrado** (AES-GCM com a chave de campo
@@ -98,9 +98,9 @@ da API, amarrado a empresa+integração) e nenhuma rota o devolve; aparece uma v
 Os valores dos cabeçalhos extras seguem o mesmo cuidado (a tela só mostra os nomes; para mudar, a pessoa informa de novo).
 
 **Cabeçalhos extras:** recusa `Host`, `Content-Length`, `Content-Type`, `Transfer-Encoding`, `Connection`, `Cookie`, `User-Agent`, `Date`,
-`Proxy-*`, `Sec-*`, `X-Forwarded-*`, tudo que começa com `X-Kxfleet-` (assinatura etc.) e outros que mudam o pedido em si. Valor: 1 a 500
+`Proxy-*`, `Sec-*`, `X-Forwarded-*`, tudo que começa com `X-Hyperfleet-` (assinatura etc.) e outros que mudam o pedido em si. Valor: 1 a 500
 caracteres ASCII visíveis, sem quebra de linha (recusa `\r`, `\n` e controles). Máximo de 10. **`Authorization` é permitido**: li "autenticação do
-sistema" como a do kxfleet (cookie, proxy, `X-Kxfleet-*`); a chave do destino é o uso mais comum. Se a intenção era recusar também
+sistema" como a do kxfleet (cookie, proxy, `X-Hyperfleet-*`); a chave do destino é o uso mais comum. Se a intenção era recusar também
 `Authorization`, é uma linha em `reservedHeaders` (`integration_net.go`).
 
 **Só POST em JSON.** A ficha previa PUT, formulário, login de OAuth, esboço de payload editável e de-para; nada disso foi feito

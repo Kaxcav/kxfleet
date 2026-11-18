@@ -11,8 +11,8 @@ import (
 // endereço livre permitiria se passar por terceiros e faria o provedor recusar
 // as mensagens.
 const (
-	senderAddress     = "noreply@kxfleet.app"
-	defaultSenderName = "kxfleet"
+	senderAddress     = "noreply@hyperfleet.app"
+	defaultSenderName = "HyperFleet"
 	maxSenderNameLen  = 60
 )
 

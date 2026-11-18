@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "kxfleet",
+    "name": "HyperFleet",
     "slug": "kxfleet",
     "version": "0.0.0",
     "orientation": "portrait",
@@ -20,15 +20,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "O kxfleet usa a câmera para ler o QR do veículo, ler etiquetas e fotografar não conformidades.",
-          "microphonePermission": "O kxfleet usa o microfone para gravar o áudio dos vídeos de evidência do checklist.",
+          "cameraPermission": "O HyperFleet usa a câmera para ler o QR do veículo, ler etiquetas e fotografar não conformidades.",
+          "microphonePermission": "O HyperFleet usa o microfone para gravar o áudio dos vídeos de evidência do checklist.",
           "recordAudioAndroid": true
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "O kxfleet registra a localização somente no início e no fim da vistoria."
+          "locationWhenInUsePermission": "O HyperFleet registra a localização somente no início e no fim da vistoria."
         }
       ],
       "expo-notifications"

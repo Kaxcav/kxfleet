@@ -179,7 +179,7 @@ func plateList(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ids []string)
 
 // integrationEnvelope é o corpo enviado ao destino.
 type integrationEnvelope struct {
-	ID         string         `json:"id"`         // identificador desta entrega (igual ao cabeçalho X-Kxfleet-Delivery)
+	ID         string         `json:"id"`         // identificador desta entrega (igual ao cabeçalho X-Hyperfleet-Delivery)
 	EventID    string         `json:"event_id"`   // identificador do fato; igual em todas as repetições
 	Event      string         `json:"event"`      // ex.: work_order.created
 	OccurredAt string         `json:"occurred_at"`

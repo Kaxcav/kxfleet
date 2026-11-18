@@ -41,7 +41,7 @@ export function permissionCopy(kind: PermissionKind, status?: PermissionStatus):
   if (blocked) {
     return {
       why,
-      denied: `${why} A permissão foi negada. Abra os ajustes do celular, entre em Permissões e permita ${WHAT[kind]} para o kxfleet.`,
+      denied: `${why} A permissão foi negada. Abra os ajustes do celular, entre em Permissões e permita ${WHAT[kind]} para o HyperFleet.`,
       showSettings: true,
     };
   }
