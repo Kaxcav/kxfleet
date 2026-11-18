@@ -1,0 +1,253 @@
+# Dossiê técnico
+
+_O que o HyperFleet faz, como é construído, onde ficam os dados e em que situação está_
+
+## Para que serve este documento
+
+Este dossiê apresenta o HyperFleet a quem vai decidir sobre ele e a quem vai cuidar dele do lado
+do cliente: a gestão da frota e a equipe de tecnologia. Ele responde a quatro perguntas — o que o
+sistema faz, como funciona por dentro, como protege os dados e o que está pronto hoje.
+
+Tudo o que está escrito aqui foi conferido no próprio sistema em 18 de novembro de 2026. Onde algo
+não foi testado ou ainda não existe, o texto diz isso sem rodeios; o capítulo “Situação da entrega”
+reúne esses pontos.
+
+O passo a passo de cada tela está em outro documento, o **Manual de uso**.
+
+## O que é o HyperFleet
+
+O HyperFleet é um sistema de gestão de frota usado pela internet. O centro dele é a vistoria de
+veículos por checklist; em volta da vistoria estão a manutenção e os suprimentos.
+
+O caminho que o sistema acompanha, do começo ao fim:
+
+1. A empresa monta os seus **formulários** de checklist.
+2. Condutores e vistoriadores **respondem** pelo aplicativo de celular, ou qualquer pessoa responde
+   por um **link**, sem cadastro.
+3. Cada resposta reprovada vira uma **não conformidade**.
+4. A não conformidade vira uma **ordem de serviço (O.S.)**, acompanhada num quadro por etapas.
+5. A O.S. é resolvida pela equipe interna ou por uma **oficina externa**, que orça e executa por um
+   link, sem precisar de usuário.
+6. O serviço concluído é **conciliado** e vira fatura.
+
+Em paralelo, o sistema cuida da manutenção preventiva, do cadastro de peças, do almoxarifado e da
+compra de peças, e oferece indicadores, alertas e automações.
+
+## O que o sistema faz
+
+A tabela usa os nomes que aparecem no menu.
+
+| Área | O que faz |
+|---|---|
+| Início | Resumo do dia: checklists feitos e reprovados, não conformidades críticas, ativos bloqueados, ativos sem checklist |
+| Formulários | Editor de formulários de checklist com seções e 30 tipos de questão; versões; duplicar; exportar e importar em arquivo; link de preenchimento |
+| Dados da operação | Lista de checklists realizados, com gráfico, filtros, fotos, assinatura, local, PDF e exportação em planilha |
+| Não conformidades | Problemas apontados nos checklists, com gravidade e situação; criação de O.S. a partir deles |
+| Serviços | Ordens de serviço por etapa, com apontamentos, responsáveis, O.S. pai e filha, SOS e histórico |
+| Gestão diária | Quadro Kanban das O.S., com tarefas, comentários, etiquetas, data de entrega, metas e vagas por etapa |
+| Oficina externa | Envio da O.S. a uma oficina por link; diagnóstico e orçamento pela oficina; aprovação item a item; execução, notas fiscais e assinatura |
+| Financeiro | Conciliação das O.S. concluídas por oficina e faturas |
+| Preventiva | Planos de manutenção preventiva e régua com quatro situações: em dia, prevista, perto de vencer e vencida |
+| Peças | Cadastro de peças e listas de peças |
+| Almoxarifado | Estoque por local, entradas e saídas, solicitações e inventário |
+| Aquisição de Peças | Pedido de compra, aprovação por alçada, cotação com fornecedor por link e recebimento no estoque |
+| Orquestrador | Robôs: regras do tipo “quando acontecer isto, se valer aquilo, faça isto” |
+| Indicadores e Visão histórica | Painéis sobre vistorias, não conformidades, ativos e operadores |
+| Alertas | Regras de alerta e avisos dentro do sistema |
+| Ativos | Cadastro de veículos e equipamentos, bloqueio, linha do tempo e código QR |
+| Configurações | Usuários, filiais, aparência, prazo de guarda dos dados, auditoria, integrações e a Central de controle |
+
+### Central de controle
+
+O administrador da empresa liga e desliga módulos e funções do sistema, sem depender do fornecedor.
+São 28 itens que podem ser ligados ou desligados. Toda mudança passa por rascunho e só vale depois
+de publicada, com motivo escrito e confirmação por senha; fica registrado quem mudou, quando e por
+quê, e é possível voltar a uma versão anterior. Desligar uma função não apaga dados: ela some do
+menu e deixa de responder até ser religada.
+
+### Duas funções com nome que pede esclarecimento
+
+- **Assistente de dados.** Responde perguntas sobre os indicadores traduzindo a pergunta, por regras
+  fixas, para uma consulta entre métricas e agrupamentos de uma lista fechada, e mostra como
+  interpretou a pergunta. Não é um assistente de conversa livre.
+- **Inspeção por imagem.** Avalia a qualidade das fotos enviadas — ilegível, baixa resolução, muito
+  escura, estourada ou borrada — para barrar foto que não serve de evidência. Não reconhece avaria
+  nem peça.
+
+## Quem usa e como
+
+### Perfis
+
+| Perfil | O que alcança |
+|---|---|
+| Condutor | Responde checklists pelo aplicativo |
+| Vistoriador | Responde checklists pelo aplicativo |
+| Consulta | Vê as telas de gestão, sem alterar |
+| Gestor | Opera o dia a dia: O.S., oficina, estoque, compras |
+| Administrador | Tudo o que o gestor faz, mais usuários, configurações, segurança e a Central de controle |
+
+Uma pessoa pode ter perfis diferentes em filiais diferentes. Condutor e vistoriador não entram nas
+telas de gestão.
+
+### Três portas de entrada
+
+- **O site**, para a gestão. Funciona em qualquer navegador atual, sem instalação.
+- **O aplicativo de celular**, para condutores e vistoriadores responderem checklists, inclusive sem
+  sinal: as respostas ficam guardadas no aparelho e são enviadas quando a conexão volta.
+- **Os links**, para quem não tem usuário: a pessoa que responde um checklist avulso, a oficina, o
+  fornecedor e quem aprova um orçamento. Cada link vale por um prazo e pode ser cancelado.
+
+## Como o sistema é construído
+
+```
+aplicativo de celular ─┐
+site                   ├─ conexão segura ─►  servidor  ─►  banco de dados
+páginas por link       ┘                        │      ─►  armazenamento de arquivos
+                                                └────────►  cache (sessões e limites)
+```
+
+| Peça | Tecnologia | Papel |
+|---|---|---|
+| Servidor | Go | Regras de negócio; única peça que acessa o banco |
+| Site | React | Telas da gestão e páginas abertas por link |
+| Aplicativo | Expo (React Native) | Vistoria em campo, com funcionamento sem sinal |
+| Banco de dados | PostgreSQL 17 | Todos os dados do sistema |
+| Cache | Redis | Sessões, limites de uso e avisos ao vivo |
+| Arquivos | Armazenamento compatível com o padrão S3 | Fotos, assinaturas, notas fiscais e logos |
+
+São tecnologias de código aberto e de uso corrente; o sistema não depende de um fornecedor de nuvem
+específico. Hoje ele roda no Google Cloud (Cloud Run, Cloud SQL e Cloud Storage), na região de São
+Paulo.
+
+O sistema atende várias empresas na mesma instalação. A separação entre elas é feita pelo próprio
+banco de dados, que só entrega a cada pedido as linhas da empresa de quem pediu. Essa barreira não
+depende de cada tela ou consulta ter sido escrita corretamente: ela vale para todas.
+
+## Segurança
+
+O que o sistema faz hoje, conferido no código:
+
+| Assunto | Como é |
+|---|---|
+| Senhas | Guardadas com Argon2id, um método próprio para senhas; o sistema não tem como ler a senha de ninguém |
+| Tentativas de entrada | Limite de tentativas por minuto e bloqueio progressivo da conta: 1 minuto depois de 5 erros, 5 minutos depois de 10, 15 minutos depois de 15 |
+| Sessão no site | Encerra depois de 12 horas sem uso e, em qualquer caso, depois de 7 dias |
+| Mudança de acesso | Trocar os perfis de um usuário, suspendê-lo ou redefinir a senha encerra na hora todas as sessões dele |
+| Isolamento entre empresas | Feito pelo banco de dados, linha a linha |
+| Links para terceiros | O código do link não fica guardado no sistema, só um resumo dele; todo link tem validade, pode ser cancelado e tem limite de uso por minuto |
+| Aprovação de orçamento | Pode exigir um segundo código, gerado por aplicativo autenticador no celular |
+| Arquivos | Enviados e lidos por endereços temporários, que valem 15 minutos; o armazenamento não é público |
+| Trilha de auditoria | Registra as ações relevantes — convites, mudanças de perfil, bloqueios, publicações da Central de controle, revelação de dado protegido — e só o administrador a consulta |
+| Avisos para outros sistemas | Cada aviso sai assinado, para o sistema de destino confirmar de onde veio |
+
+## Dados pessoais e LGPD
+
+### Que dados de pessoas o sistema guarda
+
+Nome, e-mail e senha (de forma ilegível) dos usuários; número da CNH e documento dos condutores;
+nome, e-mail e telefone de quem responde um checklist por link; assinaturas; fotos, que podem
+mostrar pessoas; e o local onde cada vistoria começou e terminou.
+
+### O que o sistema faz para protegê-los
+
+- **Campos cifrados.** O número da CNH, o documento do condutor e as respostas marcadas como
+  sigilosas são guardados cifrados. Quem tiver acesso só ao banco de dados não os lê.
+- **Resposta sigilosa.** Uma questão do formulário pode ser marcada como sigilosa. A resposta fica
+  protegida na tela, no PDF e nas planilhas. Para vê-la, o administrador precisa escrever uma
+  justificativa, e o acesso fica registrado: quem viu, quando e por quê.
+- **Prazo de guarda.** Cada empresa define por quanto tempo guarda as evidências, de 30 a 3.650
+  dias (o padrão é 730). Vencido o prazo, o sistema apaga sozinho as fotos e assinaturas dos
+  checklists antigos e remove o local registrado. Os números e indicadores permanecem.
+
+### O que o sistema ainda não faz
+
+- Não há função para apagar ou anonimizar os dados de uma pessoa a pedido dela. Hoje isso teria de
+  ser feito pela equipe técnica, diretamente no banco.
+- O servidor sabe entregar a um usuário os dados da própria conta, mas ainda não há botão para isso
+  no site nem no aplicativo.
+- A proteção de resposta sigilosa cobre texto e número. A foto e a assinatura de uma questão
+  sigilosa não são protegidas.
+- A exportação em planilha e a geração de PDF não ficam registradas na trilha de auditoria; só a
+  exportação em formato CSV fica.
+- A trilha de auditoria não tem trava contra alteração por quem tenha acesso direto de escrita ao
+  banco de dados.
+
+## Integrações
+
+- **Avisos para outros sistemas (webhooks).** O HyperFleet avisa um endereço do cliente quando
+  acontece um destes oito eventos: checklist enviado; não conformidade aberta, resolvida ou
+  descartada; ativo bloqueado ou desbloqueado; O.S. criada ou concluída. Cada aviso é assinado e,
+  se o destino estiver fora do ar, é reenviado até seis vezes ao longo de algumas horas.
+- **Exportações.** Checklists em planilha e em CSV; checklist individual em PDF; formulário em
+  arquivo, para levar de uma empresa a outra.
+- **Importação por planilha** de ativos e de condutores, com modelo para baixar.
+- **Entrada com a conta Microsoft.** Há suporte no sistema; nunca foi ligado a um diretório de
+  verdade e precisa ser configurado e testado antes do uso.
+
+## Situação da entrega
+
+### O ambiente que existe hoje
+
+Há um ambiente publicado, de **demonstração**, com empresas e dados fictícios. Ele serve para
+conhecer o sistema. **Não é um ambiente de produção e não deve receber dados reais.**
+
+### O que foi verificado
+
+Os caminhos abaixo foram percorridos de ponta a ponta num navegador, com cliques, como um usuário faria:
+
+- criar um formulário, colar as questões e publicar;
+- gerar o link, responder pelo celular com foto e assinatura, e ver o checklist chegar na lista;
+- criar a O.S. a partir da não conformidade e acompanhá-la no quadro;
+- o ciclo completo da oficina: link, diagnóstico e orçamento, aprovação, execução, notas e assinatura;
+- conciliar o serviço e ver a fatura;
+- desligar e religar um módulo na Central de controle;
+- criar um robô.
+
+Além disso, 39 das 40 telas do site abrem sem erro no ambiente publicado; a que acusa é a de entrada
+com a conta Microsoft, que não está configurada.
+
+### O que existe e ainda não foi verificado no uso
+
+Estas funções têm código e, na maioria, testes automáticos, mas não foram percorridas de ponta a ponta:
+
+- o **aplicativo de celular** não foi instalado nem testado num aparelho nesta fase;
+- compra de peças: pedido, aprovação, cotação com fornecedor e recebimento;
+- marcar fatura como paga e cancelar fatura;
+- arrastar um cartão no quadro com o mouse (mover pelo menu do cartão foi verificado);
+- um robô criado pela tela disparar numa situação real;
+- receber um aviso de integração num sistema de destino;
+- abrir uma O.S. preventiva a partir de um plano.
+
+### O que precisa ser feito antes do uso real
+
+| Item | Por quê |
+|---|---|
+| Ambiente de produção próprio | O ambiente atual é de demonstração |
+| Envio de e-mail | Não está contratado. Convites de usuário, redefinição de senha e links por e-mail não saem; hoje os links são copiados da tela |
+| Validação do aplicativo de celular em aparelhos | Ainda não feita |
+| Recriar os formulários da empresa | Os formulários usados no sistema anterior não foram trazidos; são recriados no editor, onde é possível colar uma lista de questões de uma vez |
+| Endereço próprio (domínio) | O endereço atual é provisório |
+| Monitoramento e ensaio de restauração de backup | Os backups diários existem; a restauração nunca foi ensaiada e não há alerta de queda |
+| Configurar a entrada com a conta Microsoft, se for usada | Nunca foi ligada a um diretório de verdade |
+
+### O que o sistema não tem
+
+Para que não fique dúvida sobre o escopo: não há vários quadros Kanban por tipo de processo; não há
+quadro próprio da preventiva no Kanban; não há anexo nas movimentações de estoque; e não há
+comparação de preços entre distribuidores.
+
+## Palavras usadas neste documento
+
+| Palavra | Significado |
+|---|---|
+| Ativo | Veículo ou equipamento vistoriado |
+| Apontamento | Cada problema a resolver dentro de uma O.S. |
+| Central de controle | Tela onde o administrador liga e desliga módulos e funções |
+| Checklist | Um formulário respondido |
+| Filial | Unidade da empresa |
+| Formulário | O modelo do checklist, com suas questões |
+| Não conformidade | Resposta reprovada num checklist, que pede providência |
+| O.S. | Ordem de serviço |
+| Questão | Cada pergunta de um formulário |
+| Regulação | Aprovação, item a item, do orçamento enviado pela oficina |
+| Robô | Regra de automação: um gatilho, condições e ações |

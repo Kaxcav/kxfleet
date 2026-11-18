@@ -150,8 +150,8 @@ registrado; as respostas e os indicadores permanecem (`RunRetention` em
 ### Pedido de dados do titular
 
 A operação `/v1/me/export` devolve os dados da conta e os vínculos do próprio usuário (`ExportMe` em
-`apps/api/internal/identity/handlers.go`). Não há rotina para apagar ou anonimizar uma pessoa a
-pedido.
+`apps/api/internal/identity/handlers.go`). Nenhuma tela do site nem do aplicativo chama essa operação
+hoje. Não há rotina para apagar ou anonimizar uma pessoa a pedido.
 
 ## Trilha de auditoria
 

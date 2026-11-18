@@ -191,6 +191,18 @@ def add_table(doc: Document, rows: list[list[str]]) -> None:
             add_inline(p, row[j] if j < len(row) else "", size=9.5, bold=(i == 0))
             if i == 0:
                 shade(cell, "E8EEF5")
+    # largura das colunas proporcional ao texto mais longo de cada uma (entre 16% e 62% da página)
+    plain = lambda t: re.sub(r"[*`]|\]\([^)]*\)|\[", "", t)
+    longest = [max((len(plain(r[j])) if j < len(r) else 0) for r in rows) for j in range(cols)]
+    weights = [min(max(n, 8), 70) for n in longest]
+    total = float(sum(weights))
+    shares = [min(max(w / total, 0.16), 0.62) for w in weights]
+    norm = sum(shares)
+    table.autofit = False
+    for j in range(cols):
+        width = Cm(16.4 * shares[j] / norm)
+        for i in range(len(rows)):
+            table.cell(i, j).width = width
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
 
 
