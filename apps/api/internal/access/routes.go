@@ -134,6 +134,7 @@ var pathRules = []PathRule{
 	{"", "/ops/part-lists/**", all(KeyPecas)},
 
 	{"", "/ops/stock-items", all(KeyAlmoxarifado)},
+	{"", "/ops/stock-items/**", all(KeyAlmoxarifado)},
 	{"POST", "/ops/stock/replenishment", anyOf(KeyAlmoxarifado, KeyAquisicoes)},
 	{"", "/ops/stock/**", all(KeyAlmoxarifado)},
 
