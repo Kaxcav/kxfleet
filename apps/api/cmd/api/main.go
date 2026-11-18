@@ -165,7 +165,7 @@ func run() error {
 	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion, emailSender)
 	opsSvc.SetPolicy(accessSvc)
 
-	runner := metrics.NewRunner(pools, metricsSvc, alertEngine, notifSvc, opsSvc.RobotConsumer())
+	runner := metrics.NewRunner(pools, metricsSvc, alertEngine, notifSvc, opsSvc.RobotConsumer(), opsSvc.IntegrationConsumer())
 	runner.AddVolatile(metricsSvc.NewSSEForwarder())
 
 	if cfg.APIInstances > 1 {
@@ -185,6 +185,7 @@ func run() error {
 	go metricsSvc.RunTickers(shutdownCtx, alertEngine)
 	go notifSvc.RunQueue(shutdownCtx)
 	go opsSvc.RunRobots(shutdownCtx)
+	go opsSvc.RunIntegrationDispatcher(shutdownCtx)
 	if cfg.APIInstances > 1 {
 		go metricsSvc.Hub().RunRedisBridge(shutdownCtx)
 	}
