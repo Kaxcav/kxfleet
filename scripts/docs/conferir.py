@@ -132,7 +132,7 @@ def check(path: Path, env: set[str], routes: list[re.Pattern[str]], tasks: set[s
                     problems.append(f"{where}: caminho não existe: `{first}`")
             # rota
             m = re.match(r"^(?:GET|POST|PUT|PATCH|DELETE)?\s*(/v1/[^\s?]*|/healthz|/readyz)", t)
-            if m:
+            if m and "*" not in m.group(1):   # /v1/* é curinga de texto, não rota
                 route = m.group(1).rstrip("/") or "/"
                 normal = re.sub(r"(\$[a-zA-Z_]+|:[a-zA-Z_]+|<[^>]+>)", "{x}", route)
                 if not normal.endswith("…") and "..." not in normal and not any(p.match(normal) for p in routes):
