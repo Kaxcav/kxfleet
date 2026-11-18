@@ -12,7 +12,10 @@ Acusa, com arquivo e linha:
   - função, tipo, constante, tabela ou coluna citada entre crases que não aparece no código;
   - `task <nome>` que não está no Taskfile.yml;
   - link relativo de Markdown que não leva a lugar nenhum;
-  - nome que não pode aparecer (o da plataforma anterior), fora de caminho de arquivo.
+  - nome que não pode aparecer (o da plataforma anterior), fora de caminho de arquivo;
+  - nos documentos do cliente (docs/cliente/): nome de tela, botão ou campo em negrito que não
+    aparece nem no inventário das telas nem no código do site ou do aplicativo; palavra de
+    programação; imagem que não existe.
 
 Sai com código 1 se houver qualquer apontamento. Precisa de Go no PATH (lê as rotas pelo docgen).
 """
@@ -121,6 +124,46 @@ def looks_like_identifier(token: str) -> bool:
     return "_" in core or "." in core or ":" in core or any(c.isupper() for c in core[1:])
 
 
+JARGON = re.compile(r"\b(API|endpoint|payload|tenant|token|kxfleet|backend|frontend)\b", re.I)
+BOLD = re.compile(r"\*\*([^*\n]+)\*\*")
+NOT_UI = {"atenção", "dica", "importante", "observação", "nota", "exemplo", "hyperfleet", "não", "sem volta"}
+
+
+def ui_corpus() -> str:
+    """Texto do inventário das telas e do código das telas, para conferir nomes citados no manual."""
+    parts = []
+    inv = ROOT / "docs" / "cliente" / "inventario-telas.json"
+    if inv.exists():
+        parts.append(inv.read_text(encoding="utf-8"))
+    for base in ("apps/web/src", "apps/mobile/app", "apps/mobile/src", "packages/ui/src", "apps/api/internal/access"):
+        for f in (ROOT / base).rglob("*"):
+            if f.is_file() and f.suffix in {".ts", ".tsx", ".json", ".go"} and "node_modules" not in f.parts:
+                parts.append(f.read_text(encoding="utf-8", errors="ignore"))
+    return re.sub(r"\s+", " ", " ".join(parts))
+
+
+def check_client(path: Path, corpus: str) -> list[str]:
+    problems: list[str] = []
+    rel = path.relative_to(ROOT).as_posix()
+    lower = corpus.lower()
+    base = ROOT / "docs" / "cliente"
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        where = f"{rel}:{n}"
+        for m in JARGON.finditer(re.sub(r"`[^`]*`|\]\([^)]*\)", "", line)):
+            problems.append(f"{where}: palavra de programação em documento do cliente: {m.group(0)}")
+        for target in re.findall(r"!\[[^\]]*\]\(([^)\s]+)\)", line):
+            if not (base / target).exists():
+                problems.append(f"{where}: imagem não existe: {target}")
+        for bold in (BOLD.findall(line) if ("manual" in path.relative_to(ROOT).parts or path.name == "manual-de-uso.md") else []):
+            for name in re.split(r"\s*(?:→|>|/)\s*", bold):
+                name = name.strip().strip(".:,;!?").strip()
+                if len(name) < 3 or name.lower() in NOT_UI or re.fullmatch(r"[\d.,% ]+", name):
+                    continue
+                if name not in corpus and name.lower() not in lower:
+                    problems.append(f"{where}: nome em negrito não encontrado nas telas: “{name}”")
+    return problems
+
+
 def known_tasks() -> set[str]:
     return set(re.findall(r"^  ([a-z][a-z0-9:_-]*):\s*$", (ROOT / "Taskfile.yml").read_text(encoding="utf-8"), re.M))
 
@@ -209,7 +252,13 @@ def main() -> None:
     files = targets(sys.argv[1:])
     env, routes, tasks, words = known_env(), known_routes(), known_tasks(), known_identifiers()
     problems: list[str] = []
+    corpus = None
     for f in files:
+        if "cliente" in f.relative_to(ROOT).parts:
+            corpus = corpus or ui_corpus()
+            problems += check_client(f, corpus)
+            if "manual" in f.relative_to(ROOT).parts:
+                continue  # capítulos do manual: imagens e links valem a partir de docs/cliente
         problems += check(f, env, routes, tasks, words)
     for p in problems:
         print(p)
