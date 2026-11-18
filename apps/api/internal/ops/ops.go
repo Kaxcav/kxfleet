@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/google/uuid"
+
+	"kxfleet/api/internal/access"
 	"kxfleet/api/internal/platform/auth"
 	kxdb "kxfleet/api/internal/platform/db"
 )
@@ -505,6 +508,16 @@ type Service struct {
 	fieldKeyVersion string
 	email           EmailSender
 	photos          PhotoFetcher
+	policy          access.Reader
+}
+
+// SetPolicy injeta o leitor da política da Central de controle (chaves ia.abrir_nc
+// e auto.robos aplicadas nos serviços). Opcional: sem ele tudo fica ligado.
+func (s *Service) SetPolicy(r access.Reader) { s.policy = r }
+
+// keyEnabled lê a chave na política do tenant do escopo.
+func (s *Service) keyEnabled(ctx context.Context, tenantID uuid.UUID, key string) (bool, error) {
+	return access.Enabled(ctx, s.policy, tenantID, key)
 }
 
 // SetPhotoFetcher injeta o leitor de objetos do storage (S3/R2) usado pela IA

@@ -13,6 +13,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
+	"kxfleet/api/internal/access"
 	"kxfleet/api/internal/catalog"
 	"kxfleet/api/internal/checklist"
 	"kxfleet/api/internal/demo"
@@ -163,7 +164,14 @@ func run() error {
 		go metricsSvc.Hub().RunRedisBridge(shutdownCtx)
 	}
 
+	// Central de controle: leitor da política (chaves liga/desliga) compartilhado pelos módulos.
+	accessSvc := access.NewService(pools)
+	catSvc.SetPolicy(accessSvc)
+	clSvc.SetPolicy(accessSvc)
+	alertEngine.SetPolicy(accessSvc)
+
 	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion, emailSender)
+	opsSvc.SetPolicy(accessSvc)
 	opsSvc.SetPhotoFetcher(s3Client.GetBytes)
 	handler, err := identity.NewMux(svc, identity.MuxDeps{
 		Catalog:       catalog.NewAPI(catSvc),
@@ -172,6 +180,7 @@ func run() error {
 		Notifications: notifAPI,
 		Demo:          demo.NewAPI(demoSvc, cfg.DemoMode),
 		Ops:           ops.NewAPI(opsSvc),
+		Access:        access.NewAPI(accessSvc),
 		Stream:        metricsSvc.StreamHandler(),
 		Readyz:        metricsSvc.ReadyzHandler(),
 	})

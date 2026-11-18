@@ -43,6 +43,7 @@ import (
 	"github.com/xuri/excelize/v2"
 
 	kxdb "kxfleet/api/db"
+	"kxfleet/api/internal/access"
 	"kxfleet/api/internal/catalog"
 	"kxfleet/api/internal/checklist"
 	"kxfleet/api/internal/identity"
@@ -206,6 +207,8 @@ func newTestEnv(t *testing.T) *testEnv {
 	})
 	clSvc := checklist.NewService(checklist.Deps{Pools: pools, S3: kxs3.New(s3Cfg),
 		FieldKey: mustDecodeKey(t), FieldKeyVersion: "k1"})
+	// Central de controle ligada em TODA a suíte: sem política publicada nada pode mudar.
+	clSvc.SetPolicy(access.NewService(pools))
 	mux, err := identity.NewMux(idSvc, identity.MuxDeps{
 		Catalog:   catalog.NewAPI(catSvc),
 		Checklist: checklist.NewAPI(clSvc),

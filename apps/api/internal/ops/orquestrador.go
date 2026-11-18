@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"kxfleet/api/internal/access"
 	kxdb "kxfleet/api/internal/platform/db"
 )
 
@@ -167,6 +168,22 @@ func (s *Service) ExecuteRobot(ctx context.Context, scope kxdb.Scope, id string)
 			Executed: false,
 			Affected: 0,
 			Detail:   "robô desabilitado",
+		}, nil
+	}
+
+	// Central de controle (auto.robos, filha de mod.orquestrador): nenhum robô executa.
+	// A rota já recusa com module_disabled; aqui é a segunda trava, para qualquer
+	// outro chamador do serviço.
+	on, err := s.keyEnabled(ctx, scope.TenantID, access.KeyAutoRobos)
+	if err != nil {
+		return RobotRunResult{}, err
+	}
+	if !on {
+		return RobotRunResult{
+			Robot:    robot,
+			Executed: false,
+			Affected: 0,
+			Detail:   "execução de robôs desligada pela Central de controle",
 		}, nil
 	}
 

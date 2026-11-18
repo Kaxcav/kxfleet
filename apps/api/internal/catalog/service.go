@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"kxfleet/api/internal/access"
 	genapi "kxfleet/api/internal/gen/api"
 	"kxfleet/api/internal/platform/auth"
 	kxdb "kxfleet/api/internal/platform/db"
@@ -85,7 +86,12 @@ type Service struct {
 	fieldKey        []byte
 	fieldKeyVersion string
 	cfg             Config
+	policy          access.Reader
 }
+
+// SetPolicy injeta o leitor da política da Central de controle: /sync/reference
+// passa a devolver a projeção `access`. Opcional: sem ele o campo é omitido.
+func (s *Service) SetPolicy(r access.Reader) { s.policy = r }
 
 func NewService(d Deps) *Service {
 	fieldKeyVersion := d.FieldKeyVersion

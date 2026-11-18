@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"kxfleet/api/internal/access"
 	genapi "kxfleet/api/internal/gen/api"
 	dbgen "kxfleet/api/internal/gen/db"
 	"kxfleet/api/internal/platform/events"
@@ -133,9 +135,12 @@ func (s *Service) IngestBatch(ctx context.Context, p httpx.Principal, req *genap
 	}
 
 	result := &genapi.SyncBatchResult{Accepted: []genapi.SyncAccepted{}, Rejected: []genapi.SyncRejected{}}
+	// Central de controle: UMA leitura da política por requisição. Falha de leitura
+	// nunca derruba o checklist: as automações com chave valem desligadas.
+	auto := s.automations(ctx, tenantID)
 	for i := range req.Checklists {
 		cl := &req.Checklists[i]
-		accepted, rej, err := s.ingestOne(ctx, p, tenantID, req.DeviceId, cl)
+		accepted, rej, err := s.ingestOne(ctx, p, tenantID, req.DeviceId, cl, auto)
 		if err != nil {
 			// erro inesperado: rollback daquele checklist (os irmãos já
 			// commitados ficam) e 500 geral — sem linha em sync_batches.
@@ -184,9 +189,37 @@ func (s *Service) IngestBatch(ctx context.Context, p httpx.Principal, req *genap
 	return result, nil
 }
 
+// ingestAutomations diz quais automações da ingestão estão ligadas na Central de
+// controle (auto.os_por_apontamento, auto.campo_customizado, auto.bloqueio_veiculo).
+type ingestAutomations struct {
+	osPorApontamento bool
+	campoCustomizado bool
+	bloqueioVeiculo  bool
+}
+
+// automations lê a política do tenant. Sem leitor configurado: tudo ligado (como
+// antes da central). Erro de leitura: automações DESLIGADAS naquele lote, erro
+// registrado — só o essencial acontece e o checklist é aceito normalmente.
+func (s *Service) automations(ctx context.Context, tenantID uuid.UUID) ingestAutomations {
+	if s.policy == nil {
+		return ingestAutomations{true, true, true}
+	}
+	pol, err := s.policy.Policy(ctx, tenantID)
+	if err != nil {
+		slog.ErrorContext(ctx, "ingestão: política ilegível; automações com chave tratadas como desligadas",
+			"tenant_id", tenantID.String(), "err", err)
+		return ingestAutomations{}
+	}
+	return ingestAutomations{
+		osPorApontamento: pol.Enabled(access.KeyAutoOSApontamento),
+		campoCustomizado: pol.Enabled(access.KeyAutoCampoCustom),
+		bloqueioVeiculo:  pol.Enabled(access.KeyAutoBloqueio),
+	}
+}
+
 // ingestOne processa um checklist em transação própria. Devolve accepted OU
 // rejected (RejectError de validação); erro inesperado aborta o batch.
-func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, deviceID uuid.UUID, cl *genapi.SyncChecklist) (*genapi.SyncAccepted, *genapi.SyncRejected, error) {
+func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, deviceID uuid.UUID, cl *genapi.SyncChecklist, auto ingestAutomations) (*genapi.SyncAccepted, *genapi.SyncRejected, error) {
 	var accepted *genapi.SyncAccepted
 	var rejected *genapi.SyncRejected
 
@@ -275,8 +308,10 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 		currentCats := CurrentCategories(compiled, cl.Items, catRefs)
 		ncPlans = ApplyCurrentCategory(ncPlans, currentCats)
 		soPlans := map[string]ServiceOrderPlan{}
-		for _, sp := range PlanServiceOrders(compiled, cl.Items, currentCats, catRefs) {
-			soPlans[sp.ItemCode] = sp
+		if auto.osPorApontamento { // auto.os_por_apontamento: desligada, a NC abre e a O.S. não
+			for _, sp := range PlanServiceOrders(compiled, cl.Items, currentCats, catRefs) {
+				soPlans[sp.ItemCode] = sp
+			}
 		}
 
 		// days_since_prev: último checklist do veículo primário, em dias
@@ -466,12 +501,14 @@ func (s *Service) ingestOne(ctx context.Context, p httpx.Principal, tenantID, de
 
 		// gatilho update_custom_field_code (SPEC §5), mesma tx; item confidencial
 		// nunca dispara
-		if err := applyCustomFieldTriggers(ctx, q, tenantID, p.UserID, checklistID, primary.ID, rules, cl.Items); err != nil {
-			return err
+		if auto.campoCustomizado { // auto.campo_customizado: desligada, não toca odômetro nem campos
+			if err := applyCustomFieldTriggers(ctx, q, tenantID, p.UserID, checklistID, primary.ID, rules, cl.Items); err != nil {
+				return err
+			}
 		}
 
 		// bloqueio automático (decisão #8: só active→blocked emite evento)
-		if blockItem != "" {
+		if blockItem != "" && auto.bloqueioVeiculo { // auto.bloqueio_veiculo: desligada, a NC abre e o veículo não bloqueia
 			blocked, err := q.BlockVehicleIfActive(ctx, primary.ID)
 			if err == nil {
 				if err := events.Emit(ctx, tx, events.Event{

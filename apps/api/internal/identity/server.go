@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
+	"kxfleet/api/internal/access"
 	"kxfleet/api/internal/catalog"
 	"kxfleet/api/internal/checklist"
 	"kxfleet/api/internal/demo"
@@ -32,7 +33,10 @@ type MuxDeps struct {
 	Notifications *notifications.API
 	Demo          *demo.API
 	Ops           *ops.API
-	Stream        http.Handler // SSE /v1/stream (fora do strict: resposta é fluxo)
+	// Access: Central de controle (rotas access* + portões das chaves). nil = sem
+	// central: rotas access* caem no 501 e nenhum portão é montado (tudo ligado).
+	Access *access.API
+	Stream       http.Handler // SSE /v1/stream (fora do strict: resposta é fluxo)
 	Readyz        http.Handler // GET /readyz (operacional, sem auth)
 }
 
@@ -49,6 +53,7 @@ type combinedHandlers struct {
 	m  *metrics.API
 	n  *notifications.API
 	d  *demo.API
+	ac *access.API
 }
 
 // NewMux monta o router completo da API (middlewares httpx + rotas strict
@@ -81,8 +86,15 @@ func NewMux(svc *Service, d MuxDeps) (http.Handler, error) {
 
 	v1 := chi.NewRouter()
 	if d.Ops != nil {
-		v1.Mount("/public/ext", d.Ops.PublicRoutes())
-		v1.With(svc.Authenticate, svc.ReadRateLimit).Mount("/ops", d.Ops.Routes())
+		public := []func(http.Handler) http.Handler{}
+		opsChain := []func(http.Handler) http.Handler{svc.Authenticate, svc.ReadRateLimit}
+		if d.Access != nil {
+			// portões da Central de controle: portais por token e rotas /ops por padrão de rota
+			public = append(public, d.Access.Service().PublicMiddleware(d.Ops.PortalTenant))
+			opsChain = append(opsChain, d.Access.Service().OpsMiddleware())
+		}
+		v1.With(public...).Mount("/public/ext", d.Ops.PublicRoutes())
+		v1.With(opsChain...).Mount("/ops", d.Ops.Routes())
 	}
 
 	vr := chi.NewRouter()
@@ -92,9 +104,14 @@ func NewMux(svc *Service, d MuxDeps) (http.Handler, error) {
 
 	handlers := combinedHandlers{
 		Handlers: NewHandlers(svc), API: d.Catalog,
-		cl: d.Checklist, m: d.Metrics, n: d.Notifications, d: d.Demo,
+		cl: d.Checklist, m: d.Metrics, n: d.Notifications, d: d.Demo, ac: d.Access,
 	}
-	strict := genapi.NewStrictHandlerWithOptions(handlers, []genapi.StrictMiddlewareFunc{injectHTTPParts},
+	strictMiddlewares := []genapi.StrictMiddlewareFunc{injectHTTPParts}
+	if d.Access != nil {
+		// portão das rotas do OpenAPI por operationId (chaves da Central de controle)
+		strictMiddlewares = append(strictMiddlewares, d.Access.Service().StrictMiddleware())
+	}
+	strict := genapi.NewStrictHandlerWithOptions(handlers, strictMiddlewares,
 		genapi.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 				httpx.BadRequest(w, r, httpx.CodeValidationFailed, err.Error())
@@ -348,10 +365,75 @@ func (c combinedHandlers) DemoLive(ctx context.Context, request genapi.DemoLiveR
 	return c.d.DemoLive(ctx, request)
 }
 
+// --- forwarders do módulo access (nil → 501) ---
+
 // injectHTTPParts transporta request/writer originais aos handlers strict
 // (Set-Cookie, IP de auditoria).
 func injectHTTPParts(f genapi.StrictHandlerFunc, _ string) genapi.StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return f(httpx.WithHTTPParts(ctx, httpx.HTTPParts{Request: r, Writer: w}), w, r, request)
 	}
+}
+
+func (c combinedHandlers) GetAccessCatalog(ctx context.Context, request genapi.GetAccessCatalogRequestObject) (genapi.GetAccessCatalogResponseObject, error) {
+	if c.ac == nil {
+		return nil, errNotImplemented
+	}
+	return c.ac.GetAccessCatalog(ctx, request)
+}
+
+func (c combinedHandlers) GetMyAccess(ctx context.Context, request genapi.GetMyAccessRequestObject) (genapi.GetMyAccessResponseObject, error) {
+	if c.ac == nil {
+		return nil, errNotImplemented
+	}
+	return c.ac.GetMyAccess(ctx, request)
+}
+
+func (c combinedHandlers) GetAccessPolicy(ctx context.Context, request genapi.GetAccessPolicyRequestObject) (genapi.GetAccessPolicyResponseObject, error) {
+	if c.ac == nil {
+		return nil, errNotImplemented
+	}
+	return c.ac.GetAccessPolicy(ctx, request)
+}
+
+func (c combinedHandlers) PutAccessPolicyDraft(ctx context.Context, request genapi.PutAccessPolicyDraftRequestObject) (genapi.PutAccessPolicyDraftResponseObject, error) {
+	if c.ac == nil {
+		return nil, errNotImplemented
+	}
+	return c.ac.PutAccessPolicyDraft(ctx, request)
+}
+
+func (c combinedHandlers) DeleteAccessPolicyDraft(ctx context.Context, request genapi.DeleteAccessPolicyDraftRequestObject) (genapi.DeleteAccessPolicyDraftResponseObject, error) {
+	if c.ac == nil {
+		return nil, errNotImplemented
+	}
+	return c.ac.DeleteAccessPolicyDraft(ctx, request)
+}
+
+func (c combinedHandlers) PublishAccessPolicyDraft(ctx context.Context, request genapi.PublishAccessPolicyDraftRequestObject) (genapi.PublishAccessPolicyDraftResponseObject, error) {
+	if c.ac == nil {
+		return nil, errNotImplemented
+	}
+	return c.ac.PublishAccessPolicyDraft(ctx, request)
+}
+
+func (c combinedHandlers) ListAccessPolicyVersions(ctx context.Context, request genapi.ListAccessPolicyVersionsRequestObject) (genapi.ListAccessPolicyVersionsResponseObject, error) {
+	if c.ac == nil {
+		return nil, errNotImplemented
+	}
+	return c.ac.ListAccessPolicyVersions(ctx, request)
+}
+
+func (c combinedHandlers) GetAccessPolicyVersion(ctx context.Context, request genapi.GetAccessPolicyVersionRequestObject) (genapi.GetAccessPolicyVersionResponseObject, error) {
+	if c.ac == nil {
+		return nil, errNotImplemented
+	}
+	return c.ac.GetAccessPolicyVersion(ctx, request)
+}
+
+func (c combinedHandlers) RestoreAccessPolicyVersion(ctx context.Context, request genapi.RestoreAccessPolicyVersionRequestObject) (genapi.RestoreAccessPolicyVersionResponseObject, error) {
+	if c.ac == nil {
+		return nil, errNotImplemented
+	}
+	return c.ac.RestoreAccessPolicyVersion(ctx, request)
 }

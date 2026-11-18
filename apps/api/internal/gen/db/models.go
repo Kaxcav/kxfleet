@@ -11,6 +11,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AccessPolicyVersion struct {
+	ID           uuid.UUID          `json:"id"`
+	TenantID     uuid.UUID          `json:"tenant_id"`
+	Version      int32              `json:"version"`
+	Status       string             `json:"status"`
+	Document     []byte             `json:"document"`
+	Note         pgtype.Text        `json:"note"`
+	CreatedBy    *uuid.UUID         `json:"created_by"`
+	UpdatedBy    *uuid.UUID         `json:"updated_by"`
+	PublishedBy  *uuid.UUID         `json:"published_by"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+	PublishedAt  pgtype.Timestamptz `json:"published_at"`
+	SupersededAt pgtype.Timestamptz `json:"superseded_at"`
+}
+
 type Acquisition struct {
 	ID                    uuid.UUID          `json:"id"`
 	TenantID              uuid.UUID          `json:"tenant_id"`

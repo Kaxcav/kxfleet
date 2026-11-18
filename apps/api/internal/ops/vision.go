@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"kxfleet/api/internal/access"
 	kxdb "kxfleet/api/internal/platform/db"
 )
 
@@ -343,6 +344,18 @@ func (s *Service) ReviewVisionDetection(ctx context.Context, scope kxdb.Scope, d
 		return VisionDetection{}, validationError("decisão inválida: use confirm ou reject")
 	}
 
+	// Central de controle (ia.abrir_nc): desligada, confirmar a detecção NÃO abre NC
+	// (o achado é confirmado e as NCs já abertas continuam valendo). Lido ANTES da
+	// transação: um erro de leitura não pode abortar a tx da revisão.
+	openNC := true
+	if newStatus == "confirmed" {
+		on, perr := s.keyEnabled(ctx, scope.TenantID, access.KeyIAAbrirNC)
+		if perr != nil {
+			return VisionDetection{}, perr
+		}
+		openNC = on
+	}
+
 	var out VisionDetection
 	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
 		var checklistID uuid.UUID
@@ -363,7 +376,7 @@ func (s *Service) ReviewVisionDetection(ctx context.Context, scope kxdb.Scope, d
 		}
 
 		var ncArg any
-		if newStatus == "confirmed" && severity == "critical" {
+		if newStatus == "confirmed" && severity == "critical" && openNC {
 			var unitID *uuid.UUID
 			var vehicleID uuid.UUID
 			var completedAt time.Time

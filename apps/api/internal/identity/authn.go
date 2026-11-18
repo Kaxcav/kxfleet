@@ -59,6 +59,7 @@ func (s *Service) Authenticate(next http.Handler) http.Handler {
 			authMethod string
 			sessionID  string
 			csrfToken  string
+			sessionAt  time.Time
 		)
 		if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 			claims, err := s.jwt.Verify(strings.TrimPrefix(h, "Bearer "))
@@ -96,6 +97,7 @@ func (s *Service) Authenticate(next http.Handler) http.Handler {
 			authMethod = "cookie"
 			sessionID = id
 			csrfToken = sess.CSRFToken
+			sessionAt = sess.CreatedAt
 		} else {
 			httpx.Unauthorized(w, r, httpx.CodeUnauthorized, "Credencial ausente")
 			return
@@ -109,6 +111,8 @@ func (s *Service) Authenticate(next http.Handler) http.Handler {
 			DeviceID:   deviceID,
 			SessionID:  sessionID,
 			CSRFToken:  csrfToken,
+
+			SessionCreatedAt: sessionAt,
 		}
 		err := s.pools.WithRequestTx(ctx, kxdb.Scope{UserID: userID}, func(tx pgx.Tx) error {
 			q := dbgen.New(tx)

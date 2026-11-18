@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"kxfleet/api/internal/access"
 	"kxfleet/api/internal/platform/auth"
 	kxdb "kxfleet/api/internal/platform/db"
 )
@@ -51,6 +52,45 @@ func externalSubtitle(scope string) string {
 	default:
 		return "Link seguro por token, limitado a este registro."
 	}
+}
+
+// ResolvePortalTenant devolve o tenant dono do token (mesmas regras de validade do
+// ResolveExternalPortal: revogado/expirado não resolve). Serve ao portão da Central
+// de controle; token ou escopo desconhecido → access.ErrPortalNotResolved, e o handler
+// segue respondendo 404/400 como sempre (sem revelar a política).
+func (s *Service) ResolvePortalTenant(ctx context.Context, scope, token string) (uuid.UUID, error) {
+	token = strings.TrimSpace(token)
+	if token == "" || !externalScopes[scope] {
+		return uuid.Nil, access.ErrPortalNotResolved
+	}
+	var query string
+	switch scope {
+	case "os_external":
+		query = `select tenant_id from service_orders where external_token = $1
+		         and external_token_revoked_at is null
+		         and (external_token_expires_at is null or external_token_expires_at > now())`
+	case "quote_supplier":
+		query = `select a.tenant_id from acquisition_invites i
+		         join acquisitions a on a.id = i.acquisition_id
+		         where i.token = $1 and i.revoked_at is null`
+	case "budget_approval_2fa":
+		query = `select tenant_id from budgets where external_token = $1
+		         and external_token_revoked_at is null
+		         and (external_token_expires_at is null or external_token_expires_at > now())`
+	default: // checklist_open e timeline_preview: capability por veículo (qr_code)
+		query = `select tenant_id from vehicles where qr_code = $1`
+	}
+	var tenantID uuid.UUID
+	err := s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, query, token).Scan(&tenantID)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, access.ErrPortalNotResolved
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return tenantID, nil
 }
 
 // ResolveExternalPortal devolve o conteúdo real por trás de um token público.

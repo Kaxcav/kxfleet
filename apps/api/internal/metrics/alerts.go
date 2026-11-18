@@ -24,6 +24,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"kxfleet/api/internal/access"
 	dbgen "kxfleet/api/internal/gen/db"
 	kxdb "kxfleet/api/internal/platform/db"
 	"kxfleet/api/internal/platform/events"
@@ -31,16 +32,37 @@ import (
 
 // AlertEngine é o consumidor "alerts" do runner.
 type AlertEngine struct {
-	pools *kxdb.Pools
+	pools  *kxdb.Pools
+	policy access.Reader
 }
 
 func NewAlertEngine(pools *kxdb.Pools) *AlertEngine { return &AlertEngine{pools: pools} }
+
+// SetPolicy injeta o leitor da política da Central de controle (chave mod.alertas):
+// com o módulo desligado nenhuma regra de alerta dispara. Opcional: sem ele, ligado.
+func (e *AlertEngine) SetPolicy(r access.Reader) { e.policy = r }
+
+// alertsEnabled lê mod.alertas do tenant. Erro de leitura sobe: o consumidor tenta
+// o evento de novo (alerta atrasado é melhor que alerta indevido ou perdido).
+func (e *AlertEngine) alertsEnabled(ctx context.Context, tenantID uuid.UUID) (bool, error) {
+	return access.Enabled(ctx, e.policy, tenantID, access.KeyAlertas)
+}
 
 func (e *AlertEngine) Name() string          { return "alerts" }
 func (e *AlertEngine) StartFromLatest() bool { return false }
 
 // Apply avalia as regras disparadas por evento.
 func (e *AlertEngine) Apply(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, ev dbgen.Event) error {
+	if ev.Type == "nonconformity.opened" || ev.Type == "vehicle.blocked" {
+		// uma leitura da política por evento (pool próprio: não aborta a tx do consumidor)
+		on, err := e.alertsEnabled(ctx, ev.TenantID)
+		if err != nil {
+			return err
+		}
+		if !on {
+			return nil
+		}
+	}
 	switch ev.Type {
 	case "nonconformity.opened":
 		var p nonconformityEventPayload
@@ -215,6 +237,13 @@ func (e *AlertEngine) SweepNoChecklistRules(ctx context.Context) error {
 		return fmt.Errorf("alerts sweep: tenants: %w", err)
 	}
 	for _, t := range tenants {
+		on, err := e.alertsEnabled(ctx, t.ID)
+		if err != nil {
+			return fmt.Errorf("alerts sweep: política: %w", err)
+		}
+		if !on {
+			continue
+		}
 		rules, err := q.ListEnabledAlertRules(ctx, dbgen.ListEnabledAlertRulesParams{
 			TenantID: t.ID, RuleType: pgtype.Text{String: "no_checklist_days", Valid: true},
 		})

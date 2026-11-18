@@ -148,5 +148,6 @@ func (h *API) SyncReference(ctx context.Context, request genapi.SyncReferenceReq
 		cursor = pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true} // carga inicial vazia
 	}
 	out.Cursor = cursor.Time.UTC().Format(time.RFC3339Nano)
+	out.Access = h.svc.accessProjection(ctx, p.ActiveTenantID)
 	return genapi.SyncReference200JSONResponse(out), nil
 }

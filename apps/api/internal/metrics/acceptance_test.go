@@ -106,6 +106,7 @@ type testEnv struct {
 	notifSvc    *notifications.Service
 	mailer      *fakeMailQueue
 	emailAdp    *fakeEmailAdapter
+	alerts      *metrics.AlertEngine
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -220,7 +221,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	return &testEnv{
 		admin: admin, pools: pools, rdb: rdb, server: server, baseURL: server.URL,
 		runner: runner, metricsSvc: metricsSvc, notifSvc: notifSvc,
-		mailer: mailer, emailAdp: emailAdp,
+		mailer: mailer, emailAdp: emailAdp, alerts: alertEngine,
 	}
 }
 

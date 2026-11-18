@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,7 +10,9 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 
+	"kxfleet/api/internal/access"
 	"kxfleet/api/internal/platform/httpx"
 )
 
@@ -18,6 +21,13 @@ type API struct {
 }
 
 func NewAPI(svc *Service) *API { return &API{svc: svc} }
+
+// PortalTenant resolve o tenant dono do token de um portal público (usado pelo
+// portão da Central de controle, que precisa do tenant antes do handler).
+// Token desconhecido/escopo inválido → access.ErrPortalNotResolved.
+func (a *API) PortalTenant(ctx context.Context, scope, token string) (uuid.UUID, error) {
+	return a.svc.ResolvePortalTenant(ctx, scope, token)
+}
 
 func (a *API) Routes() http.Handler {
 	r := chi.NewRouter()
@@ -119,6 +129,8 @@ func writeServiceError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, ErrValidation):
 		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, access.ErrUnavailable):
+		writeError(w, http.StatusServiceUnavailable, "política da Central de controle indisponível")
 	default:
 		writeError(w, http.StatusInternalServerError, "ops: erro interno")
 	}

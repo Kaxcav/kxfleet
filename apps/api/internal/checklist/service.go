@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"kxfleet/api/internal/access"
 	genapi "kxfleet/api/internal/gen/api"
 	dbgen "kxfleet/api/internal/gen/db"
 	"kxfleet/api/internal/platform/auth"
@@ -76,7 +77,12 @@ type Service struct {
 	ObjectFetcher   ObjectFetcher
 	fieldKey        []byte
 	fieldKeyVersion string
+	policy          access.Reader
 }
+
+// SetPolicy injeta o leitor da política da Central de controle (chaves auto.* da
+// ingestão). Opcional: sem ele as automações ficam todas ligadas, como antes.
+func (s *Service) SetPolicy(r access.Reader) { s.policy = r }
 
 func NewService(d Deps) *Service {
 	fieldKeyVersion := d.FieldKeyVersion

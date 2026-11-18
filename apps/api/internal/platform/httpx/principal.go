@@ -3,6 +3,7 @@ package httpx
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -27,6 +28,9 @@ type Principal struct {
 	// SessionID/CSRFToken presentes na autenticação por cookie.
 	SessionID string
 	CSRFToken string
+	// SessionCreatedAt: quando a sessão por cookie foi iniciada (zero em bearer);
+	// usado na confirmação de identidade de contas só com SSO.
+	SessionCreatedAt time.Time
 }
 
 type principalCtxKey struct{}
