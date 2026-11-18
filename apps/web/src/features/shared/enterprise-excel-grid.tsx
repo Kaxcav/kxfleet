@@ -1,4 +1,5 @@
 import { type ReactNode, useMemo, useState } from "react";
+import { ACCESS_KEYS, useAccess } from "../../lib/access-projection";
 import {
   ArrowDownAZ,
   ArrowUpAZ,
@@ -226,7 +227,12 @@ export function EnterpriseExcelGrid<Row>({
     setGroupByKey("none");
   };
 
+  // Central de controle: a exportação desta grade é feita no navegador, então a chave
+  // "Exportar" precisa ser respeitada aqui — o servidor não tem como recusar.
+  const exportEnabled = useAccess().isEnabled(ACCESS_KEYS.exportarPlanilha);
+
   const handleExport = (format: "pdf" | "xlsx" | "csv") => {
+    if (!exportEnabled) return;
     const baseFilename = `${moduleName.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-lgpd-nao-sigiloso`;
     if (format === "csv") {
       const res = exportSanitizedToCsv(sortedRows, visibleColumns, baseFilename);
@@ -331,39 +337,43 @@ export function EnterpriseExcelGrid<Row>({
 
           <div className="flex flex-wrap items-center gap-1.5">
             {extraToolbarActions}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="rounded-sm border-border text-foreground hover:bg-muted"
-              onClick={() => handleExport("pdf")}
-              title="Exporta apenas colunas e dados NÃO sigilosos com Carimbo Jurídico LGPD Art. 46"
-            >
-              <FileText className="size-3.5 mr-1" />
-              Exportar PDF
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="rounded-sm border-border text-foreground hover:bg-muted"
-              onClick={() => handleExport("xlsx")}
-              title="Exporta planilha Excel (.xlsx) sem as colunas marcadas como sigilosas"
-            >
-              <FileSpreadsheet className="size-3.5 text-status-ok mr-1" />
-              Exportar Excel (.xlsx)
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="rounded-sm border-border text-foreground hover:bg-muted"
-              onClick={() => handleExport("csv")}
-              title="Exporta arquivo CSV UTF-8 BOM sanitizado sem dados sigilosos"
-            >
-              <Download className="size-3.5 mr-1" />
-              Exportar CSV
-            </Button>
+            {exportEnabled ? (
+              <>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="rounded-sm border-border text-foreground hover:bg-muted"
+                onClick={() => handleExport("pdf")}
+                title="Exporta apenas colunas e dados NÃO sigilosos com Carimbo Jurídico LGPD Art. 46"
+              >
+                <FileText className="size-3.5 mr-1" />
+                Exportar PDF
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="rounded-sm border-border text-foreground hover:bg-muted"
+                onClick={() => handleExport("xlsx")}
+                title="Exporta planilha Excel (.xlsx) sem as colunas marcadas como sigilosas"
+              >
+                <FileSpreadsheet className="size-3.5 text-status-ok mr-1" />
+                Exportar Excel (.xlsx)
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="rounded-sm border-border text-foreground hover:bg-muted"
+                onClick={() => handleExport("csv")}
+                title="Exporta arquivo CSV UTF-8 BOM sanitizado sem dados sigilosos"
+              >
+                <Download className="size-3.5 mr-1" />
+                Exportar CSV
+              </Button>
+              </>
+            ) : null}
           </div>
         </div>
 
