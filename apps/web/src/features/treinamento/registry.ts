@@ -126,7 +126,7 @@ export const TRAININGS: readonly Training[] = [
         id: "filtros-lista",
         anchor: tour(TOUR.checklistsFiltros),
         title: "Filtros da lista",
-        text: "Filtre por formulário, responsável e resultado. A caixa Só com problemas apontados deixa só os checklists com respostas Não OK, e Filtrar por questão procura uma pergunta específica. Limpar filtros volta ao começo.",
+        text: "Filtre por formulário, responsável e resultado. A caixa Só com problemas apontados deixa só os checklists com respostas Não OK, e Filtrar por questão procura uma questão específica. Limpar filtros volta ao começo.",
       },
       {
         id: "lista",
@@ -177,7 +177,7 @@ export const TRAININGS: readonly Training[] = [
         id: "novo",
         anchor: tour(TOUR.formulariosNovo),
         title: "Novo formulário",
-        text: "Continua igual: é aqui que você cria e organiza os modelos de checklist, como em Configurações > Formulários. O que mudou: você dá só o nome e segue para o editor, onde monta as perguntas. Cada formulário tem versões: você prepara um rascunho e publica quando estiver pronto.",
+        text: "Continua igual: é aqui que você cria e organiza os modelos de checklist, como em Configurações > Formulários. O que mudou: você dá só o nome e segue para o editor, onde monta as questões. Cada formulário tem versões: você prepara um rascunho e publica quando estiver pronto.",
       },
       {
         id: "lista",
@@ -199,7 +199,7 @@ export const TRAININGS: readonly Training[] = [
     replayPath: "/cadastros/templates",
     version: 1,
     title: "Editor de formulário",
-    summary: "Montar seções e perguntas, salvar o rascunho e publicar. Para rever, escolha um formulário na lista.",
+    summary: "Montar seções e questões, salvar o rascunho e publicar. Para rever, escolha um formulário na lista.",
     steps: [
       {
         id: "acoes",
@@ -211,19 +211,19 @@ export const TRAININGS: readonly Training[] = [
         id: "abas",
         anchor: tour(TOUR.editorAbas),
         title: "Questões e Detalhes",
-        text: "Em Questões você monta as seções e as perguntas. Em Detalhes ficam a descrição, o uso do formulário, a apresentação no aplicativo, os tipos de ativo e opções como exigir assinatura ao finalizar.",
+        text: "Em Questões você monta as seções e as questões. Em Detalhes ficam a descrição, o uso do formulário, a apresentação no aplicativo, os tipos de ativo e opções como exigir assinatura ao finalizar.",
       },
       {
         id: "questoes",
         anchor: tour(TOUR.editorQuestoes),
-        title: "Seções e perguntas",
-        text: "Use Adicionar seção e Adicionar pergunta. Arraste pela alça para reordenar e use a lixeira para remover. O nome que você digita é o que aparece na tela do aplicativo.",
+        title: "Seções e questões",
+        text: "Use Adicionar seção e Adicionar questão. Arraste pela alça para reordenar e use a lixeira para remover. O nome que você digita é o que aparece na tela do aplicativo.",
       },
       {
         id: "protegidas",
         anchor: tour(TOUR.editorProtegidas),
-        title: "Perguntas protegidas",
-        text: "Este cartão conta as perguntas marcadas como Dado protegido. Só quem tem permissão vê a resposta, e ela não sai nas exportações.",
+        title: "Questões protegidas",
+        text: "Este cartão conta as questões marcadas como Dado protegido. Só quem tem permissão vê a resposta, e ela não sai nas exportações.",
       },
     ],
   },

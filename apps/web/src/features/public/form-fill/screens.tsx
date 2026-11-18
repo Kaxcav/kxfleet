@@ -81,7 +81,7 @@ export function FinalScreen({ form, session }: { form: PublicReadyForm; session:
     <h2 tabIndex={-1} ref={(node) => node?.focus()} className="text-2xl font-semibold leading-tight outline-none">Formulário Finalizado</h2>
     <p className="mt-3 whitespace-pre-line text-base leading-relaxed text-muted-foreground">{"Para confirmar, finalize e envie o formulário abaixo.\nSe deseja alterar alguma resposta, clique em voltar."}</p>
     {skipped.length > 0 ? <p role="status" className="mt-4 rounded-lg bg-muted p-3 text-base">
-      {skipped.length === 1 ? "Uma pergunta deste formulário não pode ser respondida por aqui e foi pulada: " : `${skipped.length} perguntas deste formulário não podem ser respondidas por aqui e foram puladas: `}
+      {skipped.length === 1 ? "Uma questão deste formulário não pode ser respondida por aqui e foi pulada: " : `${skipped.length} questões deste formulário não podem ser respondidas por aqui e foram puladas: `}
       {skipped.map((item) => `“${item.label}”`).join(", ")}.
     </p> : null}
     {busy ? <p role="status" className="mt-4 rounded-lg bg-muted p-3 text-base">Ainda há arquivo sendo enviado. Espere terminar para finalizar.</p> : null}

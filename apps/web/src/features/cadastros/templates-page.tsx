@@ -47,7 +47,7 @@ async function createFormWithDraft(title: string, kind: Template["kind"], schema
     const draft = await unwrap(api.PATCH("/templates/{id}/versions/{v}", { params: { path: { id: created.id, v: empty.version } }, body: schema }));
     return { created, draft };
   } catch (error) {
-    throw new CopyPartialError(`O formulário “${title}” foi criado, mas o conteúdo não foi gravado. ${friendlyError(error)} Abra “${title}” na lista e monte as perguntas pelo editor, ou arquive-o e ${words.again} de novo.`);
+    throw new CopyPartialError(`O formulário “${title}” foi criado, mas o conteúdo não foi gravado. ${friendlyError(error)} Abra “${title}” na lista e monte as questões pelo editor, ou arquive-o e ${words.again} de novo.`);
   }
 }
 
@@ -76,7 +76,7 @@ export function TemplatesPage() {
   const create = useMutation({
     mutationFn: (title: string) => unwrap(api.POST("/templates", { body: { name: title, kind: "custom" } })),
     onSuccess: (created) => {
-      notify.success(`Formulário “${created.name}” criado. Agora adicione as perguntas.`);
+      notify.success(`Formulário “${created.name}” criado. Agora adicione as questões.`);
       setCreateOpen(false);
       setName("");
       refresh();
@@ -118,7 +118,7 @@ export function TemplatesPage() {
         const list = await unwrap(api.GET("/templates/{id}/versions", { params: { path: { id: template.id } } }));
         const version = exportSourceVersion(list.items);
         if (!version) throw new UserError("O formulário ainda não tem nenhuma versão para exportar. Monte uma versão pelo editor e tente de novo.");
-        if (version.schema.sections.length === 0) throw new UserError("O formulário ainda não tem nenhuma seção para exportar. Adicione as perguntas pelo editor e tente de novo.");
+        if (version.schema.sections.length === 0) throw new UserError("O formulário ainda não tem nenhuma seção para exportar. Adicione as questões pelo editor e tente de novo.");
         schema = version.schema;
       } catch (error) {
         if (error instanceof UserError) throw error;
@@ -182,7 +182,7 @@ export function TemplatesPage() {
     <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(event) => void chooseFile(event)} />
     {query.isPending ? <div className="space-y-2" aria-label="Carregando formulários">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div>
       : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-      : all.length === 0 ? <EmptyState icon={ClipboardList} title="Nenhum formulário cadastrado" description="Crie o primeiro formulário e adicione as perguntas que o motorista vai responder no aplicativo." action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo formulário</Button>} />
+      : all.length === 0 ? <EmptyState icon={ClipboardList} title="Nenhum formulário cadastrado" description="Crie o primeiro formulário e adicione as questões que o motorista vai responder no aplicativo." action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo formulário</Button>} />
       : <>
         <div className="mb-4 max-w-sm">
           <Label htmlFor="template-search" className="sr-only">Pesquisar formulário pelo título</Label>
@@ -230,7 +230,7 @@ export function TemplatesPage() {
       </>}
     <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) setName(""); }}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Novo formulário</DialogTitle><DialogDescription>Dê um nome ao formulário. Em seguida você adiciona as perguntas no editor.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Novo formulário</DialogTitle><DialogDescription>Dê um nome ao formulário. Em seguida você adiciona as questões no editor.</DialogDescription></DialogHeader>
         <form className="space-y-4" onSubmit={submitCreate}>
           <div><Label htmlFor="template-name">Nome do formulário</Label><Input id="template-name" className="mt-2" required minLength={3} autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex.: Checklist diário de cavalo" /></div>
           <DialogFooter><Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancelar</Button><Button type="submit" disabled={create.isPending || name.trim().length < 3}>{create.isPending ? "Criando…" : "Próximo"}</Button></DialogFooter>

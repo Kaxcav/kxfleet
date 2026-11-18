@@ -93,7 +93,7 @@ export function ItemCard({ item, sectionId, categories, customFields, jumpTarget
     <div className="mt-4 grid gap-4 lg:pl-11 sm:grid-cols-2">
       <div>
         <div className="flex items-center justify-between gap-2"><Label htmlFor={`${id}-help`}>Texto de ajuda</Label><span className="text-xs text-muted-foreground" aria-live="polite">{helpLength}/250</span></div>
-        <Input id={`${id}-help`} className="mt-2" maxLength={250} disabled={disabled} value={def.help_text ?? ""} onChange={(event) => callbacks.updateItem(id, { help_text: event.target.value })} placeholder="Orientação exibida abaixo da pergunta (opcional)" />
+        <Input id={`${id}-help`} className="mt-2" maxLength={250} disabled={disabled} value={def.help_text ?? ""} onChange={(event) => callbacks.updateItem(id, { help_text: event.target.value })} placeholder="Orientação exibida abaixo da questão (opcional)" />
       </div>
       {!asBlock ? <JumpSelect id={`${id}-jump`} label="Ir para (depois deste item)" value={def.next_item_code} targets={jumpTargets} disabled={disabled} onChange={(next_item_code) => callbacks.updateItem(id, { next_item_code })} /> : null}
       {supportsCustomField(def.type, def.config) ? <div>

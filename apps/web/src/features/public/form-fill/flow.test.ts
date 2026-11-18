@@ -57,7 +57,7 @@ describe("fluxo uma questão por tela", () => {
     expect(stepAfterPreviewEdit(schema, jumps, false, "freio", "obs")).toEqual({ kind: "item", code: "fim" });
   });
 
-  it("avisa as perguntas que a tela não consegue apresentar", () => {
+  it("avisa as questões que a tela não consegue apresentar", () => {
     expect(unsupportedItems(schema, {}).map((entry) => entry.code)).toEqual(["estranho"]);
   });
 });

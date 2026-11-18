@@ -27,7 +27,7 @@ export function HeaderFieldsEditor({ idPrefix, fields, disabled, onChange }: Hea
   };
   return <fieldset className="rounded-md border p-3">
     <legend className="px-1 text-sm font-medium">Campos de cabeçalho</legend>
-    <p className="mb-3 text-xs text-muted-foreground">Perguntas feitas antes do primeiro item do checklist (ex.: condutor, número do contrato).</p>
+    <p className="mb-3 text-xs text-muted-foreground">Questões feitas antes do primeiro item do checklist (ex.: condutor, número do contrato).</p>
     {fields.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum campo de cabeçalho.</p> : null}
     <div className="space-y-3">
       {fields.map((field, index) => {

@@ -239,8 +239,8 @@ function validateItem(def: ItemDef, position: number, indexByCode: Map<string, n
   if (def.update_custom_field_code && customFieldCodes && def.update_custom_field_code !== "odometer_km" && !customFieldCodes.includes(def.update_custom_field_code)) return `${name}: o campo do ativo “${def.update_custom_field_code}” não existe nesta empresa. Escolha outro ou “Não atualizar”.`;
   const jump = checkJump(def.next_item_code, "o salto “Ir para”");
   if (jump) return jump;
-  if (def.confidential && !supportsConfidential(type)) return `${name}: este tipo de pergunta não pode ser um dado protegido.`;
-  if (def.update_custom_field_code && !supportsCustomField(type, config)) return `${name}: este tipo de pergunta não pode atualizar campo do ativo.`;
+  if (def.confidential && !supportsConfidential(type)) return `${name}: este tipo de questão não pode ser um dado protegido.`;
+  if (def.update_custom_field_code && !supportsCustomField(type, config)) return `${name}: este tipo de questão não pode atualizar campo do ativo.`;
 
   const asBlock = type === "os_category" && config?.use_as_block === true;
   if (usesOptions(type)) {

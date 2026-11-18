@@ -22,7 +22,7 @@ export function introCards(access: AppAccess): IntroCard[] {
     {
       id: "novo_checklist",
       title: "Novo checklist",
-      text: "Toque em Novo checklist, escolha o veículo pela placa ou pelo QR e responda as perguntas.",
+      text: "Toque em Novo checklist, escolha o veículo pela placa ou pelo QR e responda as questões.",
     },
     {
       id: "sem_internet",
