@@ -53,21 +53,30 @@ As ordens de serviço, o estoque e o plano de preventiva foram criados hoje pelo
    executor, "Marcar como SOS", histórico, "Imprimir O.S. para preenchimento".
 4. **Serviços**: as mesmas O.S. nas mesmas etapas, com filtros e busca por código ou placa.
 
-> Mostre os cartões das O.S. `OS-2026-0100` a `0107`: têm responsável, tarefas e etiquetas.
+> Mostre os cartões das O.S. `OS-2026-0100` a `0108`: têm responsável e apontamentos; as de freio,
+> vazamento, pneu e direção têm também tarefas, etiqueta e data de entrega.
 > **Não validado:** arrastar o cartão com o mouse ao vivo. Use o menu "Mover card" se quiser mover.
 
-### 5. A oficina orça pelo link (4 min) · validado até a regulação
-1. Em **Serviços**, busque `OS-2026-0102` → **Detalhar O.S** → role até **REGULAÇÃO DO ORÇAMENTO**:
-   a oficina já enviou o diagnóstico (peça e serviço, desconto, prazo). Mostre **Aceitar todos** e
-   **Confirmar regulação**.
-2. Para mostrar o lado da oficina do zero: abra outra O.S. (ex.: `OS-2026-0107`), bloco
-   **DIRECIONAMENTO DA OFICINA** → escolha a oficina → desmarque "Enviar o link por e-mail" →
-   **Gerar link** → abra na janela "celular": "Começar orçamento", `Não conforme`, `+ Peça`,
-   `+ Serviço`, "Salvar e enviar diagnóstico".
+### 5. A oficina orça pelo link, executa, e vocês conciliam (5 min) · validado de ponta a ponta
+Três O.S. foram deixadas em pontos diferentes do caminho, para mostrar sem esperar:
 
-> **Não validado no navegador:** a execução e a finalização pela oficina (marcar executado, anexar
-> nota fiscal, assinar) e a conciliação com fatura. Existem e passam nos testes do servidor, mas
-> ninguém clicou nelas ainda. Pare na regulação.
+| O.S. | Onde está | O que mostrar |
+|---|---|---|
+| `OS-2026-0107` Folga na direção | **Ag. Regulação** (a oficina já orçou) | Serviços → buscar o código → **Detalhar O.S** → **REGULAÇÃO DO ORÇAMENTO** → **Aceitar todos** → **Confirmar regulação** |
+| `OS-2026-0105` Ar-condicionado | **Finalizada pela oficina**, com notas e assinatura | **Financeiro → Não conciliados** → marcar a linha → **Conciliar (1)** → confirmar → aba **Faturas** |
+| `OS-2026-0102` Lanterna | **Conciliada**, Fatura nº 1 | **Financeiro → Faturas**: "Aguardando pagamento", **Ver fatura** |
+
+Para mostrar o lado da oficina do zero (2 min a mais): abra `OS-2026-0100` → **Detalhar O.S** → bloco
+**DIRECIONAMENTO DA OFICINA** → escolha a oficina → desmarque "Enviar o link por e-mail" →
+**Gerar link** → abra na janela "celular": "Começar orçamento", `Não conforme`, preencha a peça e o
+serviço, marque os outros problemas como `Conforme`, "Salvar e enviar diagnóstico".
+
+> O que foi percorrido no navegador: diagnóstico com peça, serviço, desconto e prazo → regulação →
+> execução ("Marcar todos como executados") → notas fiscais e assinatura → "Serviços finalizados com
+> sucesso" → conciliação → fatura.
+> **Cuidado:** a oficina precisa anexar arquivos diferentes para a NF de peças e a de serviços; o
+> mesmo arquivo nas duas é recusado. Todo problema precisa de um resultado (`Conforme`,
+> `Não conforme` ou `Não realizo`) antes de enviar; a tela avisa o que falta.
 
 ### 6. Central de controle — "se algo sair diferente, vocês desligam" (3 min) · validado
 1. **Configurações → Central de controle → Módulos e funções**.
@@ -86,7 +95,8 @@ As ordens de serviço, o estoque e o plano de preventiva foram criados hoje pelo
 | Evite | Por quê |
 |---|---|
 | Orquestrador: criar robô ao vivo | a tela abre, mas a criação pelo navegador não foi percorrida |
-| Aquisição de Peças e Financeiro: cadastrar ao vivo | abrem sem erro, mas estão sem dados de demonstração e sem roteiro validado |
+| Aquisição de Peças: cadastrar ao vivo | abre sem erro, mas está sem dados de demonstração e sem roteiro validado |
+| Financeiro: marcar fatura como paga ou cancelar | conciliar e ver a fatura foram validados; pagar e cancelar não foram clicados |
 | Assistente de dados e IA de inspeção | dependem de serviço externo que não está ligado nesta máquina |
 | Aplicativo de celular | não foi instalado nem testado em aparelho nesta rodada; use o preenchimento por link |
 | Login único (Microsoft) | não configurado na demonstração |
