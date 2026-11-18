@@ -106,7 +106,7 @@ serviço, marque os outros problemas como `Conforme`, "Salvar e enviar diagnóst
 |---|---|
 | Aquisição de Peças: cadastrar ao vivo | abre sem erro, mas está sem dados de demonstração e sem roteiro validado |
 | Financeiro: marcar fatura como paga ou cancelar | conciliar e ver a fatura foram validados; pagar e cancelar não foram clicados |
-| Assistente de dados e IA de inspeção | dependem de serviço externo que não está ligado nesta máquina |
+| Assistente de dados e IA de inspeção | as telas abrem sem erro, mas as funções não foram clicadas. E não prometa além do que fazem: o assistente transforma a pergunta numa consulta por regras fixas (não é um modelo de linguagem) e a inspeção por imagem avalia só a qualidade da foto — escura, estourada, borrada ou de baixa resolução; não reconhece avaria |
 | Aplicativo de celular | não foi instalado nem testado em aparelho nesta rodada; use o preenchimento por link |
 | Login único (Microsoft) | não configurado na demonstração |
 | Envio de e-mail (convites, links) | nesta máquina o e-mail não sai de verdade; por isso o link é copiado da tela |

@@ -35,7 +35,7 @@ tasks:
         fi
 
   db:up:
-    desc: "Sobe postgres, redis e minio locais"
+    desc: "Sobe postgres, redis e o armazenamento de arquivos (RustFS) locais"
     cmds:
       - docker compose up -d
 
