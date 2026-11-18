@@ -1,0 +1,159 @@
+## Cadastros: ativos, filiais e usuários
+
+Este capítulo explica como manter a base cadastral da sua operação no HyperFleet: os veículos e equipamentos em **Ativos**, a estrutura de unidades em **Filiais e setores**, as contas e permissões da equipe em **Usuários**, além do registro de **Condutores**, **Campos customizados**, **Templates**, **Uploads** por planilha e **Links externos**.
+
+### Ativos: consulta, cadastro e edição
+
+Você acessa a frota pelo menu lateral, no grupo **Frota**, clicando em **Ativos** (ou buscando a placa diretamente no campo **Localizador ID** no topo do menu lateral). Na barra superior, o seletor **Todas as filiais** permite recortar a lista por unidade. Quem tem perfil consulta visualiza todos os dados; os perfis gestor e administrador podem cadastrar, editar e alterar a situação dos ativos. Os perfis condutor e vistoriador não acessam esta tela.
+
+![Lista de ativos da frota](imagens/ativos.png)
+
+A tela **Ativos** mostra o botão **Novo ativo**, o campo **Buscar ativo** (por placa ou número da frota) com o botão **Buscar**, o seletor **Filtrar por situação** (padrão **Todas as situações**, permitindo filtrar por **Ativo**, **Bloqueado**, **Em manutenção** ou **Inativo**) e os botões de visualização **Tabela** e **Cartões**:
+
+- Na visão **Tabela**, você conta com o campo **Pesquisar**, os seletores **Sem agrupamento**, **Linhas padrão** e **Configurar colunas (7/7)**, os botões **Exportar PDF**, **Exportar planilha (.xlsx)** e **Exportar CSV**, e as colunas **ID (Ex. Placa)**, **Nº da frota**, **Tipo de ativo**, **Modelo**, **Ano**, **Odômetro (km)** e **Situação**. Quando houver mais registros, clique em **Carregar mais ativos** no rodapé.
+- Na visão **Cartões**, cada veículo aparece em um quadro com placa, situação, **Modelo**, **Odômetro** e os atalhos **Editar** e **Imprimir QR**.
+
+Para cadastrar um veículo ou equipamento individualmente:
+
+1. No menu lateral, clique em **Ativos** e depois no botão **Novo ativo**, no canto superior direito.
+2. Na janela **Novo ativo**, preencha o campo **ID (Ex. Placa)** com 7 caracteres no formato padrão ou Mercosul (3 letras seguidas de 4 números ou letras, como "ABC1D23" ou "ABC1234").
+3. Se a empresa usa numeração interna, informe o campo **Nº da frota**.
+4. Escolha o **Tipo de ativo** (**Cavalo**, **Carreta**, **Caminhão**, **Van**, **Utilitário** ou **Outro**) e selecione a **Filial** responsável (ou **Sem filial**).
+5. Preencha **Marca**, **Modelo** e **Ano**.
+6. Clique em **Salvar ativo** (ou em **Cancelar** para desistir). O código QR do ativo é gerado automaticamente.
+
+Para editar os dados de um ativo já cadastrado:
+
+1. Na visão **Cartões** da tela **Ativos** ou dentro da ficha do veículo, clique em **Editar**.
+2. Na janela **Editar ativo**, atualize a identificação, a **Filial**, a **Marca**, o **Modelo**, o **Ano**, o **Odômetro (km)** ou a **Situação** (**Ativo**, **Bloqueado**, **Em manutenção** ou **Inativo**).
+3. Clique em **Salvar ativo**.
+
+### Página do ativo: saúde, histórico, bloqueio e código QR
+
+Para abrir a ficha completa de um veículo, clique sobre a linha dele na **Tabela** de **Ativos** (ou sobre o cartão na visão **Cartões**). Para retornar à listagem, clique em **Voltar para ativos**.
+
+![Detalhe e saúde do ativo](imagens/ativos--detalhe.png)
+
+No topo da página aparecem a placa, a marca, o modelo, o ano, a situação atual e os botões **Editar**, **Imprimir QR** e **Bloquear** (ou **Liberar**). O conteúdo principal é dividido entre o quadro **Saúde do ativo**, três abas de histórico e o cartão lateral **Identificação**:
+
+- **Saúde do ativo**: exibe uma nota de 0 a 100 calculada a partir das pendências abertas do veículo, detalhando ao lado o que descontou pontos (como não conformidades altas, médias ou baixas abertas). Na parte inferior do quadro aparecem os contadores **Não conformidades abertas**, **Não conformidades críticas** e a data e hora do **Último checklist**.
+- Aba **Formulários**: apresenta o quadro **Checklists realizados** com todas as vistorias enviadas para este ativo, o resultado (**Aprovado**, **Aprovado com restrições** ou **Reprovado**), a contagem de problemas apontados e a data. Clique sobre o nome do checklist para abrir as respostas ou em **Ver mais** para carregar os anteriores.
+- Aba **Gestão diária**: reúne dois quadros com as **Ordens de serviço (O.S.)** e as **Não conformidades** vinculadas ao veículo.
+- Aba **Atividades**: mostra o quadro **Histórico** em linha do tempo, registrando cada acontecimento do veículo (**Checklist registrado**, **Não conformidade aberta**, **Não conformidade resolvida**, **Não conformidade descartada**, **Ativo bloqueado**, **Ativo liberado**, **O.S. criada** e **O.S. concluída**), com o link **Abrir checklist** quando aplicável e o botão **Carregar atividades anteriores**.
+
+Para impedir que um veículo saia em viagem ou para liberá-lo novamente (perfis gestor e administrador):
+
+1. Abra a ficha do veículo em **Ativos** e clique em **Bloquear**, no canto superior direito.
+2. Na janela de confirmação, digite a justificativa no campo **Motivo (obrigatório)** — ela fica gravada na linha do tempo da aba **Atividades**.
+3. Clique em **Bloquear ativo**. A situação passa para **Bloqueado**.
+4. Quando o problema for sanado, abra a ficha do veículo, clique em **Liberar** no canto superior direito e confirme em **Liberar ativo** para que o veículo volte à situação **Ativo**.
+
+> **Dica.** Você também pode bloquear ou liberar veículos diretamente pela tela **Início**, no quadro **Ativos que precisam de ação agora**, clicando em **Bloquear** ou **Liberar**.
+
+Para imprimir o código QR do ativo:
+
+1. No cartão **Identificação** à direita da página do ativo, confira a prévia do código QR com a placa, o tipo e o número da frota.
+2. Clique no botão **Imprimir QR** no topo da ficha do ativo (ou no cartão do veículo na visão **Cartões** da tela **Ativos**).
+3. Na janela **Imprimir QR do ativo**, clique em **Imprimir QR** para enviar a etiqueta à impressora ou salvar em PDF pelo navegador, e depois clique em **Fechar**.
+
+> **Atenção.** O código QR impresso identifica o veículo na leitura por câmera e nos acessos rápidos de pátio. Embora o servidor possua operação para substituir e invalidar um código QR antigo, a tela do ativo ainda não traz o botão de troca do código QR no navegador; hoje a interface permite apenas consultar e reimprimir o código atual em **Imprimir QR**.
+
+### Filiais, empresas, departamentos e setores
+
+Você acessa a estrutura organizacional em **Configurações → Filiais** (dentro da seção **DADOS E CAMPOS**). Quem tem perfil consulta ou gestor pode consultar as informações; apenas o perfil administrador cadastra ou edita filiais, empresas, departamentos e setores.
+
+![Tela Filiais e setores](imagens/filiais.png)
+
+A tela **Filiais e setores** traz cinco botões de navegação no topo: **Resumo**, **Empresas (0)**, **Departamentos (0)**, **Setores (0)** e **Filiais (8)**.
+
+Para cadastrar ou editar uma filial na visão **Filiais**:
+
+1. Acesse **Configurações → Filiais** e mantenha selecionada a visão **Filiais (8)** (use o campo **Buscar filiais** para localizar por nome, código ou cidade, ou **Limpar busca** para remover o filtro).
+2. Clique no botão **Nova filial** (ou clique em **Editar** no cartão de uma filial existente).
+3. Na janela **Nova filial** (ou **Editar filial**), preencha o **Nome** e o **Código** da unidade (mínimo de 2 caracteres).
+4. Informe a **Cidade** e o **Estado (UF)** com duas letras.
+5. Selecione o **Fuso horário** da unidade (**Brasília (UTC-3)**, **Fernando de Noronha (UTC-2)**, **Manaus (UTC-4)**, **Cuiabá (UTC-4)**, **Campo Grande (UTC-4)**, **Porto Velho (UTC-4)** ou **Rio Branco (UTC-5)**).
+6. Clique em **Salvar filial** (ou em **Cancelar**).
+
+Para montar a hierarquia de **Empresas**, **Departamentos** e **Setores** na mesma tela:
+
+1. Clique em **Empresas (0)** no topo de **Filiais e setores**. No quadro **Nova empresa**, preencha **Nome da empresa** e **CNPJ** (clique em **Mais opções** se quiser informar **Nome fantasia (opcional)** e em **Menos opções** para recolher) e clique em **Adicionar empresa**.
+2. Clique em **Departamentos (0)**. No quadro **Novo departamento**, selecione a **Empresa**, preencha **Nome do departamento**, **Código do departamento**, **Grupo da Microsoft (opcional)** e **Gestor responsável**, marque ou desmarque **Permitir que este departamento veja dados protegidos (o acesso fica registrado)** e clique em **Criar departamento**. Os cartões criados indicam **Vê dados protegidos** ou **Só dados comuns**.
+3. Clique em **Setores (0)**. No quadro **Novo setor**, escolha o **Departamento**, preencha **Nome do setor** e **Código do setor**, selecione a **Filial** e a **Prioridade do setor** (**Alta**, com prazo de 15 minutos, ou **Média** e **Baixa**, com prazo de 30 minutos), marque se desejar **Exigir assinatura do motorista e do supervisor** e clique em **Criar setor**.
+4. Clique em **Resumo** para consultar a tabela **Resumo da estrutura**, que cruza **Empresa**, **CNPJ**, **Departamento**, **Setor**, **Filial**, **Grupo da Microsoft**, **Gestor responsável**, **Prioridade do setor** e **Pode ver dados protegidos**, permitindo filtrar e exportar em **Exportar PDF**, **Exportar planilha (.xlsx)** ou **Exportar CSV**.
+
+### Usuários: convites, perfis, filiais, suspensão e formulários do app
+
+O gerenciamento de contas fica em **Configurações → Usuários** (na seção **PESSOAS E ACESSO**), exclusivo para o perfil administrador.
+
+![Tela de Usuários da empresa](imagens/usuarios.png)
+
+A tela **Usuários** exibe o botão **Convidar usuário**, o campo **Buscar usuários** com o botão **Buscar** e a alternância entre **Tabela** e **Cartões**. Na **Tabela** (que também oferece **Exportar PDF**, **Exportar planilha (.xlsx)**, **Exportar CSV** e **Configurar colunas (6/6)**), cada pessoa aparece com as colunas **Nome**, **E-mail**, **Situação** (**Ativo** ou **Suspenso**), **Perfil**, **Formulários do app** e **Ações** (com os botões **Acessos**, **Dados do motorista**, **Formulários do app** e **Suspender**).
+
+Para convidar uma pessoa para a empresa:
+
+1. Em **Configurações → Usuários**, clique em **Convidar usuário**, no canto superior direito.
+2. Na janela **Convidar usuário**, preencha os campos **Nome** e **E-mail**.
+3. No bloco **Perfil e onde vale**, selecione o **Perfil** desejado (**Administrador**, **Gestor**, **Vistoriador**, **Motorista** ou **Somente leitura**, que correspondem aos perfis administrador, gestor, vistoriador, condutor e consulta).
+4. No campo **Onde vale**, escolha **Toda a empresa** ou **Filial específica**. Se escolher **Filial específica**, selecione a unidade no campo **Filial**.
+5. Caso a pessoa precise atuar em mais de uma filial específica ou acumular outro perfil, clique em **Adicionar acesso** e preencha a nova linha.
+6. Clique em **Enviar convite** (ou em **Cancelar**). Se o e-mail informado já tiver conta no HyperFleet, os novos acessos passam a valer na hora.
+
+> **Atenção.** O envio de e-mail não está ativo neste ambiente e a janela **Convidar usuário** não exibe o link do convite na tela. Quando você convida um e-mail que ainda não tem conta, o endereço de ativação (que abre a tela **Aceitar convite** para a pessoa preencher **Nome completo**, **Senha** de no mínimo 12 caracteres e **Confirmar senha** e clicar em **Criar conta e entrar**) fica registrado apenas no servidor. Neste ambiente, solicite o link de convite à equipe técnica ou adicione acessos a contas já existentes.
+
+Para alterar o perfil ou as filiais de um usuário já cadastrado:
+
+1. Na linha do usuário em **Configurações → Usuários**, clique em **Acessos**.
+2. Na janela **Perfil e onde vale**, ajuste o **Perfil** e a abrangência em **Onde vale** (**Toda a empresa** ou **Filial específica**), ou clique em **Adicionar acesso** para incluir outra filial.
+3. Clique em **Salvar acessos**. Como a alteração substitui todos os acessos anteriores daquela pessoa na empresa, ela pode precisar entrar novamente no sistema.
+
+Para escolher quais formulários cada pessoa pode responder (**Formulários do app**):
+
+1. Na linha do usuário em **Configurações → Usuários**, clique no botão **Formulários do app**.
+2. Na janela **Formulários do app**, dentro de **Acesso**, marque uma das três opções:
+   - **Todos os formulários**: libera todos os formulários ativos da empresa (opção padrão).
+   - **Somente os selecionados**: abre o campo **Buscar formulário por nome** e a lista de formulários ativos para você marcar quais aquele usuário receberá.
+   - **Nenhum**: bloqueia a listagem de formulários no aplicativo para aquele usuário.
+3. Clique em **Salvar**. A coluna **Formulários do app** na tabela passa a exibir o resumo (**Todos**, **Nenhum** ou o número de formulários liberados). Usuários com perfil administrador ou gestor sempre enxergam todos os formulários.
+
+Para registrar a habilitação na conta do usuário ou suspender o acesso dele:
+
+1. Para gravar dados de habilitação vinculados ao usuário, clique em **Dados do motorista** na linha dele, preencha **Número da CNH**, **Categoria** e **Validade**, anexe o arquivo em **Documento** e clique em **Salvar perfil** (por segurança, dados já salvos ficam ocultos e um novo envio substitui o anterior).
+2. Para bloquear a entrada de alguém na empresa, clique em **Suspender** na linha do usuário e confirme clicando em **Suspender** na janela de confirmação. A coluna **Situação** muda imediatamente para **Suspenso**.
+
+### Condutores, campos personalizados e importação por planilha
+
+Os cadastros complementares da operação ficam reunidos em uma mesma tela com cinco abas (**Condutores**, **Campos customizados**, **Templates**, **Uploads** e **Links externos**), que você abre a partir dos cartões correspondentes em **Configurações**: **Configurações → Condutores**, **Configurações → Campos customizados**, **Configurações → Uploads** ou **Configurações → Templates**. No topo da tela aparecem os contadores **Condutores cadastrados**, **Campos customizados**, **Templates** e **Linhas importadas**.
+
+![Tela de Condutores, Campos customizados e Uploads](imagens/cadastros-avancados.png)
+
+Para cadastrar um condutor na aba **Condutores** (perfis gestor e administrador):
+
+1. Acesse **Configurações → Condutores** e clique em **Novo condutor**.
+2. Na janela **Novo condutor**, preencha **Nome completo**, **CPF** (11 dígitos; após salvar, só aparecem alguns dígitos na tabela) e **CNH** (11 dígitos).
+3. Selecione a **Categoria da CNH** (de **A** a **AE**) e informe a **Validade da CNH**.
+4. Escolha a **Filial** (ou **Sem filial**), informe o **Telefone** se desejar e clique em **Cadastrar condutor**. O motorista passa a aparecer na tabela com **Nota de segurança**, **Checklists realizados** e **Situação**.
+
+Para criar campos personalizados na aba **Campos customizados** (exclusivo do perfil administrador):
+
+1. Acesse **Configurações → Campos customizados** e clique em **Novo campo customizado** (ou em **Criar campo** dentro de um cartão vazio).
+2. Na janela **Novo campo customizado**, digite o **Nome do campo**. O campo **Código interno (gerado automaticamente)** é preenchido na hora.
+3. Em **Vale para**, escolha onde o campo será usado: **Ativos**, **Checklists**, **Ordens de Serviço (O.S.)** ou **Condutores**.
+4. Em **Tipo**, escolha **Texto**, **Número inteiro**, **Moeda** ou **Escolha única** (se escolher **Escolha única**, informe as alternativas separadas por vírgula no campo **Opções**).
+5. Digite o **Grupo** (por exemplo, "Dados do motor") para agrupar o campo na ficha.
+6. Se quiser que uma pergunta de vistoria atualize este campo sozinha, informe o código da questão em **Atualizar com a resposta de qual questão? (opcional)**.
+7. Marque **Campo obrigatório** quando o preenchimento for indispensável e clique em **Criar campo customizado**. Os campos criados são listados com as colunas **Campo**, **Grupo**, **Tipo**, **Obrigatório**, **Opções** e **Atualização automática** (**Atualizado pelo checklist** ou **Manual**).
+
+Para importar ativos ou condutores em massa por planilha na aba **Uploads** (perfis gestor e administrador):
+
+1. Acesse **Configurações → Uploads** para abrir o painel de importação em massa de ativos e condutores.
+2. No seletor **O que importar**, escolha **Ativos** ou **Condutores**.
+3. Clique em **Baixar modelo** para salvar a planilha de referência no seu computador.
+4. Preencha os dados na planilha mantendo os cabeçalhos originais e salve o arquivo em formato CSV ou Excel (.xlsx), com até 5 MB e no máximo 5.000 linhas (a filial é reconhecida pelo código ou pelo nome).
+5. No campo **Arquivo**, selecione a planilha preenchida no seu computador e clique em **Importar**.
+6. Confira o resultado exibido na tela e no quadro **Histórico das importações** (colunas **Arquivo**, **Tipo**, **Andamento**, **Total de linhas**, **Erros**, **Situação** — **Concluído**, **Falhou** ou **Processando** — e **Importado em**). As linhas válidas são cadastradas mesmo que outras apresentem problema; se houver linhas na tabela de **Linha** e **Erro**, corrija apenas essas linhas na planilha e importe novamente.
+
+Nas duas abas restantes dessa mesma tela:
+
+1. Em **Templates** (**Configurações → Templates**), você cadastra modelos de mensagem no quadro **Novo template** preenchendo **Nome**, **Canal** (**E-mail**, **SMS** ou **Notificação no celular**), **Quando enviar** (**Envio manual** ou um acontecimento do sistema), **Assunto**, **Campos variáveis (separe por vírgula)** e **Texto da mensagem**, clicando em **Criar template**. Ao selecionar um modelo salvo, você testa variáveis em **Editor e variáveis** e confere a **Prévia da mensagem** (o botão **Enviar e-mail de teste** abre a janela de disparo, mas lembre-se de que o envio de e-mail não está ativo neste ambiente).
+2. Em **Links externos**, o quadro **Links para quem é de fora da empresa** explica onde cada link público sem senha é gerado dentro do sistema: **Checklist no pátio** e **Histórico do ativo** (a partir do QR impresso em **Ativos**), **Link da oficina** (em **Serviços**), **Cotação de preço** e **Aprovação de orçamento** (em **Aquisição de Peças**).
