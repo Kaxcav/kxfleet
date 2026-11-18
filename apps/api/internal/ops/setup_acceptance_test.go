@@ -39,6 +39,16 @@ func (f *osFixture) orderIn(t *testing.T, category string) ops.ServiceOrderItem 
 	return o
 }
 
+// clearRule desfaz o que a regra da categoria fez na criação da O.S.
+func (f *osFixture) clearRule(t *testing.T, id string) {
+	t.Helper()
+	ctx := context.Background()
+	_, err := f.env.pools.Worker.Exec(ctx, `update service_orders set executor_id = null, responsible_id = null where id = $1::uuid`, id)
+	require.NoError(t, err)
+	_, err = f.env.pools.Worker.Exec(ctx, `delete from os_auction_candidates where service_order_id = $1::uuid`, id)
+	require.NoError(t, err)
+}
+
 func (f *osFixture) scopeOf(user uuid.UUID) kxdb.Scope {
 	return kxdb.Scope{TenantID: f.tenantA, UserID: user, PartnerID: f.partner}
 }
@@ -262,6 +272,7 @@ func TestSetupCategoryRulesAndAuction(t *testing.T) {
 
 	// específico → executor e responsável definidos; segunda chamada não muda nada nem duplica
 	o := f.orderIn(t, "Motor")
+	f.clearRule(t, o.ID) // a criação já aplicou a regra; aqui se testa a chamada explícita
 	res, err := svc.ApplyCategoryRule(ctx, f.scopeA, o.ID)
 	require.NoError(t, err)
 	require.True(t, res.Applied)
@@ -289,6 +300,7 @@ func TestSetupCategoryRulesAndAuction(t *testing.T) {
 
 	// grupo com leilão → candidatos; ninguém é executor ainda
 	l := f.orderIn(t, "Elétrica")
+	f.clearRule(t, l.ID)
 	res, err = svc.ApplyCategoryRule(ctx, f.scopeA, l.ID)
 	require.NoError(t, err)
 	require.True(t, res.AuctionOpen)

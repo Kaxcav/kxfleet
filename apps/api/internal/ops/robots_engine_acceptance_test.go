@@ -513,7 +513,8 @@ func TestRobotsHTTPRoutes(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, bad.Code)
 	require.Contains(t, bad.Body.String(), `"error":"O robô precisa começar por um gatilho."`)
 	require.Equal(t, http.StatusNotFound, do("manager", f.scopeB, http.MethodGet, "/robots/"+robot.ID, nil).Code)
-	require.Equal(t, http.StatusNotFound, do("manager", f.scopeB, http.MethodDelete, "/robots/"+robot.ID, nil).Code)
+	require.Equal(t, http.StatusForbidden, do("manager", f.scopeB, http.MethodDelete, "/robots/"+robot.ID, nil).Code, "excluir robô é só do administrador")
+	require.Equal(t, http.StatusNotFound, do("tenant_admin", f.scopeB, http.MethodDelete, "/robots/"+robot.ID, nil).Code)
 	require.Equal(t, http.StatusNotFound, do("manager", f.scopeB, http.MethodGet, "/robots/activities/"+uuid.NewString(), nil).Code)
 	dup := do("manager", f.scopeA, http.MethodPost, "/robots/"+robot.ID+"/duplicate", nil)
 	require.Equal(t, http.StatusCreated, dup.Code)
@@ -522,6 +523,6 @@ func TestRobotsHTTPRoutes(t *testing.T) {
 	var out struct{ Items []ops.AutomationRobot }
 	require.NoError(t, json.Unmarshal(list.Body.Bytes(), &out))
 	require.Len(t, out.Items, 2)
-	require.Equal(t, http.StatusOK, do("manager", f.scopeA, http.MethodDelete, "/robots/"+robot.ID, nil).Code)
+	require.Equal(t, http.StatusOK, do("tenant_admin", f.scopeA, http.MethodDelete, "/robots/"+robot.ID, nil).Code)
 	_ = ctx
 }
