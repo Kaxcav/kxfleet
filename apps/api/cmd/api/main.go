@@ -200,6 +200,7 @@ func run() error {
 	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion, emailSender)
 	opsSvc.SetPolicy(accessSvc)
 	opsSvc.SetPhotoFetcher(s3Client.GetBytes)
+	opsSvc.SetWorkshopDeps(ops.WorkshopDeps{WebOrigin: cfg.WebOrigin, Mailer: notifSvc, Storage: s3Client})
 	handler, err := identity.NewMux(svc, identity.MuxDeps{
 		Catalog:       catalog.NewAPI(catSvc),
 		Checklist:     checklist.NewAPI(clSvc),
