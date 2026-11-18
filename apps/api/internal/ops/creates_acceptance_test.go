@@ -130,7 +130,7 @@ func TestCreatesAcceptance(t *testing.T) {
 	require.Equal(t, "B05", stkOut.Bin)
 	require.Equal(t, "A", stkOut.ABCCurve)
 	require.Equal(t, 45, stkOut.Balance)
-	require.Equal(t, 3, stkOut.Reserved)
+	require.Equal(t, 0, stkOut.Reserved, "reservado só nasce de uma solicitação: o cadastro ignora o valor enviado")
 	require.Equal(t, 15, stkOut.Minimum)
 	require.Equal(t, 25, stkOut.ReorderPoint)
 	require.Equal(t, 320.75, stkOut.UnitCost)

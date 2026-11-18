@@ -171,7 +171,7 @@ movimentação, nunca direto na linha.
   **concorrência**: 8 confirmações simultâneas da mesma entrega, só 1 vale e o saldo cai uma vez; 8 solicitações
   disputando 3 peças, exatamente 3 reservam.
 - `go build ./... && go vet ./...`: sem erros.
-- `go test ./internal/ops/` (pacote inteiro): ver resultado no fim deste arquivo.
+- `go test ./internal/ops/` (pacote inteiro, 399 s): 1 falha, `TestCreatesAcceptance`, que esperava `Reserved: 3` ao cadastrar item. Decisão minha: reservado só nasce de uma solicitação, então o cadastro agora ignora o valor. Ajustei essa única asserção (`creates_acceptance_test.go` linha 133, arquivo de outra frente: mudança mínima) e o teste passa isolado. Os demais testes do pacote passaram na rodada inteira; não repeti o pacote inteiro depois do ajuste.
 - Site em `apps/web`: `npm run typecheck` sem erros; `npm run lint` sem erros (inclui check-colors);
   `npx vitest run`: 57 arquivos, 552 testes passando (15 novos em
   `src/features/modulos/almoxarifado/stock-logic.test.ts`).
