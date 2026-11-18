@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ITEM_TYPE_GROUPS } from "./item-type-meta";
-import { changeItemType, fromSchema, patchConfig, patchItem, sanitizeJumps, toSchema, validationMessage } from "./schema";
+import { changeItemType, draftSaveMessage, fromSchema, listProblems, patchConfig, patchItem, sanitizeJumps, toSchema, validationMessage } from "./schema";
 import type { ItemDef, ItemType, EditableSchema } from "./types";
 
 const allTypes = ITEM_TYPE_GROUPS.flatMap((group) => group.types.map((t) => t.value));
@@ -193,5 +193,54 @@ describe("validationMessage", () => {
 
   it("o schema completo de teste é válido", () => {
     expect(validationMessage(fromSchema(fullSchema()).sections, ["freio"])).toBeUndefined();
+  });
+});
+
+describe("pendências para publicar x estrutura mínima do rascunho", () => {
+  const incomplete = () => fromSchema({
+    sections: [
+      { code: "", label: "", items: [] },
+      { code: "s", label: "S", items: [
+        { code: "", label: "", type: "ok_nok_na" },
+        { code: "a", label: "A", type: "single_choice" },
+        { code: "b", label: "B", type: "text", next_item_code: "a" },
+        { code: "c", label: "C", type: "text" },
+      ] },
+    ],
+  } as unknown as EditableSchema).sections;
+
+  it("conta cada seção/questão com pendência uma vez e aponta qual é", () => {
+    const sections = incomplete();
+    const problems = listProblems(sections);
+    expect(problems).toHaveLength(4);
+    expect(problems[0]).toMatchObject({ sectionId: sections[0]?.id });
+    expect(problems.some((problem) => problem.itemId === sections[1]?.items[0]?.id)).toBe(true);
+    expect(problems.find((problem) => problem.itemId === sections[1]?.items[1]?.id)?.message).toContain("pelo menos uma opção");
+    expect(problems.find((problem) => problem.itemId === sections[1]?.items[2]?.id)?.message).toContain("não vem depois");
+    expect(problems.some((problem) => problem.itemId === sections[1]?.items[3]?.id)).toBe(false);
+  });
+
+  it("formulário sem seção tem uma pendência; formulário completo não tem nenhuma", () => {
+    expect(listProblems([])).toHaveLength(1);
+    expect(listProblems(fromSchema({ sections: [{ code: "s", label: "S", items: [{ code: "a", label: "A", type: "text" }] }] } as unknown as EditableSchema).sections)).toStrictEqual([]);
+  });
+
+  it("o rascunho incompleto pode ser salvo; falta só a estrutura mínima", () => {
+    expect(draftSaveMessage(incomplete())).toBeUndefined();
+    expect(draftSaveMessage([])).toContain("pelo menos uma seção");
+  });
+
+  it("códigos preenchidos repetidos impedem salvar; códigos vazios repetidos não", () => {
+    const twoEmpty = fromSchema({ sections: [{ code: "", label: "", items: [{ code: "", label: "", type: "text" }, { code: "", label: "", type: "text" }] }] } as unknown as EditableSchema).sections;
+    expect(draftSaveMessage(twoEmpty)).toBeUndefined();
+    const sameItem = fromSchema({ sections: [{ code: "s", label: "", items: [{ code: "a", label: "", type: "text" }, { code: "a", label: "", type: "text" }] }] } as unknown as EditableSchema).sections;
+    expect(draftSaveMessage(sameItem)).toContain("duplicado");
+    const sameOption = fromSchema({ sections: [{ code: "s", label: "", items: [{ code: "a", label: "", type: "dropdown", options: [{ code: "x", label: "" }, { code: "x", label: "" }] }] }] } as unknown as EditableSchema).sections;
+    expect(draftSaveMessage(sameOption)).toContain("repetido");
+  });
+
+  it("respeita os mesmos limites de tamanho do servidor", () => {
+    const big = fromSchema({ sections: [{ code: "s", label: "S", items: [{ code: "a", label: "x".repeat(1001), type: "text" }] }] } as unknown as EditableSchema).sections;
+    expect(draftSaveMessage(big)).toContain("grande demais");
   });
 });

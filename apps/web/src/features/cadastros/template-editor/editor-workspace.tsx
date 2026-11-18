@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCorners, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useBlocker, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, ClipboardList, Plus, Save, Send, ShieldCheck } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, EmptyState, Tabs, TabsContent, TabsList, TabsTrigger } from "ui";
 import { api } from "../../../lib/api";
+import { bootstrapQueryOptions } from "../../../lib/auth";
 import { unwrap, type Schema } from "../../shared/api";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { plural } from "../../shared/labels";
 import { notify } from "../../shared/notify";
-import { PageHeader } from "../../shared/states";
+import { formatDateTime, PageHeader } from "../../shared/states";
 import { TOUR } from "../../treinamento/tour-ids";
 import { autoCodeFor } from "./codes";
 import { SectionCard } from "./section-card";
-import { changeItemType, flatItems, fromSchema, itemsBefore, jumpTargetsAfter, newItem, newSection, patchConfig, patchItem, rewriteCodeReferences, sanitizeJumps, toSchema, validationMessage } from "./schema";
+import { useLocalDraft } from "./use-local-draft";
+import { changeItemType, draftSaveMessage, flatItems, fromSchema, itemsBefore, jumpTargetsAfter, listProblems, newItem, newSection, patchConfig, patchItem, rewriteCodeReferences, sanitizeJumps, toSchema } from "./schema";
 import { SettingsPanel } from "./settings-panel";
 import { addItemNextTo, duplicateItem, duplicateSection, filledItemCount, isBlankItem, sectionNeedsRemoveConfirmation } from "./structure";
 import { patchSettings, readSettings, validateSettings, type SettingsDef } from "./settings";
@@ -50,7 +52,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   // Questão/seção que acabou de ser criada: recebe foco e rolagem quando aparece na tela.
   const focusId = useRef<string | undefined>(undefined);
   // Abas: "?tab=detalhes" abre direto nas configurações; qualquer outro valor abre em "Questões".
-  const search = useSearch({ strict: false }) as { tab?: unknown };
+  const search = useSearch({ strict: false }) as { tab?: unknown; tenant?: string };
   const [tab, setTab] = useState(search.tab === "detalhes" ? "detalhes" : "questoes");
   // Nomes internos que já vinham da versão carregada: o nome na tela nunca os altera (preserva saltos e referências).
   const [lockedItemCodes] = useState(() => new Set(flatItems(doc.sections).map((item) => item.def.code).filter(Boolean)));
@@ -62,7 +64,31 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   // Sair com alterações não salvas: pergunta antes (menu, "Voltar", botão voltar do navegador) e avisa ao fechar a aba.
   const hasUnsaved = dirty && editable;
   const blocker = useBlocker({ shouldBlockFn: () => hasUnsaved, enableBeforeUnload: () => hasUnsaved, disabled: !hasUnsaved, withResolver: true });
-  const problem = validateSettings(settings) ?? validationMessage(sections, categories.map((category) => category.code));
+  // Pendências que impedem PUBLICAR (cada uma aponta a seção/questão). Salvar rascunho só exige a estrutura mínima.
+  const settingsProblem = validateSettings(settings);
+  const problems = listProblems(sections, categories.map((category) => category.code));
+  const pendingCount = problems.length + (settingsProblem ? 1 : 0);
+  const saveBlocker = draftSaveMessage(sections);
+
+  // Cópia local (navegador): chave por empresa + usuário + formulário + versão.
+  const { data: bootstrap } = useQuery(bootstrapQueryOptions(search.tenant));
+  const localDraft = useLocalDraft({
+    identity: { tenantId: bootstrap?.active_tenant.id ?? "", userId: bootstrap?.user.id ?? "", templateId, version: draft.version },
+    enabled: versionStatus === "draft" && !readOnly,
+    serverSchema: draft.schema,
+    sections,
+    extras,
+    dirty,
+  });
+  const recoverLocalCopy = () => {
+    if (!localDraft.recoverable) return;
+    const recovered = fromSchema(localDraft.recoverable.schema);
+    setSections(recovered.sections);
+    setExtras(recovered.extras);
+    setDirty(true);
+    localDraft.acknowledge();
+    notify.success("Alterações recuperadas. Salve o rascunho para guardá-las no sistema.");
+  };
 
   useEffect(() => {
     const id = focusId.current;
@@ -72,6 +98,19 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
     field.scrollIntoView({ block: "center" });
     field.focus({ preventScroll: true });
   }, [sections]);
+
+  /** Leva a tela até a questão/seção da pendência e foca o primeiro campo dela. */
+  const goTo = (id: string) => {
+    setTab("questoes");
+    focusId.current = id;
+    setTimeout(() => {
+      const field = document.getElementById(`${id}-label`);
+      if (!field) return;
+      focusId.current = undefined;
+      field.scrollIntoView({ block: "center" });
+      field.focus({ preventScroll: true });
+    }, 0);
+  };
 
   const commit = (next: EditorSection[]) => { setSections(next); setDirty(true); };
   /** Operações estruturais (remover/reordenar): limpa saltos que ficaram inválidos e avisa. */
@@ -168,6 +207,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
     onSuccess: (version, publishAfterSaving) => {
       setVersionStatus(version.status);
       setDirty(false);
+      localDraft.clear();
       void queryClient.invalidateQueries({ queryKey: ["template-versions", templateId] });
       void queryClient.invalidateQueries({ queryKey: ["templates"] });
       void queryClient.invalidateQueries({ queryKey: ["reference"] });
@@ -219,7 +259,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
 
   return <div>
     <Button variant="ghost" size="sm" className="mb-3" asChild><Link to="/cadastros/templates"><ArrowLeft aria-hidden="true" />Voltar para formulários</Link></Button>
-    <PageHeader title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<div className="flex flex-wrap gap-2" data-tour={TOUR.editorAcoes}>{extraActions}{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(problem) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || Boolean(problem)} onClick={() => setPublishOpen(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</div>} />
+    <PageHeader title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<div className="flex flex-wrap gap-2" data-tour={TOUR.editorAcoes}>{extraActions}{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(saveBlocker) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || pendingCount > 0} onClick={() => setPublishOpen(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</div>} />
 
     <div className="mb-6 max-w-sm">
       <Card className="border-status-ok/30 bg-status-ok/10" data-tour={TOUR.editorProtegidas}><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold">Perguntas protegidas</p><p className="mt-1 font-mono text-2xl font-bold">{confidentialCount} de {totalItems}</p></div><ShieldCheck className="size-8 text-status-ok opacity-80" aria-hidden="true" /></CardContent></Card>
@@ -227,7 +267,10 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
 
     {!editable ? <Alert className="mb-4"><AlertTitle>Versão {versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "em rascunho" : "substituída"}</AlertTitle><AlertDescription>{canCreateDraft ? "Esta versão está somente para leitura. Crie um novo rascunho para continuar editando sem alterar o histórico." : "Esta versão está somente para leitura."}</AlertDescription></Alert> : null}
     {dirty && editable ? <p className="mb-4 text-sm text-muted-foreground" role="status">Há alterações ainda não salvas.</p> : null}
-    {problem && dirty && editable ? <Alert variant="destructive" className="mb-4"><AlertTitle>Revise o formulário</AlertTitle><AlertDescription>{problem}</AlertDescription></Alert> : null}
+    {localDraft.recoverable && editable ? <Alert className="mb-4" role="alert"><AlertTitle>Encontramos alterações não salvas</AlertTitle><AlertDescription><p>Há uma cópia deste rascunho guardada neste navegador, de {formatDateTime(new Date(localDraft.recoverable.savedAt).toISOString())}, diferente da versão salva no sistema.</p><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" onClick={recoverLocalCopy}>Recuperar alterações não salvas</Button><Button size="sm" variant="outline" onClick={localDraft.discard}>Descartar</Button></div></AlertDescription></Alert> : null}
+    {localDraft.saveFailed && editable ? <p className="mb-4 text-sm text-status-warn" role="status">Não foi possível guardar uma cópia de segurança neste navegador. Salve o rascunho para não perder o que você fez.</p> : null}
+    {editable && saveBlocker ? <Alert variant="destructive" className="mb-4"><AlertTitle>Não é possível salvar ainda</AlertTitle><AlertDescription>{saveBlocker}</AlertDescription></Alert> : null}
+    {editable && pendingCount > 0 ? <Alert className="mb-4" data-testid="pendencias"><AlertTitle>{pendingCount === 1 ? "Falta 1 pendência para publicar" : `Faltam ${pendingCount} pendências para publicar`}</AlertTitle><AlertDescription><p>Você pode salvar o rascunho a qualquer momento. Para publicar, resolva as pendências abaixo.</p><ul className="mt-2 list-disc space-y-1 pl-5">{problems.slice(0, 5).map((entry, index) => <li key={`${entry.itemId ?? entry.sectionId ?? "form"}-${index}`}>{entry.itemId || entry.sectionId ? <button type="button" className="text-left underline underline-offset-2" onClick={() => goTo(entry.itemId ?? entry.sectionId ?? "")}>{entry.message}</button> : entry.message}</li>)}{settingsProblem ? <li><button type="button" className="text-left underline underline-offset-2" onClick={() => setTab("detalhes")}>{settingsProblem}</button></li> : null}</ul>{problems.length > 5 ? <p className="mt-2">E mais {problems.length - 5} {problems.length - 5 === 1 ? "pendência" : "pendências"} nas questões.</p> : null}</AlertDescription></Alert> : null}
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList className="mb-4" data-tour={TOUR.editorAbas}><TabsTrigger value="questoes">Questões</TabsTrigger><TabsTrigger value="detalhes">Detalhes</TabsTrigger></TabsList>
       <TabsContent value="detalhes"><SettingsPanel settings={settings} disabled={!editable} onChange={changeSettings} /></TabsContent>

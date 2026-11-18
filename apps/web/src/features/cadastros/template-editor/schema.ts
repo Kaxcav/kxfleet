@@ -291,31 +291,97 @@ export function mediaMinProblem(min: number | undefined, limit: number | undefin
   return undefined;
 }
 
-/** Espelha a SPEC §4. `categoryCodes` (opcional) valida a categoria fixa da O.S. */
-export function validationMessage(sections: EditorSection[], categoryCodes?: string[]): string | undefined {
-  if (sections.length === 0) return "Adicione pelo menos uma seção antes de salvar.";
+/** Uma pendência que impede PUBLICAR: a frase e a seção/questão a que ela se refere (quando houver). */
+export interface FormProblem {
+  message: string;
+  sectionId?: string;
+  itemId?: string;
+}
+
+/**
+ * Espelha a SPEC §4. Devolve TODAS as pendências para publicar (no máximo uma por seção/questão), na
+ * mesma ordem em que `validationMessage` as acharia. `categoryCodes` (opcional) valida a categoria fixa da O.S.
+ */
+export function listProblems(sections: EditorSection[], categoryCodes?: string[]): FormProblem[] {
+  if (sections.length === 0) return [{ message: "Adicione pelo menos uma seção para poder publicar." }];
+  const problems: FormProblem[] = [];
+  const flagged = new Set<string>();
+  const flag = (message: string, target: { sectionId?: string; itemId?: string }) => {
+    problems.push({ message, ...target });
+    if (target.itemId) flagged.add(target.itemId);
+  };
   const sectionCodes = new Set<string>();
   const itemCodes = new Set<string>();
   for (const section of sections) {
-    if (!section.code.trim() || !section.label.trim()) return "Preencha o nome na tela de todas as seções. Se o nome interno estiver vazio, abra “Opções avançadas”.";
-    if (sectionCodes.has(section.code.trim())) return `O nome interno de seção “${section.code.trim()}” está duplicado (abra “Opções avançadas”).`;
-    sectionCodes.add(section.code.trim());
-    if (section.items.length === 0) return `Adicione pelo menos um item à seção “${section.label || section.code}”.`;
-    for (const { def } of section.items) {
-      if (!def.code.trim() || !def.label.trim()) return "Preencha o nome na tela de todos os itens. Se o nome interno estiver vazio, abra “Opções avançadas”.";
-      if (itemCodes.has(def.code.trim())) return `O nome interno de item “${def.code.trim()}” está duplicado (abra “Opções avançadas”).`;
-      itemCodes.add(def.code.trim());
+    const code = section.code.trim();
+    if (!code || !section.label.trim()) flag("Preencha o nome na tela de todas as seções. Se o nome interno estiver vazio, abra “Opções avançadas”.", { sectionId: section.id });
+    else if (sectionCodes.has(code)) flag(`O nome interno de seção “${code}” está duplicado (abra “Opções avançadas”).`, { sectionId: section.id });
+    if (code) sectionCodes.add(code);
+    if (section.items.length === 0 && !problems.some((problem) => problem.sectionId === section.id)) flag(`Adicione pelo menos um item à seção “${section.label || section.code}”.`, { sectionId: section.id });
+    for (const { id, def } of section.items) {
+      const itemCode = def.code.trim();
+      if (!itemCode || !def.label.trim()) flag("Preencha o nome na tela de todos os itens. Se o nome interno estiver vazio, abra “Opções avançadas”.", { itemId: id });
+      else if (itemCodes.has(itemCode)) flag(`O nome interno de item “${itemCode}” está duplicado (abra “Opções avançadas”).`, { itemId: id });
+      if (itemCode) itemCodes.add(itemCode);
     }
   }
   const flat = flatItems(sections);
-  if (flat.filter(({ def }) => def.type === "intro").length > 1) return "O formulário pode ter no máximo um item de Introdução.";
-  if (flat.filter(({ def }) => def.type === "conclusion").length > 1) return "O formulário pode ter no máximo um item de Conclusão.";
+  const secondOf = (type: ItemDef["type"]): EditorItem | undefined => flat.filter(({ def }) => def.type === type)[1];
+  const secondIntro = secondOf("intro");
+  if (secondIntro) flag("O formulário pode ter no máximo um item de Introdução.", { itemId: secondIntro.id });
+  const secondConclusion = secondOf("conclusion");
+  if (secondConclusion) flag("O formulário pode ter no máximo um item de Conclusão.", { itemId: secondConclusion.id });
   const indexByCode = new Map(flat.map(({ def }, index) => [def.code.trim(), index] as const));
   for (let position = 0; position < flat.length; position += 1) {
     const item = flat[position];
-    if (!item) continue;
+    if (!item || flagged.has(item.id)) continue;
     const problem = validateItem(item.def, position, indexByCode, categoryCodes);
-    if (problem) return problem;
+    if (problem) flag(problem, { itemId: item.id });
+  }
+  return problems;
+}
+
+/** Primeira pendência para publicar, ou `undefined` quando o formulário está pronto. */
+export function validationMessage(sections: EditorSection[], categoryCodes?: string[]): string | undefined {
+  return listProblems(sections, categoryCodes)[0]?.message;
+}
+
+/** Limites que o servidor aplica a um rascunho (espelham `validateDraftStructure` em templates.go). */
+export const DRAFT_LIMITS = { sections: 200, items: 1000, options: 200, appointments: 200, codeLength: 200, labelLength: 1000 } as const;
+
+function repeatedFilled(values: string[]): string | undefined {
+  return duplicateOf(values.map((value) => value.trim()).filter((value) => value !== ""));
+}
+
+/**
+ * Estrutura mínima para SALVAR um rascunho (o servidor recusa o resto): ao menos uma seção, limites de
+ * tamanho e códigos não repetidos quando preenchidos. Tudo o mais só é exigido para publicar.
+ */
+export function draftSaveMessage(sections: EditorSection[]): string | undefined {
+  if (sections.length === 0) return "Adicione pelo menos uma seção para poder salvar o rascunho.";
+  if (sections.length > DRAFT_LIMITS.sections) return `O formulário pode ter no máximo ${DRAFT_LIMITS.sections} seções.`;
+  if (flatItems(sections).length > DRAFT_LIMITS.items) return `O formulário pode ter no máximo ${DRAFT_LIMITS.items} questões.`;
+  const tooLong = (code: string, label: string) => code.length > DRAFT_LIMITS.codeLength || label.length > DRAFT_LIMITS.labelLength;
+  const sectionRepeat = repeatedFilled(sections.map((section) => section.code));
+  if (sectionRepeat) return `O nome interno de seção “${sectionRepeat}” está duplicado (abra “Opções avançadas”).`;
+  const itemRepeat = repeatedFilled(flatItems(sections).map((item) => item.def.code));
+  if (itemRepeat) return `O nome interno de item “${itemRepeat}” está duplicado (abra “Opções avançadas”).`;
+  for (const section of sections) {
+    if (tooLong(section.code, section.label)) return `O nome da seção “${section.label.slice(0, 40)}” é grande demais.`;
+    for (const { def } of section.items) {
+      const name = displayName(def).slice(0, 40);
+      if (tooLong(def.code, def.label)) return `O nome do item “${name}” é grande demais.`;
+      const options = def.options ?? [];
+      if (options.length > DRAFT_LIMITS.options) return `Item “${name}”: no máximo ${DRAFT_LIMITS.options} opções.`;
+      if (options.some((option) => tooLong(option.code, option.label))) return `Item “${name}”: o nome de uma opção é grande demais.`;
+      const optionRepeat = repeatedFilled(options.map((option) => option.code));
+      if (optionRepeat) return `Item “${name}”: o nome interno da opção “${optionRepeat}” está repetido.`;
+      const appointments = def.config?.appointments ?? [];
+      if (appointments.length > DRAFT_LIMITS.appointments) return `Item “${name}”: no máximo ${DRAFT_LIMITS.appointments} apontamentos.`;
+      if (appointments.some((appointment) => tooLong(appointment.code, appointment.label))) return `Item “${name}”: o nome de um apontamento é grande demais.`;
+      const appointmentRepeat = repeatedFilled(appointments.map((appointment) => appointment.code));
+      if (appointmentRepeat) return `Item “${name}”: o nome interno do apontamento “${appointmentRepeat}” está repetido.`;
+    }
   }
   return undefined;
 }

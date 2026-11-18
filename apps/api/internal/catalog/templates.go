@@ -283,6 +283,127 @@ func validateTemplateSchema(ctx context.Context, q *dbgen.Queries, tenantID uuid
 
 func fe(field, msg string) genapi.FieldError { return genapi.FieldError{Field: field, Message: msg} }
 
+// Limites de tamanho do rascunho (estrutura mínima): protegem o banco e a tela
+// sem exigir que o formulário esteja pronto.
+const (
+	maxDraftSections     = 200
+	maxDraftItems        = 1000
+	maxDraftOptions      = 200
+	maxDraftAppointments = 200
+	maxDraftCodeLen      = 200
+	maxDraftLabelLen     = 1000
+)
+
+// validateDraftStructure é a validação do PATCH de um RASCUNHO: só a estrutura
+// mínima (tipos conhecidos, enumerações do próprio schema, limites de tamanho e
+// códigos não repetidos quando preenchidos). Rótulo/código vazios, opções
+// faltando, saltos, categorias de NC, campos customizados etc. ficam para a
+// publicação (validateSchemaStructure com requireSection=true): rascunho nunca
+// chega ao aplicativo, ao link de preenchimento nem à ingestão.
+func validateDraftStructure(s genapi.TemplateSchema) []genapi.FieldError {
+	var errs []genapi.FieldError
+	add := func(field, msg string) { errs = append(errs, fe(field, msg)) }
+	tooLong := func(field, value string, limit int) {
+		if len([]rune(value)) > limit {
+			add(field, fmt.Sprintf("passa de %d caracteres", limit))
+		}
+	}
+	if len(s.Sections) > maxDraftSections {
+		add("sections", fmt.Sprintf("no máximo %d seções por formulário", maxDraftSections))
+		return errs
+	}
+	total := 0
+	for _, sec := range s.Sections {
+		total += len(sec.Items)
+	}
+	if total > maxDraftItems {
+		add("sections", fmt.Sprintf("no máximo %d itens por formulário", maxDraftItems))
+		return errs
+	}
+	sectionCodes := map[string]bool{}
+	itemCodes := map[string]bool{}
+	for si, sec := range s.Sections {
+		sf := fmt.Sprintf("sections[%d]", si)
+		tooLong(sf+".code", sec.Code, maxDraftCodeLen)
+		tooLong(sf+".label", sec.Label, maxDraftLabelLen)
+		if sec.Code != "" {
+			if sectionCodes[sec.Code] {
+				add(sf+".code", "código de seção duplicado")
+			}
+			sectionCodes[sec.Code] = true
+		}
+		for ii, item := range sec.Items {
+			f := fmt.Sprintf("%s.items[%d]", sf, ii)
+			tooLong(f+".code", item.Code, maxDraftCodeLen)
+			tooLong(f+".label", item.Label, maxDraftLabelLen)
+			if item.Code != "" {
+				if itemCodes[item.Code] {
+					add(f+".code", "código de item duplicado")
+				}
+				itemCodes[item.Code] = true
+			}
+			if !validItemTypes[item.Type] {
+				add(f+".type", "tipo inválido")
+			}
+			errs = append(errs, draftOptionErrors(f, item)...)
+		}
+	}
+	if s.Settings != nil && s.Settings.Presentation != nil {
+		switch *s.Settings.Presentation {
+		case "sections", "one_per_screen":
+		default:
+			add("settings.presentation", "apresentação inválida (use sections ou one_per_screen)")
+		}
+	}
+	if s.Settings != nil && s.Settings.TimePeriods != nil {
+		for pi, tp := range *s.Settings.TimePeriods {
+			if !weekDays[tp.WeekDay] {
+				add(fmt.Sprintf("settings.time_periods[%d].week_day", pi), "dia da semana inválido")
+			}
+		}
+	}
+	return errs
+}
+
+// draftOptionErrors confere limites e códigos repetidos das opções e dos
+// apontamentos de um item do rascunho.
+func draftOptionErrors(f string, item genapi.TemplateItemDef) []genapi.FieldError {
+	var errs []genapi.FieldError
+	check := func(list string, n, limit int, code func(i int) string, label func(i int) string, what, one string) {
+		if n > limit {
+			errs = append(errs, fe(f+list, fmt.Sprintf("no máximo %d %s por item", limit, what)))
+			return
+		}
+		seen := map[string]bool{}
+		for i := 0; i < n; i++ {
+			c := code(i)
+			ef := fmt.Sprintf("%s%s[%d]", f, list, i)
+			if len([]rune(c)) > maxDraftCodeLen {
+				errs = append(errs, fe(ef+".code", fmt.Sprintf("passa de %d caracteres", maxDraftCodeLen)))
+			}
+			if len([]rune(label(i))) > maxDraftLabelLen {
+				errs = append(errs, fe(ef+".label", fmt.Sprintf("passa de %d caracteres", maxDraftLabelLen)))
+			}
+			if c == "" {
+				continue
+			}
+			if seen[c] {
+				errs = append(errs, fe(ef+".code", "código de "+one+" duplicado"))
+			}
+			seen[c] = true
+		}
+	}
+	if item.Options != nil {
+		o := *item.Options
+		check(".options", len(o), maxDraftOptions, func(i int) string { return o[i].Code }, func(i int) string { return o[i].Label }, "opções", "opção")
+	}
+	if item.Config != nil && item.Config.Appointments != nil {
+		a := *item.Config.Appointments
+		check(".config.appointments", len(a), maxDraftAppointments, func(i int) string { return a[i].Code }, func(i int) string { return a[i].Label }, "apontamentos", "apontamento")
+	}
+	return errs
+}
+
 // classes de tipo (SPEC §1) usadas pela validação de publicação.
 var (
 	numericTypes = map[genapi.ItemType]bool{genapi.Number: true, genapi.Decimal: true,
@@ -561,7 +682,8 @@ func loadDraft(ctx context.Context, q *dbgen.Queries, templateID uuid.UUID, v in
 }
 
 // UpdateTemplateVersionSchema — PATCH /templates/{id}/versions/{v} (admin):
-// substitui o schema da draft validando estrutura e enumerações. (Rota
+// substitui o schema da draft validando só a ESTRUTURA MÍNIMA (validateDraftStructure);
+// o schema completo é validado ao publicar. (Rota
 // adicionada ao contrato nesta etapa — sem ela a draft nunca teria schema
 // válido para publicar; ver docs/decisoes-pendentes.md.)
 func (h *API) UpdateTemplateVersionSchema(ctx context.Context, request genapi.UpdateTemplateVersionSchemaRequestObject) (genapi.UpdateTemplateVersionSchemaResponseObject, error) {
@@ -590,8 +712,10 @@ func (h *API) UpdateTemplateVersionSchema(ctx context.Context, request genapi.Up
 		if _, err := loadDraft(ctx, q, request.Id, request.V); err != nil {
 			return err
 		}
-		if err := validateTemplateSchema(ctx, q, p.ActiveTenantID, *request.Body, false); err != nil {
-			return err
+		// Rascunho: só a estrutura mínima. A validação completa roda ao publicar
+		// (PublishTemplateVersion), então rascunho incompleto nunca vira versão vigente.
+		if fields := validateDraftStructure(*request.Body); len(fields) > 0 {
+			return &ValidationError{Fields: fields}
 		}
 		v, err := q.UpdateTemplateVersionSchema(ctx, dbgen.UpdateTemplateVersionSchemaParams{
 			TemplateID: request.Id,

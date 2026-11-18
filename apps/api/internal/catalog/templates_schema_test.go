@@ -5,6 +5,7 @@ package catalog
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -128,4 +129,67 @@ func TestValidateSchemaStructureRequireSection(t *testing.T) {
 	errs := validateSchemaStructure(empty, nil, nil, true)
 	require.Len(t, errs, 1)
 	require.Equal(t, "sections", errs[0].Field)
+}
+
+// TestValidateDraftStructure — o PATCH de rascunho exige só a estrutura mínima:
+// formulário incompleto passa; formato, tipo, limites e códigos repetidos não.
+func TestValidateDraftStructure(t *testing.T) {
+	cases := []struct {
+		name      string
+		schema    string
+		wantField string // "" = aceito
+	}{
+		{"vazio", `{"sections":[]}`, ""},
+		{"item sem rótulo nem código", wrap(`{"code":"","label":"","type":"ok_nok_na"}`), ""},
+		{"seção sem itens e sem nome", `{"sections":[{"code":"","label":"","items":[]}]}`, ""},
+		{"escolha sem opções", wrap(`{"code":"a","label":"A","type":"single_choice"}`), ""},
+		{"opção sem nome", wrap(`{"code":"a","label":"A","type":"single_choice","options":[{"code":"","label":""}]}`), ""},
+		{"salto para trás", wrap(`{"code":"a","label":"A","type":"text"},{"code":"b","label":"B","type":"text","next_item_code":"a"}`), ""},
+		{"salto para item que não existe", wrap(`{"code":"a","label":"A","type":"text","next_item_code":"zzz"}`), ""},
+		{"categoria de NC que não existe", wrap(`{"code":"a","label":"A","type":"ok_nok","nc_category_code":"NADA"}`), ""},
+		{"campo personalizado que não existe", wrap(`{"code":"a","label":"A","type":"text","update_custom_field_code":"nada"}`), ""},
+		{"apontamento sem lista", wrap(`{"code":"a","label":"A","type":"os_appointment"}`), ""},
+		{"vários códigos vazios não contam como repetidos", wrap(`{"code":"","label":"A","type":"text"},{"code":"","label":"B","type":"text"}`), ""},
+
+		{"tipo desconhecido", wrap(`{"code":"a","label":"A","type":"holograma"}`), "sections[0].items[0].type"},
+		{"código de item repetido", wrap(`{"code":"a","label":"A","type":"text"},{"code":"a","label":"B","type":"text"}`), "sections[0].items[1].code"},
+		{"código de seção repetido", `{"sections":[{"code":"s","label":"S","items":[]},{"code":"s","label":"T","items":[]}]}`, "sections[1].code"},
+		{"código de opção repetido", wrap(`{"code":"a","label":"A","type":"dropdown","options":[{"code":"x","label":"X"},{"code":"x","label":"Y"}]}`), "sections[0].items[0].options[1].code"},
+		{"código de apontamento repetido", wrap(`{"code":"a","label":"A","type":"os_appointment","config":{"appointments":[{"code":"p","label":"P"},{"code":"p","label":"Q"}]}}`), "sections[0].items[0].config.appointments[1].code"},
+		{"rótulo grande demais", wrap(`{"code":"a","label":"` + strings.Repeat("x", maxDraftLabelLen+1) + `","type":"text"}`), "sections[0].items[0].label"},
+		{"código grande demais", wrap(`{"code":"` + strings.Repeat("x", maxDraftCodeLen+1) + `","label":"A","type":"text"}`), "sections[0].items[0].code"},
+		{"seções demais", `{"sections":[` + strings.TrimSuffix(strings.Repeat(`{"code":"","label":"","items":[]},`, maxDraftSections+1), ",") + `]}`, "sections"},
+		{"itens demais", wrap(strings.TrimSuffix(strings.Repeat(`{"code":"","label":"","type":"text"},`, maxDraftItems+1), ",")), "sections"},
+		{"opções demais", wrap(`{"code":"a","label":"A","type":"dropdown","options":[` + strings.TrimSuffix(strings.Repeat(`{"code":"","label":""},`, maxDraftOptions+1), ",") + `]}`), "sections[0].items[0].options"},
+		{"apresentação inválida", `{"sections":[],"settings":{"presentation":"carrossel"}}`, "settings.presentation"},
+		{"dia da semana inválido", `{"sections":[],"settings":{"time_periods":[{"week_day":"segunda","hours":[]}]}}`, "settings.time_periods[0].week_day"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			errs := validateDraftStructure(mustSchema(t, c.schema))
+			if c.wantField == "" {
+				require.Empty(t, errs)
+				return
+			}
+			var fields []string
+			for _, e := range errs {
+				fields = append(fields, e.Field)
+			}
+			require.Contains(t, fields, c.wantField)
+		})
+	}
+}
+
+// Tudo o que o rascunho aceita a mais continua sendo recusado pela validação de
+// publicação: o rascunho incompleto não vira versão vigente.
+func TestPublishValidationStillCatchesIncompleteDraft(t *testing.T) {
+	incomplete := mustSchema(t, wrap(`{"code":"","label":"","type":"single_choice"}`))
+	require.Empty(t, validateDraftStructure(incomplete))
+	var fields []string
+	for _, e := range validateSchemaStructure(incomplete, nil, nil, true) {
+		fields = append(fields, e.Field)
+	}
+	require.Contains(t, fields, "sections[0].items[0].code")
+	require.Contains(t, fields, "sections[0].items[0].label")
+	require.Contains(t, fields, "sections[0].items[0].options")
 }
