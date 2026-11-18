@@ -122,7 +122,6 @@ type ServiceOrderItem struct {
 	CompletedAt   string                    `json:"completed_at,omitempty"`
 	ChecklistID   string                    `json:"checklist_id,omitempty"`
 	NCID          string                    `json:"nc_id,omitempty"`
-	ExternalToken string                    `json:"external_token,omitempty"`
 	ChildrenCount int                       `json:"children_count"`
 	ChatMessages  []ServiceOrderChatMessage `json:"chat_messages"`
 
@@ -547,6 +546,7 @@ type Service struct {
 	email           EmailSender
 	photos          PhotoFetcher
 	policy          access.Reader
+	workshop        WorkshopDeps // e-mail e armazenamento do fluxo da oficina (workshop_core.go)
 }
 
 // SetPolicy injeta o leitor da política da Central de controle (chaves ia.abrir_nc

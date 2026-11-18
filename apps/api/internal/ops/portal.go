@@ -64,11 +64,18 @@ func (s *Service) ResolvePortalTenant(ctx context.Context, scope, token string) 
 		return uuid.Nil, access.ErrPortalNotResolved
 	}
 	var query string
+	var arg any = token
 	switch scope {
 	case "os_external":
-		query = `select tenant_id from service_orders where external_token = $1
-		         and external_token_revoked_at is null
-		         and (external_token_expires_at is null or external_token_expires_at > now())`
+		// o link da oficina vive em service_order_links (só o hash do token é guardado)
+		if !workshopTokenShapeOK(token) {
+			return uuid.Nil, access.ErrPortalNotResolved
+		}
+		arg = workshopTokenHash(token)
+		query = `select l.tenant_id from service_order_links l
+		         join service_orders o on o.id = l.service_order_id
+		         where l.token_hash = $1 and l.cancelled_at is null and l.expires_at > now()
+		           and o.step <> 'cancelled'`
 	case "quote_supplier":
 		query = `select a.tenant_id from acquisition_invites i
 		         join acquisitions a on a.id = i.acquisition_id
@@ -82,7 +89,7 @@ func (s *Service) ResolvePortalTenant(ctx context.Context, scope, token string) 
 	}
 	var tenantID uuid.UUID
 	err := s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, query, token).Scan(&tenantID)
+		return tx.QueryRow(ctx, query, arg).Scan(&tenantID)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, access.ErrPortalNotResolved
@@ -126,36 +133,49 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 	err := s.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
 		switch scope {
 		case "os_external":
+			if !workshopTokenShapeOK(token) {
+				return pgx.ErrNoRows
+			}
 			var (
-				code, plate, model, unitName, step, title, cnpj string
-				startedAt                                 time.Time
-				expiresAt                                 *time.Time
+				code, plate, model, unitName, title, cnpj, phase string
+				awaiting                                         bool
+				startedAt, expiresAt                             time.Time
+				linkID                                           string
 			)
+			// só o que a oficina precisa para abrir o pedido; custo estimado, responsável, executor e
+			// observação internos não saem daqui
 			if err := tx.QueryRow(ctx, `
 			  select t.name, coalesce(t.cnpj,''), so.code, coalesce(v.plate,''), coalesce(v.model,''), coalesce(u.name,''),
-			         so.step, so.title, so.started_at, so.external_token_expires_at
-			  from service_orders so
+			         so.title, so.started_at, l.expires_at, l.id::text,
+			         coalesce(w.phase, ''), coalesce(w.awaiting_conciliation, false)
+			  from service_order_links l
+			  join service_orders so on so.id = l.service_order_id
 			  join tenants t on t.id = so.tenant_id
+			  left join service_order_workshop w on w.service_order_id = so.id
 			  left join vehicles v on v.id = so.vehicle_id
 			  left join units u on u.id = so.unit_id
-			  where so.external_token = $1
-			    and so.external_token_revoked_at is null
-			    and (so.external_token_expires_at is null or so.external_token_expires_at > now())`, token).
-				Scan(&out.TenantName, &cnpj, &code, &plate, &model, &unitName, &step, &title, &startedAt, &expiresAt); err != nil {
+			  where l.token_hash = $1 and l.cancelled_at is null and l.expires_at > now()
+			    and so.step <> 'cancelled'`, workshopTokenHash(token)).
+				Scan(&out.TenantName, &cnpj, &code, &plate, &model, &unitName, &title, &startedAt, &expiresAt, &linkID,
+					&phase, &awaiting); err != nil {
 				return err
 			}
-			out.ExpiresAt = portalExpiry(expiresAt)
+			if _, err := tx.Exec(ctx, `update service_order_links set first_opened_at = now() where id = $1::uuid and first_opened_at is null`, linkID); err != nil {
+				return err
+			}
+			out.ExpiresAt = portalExpiry(&expiresAt)
 			out.Data = map[string]any{
 				"work_order_code": code, "vehicle_plate": plate, "vehicle_model": model,
-				"unit_name": unitName, "step": step, "title": title,
+				"unit_name": unitName, "title": title,
 				"tenant_cnpj": cnpj, "started_at": startedAt.UTC().Format(time.RFC3339),
+				"phase": phase, "phase_label": workshopPhaseLabel(phase), "awaiting_conciliation": awaiting,
 			}
 
 		case "quote_supplier":
 			var (
 				code, title, unitName string
-				itemCount                              int
-				createdAt                              time.Time
+				itemCount             int
+				createdAt             time.Time
 			)
 			// O token é do CONVITE, não da aquisição: ele identifica qual
 			// fornecedor está cotando. Convite revogado não abre.
@@ -180,7 +200,7 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 			}
 			out.Data = map[string]any{
 				"acquisition_code": code, "title": title, "unit_name": unitName,
-				"item_count": itemCount,
+				"item_count":    itemCount,
 				"supplier_name": supplier, "items": items,
 				"created_at": createdAt.UTC().Format(time.RFC3339),
 			}
@@ -467,7 +487,7 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 }
 
 var portalRevokeTables = map[string]string{
-	"os":     "service_orders",
+	"os":     "service_order_links",
 	"budget": "budgets",
 }
 
@@ -489,6 +509,31 @@ func (s *Service) RevokePortalToken(ctx context.Context, scope kxdb.Scope, kind,
 		 where id = $1::uuid and external_token_revoked_at is null`,
 		table,
 	)
+	if kind == "os" {
+		// o link da O.S. é a tabela service_order_links: cancela os que ainda valem
+		return s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+			tag, err := tx.Exec(ctx, `
+			  update service_order_links set cancelled_at = now(), cancelled_by = (select x.id from users x where x.id = $2::uuid)
+			   where service_order_id = $1::uuid and cancelled_at is null`, id, scope.UserID.String())
+			if err != nil {
+				return mapWriteError(err)
+			}
+			if tag.RowsAffected() > 0 {
+				return nil
+			}
+			// sem link ativo: a O.S. que nunca teve link não tem o que revogar (vale como feito);
+			// a que já teve e já foi revogada responde 404, como antes
+			var orderExists, hadLinks bool
+			if err := tx.QueryRow(ctx, `select exists (select 1 from service_orders where id = $1::uuid),
+			                                   exists (select 1 from service_order_links where service_order_id = $1::uuid)`, id).Scan(&orderExists, &hadLinks); err != nil {
+				return err
+			}
+			if !orderExists || hadLinks {
+				return ErrNotFound
+			}
+			return nil
+		})
+	}
 
 	return s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, query, id)

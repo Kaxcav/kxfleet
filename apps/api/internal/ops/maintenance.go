@@ -24,7 +24,6 @@ const serviceOrderSelect = `
          coalesce(sc.name, ''), o.odometer_km, o.estimated_cost::float8, o.actual_cost::float8,
          o.sla_hours, o.started_at, o.completed_at, coalesce(o.checklist_id::text, ''),
          coalesce(o.nc_id::text, ''),
-         case when o.external_token_revoked_at is null and (o.external_token_expires_at is null or o.external_token_expires_at > now()) then o.external_token else '' end,
          (select count(*) from service_orders c where c.parent_id = o.id)::int,
          o.criticality, o.complexity, o.origin,
          coalesce(o.responsible_id::text, ''), coalesce(ru.name, ''),
@@ -68,7 +67,7 @@ func scanServiceOrder(row pgx.Row) (ServiceOrderItem, error) {
 		&it.ID, &it.Code, &it.ParentID, &it.VehicleID, &it.VehiclePlate, &it.UnitID, &it.UnitName,
 		&it.Kind, &it.Category, &it.Step, &it.Title, &it.WorkshopID, &it.WorkshopName,
 		&it.OdometerKM, &it.EstimatedCost, &it.ActualCost, &it.SLAHours,
-		&startedAt, &completedAt, &it.ChecklistID, &it.NCID, &it.ExternalToken, &it.ChildrenCount,
+		&startedAt, &completedAt, &it.ChecklistID, &it.NCID, &it.ChildrenCount,
 		&it.Criticality, &it.Complexity, &it.Origin,
 		&it.ResponsibleID, &it.ResponsibleName, &it.ExecutorID, &it.ExecutorName,
 		&it.SOS, &it.Note, &it.CreatedBy, &createdAt,
@@ -123,7 +122,8 @@ func loadChatByOrder(ctx context.Context, tx pgx.Tx) (map[string][]ServiceOrderC
 
 const serviceCenterSelect = `
   select sc.id::text, sc.name, sc.cnpj, sc.city, sc.state, sc.lat, sc.lng,
-         sc.distance_km::float8, sc.rating::float8, sc.segments, sc.capacity_boxes,
+         sc.distance_km::float8,
+         coalesce((select round(avg(f.stars)::numeric, 1) from service_center_feedback f where f.service_center_id = sc.id), 0)::float8, sc.segments, sc.capacity_boxes,
          sc.phone, sc.homologated,
          (select count(*) from service_orders o where o.workshop_id = sc.id and o.step not in ('completed', 'cancelled'))::int
   from service_centers sc`
@@ -214,11 +214,11 @@ func (s *Service) CreateServiceCenter(ctx context.Context, scope kxdb.Scope, in 
 		var id string
 		err := tx.QueryRow(ctx, `
 		  insert into service_centers
-		    (tenant_id, name, cnpj, city, state, lat, lng, distance_km, rating, segments, capacity_boxes, phone, homologated)
-		  values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		    (tenant_id, name, cnpj, city, state, lat, lng, distance_km, segments, capacity_boxes, phone, homologated)
+		  values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		  returning id::text`,
 			scope.TenantID.String(), in.Name, in.CNPJ, in.City, in.State, in.Lat, in.Lng,
-			in.DistanceKM, in.Rating, segments, in.CapacityBoxes, in.Phone, in.Homologated,
+			in.DistanceKM, segments, in.CapacityBoxes, in.Phone, in.Homologated,
 		).Scan(&id)
 		if err != nil {
 			return mapWriteError(err)
@@ -233,7 +233,7 @@ func (s *Service) CreateServiceCenter(ctx context.Context, scope kxdb.Scope, in 
 }
 
 // CreateServiceOrder insere uma OS na etapa 'open' e devolve a linha completa já
-// resolvida (placa, unidade, oficina). code/external_token/started_at vêm dos
+// resolvida (placa, unidade, oficina). code/started_at vêm dos
 // defaults da tabela.
 func (s *Service) CreateServiceOrder(ctx context.Context, scope kxdb.Scope, in ServiceOrderItem) (ServiceOrderItem, error) {
 	return s.CreateServiceOrderWithAppointments(ctx, scope, in, nil)
@@ -369,6 +369,13 @@ func (s *Service) AdvanceServiceOrder(ctx context.Context, scope kxdb.Scope, id,
 		}
 		if current == "cancelled" {
 			return friendly("Esta O.S. foi cancelada e não muda mais de etapa.")
+		}
+		var inWorkshopFlow bool
+		if err := tx.QueryRow(ctx, `select exists (select 1 from service_order_workshop where service_order_id = $1::uuid)`, id).Scan(&inWorkshopFlow); err != nil {
+			return mapWriteError(err)
+		}
+		if inWorkshopFlow {
+			return friendly("Esta O.S. está no fluxo da oficina: a etapa muda sozinha conforme a oficina e a regulação avançam.")
 		}
 		_, err := tx.Exec(ctx, `
 		  update service_orders

@@ -804,11 +804,8 @@ type ServiceOrder struct {
 	CompletedAt            pgtype.Timestamptz `json:"completed_at"`
 	ChecklistID            *uuid.UUID         `json:"checklist_id"`
 	NcID                   *uuid.UUID         `json:"nc_id"`
-	ExternalToken          string             `json:"external_token"`
 	CreatedAt              pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
-	ExternalTokenExpiresAt pgtype.Timestamptz `json:"external_token_expires_at"`
-	ExternalTokenRevokedAt pgtype.Timestamptz `json:"external_token_revoked_at"`
 	Criticality            pgtype.Text        `json:"criticality"`
 	Complexity             pgtype.Text        `json:"complexity"`
 	Origin                 string             `json:"origin"`
