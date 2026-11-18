@@ -149,6 +149,8 @@ var coreOpsRoutes = map[string]bool{
 	"GET /ops/org": true, "POST /ops/org/companies": true, "POST /ops/org/departments": true,
 	"POST /ops/org/sectors": true, "GET /ops/registries": true, "POST /ops/custom-fields": true,
 	"POST /ops/upload-jobs/import": true, "GET /ops/upload-jobs/template": true,
+	// trocar o código do QR do veículo só reduz exposição (revoga o adesivo antigo): como revogar um link, nunca é bloqueado
+	"POST /ops/vehicles/{id}/qr/rotate": true,
 }
 
 // Áreas de /ops que são núcleo por inteiro: as telas de Configurações de manutenção e

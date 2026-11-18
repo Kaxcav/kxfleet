@@ -305,17 +305,19 @@ type timelineEvent struct {
 }
 
 // loadVehicleTimeline monta a linha do tempo pública a partir das OS e das não
-// conformidades reais do veículo. Nada é sintetizado.
+// conformidades reais do veículo. Nada é sintetizado. O QR do veículo fica colado nele e qualquer
+// pessoa que o escaneie abre esta linha, então ela mostra o mínimo: a data, o número da O.S. e a
+// situação. Nunca o título da O.S., o texto, o item nem a gravidade da não conformidade.
 func loadVehicleTimeline(ctx context.Context, tx pgx.Tx, vehicleID string) ([]timelineEvent, error) {
 	events := []timelineEvent{}
 	rows, err := tx.Query(ctx, `
-	  select so.started_at, 'service_order', so.code, so.title, so.step
+	  select so.started_at, 'service_order', so.code, '', so.step
 	  from service_orders so where so.vehicle_id = $1::uuid
 	  union all
-	  select nc.completed_at, 'nonconformity', nc.item_code, coalesce(nc.note,''), nc.severity
+	  select nc.completed_at, 'nonconformity', 'registrada', '', nc.status
 	  from nonconformities nc where nc.vehicle_id = $1::uuid
 	  order by 1 desc
-	  limit 50`, vehicleID)
+	  limit 20`, vehicleID)
 	if err != nil {
 		return nil, err
 	}

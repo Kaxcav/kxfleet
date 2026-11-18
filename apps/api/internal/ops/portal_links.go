@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	kxdb "kxfleet/api/internal/platform/db"
@@ -179,6 +180,9 @@ func (a *API) registerPortalLinkRoutes(r chi.Router) {
 	r.Get("/acquisition-invites/{id}/link", a.linkHandler(func(r *http.Request, p kxdb.Scope, id string) (any, error) {
 		return a.svc.GetInviteLink(r.Context(), p, id)
 	}, http.StatusOK))
+	r.Post("/vehicles/{id}/qr/rotate", a.linkHandler(func(r *http.Request, p kxdb.Scope, id string) (any, error) {
+		return a.svc.RotateVehicleQR(r.Context(), p, id)
+	}, http.StatusOK))
 	r.Post("/acquisition-invites/{id}/reissue-link", a.linkHandler(func(r *http.Request, p kxdb.Scope, id string) (any, error) {
 		return a.svc.ReissueInviteLink(r.Context(), p, id)
 	}, http.StatusCreated))
@@ -202,4 +206,40 @@ func (a *API) linkHandler(do func(r *http.Request, scope kxdb.Scope, id string) 
 		}
 		writeJSON(w, okStatus, out)
 	}
+}
+
+// ---------- QR do veículo ----------
+
+// RotatedVehicleQR é a resposta de trocar o código do QR do veículo.
+type RotatedVehicleQR struct {
+	VehicleID string `json:"vehicle_id"`
+	QRCode    string `json:"qr_code"`
+}
+
+// RotateVehicleQR troca o código do QR do veículo por um novo (16 bytes aleatórios). O código
+// anterior deixa de abrir a linha do tempo pública, a vistoria externa e a busca do aplicativo:
+// o adesivo impresso com ele precisa ser trocado. É assim que um QR é revogado.
+func (s *Service) RotateVehicleQR(ctx context.Context, scope kxdb.Scope, vehicleID string) (RotatedVehicleQR, error) {
+	out := RotatedVehicleQR{VehicleID: vehicleID}
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `
+			update vehicles set qr_code = encode(gen_random_bytes(16), 'hex'), updated_at = now()
+			 where id = $1::uuid returning qr_code`, vehicleID).Scan(&out.QRCode)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return mapWriteError(err)
+		}
+		var actor *string
+		if scope.UserID != uuid.Nil {
+			a := scope.UserID.String()
+			actor = &a
+		}
+		_, err = tx.Exec(ctx, `
+			insert into audit_log (tenant_id, actor_user_id, action, target_type, target_id)
+			values ($1::uuid, $2::uuid, 'vehicle.qr_rotate', 'vehicle', $3::uuid)`, scope.TenantID.String(), actor, vehicleID)
+		return mapWriteError(err)
+	})
+	return out, err
 }

@@ -3,12 +3,15 @@ package ops_test
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/require"
 
 	dbgen "kxfleet/api/internal/gen/db"
@@ -220,4 +223,135 @@ func TestLigacaoLinksRotas(t *testing.T) {
 	code, _ = call("manager", http.MethodGet, "/budgets/nao-e-id/link")
 	require.Equal(t, http.StatusNotFound, code)
 	_ = kxdb.Scope{}
+}
+
+// Item 8 das ligações: o QR do veículo é revogável e a linha do tempo pública mostra o mínimo.
+func TestLigacaoQRDoAtivoRevogavelELinhaDoTempoMinima(t *testing.T) {
+	ctx := context.Background()
+	f := newOSFixture(t)
+	svc := f.env.svc
+	w := f.env.pools.Worker
+	var oldCode string
+	require.NoError(t, w.QueryRow(ctx, `select qr_code from vehicles where id = $1`, f.vehicle1).Scan(&oldCode))
+
+	// uma O.S. com título sensível e uma não conformidade com texto e item: nada disso pode aparecer
+	o, err := svc.CreateServiceOrder(ctx, f.scopeA, ops.ServiceOrderItem{Title: "SEGREDO-TITULO: freio sem pastilha", VehicleID: f.vehicle1.String()})
+	require.NoError(t, err)
+	_, err = w.Exec(ctx, `
+		insert into nonconformities (tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_code, severity, status, note)
+		values ($1, $2, gen_random_uuid(), now(), $3, 'FREIO_SEGREDO', 'critical', 'open', 'SEGREDO-NOTA: motorista relatou vazamento')`,
+		f.tenantA, f.unitA, f.vehicle1)
+	require.NoError(t, err)
+
+	for _, scope := range []string{"timeline_preview"} {
+		p, err := svc.ResolveExternalPortal(ctx, scope, oldCode)
+		require.NoError(t, err)
+		var events []struct {
+			At, Kind, Label, Detail, Outcome string
+		}
+		raw, err := json.Marshal(p.Data["events"])
+		require.NoError(t, err)
+		require.NoError(t, json.Unmarshal(raw, &events))
+		require.Len(t, events, 2, "a O.S. e a não conformidade")
+		require.NotContains(t, string(raw), "SEGREDO")
+		require.NotContains(t, string(raw), "FREIO")
+		require.NotContains(t, string(raw), "critical")
+		for _, e := range events {
+			require.Empty(t, e.Detail, "sem título de O.S. nem texto de não conformidade")
+			require.NotContains(t, e.Label, "SEGREDO")
+			require.NotContains(t, e.Label, "FREIO")
+			require.NotEqual(t, "critical", e.Outcome, "sem a gravidade")
+		}
+		for _, e := range events {
+			require.NotEmpty(t, e.At, "a data continua")
+			if e.Kind == "service_order" {
+				require.Equal(t, o.Code, e.Label)
+				require.Equal(t, "open", e.Outcome, "a situação continua")
+			}
+		}
+	}
+
+	// trocar o código: o anterior deixa de abrir (os dois escopos do QR); o novo abre
+	rot, err := svc.RotateVehicleQR(ctx, f.scopeA, f.vehicle1.String())
+	require.NoError(t, err)
+	require.Len(t, rot.QRCode, 32)
+	require.NotEqual(t, oldCode, rot.QRCode)
+	for _, scope := range []string{"timeline_preview", "checklist_open"} {
+		_, err = svc.ResolveExternalPortal(ctx, scope, oldCode)
+		require.ErrorIs(t, err, ops.ErrNotFound, scope)
+		_, err = svc.ResolvePortalTenant(ctx, scope, oldCode)
+		require.Error(t, err, scope)
+		p, err := svc.ResolveExternalPortal(ctx, scope, rot.QRCode)
+		require.NoError(t, err, scope)
+		require.Equal(t, "OSA1B23", p.Data["vehicle_plate"])
+	}
+	var audits int
+	require.NoError(t, w.QueryRow(ctx, `select count(*) from audit_log where action = 'vehicle.qr_rotate' and target_id = $1`, f.vehicle1).Scan(&audits))
+	require.Equal(t, 1, audits)
+
+	// outra empresa não troca o código do ativo alheio
+	_, err = svc.RotateVehicleQR(ctx, f.scopeB, f.vehicle1.String())
+	require.ErrorIs(t, err, ops.ErrNotFound)
+	var still string
+	require.NoError(t, w.QueryRow(ctx, `select qr_code from vehicles where id = $1`, f.vehicle1).Scan(&still))
+	require.Equal(t, rot.QRCode, still)
+
+	// rota: gestor troca, consulta não
+	handler := ops.NewAPI(svc).Routes()
+	call := func(role, id string) int {
+		req := httptest.NewRequest(http.MethodPost, "/vehicles/"+id+"/qr/rotate", nil)
+		tenantA := f.tenantA
+		req = req.WithContext(httpx.WithPrincipal(req.Context(), httpx.Principal{
+			UserID: f.userA, ActiveTenantID: f.tenantA, Scope: f.scopeA,
+			Memberships: []dbgen.Membership{{ScopeType: "tenant", TenantID: &tenantA, Role: role}}}))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	require.Equal(t, http.StatusForbidden, call("viewer", f.vehicle1.String()))
+	require.Equal(t, http.StatusOK, call("manager", f.vehicle1.String()))
+	require.Equal(t, http.StatusNotFound, call("manager", uuid.NewString()))
+}
+
+// As migrations 0105 e 0106 desfazem e refazem com dados: o histórico ganha a coluna da etapa e os
+// links de orçamento e convite voltam a ter token em texto (novos), e depois sobem de novo.
+func TestLigacaoMigracoesReversiveisComDados(t *testing.T) {
+	adminURL := startPostgres(t)
+	migrateUp(t, adminURL)
+	conn, err := sql.Open("pgx", adminURL)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+	exec := func(q string, args ...any) {
+		t.Helper()
+		_, err := conn.Exec(q, args...)
+		require.NoError(t, err)
+	}
+	var tenant, vehicle string
+	require.NoError(t, conn.QueryRow(`insert into partners (slug, name) values ('p-mig', 'P') returning id`).Scan(&tenant))
+	require.NoError(t, conn.QueryRow(`insert into tenants (partner_id, slug, name) values ($1, 'mig', 'M') returning id`, tenant).Scan(&tenant))
+	require.NoError(t, conn.QueryRow(`insert into vehicles (tenant_id, plate, kind) values ($1, 'MIG1A11', 'truck') returning id`, tenant).Scan(&vehicle))
+	exec(`insert into budgets (tenant_id, vehicle_id, total_parts, total_labor) values ($1, $2, 1, 1)`, tenant, vehicle)
+	cols := func(table, col string) int {
+		var n int
+		require.NoError(t, conn.QueryRow(`select count(*) from information_schema.columns where table_name = $1 and column_name = $2`, table, col).Scan(&n))
+		return n
+	}
+	require.Equal(t, 1, cols("budgets", "external_token_hash"))
+	require.Equal(t, 1, cols("service_order_history", "stage_id"))
+	var text string
+	require.NoError(t, conn.QueryRow(`select external_token from budgets`).Scan(&text))
+	require.Empty(t, text)
+
+	require.NoError(t, goose.DownTo(conn, "migrations", 104))
+	require.Equal(t, 0, cols("budgets", "external_token_hash"))
+	require.Equal(t, 0, cols("acquisition_invites", "token_hash"))
+	require.Equal(t, 0, cols("service_order_history", "stage_id"))
+	require.NoError(t, conn.QueryRow(`select external_token from budgets`).Scan(&text))
+	require.NotEmpty(t, text, "ao desfazer, o orçamento volta a ter um token em texto (novo)")
+
+	require.NoError(t, goose.Up(conn, "migrations"))
+	require.Equal(t, 1, cols("budgets", "external_token_hash"))
+	var hashed int
+	require.NoError(t, conn.QueryRow(`select count(*) from budgets where external_token_hash is not null and external_token = ''`).Scan(&hashed))
+	require.Equal(t, 1, hashed, "subir de novo converte o token existente em hash")
 }
