@@ -2,6 +2,7 @@ package ops_test
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -67,6 +68,29 @@ func TestPortalContentAcceptance(t *testing.T) {
 		q, err := env.svc.ResolveExternalPortal(ctx, "quote_supplier", invite.Token)
 		require.NoError(t, err)
 		require.Empty(t, q.ExpiresAt, "convite de cotação não tem validade gravada: não inventa data")
+	})
+
+	t.Run("a oficina não recebe o custo estimado do cliente (nem em outro nome)", func(t *testing.T) {
+		p, err := env.svc.ResolveExternalPortal(ctx, "os_external", order.ExternalToken)
+		require.NoError(t, err)
+		require.NotContains(t, p.Data, "estimated_cost")
+		raw, err := json.Marshal(p)
+		require.NoError(t, err)
+		require.NotContains(t, string(raw), "estimated")
+		require.NotContains(t, string(raw), "1500")
+		require.Equal(t, "Revisão de freios", p.Data["title"])
+	})
+
+	t.Run("o fornecedor não recebe fase, prioridade nem preço de referência", func(t *testing.T) {
+		p, err := env.svc.ResolveExternalPortal(ctx, "quote_supplier", invite.Token)
+		require.NoError(t, err)
+		for _, key := range []string{"phase", "priority", "reference_price", "estimated_cost"} {
+			require.NotContains(t, p.Data, key)
+		}
+		raw, err := json.Marshal(p)
+		require.NoError(t, err)
+		require.NotContains(t, string(raw), "reference")
+		require.Contains(t, string(raw), "Pastilha")
 	})
 
 	t.Run("status só vem onde informa algo (orçamento); sem 'active' fixo", func(t *testing.T) {

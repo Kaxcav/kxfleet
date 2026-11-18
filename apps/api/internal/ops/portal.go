@@ -128,13 +128,12 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 		case "os_external":
 			var (
 				code, plate, model, unitName, step, title string
-				estimated                                 float64
 				startedAt                                 time.Time
 				expiresAt                                 *time.Time
 			)
 			if err := tx.QueryRow(ctx, `
 			  select t.name, so.code, coalesce(v.plate,''), coalesce(v.model,''), coalesce(u.name,''),
-			         so.step, so.title, so.estimated_cost::float8, so.started_at, so.external_token_expires_at
+			         so.step, so.title, so.started_at, so.external_token_expires_at
 			  from service_orders so
 			  join tenants t on t.id = so.tenant_id
 			  left join vehicles v on v.id = so.vehicle_id
@@ -142,19 +141,19 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 			  where so.external_token = $1
 			    and so.external_token_revoked_at is null
 			    and (so.external_token_expires_at is null or so.external_token_expires_at > now())`, token).
-				Scan(&out.TenantName, &code, &plate, &model, &unitName, &step, &title, &estimated, &startedAt, &expiresAt); err != nil {
+				Scan(&out.TenantName, &code, &plate, &model, &unitName, &step, &title, &startedAt, &expiresAt); err != nil {
 				return err
 			}
 			out.ExpiresAt = portalExpiry(expiresAt)
 			out.Data = map[string]any{
 				"work_order_code": code, "vehicle_plate": plate, "vehicle_model": model,
 				"unit_name": unitName, "step": step, "title": title,
-				"estimated_cost": estimated, "started_at": startedAt.UTC().Format(time.RFC3339),
+				"started_at": startedAt.UTC().Format(time.RFC3339),
 			}
 
 		case "quote_supplier":
 			var (
-				code, title, unitName, phase, priority string
+				code, title, unitName string
 				itemCount                              int
 				createdAt                              time.Time
 			)
@@ -162,7 +161,7 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 			// fornecedor está cotando. Convite revogado não abre.
 			var supplier string
 			if err := tx.QueryRow(ctx, `
-			  select t.name, a.code, a.title, coalesce(u.name,''), a.phase, a.priority, a.created_at,
+			  select t.name, a.code, a.title, coalesce(u.name,''), a.created_at,
 			         (select count(*) from acquisition_items ai where ai.acquisition_id = a.id)::int,
 			         i.supplier_name
 			  from acquisition_invites i
@@ -170,7 +169,7 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 			  join tenants t on t.id = a.tenant_id
 			  left join units u on u.id = a.unit_id
 			  where i.token = $1 and i.revoked_at is null`, token).
-				Scan(&out.TenantName, &code, &title, &unitName, &phase, &priority, &createdAt, &itemCount, &supplier); err != nil {
+				Scan(&out.TenantName, &code, &title, &unitName, &createdAt, &itemCount, &supplier); err != nil {
 				return err
 			}
 			// O fornecedor precisa saber O QUE cotar: sem os itens, o formulário
@@ -181,7 +180,7 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 			}
 			out.Data = map[string]any{
 				"acquisition_code": code, "title": title, "unit_name": unitName,
-				"phase": phase, "priority": priority, "item_count": itemCount,
+				"item_count": itemCount,
 				"supplier_name": supplier, "items": items,
 				"created_at": createdAt.UTC().Format(time.RFC3339),
 			}

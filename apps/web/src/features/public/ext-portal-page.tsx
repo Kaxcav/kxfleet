@@ -50,7 +50,6 @@ function VehicleView({ portal }: { portal: ExternalPortalPayload }) {
 
 /** Portal da oficina: a API devolve o resumo da O.S. e não aceita envio por este link. */
 function ServiceOrderView({ portal }: { portal: ExternalPortalPayload }) {
-  const cost = numberValue(portal.data, "estimated_cost");
   const started = text(portal.data, "started_at", "");
   return <div className="space-y-5">
     <dl className="grid gap-3 rounded-lg border bg-muted/20 p-4 sm:grid-cols-3">
@@ -59,7 +58,6 @@ function ServiceOrderView({ portal }: { portal: ExternalPortalPayload }) {
       <div><dt className="text-xs text-muted-foreground">Filial</dt><dd className="mt-1 text-sm font-semibold">{text(portal.data, "unit_name")}</dd></div>
       <div><dt className="text-xs text-muted-foreground">Serviço</dt><dd className="mt-1 text-sm font-semibold">{text(portal.data, "title")}</dd></div>
       <div><dt className="text-xs text-muted-foreground">Etapa</dt><dd className="mt-1 text-sm font-semibold">{OS_STEP_LABELS[text(portal.data, "step", "")] ?? "--"}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">Valor previsto</dt><dd className="mt-1 font-mono text-sm font-semibold">{cost === undefined ? "--" : currency(cost)}</dd></div>
       {started ? <div><dt className="text-xs text-muted-foreground">Aberta em</dt><dd className="mt-1 text-sm font-semibold"><time dateTime={started}>{formatDateTime(started)}</time></dd></div> : null}
     </dl>
     <Alert><Wrench aria-hidden="true" /><AlertTitle>Esta O.S. é só para consulta</AlertTitle><AlertDescription>Por este link você acompanha os dados da O.S. Para enviar laudo ou nota fiscal, fale com a pessoa que abriu a O.S.</AlertDescription></Alert>
