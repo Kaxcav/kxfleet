@@ -1625,6 +1625,11 @@ paths:
           description: true = só checklists com algum problema apontado (resposta não conforme)
           schema:
             type: boolean
+        - name: origin
+          in: query
+          description: "app = preenchidos no aplicativo; link = respondidos por link de preenchimento"
+          schema:
+            type: string
         - name: item_code
           in: query
           description: Filtrar por questão — código do item do formulário (usar com answer_contains ou answer_not_contains)
@@ -4528,6 +4533,12 @@ components:
         address:
           type: string
           description: Endereço ou local do preenchimento, quando conhecido (nome da filial; coordenadas quando não houver)
+        origin:
+          type: string
+          description: "app (aplicativo) ou link (respondido por link de preenchimento)"
+        responder_name:
+          type: string
+          description: Nome de quem respondeu, quando o checklist veio por link (não há vistoriador)
     ChecklistSeriesPoint:
       type: object
       required: [bucket_start, count]

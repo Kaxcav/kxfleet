@@ -202,6 +202,8 @@ type ChecklistSummary = {
   nok_count?: number | undefined;
   synced_at?: string | undefined;
   address?: string | undefined;
+  origin?: string | undefined;
+  responder_name?: string | undefined;
 };
 type ChecklistResult = "approved" | "approved_with_restrictions" | "rejected";
 type AuditLogPage = {
@@ -1157,6 +1159,8 @@ const ChecklistSummary: z.ZodType<ChecklistSummary> = z
     nok_count: z.number().int().optional(),
     synced_at: z.string().datetime({ offset: true }).optional(),
     address: z.string().optional(),
+    origin: z.string().optional(),
+    responder_name: z.string().optional(),
   })
   .passthrough();
 const MeExport: z.ZodType<MeExport> = z
@@ -3161,6 +3165,11 @@ const endpoints = makeApi([
         name: "attention",
         type: "Query",
         schema: z.boolean().optional(),
+      },
+      {
+        name: "origin",
+        type: "Query",
+        schema: z.string().optional(),
       },
       {
         name: "item_code",

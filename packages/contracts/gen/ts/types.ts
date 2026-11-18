@@ -2332,6 +2332,10 @@ export interface components {
             synced_at?: string;
             /** @description Endereço ou local do preenchimento, quando conhecido (nome da filial; coordenadas quando não houver) */
             address?: string;
+            /** @description app (aplicativo) ou link (respondido por link de preenchimento) */
+            origin?: string;
+            /** @description Nome de quem respondeu, quando o checklist veio por link (não há vistoriador) */
+            responder_name?: string;
         };
         ChecklistSeriesPoint: {
             /** Format: date-time */
@@ -4485,6 +4489,8 @@ export interface operations {
                 template_id?: string;
                 /** @description true = só checklists com algum problema apontado (resposta não conforme) */
                 attention?: boolean;
+                /** @description app = preenchidos no aplicativo; link = respondidos por link de preenchimento */
+                origin?: string;
                 /** @description Filtrar por questão — código do item do formulário (usar com answer_contains ou answer_not_contains) */
                 item_code?: string;
                 /** @description Filtrar por questão — a resposta do item contém este texto (sem diferenciar maiúsculas e acentos) */
