@@ -2,10 +2,8 @@ package ops
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"math"
-	"sort"
 	"strings"
 	"time"
 
@@ -14,21 +12,23 @@ import (
 	kxdb "kxfleet/api/internal/platform/db"
 )
 
-// preventive.go — Núcleo relacional do Módulo Manutenção Preventiva (migration 0020).
-// Planos preventivos são cadastrados no banco; calculadoras e régua de status são
-// derivadas diretamente dos veículos reais e do histórico de OS concluídas sob RLS.
+// preventive.go — Régua da preventiva: a classificação em quatro situações.
 //
-// Fórmulas da régua:
+// Fórmulas:
 //   - Próxima KM = Última KM + Intervalo de KM;  KM Faltante = Próxima KM − KM Atual
-//   - Data da próxima preventiva = Última data da preventiva + Intervalo em dias
+//   - Data da próxima preventiva = Última data da preventiva + Intervalo (dias ou meses)
 //
-// O ativo fica na pior situação entre KM e tempo. Ativo sem preventiva concluída
-// não é "vencida": fica em "sem_historico", fora da régua e da contagem de vencidas.
+// O restante (KM faltante ou dias restantes) cai numa faixa da régua da empresa
+// (preventive_ruler_settings): menor que zero = Vencida; até o limite de "Perto de vencer" =
+// Perto de vencer; até o limite de "Prevista" = Prevista; acima disso = Em dia. O ativo fica na
+// pior situação entre KM e tempo. Ativo sem preventiva registrada fica em "sem_historico",
+// fora da régua e da contagem de vencidas.
 
 // Situações da régua da preventiva.
 const (
 	preventiveEmDia        = "em_dia"
-	preventiveProxima      = "proxima"
+	preventivePrevista     = "prevista"
+	preventivePerto        = "perto_de_vencer"
 	preventiveVencida      = "vencida"
 	preventiveSemHistorico = "sem_historico"
 )
@@ -41,40 +41,66 @@ const (
 	preventiveByNobody = ""
 )
 
-// PreventiveRulerRow é uma linha da régua. Os campos opcionais ficam nulos quando
-// não há base para calcular (nada é inventado no lugar).
-type PreventiveRulerRow struct {
-	VehicleID       string  `json:"vehicle_id"`
-	VehiclePlate    string  `json:"vehicle_plate"`
-	FleetNumber     string  `json:"fleet_number"`
-	UnitName        string  `json:"unit_name"`
-	PlanName        string  `json:"plan_name"`
-	CurrentKM       int     `json:"current_km"`
-	LastServiceKM   *int    `json:"last_service_km"`
-	NextServiceKM   *int    `json:"next_service_km"`
-	RemainingKM     *int    `json:"remaining_km"`
-	LastServiceDate *string `json:"last_service_date"`
-	NextServiceDate *string `json:"next_service_date"`
-	RemainingDays   *int    `json:"remaining_days"`
-	Status          string  `json:"status"`
-	DecidedBy       string  `json:"decided_by"`
-	NextStepLabel   string  `json:"next_step_label"`
-	planID          string
+// Quais dimensões a conta considera.
+const (
+	analysisBoth = ""
+	analysisKM   = "km"
+	analysisTime = "time"
+)
+
+// RulerLimits são os limites "até" de uma dimensão da régua.
+type RulerLimits struct {
+	Planned int `json:"planned_until"`
+	Near    int `json:"near_until"`
 }
 
-// preventiveHistory é a última preventiva concluída de um ativo.
+// RulerSettings é a régua da empresa: KM faltante e dias restantes.
+type RulerSettings struct {
+	KM   RulerLimits `json:"km"`
+	Days RulerLimits `json:"days"`
+}
+
+// defaultRuler são os valores-padrão do kxfleet (a evidência não traz os da plataforma anterior).
+var defaultRuler = RulerSettings{
+	KM:   RulerLimits{Planned: 5000, Near: 1500},
+	Days: RulerLimits{Planned: 45, Near: 15},
+}
+
+func (r RulerSettings) validate() error {
+	for _, l := range []struct {
+		name string
+		v    RulerLimits
+	}{{"KM", r.KM}, {"tempo", r.Days}} {
+		if l.v.Near < 0 {
+			return friendly("Na régua de " + l.name + ", o limite de Perto de vencer não pode ser negativo.")
+		}
+		if l.v.Planned <= l.v.Near {
+			return friendly("Na régua de " + l.name + ", o limite de Prevista precisa ser maior que o de Perto de vencer.")
+		}
+	}
+	return nil
+}
+
+// planIntervals são os intervalos do plano (zero = não usa).
+type planIntervals struct {
+	KM     int
+	Days   int
+	Months int
+}
+
+// preventiveHistory é a última preventiva de um ativo para um plano (KM 0 = não registrada).
 type preventiveHistory struct {
 	KM   int
 	Date time.Time
 }
 
 type preventiveInput struct {
-	IntervalKM   int
-	IntervalDays int
-	WarningKM    int
-	CurrentKM    int
-	Last         *preventiveHistory
-	Today        time.Time
+	Intervals planIntervals
+	CurrentKM int
+	Last      *preventiveHistory
+	Today     time.Time
+	Ruler     RulerSettings
+	Only      string // analysisBoth | analysisKM | analysisTime
 }
 
 type preventiveResult struct {
@@ -89,8 +115,10 @@ type preventiveResult struct {
 func severityRank(status string) int {
 	switch status {
 	case preventiveVencida:
+		return 4
+	case preventivePerto:
 		return 3
-	case preventiveProxima:
+	case preventivePrevista:
 		return 2
 	case preventiveEmDia:
 		return 1
@@ -104,14 +132,35 @@ func startOfDayUTC(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
 
-// warningDays é o aviso do tempo: a mesma fração do ciclo que o aviso de KM
-// representa (Aviso em KM ÷ Intervalo de KM × Intervalo em dias). Sem intervalo de
-// KM ou sem aviso, o plano não tem aviso por tempo: vai direto de Em dia a Vencida.
-func warningDays(intervalKM, intervalDays, warningKM int) int {
-	if intervalKM <= 0 || intervalDays <= 0 || warningKM <= 0 {
-		return 0
+// classifyBand põe um restante (KM faltante ou dias restantes) numa faixa da régua.
+func classifyBand(remaining int, l RulerLimits) string {
+	switch {
+	case remaining < 0:
+		return preventiveVencida
+	case remaining <= l.Near:
+		return preventivePerto
+	case remaining <= l.Planned:
+		return preventivePrevista
+	default:
+		return preventiveEmDia
 	}
-	return int(math.Round(float64(intervalDays) * float64(warningKM) / float64(intervalKM)))
+}
+
+// nextByTime é a data da próxima preventiva: a mais próxima entre o intervalo em dias e o em meses.
+func nextByTime(last time.Time, iv planIntervals) (time.Time, bool) {
+	base := startOfDayUTC(last)
+	var next time.Time
+	found := false
+	if iv.Days > 0 {
+		next, found = base.AddDate(0, 0, iv.Days), true
+	}
+	if iv.Months > 0 {
+		m := base.AddDate(0, iv.Months, 0)
+		if !found || m.Before(next) {
+			next, found = m, true
+		}
+	}
+	return next, found
 }
 
 // classifyPreventive calcula a situação do ativo pela pior situação entre KM e tempo.
@@ -122,30 +171,17 @@ func classifyPreventive(in preventiveInput) preventiveResult {
 	}
 
 	kmStatus, timeStatus := "", ""
-	if in.IntervalKM > 0 && in.Last.KM > 0 {
-		next := in.Last.KM + in.IntervalKM
+	if in.Only != analysisTime && in.Intervals.KM > 0 && in.Last.KM > 0 {
+		next := in.Last.KM + in.Intervals.KM
 		remaining := next - in.CurrentKM
 		res.NextKM, res.RemainingKM = &next, &remaining
-		switch {
-		case remaining < 0:
-			kmStatus = preventiveVencida
-		case remaining <= in.WarningKM:
-			kmStatus = preventiveProxima
-		default:
-			kmStatus = preventiveEmDia
-		}
+		kmStatus = classifyBand(remaining, in.Ruler.KM)
 	}
-	if in.IntervalDays > 0 && !in.Last.Date.IsZero() {
-		next := startOfDayUTC(in.Last.Date).AddDate(0, 0, in.IntervalDays)
-		remaining := int(math.Round(next.Sub(startOfDayUTC(in.Today)).Hours() / 24))
-		res.NextDate, res.RemainingDays = &next, &remaining
-		switch {
-		case remaining < 0:
-			timeStatus = preventiveVencida
-		case remaining <= warningDays(in.IntervalKM, in.IntervalDays, in.WarningKM):
-			timeStatus = preventiveProxima
-		default:
-			timeStatus = preventiveEmDia
+	if in.Only != analysisKM && !in.Last.Date.IsZero() {
+		if next, ok := nextByTime(in.Last.Date, in.Intervals); ok {
+			remaining := int(math.Round(next.Sub(startOfDayUTC(in.Today)).Hours() / 24))
+			res.NextDate, res.RemainingDays = &next, &remaining
+			timeStatus = classifyBand(remaining, in.Ruler.Days)
 		}
 	}
 
@@ -166,15 +202,20 @@ func classifyPreventive(in preventiveInput) preventiveResult {
 	return res
 }
 
-// preventiveTriggerMode diz por quais intervalos o plano calcula.
-func preventiveTriggerMode(intervalKM, intervalDays int) string {
-	switch {
-	case intervalKM > 0 && intervalDays > 0:
-		return "hybrid"
-	case intervalKM > 0:
-		return "odometer"
+// ruleForStatus dá o nome da regra aplicada no log do calculador.
+// Decisão: "Prevista" é a REGRA 3 (programada) e "Perto de vencer" a REGRA 2 (a vencer).
+func ruleForStatus(status string) string {
+	switch status {
+	case preventiveEmDia:
+		return "REGRA 1 - PREVENTIVA EM DIA"
+	case preventivePerto:
+		return "REGRA 2 - PREVENTIVA A VENCER"
+	case preventivePrevista:
+		return "REGRA 3 - PREVENTIVA PROGRAMADA"
+	case preventiveVencida:
+		return "REGRA 4 - PREVENTIVA VENCIDA"
 	default:
-		return "calendar"
+		return ""
 	}
 }
 
@@ -191,577 +232,141 @@ func normalizeVehicleKind(kind string) string {
 	}
 }
 
-func computeNextStepLabel(steps []PreventiveSequenceStep, intervalKM int, currentKM, lastServiceKM int) string {
-	if len(steps) == 0 {
-		return "Revisão base"
-	}
-	sortedSteps := make([]PreventiveSequenceStep, len(steps))
-	copy(sortedSteps, steps)
-	sort.Slice(sortedSteps, func(i, j int) bool {
-		return sortedSteps[i].Order < sortedSteps[j].Order
-	})
+// ---------------------------------------------------------------------------------
+// Régua da empresa
 
-	diff := float64(currentKM - lastServiceKM)
-	interval := float64(intervalKM)
-
-	var bestStep *PreventiveSequenceStep
-	for i := range sortedSteps {
-		step := &sortedSteps[i]
-		if (interval * step.Multiplier) > diff {
-			if bestStep == nil || step.Multiplier < bestStep.Multiplier {
-				bestStep = step
-			}
-		}
-	}
-	if bestStep != nil {
-		return bestStep.Label
-	}
-	return sortedSteps[0].Label
-}
-
-// loadPreventiveHistory lê, por ativo, a última preventiva concluída: o maior
-// odômetro registrado e a data de conclusão mais recente.
-func loadPreventiveHistory(ctx context.Context, tx pgx.Tx) (map[string]preventiveHistory, error) {
-	out := make(map[string]preventiveHistory)
-	rows, err := tx.Query(ctx, `
-		select vehicle_id::text, coalesce(max(odometer_km), 0)::int, max(coalesce(completed_at, updated_at))
-		from service_orders
-		where kind = 'preventive' and step = 'completed'
-		group by vehicle_id
-	`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			vid  string
-			km   int
-			date *time.Time
-		)
-		if err := rows.Scan(&vid, &km, &date); err != nil {
-			return nil, err
-		}
-		h := preventiveHistory{KM: km}
-		if date != nil {
-			h.Date = *date
-		}
-		out[vid] = h
-	}
-	return out, rows.Err()
-}
-
-// ListPreventive lista planos preventivos, calculadoras derivadas e a régua de status
-// projetada a partir dos veículos reais e ordens de serviço.
-func (s *Service) ListPreventive(ctx context.Context, scope kxdb.Scope) ([]PreventivePlan, []PreventiveCalculator, []PreventiveRulerRow, error) {
-	plans := []PreventivePlan{}
-	calculators := []PreventiveCalculator{}
-	ruler := []PreventiveRulerRow{}
-	now := time.Now().UTC()
-
-	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		var tractorCount, trailerCount, lightCount int
-		err := tx.QueryRow(ctx, `
-			select
-				coalesce(count(*) filter (where kind = 'tractor'), 0)::int,
-				coalesce(count(*) filter (where kind = 'trailer'), 0)::int,
-				coalesce(count(*) filter (where kind in ('truck', 'van', 'utility', 'other')), 0)::int
-			from vehicles
-		`).Scan(&tractorCount, &trailerCount, &lightCount)
-		if err != nil {
-			return err
-		}
-
-		rows, err := tx.Query(ctx, `
-			select id::text, name, vehicle_kind, brand_model, interval_km, interval_hours, interval_days,
-			       warning_km, sequence_steps, trigger_mode, auto_open_os, enabled, last_run_at, triggered_count
-			from preventive_plans
-			order by created_at desc
-		`)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-
-		type planAux struct {
-			plan         PreventivePlan
-			triggerMode  string
-			autoOpenOS   bool
-			lastRunAt    *time.Time
-			triggeredCnt int
-		}
-		var planAuxList []planAux
-
-		for rows.Next() {
-			var (
-				p            PreventivePlan
-				rawSteps     []byte
-				triggerMode  string
-				autoOpenOS   bool
-				lastRunAt    *time.Time
-				triggeredCnt int
-			)
-			if err := rows.Scan(
-				&p.ID, &p.Name, &p.VehicleKind, &p.BrandModel, &p.IntervalKM, &p.IntervalHours, &p.IntervalDays,
-				&p.WarningKM, &rawSteps, &triggerMode, &autoOpenOS, &p.Enabled, &lastRunAt, &triggeredCnt,
-			); err != nil {
-				return err
-			}
-
-			p.SequenceSteps = []PreventiveSequenceStep{}
-			if len(rawSteps) > 0 {
-				if err := json.Unmarshal(rawSteps, &p.SequenceSteps); err != nil {
-					p.SequenceSteps = []PreventiveSequenceStep{}
-				}
-			}
-
-			switch p.VehicleKind {
-			case "tractor":
-				p.ActiveVehicles = tractorCount
-			case "trailer":
-				p.ActiveVehicles = trailerCount
-			case "light":
-				p.ActiveVehicles = lightCount
-			default:
-				p.ActiveVehicles = 0
-			}
-
-			plans = append(plans, p)
-			planAuxList = append(planAuxList, planAux{
-				plan:         p,
-				triggerMode:  triggerMode,
-				autoOpenOS:   autoOpenOS,
-				lastRunAt:    lastRunAt,
-				triggeredCnt: triggeredCnt,
-			})
-		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-
-		for _, aux := range planAuxList {
-			var lastRunAtStr string
-			if aux.lastRunAt != nil {
-				lastRunAtStr = aux.lastRunAt.UTC().Format(time.RFC3339)
-			}
-			calculators = append(calculators, PreventiveCalculator{
-				ID:             aux.plan.ID,
-				Name:           "Calculadora — " + aux.plan.Name,
-				PlanID:         aux.plan.ID,
-				PlanName:       aux.plan.Name,
-				TriggerMode:    aux.triggerMode,
-				AutoOpenOS:     aux.autoOpenOS,
-				Enabled:        aux.plan.Enabled,
-				LastRunAt:      lastRunAtStr,
-				TriggeredCount: aux.triggeredCnt,
-			})
-		}
-
-		enabledPlansByKind := make(map[string]PreventivePlan)
-		for _, aux := range planAuxList {
-			if aux.plan.Enabled {
-				if _, exists := enabledPlansByKind[aux.plan.VehicleKind]; !exists {
-					enabledPlansByKind[aux.plan.VehicleKind] = aux.plan
-				}
-			}
-		}
-
-		if len(enabledPlansByKind) == 0 {
-			return nil
-		}
-
-		history, err := loadPreventiveHistory(ctx, tx)
-		if err != nil {
-			return err
-		}
-
-		vRows, err := tx.Query(ctx, `
-			select v.id::text, v.plate, coalesce(v.fleet_number, ''), coalesce(v.odometer_km, 0)::int,
-			       coalesce(u.name, ''), v.kind
-			from vehicles v
-			left join units u on u.id = v.unit_id
-			order by v.plate
-		`)
-		if err != nil {
-			return err
-		}
-		defer vRows.Close()
-
-		evaluatedByPlan := make(map[string]int)
-		for vRows.Next() {
-			var (
-				vID         string
-				plate       string
-				fleetNumber string
-				odometerKM  int
-				unitName    string
-				kind        string
-			)
-			if err := vRows.Scan(&vID, &plate, &fleetNumber, &odometerKM, &unitName, &kind); err != nil {
-				return err
-			}
-
-			plan, ok := enabledPlansByKind[normalizeVehicleKind(kind)]
-			if !ok {
-				continue
-			}
-
-			in := preventiveInput{
-				IntervalKM:   plan.IntervalKM,
-				IntervalDays: plan.IntervalDays,
-				WarningKM:    plan.WarningKM,
-				CurrentKM:    odometerKM,
-				Today:        now,
-			}
-			var lastKM int
-			if h, has := history[vID]; has {
-				hh := h
-				in.Last = &hh
-				lastKM = h.KM
-			}
-			res := classifyPreventive(in)
-
-			row := PreventiveRulerRow{
-				VehicleID:     vID,
-				VehiclePlate:  plate,
-				FleetNumber:   fleetNumber,
-				UnitName:      unitName,
-				PlanName:      plan.Name,
-				CurrentKM:     odometerKM,
-				NextServiceKM: res.NextKM,
-				RemainingKM:   res.RemainingKM,
-				RemainingDays: res.RemainingDays,
-				Status:        res.Status,
-				DecidedBy:     res.DecidedBy,
-				planID:        plan.ID,
-			}
-			if res.NextKM != nil {
-				row.LastServiceKM = &lastKM
-				row.NextStepLabel = computeNextStepLabel(plan.SequenceSteps, plan.IntervalKM, odometerKM, lastKM)
-			}
-			if in.Last != nil && !in.Last.Date.IsZero() {
-				d := startOfDayUTC(in.Last.Date).Format("2006-01-02")
-				row.LastServiceDate = &d
-			}
-			if res.NextDate != nil {
-				d := res.NextDate.Format("2006-01-02")
-				row.NextServiceDate = &d
-			}
-			ruler = append(ruler, row)
-			evaluatedByPlan[plan.ID]++
-		}
-		if err := vRows.Err(); err != nil {
-			return err
-		}
-
-		// Pior situação primeiro; dentro dela, o que falta menos KM e depois menos dias.
-		sort.SliceStable(ruler, func(i, j int) bool {
-			a, b := ruler[i], ruler[j]
-			if ra, rb := severityRank(a.Status), severityRank(b.Status); ra != rb {
-				return ra > rb
-			}
-			if (a.RemainingKM == nil) != (b.RemainingKM == nil) {
-				return a.RemainingKM != nil
-			}
-			if a.RemainingKM != nil && *a.RemainingKM != *b.RemainingKM {
-				return *a.RemainingKM < *b.RemainingKM
-			}
-			if (a.RemainingDays == nil) != (b.RemainingDays == nil) {
-				return a.RemainingDays != nil
-			}
-			if a.RemainingDays != nil {
-				return *a.RemainingDays < *b.RemainingDays
-			}
-			return false
-		})
-
-		// "Ativos avaliados" = quantos ativos a régua realmente avaliou por plano.
-		for i := range calculators {
-			calculators[i].EvaluatedVehicles = evaluatedByPlan[calculators[i].PlanID]
-		}
-		return nil
-	})
-
-	return plans, calculators, ruler, err
-}
-
-// CreatePreventivePlan cria um plano preventivo com etapas sequenciais.
-// O plano precisa de ao menos um intervalo (KM, dias ou os dois); nenhum valor
-// é preenchido por conta do servidor.
-func (s *Service) CreatePreventivePlan(ctx context.Context, scope kxdb.Scope, in PreventivePlan) (PreventivePlan, error) {
-	if strings.TrimSpace(in.Name) == "" {
-		return PreventivePlan{}, validationError("name é obrigatório")
-	}
-	if len(in.SequenceSteps) == 0 {
-		return PreventivePlan{}, validationError("sequence_steps deve conter ao menos um passo")
-	}
-	switch in.VehicleKind {
-	case "tractor", "trailer", "light":
-	default:
-		return PreventivePlan{}, validationError("vehicle_kind inválido: deve ser tractor, trailer ou light")
-	}
-	if in.IntervalKM < 0 || in.IntervalDays < 0 || in.WarningKM < 0 {
-		return PreventivePlan{}, validationError("intervalos e aviso não podem ser negativos")
-	}
-	if in.IntervalKM == 0 && in.IntervalDays == 0 {
-		return PreventivePlan{}, validationError("informe o intervalo em KM, em dias ou nos dois")
-	}
-
-	intervalKM, intervalDays, warningKM := in.IntervalKM, in.IntervalDays, in.WarningKM
-	// O horímetro não é lido de nenhum lugar: o plano não calcula por horas.
-	intervalHours := 0
-	enabled := in.Enabled
-	triggerMode := preventiveTriggerMode(intervalKM, intervalDays)
-
-	rawSteps, err := json.Marshal(in.SequenceSteps)
-	if err != nil {
-		return PreventivePlan{}, validationError("sequence_steps inválido")
-	}
-
-	var out PreventivePlan
-	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		var id string
-		err := tx.QueryRow(ctx, `
-			insert into preventive_plans
-				(tenant_id, name, vehicle_kind, brand_model, interval_km, interval_hours, interval_days,
-				 warning_km, sequence_steps, trigger_mode, auto_open_os, enabled)
-			values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, true, $11)
-			returning id::text`,
-			scope.TenantID.String(), in.Name, in.VehicleKind, in.BrandModel, intervalKM, intervalHours,
-			intervalDays, warningKM, rawSteps, triggerMode, enabled,
-		).Scan(&id)
-		if err != nil {
-			return mapWriteError(err)
-		}
-
-		var activeVehicles int
-		var countErr error
-		switch in.VehicleKind {
-		case "tractor":
-			countErr = tx.QueryRow(ctx, `select count(*) from vehicles where kind = 'tractor'`).Scan(&activeVehicles)
-		case "trailer":
-			countErr = tx.QueryRow(ctx, `select count(*) from vehicles where kind = 'trailer'`).Scan(&activeVehicles)
-		case "light":
-			countErr = tx.QueryRow(ctx, `select count(*) from vehicles where kind in ('truck', 'van', 'utility', 'other')`).Scan(&activeVehicles)
-		}
-		if countErr != nil {
-			return countErr
-		}
-
-		out = PreventivePlan{
-			ID:             id,
-			Name:           in.Name,
-			VehicleKind:    in.VehicleKind,
-			BrandModel:     in.BrandModel,
-			IntervalKM:     intervalKM,
-			IntervalHours:  intervalHours,
-			IntervalDays:   intervalDays,
-			WarningKM:      warningKM,
-			SequenceSteps:  in.SequenceSteps,
-			ActiveVehicles: activeVehicles,
-			Enabled:        enabled,
-		}
-		return nil
-	})
-	if err != nil {
-		return PreventivePlan{}, err
-	}
-	return out, nil
-}
-
-// ExecuteCalculator avalia veículos com manutenção vencida do plano e gera ordens de serviço preventivas.
-// Ativo sem preventiva concluída registrada não conta como vencido e não gera O.S.
-func (s *Service) ExecuteCalculator(ctx context.Context, scope kxdb.Scope, planID string) (map[string]any, error) {
-	if strings.TrimSpace(planID) == "" {
-		return nil, ErrNotFound
-	}
+func (s *Service) loadRuler(ctx context.Context, tx pgx.Tx) (RulerSettings, bool, string, *time.Time, error) {
 	var (
-		calc            PreventiveCalculator
-		generatedOrders int
+		r  RulerSettings
+		by string
+		at time.Time
 	)
-	now := time.Now().UTC()
-
-	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		var (
-			planName       string
-			vehicleKind    string
-			intervalKM     int
-			intervalDays   int
-			warningKM      int
-			triggerMode    string
-			autoOpenOS     bool
-			enabled        bool
-			triggeredCount int
-		)
-		err := tx.QueryRow(ctx, `
-			select name, vehicle_kind, interval_km, interval_days, warning_km, trigger_mode, auto_open_os, enabled, triggered_count
-			from preventive_plans
-			where id = $1::uuid
-		`, planID).Scan(&planName, &vehicleKind, &intervalKM, &intervalDays, &warningKM, &triggerMode, &autoOpenOS, &enabled, &triggeredCount)
-		if err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrNotFound
-			}
-			return mapWriteError(err)
-		}
-
-		var totalActiveVehicles int
-		var vehicleFilterSQL string
-		switch vehicleKind {
-		case "tractor":
-			vehicleFilterSQL = "kind = 'tractor'"
-		case "trailer":
-			vehicleFilterSQL = "kind = 'trailer'"
-		case "light":
-			vehicleFilterSQL = "kind in ('truck', 'van', 'utility', 'other')"
-		default:
-			vehicleFilterSQL = "1=0"
-		}
-
-		err = tx.QueryRow(ctx, `select count(*) from vehicles where `+vehicleFilterSQL).Scan(&totalActiveVehicles)
-		if err != nil {
-			return err
-		}
-
-		type vehicleInfo struct {
-			id         string
-			unitID     string
-			odometerKM int
-		}
-		var targetVehicles []vehicleInfo
-
-		vRows, err := tx.Query(ctx, `
-			select id::text, coalesce(unit_id::text, ''), coalesce(odometer_km, 0)::int
-			from vehicles
-			where `+vehicleFilterSQL+`
-			order by coalesce(odometer_km, 0) desc
-		`)
-		if err != nil {
-			return err
-		}
-		defer vRows.Close()
-
-		for vRows.Next() {
-			var vi vehicleInfo
-			if err := vRows.Scan(&vi.id, &vi.unitID, &vi.odometerKM); err != nil {
-				return err
-			}
-			targetVehicles = append(targetVehicles, vi)
-		}
-		if err := vRows.Err(); err != nil {
-			return err
-		}
-
-		history, err := loadPreventiveHistory(ctx, tx)
-		if err != nil {
-			return err
-		}
-
-		var overdueVehicles []vehicleInfo
-		for _, vi := range targetVehicles {
-			h, has := history[vi.id]
-			if !has {
-				continue
-			}
-			res := classifyPreventive(preventiveInput{
-				IntervalKM:   intervalKM,
-				IntervalDays: intervalDays,
-				WarningKM:    warningKM,
-				CurrentKM:    vi.odometerKM,
-				Last:         &h,
-				Today:        now,
-			})
-			if res.Status == preventiveVencida {
-				overdueVehicles = append(overdueVehicles, vi)
-			}
-		}
-
-		if autoOpenOS && len(overdueVehicles) > 0 {
-			openOSMap := make(map[string]bool)
-			openRows, err := tx.Query(ctx, `
-				select distinct vehicle_id::text
-				from service_orders
-				where kind = 'preventive' and step <> 'completed'
-			`)
-			if err != nil {
-				return err
-			}
-			defer openRows.Close()
-
-			for openRows.Next() {
-				var vid string
-				if err := openRows.Scan(&vid); err != nil {
-					return err
-				}
-				openOSMap[vid] = true
-			}
-			if err := openRows.Err(); err != nil {
-				return err
-			}
-
-			title := "Preventiva programada — " + planName
-			for _, vi := range overdueVehicles {
-				if openOSMap[vi.id] {
-					continue
-				}
-				if generatedOrders >= 50 {
-					break
-				}
-
-				_, err := tx.Exec(ctx, `
-					insert into service_orders
-						(tenant_id, vehicle_id, unit_id, kind, category, step, title, odometer_km, sla_hours)
-					values
-						($1::uuid, $2::uuid, nullif($3, '')::uuid, 'preventive', 'Preventiva', 'open', $4, $5, 24)
-				`, scope.TenantID.String(), vi.id, vi.unitID, title, vi.odometerKM)
-				if err != nil {
-					return mapWriteError(err)
-				}
-
-				generatedOrders++
-				openOSMap[vi.id] = true
-			}
-		}
-
-		var (
-			nowTime           time.Time
-			newTriggeredCount int
-		)
-		err = tx.QueryRow(ctx, `
-			update preventive_plans
-			   set last_run_at = now(),
-			       triggered_count = triggered_count + $2,
-			       updated_at = now()
-			 where id = $1::uuid
-			returning last_run_at, triggered_count
-		`, planID, generatedOrders).Scan(&nowTime, &newTriggeredCount)
-		if err != nil {
-			return mapWriteError(err)
-		}
-
-		calc = PreventiveCalculator{
-			ID:                planID,
-			Name:              "Calculadora — " + planName,
-			PlanID:            planID,
-			PlanName:          planName,
-			TriggerMode:       triggerMode,
-			AutoOpenOS:        autoOpenOS,
-			Enabled:           enabled,
-			LastRunAt:         nowTime.UTC().Format(time.RFC3339),
-			EvaluatedVehicles: totalActiveVehicles,
-			TriggeredCount:    newTriggeredCount,
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return nil, err
+	err := tx.QueryRow(ctx, `
+		select s.km_planned, s.km_near, s.days_planned, s.days_near, coalesce(u.name, ''), s.updated_at
+		  from preventive_ruler_settings s left join users u on u.id = s.updated_by`).
+		Scan(&r.KM.Planned, &r.KM.Near, &r.Days.Planned, &r.Days.Near, &by, &at)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return defaultRuler, true, "", nil, nil
 	}
-
-	return map[string]any{
-		"executed":         true,
-		"calculator":       calc,
-		"generated_orders": generatedOrders,
-	}, nil
+	if err != nil {
+		return RulerSettings{}, false, "", nil, err
+	}
+	return r, false, by, &at, nil
 }
+
+// RulerSettingsView é a resposta de /preventive/ruler-settings.
+type RulerSettingsView struct {
+	KM            RulerLimits   `json:"km"`
+	Days          RulerLimits   `json:"days"`
+	IsDefault     bool          `json:"is_default"`
+	Defaults      RulerSettings `json:"defaults"`
+	UpdatedAt     *string       `json:"updated_at"`
+	UpdatedByName string        `json:"updated_by_name"`
+}
+
+func rulerView(r RulerSettings, isDefault bool, by string, at *time.Time) RulerSettingsView {
+	v := RulerSettingsView{KM: r.KM, Days: r.Days, IsDefault: isDefault, Defaults: defaultRuler, UpdatedByName: by}
+	if at != nil {
+		s := at.UTC().Format(time.RFC3339)
+		v.UpdatedAt = &s
+	}
+	return v
+}
+
+// GetRulerSettings devolve a régua da empresa (ou os padrões, marcados como tal).
+func (s *Service) GetRulerSettings(ctx context.Context, scope kxdb.Scope) (RulerSettingsView, error) {
+	var out RulerSettingsView
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		r, isDf, by, at, err := s.loadRuler(ctx, tx)
+		out = rulerView(r, isDf, by, at)
+		return err
+	})
+	return out, err
+}
+
+// PutRulerSettings grava a régua da empresa.
+func (s *Service) PutRulerSettings(ctx context.Context, scope kxdb.Scope, in RulerSettings) (RulerSettingsView, error) {
+	if err := in.validate(); err != nil {
+		return RulerSettingsView{}, err
+	}
+	var out RulerSettingsView
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `
+			insert into preventive_ruler_settings (tenant_id, km_planned, km_near, days_planned, days_near, updated_by)
+			values ($1::uuid, $2, $3, $4, $5, (select x.id from users x where x.id = $6::uuid))
+			on conflict (tenant_id) do update
+			   set km_planned = excluded.km_planned, km_near = excluded.km_near,
+			       days_planned = excluded.days_planned, days_near = excluded.days_near,
+			       updated_by = excluded.updated_by, updated_at = now()`,
+			scope.TenantID.String(), in.KM.Planned, in.KM.Near, in.Days.Planned, in.Days.Near, scope.UserID.String()); err != nil {
+			return mapWriteError(err)
+		}
+		r, isDf, by, at, err := s.loadRuler(ctx, tx)
+		out = rulerView(r, isDf, by, at)
+		return err
+	})
+	return out, err
+}
+
+// ResetRulerSettings volta a régua aos valores-padrão.
+func (s *Service) ResetRulerSettings(ctx context.Context, scope kxdb.Scope) (RulerSettingsView, error) {
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `delete from preventive_ruler_settings`)
+		return err
+	})
+	if err != nil {
+		return RulerSettingsView{}, err
+	}
+	return s.GetRulerSettings(ctx, scope)
+}
+
+// ---------------------------------------------------------------------------------
+// Rotas antigas: handlers.go ainda registra GET /preventive, POST /preventive/plans e
+// POST /preventive/calculators/{id}/execute apontando para estes métodos; routes_preventive.go
+// registra as rotas novas por cima (a última registração vence no chi). Estes métodos só
+// existem para o pacote compilar.
+
+var errLegacyPreventive = friendly("Esta rota foi substituída. Atualize a página.")
+
+func (s *Service) ListPreventive(ctx context.Context, scope kxdb.Scope) ([]PreventivePlan, []PreventiveCalculator, []PreventiveRulerRow, error) {
+	return nil, nil, nil, errLegacyPreventive
+}
+
+func (s *Service) CreatePreventivePlan(ctx context.Context, scope kxdb.Scope, in PreventivePlan) (PreventivePlan, error) {
+	return PreventivePlan{}, errLegacyPreventive
+}
+
+func (s *Service) ExecuteCalculator(ctx context.Context, scope kxdb.Scope, planID string) (map[string]any, error) {
+	return nil, errLegacyPreventive
+}
+
+// PreventiveRulerRow é uma linha da visão geral (um ativo para um plano).
+type PreventiveRulerRow struct {
+	VehicleID     string  `json:"vehicle_id"`
+	VehiclePlate  string  `json:"vehicle_plate"`
+	FleetNumber   string  `json:"fleet_number"`
+	UnitName      string  `json:"unit_name"`
+	PlanID        string  `json:"plan_id"`
+	PlanName      string  `json:"plan_name"`
+	CurrentKM     int     `json:"current_km"`
+	LastDoneDate  *string `json:"last_done_date"`
+	LastDoneKM    *int    `json:"last_done_km"`
+	NextKM        *int    `json:"next_km"`
+	RemainingKM   *int    `json:"remaining_km"`
+	NextDate      *string `json:"next_date"`
+	RemainingDays *int    `json:"remaining_days"`
+	Status        string  `json:"status"`
+	DecidedBy     string  `json:"decided_by"`
+	OpenOrderID   *string `json:"open_order_id"`
+	OpenOrderCode *string `json:"open_order_code"`
+}
+
+func dateStr(t time.Time) *string {
+	if t.IsZero() {
+		return nil
+	}
+	s := startOfDayUTC(t).Format("2006-01-02")
+	return &s
+}
+
+func trimLower(s string) string { return strings.ToLower(strings.TrimSpace(s)) }

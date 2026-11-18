@@ -387,6 +387,10 @@ func (s *Service) AdvanceServiceOrder(ctx context.Context, scope kxdb.Scope, id,
 				if err := emitWorkOrderEvent(ctx, tx, scope, "work_order.done", id, vehicleID, nil); err != nil {
 					return err
 				}
+				// preventiva concluída: grava a data e a KM da última preventiva (preventive_orders.go)
+				if err := s.recordPreventiveOrderDone(ctx, tx, scope, id); err != nil {
+					return err
+				}
 			}
 		}
 		out, err = scanServiceOrder(tx.QueryRow(ctx, serviceOrderSelect+` where o.id = $1::uuid`, id))
