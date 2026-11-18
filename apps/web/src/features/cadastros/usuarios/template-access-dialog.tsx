@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
-import { toast } from "sonner";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Skeleton } from "ui";
 import type { Schema } from "../../shared/api";
 import { api } from "../../../lib/api";
+import { friendlyError } from "../../shared/errors";
+import { notify } from "../../shared/notify";
 import { unwrap, useBusinessContext } from "../../shared/api";
 import { accessModeLabels, buildAccessBody, filterTemplates, needsEmptySelectionConfirmation, normalizeMode, toggleId, type AccessMode } from "./template-access";
 
@@ -14,7 +15,7 @@ export const templateAccessKey = (tenantId: string, userId: string) => ["user-te
 
 const modes: AccessMode[] = ["all_templates", "selected_templates", "no_templates"];
 
-/** Painel "Formulários no aplicativo": define quais templates o usuário recebe no app. */
+/** Painel "Formulários do app": define quais formulários o usuário recebe no app. */
 export function TemplateAccessDialog({ user, onClose }: { user: { id: string; name: string } | undefined; onClose(): void }) {
   const { tenantId } = useBusinessContext();
   const userId = user?.id ?? "";
@@ -44,8 +45,8 @@ export function TemplateAccessDialog({ user, onClose }: { user: { id: string; na
 
   return <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-      <DialogHeader><DialogTitle>Formulários no aplicativo</DialogTitle><DialogDescription>Escolha quais formulários {user?.name ?? "o usuário"} recebe no aplicativo. Administradores e gestores sempre veem todos.</DialogDescription></DialogHeader>
-      {failure ? <div role="alert" className="rounded-md border border-status-fail/40 p-3 text-sm"><p>Não foi possível carregar os dados: {failure.message}</p><Button className="mt-2" size="sm" variant="outline" onClick={() => { void access.refetch(); void templates.refetch(); }}>Tentar novamente</Button></div>
+      <DialogHeader><DialogTitle>Formulários do app</DialogTitle><DialogDescription>Escolha quais formulários {user?.name ?? "o usuário"} recebe no aplicativo. Administradores e gestores sempre veem todos.</DialogDescription></DialogHeader>
+      {failure ? <div role="alert" className="rounded-md border border-status-fail/40 p-3 text-sm"><p>{friendlyError(failure, { fallback: "Não foi possível carregar os formulários." })}</p><Button className="mt-2" size="sm" variant="outline" onClick={() => { void access.refetch(); void templates.refetch(); }}>Tentar novamente</Button></div>
         : loading || !access.data || !user ? <div className="space-y-2" aria-label="Carregando formulários"><Skeleton className="h-8 w-full" /><Skeleton className="h-8 w-full" /><Skeleton className="h-24 w-full" /></div>
         : <AccessForm key={`${userId}:${access.dataUpdatedAt}`} user={user} tenantId={tenantId} initialMode={normalizeMode(access.data.mode)} initialIds={access.data.template_ids ?? []} all={all} onClose={onClose} />}
     </DialogContent>
@@ -66,10 +67,10 @@ function AccessForm({ user, tenantId, initialMode, initialIds, all, onClose }: A
     mutationFn: () => unwrap(api.PUT("/users/{id}/template-access", { params: { path: { id: userId } }, body: buildAccessBody(mode, ids) })),
     onSuccess: (saved) => {
       queryClient.setQueryData(templateAccessKey(tenantId, userId), saved);
-      toast.success(`Formulários de ${user.name} atualizados. O aplicativo receberá a lista nova na próxima sincronização.`);
+      notify.success(`Formulários de ${user.name} atualizados. O aplicativo recebe a lista nova quando tiver internet.`);
       onClose();
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => notify.error(error, "Não foi possível salvar os formulários."),
   });
 
   const visible = useMemo(() => filterTemplates(all, term), [all, term]);
@@ -86,7 +87,7 @@ function AccessForm({ user, tenantId, initialMode, initialIds, all, onClose }: A
   {mode === "selected_templates" ? <div>
     <div className="relative"><Label htmlFor="access-search" className="sr-only">Buscar formulário por nome</Label><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" aria-hidden="true" /><Input id="access-search" className="pl-9" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Buscar formulário por nome" /></div>
     <p className="mt-2 text-xs text-muted-foreground" role="status">{checkedCount} de {all.length} marcados</p>
-    {all.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum template ativo no tenant.</p>
+    {all.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum formulário ativo na empresa.</p>
       : visible.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Nenhum formulário encontrado para a busca.</p>
       : <ul className="mt-2 max-h-64 divide-y overflow-y-auto rounded-md border">{visible.map((template) => <li key={template.id} className="flex items-center gap-2 px-3 py-2"><input id={`access-tpl-${template.id}`} type="checkbox" className="size-4 accent-primary" checked={ids.includes(template.id)} onChange={(event) => setIds((current) => toggleId(current, template.id, event.target.checked))} /><Label htmlFor={`access-tpl-${template.id}`} className="flex-1 cursor-pointer font-normal">{template.name}</Label></li>)}</ul>}
   </div> : null}

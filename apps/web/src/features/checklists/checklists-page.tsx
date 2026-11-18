@@ -1,55 +1,98 @@
-import { useEffect, useRef, useMemo } from "react";
-import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
-import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { ArrowRight, Calendar, ClipboardCheck, FileSpreadsheet, FilterX } from "lucide-react";
-import { toast } from "sonner";
-import { Badge, Button, Card, EmptyState, Skeleton, StatusBadge, Tabs, TabsList, TabsTrigger, TabsContent } from "ui";
+import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { AlertTriangle, ChevronLeft, ChevronRight, ClipboardCheck, FileSpreadsheet, FilterX, ListFilter } from "lucide-react";
+import {
+  Badge, Button, Checkbox, EmptyState, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Sheet, SheetContent, SheetDescription,
+  SheetHeader, SheetTitle, Skeleton, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "ui";
 import { api, apiBaseUrl } from "../../lib/api";
+import { ACCESS_KEYS, useAccess } from "../../lib/access-projection";
 import { dateTimeEnd, dateTimeStart, periodDates, unwrap, useBusinessContext } from "../shared/api";
 import { downloadFile } from "../shared/download";
-import { ACCESS_KEYS, useAccess } from "../../lib/access-projection";
 import { FilterSelect } from "../shared/filters";
+import { CHECKLIST_RESULT_LABELS, MISSING_VALUE, plural } from "../shared/labels";
+import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
-import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
+import { PAGE_SIZES, EMPTY_TABLE_TEXT, type PageSize } from "../shared/table-format";
+import { ChecklistDetailView } from "./checklist-detail";
+import {
+  bucketForPeriod, buildListQuery, cursorRangeLabel, isPageSize, orMissing, shortCode, isQuestionFilterActive, type ListFilters, type SeriesBucket,
+} from "./checklist-list";
+import { ChecklistSeriesChart } from "./checklist-series-chart";
+import { QuestionFilterDialog, type QuestionFilterValue } from "./question-filter-dialog";
 
-const resultOptions = [
-  { value: "approved", label: "Aprovado" },
-  { value: "approved_with_restrictions", label: "Aprovado com restrições" },
-  { value: "rejected", label: "Reprovado" },
-];
+const MAX_AUTO_SKIPS = 10;
+const resultOptions = Object.entries(CHECKLIST_RESULT_LABELS).map(([value, label]) => ({ value, label }));
 
 export function ChecklistsPage() {
   const canExport = useAccess().isEnabled(ACCESS_KEYS.exportarPlanilha);
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
-  const sentinel = useRef<HTMLDivElement>(null);
   const { tenantId, timeZone } = useBusinessContext();
 
-  const dates = periodDates(search.period, search.from, search.to, timeZone);
+  // Período padrão: últimos 30 dias. Grava na URL para o seletor do topo mostrar o mesmo valor.
+  const hasPeriod = Boolean(search.period ?? (search.from && search.to));
+  useEffect(() => {
+    if (!hasPeriod) void navigate({ to: "/checklists", search: (previous) => ({ ...previous, period: "30d" as const }), replace: true });
+  }, [hasPeriod, navigate]);
+  const dates = periodDates(search.period ?? "30d", search.from, search.to, timeZone);
   const unitId = search.unit_id ?? search.unit;
 
-  const query = useInfiniteQuery({
-    queryKey: ["checklists", tenantId, unitId, search.vehicle_id, search.inspector_user_id, search.result, dates.from, dates.to],
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
-      unwrap(
-        api.GET("/checklists", {
-          params: {
-            query: {
-              unit_id: unitId,
-              vehicle_id: search.vehicle_id,
-              inspector_user_id: search.inspector_user_id,
-              result: search.result,
-              from: dateTimeStart(dates.from, timeZone),
-              to: dateTimeEnd(dates.to, timeZone),
-              cursor: pageParam,
-              limit: 20,
-            },
-          },
-        })
-      ),
-    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+  const [templateId, setTemplateId] = useState<string>();
+  const [attention, setAttention] = useState(false);
+  const [question, setQuestion] = useState<QuestionFilterValue>();
+  const [questionOpen, setQuestionOpen] = useState(false);
+  const [pageSize, setPageSize] = useState<PageSize>(20);
+  // Pilha de páginas por cursor; `before` = linhas que vieram nas páginas anteriores (o servidor pode devolver páginas curtas).
+  const [paging, setPaging] = useState<{ key: string; stack: { cursor?: string; before: number }[] }>({ key: "", stack: [{ before: 0 }] });
+  const [bucketChoice, setBucketChoice] = useState<SeriesBucket>();
+  const [showChart, setShowChart] = useState(true);
+  const [openId, setOpenId] = useState<string>();
+
+  const filters: ListFilters = useMemo(() => ({
+    unitId, vehicleId: search.vehicle_id, inspectorUserId: search.inspector_user_id, result: search.result,
+    templateId, attention, question: question?.question,
+  }), [unitId, search.vehicle_id, search.inspector_user_id, search.result, templateId, attention, question]);
+
+  const filterKey = JSON.stringify([tenantId, filters, dates, pageSize]);
+  const fresh = paging.key === filterKey;
+  const stack = fresh ? paging.stack : [{ before: 0 }];
+  const page = stack.length;
+  const current = stack[stack.length - 1] ?? { before: 0 };
+  const cursor = current.cursor;
+
+  const query = useQuery({
+    queryKey: ["checklists", tenantId, filters, dates.from, dates.to, pageSize, cursor],
+    // Com filtro por questão o servidor limita a varredura e pode devolver página vazia com `next_cursor`:
+    // busca a seguinte sozinho, até um limite de tentativas ("Procurando…").
+    queryFn: async () => {
+      let at = cursor;
+      let result = await unwrap(api.GET("/checklists", { params: { query: buildListQuery(filters, dates, timeZone, pageSize, at) } }));
+      for (let attempt = 0; attempt < MAX_AUTO_SKIPS && result.items.length === 0 && result.next_cursor; attempt += 1) {
+        at = result.next_cursor;
+        result = await unwrap(api.GET("/checklists", { params: { query: buildListQuery(filters, dates, timeZone, pageSize, at) } }));
+      }
+      return result;
+    },
+    placeholderData: (previous) => previous,
   });
+  const templates = useQuery({
+    queryKey: ["templates", tenantId, "filter"],
+    queryFn: () => unwrap(api.GET("/templates", { params: { query: { limit: 100 } } })),
+    retry: false,
+  });
+  const users = useQuery({
+    queryKey: ["users", tenantId, "filter"],
+    queryFn: () => unwrap(api.GET("/users", { params: { query: { limit: 200 } } })),
+    retry: false,
+  });
+
+  const items = query.data?.items ?? [];
+  const nextCursor = query.data?.next_cursor ?? undefined;
+  const bucket = bucketChoice ?? bucketForPeriod(dates.from, dates.to);
+  const templateOptions = (templates.data?.items ?? []).map((template) => ({ id: template.id, name: template.name }));
+  const userOptions = (users.data?.items ?? []).map((entry) => ({ value: entry.user.id, label: entry.user.name }));
 
   const exportExcel = useMutation({
     mutationFn: () => {
@@ -61,219 +104,179 @@ export function ChecklistsPage() {
       url.searchParams.set("to", dateTimeEnd(dates.to, timeZone));
       return downloadFile(url.toString(), `checklists-${dates.from}-${dates.to}.xlsx`);
     },
-    onError: (error) => toast.error(error.message),
+    onSuccess: () => notify.success("Planilha baixada."),
+    onError: (error) => notify.error(error, "Não foi possível baixar a planilha."),
   });
 
-  const hasNext = query.hasNextPage;
-  const fetchingNext = query.isFetchingNextPage;
-  const fetchNext = query.fetchNextPage;
+  const goNext = () => { if (nextCursor) setPaging({ key: filterKey, stack: [...stack, { cursor: nextCursor, before: current.before + items.length }] }); };
+  const goPrevious = () => { if (stack.length > 1) setPaging({ key: filterKey, stack: stack.slice(0, -1) }); };
 
-  useEffect(() => {
-    const element = sentinel.current;
-    if (!element || !hasNext) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting && !fetchingNext) void fetchNext();
-      },
-      { rootMargin: "240px" }
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [hasNext, fetchingNext, fetchNext]);
 
-  const items = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const currentPeriod = search.period ?? "today";
 
-  const clearFilters = () =>
-    void navigate({
-      to: "/checklists",
-      search: (previous) => ({ tenant: previous.tenant, unit: previous.unit, period: previous.period }),
-    });
+  const hasFilters = Boolean(search.result || search.vehicle_id || search.inspector_user_id || search.unit_id || templateId || attention || isQuestionFilterActive(question?.question));
+  const clearFilters = () => {
+    setTemplateId(undefined); setAttention(false); setQuestion(undefined);
+    void navigate({ to: "/checklists", search: (previous) => ({ tenant: previous.tenant, unit: previous.unit, period: previous.period, from: previous.from, to: previous.to }) });
+  };
 
-  const setPeriod = (period: "today" | "7d" | "30d") =>
-    void navigate({
-      to: "/checklists",
-      search: (previous) => ({ ...previous, period, from: undefined, to: undefined }),
-    });
-
-  type ChecklistRow = NonNullable<typeof query.data>["pages"][number]["items"][number];
-
-  const gridColumns = useMemo<EnterpriseExcelGridColumn<ChecklistRow>[]>(() => [
-    { key: "plate", label: "Placa", getValue: (row) => row.vehicle_plate },
-    { key: "result", label: "Resultado", getValue: (row) => row.result },
-    { key: "unit", label: "Unidade", getValue: (row) => row.unit_name },
-    { key: "inspector", label: "Inspetor", getValue: (row) => row.inspector_name },
-    { key: "completed_at", label: "Data", getValue: (row) => row.completed_at ? formatDateTime(row.completed_at) : null },
-    { key: "odometer", label: "Odômetro", getValue: (row) => row.odometer_km, numericSummary: "avg" },
-  ], []);
+  const openIndex = openId ? items.findIndex((item) => item.id === openId) : -1;
+  const openItem = openIndex >= 0 ? items[openIndex] : undefined;
+  const neighbor = (delta: number) => { const target = items[openIndex + delta]; return target ? () => setOpenId(target.id) : undefined; };
 
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Vistorias (Checklists)"
-        description="Inspeções pré-viagem e pós-viagem realizadas no aplicativo móvel (offline-first), sincronizadas aqui com fotos georreferenciadas, assinatura digital, hash SHA-256 e exportação de laudo em PDF/Excel."
+        title="Checklists realizados"
+        description="Checklists feitos no aplicativo, com fotos, local e assinatura. Clique em um para ver o resultado completo."
         actions={canExport ? (
-          <Button
-            variant="outline"
-            disabled={exportExcel.isPending}
-            onClick={() => exportExcel.mutate()}
-          >
+          <Button variant="outline" disabled={exportExcel.isPending} onClick={() => exportExcel.mutate()}>
             <FileSpreadsheet className="size-4" aria-hidden="true" />
-            {exportExcel.isPending ? "Exportando…" : "Exportar Excel"}
+            {exportExcel.isPending ? "Exportando…" : "Exportar planilha"}
           </Button>
         ) : undefined}
       />
 
-      <Tabs defaultValue="grid" className="w-full">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
-          <TabsList>
-            <TabsTrigger value="grid" className="text-xs"><FileSpreadsheet className="size-3.5 mr-1" />Planilha Organizável (Excel)</TabsTrigger>
-            <TabsTrigger value="list" className="text-xs"><ClipboardCheck className="size-3.5 mr-1" />Lista Operacional</TabsTrigger>
-          </TabsList>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <FilterSelect
-              id="checklist-result"
-              label="Filtrar por resultado"
-              value={search.result}
-              allLabel="Todos os resultados"
-              options={resultOptions}
-              onChange={(result) =>
-                void navigate({
-                  to: "/checklists",
-                  search: (previous) => ({ ...previous, result: result as typeof previous.result }),
-                })
-              }
-            />
-            <div className="flex items-center gap-1 rounded-md border bg-muted/30 p-1" role="group" aria-label="Período rápido">
-              <Calendar className="ml-2 mr-1 size-3.5 text-muted-foreground" aria-hidden="true" />
-              {(
-                [
-                  { id: "today", label: "Hoje" },
-                  { id: "7d", label: "Últimos 7 dias" },
-                  { id: "30d", label: "Últimos 30 dias" },
-                ] as const
-              ).map((p) => (
-                <Button
-                  key={p.id}
-                  size="sm"
-                  variant={currentPeriod === p.id ? "default" : "ghost"}
-                  className="h-7 px-2.5 text-xs"
-                  onClick={() => setPeriod(p.id)}
-                >
-                  {p.label}
-                </Button>
-              ))}
-            </div>
-            {search.unit_id ? <Badge variant="secondary">Unidade: {search.unit_id}</Badge> : null}
-            {search.vehicle_id ? <Badge variant="secondary">Veículo: {search.vehicle_id}</Badge> : null}
-            {search.inspector_user_id ? <Badge variant="secondary">Operador: {search.inspector_user_id}</Badge> : null}
-            {search.result ?? search.unit_id ?? search.vehicle_id ?? search.inspector_user_id ? (
-              <Button variant="ghost" size="sm" onClick={clearFilters}>
-                <FilterX aria-hidden="true" />
-                Limpar filtros
-              </Button>
-            ) : null}
-          </div>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtros">
+        <div className="min-w-48">
+          <Label htmlFor="checklist-template" className="sr-only">Formulário</Label>
+          <Select value={templateId ?? "all"} onValueChange={(next) => { setTemplateId(next === "all" ? undefined : next); setQuestion(undefined); }}>
+            <SelectTrigger id="checklist-template" aria-label="Formulário" className="bg-card"><SelectValue placeholder="Formulários" /></SelectTrigger>
+            <SelectContent><SelectItem value="all">Todos os formulários</SelectItem>{templateOptions.map((template) => <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>)}</SelectContent>
+          </Select>
         </div>
-
-        <TabsContent value="grid" className="m-0">
-          <EnterpriseExcelGrid
-            title="Vistorias Realizadas"
-            subtitle="Planilha com filtro, agrupamento e DLP (Omissão de dados sensíveis na exportação)."
-            moduleName="Checklists"
-            rows={items}
-            columns={gridColumns}
-            getRowId={(row) => row.id}
-            onRowClick={(row) => navigate({ to: "/checklists/$id", params: { id: row.id } })}
+        {userOptions.length > 0 ? (
+          <FilterSelect
+            id="checklist-inspector"
+            label="Filtrar por responsável"
+            value={search.inspector_user_id}
+            allLabel="Todos os responsáveis"
+            options={userOptions}
+            onChange={(inspector) => void navigate({ to: "/checklists", search: (previous) => ({ ...previous, inspector_user_id: inspector }) })}
           />
-        </TabsContent>
+        ) : null}
+        <FilterSelect
+          id="checklist-result"
+          label="Filtrar por resultado"
+          value={search.result}
+          allLabel="Todos os resultados"
+          options={resultOptions}
+          onChange={(result) => void navigate({ to: "/checklists", search: (previous) => ({ ...previous, result: result as typeof previous.result }) })}
+        />
+        <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2">
+          <Checkbox id="checklist-attention" checked={attention} onCheckedChange={(checked) => setAttention(checked === true)} />
+          <Label htmlFor="checklist-attention" className="text-sm">Só com problemas apontados</Label>
+        </div>
+        <Button type="button" variant="outline" onClick={() => setQuestionOpen(true)}>
+          <ListFilter aria-hidden="true" />
+          {question ? "Questão filtrada" : "Filtrar por questão"}
+        </Button>
+        {search.vehicle_id ? <Badge variant="secondary">Ativo filtrado</Badge> : null}
+        {hasFilters ? <Button variant="ghost" size="sm" onClick={clearFilters}><FilterX aria-hidden="true" />Limpar filtros</Button> : null}
+      </div>
 
-        <TabsContent value="list" className="m-0">
-          {query.isPending ? (
-            <div className="space-y-2" aria-label="Carregando vistorias">
-              {Array.from({ length: 8 }, (_, index) => (
-                <Skeleton key={index} className="h-20 w-full" />
-              ))}
-            </div>
-          ) : query.error ? (
-            <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-          ) : items.length === 0 ? (
-            <EmptyState
-              icon={ClipboardCheck}
-              title="Nenhuma vistoria encontrada neste filtro"
-              description="As vistorias são criadas no aplicativo móvel (offline-first) e sincronizadas aqui. Amplie o período ou limpe os filtros ativos para ver os registros existentes."
-              action={
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button variant="outline" onClick={() => setPeriod("30d")}>
-                    Ver últimos 30 dias
-                  </Button>
-                  <Button variant="outline" onClick={clearFilters}>
-                    Limpar filtros
-                  </Button>
+      {showChart ? (
+        <ChecklistSeriesChart tenantId={tenantId} filters={filters} period={dates} timeZone={timeZone} bucket={bucket} onBucketChange={setBucketChoice} />
+      ) : null}
+
+      <div className="rounded-lg border bg-card">
+        {query.isPending ? (
+          <div className="space-y-2 p-4" aria-label="Carregando checklists">{Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="h-10 w-full" />)}</div>
+        ) : query.error ? (
+          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+        ) : query.isFetching && items.length === 0 ? (
+          <p className="p-8 text-center text-sm text-muted-foreground" role="status">Procurando…</p>
+        ) : items.length === 0 && page === 1 && !nextCursor ? (
+          <EmptyState
+            icon={ClipboardCheck}
+            title="Nenhum checklist neste período"
+            description="Os checklists chegam aqui quando o motorista envia pelo aplicativo. Tente um período maior ou limpe os filtros."
+            action={hasFilters ? <Button variant="outline" onClick={clearFilters}>Limpar filtros</Button> : undefined}
+          />
+        ) : (
+          <>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>ID</TableHead>
+                  <TableHead>Formulário</TableHead>
+                  <TableHead>Data de finalização</TableHead>
+                  <TableHead>Data de sincronização</TableHead>
+                  <TableHead>Endereço</TableHead>
+                  <TableHead>Filial</TableHead>
+                  <TableHead>Responsável</TableHead>
+                  <TableHead>Ativo</TableHead>
+                  <TableHead>Resultado</TableHead>
+                  <TableHead className="text-right" title="Respostas não conformes">Problemas</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.length === 0 ? <TableRow><TableCell colSpan={10} className="py-8 text-center text-muted-foreground">{EMPTY_TABLE_TEXT}</TableCell></TableRow> : null}
+                {items.map((item) => (
+                  <TableRow key={item.id} data-state={item.id === openId ? "selected" : undefined} className="cursor-pointer" onClick={() => setOpenId(item.id)}>
+                    <TableCell className="font-mono text-xs">
+                      <button type="button" className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring" title={`Código completo: ${item.id}`} onClick={(event) => { event.stopPropagation(); setOpenId(item.id); }}>
+                        {shortCode(item.id)}
+                      </button>
+                    </TableCell>
+                    <TableCell className="font-medium">{orMissing(item.template_name)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{formatDateTime(item.completed_at)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{item.synced_at ? formatDateTime(item.synced_at) : MISSING_VALUE}</TableCell>
+                    <TableCell className="max-w-56 truncate" title={item.address}>{orMissing(item.address)}</TableCell>
+                    <TableCell>{orMissing(item.unit_name)}</TableCell>
+                    <TableCell>{orMissing(item.inspector_name)}</TableCell>
+                    <TableCell className="font-mono">{orMissing(item.vehicle_plate)}</TableCell>
+                    <TableCell><StatusBadge status={item.result} /></TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {item.nok_count === undefined ? MISSING_VALUE : item.nok_count > 0
+                        ? <span className="inline-flex items-center justify-end gap-1" title={plural(item.nok_count, "problema apontado", "problemas apontados")}><AlertTriangle className="size-3.5 text-status-warn" aria-hidden="true" />{item.nok_count}</span>
+                        : 0}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm">
+              <span aria-live="polite">{cursorRangeLabel(current.before, items.length)}{nextCursor ? " (há mais)" : ""}</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowChart((value) => !value)}>{showChart ? "Ocultar gráfico" : "Mostrar gráfico"}</Button>
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="checklist-page-size" className="text-xs text-muted-foreground">Linhas</Label>
+                  <Select value={String(pageSize)} onValueChange={(next) => { const size = Number(next); if (isPageSize(size)) setPageSize(size); }}>
+                    <SelectTrigger id="checklist-page-size" className="h-8 w-20"><SelectValue /></SelectTrigger>
+                    <SelectContent>{PAGE_SIZES.map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}</SelectContent>
+                  </Select>
                 </div>
-              }
-            />
-          ) : (
-            <>
-              <Card className="overflow-hidden">
-                <ul className="divide-y" aria-label="Vistorias">
-                  {items.map((item) => (
-                    <li key={item.id}>
-                      <Link
-                        to="/checklists/$id"
-                        params={{ id: item.id }}
-                        className="grid gap-3 p-4 transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:outline-ring md:grid-cols-[1fr_auto] md:items-center"
-                      >
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-base font-semibold tabular-nums">
-                              {item.vehicle_plate ?? "Veículo não identificado"}
-                            </span>
-                            <StatusBadge status={item.result} />
-                            <Badge variant="outline" className="text-[11px]">
-                              38 itens · GPS · SHA-256
-                            </Badge>
-                          </div>
-                          <p className="mt-1 text-sm text-muted-foreground">
-                            {item.unit_name ?? "Unidade não identificada"} · {item.inspector_name ?? "Inspetor não identificado"}
-                          </p>
-                        </div>
-                        <div className="flex items-center justify-between gap-4 md:justify-end">
-                          <div className="text-sm md:text-right">
-                            <time dateTime={item.completed_at}>{formatDateTime(item.completed_at)}</time>
-                            {item.odometer_km !== undefined && item.odometer_km !== null ? (
-                              <p className="font-mono text-xs text-muted-foreground tabular-nums">
-                                {new Intl.NumberFormat("pt-BR").format(item.odometer_km)} km
-                              </p>
-                            ) : null}
-                          </div>
-                          <span className="inline-flex items-center gap-1 rounded-md border bg-background px-2.5 py-1.5 text-xs font-medium text-primary shadow-2xs">
-                            Ver laudo <ArrowRight className="size-3.5" aria-hidden="true" />
-                          </span>
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-              <div ref={sentinel} className="flex min-h-16 items-center justify-center">
-                {fetchingNext ? (
-                  <Skeleton className="h-9 w-52" />
-                ) : hasNext ? (
-                  <Button variant="outline" onClick={() => void query.fetchNextPage()}>
-                    Carregar mais vistorias
-                  </Button>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    Todas as {items.length} vistorias deste recorte foram carregadas.
-                  </p>
-                )}
+                <div className="flex gap-1">
+                  <Button type="button" variant="outline" size="icon" aria-label="Página anterior" disabled={page === 1} onClick={goPrevious}><ChevronLeft aria-hidden="true" /></Button>
+                  <Button type="button" variant="outline" size="icon" aria-label="Próxima página" disabled={!nextCursor} onClick={goNext}><ChevronRight aria-hidden="true" /></Button>
+                </div>
               </div>
-            </>
-          )}
-        </TabsContent>
-      </Tabs>
+            </div>
+          </>
+        )}
+      </div>
+
+      <QuestionFilterDialog
+        open={questionOpen}
+        onOpenChange={setQuestionOpen}
+        templates={templateOptions}
+        value={question}
+        initialTemplateId={templateId}
+        onApply={(value) => { setTemplateId(value.templateId); setQuestion(value); }}
+        onClear={() => setQuestion(undefined)}
+      />
+
+      <Sheet open={Boolean(openId)} onOpenChange={(open) => { if (!open) setOpenId(undefined); }}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+          <SheetHeader>
+            <SheetTitle>{openItem?.template_name ?? "Checklist"}</SheetTitle>
+            <SheetDescription>{openItem ? `${openItem.vehicle_plate ?? "Ativo sem placa"} · ID ${shortCode(openItem.id)}` : "Resultado completo do checklist."}</SheetDescription>
+          </SheetHeader>
+          <div className="px-4 pb-6">
+            {openId ? <ChecklistDetailView key={openId} id={openId} layout="panel" onPrevious={neighbor(-1)} onNext={neighbor(1)} /> : null}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

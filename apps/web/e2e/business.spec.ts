@@ -12,7 +12,9 @@ test("detalhe do veículo reúne health, timeline, NCs, OS e QR", async ({ page 
   await expect(page.getByText("Revisar freio de serviço").first()).toBeVisible();
   await expect(page.getByRole("img", { name: "QR do veículo ABC1D23" })).toBeVisible();
   await page.getByRole("button", { name: "Bloquear", exact: true }).click();
-  await expect(page.getByText("Estado do veículo atualizado.")).toBeVisible();
+  await page.getByLabel("Motivo (obrigatório)").fill("Freio com defeito");
+  await page.getByRole("button", { name: "Bloquear ativo" }).click();
+  await expect(page.getByText("Ativo ABC1D23 bloqueado.")).toBeVisible();
 });
 
 test("alertas reconhecem e resolvem; regras podem ser criadas", async ({ page }) => {
@@ -41,7 +43,8 @@ test("lista keyset carrega a próxima página automaticamente", async ({ page })
   });
   await page.goto("/checklists");
   await expect(page.getByText("XYZ9K88")).toBeVisible();
-  await expect(page.getByText("Todas as 2 vistorias deste recorte foram carregadas.")).toBeVisible();
+  await page.getByRole("button", { name: "Próxima página" }).click();
+  await expect(page.getByText("Exibindo 2 - 2")).toBeVisible();
 });
 
 test("erro oferece retry e dados stale exibem aviso", async ({ page }) => {
@@ -114,9 +117,9 @@ test("alertas carregam a próxima página keyset", async ({ page }) => {
 const accessibilityRoutes = [
   { path: "/", heading: "Início" },
   { path: "/indicadores", heading: "Indicadores" },
-  { path: "/checklists", heading: "Vistorias" },
-  { path: "/checklists/checklist-e2e", heading: "Vistoria ABC1D23" },
-  { path: "/veiculos", heading: "Veículos" },
+  { path: "/checklists", heading: "Checklists realizados" },
+  { path: "/checklists/checklist-e2e", heading: "Checklist ABC1D23" },
+  { path: "/veiculos", heading: "Ativos" },
   { path: "/veiculos/vehicle-e2e", heading: "ABC1D23" },
   { path: "/nao-conformidades", heading: "Não conformidades" },
   { path: "/alertas", heading: "Alertas" },

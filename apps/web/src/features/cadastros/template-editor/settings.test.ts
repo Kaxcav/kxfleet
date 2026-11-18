@@ -125,8 +125,8 @@ describe("restrição de horário", () => {
 describe("campos de cabeçalho", () => {
   it("valida rótulo, código, repetição e opções da lista", () => {
     const withFields = (header_fields: NonNullable<SettingsDef["header_fields"]>): SettingsDef => ({ header_fields });
-    expect(validateSettings(withFields([{ code: "", label: "Motorista" }]))).toContain("código");
-    expect(validateSettings(withFields([{ code: "m", label: "" }]))).toContain("rótulo");
+    expect(validateSettings(withFields([{ code: "", label: "Motorista" }]))).toContain("nome interno");
+    expect(validateSettings(withFields([{ code: "m", label: "" }]))).toContain("nome na tela");
     expect(validateSettings(withFields([{ code: "m", label: "A" }, { code: "m", label: "B" }]))).toContain("repetido");
     expect(validateSettings(withFields([{ code: "m", label: "A", choice_list: true }]))).toContain("opções");
     expect(validateSettings(withFields([{ code: "m", label: "A", choice_list: true, options: ["x", " "] }]))).toContain("opções");
@@ -204,7 +204,7 @@ describe("asset_ref_item_code e imagem de referência", () => {
 
   it("recusa imagem de referência que não é URL http(s)", () => {
     const photo = (url: string) => fromSchema({ sections: [{ code: "s", label: "S", items: [{ code: "f", label: "F", type: "photo", config: { guide_image_url: url } }] }] }).sections;
-    expect(validationMessage(photo("javascript:alert(1)"))).toContain("URL http(s)");
+    expect(validationMessage(photo("javascript:alert(1)"))).toContain("http://");
     expect(validationMessage(photo("https://x.test/g.png"))).toBeUndefined();
   });
 });

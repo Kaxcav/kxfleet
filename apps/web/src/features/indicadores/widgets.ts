@@ -5,22 +5,22 @@ export type DashboardTab = "vistorias" | "nao-conformidades" | "veiculos" | "ope
 export interface WidgetDefinition { id: WidgetId; title: string }
 export const widgetsByTab: Record<DashboardTab, WidgetDefinition[]> = {
   vistorias: [
-    { id: "kpi_total", title: "Vistorias no período" }, { id: "kpi_approved", title: "Aprovadas" },
-    { id: "kpi_rejected", title: "Reprovadas" }, { id: "kpi_days_between", title: "Dias entre vistorias" },
-    { id: "by_unit", title: "Vistorias por unidade" }, { id: "result_breakdown", title: "Distribuição por resultado" },
-    { id: "by_inspector", title: "Vistorias por operador" },
+    { id: "kpi_total", title: "Checklists no período" }, { id: "kpi_approved", title: "Aprovadas" },
+    { id: "kpi_rejected", title: "Reprovadas" }, { id: "kpi_days_between", title: "Dias entre checklists" },
+    { id: "by_unit", title: "Checklists por filial" }, { id: "result_breakdown", title: "Distribuição por resultado" },
+    { id: "by_inspector", title: "Checklists por operador" },
   ],
   "nao-conformidades": [
-    { id: "kpi_nc", title: "NCs no período" }, { id: "kpi_nc_month", title: "NCs no mês" },
-    { id: "kpi_nc_index", title: "Índice de NC" }, { id: "nc_by_type", title: "NCs por categoria" },
-    { id: "nc_by_period", title: "NCs por período" }, { id: "nc_index_by_vehicle", title: "Índice de NC por veículo" },
+    { id: "kpi_nc", title: "Não conformidades no período" }, { id: "kpi_nc_month", title: "Não conformidades no mês" },
+    { id: "kpi_nc_index", title: "Índice de não conformidades" }, { id: "nc_by_type", title: "Não conformidades por categoria" },
+    { id: "nc_by_period", title: "Não conformidades por período" }, { id: "nc_index_by_vehicle", title: "Índice de não conformidades por veículo" },
   ],
   veiculos: [
-    { id: "kpi_total", title: "Vistorias da frota" }, { id: "kpi_nc_index", title: "Índice de NC da frota" },
-    { id: "nc_index_by_vehicle", title: "Ranking de veículos" }, { id: "by_unit", title: "Frota por unidade" },
+    { id: "kpi_total", title: "Checklists da frota" }, { id: "kpi_nc_index", title: "Índice de não conformidades da frota" },
+    { id: "nc_index_by_vehicle", title: "Ranking de veículos" }, { id: "by_unit", title: "Frota por filial" },
   ],
   operadores: [
-    { id: "kpi_total", title: "Vistorias dos operadores" }, { id: "kpi_approved", title: "Aprovações" },
+    { id: "kpi_total", title: "Checklists dos operadores" }, { id: "kpi_approved", title: "Aprovações" },
     { id: "kpi_rejected", title: "Reprovações" }, { id: "kpi_days_between", title: "Intervalo médio" },
     { id: "by_inspector", title: "Produção por operador" },
   ],
@@ -42,7 +42,7 @@ export function normalizeWidget(id: WidgetId, result: Schema["WidgetResult"] | u
   if (!result) return { type: id.startsWith("kpi_") ? "kpi" : "bar", data: { rows: [] }, error: "O widget não foi incluído na resposta." };
   if (result.error) return { type: id.startsWith("kpi_") ? "kpi" : "bar", data: { rows: [] }, error: result.error.detail ?? result.error.title };
   const data = object(result.data);
-  if (id.startsWith("kpi_")) return { type: "kpi", data: { value: number(data.value), rows: [], valueLabel: id === "kpi_days_between" ? "dias" : id === "kpi_nc_index" ? "NC/vistoria" : undefined } };
+  if (id.startsWith("kpi_")) return { type: "kpi", data: { value: number(data.value), rows: [], valueLabel: id === "kpi_days_between" ? "dias" : id === "kpi_nc_index" ? "por checklist" : undefined } };
   const source = rows(result.data);
   switch (id) {
     case "by_unit": return { type: "bar", data: { rows: source.map((item) => row(item, text(item.unit_name, "Unidade não identificada"), number(item.total))) } };

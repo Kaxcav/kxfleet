@@ -2,15 +2,18 @@ import { useState } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCorners, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { ArrowLeft, ClipboardList, Lock, Plus, Save, Send, ShieldCheck } from "lucide-react";
-import { toast } from "sonner";
-import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, EmptyState } from "ui";
+import { Link, useBlocker, useSearch } from "@tanstack/react-router";
+import { ArrowLeft, ClipboardList, Plus, Save, Send, ShieldCheck } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, EmptyState, Tabs, TabsContent, TabsList, TabsTrigger } from "ui";
 import { api } from "../../../lib/api";
 import { unwrap, type Schema } from "../../shared/api";
+import { ConfirmDialog } from "../../shared/confirm-dialog";
+import { plural } from "../../shared/labels";
+import { notify } from "../../shared/notify";
 import { PageHeader } from "../../shared/states";
+import { autoCodeFor } from "./codes";
 import { SectionCard } from "./section-card";
-import { changeItemType, fromSchema, itemsBefore, jumpTargetsAfter, newItem, newSection, patchConfig, patchItem, rewriteCodeReferences, sanitizeJumps, toSchema, validationMessage } from "./schema";
+import { changeItemType, flatItems, fromSchema, itemsBefore, jumpTargetsAfter, newItem, newSection, patchConfig, patchItem, rewriteCodeReferences, sanitizeJumps, toSchema, validationMessage } from "./schema";
 import { SettingsPanel } from "./settings-panel";
 import { patchSettings, readSettings, validateSettings, type SettingsDef } from "./settings";
 import type { CustomFieldOption, EditorSection, SectionCallbacks } from "./types";
@@ -37,9 +40,20 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   const [extras, setExtras] = useState<Record<string, unknown>>(doc.extras);
   const [versionStatus, setVersionStatus] = useState(draft.status);
   const [dirty, setDirty] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
+  // Abas: "?tab=detalhes" abre direto nas configurações; qualquer outro valor abre em "Questões".
+  const search = useSearch({ strict: false }) as { tab?: unknown };
+  const [tab, setTab] = useState(search.tab === "detalhes" ? "detalhes" : "questoes");
+  // Nomes internos que já vinham da versão carregada: o nome na tela nunca os altera (preserva saltos e referências).
+  const [lockedItemCodes] = useState(() => new Set(flatItems(doc.sections).map((item) => item.def.code).filter(Boolean)));
+  const [lockedSectionCodes] = useState(() => new Set(doc.sections.map((section) => section.code).filter(Boolean)));
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const editable = versionStatus === "draft" && !readOnly;
   const settings = readSettings(extras);
+
+  // Sair com alterações não salvas: pergunta antes (menu, "Voltar", botão voltar do navegador) e avisa ao fechar a aba.
+  const hasUnsaved = dirty && editable;
+  const blocker = useBlocker({ shouldBlockFn: () => hasUnsaved, enableBeforeUnload: () => hasUnsaved, disabled: !hasUnsaved, withResolver: true });
   const problem = validateSettings(settings) ?? validationMessage(sections, categories.map((category) => category.code));
 
   const commit = (next: EditorSection[]) => { setSections(next); setDirty(true); };
@@ -47,16 +61,36 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   const commitStructural = (next: EditorSection[]) => {
     const { sections: clean, cleared } = sanitizeJumps(next);
     commit(clean);
-    for (const message of cleared) toast.warning(message);
+    for (const message of cleared) notify.warning(message);
   };
   const changeSettings = (patch: Partial<SettingsDef>) => { setExtras(patchSettings(extras, patch)); setDirty(true); };
   const mapItem = (itemId: string, update: (def: EditorSection["items"][number]["def"]) => EditorSection["items"][number]["def"]) =>
     commit(sections.map((section) => ({ ...section, items: section.items.map((item) => (item.id === itemId ? { ...item, def: update(item.def) } : item)) })));
 
   const callbacks: SectionCallbacks = {
-    updateSection: (id, patch) => commit(sections.map((section) => (section.id === id ? { ...section, ...patch } : section))),
+    updateSection: (id, patch) => {
+      const current = sections.find((section) => section.id === id);
+      let effective = patch;
+      if (current && patch.label !== undefined && patch.code === undefined) {
+        const others = sections.filter((section) => section.id !== id).map((section) => section.code);
+        const code = autoCodeFor({ code: current.code, previousLabel: current.label, nextLabel: patch.label, others, locked: lockedSectionCodes });
+        if (code !== undefined) effective = { ...patch, code };
+      }
+      commit(sections.map((section) => (section.id === id ? { ...section, ...effective } : section)));
+    },
     removeSection: (id) => commitStructural(sections.filter((section) => section.id !== id)),
-    updateItem: (itemId, patch) => mapItem(itemId, (def) => patchItem(def, patch)),
+    updateItem: (itemId, patch) => {
+      const current = flatItems(sections).find((item) => item.id === itemId)?.def;
+      let effective = patch;
+      if (current && patch.label !== undefined && patch.code === undefined) {
+        const others = flatItems(sections).filter((item) => item.id !== itemId).map((item) => item.def.code);
+        const code = autoCodeFor({ code: current.code, previousLabel: current.label, nextLabel: patch.label, others, locked: lockedItemCodes });
+        if (code !== undefined) effective = { ...patch, code };
+      }
+      const updated = sections.map((section) => ({ ...section, items: section.items.map((item) => (item.id === itemId ? { ...item, def: patchItem(item.def, effective) } : item)) }));
+      // Se o nome interno acompanhou o nome na tela, saltos que apontavam para o antigo acompanham também.
+      commit(current && effective !== patch ? rewriteCodeReferences(updated, current.code, effective.code ?? current.code) : updated);
+    },
     updateConfig: (itemId, patch) => mapItem(itemId, (def) => patchConfig(def, patch)),
     renameItemCode: (_itemId, oldCode, newCode) => {
       const next = rewriteCodeReferences(sections, oldCode, newCode);
@@ -79,9 +113,13 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
       void queryClient.invalidateQueries({ queryKey: ["template-versions", templateId] });
       void queryClient.invalidateQueries({ queryKey: ["templates"] });
       void queryClient.invalidateQueries({ queryKey: ["reference"] });
-      toast.success(publishAfterSaving ? `Versão ${version.version} publicada e disponibilizada no aplicativo.` : "Rascunho salvo.");
+      setPublishOpen(false);
+      notify.success(publishAfterSaving ? `Formulário "${templateName}" publicado (versão ${version.version}). Vale no aplicativo na próxima sincronização.` : `Rascunho do formulário "${templateName}" salvo.`);
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error, publishAfterSaving) => {
+      setPublishOpen(false);
+      notify.error(error, publishAfterSaving ? "Não foi possível publicar o formulário. Nada foi publicado; tente de novo." : "Não foi possível salvar o rascunho. Tente de novo.");
+    },
   });
 
   const dragEnd = ({ active, over }: DragEndEvent) => {
@@ -118,26 +156,32 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   };
 
   const totalItems = sections.reduce((total, section) => total + section.items.length, 0);
-  // Contagem real de itens sigilosos (sem selo falso de conformidade).
+  // Contagem real de perguntas protegidas (sem selo falso de conformidade).
   const confidentialCount = sections.reduce((total, section) => total + section.items.filter((item) => item.def.confidential).length, 0);
 
   return <div>
-    <Button variant="ghost" size="sm" className="mb-3" asChild><Link to="/cadastros/templates"><ArrowLeft aria-hidden="true" />Voltar para templates</Link></Button>
-    <PageHeader title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<>{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(problem) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || Boolean(problem)} onClick={() => save.mutate(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</>} />
+    <Button variant="ghost" size="sm" className="mb-3" asChild><Link to="/cadastros/templates"><ArrowLeft aria-hidden="true" />Voltar para formulários</Link></Button>
+    <PageHeader title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<>{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(problem) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || Boolean(problem)} onClick={() => setPublishOpen(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</>} />
 
-    <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Card className="border-status-ok/30 bg-status-ok/10"><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold">Itens sigilosos</p><p className="mt-1 font-mono text-2xl font-bold">{confidentialCount}</p></div><ShieldCheck className="size-8 text-status-ok opacity-80" aria-hidden="true" /></CardContent></Card>
-      <Card><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold text-muted-foreground">Itens públicos</p><p className="mt-1 font-mono text-2xl font-bold">{totalItems - confidentialCount}</p></div><ClipboardList className="size-8 text-muted-foreground opacity-30" aria-hidden="true" /></CardContent></Card>
-      <Card className="border-status-fail/30 bg-status-fail/10 sm:col-span-2"><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold text-status-fail">Itens sigilosos (Cofre AES-256-GCM)</p><p className="mt-1 font-mono text-2xl font-bold text-status-fail">{confidentialCount}</p></div><Lock className="size-8 text-status-fail opacity-80" aria-hidden="true" /></CardContent></Card>
+    <div className="mb-6 max-w-sm">
+      <Card className="border-status-ok/30 bg-status-ok/10"><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold">Perguntas protegidas</p><p className="mt-1 font-mono text-2xl font-bold">{confidentialCount} de {totalItems}</p></div><ShieldCheck className="size-8 text-status-ok opacity-80" aria-hidden="true" /></CardContent></Card>
     </div>
 
     {!editable ? <Alert className="mb-4"><AlertTitle>Versão {versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "em rascunho" : "substituída"}</AlertTitle><AlertDescription>{canCreateDraft ? "Esta versão está somente para leitura. Crie um novo rascunho para continuar editando sem alterar o histórico." : "Esta versão está somente para leitura."}</AlertDescription></Alert> : null}
     {dirty && editable ? <p className="mb-4 text-sm text-muted-foreground" role="status">Há alterações ainda não salvas.</p> : null}
-    {problem && dirty && editable ? <Alert variant="destructive" className="mb-4"><AlertTitle>Revise o template</AlertTitle><AlertDescription>{problem}</AlertDescription></Alert> : null}
-    <SettingsPanel settings={settings} disabled={!editable} onChange={changeSettings} />
+    {problem && dirty && editable ? <Alert variant="destructive" className="mb-4"><AlertTitle>Revise o formulário</AlertTitle><AlertDescription>{problem}</AlertDescription></Alert> : null}
+    <Tabs value={tab} onValueChange={setTab}>
+      <TabsList className="mb-4"><TabsTrigger value="questoes">Questões</TabsTrigger><TabsTrigger value="detalhes">Detalhes</TabsTrigger></TabsList>
+      <TabsContent value="detalhes"><SettingsPanel settings={settings} disabled={!editable} onChange={changeSettings} /></TabsContent>
+      <TabsContent value="questoes">
     {sections.length === 0
-      ? <EmptyState icon={ClipboardList} title="O template está vazio" description="Adicione a primeira seção para começar a montar a vistoria." action={<Button disabled={!editable} onClick={() => commit([newSection()])}><Plus aria-hidden="true" />Adicionar seção</Button>} />
+      ? <EmptyState icon={ClipboardList} title="O formulário está vazio" description="Adicione a primeira seção para começar a montar o checklist." action={<Button disabled={!editable} onClick={() => commit([newSection()])}><Plus aria-hidden="true" />Adicionar seção</Button>} />
       : <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={dragEnd}><SortableContext items={sections.map((section) => section.id)} strategy={verticalListSortingStrategy}><div className="space-y-4">{sections.map((section) => <SectionCard key={section.id} section={section} categories={categories} customFields={customFields} targetsFor={(itemId) => jumpTargetsAfter(sections, itemId)} previousFor={(itemId) => itemsBefore(sections, itemId)} disabled={!editable} callbacks={callbacks} />)}</div></SortableContext></DndContext>}
-    {editable ? <div className="mt-4 flex flex-wrap items-center gap-3"><Button variant="outline" onClick={() => commit([...sections, newSection()])}><Plus aria-hidden="true" />Adicionar seção</Button><Badge variant="secondary">{sections.length} seção(ões) · {totalItems} item(ns)</Badge></div> : null}
+    {editable ? <div className="mt-4 flex flex-wrap items-center gap-3"><Button variant="outline" onClick={() => commit([...sections, newSection()])}><Plus aria-hidden="true" />Adicionar seção</Button><Badge variant="secondary">{plural(sections.length, "seção", "seções")} · {plural(totalItems, "item", "itens")}</Badge></div> : null}
+      </TabsContent>
+    </Tabs>
+
+    <ConfirmDialog open={publishOpen} onOpenChange={(open) => { if (!save.isPending) setPublishOpen(open); }} title={`Publicar a versão ${draft.version} para todos os motoristas?`} description="Passa a valer no aplicativo na próxima vez que ele sincronizar; quem já estiver preenchendo continua na versão anterior." confirmLabel="Publicar" tone="default" pending={save.isPending} onConfirm={() => save.mutate(true)} />
+    <ConfirmDialog open={blocker.status === "blocked"} onOpenChange={(open) => { if (!open) blocker.reset?.(); }} title="Você tem alterações não salvas. Sair mesmo assim?" description="Se sair agora, o que você mudou neste formulário será perdido." confirmLabel="Sair sem salvar" cancelLabel="Continuar editando" onConfirm={() => blocker.proceed?.()} />
   </div>;
 }

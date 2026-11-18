@@ -21,7 +21,7 @@ export const requiresFinalSignature = (settings: SettingsDef): boolean => settin
 export const USAGE_OPTIONS: { value: string; label: string }[] = [
   { value: "internal", label: "Interno" },
   { value: "external", label: "Externo (link aberto)" },
-  { value: "popup", label: "Popup" },
+  { value: "popup", label: "Janela (pop-up)" },
   { value: "internal_with_owner", label: "Interno mantendo o condutor" },
 ];
 
@@ -35,7 +35,7 @@ export const WEEK_DAYS: { value: string; label: string }[] = [
   { value: "sunday", label: "Domingo" },
 ];
 
-/** Sugestões de "Tipos de veículo": os kinds que a API conhece (enum VehicleKind). */
+/** Sugestões de "Tipos de ativo": os kinds que a API conhece (enum VehicleKind). */
 export const ASSET_KIND_SUGGESTIONS: { value: Schema["VehicleKind"]; label: string }[] = [
   { value: "tractor", label: "Cavalo" },
   { value: "trailer", label: "Carreta" },
@@ -150,9 +150,9 @@ export function validateHeaderFields(settings: SettingsDef): string | undefined 
   for (const field of fields) {
     const code = field.code.trim();
     const name = `Campo de cabeçalho “${field.label.trim() || code || "sem nome"}”`;
-    if (!field.label.trim()) return `${name}: preencha o rótulo.`;
-    if (!code) return `${name}: preencha o código.`;
-    if (codes.has(code)) return `${name}: o código “${code}” está repetido.`;
+    if (!field.label.trim()) return `${name}: preencha o nome na tela.`;
+    if (!code) return `${name}: preencha o nome interno (abra “Opções avançadas”).`;
+    if (codes.has(code)) return `${name}: o nome interno “${code}” está repetido.`;
     codes.add(code);
     if (field.choice_list === true) {
       const options = (field.options ?? []).map((option) => option.trim());

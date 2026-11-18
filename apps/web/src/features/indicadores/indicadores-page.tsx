@@ -40,7 +40,10 @@ import {
 import { ErrorState, FreshnessWarning, PageHeader, WidgetSkeleton } from "../shared/states";
 import { drillTarget, normalizeWidget, widgetsByTab, type DashboardTab } from "./widgets";
 import { BarChart3, Plus, ShieldAlert, Lightbulb, Trash2, Copy, RefreshCw } from "lucide-react";
-import { toast } from "sonner";
+import { ConfirmDialog } from "../shared/confirm-dialog";
+import { friendlyError } from "../shared/errors";
+import { CHECKLIST_RESULT_LABELS, SEVERITY_LABELS, labelOf, plural } from "../shared/labels";
+import { notify } from "../shared/notify";
 import { useEnterpriseStore, type CustomBiWidgetConfig } from "../../lib/enterprise-lgpd";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 import { opsApi, type BiDataPoint, type BiDimension, type BiMetric } from "../../lib/ops-api";
@@ -76,29 +79,16 @@ const VALID_METRICS: readonly BiMetric[] = ["rejection_rate", "avg_numeric_value
 const VALID_DIMENSIONS: readonly BiDimension[] = ["unit", "result", "severity"];
 
 const METRIC_LABELS: Record<BiMetric, string> = {
-  rejection_rate: "Taxa de Reprovação (%)",
-  avg_numeric_value: "Média Numérica",
-  nok_count: "Contagem de Reprovações (NOK)",
-  total_count: "Total de Itens Avaliados",
+  rejection_rate: "Taxa de reprovação (%)",
+  avg_numeric_value: "Média dos valores numéricos",
+  nok_count: "Itens reprovados",
+  total_count: "Itens avaliados",
 };
 
 const DIMENSION_LABELS: Record<BiDimension, string> = {
-  unit: "Unidade",
+  unit: "Filial",
   result: "Resultado",
   severity: "Severidade",
-};
-
-const RESULT_LABELS: Record<string, string> = {
-  approved: "Aprovado",
-  approved_with_restrictions: "Com restrições",
-  rejected: "Reprovado",
-};
-
-const SEVERITY_LABELS: Record<string, string> = {
-  low: "Baixa",
-  medium: "Média",
-  high: "Alta",
-  critical: "Crítica",
 };
 
 function isValidMetric(value: unknown): value is BiMetric {
@@ -110,8 +100,8 @@ function isValidDimension(value: unknown): value is BiDimension {
 }
 
 function formatDimensionLabel(dimension: BiDimension, raw: string): string {
-  if (dimension === "result") return RESULT_LABELS[raw] ?? raw;
-  if (dimension === "severity") return SEVERITY_LABELS[raw] ?? raw;
+  if (dimension === "result") return raw in CHECKLIST_RESULT_LABELS ? labelOf(CHECKLIST_RESULT_LABELS, raw) : raw;
+  if (dimension === "severity") return raw in SEVERITY_LABELS ? labelOf(SEVERITY_LABELS, raw) : raw;
   return raw;
 }
 
@@ -119,6 +109,12 @@ function formatMetricValue(metric: BiMetric, value: number): string {
   if (metric === "rejection_rate") return `${value.toFixed(2)}%`;
   if (metric === "avg_numeric_value") return Number.isInteger(value) ? String(value) : value.toFixed(2);
   return String(Math.round(value));
+}
+
+/** Detalhe técnico do valor fora do normal, só para a dica (tooltip). */
+function insightHint(dataPoints: BiDataPoint[]): string {
+  const top = dataPoints.filter((dp) => dp.anomaly).sort((x, y) => Math.abs(y.zscore) - Math.abs(x.zscore))[0];
+  return top ? `Distância da média normal: ${top.zscore >= 0 ? "+" : ""}${top.zscore.toFixed(2)} desvios` : "";
 }
 
 function deriveRealInsight(metric: BiMetric, dimension: BiDimension, dataPoints: BiDataPoint[]): string | null {
@@ -132,15 +128,14 @@ function deriveRealInsight(metric: BiMetric, dimension: BiDimension, dataPoints:
   }
   if (!topAnomaly) return null;
   const label = formatDimensionLabel(dimension, topAnomaly.label);
-  const zSign = topAnomaly.zscore >= 0 ? "+" : "";
-  return `Anomalia estatística em "${label}": ${formatMetricValue(metric, topAnomaly.value)} (Z-Score ${zSign}${topAnomaly.zscore.toFixed(2)}, ${topAnomaly.count} itens).`;
+  return `Valor fora do normal em "${label}": ${formatMetricValue(metric, topAnomaly.value)} (${plural(topAnomaly.count, "item", "itens")}).`;
 }
 
 const tabs: { id: ExtendedTab; label: string }[] = [
-  { id: "bi-studio", label: "BI Personalizado" },
-  { id: "vistorias", label: "Vistorias" },
+  { id: "bi-studio", label: "Meus gráficos" },
+  { id: "vistorias", label: "Checklists" },
   { id: "nao-conformidades", label: "Não conformidades" },
-  { id: "veiculos", label: "Veículos Cegonha" },
+  { id: "veiculos", label: "Veículos" },
   { id: "operadores", label: "Operadores" },
 ];
 
@@ -238,6 +233,7 @@ export function IndicadoresPage() {
 
   const [isWidgetBuilderOpen, setIsWidgetBuilderOpen] = useState(false);
   const [isDlpWarningOpen, setIsDlpWarningOpen] = useState(false);
+  const [widgetToDelete, setWidgetToDelete] = useState<StoredBiWidgetConfig | undefined>();
 
   const [wbTitle, setWbTitle] = useState("");
   const [wbTemplateVersionId, setWbTemplateVersionId] = useState<string>(ALL_VALUE);
@@ -334,7 +330,7 @@ export function IndicadoresPage() {
       id: `bi-w-${generateId()}`,
       title: wbTitle.trim() || fallbackTitle,
       ...(selectedVersion ? { templateVersionId: selectedVersion.versionId, templateId: selectedVersion.templateId } : {}),
-      templateName: selectedVersion?.templateName ?? "Todos os templates",
+      templateName: selectedVersion?.templateName ?? "Todos os formulários",
       ...(selectedItem ? { itemCode: selectedItem.code, itemLabel: selectedItem.label } : {}),
       dimension: wbDimension,
       metric: wbMetric,
@@ -348,15 +344,18 @@ export function IndicadoresPage() {
     });
     setIsWidgetBuilderOpen(false);
     setWbTitle("");
-    toast.success("Widget de BI personalizado criado com sucesso.");
+    notify.success(`Gráfico "${newWidget.title}" criado.`);
   };
 
-  const deleteWidget = (id: string) => {
+  const deleteWidget = (target: StoredBiWidgetConfig) => {
+    const id = target.id;
     update((p) => {
       const current = Array.isArray(p.customBiWidgets) ? (p.customBiWidgets as unknown as StoredBiWidgetConfig[]) : [];
       const next = current.filter((w) => w.id !== id);
       return { ...p, customBiWidgets: next as unknown as typeof p.customBiWidgets };
     });
+    setWidgetToDelete(undefined);
+    notify.success(`Gráfico "${target.title}" excluído.`);
   };
 
   const duplicateWidget = (w: StoredBiWidgetConfig) => {
@@ -365,7 +364,7 @@ export function IndicadoresPage() {
       const next: StoredBiWidgetConfig[] = [{ ...w, id: `bi-w-${generateId()}`, title: `${w.title} (Cópia)` }, ...current];
       return { ...p, customBiWidgets: next as unknown as typeof p.customBiWidgets };
     });
-    toast.success("Widget duplicado.");
+    notify.success(`Gráfico "${w.title}" duplicado.`);
   };
 
   const excelRows: BiExcelRow[] = customBiWidgets.flatMap((w, widgetIndex) => {
@@ -379,18 +378,18 @@ export function IndicadoresPage() {
       label: formatDimensionLabel(w.dimension, dp.label),
       value: dp.value,
       count: dp.count,
-      anomaly: dp.anomaly ? `Sim (Z=${dp.zscore >= 0 ? "+" : ""}${dp.zscore.toFixed(2)})` : "Normal",
+      anomaly: dp.anomaly ? "Sim" : "Normal",
     }));
   });
 
   const excelCols: EnterpriseExcelGridColumn<BiExcelRow>[] = [
-    { key: "widgetTitle", label: "Painel / Widget de BI", getValue: (r) => r.widgetTitle },
+    { key: "widgetTitle", label: "Gráfico", getValue: (r) => r.widgetTitle },
     { key: "dimension", label: "Dimensão", getValue: (r) => r.dimension },
     { key: "label", label: "Grupo", getValue: (r) => r.label },
     { key: "metric", label: "Métrica", getValue: (r) => r.metric },
-    { key: "value", label: "Valor Medido", getValue: (r) => r.value },
+    { key: "value", label: "Valor medido", getValue: (r) => r.value },
     { key: "count", label: "Itens", getValue: (r) => r.count },
-    { key: "anomaly", label: "Anomalia Estatística", getValue: (r) => r.anomaly },
+    { key: "anomaly", label: "Fora do normal", getValue: (r) => r.anomaly },
   ];
 
   const activeDashTab: DashboardTab = tab === "bi-studio" ? "vistorias" : tab;
@@ -398,8 +397,8 @@ export function IndicadoresPage() {
   return (
     <div className="pb-20">
       <PageHeader
-        title="Indicadores & Self-Service BI"
-        description={`Análise de ${dates.from.split("-").reverse().join("/")} a ${dates.to.split("-").reverse().join("/")} · Agregação em tempo real sobre respostas dos checklists.`}
+        title="Indicadores"
+        description={`Período de ${dates.from.split("-").reverse().join("/")} a ${dates.to.split("-").reverse().join("/")}. Monte seus próprios gráficos com as respostas dos checklists.`}
       />
       <Tabs
         value={tab}
@@ -427,20 +426,20 @@ export function IndicadoresPage() {
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold flex items-center gap-2">
-                  <BarChart3 className="size-5 text-muted-foreground" /> Meus Dashboards Personalizados
+                  <BarChart3 className="size-5 text-muted-foreground" aria-hidden="true" /> Meus gráficos
                 </h3>
                 <Button
                   onClick={() => setIsWidgetBuilderOpen(true)}
                   variant="outline"
                   className="border-primary/30 text-primary hover:bg-primary/10"
                 >
-                  <Plus className="mr-2 size-4" /> Construtor de Widget BI
+                  <Plus className="mr-2 size-4" aria-hidden="true" /> Novo gráfico
                 </Button>
               </div>
 
               {customBiWidgets.length === 0 ? (
                 <div className="p-12 text-center rounded-xl border border-dashed text-muted-foreground border-border">
-                  Nenhum widget criado. Clique em &quot;Construtor de Widget BI&quot; para montar um cruzamento real.
+                  Você ainda não criou nenhum gráfico. Clique em &quot;Novo gráfico&quot; para montar o primeiro.
                 </div>
               ) : (
                 <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
@@ -464,13 +463,13 @@ export function IndicadoresPage() {
                               ? `${DIMENSION_LABELS[w.dimension]} | ${METRIC_LABELS[w.metric]}${
                                   w.itemLabel ? ` · ${w.itemLabel}` : w.itemCode ? ` · ${w.itemCode}` : ""
                                 }`
-                              : "Configuração legada"}
+                              : "Gráfico antigo"}
                           </Badge>
                         </CardHeader>
                         <CardContent className="flex-1 flex flex-col gap-3">
                           {!validConfig ? (
                             <div className="h-40 rounded bg-muted/60 flex items-center justify-center p-4 text-center text-xs text-muted-foreground">
-                              Métrica ou dimensão incompatível com o servidor. Exclua e crie um novo widget.
+                              Este gráfico antigo não funciona mais. Exclua-o e crie um novo gráfico.
                             </div>
                           ) : widgetQuery?.isPending ? (
                             <div className="h-40 rounded bg-muted/40 p-4 flex flex-col justify-end gap-2">
@@ -480,9 +479,7 @@ export function IndicadoresPage() {
                           ) : widgetQuery?.isError ? (
                             <div className="h-40 rounded bg-destructive/5 border border-destructive/20 flex flex-col items-center justify-center gap-2 p-4 text-center text-xs text-destructive">
                               <span>
-                                {widgetQuery.error instanceof Error
-                                  ? widgetQuery.error.message
-                                  : "Erro ao carregar agregação."}
+                                {friendlyError(widgetQuery.error, { fallback: "Não foi possível carregar este gráfico." })}
                               </span>
                               <Button
                                 size="sm"
@@ -495,7 +492,7 @@ export function IndicadoresPage() {
                             </div>
                           ) : dataPoints.length === 0 ? (
                             <div className="h-40 rounded bg-muted/50 border border-dashed border-border flex items-center justify-center p-4 text-center text-xs text-muted-foreground">
-                              Sem submissões para este cruzamento ainda.
+                              Ainda não há checklists respondidos para este gráfico no período.
                             </div>
                           ) : (
                             <div className="min-h-40 rounded bg-muted flex items-end gap-2 p-4 justify-around overflow-x-auto">
@@ -517,10 +514,10 @@ export function IndicadoresPage() {
                                   </div>
                                   <div className="text-xs text-muted-foreground">
                                     Maior grupo: {formatDimensionLabel(w.dimension, (dataPoints[0]?.label ?? ""))} (
-                                    {(dataPoints[0]?.count ?? 0)} itens)
+                                    {plural(dataPoints[0]?.count ?? 0, "item", "itens")})
                                   </div>
                                   <div className="text-[11px] text-muted-foreground">
-                                    {dataPoints.length} grupo(s) no período
+                                    {plural(dataPoints.length, "grupo", "grupos")} no período
                                   </div>
                                 </div>
                               ) : w.chartType === "hbar" ? (
@@ -556,7 +553,7 @@ export function IndicadoresPage() {
                                     <div
                                       key={i}
                                       className="flex flex-col items-center gap-1 h-32 justify-end flex-1 min-w-[44px]"
-                                      title={`${displayLabel}: ${formatMetricValue(w.metric, dp.value)} (${dp.count} itens)`}
+                                      title={`${displayLabel}: ${formatMetricValue(w.metric, dp.value)} (${plural(dp.count, "item", "itens")})`}
                                     >
                                       <span className="font-mono text-[10px] font-semibold">
                                         {formatMetricValue(w.metric, dp.value)}
@@ -579,17 +576,18 @@ export function IndicadoresPage() {
                           {insightText && (
                             <div className="mt-auto rounded-md bg-muted p-2 text-xs text-foreground border border-border flex items-start gap-1.5">
                               <Lightbulb className="size-3.5 mt-0.5 shrink-0" />
-                              <span className="line-clamp-3">{insightText}</span>
+                              <span className="line-clamp-3" title={insightHint(dataPoints)}>{insightText}</span>
                             </div>
                           )}
                         </CardContent>
-                        <div className="absolute top-3 right-3 flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity bg-card p-1 rounded border border-border shadow-sm">
+                        <div className="absolute top-3 right-3 flex flex-col gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity bg-card p-1 rounded border border-border shadow-sm">
                           <Button
                             variant="ghost"
                             size="icon"
                             className="size-6 text-muted-foreground hover:bg-muted"
                             onClick={() => duplicateWidget(w)}
-                            title="Duplicar"
+                            title="Duplicar gráfico"
+                            aria-label={`Duplicar gráfico ${w.title}`}
                           >
                             <Copy className="size-3" />
                           </Button>
@@ -597,8 +595,9 @@ export function IndicadoresPage() {
                             variant="ghost"
                             size="icon"
                             className="size-6 text-destructive hover:bg-destructive/10"
-                            onClick={() => deleteWidget(w.id)}
-                            title="Excluir"
+                            onClick={() => setWidgetToDelete(w)}
+                            title="Excluir gráfico"
+                            aria-label={`Excluir gráfico ${w.title}`}
                           >
                             <Trash2 className="size-3" />
                           </Button>
@@ -611,9 +610,9 @@ export function IndicadoresPage() {
 
               <div className="pt-6">
                 <EnterpriseExcelGrid
-                  title="Matriz Analítica Consolidada dos Checklists (DLP)"
-                  subtitle="Dados agregados ao vivo por widget com exportação PDF, Excel (.xlsx) e CSV."
-                  moduleName="indicadores-bi"
+                  title="Tabela dos gráficos"
+                  subtitle="Os mesmos números dos gráficos acima, para filtrar e exportar em PDF, Excel ou CSV."
+                  moduleName="indicadores-graficos"
                   rows={excelRows}
                   columns={excelCols}
                   getRowId={(r) => r.id}
@@ -664,27 +663,27 @@ export function IndicadoresPage() {
       <Dialog open={isWidgetBuilderOpen} onOpenChange={setIsWidgetBuilderOpen}>
         <DialogContent className="max-w-2xl border-border">
           <DialogHeader>
-            <DialogTitle>Construtor de Widget de BI Personalizado</DialogTitle>
+            <DialogTitle>Novo gráfico</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4 md:grid-cols-2">
             <div className="space-y-1.5 md:col-span-2">
-              <Label>Título do BI</Label>
+              <Label>Nome do gráfico</Label>
               <Input
                 value={wbTitle}
                 onChange={(e) => setWbTitle(e.target.value)}
-                placeholder="Ex: Taxa de reprovação por unidade operacional"
+                placeholder="Ex.: Taxa de reprovação por filial"
                 className="focus-visible:ring-ring"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label>Versão de Template</Label>
+              <Label>Versão do formulário</Label>
               <Select value={wbTemplateVersionId} onValueChange={handleTemplateVersionChange}>
                 <SelectTrigger className="focus:ring-ring">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={ALL_VALUE}>Todos os templates</SelectItem>
+                  <SelectItem value={ALL_VALUE}>Todos os formulários</SelectItem>
                   {templateVersionOptions.map((opt) => (
                     <SelectItem key={opt.versionId} value={opt.versionId}>
                       {opt.label}
@@ -704,7 +703,7 @@ export function IndicadoresPage() {
                   <SelectItem value={ALL_VALUE}>Todos os itens</SelectItem>
                   {availableItems.map((item) => (
                     <SelectItem key={item.code} value={item.code}>
-                      {item.label} ({item.code})
+                      {item.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -718,47 +717,46 @@ export function IndicadoresPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="rejection_rate">Taxa de Reprovação (%)</SelectItem>
-                  <SelectItem value="avg_numeric_value">Média Numérica</SelectItem>
-                  <SelectItem value="nok_count">Contagem de Reprovações (NOK)</SelectItem>
-                  <SelectItem value="total_count">Total de Itens Avaliados</SelectItem>
+                  {VALID_METRICS.map((metric) => (
+                    <SelectItem key={metric} value={metric}>{METRIC_LABELS[metric]}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1.5">
-              <Label>Dimensão de Cruzamento</Label>
+              <Label>Agrupar por</Label>
               <Select value={wbDimension} onValueChange={(v) => setWbDimension(v as BiDimension)}>
                 <SelectTrigger className="focus:ring-ring">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="unit">Por Unidade</SelectItem>
-                  <SelectItem value="result">Por Resultado do Checklist</SelectItem>
-                  <SelectItem value="severity">Por Severidade</SelectItem>
+                  <SelectItem value="unit">Por filial</SelectItem>
+                  <SelectItem value="result">Por resultado do checklist</SelectItem>
+                  <SelectItem value="severity">Por severidade</SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1.5">
-              <Label>Tipo Visual</Label>
+              <Label>Tipo de gráfico</Label>
               <Select value={wbType} onValueChange={(v) => setWbType(v as BiChartType)}>
                 <SelectTrigger className="focus:ring-ring">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="bar">Gráfico de Barras</SelectItem>
-                  <SelectItem value="hbar">Barras Horizontais</SelectItem>
-                  <SelectItem value="line">Linha Temporal</SelectItem>
-                  <SelectItem value="kpi">KPI Executivo</SelectItem>
-                  <SelectItem value="table">Tabela Consolidada</SelectItem>
+                  <SelectItem value="bar">Barras</SelectItem>
+                  <SelectItem value="hbar">Barras horizontais</SelectItem>
+                  <SelectItem value="line">Linha</SelectItem>
+                  <SelectItem value="kpi">Número em destaque</SelectItem>
+                  <SelectItem value="table">Tabela</SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
           <DialogFooter>
             <Button onClick={handleCreateWidget} className="bg-primary hover:bg-primary/90 text-primary-foreground">
-              Criar Widget
+              Criar gráfico
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -768,26 +766,36 @@ export function IndicadoresPage() {
         <DialogContent className="border-destructive/50 bg-destructive/5 sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center text-destructive gap-2">
-              <ShieldAlert className="size-5" />
-              Bloqueio Preventivo DLP (LGPD Art. 46)
+              <ShieldAlert className="size-5" aria-hidden="true" />
+              Item com dados protegidos
             </DialogTitle>
           </DialogHeader>
           <div className="py-3">
             <p className="text-sm font-medium">
-              Você tentou criar um cruzamento de BI selecionando um item classificado como{" "}
-              <strong className="text-destructive">Dado Pessoal / Sigiloso</strong>.
+              Você escolheu um item marcado como{" "}
+              <strong className="text-destructive">dado protegido</strong>.
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
-              Por políticas de conformidade (Privacy by Design), campos confidenciais não podem ser expostos em cruzamentos abertos de BI.
+              Itens protegidos não podem aparecer em gráficos. Escolha outro item ou deixe em "Todos os itens".
             </p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsDlpWarningOpen(false)} className="border-border hover:bg-muted">
-              Entendi, vou corrigir
+              Entendi
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={widgetToDelete !== undefined}
+        onOpenChange={(next) => { if (!next) setWidgetToDelete(undefined); }}
+        variant="typed"
+        confirmWord="EXCLUIR"
+        title={`Excluir o gráfico "${widgetToDelete?.title ?? ""}"?`}
+        description="O gráfico deixa de aparecer em Meus gráficos. Não dá para desfazer."
+        confirmLabel="Excluir"
+        onConfirm={() => { if (widgetToDelete) deleteWidget(widgetToDelete); }}
+      />
     </div>
   );
 }

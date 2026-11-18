@@ -6,7 +6,7 @@ export interface ItemTypeGroup {
 }
 
 export const ITEM_TYPE_GROUPS: ItemTypeGroup[] = [
-  { label: "Conformidade", types: [{ value: "ok_nok", label: "OK / Não OK" }, { value: "ok_nok_na", label: "OK / Não OK / N.A." }] },
+  { label: "Conformidade", types: [{ value: "ok_nok", label: "OK / Não OK" }, { value: "ok_nok_na", label: "OK / Não OK / N/A" }] },
   { label: "Escolha", types: [{ value: "single_choice", label: "Sim – Não / escolha única" }, { value: "dropdown", label: "Lista" }, { value: "multiple_choice", label: "Múltipla escolha" }] },
   {
     label: "Texto",

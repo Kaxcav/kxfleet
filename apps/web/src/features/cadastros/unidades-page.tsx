@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
-import { Building2, Layers, MapPin, Network, Pencil, Plus, Search, ShieldCheck } from "lucide-react";
-import { toast } from "sonner";
+import { Building2, Layers, MapPin, Pencil, Plus, Search, ShieldCheck } from "lucide-react";
 import {
   Badge,
   Button,
@@ -30,6 +29,8 @@ import {
   EnterpriseExcelGrid,
   type EnterpriseExcelGridColumn,
 } from "../shared/enterprise-excel-grid";
+import { MISSING_VALUE } from "../shared/labels";
+import { notify } from "../shared/notify";
 import { ErrorState, PageHeader } from "../shared/states";
 
 type Unit = Schema["Unit"];
@@ -58,6 +59,20 @@ interface HierarchyRow {
   riskLevel: string;
 }
 
+/** Fusos oferecidos ao cadastrar uma filial (o valor gravado continua sendo o código do fuso). */
+const TIMEZONE_OPTIONS: { value: string; label: string }[] = [
+  { value: "America/Sao_Paulo", label: "Brasília (UTC-3)" },
+  { value: "America/Noronha", label: "Fernando de Noronha (UTC-2)" },
+  { value: "America/Manaus", label: "Manaus (UTC-4)" },
+  { value: "America/Cuiaba", label: "Cuiabá (UTC-4)" },
+  { value: "America/Campo_Grande", label: "Campo Grande (UTC-4)" },
+  { value: "America/Porto_Velho", label: "Porto Velho (UTC-4)" },
+  { value: "America/Rio_Branco", label: "Rio Branco (UTC-5)" },
+];
+function timezoneLabel(value: string): string {
+  return TIMEZONE_OPTIONS.find((option) => option.value === value)?.label ?? value;
+}
+
 const initialUnitForm: UnitForm = {
   name: "",
   code: "",
@@ -72,28 +87,27 @@ export function UnidadesPage() {
 
   const [activeTab, setActiveTab] = useState<
     "hierarquia" | "empresas" | "departamentos" | "setores" | "unidades"
-  >("hierarquia");
+  >("unidades");
 
   const [term, setTerm] = useState("");
   const [openUnitModal, setOpenUnitModal] = useState(false);
   const [editingUnit, setEditingUnit] = useState<Unit>();
   const [unitForm, setUnitForm] = useState<UnitForm>(initialUnitForm);
 
-  // Company creation state
+  // Company creation state (só os campos que a API grava)
   const [companyForm, setCompanyForm] = useState({
     name: "",
     cnpj: "",
-    holdingName: "Holding",
-    entraTenantDomain: "corp.kxfleet.com.br",
-    taxRegime: "Lucro Real" as "Lucro Real" | "Lucro Presumido" | "Simples Nacional",
+    tradeName: "",
   });
+  const [companyMoreOpen, setCompanyMoreOpen] = useState(false);
 
   // Department creation state
   const [deptForm, setDeptForm] = useState({
     companyId: "",
     name: "",
     code: "",
-    o365SecurityGroup: "GRP-O365-NOVO-DEPTO",
+    o365SecurityGroup: "",
     managerName: "",
     lgpdClearance: true,
   });
@@ -105,7 +119,6 @@ export function UnidadesPage() {
     supervisorName: "",
     name: "",
     code: "",
-    unitName: "Matriz",
     requiresDualSignOff: false,
     riskLevel: "Médio" as "Alto" | "Médio" | "Baixo",
   });
@@ -133,15 +146,15 @@ export function UnidadesPage() {
       }
       return unwrap(api.POST("/units", { body }));
     },
-    onSuccess: () => {
-      toast.success(editingUnit ? "Unidade atualizada." : "Unidade criada.");
+    onSuccess: (_, input) => {
+      notify.success(editingUnit ? `Filial ${input.name.trim()} atualizada.` : `Filial ${input.name.trim()} criada.`);
       setOpenUnitModal(false);
       setEditingUnit(undefined);
       setUnitForm(initialUnitForm);
       void queryClient.invalidateQueries({ queryKey: ["units"] });
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => notify.error(error, "Não foi possível salvar a filial."),
   });
 
   const openCreateUnit = () => {
@@ -186,18 +199,18 @@ export function UnidadesPage() {
   const invalidateOrg = () => queryClient.invalidateQueries({ queryKey: ["org"] });
   const createCompany = useMutation({
     mutationFn: (payload: Parameters<typeof opsApi.createCompany>[0]) => opsApi.createCompany(payload),
-    onSuccess: (company) => { void invalidateOrg(); setCompanyForm((prev) => ({ ...prev, name: "", cnpj: "" })); toast.success(`Empresa ${company.name} cadastrada.`); },
-    onError: (error) => toast.error(`Não foi possível cadastrar a empresa: ${error.message}`),
+    onSuccess: (company) => { void invalidateOrg(); setCompanyForm((prev) => ({ ...prev, name: "", cnpj: "" })); notify.success(`Empresa ${company.name} cadastrada.`); },
+    onError: (error) => notify.error(error, "Não foi possível cadastrar a empresa."),
   });
   const createDepartment = useMutation({
     mutationFn: (payload: Parameters<typeof opsApi.createDepartment>[0]) => opsApi.createDepartment(payload),
-    onSuccess: (dept) => { void invalidateOrg(); setDeptForm((prev) => ({ ...prev, name: "", code: "", managerName: "" })); toast.success(`Departamento ${dept.name} cadastrado.`); },
-    onError: (error) => toast.error(`Não foi possível cadastrar o departamento: ${error.message}`),
+    onSuccess: (dept) => { void invalidateOrg(); setDeptForm((prev) => ({ ...prev, name: "", code: "", managerName: "" })); notify.success(`Departamento ${dept.name} cadastrado.`); },
+    onError: (error) => notify.error(error, "Não foi possível cadastrar o departamento."),
   });
   const createSector = useMutation({
     mutationFn: (payload: Parameters<typeof opsApi.createSector>[0]) => opsApi.createSector(payload),
-    onSuccess: (sector) => { void invalidateOrg(); setSectorForm((prev) => ({ ...prev, name: "", code: "" })); toast.success(`Setor ${sector.name} cadastrado.`); },
-    onError: (error) => toast.error(`Não foi possível cadastrar o setor: ${error.message}`),
+    onSuccess: (sector) => { void invalidateOrg(); setSectorForm((prev) => ({ ...prev, name: "", code: "" })); notify.success(`Setor ${sector.name} cadastrado.`); },
+    onError: (error) => notify.error(error, "Não foi possível cadastrar o setor."),
   });
 
   const handleCreateCompany = (e: FormEvent) => {
@@ -205,7 +218,7 @@ export function UnidadesPage() {
     if (!companyForm.name.trim()) return;
     createCompany.mutate({
       name: companyForm.name.trim(),
-      trade_name: companyForm.holdingName.trim(),
+      trade_name: companyForm.tradeName.trim(),
       cnpj: companyForm.cnpj.trim(),
     });
   };
@@ -261,30 +274,28 @@ export function UnidadesPage() {
       unitName: sector.unitName,
       o365SecurityGroup: dept?.entraGroupName ?? "",
       managerName: dept?.managerName ?? sector.supervisorName,
-      lgpdClearance: dept?.canRevealConfidential
-        ? "Autorizado Break-Glass (Art. 37)"
-        : "Apenas Dados Públicos",
-      riskLevel: sector.slaMinutes <= 15 ? "Alto" : sector.slaMinutes <= 30 ? "Médio" : "Baixo",
+      lgpdClearance: dept?.canRevealConfidential ? "Sim" : "Não",
+      riskLevel: sector.slaMinutes <= 15 ? "Alta" : sector.slaMinutes <= 30 ? "Média" : "Baixa",
     };
   });
 
   const hierarchyColumns: EnterpriseExcelGridColumn<HierarchyRow>[] = [
-    { key: "companyName", label: "Empresa / Filial", getValue: (r) => r.companyName },
+    { key: "companyName", label: "Empresa", getValue: (r) => r.companyName },
     { key: "cnpj", label: "CNPJ", getValue: (r) => r.cnpj },
     { key: "departmentName", label: "Departamento", getValue: (r) => r.departmentName },
-    { key: "sectorName", label: "Setor Operacional", getValue: (r) => `${r.sectorName} (${r.sectorCode})` },
-    { key: "unitName", label: "Unidade Física", getValue: (r) => r.unitName },
-    { key: "o365SecurityGroup", label: "Security Group O365 (IAM)", getValue: (r) => r.o365SecurityGroup },
-    { key: "managerName", label: "Gestor Responsável", getValue: (r) => r.managerName },
-    { key: "riskLevel", label: "Risco Operacional", getValue: (r) => r.riskLevel },
-    { key: "lgpdClearance", label: "Escopo LGPD", getValue: (r) => r.lgpdClearance },
+    { key: "sectorName", label: "Setor", getValue: (r) => `${r.sectorName} (${r.sectorCode})` },
+    { key: "unitName", label: "Filial", getValue: (r) => r.unitName },
+    { key: "o365SecurityGroup", label: "Grupo da Microsoft", getValue: (r) => r.o365SecurityGroup },
+    { key: "managerName", label: "Gestor responsável", getValue: (r) => r.managerName },
+    { key: "riskLevel", label: "Prioridade do setor", getValue: (r) => r.riskLevel },
+    { key: "lgpdClearance", label: "Pode ver dados protegidos", getValue: (r) => r.lgpdClearance },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Estrutura Organizacional Multi-Nível (Empresas, Departamentos, Setores & Unidades)"
-        description="Requisito 2.3: Crie e vincule Empresas (CNPJs), Departamentos, Setores Operacionais e Grupos do Microsoft 365 (Entra ID) com isolamento RLS e DLP LGPD."
+        title="Filiais e setores"
+        description="Cadastre suas filiais, departamentos e setores. Cada veículo e usuário fica ligado a uma filial."
       />
 
       <div className="flex flex-wrap gap-2 border-b pb-3">
@@ -293,44 +304,45 @@ export function UnidadesPage() {
           size="sm"
           onClick={() => setActiveTab("hierarquia")}
         >
-          <Layers className="mr-1.5 size-4" />
-          Matriz Consolidada (Grid Excel)
+          <Layers className="mr-1.5 size-4" aria-hidden="true" />
+          Resumo
         </Button>
         <Button
           variant={activeTab === "empresas" ? "default" : "outline"}
           size="sm"
           onClick={() => setActiveTab("empresas")}
         >
-          Empresas / CNPJs ({companies.length})
+          Empresas ({companies.length})
         </Button>
         <Button
           variant={activeTab === "departamentos" ? "default" : "outline"}
           size="sm"
           onClick={() => setActiveTab("departamentos")}
         >
-          Departamentos & O365 ({departments.length})
+          Departamentos ({departments.length})
         </Button>
         <Button
           variant={activeTab === "setores" ? "default" : "outline"}
           size="sm"
           onClick={() => setActiveTab("setores")}
         >
-          Setores Operacionais ({sectors.length})
+          Setores ({sectors.length})
         </Button>
         <Button
           variant={activeTab === "unidades" ? "default" : "outline"}
           size="sm"
           onClick={() => setActiveTab("unidades")}
         >
-          Unidades Físicas API ({units.length})
+          Filiais ({units.length})
         </Button>
       </div>
 
       {activeTab === "hierarquia" && (
         <EnterpriseExcelGrid
-          title="Matriz Hierárquica Corporativa (Holding ➔ Empresa ➔ Departamento ➔ Setor ➔ Unidade)"
-          subtitle="Filtre por coluna estilo Excel, agrupe por Empresa ou Departamento e exporte para PDF, Excel (.xlsx) ou CSV."
-          moduleName="Estrutura-Organizacional"
+          title="Resumo da estrutura"
+          subtitle="Empresa, departamento, setor e filial lado a lado. Filtre e exporte em PDF, Excel ou CSV."
+          moduleName="Estrutura"
+          emptyMessage="Nenhum setor cadastrado ainda. Crie departamentos e setores nas abas ao lado."
           rows={hierarchyRows}
           columns={hierarchyColumns}
           getRowId={(row) => row.id}
@@ -342,16 +354,16 @@ export function UnidadesPage() {
         <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
           <Card>
             <CardContent className="pt-6">
-              <h3 className="mb-3 text-base font-semibold">Cadastrar Nova Empresa / Filial CNPJ</h3>
+              <h3 className="mb-3 text-base font-semibold">Nova empresa</h3>
               <form onSubmit={handleCreateCompany} className="space-y-3">
                 <div>
-                  <Label htmlFor="comp-name">Razão Social / Nome da Empresa</Label>
+                  <Label htmlFor="comp-name">Nome da empresa</Label>
                   <Input
                     id="comp-name"
                     required
                     value={companyForm.name}
                     onChange={(e) => setCompanyForm((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="Ex.: TransCentro Logística Integrada S.A."
+                    placeholder="Ex.: TransCentro Logística Ltda."
                     className="mt-1"
                   />
                 </div>
@@ -366,73 +378,47 @@ export function UnidadesPage() {
                     className="mt-1 font-mono"
                   />
                 </div>
-                <div>
-                  <Label htmlFor="comp-holding">Holding Controladora</Label>
-                  <Input
-                    id="comp-holding"
-                    required
-                    value={companyForm.holdingName}
-                    onChange={(e) => setCompanyForm((p) => ({ ...p, holdingName: e.target.value }))}
-                    className="mt-1"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor="comp-domain">Domínio Federado Microsoft 365 (Entra ID)</Label>
-                  <Input
-                    id="comp-domain"
-                    required
-                    value={companyForm.entraTenantDomain}
-                    onChange={(e) =>
-                      setCompanyForm((p) => ({ ...p, entraTenantDomain: e.target.value }))
-                    }
-                    className="mt-1 font-mono text-xs"
-                  />
-                </div>
-                <div>
-                  <Label>Regime Tributário</Label>
-                  <Select
-                    value={companyForm.taxRegime}
-                    onValueChange={(val) =>
-                      setCompanyForm((p) => ({
-                        ...p,
-                        taxRegime: val as "Lucro Real" | "Lucro Presumido" | "Simples Nacional",
-                      }))
-                    }
-                  >
-                    <SelectTrigger className="mt-1">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Lucro Real">Lucro Real</SelectItem>
-                      <SelectItem value="Lucro Presumido">Lucro Presumido</SelectItem>
-                      <SelectItem value="Simples Nacional">Simples Nacional</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Button type="submit" className="w-full">
-                  <Plus className="mr-1.5 size-4" />
-                  Adicionar Empresa à Holding
+                <button
+                  type="button"
+                  className="text-xs font-medium text-primary hover:underline"
+                  aria-expanded={companyMoreOpen}
+                  onClick={() => setCompanyMoreOpen((open) => !open)}
+                >
+                  {companyMoreOpen ? "Menos opções" : "Mais opções"}
+                </button>
+                {companyMoreOpen ? (
+                  <div>
+                    <Label htmlFor="comp-trade">Nome fantasia (opcional)</Label>
+                    <Input
+                      id="comp-trade"
+                      value={companyForm.tradeName}
+                      onChange={(e) => setCompanyForm((p) => ({ ...p, tradeName: e.target.value }))}
+                      className="mt-1"
+                    />
+                  </div>
+                ) : null}
+                <Button type="submit" className="w-full" disabled={createCompany.isPending}>
+                  <Plus className="mr-1.5 size-4" aria-hidden="true" />
+                  Adicionar empresa
                 </Button>
               </form>
             </CardContent>
           </Card>
 
           <div className="grid gap-4 md:grid-cols-2">
+            {companies.length === 0 ? (
+              <p className="text-sm text-muted-foreground md:col-span-2">Nenhuma empresa cadastrada. Preencha o nome e o CNPJ ao lado para começar.</p>
+            ) : null}
             {companies.map((c) => (
               <Card key={c.id}>
                 <CardContent className="space-y-2 pt-6">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h3 className="font-semibold">{c.name}</h3>
-                      <p className="font-mono text-xs text-muted-foreground">CNPJ: {c.cnpj}</p>
+                      <p className="font-mono text-xs text-muted-foreground">CNPJ: {c.cnpj || "não informado"}</p>
                     </div>
-                    
                   </div>
-                  <p className="text-xs text-muted-foreground">Marca / Holding: {c.trade_name || "—"}</p>
-                  <div className="flex items-center gap-1.5 rounded bg-status-live/10 px-2.5 py-1 font-mono text-xs text-status-live">
-                    <Network className="size-3.5" />
-                    CNPJ: {c.cnpj || "não informado"}
-                  </div>
+                  <p className="text-xs text-muted-foreground">Nome fantasia: {c.trade_name || MISSING_VALUE}</p>
                 </CardContent>
               </Card>
             ))}
@@ -444,16 +430,16 @@ export function UnidadesPage() {
         <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
           <Card>
             <CardContent className="pt-6">
-              <h3 className="mb-3 text-base font-semibold">Criar Novo Departamento Corporativo</h3>
+              <h3 className="mb-3 text-base font-semibold">Novo departamento</h3>
               <form onSubmit={handleCreateDepartment} className="space-y-3">
                 <div>
-                  <Label>Empresa Vinculada</Label>
+                  <Label>Empresa</Label>
                   <Select
                     value={deptForm.companyId}
                     onValueChange={(val) => setDeptForm((p) => ({ ...p, companyId: val }))}
                   >
                     <SelectTrigger className="mt-1">
-                      <SelectValue />
+                      <SelectValue placeholder="Selecione a empresa" />
                     </SelectTrigger>
                     <SelectContent>
                       {companies.map((c) => (
@@ -465,48 +451,46 @@ export function UnidadesPage() {
                   </Select>
                 </div>
                 <div>
-                  <Label htmlFor="dept-name">Nome do Departamento</Label>
+                  <Label htmlFor="dept-name">Nome do departamento</Label>
                   <Input
                     id="dept-name"
                     required
                     value={deptForm.name}
                     onChange={(e) => setDeptForm((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="Ex.: Prevenção de Perdas & Sinistros"
+                    placeholder="Ex.: Manutenção"
                     className="mt-1"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="dept-code">Código do Departamento</Label>
+                  <Label htmlFor="dept-code">Código do departamento</Label>
                   <Input
                     id="dept-code"
                     required
                     value={deptForm.code}
                     onChange={(e) => setDeptForm((p) => ({ ...p, code: e.target.value }))}
-                    placeholder="SIN-PERDAS"
+                    placeholder="MANUT"
                     className="mt-1 font-mono uppercase"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="dept-o365">Security Group do Office 365 (Entra ID)</Label>
+                  <Label htmlFor="dept-o365">Grupo da Microsoft (opcional)</Label>
                   <Input
                     id="dept-o365"
-                    required
                     value={deptForm.o365SecurityGroup}
                     onChange={(e) =>
                       setDeptForm((p) => ({ ...p, o365SecurityGroup: e.target.value }))
                     }
-                    placeholder="GRP-O365-SINISTROS"
                     className="mt-1 font-mono text-xs uppercase"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="dept-mgr">Gestor Responsável</Label>
+                  <Label htmlFor="dept-mgr">Gestor responsável</Label>
                   <Input
                     id="dept-mgr"
                     required
                     value={deptForm.managerName}
                     onChange={(e) => setDeptForm((p) => ({ ...p, managerName: e.target.value }))}
-                    placeholder="Nome do Gestor"
+                    placeholder="Nome do gestor"
                     className="mt-1"
                   />
                 </div>
@@ -518,17 +502,20 @@ export function UnidadesPage() {
                       setDeptForm((p) => ({ ...p, lgpdClearance: e.target.checked }))
                     }
                   />
-                  <span>Habilitar permissão Break-Glass auditada para campos sigilosos LGPD</span>
+                  <span>Permitir que este departamento veja dados protegidos (o acesso fica registrado)</span>
                 </label>
                 <Button type="submit" className="w-full">
                   <Plus className="mr-1.5 size-4" />
-                  Criar Departamento
+                  Criar departamento
                 </Button>
               </form>
             </CardContent>
           </Card>
 
           <div className="grid gap-4 md:grid-cols-2">
+            {departments.length === 0 ? (
+              <p className="text-sm text-muted-foreground md:col-span-2">Nenhum departamento cadastrado. Preencha o formulário ao lado para criar o primeiro.</p>
+            ) : null}
             {departments.map((d) => {
               const comp = companies.find((c) => c.id === d.companyId);
               return (
@@ -538,18 +525,20 @@ export function UnidadesPage() {
                       <div>
                         <h3 className="font-semibold">{d.name}</h3>
                         <p className="font-mono text-xs text-muted-foreground">
-                          Código: {d.code} • {comp?.name ?? "Holding"}
+                          Código: {d.code} • {comp?.name ?? "Sem empresa"}
                         </p>
                       </div>
                       <Badge variant={d.canRevealConfidential ? "default" : "secondary"}>
-                        {d.canRevealConfidential ? "Clearance LGPD" : "Público"}
+                        {d.canRevealConfidential ? "Vê dados protegidos" : "Só dados comuns"}
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground">Gestor: {d.managerName}</p>
-                    <div className="flex items-center gap-1.5 rounded bg-muted px-2.5 py-1 font-mono text-xs">
-                      <ShieldCheck className="size-3.5 text-status-ok" />
-                      {d.entraGroupName}
-                    </div>
+                    {d.entraGroupName ? (
+                      <div className="flex items-center gap-1.5 rounded bg-muted px-2.5 py-1 text-xs">
+                        <ShieldCheck className="size-3.5 text-status-ok" aria-hidden="true" />
+                        Grupo da Microsoft: {d.entraGroupName}
+                      </div>
+                    ) : null}
                   </CardContent>
                 </Card>
               );
@@ -562,16 +551,16 @@ export function UnidadesPage() {
         <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
           <Card>
             <CardContent className="pt-6">
-              <h3 className="mb-3 text-base font-semibold">Criar Novo Setor Operacional</h3>
+              <h3 className="mb-3 text-base font-semibold">Novo setor</h3>
               <form onSubmit={handleCreateSector} className="space-y-3">
                 <div>
-                  <Label>Departamento Vinculado</Label>
+                  <Label>Departamento</Label>
                   <Select
                     value={sectorForm.departmentId}
                     onValueChange={(val) => setSectorForm((p) => ({ ...p, departmentId: val }))}
                   >
                     <SelectTrigger className="mt-1">
-                      <SelectValue />
+                      <SelectValue placeholder="Selecione o departamento" />
                     </SelectTrigger>
                     <SelectContent>
                       {departments.map((d) => (
@@ -583,40 +572,47 @@ export function UnidadesPage() {
                   </Select>
                 </div>
                 <div>
-                  <Label htmlFor="sec-name">Nome do Setor</Label>
+                  <Label htmlFor="sec-name">Nome do setor</Label>
                   <Input
                     id="sec-name"
                     required
                     value={sectorForm.name}
                     onChange={(e) => setSectorForm((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="Ex.: Doca Fria & Câmara Refrigerada"
+                    placeholder="Ex.: Pátio de carga"
                     className="mt-1"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="sec-code">Código do Setor</Label>
+                  <Label htmlFor="sec-code">Código do setor</Label>
                   <Input
                     id="sec-code"
                     required
                     value={sectorForm.code}
                     onChange={(e) => setSectorForm((p) => ({ ...p, code: e.target.value }))}
-                    placeholder="DOCA-FRIA"
+                    placeholder="PATIO"
                     className="mt-1 font-mono uppercase"
                   />
                 </div>
                 <div>
-                  <Label htmlFor="sec-unit">Unidade / Base Física</Label>
-                  <Input
-                    id="sec-unit"
-                    required
-                    value={sectorForm.unitName}
-                    onChange={(e) => setSectorForm((p) => ({ ...p, unitName: e.target.value }))}
-                    placeholder="Ex: Matriz, Filial Sul, Centro de Distribuição"
-                    className="mt-1"
-                  />
+                  <Label htmlFor="sec-unit">Filial</Label>
+                  <Select
+                    value={sectorForm.unitId}
+                    onValueChange={(val) => setSectorForm((p) => ({ ...p, unitId: val }))}
+                  >
+                    <SelectTrigger id="sec-unit" className="mt-1">
+                      <SelectValue placeholder="Selecione a filial" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {units.map((u) => (
+                        <SelectItem key={u.id} value={u.id}>
+                          {u.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div>
-                  <Label>Nível de Criticidade / Risco Operacional</Label>
+                  <Label>Prioridade do setor</Label>
                   <Select
                     value={sectorForm.riskLevel}
                     onValueChange={(val) =>
@@ -630,9 +626,9 @@ export function UnidadesPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="Alto">Alto Risco (Bloqueio Imediato)</SelectItem>
-                      <SelectItem value="Médio">Médio Risco</SelectItem>
-                      <SelectItem value="Baixo">Baixo Risco</SelectItem>
+                      <SelectItem value="Alto">Alta</SelectItem>
+                      <SelectItem value="Médio">Média</SelectItem>
+                      <SelectItem value="Baixo">Baixa</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -644,17 +640,20 @@ export function UnidadesPage() {
                       setSectorForm((p) => ({ ...p, requiresDualSignOff: e.target.checked }))
                     }
                   />
-                  <span>Exigir dupla assinatura (Operador + Supervisor) nos Checklists</span>
+                  <span>Exigir assinatura do motorista e do supervisor</span>
                 </label>
                 <Button type="submit" className="w-full">
                   <Plus className="mr-1.5 size-4" />
-                  Criar Setor Operacional
+                  Criar setor
                 </Button>
               </form>
             </CardContent>
           </Card>
 
           <div className="grid gap-4 md:grid-cols-2">
+            {sectors.length === 0 ? (
+              <p className="text-sm text-muted-foreground md:col-span-2">Nenhum setor cadastrado. Preencha o formulário ao lado para criar o primeiro.</p>
+            ) : null}
             {sectors.map((s) => {
               const dept = departments.find((d) => d.id === s.departmentId);
               return (
@@ -666,7 +665,7 @@ export function UnidadesPage() {
                           {s.name} ({s.code})
                         </h3>
                         <p className="text-xs text-muted-foreground">
-                          Depto: {dept?.name ?? "Operações"}
+                          Departamento: {dept?.name ?? "Sem departamento"}
                         </p>
                       </div>
                       <Badge
@@ -678,12 +677,12 @@ export function UnidadesPage() {
                               : "secondary"
                         }
                       >
-                        SLA {s.slaMinutes} min
+                        Prazo: {s.slaMinutes} min
                       </Badge>
                     </div>
-                    <p className="text-xs text-muted-foreground">Unidade: {s.unitName}</p>
+                    <p className="text-xs text-muted-foreground">Filial: {s.unitName || MISSING_VALUE}</p>
                     <p className="text-xs font-medium">
-                      Supervisor: {s.supervisorName || "não informado"} • SLA {s.slaMinutes} min
+                      Supervisor: {s.supervisorName || "não informado"}
                     </p>
                   </CardContent>
                 </Card>
@@ -697,7 +696,7 @@ export function UnidadesPage() {
         <>
           <div className="mb-4 flex max-w-md items-center justify-between">
             <Label htmlFor="unit-search" className="sr-only">
-              Buscar unidades
+              Buscar filiais
             </Label>
             <div className="relative w-full">
               <Search
@@ -714,11 +713,11 @@ export function UnidadesPage() {
             </div>
             <Button className="ml-4 shrink-0" onClick={openCreateUnit}>
               <Plus aria-hidden="true" />
-              Nova unidade
+              Nova filial
             </Button>
           </div>
           {queryUnits.isPending ? (
-            <div className="space-y-3" aria-label="Carregando unidades">
+            <div className="space-y-3" aria-label="Carregando filiais">
               {Array.from({ length: 5 }, (_, index) => (
                 <Skeleton key={index} className="h-24 w-full" />
               ))}
@@ -728,11 +727,11 @@ export function UnidadesPage() {
           ) : filteredUnits.length === 0 ? (
             <EmptyState
               icon={Building2}
-              title={normalizedTerm ? "Nenhuma unidade encontrada" : "Nenhuma unidade cadastrada"}
+              title={normalizedTerm ? "Nenhuma filial encontrada" : "Nenhuma filial cadastrada"}
               description={
                 normalizedTerm
                   ? "Tente outro nome, código ou cidade."
-                  : "Cadastre a primeira base para organizar veículos, usuários e vistorias."
+                  : "Cadastre a primeira filial para organizar veículos, usuários e checklists."
               }
               action={
                 normalizedTerm ? (
@@ -742,7 +741,7 @@ export function UnidadesPage() {
                 ) : (
                   <Button onClick={openCreateUnit}>
                     <Plus aria-hidden="true" />
-                    Nova unidade
+                    Nova filial
                   </Button>
                 )
               }
@@ -768,10 +767,10 @@ export function UnidadesPage() {
                       <div className="mt-4 space-y-2 text-sm text-muted-foreground">
                         <p className="flex items-center gap-2">
                           <MapPin className="size-4 shrink-0" aria-hidden="true" />
-                          {unit.address || "Cidade e UF não informadas"}
+                          {unit.address || "Cidade e estado não informados"}
                         </p>
                         <p>
-                          Fuso: <span className="font-mono text-xs">{unit.timezone}</span>
+                          Fuso horário: {timezoneLabel(unit.timezone)}
                         </p>
                       </div>
                     </CardContent>
@@ -785,7 +784,7 @@ export function UnidadesPage() {
                     disabled={queryUnits.isFetchingNextPage}
                     onClick={() => void queryUnits.fetchNextPage()}
                   >
-                    {queryUnits.isFetchingNextPage ? "Carregando…" : "Carregar mais unidades"}
+                    {queryUnits.isFetchingNextPage ? "Carregando…" : "Carregar mais filiais"}
                   </Button>
                 </div>
               ) : null}
@@ -797,9 +796,9 @@ export function UnidadesPage() {
       <Dialog open={openUnitModal} onOpenChange={setOpenUnitModal}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editingUnit ? "Editar unidade" : "Nova unidade"}</DialogTitle>
+            <DialogTitle>{editingUnit ? "Editar filial" : "Nova filial"}</DialogTitle>
             <DialogDescription>
-              A cidade e a UF compõem o endereço da unidade. O fuso deve seguir o padrão IANA.
+              A cidade e o estado formam o endereço da filial.
             </DialogDescription>
           </DialogHeader>
           <form className="space-y-4" onSubmit={submitUnit}>
@@ -846,7 +845,7 @@ export function UnidadesPage() {
                 />
               </div>
               <div>
-                <Label htmlFor="unit-state">UF</Label>
+                <Label htmlFor="unit-state">Estado (UF)</Label>
                 <Input
                   id="unit-state"
                   className="mt-2 uppercase"
@@ -865,23 +864,31 @@ export function UnidadesPage() {
             </div>
             <div>
               <Label htmlFor="unit-timezone">Fuso horário</Label>
-              <Input
-                id="unit-timezone"
-                className="mt-2 font-mono"
-                required
+              <Select
                 value={unitForm.timezone}
-                onChange={(event) =>
-                  setUnitForm((current) => ({ ...current, timezone: event.target.value }))
-                }
-                placeholder="America/Sao_Paulo"
-              />
+                onValueChange={(value) => setUnitForm((current) => ({ ...current, timezone: value }))}
+              >
+                <SelectTrigger id="unit-timezone" className="mt-2">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TIMEZONE_OPTIONS.some((option) => option.value === unitForm.timezone) ? null : (
+                    <SelectItem value={unitForm.timezone}>{timezoneLabel(unitForm.timezone)}</SelectItem>
+                  )}
+                  {TIMEZONE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setOpenUnitModal(false)}>
                 Cancelar
               </Button>
               <Button type="submit" disabled={saveUnit.isPending}>
-                {saveUnit.isPending ? "Salvando…" : "Salvar unidade"}
+                {saveUnit.isPending ? "Salvando…" : "Salvar filial"}
               </Button>
             </DialogFooter>
           </form>

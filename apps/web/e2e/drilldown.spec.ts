@@ -33,7 +33,7 @@ for (const item of cases) test(`drill-down: ${item.title}`, async ({ page }) => 
     expect(url.searchParams.get(item.param[0])).toBe(item.param[1]);
     await filteredRequest;
   }
-  await expect(page.getByRole("heading", { name: item.path === "/checklists" ? "Vistorias" : "Não conformidades" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: item.path === "/checklists" ? "Checklists realizados" : "Não conformidades" })).toBeVisible();
 });
 
 

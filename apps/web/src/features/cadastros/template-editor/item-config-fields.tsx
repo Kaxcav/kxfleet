@@ -31,8 +31,11 @@ function TextField({ id, label, value, placeholder, disabled, onChange }: { id: 
   </div>;
 }
 
-function SwitchField({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled: boolean; onChange(checked: boolean): void }) {
-  return <label className="flex items-center gap-2 text-sm"><Switch checked={checked} disabled={disabled} onCheckedChange={onChange} />{label}</label>;
+function SwitchField({ label, help, checked, disabled, onChange }: { label: string; help?: string; checked: boolean; disabled: boolean; onChange(checked: boolean): void }) {
+  return <div>
+    <label className="flex items-center gap-2 text-sm"><Switch checked={checked} disabled={disabled} onCheckedChange={onChange} />{label}</label>
+    {help ? <p className="mt-1 text-xs text-muted-foreground">{help}</p> : null}
+  </div>;
 }
 
 interface ItemConfigFieldsProps {
@@ -86,25 +89,25 @@ function TypeConfigFields({ itemId, def, categories, previousItems, disabled, on
           <SelectContent>{RATING_FORMATS.map((format) => <SelectItem key={format.value} value={format.value}>{format.label}</SelectItem>)}</SelectContent>
         </Select>
       </div>
-      <TextField id={id("left")} label="Rótulo da ponta esquerda" value={config.rating_left_label} placeholder="Ruim" disabled={disabled} onChange={(rating_left_label) => onConfig({ rating_left_label })} />
-      <TextField id={id("right")} label="Rótulo da ponta direita" value={config.rating_right_label} placeholder="Ótimo" disabled={disabled} onChange={(rating_right_label) => onConfig({ rating_right_label })} />
+      <TextField id={id("left")} label="Texto da ponta esquerda" value={config.rating_left_label} placeholder="Ruim" disabled={disabled} onChange={(rating_left_label) => onConfig({ rating_left_label })} />
+      <TextField id={id("right")} label="Texto da ponta direita" value={config.rating_right_label} placeholder="Ótimo" disabled={disabled} onChange={(rating_right_label) => onConfig({ rating_right_label })} />
     </>;
   }
   if (type === "dropdown") {
     return <>
-      <TextField id={id("link-label")} label="Rótulo do link auxiliar" value={config.link_label} disabled={disabled} onChange={(link_label) => onConfig({ link_label })} />
-      <TextField id={id("link-url")} label="URL do link auxiliar" value={config.link_url} placeholder="https://" disabled={disabled} onChange={(link_url) => onConfig({ link_url })} />
+      <TextField id={id("link-label")} label="Texto do link de apoio" value={config.link_label} disabled={disabled} onChange={(link_label) => onConfig({ link_label })} />
+      <TextField id={id("link-url")} label="Endereço (link) de apoio" value={config.link_url} placeholder="https://" disabled={disabled} onChange={(link_url) => onConfig({ link_url })} />
     </>;
   }
   if (type === "os_category") {
     return <>
-      <div className="flex items-end"><SwitchField label="Usar como bloco (categoria fixa para os itens seguintes)" checked={config.use_as_block === true} disabled={disabled} onChange={(use_as_block) => onConfig(use_as_block ? { use_as_block } : { use_as_block: false, fixed_category_code: undefined })} /></div>
-      <div className="flex items-end"><SwitchField label="Usar como tratativa da O.S." checked={config.resolution === true} disabled={disabled} onChange={(resolution) => onConfig({ resolution })} /></div>
+      <div className="flex items-end"><SwitchField label="Usar como bloco" help="Os itens abaixo herdam a categoria escolhida." checked={config.use_as_block === true} disabled={disabled} onChange={(use_as_block) => onConfig(use_as_block ? { use_as_block } : { use_as_block: false, fixed_category_code: undefined })} /></div>
+      <div className="flex items-end"><SwitchField label="Usar como tratativa da O.S." help="A resposta registra como o problema foi resolvido." checked={config.resolution === true} disabled={disabled} onChange={(resolution) => onConfig({ resolution })} /></div>
       {config.use_as_block ? <div>
         <Label htmlFor={id("fixed")}>Categoria fixa</Label>
         <Select value={config.fixed_category_code ?? ""} disabled={disabled} onValueChange={(fixed_category_code) => onConfig({ fixed_category_code })}>
-          <SelectTrigger id={id("fixed")} className="mt-2"><SelectValue placeholder="Escolha a categoria de NC" /></SelectTrigger>
-          <SelectContent>{categories.map((category) => <SelectItem key={category.id} value={category.code}>{category.label} ({category.code})</SelectItem>)}</SelectContent>
+          <SelectTrigger id={id("fixed")} className="mt-2"><SelectValue placeholder="Escolha a categoria de não conformidade" /></SelectTrigger>
+          <SelectContent>{categories.map((category) => <SelectItem key={category.id} value={category.code}>{category.label}</SelectItem>)}</SelectContent>
         </Select>
       </div> : null}
       <AssetRefSelect id={id("asset-ref")} value={config.asset_ref_item_code} targets={previousItems} disabled={disabled} onConfig={onConfig} />
@@ -120,7 +123,7 @@ function TypeConfigFields({ itemId, def, categories, previousItems, disabled, on
   }
   if (type === "part_items") {
     return <>
-      <TextField id={id("part-list")} label="Código da lista de peças" value={config.part_list_code} disabled={disabled} onChange={(part_list_code) => onConfig({ part_list_code })} />
+      <TextField id={id("part-list")} label="Lista de peças" value={config.part_list_code} disabled={disabled} onChange={(part_list_code) => onConfig({ part_list_code })} />
       <div className="flex items-end"><SwitchField label="Habilitar busca na lista" checked={config.part_search === true} disabled={disabled} onChange={(part_search) => onConfig({ part_search })} /></div>
     </>;
   }
@@ -143,7 +146,7 @@ function MediaLimit({ id, value, min, disabled, onConfig }: { id: string; value:
     <div>
       <Label htmlFor={`${id}-min`}>Quantidade mínima</Label>
       <Input id={`${id}-min`} className="mt-2" type="number" inputMode="numeric" min={1} max={value} disabled={disabled} value={min ?? ""} aria-invalid={problem ? true : undefined} aria-describedby={`${id}-min-help`} onChange={(event) => onConfig({ media_min: event.target.value === "" ? undefined : Number(event.target.value) })} />
-      <p id={`${id}-min-help`} className={problem ? "mt-1 text-xs text-destructive" : "mt-1 text-xs text-muted-foreground"}>{problem ?? "Vazio = sem mínimo. Mínimo igual ao limite exige a quantidade exata de arquivos."}</p>
+      <p id={`${id}-min-help`} className={problem ? "mt-1 text-xs text-destructive" : "mt-1 text-xs text-muted-foreground"}>{problem ?? "Deixe vazio para não exigir mínimo. Mínimo igual ao limite exige a quantidade exata de arquivos."}</p>
     </div>
   </>;
 }
@@ -169,24 +172,24 @@ function AssetRefSelect({ id, value, targets, disabled, onConfig }: { id: string
       <SelectTrigger id={id} className="mt-2"><SelectValue /></SelectTrigger>
       <SelectContent>
         <SelectItem value={NO_REF}>Nenhum</SelectItem>
-        {targets.map((target) => <SelectItem key={target.code} value={target.code}>{target.label} ({target.code})</SelectItem>)}
-        {!known && value ? <SelectItem value={value}>{value} (não vem antes deste item)</SelectItem> : null}
+        {targets.map((target) => <SelectItem key={target.code} value={target.code}>{target.label}</SelectItem>)}
+        {!known && value ? <SelectItem value={value}>Item que não vem antes deste ({value})</SelectItem> : null}
       </SelectContent>
     </Select>
   </div>;
 }
 
-/** URL da imagem de referência exibida ao vistoriador, com pré-visualização. */
+/** Endereço da imagem de exemplo exibida ao vistoriador, com pré-visualização. */
 function GuideImageUrl({ id, value, disabled, onConfig }: { id: string; value: string | undefined; disabled: boolean; onConfig(patch: Partial<ItemConfig>): void }) {
   const [failed, setFailed] = useState<string>();
   const url = value?.trim() ?? "";
   const valid = url === "" || isHttpUrl(url);
   return <div className="sm:col-span-2">
-    <Label htmlFor={id}>Imagem de referência (URL)</Label>
+    <Label htmlFor={id}>Endereço (link) da imagem de exemplo</Label>
     <Input id={id} className="mt-2" type="url" inputMode="url" disabled={disabled} value={value ?? ""} placeholder="https://" aria-invalid={!valid} onChange={(event) => onConfig({ guide_image_url: event.target.value || undefined })} />
-    {!valid ? <p className="mt-1 text-xs text-status-fail" role="alert">Informe uma URL começando com http:// ou https://.</p> : null}
+    {!valid ? <p className="mt-1 text-xs text-status-fail" role="alert">Informe um endereço começando com http:// ou https://.</p> : null}
     {url !== "" && valid ? failed === url
-      ? <p className="mt-2 text-xs text-muted-foreground">Não foi possível carregar a imagem desta URL.</p>
-      : <img src={url} alt="Pré-visualização da imagem de referência" className="mt-2 max-h-32 rounded-md border bg-muted object-contain" onError={() => setFailed(url)} /> : null}
+      ? <p className="mt-2 text-xs text-muted-foreground">Não foi possível carregar a imagem deste endereço.</p>
+      : <img src={url} alt="Pré-visualização da imagem de exemplo" className="mt-2 max-h-32 rounded-md border bg-muted object-contain" onError={() => setFailed(url)} /> : null}
   </div>;
 }

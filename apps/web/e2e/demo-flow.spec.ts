@@ -26,7 +26,7 @@ test("login → Hoje → NC crítica → criar OS → abrir checklist e foto", a
   await page.getByRole("button", { name: "Abrir checklist", exact: true }).click();
   await expect(page).toHaveURL(/\/checklists\?.*vehicle_id=vehicle-e2e/);
   await page.getByRole("link", { name: /ABC1D23 Reprovado/ }).click();
-  await expect(page.getByRole("heading", { name: "Vistoria ABC1D23" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Checklist ABC1D23" })).toBeVisible();
   await expect(page.getByText("Integridade")).toBeVisible();
   await page.getByRole("button", { name: "Ampliar foto de freio_servico" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

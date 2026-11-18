@@ -6,12 +6,15 @@ import { Alert, AlertDescription, AlertTitle, Button, Card, EmptyState, Input, L
 import { api } from "../../lib/api";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { FilterSelect } from "../shared/filters";
+import { labelOf, MISSING_VALUE, VEHICLE_KIND_LABELS, VEHICLE_STATUS_LABELS } from "../shared/labels";
 import { ErrorState, PageHeader } from "../shared/states";
+import { VIEW_MODE_LABELS } from "../shared/table-format";
 import { VehicleFormDialog } from "./vehicle-form-dialog";
 import { VehicleQrDialog } from "./vehicle-qr-dialog";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 
-const statuses = [{ value: "active", label: "Ativo" }, { value: "blocked", label: "Bloqueado" }, { value: "maintenance", label: "Em manutenção" }, { value: "inactive", label: "Inativo" }];
+const statuses = Object.entries(VEHICLE_STATUS_LABELS).map(([value, label]) => ({ value, label }));
+const kmFormat = new Intl.NumberFormat("pt-BR");
 export function VeiculosPage() {
   const search = useSearch({ strict: false });
   const navigate = useNavigate();
@@ -27,34 +30,34 @@ export function VeiculosPage() {
     queryFn: ({ pageParam }) => unwrap(api.GET("/vehicles", { params: { query: { unit_id: search.unit, status: search.status as Schema["VehicleStatus"] | undefined, q: search.q, overdue, cursor: pageParam, limit: 30 } } })), getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
   const vehicles = query.data?.pages.flatMap((page) => page.items) ?? [];
-  
+
   const columns: EnterpriseExcelGridColumn<Schema["Vehicle"]>[] = [
-    { key: "plate", label: "Placa", getValue: v => v.plate },
-    { key: "fleetNumber", label: "Código de Frota", getValue: v => v.fleet_number ?? "—" },
-    { key: "kind", label: "Tipo", getValue: v => v.kind },
-    { key: "model", label: "Modelo", getValue: v => [v.brand, v.model].filter(Boolean).join(" ") || "—" },
-    { key: "year", label: "Ano", getValue: v => v.year ?? "—" },
-    { key: "odometer", label: "Odômetro (km)", getValue: v => v.odometer_km, renderCell: (v: Schema["Vehicle"]) => v.odometer_km ? `${new Intl.NumberFormat("pt-BR").format(v.odometer_km)} km` : "—" },
-    { key: "status", label: "Status Operacional", getValue: v => v.status, renderCell: (v: Schema["Vehicle"]) => <StatusBadge status={v.status} /> }
+    { key: "plate", label: "ID (Ex. Placa)", getValue: v => v.plate },
+    { key: "fleetNumber", label: "Nº da frota", getValue: v => v.fleet_number ?? MISSING_VALUE },
+    { key: "kind", label: "Tipo de ativo", getValue: v => labelOf(VEHICLE_KIND_LABELS, v.kind) },
+    { key: "model", label: "Modelo", getValue: v => [v.brand, v.model].filter(Boolean).join(" ") || MISSING_VALUE },
+    { key: "year", label: "Ano", getValue: v => v.year ?? MISSING_VALUE },
+    { key: "odometer", label: "Odômetro (km)", getValue: v => v.odometer_km, renderCell: (v: Schema["Vehicle"]) => v.odometer_km ? `${kmFormat.format(v.odometer_km)} km` : MISSING_VALUE },
+    { key: "status", label: "Situação", getValue: v => v.status, renderCell: (v: Schema["Vehicle"]) => <StatusBadge status={v.status} /> }
   ];
 
   return <div>
-    <PageHeader title="Veículos" description="Saúde, estado operacional e identificação da frota." actions={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo veículo</Button>} />
-    {search.attention === "overdue" ? <Alert className="mb-4"><AlertTitle>Veículos sem vistoria</AlertTitle><AlertDescription>Somente veículos ativos fora da cadência de checklist, calculada por dia civil na timezone da unidade.</AlertDescription></Alert> : null}
+    <PageHeader title="Ativos" description="Todos os ativos da frota: situação, placa e dados." actions={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo ativo</Button>} />
+    {search.attention === "overdue" ? <Alert className="mb-4"><AlertTitle>Ativos sem checklist</AlertTitle><AlertDescription>Mostrando os ativos em uso que passaram do prazo de checklist da filial.</AlertDescription></Alert> : null}
     <div className="mb-4 flex flex-wrap items-end gap-2 justify-between">
       <div className="flex flex-wrap items-end gap-2">
-        <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void navigate({ to: "/veiculos", search: (previous) => ({ ...previous, q: term.trim() || undefined }) }); }}><div><Label htmlFor="vehicle-search" className="sr-only">Buscar veículo</Label><Input id="vehicle-search" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Placa ou frota" className="w-56 bg-card" /></div><Button type="submit" variant="outline"><Search aria-hidden="true" />Buscar</Button></form>
-        <FilterSelect id="vehicle-status" label="Filtrar por status" value={search.status} allLabel="Todos os status" options={statuses} onChange={(status) => void navigate({ to: "/veiculos", search: (previous) => ({ ...previous, status: status as typeof previous.status }) })} />
+        <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void navigate({ to: "/veiculos", search: (previous) => ({ ...previous, q: term.trim() || undefined }) }); }}><div><Label htmlFor="vehicle-search" className="sr-only">Buscar ativo</Label><Input id="vehicle-search" value={term} onChange={(event) => setTerm(event.target.value)} placeholder="Placa ou nº da frota" className="w-56 bg-card" /></div><Button type="submit" variant="outline"><Search aria-hidden="true" />Buscar</Button></form>
+        <FilterSelect id="vehicle-status" label="Filtrar por situação" value={search.status} allLabel="Todas as situações" options={statuses} onChange={(status) => void navigate({ to: "/veiculos", search: (previous) => ({ ...previous, status: status as typeof previous.status }) })} />
       </div>
-      <div className="flex gap-1 bg-muted/30 p-1 rounded-md border">
-        <Button type="button" size="sm" variant={viewMode === "grid" ? "default" : "ghost"} className="h-7 text-xs px-2" onClick={() => setViewMode("grid")}><Table2 className="size-3.5 mr-1"/> Planilha Excel</Button>
-        <Button type="button" size="sm" variant={viewMode === "cards" ? "default" : "ghost"} className="h-7 text-xs px-2" onClick={() => setViewMode("cards")}><Truck className="size-3.5 mr-1"/> Cards Clássicos</Button>
+      <div className="flex gap-1 bg-muted/30 p-1 rounded-md border" role="group" aria-label="Modo de exibição">
+        <Button type="button" size="sm" variant={viewMode === "grid" ? "default" : "ghost"} className="h-7 text-xs px-2" aria-pressed={viewMode === "grid"} onClick={() => setViewMode("grid")}><Table2 className="size-3.5 mr-1"/> {VIEW_MODE_LABELS.table}</Button>
+        <Button type="button" size="sm" variant={viewMode === "cards" ? "default" : "ghost"} className="h-7 text-xs px-2" aria-pressed={viewMode === "cards"} onClick={() => setViewMode("cards")}><Truck className="size-3.5 mr-1"/> {VIEW_MODE_LABELS.cards}</Button>
       </div>
     </div>
-    {query.isPending ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-44" />)}</div> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : vehicles.length === 0 ? <EmptyState icon={Truck} title="Nenhum veículo encontrado" description="Ajuste a busca ou os filtros para encontrar outro veículo, ou cadastre um novo." action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo veículo</Button>} /> : <>
+    {query.isPending ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-44" />)}</div> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : vehicles.length === 0 ? <EmptyState icon={Truck} title="Nenhum ativo encontrado" description="Ajuste a busca ou os filtros para encontrar outro ativo, ou cadastre um novo." action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo ativo</Button>} /> : <>
       {viewMode === "grid" ? (
         <EnterpriseExcelGrid
-          title="Planilha de Frota"
+          title="Ativos"
           moduleName="Frota"
           rows={vehicles}
           columns={columns}
@@ -62,9 +65,9 @@ export function VeiculosPage() {
           onRowClick={v => void navigate({ to: "/veiculos/$id", params: { id: v.id } })}
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{vehicles.map((vehicle) => <Card key={vehicle.id} className="flex flex-col"><Link to="/veiculos/$id" params={{ id: vehicle.id }} className="block flex-1 p-4 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring"><div className="flex flex-wrap items-start justify-between gap-2"><VehicleChip plate={vehicle.plate} fleetNumber={vehicle.fleet_number} kind={vehicle.kind} /><StatusBadge status={vehicle.status} /></div><dl className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted-foreground">Modelo</dt><dd className="mt-1">{[vehicle.brand, vehicle.model].filter(Boolean).join(" ") || "—"}</dd></div><div><dt className="text-xs text-muted-foreground">Odômetro</dt><dd className="mt-1 font-mono tabular-nums">{vehicle.odometer_km !== undefined && vehicle.odometer_km !== null ? `${new Intl.NumberFormat("pt-BR").format(vehicle.odometer_km)} km` : "—"}</dd></div></dl></Link><div className="flex flex-wrap gap-2 border-t p-3"><Button size="sm" variant="outline" onClick={() => setEditing(vehicle)}><Pencil aria-hidden="true" />Editar</Button><Button size="sm" variant="ghost" onClick={() => setQrVehicle(vehicle)}><Printer aria-hidden="true" />Imprimir QR</Button></div></Card>)}</div>
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{vehicles.map((vehicle) => <Card key={vehicle.id} className="flex flex-col"><Link to="/veiculos/$id" params={{ id: vehicle.id }} className="block flex-1 p-4 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring"><div className="flex flex-wrap items-start justify-between gap-2"><VehicleChip plate={vehicle.plate} fleetNumber={vehicle.fleet_number} kind={vehicle.kind} /><StatusBadge status={vehicle.status} /></div><dl className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted-foreground">Modelo</dt><dd className="mt-1">{[vehicle.brand, vehicle.model].filter(Boolean).join(" ") || MISSING_VALUE}</dd></div><div><dt className="text-xs text-muted-foreground">Odômetro</dt><dd className="mt-1 font-mono tabular-nums">{vehicle.odometer_km !== undefined && vehicle.odometer_km !== null ? `${kmFormat.format(vehicle.odometer_km)} km` : MISSING_VALUE}</dd></div></dl></Link><div className="flex flex-wrap gap-2 border-t p-3"><Button size="sm" variant="outline" onClick={() => setEditing(vehicle)}><Pencil aria-hidden="true" />Editar</Button><Button size="sm" variant="ghost" onClick={() => setQrVehicle(vehicle)}><Printer aria-hidden="true" />Imprimir QR</Button></div></Card>)}</div>
       )}
-      {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais veículos"}</Button></div> : null}
+      {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais ativos"}</Button></div> : null}
     </>}
     <VehicleFormDialog open={createOpen} onOpenChange={setCreateOpen} />
     <VehicleFormDialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(undefined); }} vehicle={editing} />

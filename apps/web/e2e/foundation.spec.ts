@@ -27,7 +27,7 @@ test("partner_admin alterna tenant e atualiza marca", async ({ page }) => {
 const routes = [
   { path: "/cadastros/unidades", heading: "Unidades" },
   { path: "/cadastros/usuarios", heading: "Usuários" },
-  { path: "/cadastros/templates", heading: "Templates de vistoria" },
+  { path: "/cadastros/templates", heading: "Formulários" },
   { path: "/cadastros/templates/template-e2e", heading: "Vistoria Pré-Viagem" },
   { path: "/configuracoes", heading: "Configurações" },
   { path: "/ajuda", heading: "Ajuda" },
@@ -38,9 +38,9 @@ const routes = [
   { path: "/modulos/gestao-diaria", heading: "Gestão diária" },
   { path: "/modulos/pecas", heading: "Peças" },
   { path: "/modulos/almoxarifado", heading: "Almoxarifado" },
-  { path: "/modulos/dados-operacao", heading: "Dados da operação" },
+  { path: "/modulos/dados-operacao", heading: "Utilização da frota" },
   { path: "/modulos/visao-historica", heading: "Visão histórica" },
-  { path: "/modulos/portal-distribuidor", heading: "Portal do distribuidor" },
+  { path: "/modulos/portal-distribuidor", heading: "Portal Distribuidor" },
   { path: "/modulos/servicos", heading: "Serviços" },
 ] as const;
 

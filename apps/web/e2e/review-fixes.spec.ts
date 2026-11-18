@@ -22,9 +22,9 @@ test("detalhe de veículo isola cache e dados ao trocar de tenant", async ({ pag
 
 test("detalhe de checklist não preserva evidências do tenant anterior", async ({ page }) => {
   await page.goto("/checklists/checklist-e2e");
-  await expect(page.getByRole("heading", { name: "Vistoria ABC1D23" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Checklist ABC1D23" })).toBeVisible();
   await selectLogsul(page);
-  await expect(page.getByRole("heading", { name: "Vistoria LOG9B99" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Checklist LOG9B99" })).toBeVisible();
   await expect(page.getByText("ABC1D23", { exact: true })).toHaveCount(0);
   await expect(page.getByText(/f3a2c19d/)).toHaveCount(0);
   await expect(page.getByText(/bbbbbbbb/)).toBeVisible();
@@ -62,7 +62,7 @@ test("clique na segunda categoria usa o payload e filtra a lista resultante", as
   const widget = page.locator('[data-widget="Vistorias por unidade"]');
   await widget.locator(".recharts-bar-rectangle").nth(1).click();
   await expect(page).toHaveURL(/unit_id=unit-betim/);
-  await expect(page.getByRole("heading", { name: "Vistorias" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Checklists realizados" })).toBeVisible();
   await expect(page.getByText("XYZ9K88", { exact: true })).toBeVisible();
   await expect(page.getByText("ABC1D23", { exact: true })).toHaveCount(0);
 });

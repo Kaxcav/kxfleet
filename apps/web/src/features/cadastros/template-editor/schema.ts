@@ -229,8 +229,8 @@ function validateItem(def: ItemDef, position: number, indexByCode: Map<string, n
   if ((def.help_text?.length ?? 0) > 250) return `${name}: o texto de ajuda passa de 250 caracteres.`;
   const jump = checkJump(def.next_item_code, "o salto “Ir para”");
   if (jump) return jump;
-  if (def.confidential && !supportsConfidential(type)) return `${name}: este tipo não pode ser sigiloso (LGPD).`;
-  if (def.update_custom_field_code && !supportsCustomField(type, config)) return `${name}: este tipo não pode atualizar campo do veículo.`;
+  if (def.confidential && !supportsConfidential(type)) return `${name}: este tipo de pergunta não pode ser um dado protegido.`;
+  if (def.update_custom_field_code && !supportsCustomField(type, config)) return `${name}: este tipo de pergunta não pode atualizar campo do ativo.`;
 
   const asBlock = type === "os_category" && config?.use_as_block === true;
   if (usesOptions(type)) {
@@ -242,27 +242,27 @@ function validateItem(def: ItemDef, position: number, indexByCode: Map<string, n
     } else {
       if (options.length === 0) return `${name}: adicione pelo menos uma opção.`;
       for (const option of options) {
-        if (!option.code.trim()) return `${name}: há uma opção sem código.`;
-        if (!option.label.trim()) return `${name}: a opção “${option.code}” está sem rótulo.`;
+        if (!option.code.trim()) return `${name}: há uma opção sem nome interno (abra “Opções avançadas”).`;
+        if (!option.label.trim()) return `${name}: a opção “${option.code}” está sem nome na tela.`;
         if (type === "multiple_choice" && option.next_item_code) return `${name}: múltipla escolha não aceita “Ir para” por opção.`;
         const optionJump = checkJump(option.next_item_code, `o “Ir para” da opção “${option.label}”`);
         if (optionJump) return optionJump;
       }
       const repeated = duplicateOf(options.map((option) => option.code.trim()));
-      if (repeated) return `${name}: o código de opção “${repeated}” está repetido.`;
+      if (repeated) return `${name}: o nome interno da opção “${repeated}” está repetido.`;
     }
   }
   if (type === "os_appointment") {
     const appointments = config?.appointments ?? [];
     if (appointments.length === 0 && !config?.allow_dynamic_appointments) return `${name}: adicione pelo menos um apontamento ou permita apontamentos livres.`;
     for (const appointment of appointments) {
-      if (!appointment.code.trim()) return `${name}: há um apontamento sem código.`;
-      if (!appointment.label.trim()) return `${name}: o apontamento “${appointment.code}” está sem rótulo.`;
+      if (!appointment.code.trim()) return `${name}: há um apontamento sem nome interno (abra “Opções avançadas”).`;
+      if (!appointment.label.trim()) return `${name}: o apontamento “${appointment.code}” está sem nome na tela.`;
     }
     const repeated = duplicateOf(appointments.map((appointment) => appointment.code.trim()));
-    if (repeated) return `${name}: o código de apontamento “${repeated}” está repetido.`;
+    if (repeated) return `${name}: o nome interno do apontamento “${repeated}” está repetido.`;
   }
-  if (config?.guide_image_url && !isHttpUrl(config.guide_image_url)) return `${name}: a imagem de referência precisa ser uma URL http(s) válida.`;
+  if (config?.guide_image_url && !isHttpUrl(config.guide_image_url)) return `${name}: o endereço da imagem de exemplo precisa começar com http:// ou https://.`;
   if (config?.asset_ref_item_code) {
     const target = indexByCode.get(config.asset_ref_item_code);
     if (target === undefined) return `${name}: o item de referência “${config.asset_ref_item_code}” não existe.`;
@@ -289,19 +289,19 @@ export function validationMessage(sections: EditorSection[], categoryCodes?: str
   const sectionCodes = new Set<string>();
   const itemCodes = new Set<string>();
   for (const section of sections) {
-    if (!section.code.trim() || !section.label.trim()) return "Preencha o código e o nome de todas as seções.";
-    if (sectionCodes.has(section.code.trim())) return `O código de seção “${section.code.trim()}” está duplicado.`;
+    if (!section.code.trim() || !section.label.trim()) return "Preencha o nome na tela de todas as seções. Se o nome interno estiver vazio, abra “Opções avançadas”.";
+    if (sectionCodes.has(section.code.trim())) return `O nome interno de seção “${section.code.trim()}” está duplicado (abra “Opções avançadas”).`;
     sectionCodes.add(section.code.trim());
     if (section.items.length === 0) return `Adicione pelo menos um item à seção “${section.label || section.code}”.`;
     for (const { def } of section.items) {
-      if (!def.code.trim() || !def.label.trim()) return "Preencha o código e a descrição de todos os itens.";
-      if (itemCodes.has(def.code.trim())) return `O código de item “${def.code.trim()}” está duplicado.`;
+      if (!def.code.trim() || !def.label.trim()) return "Preencha o nome na tela de todos os itens. Se o nome interno estiver vazio, abra “Opções avançadas”.";
+      if (itemCodes.has(def.code.trim())) return `O nome interno de item “${def.code.trim()}” está duplicado (abra “Opções avançadas”).`;
       itemCodes.add(def.code.trim());
     }
   }
   const flat = flatItems(sections);
-  if (flat.filter(({ def }) => def.type === "intro").length > 1) return "O template pode ter no máximo um item de Introdução.";
-  if (flat.filter(({ def }) => def.type === "conclusion").length > 1) return "O template pode ter no máximo um item de Conclusão.";
+  if (flat.filter(({ def }) => def.type === "intro").length > 1) return "O formulário pode ter no máximo um item de Introdução.";
+  if (flat.filter(({ def }) => def.type === "conclusion").length > 1) return "O formulário pode ter no máximo um item de Conclusão.";
   const indexByCode = new Map(flat.map(({ def }, index) => [def.code.trim(), index] as const));
   for (let position = 0; position < flat.length; position += 1) {
     const item = flat[position];

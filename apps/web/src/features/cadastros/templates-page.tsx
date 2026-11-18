@@ -1,19 +1,26 @@
 import { useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Archive, ClipboardList, Copy, Pencil, Plus, Send } from "lucide-react";
-import { toast } from "sonner";
-import { Badge, Button, Card, CardContent, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton } from "ui";
+import { Archive, ClipboardList, Copy, MoreVertical, Pencil, Plus, Search } from "lucide-react";
+import {
+  Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuTrigger, EmptyState, Input, Label, Skeleton, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "ui";
 import { api } from "../../lib/api";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
-import { ErrorState, PageHeader } from "../shared/states";
+import { ConfirmDialog } from "../shared/confirm-dialog";
+import { friendlyError, UserError } from "../shared/errors";
+import { MISSING_VALUE } from "../shared/labels";
+import { notify } from "../shared/notify";
+import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
+import { EMPTY_TABLE_TEXT } from "../shared/table-format";
 import { copyName, copySourceVersion } from "./template-editor/copy-template";
 import { clearSourceSettings } from "./template-editor/settings";
+import { ARCHIVE_WORD, filterByTitle, KIND_LABELS, realizedText, situationText, templateSituation } from "./templates-list";
 
 type Template = Schema["Template"];
-const kindLabels: Record<Schema["TemplateKind"], string> = { pre_trip: "Pré-viagem", post_trip: "Pós-viagem", periodic: "Periódico", custom: "Personalizado" };
 
-class CopyPartialError extends Error {}
+class CopyPartialError extends UserError {}
 
 export function TemplatesPage() {
   const queryClient = useQueryClient();
@@ -21,9 +28,8 @@ export function TemplatesPage() {
   const { tenantId } = useBusinessContext();
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<Schema["TemplateKind"]>("pre_trip");
-  const [publishing, setPublishing] = useState<Template>();
-  const [version, setVersion] = useState(1);
+  const [term, setTerm] = useState("");
+  const [archiving, setArchiving] = useState<Template>();
   const query = useInfiniteQuery({
     queryKey: ["templates", tenantId],
     initialPageParam: undefined as string | undefined,
@@ -35,25 +41,17 @@ export function TemplatesPage() {
     void queryClient.invalidateQueries({ queryKey: ["template"] });
     void queryClient.invalidateQueries({ queryKey: ["template-versions"] });
   };
+  // Só o nome: o tipo começa como "Personalizado" e o formulário é montado no editor.
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/templates", { body: { name: name.trim(), kind } })),
-    onSuccess: () => {
-      toast.success("Template criado. Abra o editor para montar a primeira versão.");
+    mutationFn: (title: string) => unwrap(api.POST("/templates", { body: { name: title, kind: "custom" } })),
+    onSuccess: (created) => {
+      notify.success(`Formulário “${created.name}” criado. Agora adicione as perguntas.`);
       setCreateOpen(false);
       setName("");
-      setKind("pre_trip");
       refresh();
+      void navigate({ to: "/cadastros/templates/$id", params: { id: created.id } });
     },
-    onError: (error) => toast.error(error.message),
-  });
-  const publish = useMutation({
-    mutationFn: ({ id, v }: { id: string; v: number }) => unwrap(api.POST("/templates/{id}/versions/{v}/publish", { params: { path: { id, v } } })),
-    onSuccess: (published) => {
-      toast.success(`Versão ${published.version} publicada.`);
-      setPublishing(undefined);
-      refresh();
-    },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => notify.error(error, "Não foi possível criar o formulário."),
   });
   const copy = useMutation({
     mutationFn: async (original: Template) => {
@@ -62,64 +60,119 @@ export function TemplatesPage() {
       try {
         const list = await unwrap(api.GET("/templates/{id}/versions", { params: { path: { id: original.id } } }));
         const version = copySourceVersion(list.items);
-        if (!version) throw new Error("O template ainda não tem nenhuma versão para copiar. Monte uma versão pelo editor e tente de novo.");
+        if (!version) throw new UserError("O formulário ainda não tem nenhuma versão para duplicar. Monte uma versão pelo editor e tente de novo.");
         source = version.schema;
       } catch (error) {
-        throw new Error(`Nada foi copiado. Não foi possível ler a última versão de “${original.name}”: ${error instanceof Error ? error.message : "erro desconhecido"}`);
+        if (error instanceof UserError) throw error;
+        throw new UserError(`Nada foi duplicado. Não foi possível ler a última versão de “${original.name}”. ${friendlyError(error)}`);
       }
-      // 2. Cria o template da cópia.
-      const name = copyName(original.name);
+      // 2. Cria o formulário da cópia.
+      const copyTitle = copyName(original.name);
       let created: Template;
       try {
-        created = await unwrap(api.POST("/templates", { body: { name, kind: original.kind } }));
+        created = await unwrap(api.POST("/templates", { body: { name: copyTitle, kind: original.kind } }));
       } catch (error) {
-        throw new Error(`Nada foi copiado. Não foi possível criar o template “${name}”: ${error instanceof Error ? error.message : "erro desconhecido"}`);
+        throw new UserError(`Nada foi duplicado. Não foi possível criar “${copyTitle}”. ${friendlyError(error)}`);
       }
-      // 3. Cria o rascunho e grava o schema (sem a identificação de origem do formulário importado).
+      // 3. Cria o rascunho e grava o conteúdo (sem a identificação de origem do formulário importado).
       try {
         const empty = await unwrap(api.POST("/templates/{id}/versions", { params: { path: { id: created.id } } }));
         const draft = await unwrap(api.PATCH("/templates/{id}/versions/{v}", { params: { path: { id: created.id, v: empty.version } }, body: clearSourceSettings(source) }));
         return { created, draft };
       } catch (error) {
-        throw new CopyPartialError(`O template “${name}” foi criado, mas o conteúdo não foi gravado: ${error instanceof Error ? error.message : "erro desconhecido"}. Abra “${name}” na lista e monte a versão pelo editor, ou arquive-o e copie de novo.`);
+        throw new CopyPartialError(`O formulário “${copyTitle}” foi criado, mas o conteúdo não foi gravado. ${friendlyError(error)} Abra “${copyTitle}” na lista e monte as perguntas pelo editor, ou arquive-o e duplique de novo.`);
       }
     },
     onSuccess: ({ created }) => {
-      // O editor busca o rascunho em GET /templates/{id}/versions; nada a pré-popular.
-      toast.success(`Cópia “${created.name}” criada em rascunho.`);
+      notify.success(`Cópia “${created.name}” criada em rascunho.`);
       refresh();
       void navigate({ to: "/cadastros/templates/$id", params: { id: created.id } });
     },
     onError: (error) => {
-      toast.error(error.message, { duration: 12000 });
+      notify.error(error);
       if (error instanceof CopyPartialError) refresh();
     },
   });
   const archive = useMutation({
     mutationFn: (template: Template) => unwrap(api.POST("/templates/{id}/archive", { params: { path: { id: template.id } } })),
-    onSuccess: () => { toast.success("Template arquivado. O histórico de versões foi preservado."); refresh(); },
-    onError: (error) => toast.error(error.message),
+    onSuccess: (_result, template) => {
+      notify.success(`Formulário “${template.name}” arquivado. Os checklists já realizados continuam guardados.`);
+      setArchiving(undefined);
+      refresh();
+    },
+    onError: (error) => notify.error(error, "Não foi possível arquivar o formulário."),
   });
-  const templates = query.data?.pages.flatMap((page) => page.items) ?? [];
-  const openPublish = (template: Template) => {
-    setPublishing(template);
-    setVersion(template.current_version + 1);
-  };
+
+  const all = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const templates = filterByTitle(all, term);
+  const submitCreate = (event: FormEvent) => { event.preventDefault(); if (name.trim()) create.mutate(name.trim()); };
 
   return <div>
-    <PageHeader title="Templates de vistoria" description="Crie modelos, prepare rascunhos e publique versões para o aplicativo." actions={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo template</Button>} />
-    {query.isPending ? <div className="grid gap-4 md:grid-cols-2" aria-label="Carregando templates">{Array.from({ length: 4 }, (_, index) => <Skeleton key={index} className="h-52" />)}</div> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : templates.length === 0 ? <EmptyState icon={ClipboardList} title="Nenhum template cadastrado" description="Crie um modelo para definir as seções e os itens das vistorias." action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo template</Button>} /> : <>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{templates.map((template) => <Card key={template.id}><CardContent className="flex h-full flex-col pt-6"><div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">{template.name}</h2><p className="mt-1 text-sm text-muted-foreground">{kindLabels[template.kind]}</p></div><div className="flex flex-wrap justify-end gap-1">{template.status === "active" && template.current_version === 0 ? <Badge variant="outline">Rascunho</Badge> : null}<Badge variant={template.status === "active" ? "secondary" : "outline"}>{template.status === "active" ? "Ativo" : "Arquivado"}</Badge></div></div><p className="mt-4 text-sm text-muted-foreground">{template.current_version > 0 ? `Versão publicada: v${template.current_version}` : "Nenhuma versão publicada (abra o editor para ver o rascunho)"}</p><div className="mt-auto flex flex-wrap gap-2 pt-5"><Button size="sm" variant="outline" asChild><Link to="/cadastros/templates/$id" params={{ id: template.id }}><Pencil aria-hidden="true" />Abrir editor</Link></Button>{template.status === "active" ? <><Button size="sm" variant="outline" disabled={copy.isPending} onClick={() => copy.mutate(template)}><Copy aria-hidden="true" />{copy.isPending && copy.variables?.id === template.id ? "Copiando…" : "Copiar"}</Button><Button size="sm" variant="outline" onClick={() => openPublish(template)}><Send aria-hidden="true" />Publicar versão</Button><Button size="sm" variant="ghost" disabled={archive.isPending} onClick={() => { if (window.confirm(`Arquivar o template “${template.name}”? As versões e o histórico serão preservados.`)) archive.mutate(template); }}><Archive aria-hidden="true" />Arquivar</Button></> : null}</div></CardContent></Card>)}</div>
-      {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais templates"}</Button></div> : null}
-    </>}
-    <Dialog open={createOpen} onOpenChange={setCreateOpen}><DialogContent><DialogHeader><DialogTitle>Novo template</DialogTitle><DialogDescription>Depois de criar, use o editor para adicionar seções, itens e regras de não conformidade.</DialogDescription></DialogHeader><form className="space-y-4" onSubmit={(event: FormEvent) => { event.preventDefault(); create.mutate(); }}>
-      <div><Label htmlFor="template-name">Nome</Label><Input id="template-name" className="mt-2" required minLength={3} value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex.: Vistoria diária de cavalo" /></div>
-      <div><Label htmlFor="template-kind">Tipo</Label><Select value={kind} onValueChange={(value) => setKind(value as Schema["TemplateKind"])}><SelectTrigger id="template-kind" className="mt-2"><SelectValue /></SelectTrigger><SelectContent>{Object.entries(kindLabels).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}</SelectContent></Select></div>
-      <DialogFooter><Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancelar</Button><Button type="submit" disabled={create.isPending || !name.trim()}>{create.isPending ? "Criando…" : "Criar template"}</Button></DialogFooter>
-    </form></DialogContent></Dialog>
-    <Dialog open={Boolean(publishing)} onOpenChange={(open) => { if (!open) setPublishing(undefined); }}><DialogContent><DialogHeader><DialogTitle>Publicar versão</DialogTitle><DialogDescription>Informe o rascunho que será publicado em “{publishing?.name}”. A versão publicada anterior continuará no histórico.</DialogDescription></DialogHeader><form onSubmit={(event) => { event.preventDefault(); if (publishing) publish.mutate({ id: publishing.id, v: version }); }}>
-      <Label htmlFor="publish-version">Número da versão</Label><Input id="publish-version" className="mt-2" type="number" min={1} step={1} required value={version} onChange={(event) => setVersion(Number(event.target.value))} />
-      <DialogFooter className="mt-5"><Button type="button" variant="outline" onClick={() => setPublishing(undefined)}>Cancelar</Button><Button type="submit" disabled={publish.isPending || version < 1}>{publish.isPending ? "Publicando…" : "Publicar versão"}</Button></DialogFooter>
-    </form></DialogContent></Dialog>
+    <PageHeader title="Formulários" description="Crie os modelos de checklist que os motoristas preenchem no aplicativo." actions={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo formulário</Button>} />
+    {query.isPending ? <div className="space-y-2" aria-label="Carregando formulários">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div>
+      : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+      : all.length === 0 ? <EmptyState icon={ClipboardList} title="Nenhum formulário cadastrado" description="Crie o primeiro formulário e adicione as perguntas que o motorista vai responder no aplicativo." action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo formulário</Button>} />
+      : <>
+        <div className="mb-4 max-w-sm">
+          <Label htmlFor="template-search" className="sr-only">Pesquisar formulário pelo título</Label>
+          <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input id="template-search" className="bg-card pl-9" placeholder="Pesquisar pelo título" value={term} onChange={(event) => setTerm(event.target.value)} /></div>
+        </div>
+        <div className="rounded-lg border bg-card">
+          <Table>
+            <TableHeader><TableRow>
+              <TableHead>Título</TableHead><TableHead>Tipo</TableHead><TableHead>Descrição</TableHead><TableHead>Última edição</TableHead>
+              <TableHead className="text-right">Realizados <span className="font-normal italic text-muted-foreground">(últimos 30 dias)</span></TableHead>
+              <TableHead>Situação</TableHead><TableHead className="w-12"><span className="sr-only">Ações</span></TableHead>
+            </TableRow></TableHeader>
+            <TableBody>
+              {templates.length === 0 ? <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">{EMPTY_TABLE_TEXT} Nenhum formulário tem esse título.</TableCell></TableRow> : null}
+              {templates.map((template) => {
+                const situation = templateSituation(template);
+                return <TableRow key={template.id}>
+                  <TableCell className="font-medium"><Link to="/cadastros/templates/$id" params={{ id: template.id }} className="hover:underline">{template.name}</Link></TableCell>
+                  <TableCell>{KIND_LABELS[template.kind]}</TableCell>
+                  <TableCell className="max-w-64 truncate" title={template.description}>{template.description?.trim() || MISSING_VALUE}</TableCell>
+                  <TableCell className="whitespace-nowrap">{template.updated_at ? formatDateTime(template.updated_at) : MISSING_VALUE}</TableCell>
+                  <TableCell className="text-right tabular-nums">{realizedText(template.checklists_last_30d)}</TableCell>
+                  <TableCell><div className="flex flex-wrap gap-1"><Badge variant={situation === "published" ? "secondary" : "outline"}>{situationText(template)}</Badge>{situation === "published" && template.has_draft ? <Badge variant="outline">Com rascunho novo</Badge> : null}</div></TableCell>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Ações do formulário ${template.name}`}><MoreVertical aria-hidden="true" /></Button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => void navigate({ to: "/cadastros/templates/$id", params: { id: template.id } })}><Pencil aria-hidden="true" />Editar</DropdownMenuItem>
+                        {situation !== "archived" ? <>
+                          <DropdownMenuItem disabled={copy.isPending} onSelect={() => copy.mutate(template)}><Copy aria-hidden="true" />{copy.isPending && copy.variables?.id === template.id ? "Duplicando…" : "Duplicar"}</DropdownMenuItem>
+                          <DropdownMenuItem onSelect={() => setArchiving(template)}><Archive aria-hidden="true" />Arquivar</DropdownMenuItem>
+                        </> : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>;
+              })}
+            </TableBody>
+          </Table>
+        </div>
+        {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais formulários"}</Button></div> : null}
+      </>}
+    <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) setName(""); }}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Novo formulário</DialogTitle><DialogDescription>Dê um nome ao formulário. Em seguida você adiciona as perguntas no editor.</DialogDescription></DialogHeader>
+        <form className="space-y-4" onSubmit={submitCreate}>
+          <div><Label htmlFor="template-name">Nome do formulário</Label><Input id="template-name" className="mt-2" required minLength={3} autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex.: Checklist diário de cavalo" /></div>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancelar</Button><Button type="submit" disabled={create.isPending || name.trim().length < 3}>{create.isPending ? "Criando…" : "Próximo"}</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+    <ConfirmDialog
+      open={Boolean(archiving)}
+      onOpenChange={(open) => { if (!open) setArchiving(undefined); }}
+      variant="typed"
+      confirmWord={ARCHIVE_WORD}
+      title={`Arquivar o formulário “${archiving?.name ?? ""}”?`}
+      description="Ele deixa de aparecer no aplicativo para novos checklists. Arquivar não apaga nada: os checklists já realizados com ele continuam guardados e visíveis."
+      confirmLabel="Arquivar"
+      pending={archive.isPending}
+      onConfirm={() => { if (archiving) archive.mutate(archiving); }}
+    />
   </div>;
 }
