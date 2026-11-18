@@ -1,5 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useRef } from "react";
 import { GripVertical, Trash2 } from "lucide-react";
 import { Badge, Button, Input, Label, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue, Switch } from "ui";
 import { ItemConfigFields } from "./item-config-fields";
@@ -20,14 +21,18 @@ interface ItemCardProps {
   /** Campos customizados de veículo do tenant; `undefined` quando não foi possível carregá-los. */
   customFields: CustomFieldOption[] | undefined;
   jumpTargets: JumpTarget[];
+  /** Itens anteriores a este item. */
+  previousItems: JumpTarget[];
   disabled: boolean;
   callbacks: ItemCallbacks;
 }
 
-export function ItemCard({ item, sectionId, categories, customFields, jumpTargets, disabled, callbacks }: ItemCardProps) {
+export function ItemCard({ item, sectionId, categories, customFields, jumpTargets, previousItems, disabled, callbacks }: ItemCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: item.id, disabled, data: { type: "item", sectionId } });
   const { def } = item;
   const id = item.id;
+  // Código do item ao entrar no campo: ao sair, saltos e referências que apontavam para ele são reescritos.
+  const codeOnFocus = useRef("");
   const name = def.label || def.code || "sem nome";
   const display = isDisplayOnly(def.type, def.config);
   const asBlock = def.type === "os_category" && def.config?.use_as_block === true;
@@ -40,7 +45,7 @@ export function ItemCard({ item, sectionId, categories, customFields, jumpTarget
       <div className="grid flex-1 gap-4 lg:grid-cols-2">
         <div>
           <div className="flex items-center justify-between gap-2"><Label htmlFor={`${id}-code`}>Código do item</Label>{def.code ? <Badge variant="outline" className="font-mono text-[10px]" title="Variável de interpolação para templates de comunicação">#{def.code}#</Badge> : null}</div>
-          <Input id={`${id}-code`} className="mt-2 font-mono" disabled={disabled} value={def.code} onChange={(event) => callbacks.updateItem(id, { code: event.target.value })} placeholder="freio_servico" />
+          <Input id={`${id}-code`} className="mt-2 font-mono" disabled={disabled} value={def.code} onFocus={() => { codeOnFocus.current = def.code; }} onBlur={() => callbacks.renameItemCode(id, codeOnFocus.current, def.code)} onChange={(event) => callbacks.updateItem(id, { code: event.target.value })} placeholder="freio_servico" />
         </div>
         <div><Label htmlFor={`${id}-label`}>Descrição</Label><Input id={`${id}-label`} className="mt-2" disabled={disabled} value={def.label} onChange={(event) => callbacks.updateItem(id, { label: event.target.value })} placeholder="Verificar freio de serviço" /></div>
       </div>
@@ -71,7 +76,7 @@ export function ItemCard({ item, sectionId, categories, customFields, jumpTarget
           </Select>
         </div>
       </> : null}
-      <ItemConfigFields itemId={id} def={def} categories={categories} disabled={disabled} onConfig={(patch) => callbacks.updateConfig(id, patch)} />
+      <ItemConfigFields itemId={id} def={def} categories={categories} previousItems={previousItems} disabled={disabled} onConfig={(patch) => callbacks.updateConfig(id, patch)} />
     </div>
 
     <div className="mt-4 grid gap-4 lg:pl-11 sm:grid-cols-2">

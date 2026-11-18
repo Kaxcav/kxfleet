@@ -10,11 +10,12 @@ interface SectionCardProps {
   categories: NcCategory[];
   customFields: CustomFieldOption[] | undefined;
   targetsFor(itemId: string): JumpTarget[];
+  previousFor(itemId: string): JumpTarget[];
   disabled: boolean;
   callbacks: SectionCallbacks;
 }
 
-export function SectionCard({ section, categories, customFields, targetsFor, disabled, callbacks }: SectionCardProps) {
+export function SectionCard({ section, categories, customFields, targetsFor, previousFor, disabled, callbacks }: SectionCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: section.id, disabled, data: { type: "section" } });
   const name = section.label || section.code || "sem nome";
   return <Card ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }}>
@@ -29,7 +30,7 @@ export function SectionCard({ section, categories, customFields, targetsFor, dis
       </div>
       <div className="mt-5">
         <SortableContext items={section.items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
-          <div className="space-y-3">{section.items.map((item) => <ItemCard key={item.id} item={item} sectionId={section.id} categories={categories} customFields={customFields} jumpTargets={targetsFor(item.id)} disabled={disabled} callbacks={callbacks} />)}</div>
+          <div className="space-y-3">{section.items.map((item) => <ItemCard key={item.id} item={item} sectionId={section.id} categories={categories} customFields={customFields} jumpTargets={targetsFor(item.id)} previousItems={previousFor(item.id)} disabled={disabled} callbacks={callbacks} />)}</div>
         </SortableContext>
         {section.items.length === 0 ? <div className="rounded-lg border border-dashed p-6 text-center"><p className="text-sm text-muted-foreground">Esta seção ainda não tem itens.</p></div> : null}
         <Button className="mt-3" type="button" size="sm" variant="outline" disabled={disabled} onClick={() => callbacks.addItem(section.id)}><Plus aria-hidden="true" />Adicionar item</Button>

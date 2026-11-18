@@ -1,16 +1,18 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { ArrowLeft, FileDown, MapPin, ShieldAlert, Lock, Eye } from "lucide-react";
+import { ArrowLeft, FileDown, MapPin, Wrench, ShieldAlert, Lock, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Card, CardContent, CardHeader, CardTitle, ChecklistItemRow, PhotoLightbox, Separator, StatusBadge, Badge, Input } from "ui";
 import { api, apiBaseUrl } from "../../lib/api";
-import { unwrap, useBusinessContext, type ChecklistDetail, type Schema } from "../shared/api";
+import { unwrap, useBusinessContext, type ChecklistDetail } from "../shared/api";
 import { downloadFile } from "../shared/download";
 import { ErrorState, formatDateTime, PageHeader, PageSkeleton } from "../shared/states";
 import { ChecklistMap } from "./checklist-map";
 import { LGPD_CATEGORIES } from "../../lib/enterprise-lgpd";
 import { describeItemValue } from "./item-value";
+import { ItemMedia } from "./item-media";
+import { headerEntries, itemDefsFrom, mediaKind } from "./template-labels";
 
 const sectionLabels: Record<string, string> = { cabine: "Cabine", seguranca: "Segurança", exterior: "Exterior", documentos: "Documentos", pneus: "Pneus e rodas" };
 const MASK_PLACEHOLDER = "•••••••••••• [SIGILOSO LGPD]";
@@ -29,16 +31,17 @@ export function ChecklistDetailPage() {
   const [breakGlassReason, setBreakGlassReason] = useState("");
 
   const query = useQuery({ queryKey: ["checklist", tenantId, id], queryFn: () => unwrap(api.GET("/checklists/{id}", { params: { path: { id } } })) });
-  // Schema da versão do template (via /sync/reference, só versões recentes) para traduzir códigos de
-  // opção em rótulos. Sem ele, a resposta mostra os códigos como a API devolveu.
-  const reference = useQuery({ queryKey: ["reference", tenantId], queryFn: () => unwrap(api.GET("/sync/reference", { params: { query: {} } })), retry: false });
-  const itemDefs = useMemo(() => {
+  // Rótulos pelo schema que o próprio detalhe devolve. Só se ele vier ausente, cai para o schema da
+  // versão em /sync/reference (versões recentes); sem nenhum dos dois, aparecem os códigos.
+  const embedded = query.data?.template_schema;
+  const reference = useQuery({ queryKey: ["reference", tenantId], queryFn: () => unwrap(api.GET("/sync/reference", { params: { query: {} } })), retry: false, enabled: query.data !== undefined && embedded === undefined });
+  const templateSchema = useMemo(() => {
+    if (embedded) return embedded;
     const versionId = query.data?.checklist.template_version_id;
-    const defs = new Map<string, Schema["TemplateItemDef"]>();
-    const version = reference.data?.templates.flatMap((entry) => entry.versions).find((candidate) => candidate.id === versionId);
-    for (const section of version?.schema.sections ?? []) for (const item of section.items) defs.set(`${section.code}/${item.code}`, item);
-    return defs;
-  }, [query.data, reference.data]);
+    return reference.data?.templates.flatMap((entry) => entry.versions).find((candidate) => candidate.id === versionId)?.schema;
+  }, [embedded, query.data, reference.data]);
+  const itemDefs = useMemo(() => itemDefsFrom(templateSchema), [templateSchema]);
+  const headers = useMemo(() => headerEntries(templateSchema, query.data?.checklist.header_values), [templateSchema, query.data]);
   const pdf = useMutation({ mutationFn: () => downloadFile(`${apiBaseUrl()}/checklists/${id}/pdf`, `vistoria-${id}.pdf`), onError: (error) => toast.error(error.message) });
 
   const reveal = useMutation({
@@ -67,7 +70,10 @@ export function ChecklistDetailPage() {
 
   const data = query.data;
   const checklist = data.checklist;
-  const openPhoto = (photoId: string) => { const index = data.photos.findIndex((photo) => photo.id === photoId); if (index >= 0) { setPhotoIndex(index); setLightboxOpen(true); } };
+  // Só fotos (jpeg/webp) vão para as miniaturas e o visualizador; vídeo, PDF e assinatura têm exibição própria.
+  const imagePhotos = data.photos.filter((photo) => mediaKind(photo.content_type) === "image");
+  const openPhoto = (photoId: string) => { const index = imagePhotos.findIndex((photo) => photo.id === photoId); if (index >= 0) { setPhotoIndex(index); setLightboxOpen(true); } };
+  const serviceOrders = checklist.service_order_codes ?? [];
 
   return (
     <div>
@@ -154,7 +160,9 @@ export function ChecklistDetailPage() {
           )}
 
           <Card><CardHeader><CardTitle>Resumo</CardTitle></CardHeader><CardContent><dl className="grid gap-4 sm:grid-cols-2"><div><dt className="text-xs text-muted-foreground">Inspetor</dt><dd className="mt-1 text-sm">{checklist.inspector_name ?? "Não identificado"}</dd></div><div><dt className="text-xs text-muted-foreground">Odômetro</dt><dd className="mt-1 font-mono text-sm tabular-nums">{checklist.odometer_km !== undefined && checklist.odometer_km !== null ? `${new Intl.NumberFormat("pt-BR").format(checklist.odometer_km)} km` : "—"}</dd></div><div><dt className="text-xs text-muted-foreground">Início</dt><dd className="mt-1 text-sm">{formatDateTime(checklist.started_at)}</dd></div><div><dt className="text-xs text-muted-foreground">Envio</dt><dd className="mt-1 text-sm">{formatDateTime(checklist.submitted_at)}</dd></div></dl><Separator className="my-4" /><div className="flex flex-wrap gap-2">{data.vehicles.map((vehicle) => <Link key={vehicle.vehicle_id} to="/veiculos/$id" params={{ id: vehicle.vehicle_id }} className="rounded-md border px-3 py-2 font-mono text-sm font-semibold hover:bg-accent"><span className="mr-2 font-sans text-xs font-normal text-muted-foreground">{vehicle.role === "primary" ? "Cavalo" : "Carreta"}</span>{vehicle.plate ?? vehicle.vehicle_id}</Link>)}</div></CardContent></Card>
-          <Card><CardHeader><CardTitle>Itens da vistoria</CardTitle></CardHeader><CardContent>{[...sections.entries()].map(([section, items]) => <section key={section} className="mb-6 last:mb-0"><h3 className="border-b pb-2 text-sm font-semibold">{sectionLabels[section] ?? section.replaceAll("_", " ")}</h3><div className="divide-y">{items.map((item) => { const def = itemDefs.get(`${item.section_code}/${item.item_code}`); return <ChecklistItemRow key={`${item.section_code}-${item.item_code}`} item={{ ...item, label: def?.label, value_text: describeItemValue(item, def), value_number: null }} photos={data.photos.filter((photo) => photo.item_code === item.item_code)} onPhotoClick={openPhoto} />; })}</div></section>)}</CardContent></Card>
+          {headers.length > 0 ? <Card><CardHeader><CardTitle>Dados do cabeçalho</CardTitle></CardHeader><CardContent><dl className="grid gap-4 sm:grid-cols-2">{headers.map((entry) => <div key={entry.code}><dt className="text-xs text-muted-foreground">{entry.label}</dt><dd className="mt-1 text-sm">{entry.value}</dd></div>)}</dl></CardContent></Card> : null}
+          {serviceOrders.length > 0 ? <Card><CardHeader><CardTitle className="flex items-center gap-2"><Wrench className="size-5" aria-hidden="true" />O.S. abertas automaticamente</CardTitle></CardHeader><CardContent><ul className="flex flex-wrap gap-2">{serviceOrders.map((code) => <li key={code}><Link to="/modulos/servicos" className="inline-block rounded-md border px-3 py-2 font-mono text-sm font-semibold hover:bg-accent" title="Abrir a tela de Serviços (ordens de serviço)">{code}</Link></li>)}</ul></CardContent></Card> : null}
+          <Card><CardHeader><CardTitle>Itens da vistoria</CardTitle></CardHeader><CardContent>{[...sections.entries()].map(([section, items]) => <section key={section} className="mb-6 last:mb-0"><h3 className="border-b pb-2 text-sm font-semibold">{sectionLabels[section] ?? section.replaceAll("_", " ")}</h3><div className="divide-y">{items.map((item) => { const def = itemDefs.get(`${item.section_code}/${item.item_code}`); const itemPhotos = data.photos.filter((photo) => photo.item_code === item.item_code); return <div key={`${item.section_code}-${item.item_code}`}><ChecklistItemRow item={{ ...item, label: def?.label, value_text: describeItemValue(item, def), value_number: null }} photos={itemPhotos.filter((photo) => mediaKind(photo.content_type) === "image")} onPhotoClick={openPhoto} /><ItemMedia itemCode={item.item_code} photos={itemPhotos} /></div>; })}</div></section>)}</CardContent></Card>
           <Card><CardHeader><CardTitle>Não conformidades</CardTitle></CardHeader><CardContent>{data.nonconformities.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma NC foi aberta nesta vistoria.</p> : <ul className="divide-y">{data.nonconformities.map((nc) => <li key={nc.id} className="flex flex-wrap items-center gap-2 py-3 first:pt-0 last:pb-0"><span className="font-medium">{nc.item_code.replaceAll("_", " ")}</span><StatusBadge status={nc.severity} /><StatusBadge status={nc.status} /><span className="ml-auto text-xs text-muted-foreground">{nc.nc_category_code ?? "Sem categoria"}</span></li>)}</ul>}</CardContent></Card>
         </div>
         <aside className="space-y-6">
@@ -163,7 +171,7 @@ export function ChecklistDetailPage() {
           <Card><CardHeader><CardTitle>Integridade</CardTitle></CardHeader><CardContent><p className="text-xs text-muted-foreground">SHA-256 do payload canônico</p><code className="mt-2 block break-all rounded-md bg-muted p-3 font-mono text-xs">{checklist.payload_hash ?? "Hash não disponibilizado pela API."}</code></CardContent></Card>
         </aside>
       </div>
-      <PhotoLightbox photos={data.photos} index={photoIndex} open={lightboxOpen} onOpenChange={setLightboxOpen} onIndexChange={setPhotoIndex} />
+      <PhotoLightbox photos={imagePhotos} index={photoIndex} open={lightboxOpen} onOpenChange={setLightboxOpen} onIndexChange={setPhotoIndex} />
     </div>
   );
 }

@@ -110,6 +110,42 @@ export function jumpTargetsAfter(sections: EditorSection[], itemId: string): Jum
   return flat.slice(index + 1).filter((item) => item.def.code.trim() !== "").map((item) => ({ code: item.def.code.trim(), label: item.def.label.trim() || item.def.code.trim() }));
 }
 
+/** Itens ANTERIORES na ordem achatada (para `asset_ref_item_code`). */
+export function itemsBefore(sections: EditorSection[], itemId: string): JumpTarget[] {
+  const flat = flatItems(sections);
+  const index = flat.findIndex((item) => item.id === itemId);
+  if (index < 0) return [];
+  return flat.slice(0, index).filter((item) => item.def.code.trim() !== "").map((item) => ({ code: item.def.code.trim(), label: item.def.label.trim() || item.def.code.trim() }));
+}
+
+/**
+ * Renomear o código de um item: reescreve os saltos (do item e de opções) e `asset_ref_item_code`
+ * que apontavam para o código antigo. Não reescreve se o código novo for vazio ou já pertencer a
+ * outro item (o salto passaria a apontar para o item errado).
+ */
+export function rewriteCodeReferences(sections: EditorSection[], oldCode: string, newCode: string): EditorSection[] {
+  const from = oldCode.trim();
+  const to = newCode.trim();
+  if (!from || !to || from === to) return sections;
+  if (flatItems(sections).filter((item) => item.def.code.trim() === to).length > 1) return sections;
+  let changed = false;
+  const next = sections.map((section) => ({
+    ...section,
+    items: section.items.map((item) => {
+      let def = item.def;
+      if (def.next_item_code === from) def = { ...def, next_item_code: to };
+      if (def.options?.some((option) => option.next_item_code === from)) {
+        def = { ...def, options: def.options.map((option) => (option.next_item_code === from ? { ...option, next_item_code: to } : option)) };
+      }
+      if (def.config?.asset_ref_item_code === from) def = { ...def, config: { ...def.config, asset_ref_item_code: to } };
+      if (def === item.def) return item;
+      changed = true;
+      return { ...item, def };
+    }),
+  }));
+  return changed ? next : sections;
+}
+
 function displayName(def: ItemDef): string {
   return def.label.trim() || def.code.trim() || "sem nome";
 }
@@ -139,6 +175,14 @@ export function sanitizeJumps(sections: EditorSection[]): { sections: EditorSect
         cleared.push(`O salto do item “${displayName(def)}” para “${def.next_item_code}” foi removido: o destino não vem mais depois dele.`);
         def = patchItem(def, { next_item_code: undefined });
       }
+      const assetRef = def.config?.asset_ref_item_code;
+      if (assetRef) {
+        const target = indexByCode.get(assetRef);
+        if (target === undefined || target >= from) {
+          cleared.push(`A referência do item “${displayName(def)}” ao item “${assetRef}” foi removida: o item referenciado não vem mais antes dele.`);
+          def = patchConfig(def, { asset_ref_item_code: undefined });
+        }
+      }
       if (def.options?.some((option) => !valid(option.next_item_code, from))) {
         const options = def.options.map((option) => {
           if (valid(option.next_item_code, from)) return option;
@@ -151,6 +195,15 @@ export function sanitizeJumps(sections: EditorSection[]): { sections: EditorSect
     }),
   }));
   return { sections: cleared.length > 0 ? next : sections, cleared };
+}
+
+export function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 function duplicateOf(values: string[]): string | undefined {
@@ -208,6 +261,12 @@ function validateItem(def: ItemDef, position: number, indexByCode: Map<string, n
     }
     const repeated = duplicateOf(appointments.map((appointment) => appointment.code.trim()));
     if (repeated) return `${name}: o código de apontamento “${repeated}” está repetido.`;
+  }
+  if (config?.guide_image_url && !isHttpUrl(config.guide_image_url)) return `${name}: a imagem de referência precisa ser uma URL http(s) válida.`;
+  if (config?.asset_ref_item_code) {
+    const target = indexByCode.get(config.asset_ref_item_code);
+    if (target === undefined) return `${name}: o item de referência “${config.asset_ref_item_code}” não existe.`;
+    if (target >= position) return `${name}: o item de referência “${config.asset_ref_item_code}” precisa vir antes deste item.`;
   }
   if (config?.min_length !== undefined && config.max_length !== undefined && config.min_length > config.max_length) return `${name}: o mínimo de caracteres é maior que o máximo.`;
   if (config?.media_limit !== undefined && (config.media_limit < 1 || config.media_limit > 5)) return `${name}: o limite de arquivos deve ficar entre 1 e 5.`;

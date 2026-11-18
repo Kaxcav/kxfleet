@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from "ui";
 import { AppointmentsEditor } from "./appointments-editor";
-import { PHOTO_GUIDES, RATING_FORMATS } from "./item-type-meta";
-import type { ItemConfig, ItemDef, NcCategory } from "./types";
+import { PHOTO_GUIDES, RATING_FORMATS, supportsGuideImage } from "./item-type-meta";
+import { isHttpUrl } from "./schema";
+import type { ItemConfig, ItemDef, JumpTarget, NcCategory } from "./types";
 
 const UNLIMITED = "__unlimited__";
 
@@ -37,12 +39,23 @@ interface ItemConfigFieldsProps {
   itemId: string;
   def: ItemDef;
   categories: NcCategory[];
+  /** Itens anteriores a este (destinos válidos de `asset_ref_item_code`). */
+  previousItems: JumpTarget[];
   disabled: boolean;
   onConfig(patch: Partial<ItemConfig>): void;
 }
 
+/** Campos de `config` do item: os do tipo e, quando o tipo aceita, a imagem de referência. */
+export function ItemConfigFields(props: ItemConfigFieldsProps) {
+  const { itemId, def, disabled, onConfig } = props;
+  return <>
+    <TypeConfigFields {...props} />
+    {supportsGuideImage(def.type) ? <GuideImageUrl id={`${itemId}-cfg-guide-url`} value={def.config?.guide_image_url} disabled={disabled} onConfig={onConfig} /> : null}
+  </>;
+}
+
 /** Campos de `config` específicos do tipo do item. Só renderiza o que faz sentido para o tipo. */
-export function ItemConfigFields({ itemId, def, categories, disabled, onConfig }: ItemConfigFieldsProps) {
+function TypeConfigFields({ itemId, def, categories, previousItems, disabled, onConfig }: ItemConfigFieldsProps) {
   const config: ItemConfig = def.config ?? {};
   const type = def.type;
   const id = (suffix: string) => `${itemId}-cfg-${suffix}`;
@@ -94,6 +107,7 @@ export function ItemConfigFields({ itemId, def, categories, disabled, onConfig }
           <SelectContent>{categories.map((category) => <SelectItem key={category.id} value={category.code}>{category.label} ({category.code})</SelectItem>)}</SelectContent>
         </Select>
       </div> : null}
+      <AssetRefSelect id={id("asset-ref")} value={config.asset_ref_item_code} targets={previousItems} disabled={disabled} onConfig={onConfig} />
     </>;
   }
   if (type === "os_appointment") {
@@ -133,5 +147,38 @@ function PhotoGuide({ id, value, disabled, onConfig }: { id: string; value: stri
       <SelectTrigger id={id} className="mt-2"><SelectValue /></SelectTrigger>
       <SelectContent>{PHOTO_GUIDES.map((guide) => <SelectItem key={guide.value} value={guide.value}>{guide.label}</SelectItem>)}</SelectContent>
     </Select>
+  </div>;
+}
+
+const NO_REF = "__none__";
+
+/** Item ANTERIOR que identifica o ativo da O.S. (só itens anteriores como opção). */
+function AssetRefSelect({ id, value, targets, disabled, onConfig }: { id: string; value: string | undefined; targets: JumpTarget[]; disabled: boolean; onConfig(patch: Partial<ItemConfig>): void }) {
+  const known = !value || targets.some((target) => target.code === value);
+  return <div>
+    <Label htmlFor={id}>Item que identifica o ativo</Label>
+    <Select value={value ?? NO_REF} disabled={disabled} onValueChange={(next) => onConfig({ asset_ref_item_code: next === NO_REF ? undefined : next })}>
+      <SelectTrigger id={id} className="mt-2"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NO_REF}>Nenhum</SelectItem>
+        {targets.map((target) => <SelectItem key={target.code} value={target.code}>{target.label} ({target.code})</SelectItem>)}
+        {!known && value ? <SelectItem value={value}>{value} (não vem antes deste item)</SelectItem> : null}
+      </SelectContent>
+    </Select>
+  </div>;
+}
+
+/** URL da imagem de referência exibida ao vistoriador, com pré-visualização. */
+function GuideImageUrl({ id, value, disabled, onConfig }: { id: string; value: string | undefined; disabled: boolean; onConfig(patch: Partial<ItemConfig>): void }) {
+  const [failed, setFailed] = useState<string>();
+  const url = value?.trim() ?? "";
+  const valid = url === "" || isHttpUrl(url);
+  return <div className="sm:col-span-2">
+    <Label htmlFor={id}>Imagem de referência (URL)</Label>
+    <Input id={id} className="mt-2" type="url" inputMode="url" disabled={disabled} value={value ?? ""} placeholder="https://" aria-invalid={!valid} onChange={(event) => onConfig({ guide_image_url: event.target.value || undefined })} />
+    {!valid ? <p className="mt-1 text-xs text-status-fail" role="alert">Informe uma URL começando com http:// ou https://.</p> : null}
+    {url !== "" && valid ? failed === url
+      ? <p className="mt-2 text-xs text-muted-foreground">Não foi possível carregar a imagem desta URL.</p>
+      : <img src={url} alt="Pré-visualização da imagem de referência" className="mt-2 max-h-32 rounded-md border bg-muted object-contain" onError={() => setFailed(url)} /> : null}
   </div>;
 }

@@ -90,6 +90,9 @@ export function canResultNokNow(t: ItemType, options: { attention?: boolean }[] 
   return (options ?? []).some((o) => o.attention === true);
 }
 
+/** Tipos que aceitam imagem de referência (`guide_image_url`). */
+export const supportsGuideImage = (t: ItemType): boolean => t === "photo" || t === "video" || t === "plate_chassis" || t === "intro" || t === "conclusion";
+
 /** Chaves de `config` que pertencem a cada tipo. */
 export function configKeysFor(t: ItemType): string[] {
   const keys: string[] = [];
@@ -97,7 +100,7 @@ export function configKeysFor(t: ItemType): string[] {
   if (t === "date_only" || t === "date_time") keys.push("block_past_date", "limit_days");
   if (t === "photo" || t === "video" || t === "attachment" || t === "plate_chassis") keys.push("media_limit");
   if (t === "photo" || t === "video" || t === "plate_chassis") keys.push("photo_guide");
-  if (t === "photo" || t === "video" || t === "intro" || t === "conclusion") keys.push("guide_image_url");
+  if (supportsGuideImage(t)) keys.push("guide_image_url");
   if (t === "rating") keys.push("rating_format", "rating_left_label", "rating_right_label");
   if (t === "dropdown") keys.push("link_label", "link_url");
   if (t === "os_category") keys.push("use_as_block", "fixed_category_code", "resolution", "asset_ref_item_code");

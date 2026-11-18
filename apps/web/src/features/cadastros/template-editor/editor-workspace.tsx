@@ -10,7 +10,9 @@ import { api } from "../../../lib/api";
 import { unwrap, type Schema } from "../../shared/api";
 import { PageHeader } from "../../shared/states";
 import { SectionCard } from "./section-card";
-import { changeItemType, fromSchema, jumpTargetsAfter, newItem, newSection, patchConfig, patchItem, sanitizeJumps, toSchema, validationMessage } from "./schema";
+import { changeItemType, fromSchema, itemsBefore, jumpTargetsAfter, newItem, newSection, patchConfig, patchItem, rewriteCodeReferences, sanitizeJumps, toSchema, validationMessage } from "./schema";
+import { SettingsPanel } from "./settings-panel";
+import { patchSettings, readSettings, validateSettings, type SettingsDef } from "./settings";
 import type { CustomFieldOption, EditorSection, SectionCallbacks } from "./types";
 
 interface EditorWorkspaceProps {
@@ -27,11 +29,14 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   const queryClient = useQueryClient();
   const [doc] = useState(() => fromSchema(draft.schema));
   const [sections, setSections] = useState<EditorSection[]>(doc.sections);
+  // Campos fora de `sections` (settings etc.): o painel edita `settings`; o resto segue intacto.
+  const [extras, setExtras] = useState<Record<string, unknown>>(doc.extras);
   const [versionStatus, setVersionStatus] = useState(draft.status);
   const [dirty, setDirty] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const editable = versionStatus === "draft";
-  const problem = validationMessage(sections, categories.map((category) => category.code));
+  const settings = readSettings(extras);
+  const problem = validateSettings(settings) ?? validationMessage(sections, categories.map((category) => category.code));
 
   const commit = (next: EditorSection[]) => { setSections(next); setDirty(true); };
   /** Operações estruturais (remover/reordenar): limpa saltos que ficaram inválidos e avisa. */
@@ -40,6 +45,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
     commit(clean);
     for (const message of cleared) toast.warning(message);
   };
+  const changeSettings = (patch: Partial<SettingsDef>) => { setExtras(patchSettings(extras, patch)); setDirty(true); };
   const mapItem = (itemId: string, update: (def: EditorSection["items"][number]["def"]) => EditorSection["items"][number]["def"]) =>
     commit(sections.map((section) => ({ ...section, items: section.items.map((item) => (item.id === itemId ? { ...item, def: update(item.def) } : item)) })));
 
@@ -48,6 +54,10 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
     removeSection: (id) => commitStructural(sections.filter((section) => section.id !== id)),
     updateItem: (itemId, patch) => mapItem(itemId, (def) => patchItem(def, patch)),
     updateConfig: (itemId, patch) => mapItem(itemId, (def) => patchConfig(def, patch)),
+    renameItemCode: (_itemId, oldCode, newCode) => {
+      const next = rewriteCodeReferences(sections, oldCode, newCode);
+      if (next !== sections) commit(next);
+    },
     changeType: (itemId, type) => mapItem(itemId, (def) => changeItemType(def, type)),
     removeItem: (itemId) => commitStructural(sections.map((section) => ({ ...section, items: section.items.filter((item) => item.id !== itemId) }))),
     addItem: (sectionId) => commit(sections.map((section) => (section.id === sectionId ? { ...section, items: [...section.items, newItem()] } : section))),
@@ -55,7 +65,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
 
   const save = useMutation({
     mutationFn: async (publishAfterSaving: boolean) => {
-      const saved = await unwrap(api.PATCH("/templates/{id}/versions/{v}", { params: { path: { id: templateId, v: draft.version } }, body: toSchema({ extras: doc.extras, sections }) }));
+      const saved = await unwrap(api.PATCH("/templates/{id}/versions/{v}", { params: { path: { id: templateId, v: draft.version } }, body: toSchema({ extras, sections }) }));
       if (!publishAfterSaving) return saved;
       return unwrap(api.POST("/templates/{id}/versions/{v}/publish", { params: { path: { id: templateId, v: draft.version } } }));
     },
@@ -120,9 +130,10 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
     {!editable ? <Alert className="mb-4"><AlertTitle>Versão {versionStatus === "published" ? "publicada" : "substituída"}</AlertTitle><AlertDescription>Esta versão está somente para leitura. Crie um novo rascunho para continuar editando sem alterar o histórico.</AlertDescription></Alert> : null}
     {dirty && editable ? <p className="mb-4 text-sm text-muted-foreground" role="status">Há alterações ainda não salvas.</p> : null}
     {problem && dirty && editable ? <Alert variant="destructive" className="mb-4"><AlertTitle>Revise o template</AlertTitle><AlertDescription>{problem}</AlertDescription></Alert> : null}
+    <SettingsPanel settings={settings} disabled={!editable} onChange={changeSettings} />
     {sections.length === 0
       ? <EmptyState icon={ClipboardList} title="O template está vazio" description="Adicione a primeira seção para começar a montar a vistoria." action={<Button disabled={!editable} onClick={() => commit([newSection()])}><Plus aria-hidden="true" />Adicionar seção</Button>} />
-      : <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={dragEnd}><SortableContext items={sections.map((section) => section.id)} strategy={verticalListSortingStrategy}><div className="space-y-4">{sections.map((section) => <SectionCard key={section.id} section={section} categories={categories} customFields={customFields} targetsFor={(itemId) => jumpTargetsAfter(sections, itemId)} disabled={!editable} callbacks={callbacks} />)}</div></SortableContext></DndContext>}
+      : <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={dragEnd}><SortableContext items={sections.map((section) => section.id)} strategy={verticalListSortingStrategy}><div className="space-y-4">{sections.map((section) => <SectionCard key={section.id} section={section} categories={categories} customFields={customFields} targetsFor={(itemId) => jumpTargetsAfter(sections, itemId)} previousFor={(itemId) => itemsBefore(sections, itemId)} disabled={!editable} callbacks={callbacks} />)}</div></SortableContext></DndContext>}
     {editable ? <div className="mt-4 flex flex-wrap items-center gap-3"><Button variant="outline" onClick={() => commit([...sections, newSection()])}><Plus aria-hidden="true" />Adicionar seção</Button><Badge variant="secondary">{sections.length} seção(ões) · {totalItems} item(ns)</Badge></div> : null}
   </div>;
 }

@@ -60,6 +60,8 @@ export interface ItemCallbacks {
   updateConfig(itemId: string, patch: Partial<ItemConfig>): void;
   changeType(itemId: string, type: ItemType): void;
   removeItem(itemId: string): void;
+  /** Chamado ao terminar de editar o código: reescreve saltos/referências que apontavam para o código antigo. */
+  renameItemCode(itemId: string, oldCode: string, newCode: string): void;
 }
 
 export interface SectionCallbacks extends ItemCallbacks {
