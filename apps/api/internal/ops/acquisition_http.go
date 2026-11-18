@@ -33,7 +33,7 @@ func (a *API) acqBoard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	items, err := a.svc.ListAcquisitionBoard(r.Context(), p.Scope, BoardFilter{
+	items, err := a.svc.ListAcquisitionBoard(r.Context(), p.Scope, AcquisitionBoardFilter{
 		Q: q.Get("q"), Owner: q.Get("owner"), Origin: q.Get("origin"), Priority: q.Get("priority"),
 		UnitID: q.Get("unit_id"), Phase: q.Get("phase"), ShowCanceled: q.Get("show_canceled") == "1", Oldest: q.Get("order") == "old",
 	})

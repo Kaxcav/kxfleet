@@ -44,8 +44,8 @@ type AcquisitionCard struct {
 	CompletedAt    string `json:"completed_at"`
 }
 
-// BoardFilter são os filtros do quadro. Owner: "", "none", "me" ou o id de um usuário.
-type BoardFilter struct {
+// AcquisitionBoardFilter são os filtros do quadro. Owner: "", "none", "me" ou o id de um usuário.
+type AcquisitionBoardFilter struct {
 	Q            string
 	Owner        string
 	Origin       string
@@ -96,7 +96,7 @@ func scanCard(row pgx.Row) (AcquisitionCard, error) {
 }
 
 // ListAcquisitionBoard devolve as cotações do quadro/lista já filtradas.
-func (s *Service) ListAcquisitionBoard(ctx context.Context, scope kxdb.Scope, f BoardFilter) ([]AcquisitionCard, error) {
+func (s *Service) ListAcquisitionBoard(ctx context.Context, scope kxdb.Scope, f AcquisitionBoardFilter) ([]AcquisitionCard, error) {
 	out := []AcquisitionCard{}
 	where := []string{"true"}
 	args := []any{}
@@ -169,20 +169,6 @@ func (s *Service) ListAcquisitionBoard(ctx context.Context, scope kxdb.Scope, f 
 		return rows.Err()
 	})
 	return out, err
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b [20]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	return string(b[i:])
 }
 
 // ---------- detalhe ----------

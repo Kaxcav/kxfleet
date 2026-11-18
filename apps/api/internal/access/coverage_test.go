@@ -156,7 +156,7 @@ var coreOpsRoutes = map[string]bool{
 // continua precisando poder ser configurado). Gravar nelas é só do administrador
 // (ops/roleguard.go).
 func coreOpsPrefix(full string) bool {
-	return strings.HasPrefix(full, "/ops/setup/") || strings.HasPrefix(full, "/ops/integrations/")
+	return strings.HasPrefix(full, "/ops/setup/") || full == "/ops/integrations" || strings.HasPrefix(full, "/ops/integrations/")
 }
 
 func TestEveryOpsRouteIsClassified(t *testing.T) {

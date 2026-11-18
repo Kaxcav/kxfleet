@@ -80,7 +80,7 @@ type orderCtx struct {
 }
 
 // lockOrder trava o pedido (e confere que é da aquisição) e exige a cotação aberta e na fase Pedidos.
-func lockOrder(ctx context.Context, tx pgx.Tx, acqID, orderID string, requireOpen bool) (orderCtx, error) {
+func lockAcquisitionOrder(ctx context.Context, tx pgx.Tx, acqID, orderID string, requireOpen bool) (orderCtx, error) {
 	if !isUUID(orderID) {
 		return orderCtx{}, ErrNotFound
 	}
@@ -145,7 +145,7 @@ func (s *Service) receive(ctx context.Context, scope kxdb.Scope, acqID, orderID 
 	pick func(tx pgx.Tx, o orderCtx) ([]ReceiveInput, error)) (AcquisitionDetail, error) {
 	var out AcquisitionDetail
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		o, err := lockOrder(ctx, tx, acqID, orderID, true)
+		o, err := lockAcquisitionOrder(ctx, tx, acqID, orderID, true)
 		if err != nil {
 			return err
 		}
@@ -235,7 +235,7 @@ func (s *Service) SetOrderInvoice(ctx context.Context, scope kxdb.Scope, acqID, 
 	}
 	var out AcquisitionDetail
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		if _, err := lockOrder(ctx, tx, acqID, orderID, false); err != nil {
+		if _, err := lockAcquisitionOrder(ctx, tx, acqID, orderID, false); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `update acquisition_orders set nf_number = $2, nf_key = $3, updated_at = now() where id = $1::uuid`, orderID, number, key); err != nil {
@@ -253,7 +253,7 @@ func (s *Service) SetOrderInvoice(ctx context.Context, scope kxdb.Scope, acqID, 
 func (s *Service) CompleteOrder(ctx context.Context, scope kxdb.Scope, acqID, orderID string) (AcquisitionDetail, error) {
 	var out AcquisitionDetail
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		if _, err := lockOrder(ctx, tx, acqID, orderID, true); err != nil {
+		if _, err := lockAcquisitionOrder(ctx, tx, acqID, orderID, true); err != nil {
 			return err
 		}
 		var pending int
