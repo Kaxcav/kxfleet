@@ -12,7 +12,7 @@ const NOW = new Date(2026, 5, 15, 10, 30);
 describe("validateItem dos tipos novos", () => {
   it("número: finito, rating de 1 a 5 e min/max de number", () => {
     expect(validateItem(item("a", "decimal"), ans("a", { valueNumber: 1.5 }), [], NOW)).toBeUndefined();
-    expect(validateItem(item("a", "currency"), ans("a", { numberInput: "1.2.3", numberInvalid: true }), [], NOW)).toContain("número finito");
+    expect(validateItem(item("a", "currency"), ans("a", { numberInput: "1.2.3", numberInvalid: true }), [], NOW)).toContain("número válido");
     expect(validateItem(item("a", "hour_meter"), undefined, [], NOW)).toContain("Responda");
     expect(validateItem(item("a", "rating"), ans("a", { valueNumber: 6 }), [], NOW)).toContain("1 a 5");
     expect(validateItem(item("a", "rating"), ans("a", { valueNumber: 5 }), [], NOW)).toBeUndefined();
@@ -98,7 +98,7 @@ describe("validateItem dos tipos novos", () => {
   });
 
   it("os 4 tipos antigos mantêm as mensagens de hoje", () => {
-    expect(validateItem(item("n", "number"), ans("n", { numberInvalid: true, numberInput: "x" }), [], NOW)).toContain("número finito");
+    expect(validateItem(item("n", "number"), ans("n", { numberInvalid: true, numberInput: "x" }), [], NOW)).toContain("número válido");
     expect(validateItem(item("t", "text"), ans("t", { valueText: " " }), [], NOW)).toContain("Informe o texto");
     expect(validateItem(item("o", "ok_nok"), undefined, [], NOW)).toContain("Responda");
     expect(validateItem(item("o", "ok_nok", { required: false }), undefined, [], NOW)).toBeUndefined();

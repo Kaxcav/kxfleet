@@ -4,6 +4,7 @@ import { Alert, Image, Text, View } from "react-native";
 import { pickAttachment } from "../../../lib/mediaFiles";
 import { useAppStore } from "../../../store/app";
 import { Button, Message } from "../../../ui/components";
+import { TEXTOS } from "../../../ui/textos";
 import { videoRecordingOffered } from "../../access/appAccess";
 import { tokens, useColors } from "../../../ui/theme";
 import { canAddMore, isImageType, isVideoType, mediaCountLabel, mediaLimit, mediaMaxMessage, MAX_VIDEO_SECONDS } from "../media";
@@ -32,7 +33,7 @@ export function MediaItem({ item, sectionCode, photos, onOpenMedia, onAddFile, o
     setError("");
     // Fluxo por questão: passar do limite abre um diálogo com `Ok` (como na plataforma anterior).
     if (question && !more && item.type !== "signature") {
-      Alert.alert("Atenção", mediaMaxMessage(item), [{ text: "Entendi" }]);
+      Alert.alert("Atenção", mediaMaxMessage(item), [{ text: TEXTOS.ok }]);
       return;
     }
     if (item.type === "video") return onOpenMedia("video");
@@ -57,7 +58,7 @@ export function MediaItem({ item, sectionCode, photos, onOpenMedia, onAddFile, o
     : item.type === "attachment"
       ? question ? "Selecione um arquivo" : "Escolher arquivo"
       : item.type === "signature"
-        ? photos.length ? "Assinar de novo" : "Assinar"
+        ? photos.length ? TEXTOS.assinarNovamente : "Assinar"
         : photos.length ? "Tirar outra foto" : "Tirar foto";
   const canPress = item.type === "signature" || more || Boolean(question);
 

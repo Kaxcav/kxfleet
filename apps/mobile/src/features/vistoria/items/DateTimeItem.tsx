@@ -23,8 +23,9 @@ function isoToDisplay(iso: string): string {
 }
 
 /**
- * date_only, date_time e time_only com entrada mascarada e botão Hoje/Agora. No fluxo por questão, data e
- * data/hora ganham um calendário (aberto pelo botão ao lado do campo) e, em data/hora, um campo de hora `00:00`.
+ * date_only, date_time e time_only com entrada mascarada e botão Hoje/Agora. Data e data/hora têm o calendário
+ * (aberto pelo botão ao lado do campo) tanto no fluxo por seções quanto por questão; só no fluxo por questão a
+ * data/hora ganha um campo de hora `00:00` à parte. O valor gravado é o mesmo nos dois.
  */
 export function DateTimeItem({ item, sectionCode, answer, onChange, question }: ItemProps) {
   const type = item.type;
@@ -35,7 +36,7 @@ export function DateTimeItem({ item, sectionCode, answer, onChange, question }: 
     set(type === "date_only" ? todayDate(date) : type === "date_time" ? currentDateTime(date) : currentTime(date));
   };
   const value = answer?.valueText ?? "";
-  const withCalendar = question === true && (type === "date_only" || type === "date_time");
+  const withCalendar = type === "date_only" || type === "date_time";
   const split = type === "date_time" ? splitDateTime(value) : undefined;
   const selectedIso = type === "date_only" ? (validIsoDate(value) ? value : undefined) : validRfc3339(value) ? value.slice(0, 10) : undefined;
   const pick = (iso: string) => {
@@ -44,7 +45,7 @@ export function DateTimeItem({ item, sectionCode, answer, onChange, question }: 
   };
 
   // Data e hora no fluxo por questão: campo de data + campo de hora.
-  if (withCalendar && type === "date_time" && split) {
+  if (question === true && withCalendar && type === "date_time" && split) {
     return (
       <>
         <Field

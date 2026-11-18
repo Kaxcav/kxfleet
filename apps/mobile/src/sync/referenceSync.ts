@@ -11,7 +11,7 @@ export async function syncReference(force = false, session: StoredSession | unde
   const { data, error } = await api.GET("/sync/reference", {
     params: { query: since ? { since } : {} },
   });
-  if (error || !data) throw apiError(error, "Não foi possível atualizar os dados para uso offline.");
+  if (error || !data) throw apiError(error, "Não foi possível atualizar os dados para usar sem internet.");
   if (!sameScope(scopeFromSession(getSession()), scope)) {
     throw new Error("A sessão mudou durante a referência. O delta foi descartado.");
   }

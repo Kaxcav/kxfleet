@@ -51,10 +51,10 @@ export default function PhotoScreen() {
         : [];
       const format = Platform.OS === "android" ? SaveFormat.WEBP : SaveFormat.JPEG;
       const result = await manipulateAsync(picture.uri, actions, { compress: 0.8, format, base64: true });
-      if (!result.base64) throw new Error("Não foi possível preparar os bytes da foto.");
+      if (!result.base64) throw new Error("Não foi possível preparar a foto. Tente tirar de novo.");
       const bytes = base64ToBytes(result.base64);
       const draft = await getDraft(id);
-      if (!draft) throw new Error("O rascunho não foi encontrado.");
+      if (!draft) throw new Error(TEXTOS.rascunhoNaoEncontrado);
       const contentType = Platform.OS === "android" ? "image/webp" as const : "image/jpeg" as const;
       const photo: CapturedPhoto = {
         id: uuidv7(),

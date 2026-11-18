@@ -29,7 +29,7 @@ export function inspectionProgress(draft: InspectionDraft): { answered: number; 
 }
 
 const TEXT_LENGTH_TYPES = new Set(["text", "long_text", "scan_code", "plate_chassis"]);
-const numberMessage = (label: string) => `Informe um número finito válido em “${label}”. Use vírgula ou ponto para decimais.`;
+const numberMessage = (label: string) => `Informe um número válido em “${label}”. Use vírgula ou ponto para decimais.`;
 
 export function validEmail(value: string): boolean {
   if (/\s/.test(value)) return false;

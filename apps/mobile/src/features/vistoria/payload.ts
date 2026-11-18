@@ -22,7 +22,7 @@ export function draftToPayload(draft: InspectionDraft): ChecklistPayload {
   // Formulário com require_final_signature === false dispensa a assinatura final (SPEC onda 3 C).
   const needsSignature = requiresFinalSignature(draft.schema);
   if (!draft.completedAt || (needsSignature && !draft.signature)) {
-    throw new Error(needsSignature ? "A vistoria precisa estar finalizada e assinada." : "A vistoria precisa estar finalizada.");
+    throw new Error(needsSignature ? "O checklist precisa estar finalizado e assinado." : "O checklist precisa estar finalizado.");
   }
 
   // Poda (SPEC §3): respostas e fotos de itens fora do caminho não vão no payload.

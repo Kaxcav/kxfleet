@@ -50,7 +50,7 @@ export default function VideoScreen() {
       const contentType = contentTypeFromFile(undefined, uri) ?? "video/mp4";
       const file = await captureLocalFile(target, { uri, contentType });
       const draft = await getDraft(id);
-      if (!draft) throw new Error("O rascunho não foi encontrado.");
+      if (!draft) throw new Error(TEXTOS.rascunhoNaoEncontrado);
       await saveDraft(appendMedia(draft, file));
       router.back();
     } catch (reason) {

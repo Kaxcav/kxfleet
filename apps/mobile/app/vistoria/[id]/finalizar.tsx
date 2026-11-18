@@ -215,7 +215,7 @@ export default function FinishScreen() {
         {sending ? <Message text={SENDING_TEXT} /> : null}
         {permissionNote ? <PermissionNotice text={permissionNote.denied} showSettings={permissionNote.showSettings} /> : null}
         {error ? <Message text={error} error /> : null}
-        <Message text="Sem internet, o checklist fica guardado e é enviado sozinho." />
+        <Message text={TEXTOS.guardadoSemInternet} />
         <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
           <Button label={TEXTOS.voltar} testID="final-back" variant="secondary" style={{ flex: 1 }} onPress={goBack} disabled={sending} />
           <Button label="Finalizar" testID="submit-inspection" style={{ flex: 2 }} onPress={() => void send()} loading={sending} disabled={!canSubmit} />
@@ -237,7 +237,7 @@ export default function FinishScreen() {
       {permissionNote ? <PermissionNotice text={permissionNote.denied} showSettings={permissionNote.showSettings} /> : null}
       {error ? <Message text={error} error /> : null}
       <Button label={online ? "Enviar checklist" : "Guardar e enviar depois"} testID="submit-inspection" onPress={() => void send()} loading={sending} disabled={!canSubmit} />
-      {!online ? <Message text="Sem internet, o checklist fica guardado e é enviado sozinho." /> : null}
+      {!online ? <Message text={TEXTOS.guardadoSemInternet} /> : null}
       <Button label={TEXTOS.voltar} variant="secondary" onPress={() => router.back()} />
     </Screen>
   );

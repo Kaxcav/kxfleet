@@ -7,13 +7,14 @@ import { needsCorrection } from "../../src/features/envio/correct";
 import { REJECTION_TITLE } from "../../src/features/envio/rejection";
 import { describeSend } from "../../src/features/envio/sendState";
 import { dismissIntro, INTRO_TITLE, introCards, shouldShowIntro } from "../../src/features/primeiroUso/comoFunciona";
+import { DescartarChecklist } from "../../src/features/rascunho/DescartarChecklist";
 import { metaStore } from "../../src/features/primeiroUso/store";
 import { fillRoute } from "../../src/features/vistoria/entry";
 import { synchronize } from "../../src/sync";
 import { useAppStore } from "../../src/store/app";
 import type { InspectionDraft } from "../../src/types";
 import { Badge, Button, Card, Header, Message, OfflineBanner, Screen } from "../../src/ui/components";
-import { contarChecklists, contarRespostas, TEXTOS } from "../../src/ui/textos";
+import { contarChecklists, contarRespostas, DESCARTAR, TEXTOS } from "../../src/ui/textos";
 import { tokens, useColors } from "../../src/ui/theme";
 
 export default function HomeScreen() {
@@ -87,7 +88,7 @@ export default function HomeScreen() {
       <Card>
         <Badge label={state.headline} intent={state.tone} />
         {state.help ? <Message text={state.help} /> : null}
-        <Button label={hasPending ? TEXTOS.enviarAgora : "Atualizar dados"} testID="sync-now" variant="secondary" onPress={() => void sync()} loading={syncing} disabled={!online} />
+        <Button label={hasPending ? TEXTOS.enviarAgora : TEXTOS.atualizarDados} testID="sync-now" variant="secondary" onPress={() => void sync()} loading={syncing} disabled={!online} />
         {!online ? <Message text="Sem internet no momento. Assim que voltar, o envio acontece sozinho." /> : null}
         {message ? <Message text={message} /> : null}
       </Card>
@@ -126,6 +127,12 @@ export default function HomeScreen() {
                 router.push(fillRoute(draft, access));
               }
             }}
+          />
+          <DescartarChecklist
+            draftId={draft.id}
+            plate={draft.vehicles[0]?.plate}
+            answered={Object.keys(draft.answers).length}
+            onDiscarded={() => { setMessage(DESCARTAR.feito); void refresh(); }}
           />
         </Card>
       ))}

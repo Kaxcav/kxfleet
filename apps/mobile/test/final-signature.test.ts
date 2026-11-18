@@ -48,8 +48,8 @@ describe("assinatura final (SPEC onda 3 C)", () => {
   });
 
   it("draftToPayload sem assinatura lança erro quando ela é obrigatória (como hoje)", () => {
-    expect(() => draftToPayload(draftWith(undefined, false))).toThrow("assinada");
-    expect(() => draftToPayload(draftWith({ require_final_signature: true }, false))).toThrow("assinada");
+    expect(() => draftToPayload(draftWith(undefined, false))).toThrow("assinado");
+    expect(() => draftToPayload(draftWith({ require_final_signature: true }, false))).toThrow("assinado");
   });
 
   it("com require_final_signature false o payload sai sem a chave signature", () => {
@@ -70,6 +70,6 @@ describe("assinatura final (SPEC onda 3 C)", () => {
   it("formulário sem assinatura final ainda exige a mudança de rascunho finalizado", () => {
     const draft = draftWith({ require_final_signature: false }, false);
     const { completedAt: _completedAt, ...rest } = draft;
-    expect(() => draftToPayload(rest as InspectionDraft)).toThrow("finalizada");
+    expect(() => draftToPayload(rest as InspectionDraft)).toThrow("finalizado");
   });
 });

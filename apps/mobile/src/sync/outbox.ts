@@ -33,7 +33,7 @@ export async function runOutbox(online = true, session: StoredSession | undefine
             checklists: entries.map((entry) => entry.payload),
           },
         });
-        if (error || !data) throw apiError(error, "Falha ao sincronizar o lote.");
+        if (error || !data) throw apiError(error, "Não foi possível enviar agora. Tente de novo em instantes.");
         return data;
       },
     },

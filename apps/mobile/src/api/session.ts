@@ -83,7 +83,7 @@ export async function login(email: string, password: string): Promise<StoredSess
   const bootstrap = await api.GET("/bootstrap");
   if (bootstrap.error || !bootstrap.data) {
     currentSession = undefined;
-    throw apiError(bootstrap.error, "Não foi possível identificar o tenant da sessão.");
+    throw apiError(bootstrap.error, "Não foi possível identificar a sua empresa.");
   }
   const session: StoredSession = {
     ...currentSession,

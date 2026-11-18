@@ -50,7 +50,7 @@ export function PlateItem({ item, sectionCode, answer, onChange, question }: Ite
         maxLength={item.config?.max_length}
       />
       {suggestions.length > 0 ? (
-        <View accessibilityLabel="Placas da referência" style={{ gap: tokens.spacing[1] }}>
+        <View accessibilityLabel="Placas dos veículos" style={{ gap: tokens.spacing[1] }}>
           {suggestions.map((vehicle) => (
             <Pressable
               key={vehicle.id}

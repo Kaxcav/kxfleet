@@ -20,6 +20,7 @@ import { draftPathAnswers } from "../../../../src/features/vistoria/path";
 import { questionError } from "../../../../src/features/vistoria/questionValidation";
 import { useAppStore } from "../../../../src/store/app";
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft } from "../../../../src/types";
+import { DescartarChecklist } from "../../../../src/features/rascunho/DescartarChecklist";
 import { Button, Card, Message, OfflineBanner, SavedNote, Screen } from "../../../../src/ui/components";
 import { TEXTOS } from "../../../../src/ui/textos";
 import { tokens, useColors } from "../../../../src/ui/theme";
@@ -235,9 +236,18 @@ export default function QuestionScreen() {
       )}
 
       <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
-        {previous ? <Button label="Anterior" testID="previous-question" variant="secondary" style={{ flex: 1 }} onPress={() => void go(previous, draft)} /> : null}
-        <Button label="Confirmar resposta" testID="confirm-question" style={{ flex: 2 }} onPress={() => void confirm()} />
+        {previous ? <Button label={TEXTOS.anterior} testID="previous-question" variant="secondary" style={{ flex: 1 }} onPress={() => void go(previous, draft)} /> : null}
+        <Button label={TEXTOS.confirmar} testID="confirm-question" style={{ flex: 2 }} onPress={() => void confirm()} />
       </View>
+      <DescartarChecklist
+        draftId={draft.id}
+        plate={draft.vehicles[0]?.plate}
+        answered={Object.keys(draft.answers).length}
+        onDiscarded={() => {
+          clearTimeout(advanceTimer.current);
+          router.replace("/(tabs)/inicio");
+        }}
+      />
     </Screen>
   );
 }

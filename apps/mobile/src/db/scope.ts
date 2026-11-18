@@ -10,7 +10,7 @@ let activeScope: DataScope | undefined;
 
 export function scopeFromSession(session: StoredSession | undefined): DataScope {
   if (!session?.user.id || !session.tenantId || !session.deviceId) {
-    throw new Error("Sessão sem usuário, tenant ou dispositivo. Entre novamente.");
+    throw new Error("Sessão sem usuário, empresa ou aparelho. Entre novamente.");
   }
   return { userId: session.user.id, tenantId: session.tenantId, deviceId: session.deviceId };
 }

@@ -43,7 +43,7 @@ describe("validação final de números", () => {
     for (const value of [Number.NaN, Number.POSITIVE_INFINITY, null]) {
       expect(validateInspection(draftWithNumber(value))).toContain("Nível");
     }
-    expect(validateInspection(draftWithNumber(1.5, true))).toContain("número finito válido");
+    expect(validateInspection(draftWithNumber(1.5, true))).toContain("número válido");
   });
 
   it("aceita número finito dentro do contrato", () => {

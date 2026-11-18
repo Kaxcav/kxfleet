@@ -1,5 +1,6 @@
 import { openDatabaseSync } from "expo-sqlite";
 
+import { discardDecision, filesToDeleteOnDiscard, isLocalFileUri, localMediaUris } from "../features/rascunho/descartar";
 import { requiresFinalSignature } from "../features/vistoria/itemTypes";
 import { prunedPhotos } from "../features/vistoria/payload";
 import type { PresignedPhoto } from "../sync/photoQueueCore";
@@ -11,6 +12,7 @@ import type {
   ReferenceDelta,
   Vehicle,
 } from "../types";
+import { DESCARTAR } from "../ui/textos";
 import { requireScope, type DataScope } from "./scope";
 
 export type SqliteValue = string | number | null | Uint8Array;
@@ -721,4 +723,68 @@ export async function markPhotoFailed(id: string, message: string, scope: DataSc
     ...scoped(scope),
     id,
   );
+}
+
+export type DiscardResult = { discarded: true; fileUris: string[] } | { discarded: false; reason: string };
+
+/** Endereços de arquivos locais que registros OUTROS que `except` ainda usam (rascunhos de todas as contas e a fila de envio). */
+function mediaUsedElsewhere(db: SqliteDatabase, except?: { id: string; scope: DataScope }): Set<string> {
+  const used = new Set<string>();
+  const drafts = except
+    ? db.getAllSync<DraftRow>(
+      "SELECT payload FROM drafts WHERE NOT (owner_user_id = ? AND owner_tenant_id = ? AND id = ?)",
+      ...scoped(except.scope), except.id,
+    )
+    : db.getAllSync<DraftRow>("SELECT payload FROM drafts");
+  for (const row of drafts) {
+    for (const uri of localMediaUris(JSON.parse(row.payload) as InspectionDraft)) used.add(uri);
+  }
+  const queued = except
+    ? db.getAllSync<{ uri: string }>(
+      "SELECT uri FROM photo_queue WHERE NOT (owner_user_id = ? AND owner_tenant_id = ? AND checklist_id = ?)",
+      ...scoped(except.scope), except.id,
+    )
+    : db.getAllSync<{ uri: string }>("SELECT uri FROM photo_queue");
+  for (const row of queued) if (isLocalFileUri(row.uri)) used.add(row.uri);
+  return used;
+}
+
+/**
+ * Descarta um checklist que NUNCA foi enfileirado, numa transação: apaga o rascunho (e sobras da fila de upload
+ * dele), solta o vínculo do recusado de origem quando o descartado era uma correção e devolve os arquivos que
+ * só ele usava (para o chamador apagar do disco DEPOIS do commit). Recusa em português quando não pode.
+ */
+export async function discardDraft(id: string, scope: DataScope = requireScope()): Promise<DiscardResult> {
+  const db = getDatabase();
+  let result: DiscardResult = { discarded: false, reason: DESCARTAR.jaNaoExiste };
+  db.withTransactionSync(() => {
+    const draft = readDraft(db, id, scope);
+    const queued = db.getFirstSync<{ client_id: string }>(
+      `SELECT client_id FROM outbox WHERE ${SCOPE_WHERE} AND client_id = ?`, ...scoped(scope), id,
+    );
+    const decision = discardDecision(draft?.status, queued !== null);
+    if (!draft || !decision.allowed) {
+      result = { discarded: false, reason: decision.allowed ? DESCARTAR.jaNaoExiste : decision.reason };
+      return;
+    }
+    const fileUris = filesToDeleteOnDiscard(draft, mediaUsedElsewhere(db, { id, scope }));
+    db.runSync(`DELETE FROM photo_queue WHERE ${SCOPE_WHERE} AND checklist_id = ?`, ...scoped(scope), id);
+    db.runSync(`DELETE FROM drafts WHERE ${SCOPE_WHERE} AND id = ?`, ...scoped(scope), id);
+    // Correção descartada: o recusado de origem volta a pedir correção (senão sumiria da lista de recusados).
+    if (draft.correctionOf) {
+      const original = readDraft(db, draft.correctionOf, scope);
+      if (original && original.correctedBy === id) {
+        const reopened: InspectionDraft = { ...original };
+        delete reopened.correctedBy;
+        writeDraft(db, { ...reopened, updatedAt: new Date().toISOString() }, scope);
+      }
+    }
+    result = { discarded: true, fileUris };
+  });
+  return result;
+}
+
+/** Todos os arquivos locais em uso neste aparelho (todas as contas): base da limpeza de mídia órfã. */
+export async function listReferencedMediaUris(): Promise<Set<string>> {
+  return mediaUsedElsewhere(getDatabase());
 }

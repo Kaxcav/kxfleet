@@ -8,6 +8,7 @@ import { restoreSession } from "../src/api/session";
 import { initializeDatabase, countPending } from "../src/db/database";
 import { getActiveScope } from "../src/db/scope";
 import { refreshAccess } from "../src/features/access/refreshAccess";
+import { limparMidiaOrfa } from "../src/features/rascunho/limpeza";
 import { registerPushNotificationListeners } from "../src/features/notificacoes/push";
 import { synchronize } from "../src/sync";
 import { useAppStore } from "../src/store/app";
@@ -64,7 +65,8 @@ export default function RootLayout() {
       const session = await restoreSession();
       if (mounted) setAuth(session ? "pin" : "login", session);
       await refreshQueue();
-      if (session) void runSync(true);
+      // Limpeza de mídia órfã uma vez por abertura, depois de a fila de envio processar (nunca apaga o que ainda é usado).
+      if (session) void runSync(true).then(() => limparMidiaOrfa());
     };
     void boot();
     const unsubscribe = NetInfo.addEventListener((state) => {

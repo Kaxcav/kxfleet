@@ -31,7 +31,7 @@ export default function ItemSignatureScreen() {
       const uri = value.startsWith("data:") ? value : `data:image/png;base64,${value}`;
       const bytes = base64ToBytes(uri);
       const draft = await getDraft(id);
-      if (!draft) throw new Error("O rascunho não foi encontrado.");
+      if (!draft) throw new Error(TEXTOS.rascunhoNaoEncontrado);
       await saveDraft(appendMedia(draft, {
         id: uuidv7(),
         itemCode: item,
@@ -56,7 +56,7 @@ export default function ItemSignatureScreen() {
           onOK={(value) => void signed(value)}
           onError={(reason) => setError(reason.message)}
           descriptionText=""
-          clearText="Limpar"
+          clearText={TEXTOS.limparAssinaturaQuadro}
           confirmText="Confirmar"
           webStyle={`.m-signature-pad {box-shadow: none; border: none;} .m-signature-pad--body {border: none;} body,html {background-color: ${colors.card}; color: ${colors.foreground};}`}
           backgroundColor={colors.card}

@@ -101,4 +101,32 @@ export const TEXTOS = {
   avisosPronto: "Pronto! Você vai receber avisos neste celular.",
   avisosFalha: "Não foi possível ativar os avisos agora. Tente de novo mais tarde.",
   avisosPara: "Para que serve: avisos de checklist recusado e de O.S.",
+  atualizarDados: "Atualizar dados",
+  guardadoSemInternet: "Sem internet, o checklist fica guardado e é enviado sozinho.",
+  rascunhoNaoEncontrado: "Este checklist não está mais neste aparelho.",
+  ok: "Ok",
+  anterior: "Anterior",
+  confirmar: "Confirmar",
+  finalizar: "Finalizar",
+  assinarNovamente: "Assinar novamente",
+  limparAssinaturaQuadro: "Limpar assinatura",
 } as const;
+
+/** Descartar um checklist em andamento (confirmação em dois toques). */
+export const DESCARTAR = {
+  acao: "Descartar checklist",
+  titulo: "Descartar este checklist?",
+  confirmar: "Apagar este checklist",
+  feito: "Checklist descartado.",
+  falha: "Não foi possível descartar agora. Tente de novo; nada foi apagado.",
+  jaNaoExiste: "Este checklist não está mais neste aparelho.",
+  recusaEnviado: "Este checklist já foi enviado e não pode ser descartado.",
+  recusaRecusado: "Este checklist foi recusado pelo sistema e não pode ser descartado. Toque nele para ver o motivo e corrigir.",
+  recusaNaFila: "Este checklist já está esperando para enviar e não pode ser descartado. Ele sai sozinho quando houver internet.",
+} as const;
+
+/** O que o descarte apaga (e o que não afeta), com a placa e o número de respostas. */
+export function descartarPergunta(plate: string | undefined, respostas: number): string {
+  const alvo = plate ? `o checklist de ${plate}` : "este checklist";
+  return `Vamos apagar neste aparelho ${alvo}: ${contarRespostas(respostas)} e as fotos. Isso não pode ser desfeito. Os checklists que já foram enviados não são afetados.`;
+}

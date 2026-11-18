@@ -246,7 +246,7 @@ export default function VehicleScreen() {
       ) : null}
       {permissionNote ? <PermissionNotice text={permissionNote.denied} showSettings={permissionNote.showSettings} /> : null}
       {error ? <Message text={error} warn={needsRefresh} error={!needsRefresh} /> : null}
-      {needsRefresh ? <Button label="Atualizar dados" testID="refresh-data" variant="secondary" onPress={() => void refreshData()} loading={refreshing} disabled={!online} /> : null}
+      {needsRefresh ? <Button label={TEXTOS.atualizarDados} testID="refresh-data" variant="secondary" onPress={() => void refreshData()} loading={refreshing} disabled={!online} /> : null}
       <Button label={TEXTOS.iniciarChecklist} testID="confirm-vehicle" onPress={() => void start()} loading={starting} disabled={!primary} />
       {!primary ? <Message text="Escolha um veículo para começar." /> : null}
     </Screen>

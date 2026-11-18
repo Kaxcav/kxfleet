@@ -81,7 +81,7 @@ export async function processOutbox(
         skipped: false,
       };
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Falha desconhecida na sincronização.";
+      const message = error instanceof Error ? error.message : "Falha desconhecida no envio.";
       await Promise.all(entries.map(async (entry) => {
         const attempts = entry.attempts + 1;
         await repository.markFailed(entry.clientId, attempts, now() + backoffDelay(attempts, random()), message);

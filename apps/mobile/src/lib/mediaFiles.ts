@@ -3,6 +3,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { v7 as uuidv7 } from "uuid";
 
+import { normalizeUri, type MediaFileOnDisk } from "../features/rascunho/descartar";
 import { acceptedContentTypes, attachmentFormatMessage, checkMediaFile, contentTypeFromFile, extensionFor, isImageType, MAX_IMAGE_BYTES } from "../features/vistoria/media";
 import type { CapturedPhoto, PhotoContentType, TemplateItem } from "../types";
 
@@ -68,4 +69,45 @@ export async function pickAttachment(item: Pick<TemplateItem, "code" | "type" | 
   }
   if (!contentType || !acceptedContentTypes(item).includes(contentType)) throw new Error(attachmentFormatMessage(asset.name));
   return captureLocalFile(item, { uri, contentType, fileName: asset.name });
+}
+
+function mediaFolder(): Directory {
+  return new Directory(Paths.document, "media");
+}
+
+/** Arquivos da pasta de mídia do aplicativo, com a data da última alteração (ausente = desconhecida). */
+export function listMediaFolderFiles(): MediaFileOnDisk[] {
+  const folder = mediaFolder();
+  if (!folder.exists) return [];
+  const files: MediaFileOnDisk[] = [];
+  for (const entry of folder.list()) {
+    if (!(entry instanceof File)) continue;
+    let modifiedAt: number | undefined;
+    try {
+      modifiedAt = entry.info().modificationTime;
+    } catch {
+      modifiedAt = undefined;
+    }
+    files.push({ uri: entry.uri, modifiedAt });
+  }
+  return files;
+}
+
+/** Apaga arquivos da pasta de mídia (nunca fora dela). Devolve quantos foram apagados; erro num arquivo não para os demais. */
+export function deleteMediaFiles(uris: readonly string[]): number {
+  const root = normalizeUri(mediaFolder().uri).replace(/\/?$/, "/");
+  let deleted = 0;
+  for (const uri of uris) {
+    if (!normalizeUri(uri).startsWith(root)) continue;
+    try {
+      const file = new File(uri);
+      if (file.exists) {
+        file.delete();
+        deleted += 1;
+      }
+    } catch {
+      // arquivo em uso ou já removido: a próxima limpeza tenta de novo
+    }
+  }
+  return deleted;
 }

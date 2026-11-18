@@ -13,6 +13,7 @@ import { usesOnePerScreen } from "../../../../src/features/access/appAccess";
 import { isLegacySchema } from "../../../../src/features/vistoria/itemTypes";
 import { fillRoute } from "../../../../src/features/vistoria/entry";
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft } from "../../../../src/types";
+import { DescartarChecklist } from "../../../../src/features/rascunho/DescartarChecklist";
 import { Button, Header, Message, OfflineBanner, SavedNote, Screen } from "../../../../src/ui/components";
 import { TEXTOS } from "../../../../src/ui/textos";
 import { tokens, useColors } from "../../../../src/ui/theme";
@@ -128,6 +129,12 @@ export default function SectionScreen() {
         <Button label={TEXTOS.voltar} variant="secondary" style={{ flex: 1 }} onPress={() => router.back()} />
         <Button label={nextReachableSection(draft.schema, reachable, sectionNumber) < 0 ? "Finalizar" : "Próxima"} testID="next-section" style={{ flex: 2 }} onPress={next} />
       </View>
+      <DescartarChecklist
+        draftId={draft.id}
+        plate={draft.vehicles[0]?.plate}
+        answered={Object.keys(draft.answers).length}
+        onDiscarded={() => router.replace("/(tabs)/inicio")}
+      />
     </Screen>
   );
 }

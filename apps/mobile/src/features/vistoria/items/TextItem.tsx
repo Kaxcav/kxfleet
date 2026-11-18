@@ -23,7 +23,8 @@ const LABELS: Record<string, string> = {
 /** text, long_text, email_address, scan_code, plate_chassis e select_plate (entrada digitada). */
 export function TextItem({ item, sectionCode, answer, onChange, onOpenMedia, question }: ItemProps) {
   const access = useAppStore((state) => state.access);
-  const multiline = item.type === "text" || item.type === "long_text";
+  // Resposta curta (`text`) é de uma linha no fluxo por questão (plataforma anterior); texto longo é multilinha sempre.
+  const multiline = item.type === "long_text" || (item.type === "text" && !question);
   const upper = item.type === "plate_chassis";
   const keyboardType: KeyboardTypeOptions = item.type === "email_address" ? "email-address" : "default";
   const value = answer?.valueText ?? "";
