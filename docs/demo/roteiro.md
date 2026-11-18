@@ -1,4 +1,4 @@
-# Roteiro da demonstração — 18/11/2026, 16:30
+# Roteiro da demonstração do HyperFleet — 18/11/2026, 16:30
 
 Tudo o que está marcado **validado** foi percorrido num navegador de verdade, com cliques, nesta
 máquina, na manhã do dia 18. O que não foi validado está dito com todas as letras: não improvise
@@ -37,6 +37,11 @@ As ordens de serviço, o estoque e o plano de preventiva foram criados hoje pelo
    o formulário em arquivo (para levar de uma empresa a outra).
 
 > Se o botão de publicar estiver apagado, a tela diz o que falta (em geral o nome da seção).
+
+> **Vistoria completa com foto (validado às 12:26):** o formulário "Pré-viagem SADA" tem 39 questões
+> em seções (documentação, engate, iluminação, pneus…). Pelo link, ao marcar **Não OK** a tela pede
+> a descrição e a foto do problema e não deixa avançar sem a foto; a foto aparece depois no painel
+> do checklist, em "Fotos", e o checklist fica "Aprovado com restrições".
 
 ### 3. Responder pelo link, sem aplicativo (3 min) · validado
 1. Na lista de formulários, menu **⋮** do formulário publicado → **Gerar link de preenchimento**.
@@ -85,6 +90,10 @@ serviço, marque os outros problemas como `Conforme`, "Salvar e enviar diagnóst
 3. O item some do menu para todos. Religue do mesmo jeito. Mostre a aba **Histórico**.
 
 ### 7. Se sobrar tempo (só mostrar a tela, sem cadastrar ao vivo)
+- **Orquestrador** (validado às 12:57, na empresa LogSul): **Novo Robô** → **Usar este modelo**
+  (Comparador de checklist) → nome → **Próximo** → escolha o formulário, a questão e o valor
+  **Não OK** → **Próximo** → título do card → **Próximo** → o resumo descreve o robô em frase
+  corrida → **Salvar robô**. O robô nasce desligado; ligue na lista.
 - **Preventiva**: a régua com as quatro situações (Em dia, Prevista, Perto de vencer, Vencida) e o
   plano "Revisão dos 20 mil km".
 - **Almoxarifado**: inventário com localização e curva, 2 itens abaixo do mínimo, aba Movimentações.
@@ -94,7 +103,6 @@ serviço, marque os outros problemas como `Conforme`, "Salvar e enviar diagnóst
 
 | Evite | Por quê |
 |---|---|
-| Orquestrador: criar robô ao vivo | a tela abre, mas a criação pelo navegador não foi percorrida |
 | Aquisição de Peças: cadastrar ao vivo | abre sem erro, mas está sem dados de demonstração e sem roteiro validado |
 | Financeiro: marcar fatura como paga ou cancelar | conciliar e ver a fatura foram validados; pagar e cancelar não foram clicados |
 | Assistente de dados e IA de inspeção | dependem de serviço externo que não está ligado nesta máquina |
