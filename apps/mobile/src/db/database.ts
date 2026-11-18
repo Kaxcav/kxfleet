@@ -1,5 +1,6 @@
 import { openDatabaseSync } from "expo-sqlite";
 
+import { prunedPhotos } from "../features/vistoria/payload";
 import type { PresignedPhoto } from "../sync/photoQueueCore";
 import type {
   InspectionDraft,
@@ -326,6 +327,21 @@ export async function getCurrentTemplate(scope: DataScope = requireScope()): Pro
   return row ? { id: row.id, name: row.name, schema: JSON.parse(row.schema) as InspectionDraft["schema"] } : undefined;
 }
 
+interface TemplateListRow extends TemplateRow { template_payload: string }
+/** Todos os formulários ativos com versão corrente publicada (para a escolha em "Novo checklist"), do mais recente ao mais antigo. */
+export async function listCurrentTemplates(scope: DataScope = requireScope()): Promise<Array<{ id: string; name: string; schema: InspectionDraft["schema"] }>> {
+  const rows = getDatabase().getAllSync<TemplateListRow>(`
+    SELECT v.id, t.name, v.schema, t.payload AS template_payload
+    FROM reference_template_versions v
+    JOIN reference_templates t ON t.owner_user_id = v.owner_user_id AND t.owner_tenant_id = v.owner_tenant_id AND t.id = v.template_id
+    WHERE v.owner_user_id = ? AND v.owner_tenant_id = ? AND v.status = 'published' AND t.current_version = v.version
+    ORDER BY t.updated_at DESC, v.version DESC
+  `, ...scoped(scope));
+  return rows
+    .filter((row) => (JSON.parse(row.template_payload) as { status?: string }).status !== "archived")
+    .map((row) => ({ id: row.id, name: row.name, schema: JSON.parse(row.schema) as InspectionDraft["schema"] }));
+}
+
 interface DraftRow { payload: string }
 function readDraft(db: SqliteDatabase, id: string, scope: DataScope): InspectionDraft | undefined {
   const row = db.getFirstSync<DraftRow>(`SELECT payload FROM drafts WHERE ${SCOPE_WHERE} AND id = ?`, ...scoped(scope), id);
@@ -406,7 +422,8 @@ export async function enqueueInspection(draft: InspectionDraft, entry: OutboxEnt
        VALUES(?, ?, ?, ?, ?, 'queued', 0, 0, ?, ?)`,
       ...scoped(scope), entry.clientId, entry.clientBatchId, JSON.stringify(entry.payload), entry.createdAt, entry.updatedAt,
     );
-    for (const photo of draft.photos) {
+    // Arquivos de itens fora do caminho não sobem (mesma poda do payload).
+    for (const photo of prunedPhotos(draft)) {
       db.runSync(
         `INSERT INTO photo_queue(owner_user_id, owner_tenant_id, id, checklist_id, item_code, uri, bytes, sha256, content_type, status)
          VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued')`,

@@ -1,0 +1,57 @@
+import { CameraView, useCameraPermissions, type BarcodeType } from "expo-camera";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRef, useState } from "react";
+
+import { getDraft, saveDraft } from "../../../../src/db/database";
+import { baseAnswer } from "../../../../src/features/vistoria/items/types";
+import { flattenItems } from "../../../../src/features/vistoria/path";
+import { answerKey } from "../../../../src/types";
+import { Button, Header, Message, Screen } from "../../../../src/ui/components";
+import { tokens } from "../../../../src/ui/theme";
+
+const BARCODES: BarcodeType[] = ["qr", "ean13", "ean8", "upc_a", "upc_e", "code128", "code39", "code93", "itf14", "codabar", "pdf417", "datamatrix", "aztec"];
+
+/** "Ler etiqueta": leitor de código de barras/QR; o valor lido vai para o texto do item (editável depois). */
+export default function CodeReaderScreen() {
+  const { id, item } = useLocalSearchParams<{ id: string; item: string }>();
+  const router = useRouter();
+  const [permission, requestPermission] = useCameraPermissions();
+  const [error, setError] = useState("");
+  const handled = useRef(false);
+
+  const onScanned = async ({ data }: { data: string }) => {
+    const value = data.trim();
+    if (handled.current || !value) return;
+    handled.current = true;
+    try {
+      const draft = await getDraft(id);
+      const entry = draft ? flattenItems(draft.schema).find((candidate) => candidate.item.code === item) : undefined;
+      if (!draft || !entry) throw new Error("O item não foi encontrado no rascunho.");
+      const answer = baseAnswer(entry.section.code, entry.item, { valueText: value });
+      await saveDraft({ ...draft, answers: { ...draft.answers, [answerKey(entry.section.code, entry.item.code)]: answer }, updatedAt: new Date().toISOString() });
+      router.back();
+    } catch (reason) {
+      handled.current = false;
+      setError(reason instanceof Error ? reason.message : "Não foi possível salvar o código lido.");
+    }
+  };
+
+  return (
+    <Screen scroll={false}>
+      <Header title="Ler etiqueta" subtitle="Aponte para o código de barras ou QR. Você também pode digitar o código no item." />
+      {permission?.granted ? (
+        <CameraView
+          accessibilityLabel="Câmera para ler o código"
+          testID="code-camera"
+          style={{ flex: 1, minHeight: 320, borderRadius: tokens.light.radius }}
+          barcodeScannerSettings={{ barcodeTypes: BARCODES }}
+          onBarcodeScanned={(event) => void onScanned(event)}
+        />
+      ) : (
+        <Button label="Permitir câmera" testID="code-camera-permission" onPress={() => void requestPermission()} />
+      )}
+      {error ? <Message text={error} error /> : null}
+      <Button label="Digitar manualmente" variant="secondary" onPress={() => router.back()} />
+    </Screen>
+  );
+}

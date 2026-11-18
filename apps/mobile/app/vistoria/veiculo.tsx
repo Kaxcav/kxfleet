@@ -5,7 +5,10 @@ import { useState } from "react";
 import { Text } from "react-native";
 import { v7 as uuidv7 } from "uuid";
 
-import { findVehicleByPlate, findVehicleByQr, getCurrentTemplate, saveDraft, searchVehicles } from "../../src/db/database";
+import { findVehicleByPlate, findVehicleByQr, listCurrentTemplates, saveDraft, searchVehicles } from "../../src/db/database";
+import { hasHeader } from "../../src/features/vistoria/header";
+import { canStartTemplate, planStart, type StartTemplate } from "../../src/features/vistoria/startRules";
+import { useAppStore } from "../../src/store/app";
 import type { InspectionDraft, Vehicle } from "../../src/types";
 import { Button, Card, Field, Header, Message, Screen } from "../../src/ui/components";
 import { tokens, useColors } from "../../src/ui/theme";
@@ -22,6 +25,9 @@ export default function VehicleScreen() {
   const [results, setResults] = useState<Vehicle[]>([]);
   const [odometer, setOdometer] = useState("");
   const [starting, setStarting] = useState(false);
+  const online = useAppStore((state) => state.online);
+  // Mais de um formulário aplicável: o vistoriador escolhe em "Novo checklist".
+  const [choices, setChoices] = useState<StartTemplate[]>();
   const [error, setError] = useState("");
 
   const select = (vehicle: Vehicle) => {
@@ -70,8 +76,32 @@ export default function VehicleScreen() {
     setStarting(true);
     setError("");
     try {
-      const template = await getCurrentTemplate();
-      if (!template) throw new Error("Nenhum template publicado está disponível offline. Sincronize primeiro.");
+      const templates = await listCurrentTemplates();
+      const plan = planStart(templates, trailer ? [primary, trailer] : [primary]);
+      if (plan.kind === "none") {
+        throw new Error(plan.reason === "no_templates"
+          ? "Nenhum template publicado está disponível offline. Sincronize primeiro."
+          : "Nenhum formulário publicado se aplica a este tipo de veículo.");
+      }
+      if (plan.kind === "choose") {
+        setChoices(plan.templates);
+        return;
+      }
+      await begin(plan.template);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Não foi possível iniciar a vistoria.");
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const begin = async (template: StartTemplate) => {
+    if (!primary) return;
+    setStarting(true);
+    setError("");
+    try {
+      const block = canStartTemplate(template.schema.settings, { online, now: new Date() });
+      if (!block.allowed) throw new Error(block.message);
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!permission.granted) throw new Error("Permita o acesso à localização para registrar o início da vistoria.");
       const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
@@ -94,13 +124,36 @@ export default function VehicleScreen() {
         throw new Error("O hodômetro deve ser um número inteiro positivo.");
       }
       await saveDraft(draft);
-      router.replace({ pathname: "/vistoria/[id]/secao/[n]", params: { id: draft.id, n: "0" } });
+      router.replace(hasHeader(draft.schema)
+        ? { pathname: "/vistoria/[id]/cabecalho", params: { id: draft.id } }
+        : { pathname: "/vistoria/[id]/secao/[n]", params: { id: draft.id, n: "0" } });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível iniciar a vistoria.");
     } finally {
       setStarting(false);
     }
   };
+
+  if (choices) {
+    const now = new Date();
+    return (
+      <Screen>
+        <Header title="Novo checklist" subtitle={`${primary?.plate ?? ""} · escolha o formulário`} />
+        {choices.map((template) => {
+          const block = canStartTemplate(template.schema.settings, { online, now });
+          return (
+            <Card key={template.id}>
+              <Button label={template.name} testID={`template-${template.id}`} variant="secondary" disabled={!block.allowed} loading={starting} onPress={() => void begin(template)} />
+              {template.schema.settings?.description ? <Text style={{ color: colors.mutedForeground }}>{template.schema.settings.description}</Text> : null}
+              {!block.allowed ? <Message text={block.message} error /> : null}
+            </Card>
+          );
+        })}
+        {error ? <Message text={error} error /> : null}
+        <Button label="Voltar" variant="secondary" onPress={() => { setChoices(undefined); setError(""); }} />
+      </Screen>
+    );
+  }
 
   if (cameraOpen) {
     return (

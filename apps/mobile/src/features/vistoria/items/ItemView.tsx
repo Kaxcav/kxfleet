@@ -1,8 +1,9 @@
 import { Image, Text } from "react-native";
 
-import { Card, Message } from "../../../ui/components";
+import { Card } from "../../../ui/components";
 import { tokens, useColors } from "../../../ui/theme";
 import { itemClass } from "../itemTypes";
+import { MediaItem } from "./MediaItem";
 import { AppointmentItem } from "./AppointmentItem";
 import { ChoiceItem } from "./ChoiceItem";
 import { ConformityItem } from "./ConformityItem";
@@ -24,18 +25,16 @@ function Body(props: ItemProps) {
     case "numeric":
       return item.type === "rating" ? <RatingItem {...props} /> : <NumericItem {...props} />;
     case "text":
-      return item.type === "date_only" || item.type === "date_time" || item.type === "time_only"
-        ? <DateTimeItem {...props} />
-        : <TextItem {...props} />;
+      if (item.type === "date_only" || item.type === "date_time" || item.type === "time_only") return <DateTimeItem {...props} />;
+      // "Ler Placa/Chassi": placa digitada em maiúsculas + foto(s) como evidência (sem OCR offline).
+      if (item.type === "plate_chassis") return <><TextItem {...props} /><MediaItem {...props} /></>;
+      return <TextItem {...props} />;
     case "appointments":
       return <AppointmentItem {...props} />;
     case "free_object":
       return <FreeObjectItem {...props} />;
     case "media":
-      if (item.type === "photo" || item.type === "signature") return <Message text="Este item é registrado na etapa de evidências da vistoria." />;
-      return (
-        <Message text={`A captura de ${item.type === "video" ? "vídeo" : "anexo"} ainda não está disponível no app. Isso não bloqueia o envio da vistoria.`} />
-      );
+      return <MediaItem {...props} />;
     default: {
       const image = item.config?.guide_image_url;
       return image ? <Image source={{ uri: image }} accessibilityLabel={`Imagem de referência de ${item.label}`} style={{ width: "100%", height: 180 }} resizeMode="contain" /> : null;

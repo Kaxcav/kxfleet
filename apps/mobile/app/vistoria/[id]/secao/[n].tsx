@@ -3,10 +3,14 @@ import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 
 import { getDraft, saveDraft } from "../../../../src/db/database";
+import { headerError } from "../../../../src/features/vistoria/header";
 import { ItemView } from "../../../../src/features/vistoria/items/ItemView";
+import type { MediaRoute } from "../../../../src/features/vistoria/items/types";
+import { appendMedia, removeMedia } from "../../../../src/features/vistoria/mediaDraft";
 import { nextReachableSection } from "../../../../src/features/vistoria/path";
-import { draftReachable, validateItem } from "../../../../src/features/vistoria/validation";
-import { answerKey, type DraftAnswer, type InspectionDraft } from "../../../../src/types";
+import { draftReachable, validateSectionItem } from "../../../../src/features/vistoria/validation";
+import { isLegacySchema } from "../../../../src/features/vistoria/itemTypes";
+import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft } from "../../../../src/types";
 import { Button, Header, Message, OfflineBanner, Screen } from "../../../../src/ui/components";
 import { tokens, useColors } from "../../../../src/ui/theme";
 import { useAppStore } from "../../../../src/store/app";
@@ -24,11 +28,16 @@ export default function SectionScreen() {
   useFocusEffect(useCallback(() => {
     void getDraft(id).then((saved) => {
       if (!saved) return;
+      // Campos de cabeçalho pendentes (ex.: rascunho retomado): preenche antes dos itens.
+      if (headerError(saved.schema, saved.headerValues)) {
+        router.replace({ pathname: "/vistoria/[id]/cabecalho", params: { id: saved.id } });
+        return;
+      }
       const next = { ...saved, sectionIndex: sectionNumber };
       setDraft(next);
       void saveDraft(next);
     });
-  }, [id, sectionNumber]));
+  }, [id, sectionNumber, router]));
 
   const persist = async (next: InspectionDraft) => {
     next.updatedAt = new Date().toISOString();
@@ -45,12 +54,23 @@ export default function SectionScreen() {
     await persist({ ...draft, answers: { ...draft.answers, [answerKey(section.code, next.itemCode)]: next }, status: "in_progress" });
   };
 
+  const addFile = (file: CapturedPhoto) => {
+    if (!draft) return;
+    // appendMedia confere tipo, tamanho e media_limit e lança Error com a mensagem para o cartão do item.
+    void persist(appendMedia(draft, file));
+  };
+
+  const openMedia = (item: string, route: MediaRoute) => {
+    if (!draft) return;
+    router.push({ pathname: `/vistoria/[id]/${route}/[item]` as "/vistoria/[id]/foto/[item]", params: { id: draft.id, item } });
+  };
+
   const next = () => {
     if (!draft || !section) return;
     const now = new Date();
     for (const item of section.items) {
       if (!reachable.has(item.code)) continue;
-      const message = validateItem(item, draft.answers[answerKey(section.code, item.code)], draft.photos.filter((photo) => photo.itemCode === item.code), now);
+      const message = validateSectionItem(item, draft.answers[answerKey(section.code, item.code)], draft.photos.filter((photo) => photo.itemCode === item.code), now, isLegacySchema(draft.schema));
       if (message) {
         setError(message);
         return;
@@ -84,7 +104,10 @@ export default function SectionScreen() {
           answer={draft.answers[answerKey(section.code, item.code)]}
           photos={draft.photos.filter((photo) => photo.itemCode === item.code)}
           onChange={(value) => void change(value)}
-          onAddPhoto={() => router.push({ pathname: "/vistoria/[id]/foto/[item]", params: { id: draft.id, item: item.code } })}
+          onAddPhoto={() => openMedia(item.code, "foto")}
+          onOpenMedia={(route) => openMedia(item.code, route)}
+          onAddFile={addFile}
+          onRemoveFile={(fileId) => void persist(removeMedia(draft, fileId))}
         />
       ))}
       {section.items.every((item) => !reachable.has(item.code)) ? <Message text="Nenhum item desta seção se aplica às respostas anteriores." /> : null}

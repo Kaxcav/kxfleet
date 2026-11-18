@@ -1,7 +1,9 @@
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft, type TemplateItem } from "../../types";
 import { decimalLength, deriveAnswer, hasAnswer, isBlankAnswer, readAppointments, readFreeText, runeLength } from "./answers";
+import { headerError } from "./header";
 import { dateWindowError, validIsoDate, validRfc3339, validTimeOnly } from "./datetime";
-import { isAnswerable, itemClass } from "./itemTypes";
+import { isAnswerable, isLegacySchema, itemClass } from "./itemTypes";
+import { mediaError } from "./media";
 import { validContractNumber } from "./number";
 import { draftPathAnswers, reachableItems } from "./path";
 
@@ -115,6 +117,24 @@ function choiceError(item: TemplateItem, answer: DraftAnswer, single: boolean): 
 }
 
 /**
+ * Validação de um item na tela/finalização: além de validateItem, cobra a mídia (photo/video/attachment/signature):
+ * obrigatório exige >=1 arquivo do próprio item; respeita media_limit e tipo/tamanho.
+ */
+export function validateSectionItem(
+  item: TemplateItem,
+  answer: DraftAnswer | undefined,
+  photos: readonly CapturedPhoto[],
+  now: Date = new Date(),
+  legacySchema = false,
+): string | undefined {
+  if (itemClass(item) !== "media") return validateItem(item, answer, photos, now);
+  // Template antigo: item photo/signature nunca foi cobrado. A captura é oferecida, mas
+  // sem arquivo o item passa; com arquivo valem limite, tipo e tamanho.
+  if (legacySchema && !photos.some((photo) => photo.itemCode === item.code)) return undefined;
+  return mediaError(item, photos);
+}
+
+/**
  * Validação ÚNICA de um item (usada no botão "próxima" e na finalização).
  * Retorna a mensagem de erro em pt-BR ou undefined se o item está válido.
  */
@@ -136,7 +156,12 @@ export function validateItem(
   }
 
   if (cls === "numeric") return numericError(item, answer);
-  if (cls === "text") return textError(item, answer, required, now);
+  if (cls === "text") {
+    const message = textError(item, answer, required, now);
+    if (message) return message;
+    // plate_chassis: a foto é evidência; só o limite e o formato dela são conferidos.
+    return item.type === "plate_chassis" ? mediaError(item, photos) : undefined;
+  }
   if (cls === "free_object") return readFreeText(answer).length > 2000 ? `O texto de “${item.label}” é longo demais.` : undefined;
 
   if (cls === "single_choice" || cls === "multiple_choice") {
@@ -152,13 +177,16 @@ export function validateItem(
 
 export function validateInspection(draft: InspectionDraft, now: Date = new Date()): string | undefined {
   const reachable = draftReachable(draft);
+  const legacy = isLegacySchema(draft.schema);
   for (const section of draft.schema.sections) {
     for (const item of section.items) {
       if (!reachable.has(item.code)) continue;
-      const message = validateItem(item, draft.answers[answerKey(section.code, item.code)], draft.photos, now);
+      const message = validateSectionItem(item, draft.answers[answerKey(section.code, item.code)], draft.photos, now, legacy);
       if (message) return message;
     }
   }
+  const headerMessage = headerError(draft.schema, draft.headerValues);
+  if (headerMessage) return headerMessage;
   if (!draft.signature) return "Assine a vistoria antes de enviar.";
   return undefined;
 }

@@ -16,7 +16,10 @@ export type SyncBatchResult = components["schemas"]["SyncBatchResult"];
 export type ChecklistPayload = Omit<SyncChecklist, "payload_hash">;
 export type Answer = NonNullable<SyncItem["answer"]>;
 export type GeoPoint = { lat: number; lng: number };
-export type PhotoContentType = "image/jpeg" | "image/webp" | "image/png";
+export type PhotoContentType = components["schemas"]["PhotoContentType"];
+export type TemplateSettings = components["schemas"]["TemplateSettings"];
+export type TemplateHeaderField = components["schemas"]["TemplateHeaderFieldDef"];
+export type TemplateTimePeriod = components["schemas"]["TemplateTimePeriod"];
 
 export type DraftStatus =
   | "draft"
@@ -48,8 +51,11 @@ export interface CapturedPhoto {
   uri: string;
   bytes: number;
   sha256: string;
-  contentType: Exclude<PhotoContentType, "image/png">;
+  /** Foto/vídeo/PDF/PNG de assinatura de item. Rascunhos antigos só têm jpeg/webp. */
+  contentType: PhotoContentType;
   takenAt: string;
+  /** Nome original (anexos escolhidos no seletor). Ausente em rascunhos antigos. */
+  fileName?: string;
 }
 
 export interface CapturedSignature {
@@ -73,6 +79,8 @@ export interface InspectionDraft {
   odometerKm: number | null;
   sectionIndex?: number;
   answers: Record<string, DraftAnswer>;
+  /** Respostas dos campos de cabeçalho (código -> texto). Ausente em rascunhos antigos. */
+  headerValues?: Record<string, string>;
   photos: CapturedPhoto[];
   signature?: CapturedSignature;
   status: DraftStatus;

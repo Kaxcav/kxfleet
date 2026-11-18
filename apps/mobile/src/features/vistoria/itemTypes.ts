@@ -46,3 +46,22 @@ export function isAnswerable(item: TemplateItem): boolean {
 export function isLegacyType(item: TemplateItem): boolean {
   return item.type === "ok_nok" || item.type === "ok_nok_na" || item.type === "number" || item.type === "text";
 }
+
+const ORIGINAL_TYPES = new Set(["ok_nok", "ok_nok_na", "number", "text", "photo", "signature"]);
+
+/**
+ * Template "antigo": só os 6 tipos originais, sem settings e sem nenhum campo novo
+ * (opções, salto, config, ajuda, gatilho, origem). Para esses, o comportamento do app
+ * não pode mudar — em especial, item photo/signature nunca foi cobrado como obrigatório.
+ */
+export function isLegacySchema(schema: { settings?: unknown; sections: readonly { items: readonly TemplateItem[] }[] }): boolean {
+  if (schema.settings !== undefined && schema.settings !== null) return false;
+  return schema.sections.every((section) => section.items.every((item) =>
+    ORIGINAL_TYPES.has(item.type)
+    && item.options === undefined
+    && item.next_item_code === undefined
+    && item.config === undefined
+    && item.help_text === undefined
+    && item.update_custom_field_code === undefined
+    && item.source_key === undefined));
+}

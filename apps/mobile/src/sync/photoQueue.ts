@@ -11,6 +11,7 @@ import {
 import { scopeFromSession } from "../db/scope";
 import type { PhotoQueueEntry, StoredSession } from "../types";
 import { processPhotoQueue } from "./photoQueueCore";
+import { uploadStrategy } from "./uploadStrategy";
 
 async function readPhoto(uri: string): Promise<Blob> {
   const response = await fetch(uri);
@@ -48,6 +49,21 @@ export async function runPhotoQueue(online = true, session: StoredSession | unde
         return data.uploads;
       },
       async upload(photo: PhotoQueueEntry, target) {
+        if (uploadStrategy(photo.uri) === "file") {
+          // Vídeo/PDF/arquivo local: PUT nativo em streaming, sem base64 nem bytes na memória do JS.
+          // Import tardio: o módulo nativo só é carregado quando há arquivo local para enviar.
+          const { File: FsFile, UploadType } = await import("expo-file-system");
+          const file = new FsFile(photo.uri);
+          if (!file.exists) throw new Error("O arquivo local não existe mais neste aparelho.");
+          if (file.size !== photo.bytes) throw new Error("O tamanho do arquivo mudou desde a captura.");
+          const result = await file.upload(target.upload_url, {
+            httpMethod: "PUT",
+            uploadType: UploadType.BINARY_CONTENT,
+            headers: { ...target.headers, "Content-Type": photo.contentType },
+          });
+          if (result.status < 200 || result.status >= 300) throw new Error("O armazenamento recusou o arquivo (" + result.status + ").");
+          return;
+        }
         const blob = await readPhoto(photo.uri);
         if (blob.size !== photo.bytes) throw new Error("O tamanho da foto mudou desde a captura.");
         const response = await fetch(target.upload_url, {

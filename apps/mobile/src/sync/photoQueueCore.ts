@@ -1,4 +1,5 @@
 import type { PhotoQueueEntry } from "../types";
+import { queueEntryProblem } from "./uploadStrategy";
 
 export interface PresignedPhoto {
   client_photo_id?: string;
@@ -28,13 +29,24 @@ export async function processPhotoQueue(
   online = true,
 ): Promise<{ uploaded: number; failed: number; skipped: boolean }> {
   if (!online) return { uploaded: 0, failed: 0, skipped: true };
-  const photos = await repository.claim(20);
-  if (photos.length === 0) return { uploaded: 0, failed: 0, skipped: false };
+  const claimed = await repository.claim(20);
+  if (claimed.length === 0) return { uploaded: 0, failed: 0, skipped: false };
+
+  // Tipo ou tamanho fora do que o servidor aceita: falha aqui, com motivo, em vez de gastar presign e PUT.
+  const photos: PhotoQueueEntry[] = [];
+  let failed = 0;
+  for (const photo of claimed) {
+    const problem = photo.status === "put_completed" ? undefined : queueEntryProblem(photo);
+    if (problem) {
+      failed += 1;
+      await repository.markFailed(photo.id, problem);
+    } else photos.push(photo);
+  }
+  if (photos.length === 0) return { uploaded: 0, failed, skipped: false };
 
   const needsPresign = photos.filter((photo) => photo.status !== "put_completed");
   const targets = new Map<string, PresignedPhoto>();
   const presignFailed = new Set<string>();
-  let failed = 0;
   if (needsPresign.length > 0) {
     try {
       const presigned = await transport.presign(needsPresign);

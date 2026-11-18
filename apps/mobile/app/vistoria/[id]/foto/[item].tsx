@@ -1,13 +1,17 @@
 import { CameraView, useCameraPermissions, type CameraCapturedPicture } from "expo-camera";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useRef, useState } from "react";
-import { Platform } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Platform, View } from "react-native";
 import { v7 as uuidv7 } from "uuid";
 
 import { getDraft, saveDraft } from "../../../../src/db/database";
+import { GuideOverlay } from "../../../../src/features/vistoria/items/GuideOverlay";
+import { mediaLimit, photoGuideFor } from "../../../../src/features/vistoria/media";
+import { appendMedia } from "../../../../src/features/vistoria/mediaDraft";
+import { flattenItems } from "../../../../src/features/vistoria/path";
 import { base64ToBytes, sha256Bytes } from "../../../../src/lib/binary";
-import type { CapturedPhoto } from "../../../../src/types";
+import type { CapturedPhoto, TemplateItem } from "../../../../src/types";
 import { Button, Header, Message, Screen } from "../../../../src/ui/components";
 import { tokens } from "../../../../src/ui/theme";
 
@@ -18,6 +22,20 @@ export default function PhotoScreen() {
   const [permission, requestPermission] = useCameraPermissions();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [def, setDef] = useState<TemplateItem>();
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    void getDraft(id).then((draft) => {
+      if (!draft) return;
+      setDef(flattenItems(draft.schema).find((entry) => entry.item.code === item)?.item);
+      setCount(draft.photos.filter((photo) => photo.itemCode === item).length);
+    });
+  }, [id, item]);
+
+  // Guia de enquadramento só existe nos itens de foto; a foto de evidência de NOK não tem.
+  const guide = def ? photoGuideFor(def) : undefined;
+  const limit = def ? mediaLimit(def) : undefined;
 
   const capture = async () => {
     if (!camera.current) return;
@@ -33,7 +51,6 @@ export default function PhotoScreen() {
       const result = await manipulateAsync(picture.uri, actions, { compress: 0.8, format, base64: true });
       if (!result.base64) throw new Error("Não foi possível preparar os bytes da foto.");
       const bytes = base64ToBytes(result.base64);
-      if (bytes.byteLength > 2 * 1024 * 1024) throw new Error("A foto excedeu 2 MiB. Tire uma nova foto com menos detalhes.");
       const draft = await getDraft(id);
       if (!draft) throw new Error("O rascunho não foi encontrado.");
       const contentType = Platform.OS === "android" ? "image/webp" as const : "image/jpeg" as const;
@@ -46,7 +63,8 @@ export default function PhotoScreen() {
         contentType,
         takenAt: new Date().toISOString(),
       };
-      await saveDraft({ ...draft, photos: [...draft.photos, photo], updatedAt: new Date().toISOString() });
+      // Confere tamanho (2 MiB) e media_limit antes de aceitar.
+      await saveDraft(appendMedia(draft, photo));
       router.back();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível salvar a foto.");
@@ -55,11 +73,15 @@ export default function PhotoScreen() {
     }
   };
 
+  const title = def && def.type !== "ok_nok" && def.type !== "ok_nok_na" ? def.label : "Foto da não conformidade";
   return (
     <Screen scroll={false}>
-      <Header title="Foto da não conformidade" subtitle="A imagem será comprimida e enviada quando houver conexão." />
+      <Header title={title} subtitle={limit ? `Foto ${count + 1} de ${limit}. A imagem será comprimida e enviada quando houver conexão.` : "A imagem será comprimida e enviada quando houver conexão."} />
       {permission?.granted ? (
-        <CameraView ref={camera} accessibilityLabel="Câmera para foto da não conformidade" testID="photo-camera" style={{ flex: 1, minHeight: 360, borderRadius: tokens.light.radius }} />
+        <View style={{ flex: 1, minHeight: 360 }}>
+          <CameraView ref={camera} accessibilityLabel="Câmera para foto" testID="photo-camera" style={{ flex: 1, borderRadius: tokens.light.radius }} />
+          {guide ? <GuideOverlay caption={guide.caption} aspect={guide.aspect} /> : null}
+        </View>
       ) : (
         <Button label="Permitir câmera" testID="camera-permission" onPress={() => void requestPermission()} />
       )}

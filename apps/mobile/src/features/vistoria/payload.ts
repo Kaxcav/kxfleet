@@ -1,4 +1,5 @@
 import { deriveAnswer, isBlankAnswer, payloadJson } from "./answers";
+import { headerPayload } from "./header";
 import { itemClass } from "./itemTypes";
 import { draftPathAnswers, flattenItems, reachableItems } from "./path";
 import type { ChecklistPayload, DraftAnswer, InspectionDraft, SyncItem, SyncPhoto, SyncSignature, TemplateItem } from "../../types";
@@ -6,6 +7,16 @@ import type { ChecklistPayload, DraftAnswer, InspectionDraft, SyncItem, SyncPhot
 // Montagem do payload de sincronização a partir do rascunho. Fica fora de
 // src/types.ts para que aquele arquivo continue só com tipos e sem depender
 // dos módulos de vistoria (que dependem dele) — evita ciclo de importação.
+
+/**
+ * Poda (SPEC §3 e onda 2 A): arquivos de itens CONHECIDOS e fora do caminho não vão no payload nem
+ * na fila de upload. Item desconhecido não é podado (como o servidor, que aceita item_code desconhecido).
+ */
+export function prunedPhotos(draft: InspectionDraft): InspectionDraft["photos"] {
+  const known = new Set(flattenItems(draft.schema).map((entry) => entry.item.code));
+  const reachable = new Set(reachableItems(draft.schema, draftPathAnswers(draft.answers)));
+  return draft.photos.filter((photo) => !known.has(photo.itemCode) || reachable.has(photo.itemCode));
+}
 
 export function draftToPayload(draft: InspectionDraft): ChecklistPayload {
   if (!draft.completedAt || !draft.signature) {
@@ -16,8 +27,9 @@ export function draftToPayload(draft: InspectionDraft): ChecklistPayload {
   const flat = new Map(flattenItems(draft.schema).map((entry) => [entry.item.code, entry.item]));
   const reachable = new Set(reachableItems(draft.schema, draftPathAnswers(draft.answers)));
   const outOfPath = (code: string) => flat.has(code) && !reachable.has(code);
+  const headerValues = headerPayload(draft.schema, draft.headerValues);
 
-  const photos: SyncPhoto[] = draft.photos.filter((photo) => !outOfPath(photo.itemCode)).map((photo) => ({
+  const photos: SyncPhoto[] = prunedPhotos(draft).map((photo) => ({
     client_photo_id: photo.id,
     item_code: photo.itemCode,
     sha256: photo.sha256,
@@ -51,6 +63,7 @@ export function draftToPayload(draft: InspectionDraft): ChecklistPayload {
     }),
     photos,
     signature,
+    ...(headerValues ? { header_values: headerValues } : {}),
   };
 }
 

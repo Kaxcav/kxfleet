@@ -20,7 +20,9 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "O kxfleet usa a câmera para ler o QR do veículo e fotografar não conformidades."
+          "cameraPermission": "O kxfleet usa a câmera para ler o QR do veículo, ler etiquetas e fotografar não conformidades.",
+          "microphonePermission": "O kxfleet usa o microfone para gravar o áudio dos vídeos de evidência do checklist.",
+          "recordAudioAndroid": true
         }
       ],
       [

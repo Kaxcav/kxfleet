@@ -1,0 +1,70 @@
+import * as DocumentPicker from "expo-document-picker";
+import { Directory, File, Paths } from "expo-file-system";
+import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
+import { v7 as uuidv7 } from "uuid";
+
+import { checkMediaFile, contentTypeFromFile, extensionFor, isImageType, MAX_IMAGE_BYTES } from "../features/vistoria/media";
+import type { CapturedPhoto, PhotoContentType, TemplateItem } from "../types";
+
+// Camada de aparelho (expo-file-system / document-picker): só orquestra; as regras vivem em media.ts.
+
+/** Copia o arquivo para a pasta de documentos do app (o cache do sistema pode ser limpo antes do envio). */
+export function importLocalFile(sourceUri: string, contentType: PhotoContentType): { uri: string; bytes: number } {
+  const folder = new Directory(Paths.document, "media");
+  if (!folder.exists) folder.create({ intermediates: true });
+  const target = new File(folder, `${uuidv7()}.${extensionFor(contentType)}`);
+  new File(sourceUri).copy(target);
+  return { uri: target.uri, bytes: target.size ?? 0 };
+}
+
+export function localFileSize(uri: string): number {
+  return new File(uri).size ?? 0;
+}
+
+/** SHA-256 do arquivo. Lê os bytes uma única vez (limite de 50 MiB do vídeo); o envio em si é por streaming. */
+export async function sha256OfFile(uri: string): Promise<string> {
+  const bytes = await new File(uri).bytes();
+  const { digest, CryptoDigestAlgorithm } = await import("expo-crypto");
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const hashed = new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, buffer));
+  return Array.from(hashed, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Monta o registro do arquivo local (já copiado para o app e conferido) para anexar ao item. */
+export async function captureLocalFile(item: Pick<TemplateItem, "code" | "type" | "label">, source: { uri: string; contentType: PhotoContentType; fileName?: string }): Promise<CapturedPhoto> {
+  const size = localFileSize(source.uri);
+  const problem = checkMediaFile(item, { contentType: source.contentType, bytes: size });
+  if (problem) throw new Error(problem);
+  const stored = importLocalFile(source.uri, source.contentType);
+  return {
+    id: uuidv7(),
+    itemCode: item.code,
+    uri: stored.uri,
+    bytes: stored.bytes,
+    sha256: await sha256OfFile(stored.uri),
+    contentType: source.contentType,
+    takenAt: new Date().toISOString(),
+    ...(source.fileName ? { fileName: source.fileName } : {}),
+  };
+}
+
+/** Abre o seletor de arquivos (PDF ou imagem). Devolve undefined se o usuário cancelar. */
+export async function pickAttachment(item: Pick<TemplateItem, "code" | "type" | "label">): Promise<CapturedPhoto | undefined> {
+  const result = await DocumentPicker.getDocumentAsync({
+    type: ["application/pdf", "image/jpeg", "image/webp", "image/png"],
+    copyToCacheDirectory: true,
+    multiple: false,
+  });
+  const asset = result.canceled ? undefined : result.assets[0];
+  if (!asset) return undefined;
+  let contentType = contentTypeFromFile(asset.mimeType, asset.name);
+  let uri = asset.uri;
+  // PNG não é aceito como anexo; imagens maiores que 2 MiB são recomprimidas antes de checar o limite.
+  if (contentType && isImageType(contentType) && (contentType === "image/png" || (asset.size ?? localFileSize(uri)) > MAX_IMAGE_BYTES)) {
+    const converted = await manipulateAsync(uri, [], { compress: 0.7, format: SaveFormat.JPEG });
+    uri = converted.uri;
+    contentType = "image/jpeg";
+  }
+  if (!contentType) throw new Error(`Formato não aceito em “${item.label}”. Envie PDF ou imagem (JPEG/WebP).`);
+  return captureLocalFile(item, { uri, contentType, fileName: asset.name });
+}
