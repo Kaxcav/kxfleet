@@ -203,6 +203,7 @@ func run() error {
 	})
 
 	opsSvc.SetPhotoFetcher(s3Client.GetBytes)
+	go opsSvc.RunPreventiveScheduler(shutdownCtx) // calculadores de preventiva no horário de ativação
 	handler, err := identity.NewMux(svc, identity.MuxDeps{
 		Catalog:       catalog.NewAPI(catSvc),
 		Checklist:     checklist.NewAPI(clSvc),

@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import type { Calculator, Plan, PreventiveRow } from "../../../lib/ops/preventive-api";
+import { OpsHttpError } from "../../../lib/ops-api";
+import {
+  buildCalculatorBody, buildPlanBody, buildRecordBody, buildRulerBody, emptyCalculatorForm, emptyPlanForm, errorText,
+  filterPlans, filterRows, formatInterval, formatRemaining, freeUnits, groupByModel, logRuleText, movePlan,
+  PLAN_NEEDS_ITEM_MESSAGE, rulesText, rulerToForm, statusColor, statusLabel, validateCalculatorForm, validatePlanForm,
+  validateRecord, validateRuler,
+} from "./logic";
+
+const plan = (over: Partial<Plan>): Plan => ({
+  id: "p1", name: "Plano 10.000", description: "", vehicle_kind: "tractor", brand_model: "", intervals: [{ unit: "km", value: 10000 }],
+  recurrent: true, interval_color: "", enabled: true, categories: [], items_count: 0, parts_count: 0, active_vehicles: 0,
+  in_use: false, created_at: "", updated_at: "", ...over,
+});
+const row = (over: Partial<PreventiveRow>): PreventiveRow => ({
+  vehicle_id: "v", vehicle_plate: "ABC1D23", fleet_number: "10", unit_name: "Matriz", plan_id: "p", plan_name: "Plano A", current_km: 0,
+  last_done_date: null, last_done_km: null, next_km: null, remaining_km: null, next_date: null, remaining_days: null,
+  status: "em_dia", decided_by: "", open_order_id: null, open_order_code: null, ...over,
+});
+
+describe("situação", () => {
+  it("usa os nomes e cores da régua", () => {
+    expect(statusLabel("perto_de_vencer")).toBe("Perto de vencer");
+    expect(statusLabel("sem_historico")).toBe("Sem histórico de preventiva");
+    expect(statusColor("prevista")).toBe("#fbbf24");
+    expect(statusColor("perto_de_vencer")).toBe("#f97316");
+    expect(statusColor("vencida")).toBe("#ef4444");
+  });
+  it("filtra a tabela pela situação e pela busca", () => {
+    const rows = [row({ status: "vencida" }), row({ status: "em_dia", vehicle_plate: "XYZ9Z99" })];
+    expect(filterRows(rows, "todos")).toHaveLength(2);
+    expect(filterRows(rows, "vencida")).toHaveLength(1);
+    expect(filterRows(rows, "todos", "xyz")).toHaveLength(1);
+  });
+});
+
+describe("restante", () => {
+  it("mostra KM e dias, e vencido quando negativo", () => {
+    expect(formatRemaining({ remaining_km: 1200, remaining_days: 12 })).toBe("1.200 km · 12 dias");
+    expect(formatRemaining({ remaining_km: -300, remaining_days: null })).toBe("Vencida há 300 km");
+    expect(formatRemaining({ remaining_km: null, remaining_days: -1 })).toBe("Vencida há 1 dia");
+    expect(formatRemaining({ remaining_km: null, remaining_days: null })).toBe("—");
+  });
+  it("formata intervalos", () => {
+    expect(formatInterval({ unit: "km", value: 10000 })).toBe("10.000 km");
+    expect(formatInterval({ unit: "months", value: 6 })).toBe("6 meses");
+  });
+});
+
+describe("régua", () => {
+  const ok = rulerToForm({ km: { planned_until: 5000, near_until: 1500 }, days: { planned_until: 45, near_until: 15 } });
+  it("aceita valores válidos e monta o corpo", () => {
+    expect(validateRuler(ok)).toEqual([]);
+    expect(buildRulerBody(ok)).toEqual({ km: { planned_until: 5000, near_until: 1500 }, days: { planned_until: 45, near_until: 15 } });
+  });
+  it("recusa Prevista menor ou igual a Perto de vencer, e não inteiros", () => {
+    expect(validateRuler({ ...ok, kmPlanned: "1500" })).toHaveLength(1);
+    expect(validateRuler({ ...ok, daysNear: "-1" })).toHaveLength(1);
+    expect(validateRuler({ ...ok, daysNear: "1,5" })).toHaveLength(1);
+  });
+});
+
+describe("última preventiva", () => {
+  it("exige data, não aceita futuro, KM quando o plano usa KM", () => {
+    expect(validateRecord({ doneAt: "", km: "" }, "2026-05-10", false)).toHaveLength(1);
+    expect(validateRecord({ doneAt: "2026-06-01", km: "" }, "2026-05-10", false)).toEqual(["A data não pode ser no futuro."]);
+    expect(validateRecord({ doneAt: "2026-05-01", km: "" }, "2026-05-10", true)).toHaveLength(1);
+    expect(validateRecord({ doneAt: "2026-05-01", km: "" }, "2026-05-10", false)).toEqual([]);
+  });
+  it("monta o corpo", () => {
+    expect(buildRecordBody("v", "p", { doneAt: "2026-05-01", km: "45000" })).toEqual({ vehicle_id: "v", plan_id: "p", done_at: "2026-05-01", km: 45000 });
+    expect(buildRecordBody("v", "p", { doneAt: "2026-05-01", km: "" }).km).toBeNull();
+  });
+});
+
+describe("planos", () => {
+  it("agrupa por modelo, com Todos os modelos primeiro e os tipos de ativo", () => {
+    const groups = groupByModel([
+      plan({ id: "1", brand_model: "Actros" }),
+      plan({ id: "2", brand_model: "", vehicle_kind: "light" }),
+      plan({ id: "3", brand_model: "Actros", vehicle_kind: "trailer" }),
+      plan({ id: "4", brand_model: "Accelo" }),
+    ]);
+    expect(groups.map((group) => group.label)).toEqual(["Todos os modelos", "Accelo", "Actros"]);
+    expect(groups[2]?.plans).toHaveLength(2);
+    expect(groups[2]?.kinds).toEqual(["Cavalo", "Carreta"]);
+  });
+  it("busca por nome ou modelo sem ligar para acento", () => {
+    const plans = [plan({ name: "Revisão", brand_model: "Actros" }), plan({ id: "2", name: "Outro" })];
+    expect(filterPlans(plans, "revisao")).toHaveLength(1);
+    expect(filterPlans(plans, "actros")).toHaveLength(1);
+    expect(filterPlans(plans, "")).toHaveLength(2);
+  });
+  it("não repete unidade", () => {
+    expect(freeUnits([{ unit: "km", value: "1" }])).toEqual(["days", "months"]);
+    expect(freeUnits([{ unit: "km", value: "1" }, { unit: "days", value: "2" }], 1)).toEqual(["days", "months"]);
+  });
+  it("valida o formulário", () => {
+    const form = emptyPlanForm();
+    expect(validatePlanForm(form)).toEqual(expect.arrayContaining(["Informe o nome do plano.", PLAN_NEEDS_ITEM_MESSAGE]));
+    form.name = "Plano";
+    form.intervals = [{ unit: "km", value: "10000" }, { unit: "km", value: "0" }];
+    expect(validatePlanForm(form)).toEqual(expect.arrayContaining(["Não repita a unidade do intervalo.", "Cada intervalo precisa de um valor maior que zero."]));
+    form.intervals = [{ unit: "km", value: "10000" }];
+    form.categories = [{ name: "", items: [{ code: "", name: "Trocar óleo", description: "", critical: false, mandatory: false, parts: [] }] }];
+    expect(validatePlanForm(form)).toEqual(["Dê um nome a cada categoria que tem apontamentos."]);
+    form.categories = [{ ...form.categories[0], name: "Motor", items: form.categories[0]?.items ?? [] }];
+    expect(validatePlanForm(form)).toEqual([]);
+  });
+  it("monta o corpo sem apontamentos vazios e com só o id da peça", () => {
+    const form = emptyPlanForm();
+    form.name = " Plano ";
+    form.intervals = [{ unit: "km", value: "10000" }];
+    form.categories = [
+      { name: "Motor", items: [
+        { code: " A1 ", name: "Trocar óleo", description: "", critical: true, mandatory: false, parts: [{ part_id: "x", name: "Óleo", sku: "O1" }] },
+        { code: "", name: "  ", description: "", critical: false, mandatory: false, parts: [] },
+      ] },
+      { name: "Vazia", items: [{ code: "", name: "", description: "", critical: false, mandatory: false, parts: [] }] },
+    ];
+    const body = buildPlanBody(form);
+    expect(body.name).toBe("Plano");
+    expect(body.categories).toHaveLength(1);
+    expect(body.categories[0]?.items).toEqual([{ code: "A1", name: "Trocar óleo", description: "", critical: true, mandatory: false, parts: [{ part_id: "x" }] }]);
+    expect(body.intervals).toEqual([{ unit: "km", value: 10000 }]);
+  });
+});
+
+describe("calculadores", () => {
+  it("valida nome, horário, filtros e planos", () => {
+    const form = emptyCalculatorForm();
+    expect(validateCalculatorForm(form)).toEqual(["Informe o nome do calculador.", "Escolha pelo menos um plano."]);
+    form.name = "Noturno";
+    form.plan_ids = ["p1"];
+    form.run_time = "25:00";
+    form.filters = [{ field: "brand", op: "eq", value: " " }];
+    expect(validateCalculatorForm(form)).toHaveLength(2);
+    form.run_time = "02:30";
+    form.filters = [{ field: "brand", op: "contains", value: " Merc " }];
+    expect(validateCalculatorForm(form)).toEqual([]);
+    expect(buildCalculatorBody(form)).toEqual({
+      name: "Noturno", enabled: true, run_time: "02:30", analysis_type: "km",
+      filters: [{ field: "brand", op: "contains", value: "Merc" }], plan_ids: ["p1"], auto_open_orders: false,
+    });
+  });
+  it("sem horário manda null (só roda manual)", () => {
+    expect(buildCalculatorBody({ ...emptyCalculatorForm(), name: "x", plan_ids: ["a"] }).run_time).toBeNull();
+  });
+  it("reordena planos", () => {
+    expect(movePlan(["a", "b", "c"], 2, -1)).toEqual(["a", "c", "b"]);
+    expect(movePlan(["a", "b"], 0, -1)).toEqual(["a", "b"]);
+  });
+  it("resume regras", () => {
+    const calc = { analysis_type: "time", plans: [{ id: "1", name: "A" }, { id: "2", name: "B" }] } as Pick<Calculator, "analysis_type" | "plans">;
+    expect(rulesText(calc)).toBe("Tempo: A, B");
+  });
+  it("mostra a regra ou a observação do log", () => {
+    expect(logRuleText({ rule: "REGRA 4 - PREVENTIVA VENCIDA", note: "" })).toBe("REGRA 4 - PREVENTIVA VENCIDA");
+    expect(logRuleText({ rule: "", note: "Sem histórico de preventiva" })).toBe("Sem histórico de preventiva");
+  });
+});
+
+describe("mensagens de erro", () => {
+  it("usa o texto do servidor quando é de regra", () => {
+    expect(errorText(new OpsHttpError("Já existe uma O.S. aberta.", 400), "x")).toBe("Já existe uma O.S. aberta.");
+    expect(errorText(new OpsHttpError("HTTP 502", 502), "Falhou.")).toBe("Falhou.");
+    expect(errorText(new Error("boom"), "Falhou.")).toBe("Falhou.");
+  });
+});
