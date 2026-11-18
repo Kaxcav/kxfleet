@@ -26,6 +26,29 @@ type Result struct {
 	Warnings     []Warning
 	// SourceID é o id do formulário na origem (para relatórios).
 	SourceID string
+	// NCCategories são as categorias de NC que o schema referencia e que
+	// precisam existir em nc_categories do tenant (rótulo = nome na origem).
+	NCCategories []NCCategoryReq
+	// VehicleFields são os campos customizados de veículo que o schema
+	// referencia em update_custom_field_code e que precisam existir em
+	// custom_field_defs (rótulo = updateCustomFieldId original). O código
+	// especial odometer_km nunca aparece aqui.
+	VehicleFields []VehicleFieldReq
+}
+
+// NCCategoryReq é uma categoria de NC exigida pelo schema.
+type NCCategoryReq struct {
+	Code  string `json:"code"`
+	Label string `json:"label"`
+}
+
+// VehicleFieldReq é um campo customizado de veículo exigido pelo schema.
+// FieldType segue o enum de custom_field_defs.field_type.
+type VehicleFieldReq struct {
+	Code      string   `json:"code"`
+	Label     string   `json:"label"`
+	FieldType string   `json:"field_type"`
+	Options   []string `json:"options,omitempty"`
 }
 
 const endCode = "$end"
@@ -36,6 +59,48 @@ type conv struct {
 	warnings  []Warning
 	keyToCode map[string]string
 	keyToPos  map[string]int
+	ncCats    []NCCategoryReq
+	vFields   []VehicleFieldReq
+}
+
+// needNC registra uma categoria de NC exigida (a primeira ocorrência define o rótulo).
+func (c *conv) needNC(code, label string) {
+	for _, x := range c.ncCats {
+		if x.Code == code {
+			return
+		}
+	}
+	if strings.TrimSpace(label) == "" {
+		label = code
+	}
+	c.ncCats = append(c.ncCats, NCCategoryReq{Code: code, Label: label})
+}
+
+// needField registra um campo customizado de veículo exigido.
+func (c *conv) needField(f VehicleFieldReq) {
+	for _, x := range c.vFields {
+		if x.Code == f.Code {
+			return
+		}
+	}
+	c.vFields = append(c.vFields, f)
+}
+
+// fieldTypeFor escolhe o field_type de custom_field_defs pelo tipo do item.
+func fieldTypeFor(item *genapi.TemplateItemDef) string {
+	switch item.Type {
+	case genapi.Decimal:
+		return "DECIMAL"
+	case genapi.Currency:
+		return "CURRENCY"
+	case genapi.Number, genapi.HourMeter, genapi.Rating:
+		return "NUMERIC"
+	case genapi.DateOnly, genapi.DateTime:
+		return "DATETIME"
+	case genapi.SingleChoice, genapi.Dropdown, genapi.OsCategory:
+		return "SINGLE_CHOICE"
+	}
+	return "TEXT"
 }
 
 func (c *conv) warn(q qctx, code, format string, args ...any) {
@@ -187,8 +252,20 @@ func convertEnvelope(e map[string]any) Result {
 			Sections: []genapi.TemplateSectionDef{{Code: "geral", Label: name, Items: items}},
 			Settings: settings,
 		},
-		Warnings: c.warnings,
+		Warnings:      c.warnings,
+		NCCategories:  sortedNC(c.ncCats),
+		VehicleFields: sortedFields(c.vFields),
 	}
+}
+
+func sortedNC(in []NCCategoryReq) []NCCategoryReq {
+	sort.Slice(in, func(i, j int) bool { return in[i].Code < in[j].Code })
+	return in
+}
+
+func sortedFields(in []VehicleFieldReq) []VehicleFieldReq {
+	sort.Slice(in, func(i, j int) bool { return in[i].Code < in[j].Code })
+	return in
 }
 
 var usageMap = map[string]string{

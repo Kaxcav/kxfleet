@@ -1,11 +1,20 @@
 // cmd/import-rabbot converte formulários da plataforma anterior (JSON) em
 // templates do kxfleet, gravando <slug>.template.json e <slug>.report.md.
-// Não grava em banco nem chama a API.
+// Sem -apply não grava em banco nem chama a API.
 //
 // Uso: import-rabbot -in <arquivo.json|diretório> -out <diretório>
+//
+// Com -apply, carrega os formulários no tenant (-tenant slug ou uuid) usando
+// DATABASE_URL_MIGRATE (como cmd/bootstrap): cria categorias de NC e campos
+// customizados que faltarem, o template e a versão em rascunho; -publish
+// publica; -dry-run mostra o que faria sem gravar. Código de saída 1 se algum
+// formulário falhar (os demais continuam).
+//
+//	import-rabbot -in forms/ -apply -tenant acme [-publish] [-dry-run] [-out dir]
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -14,6 +23,9 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	genapi "kxfleet/api/internal/gen/api"
 	"kxfleet/api/internal/rabbotimport"
@@ -33,13 +45,32 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("import-rabbot", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	in := fs.String("in", "", "arquivo .json ou diretório com formulários de origem")
-	out := fs.String("out", "", "diretório de saída (criado se não existir)")
+	out := fs.String("out", "", "diretório de saída (criado se não existir); opcional com -apply")
+	apply := fs.Bool("apply", false, "carrega os formulários no banco do tenant (DATABASE_URL_MIGRATE)")
+	tenant := fs.String("tenant", "", "slug ou uuid do tenant (obrigatório com -apply)")
+	publish := fs.Bool("publish", false, "com -apply: publica a versão carregada")
+	dryRun := fs.Bool("dry-run", false, "com -apply: mostra o que faria, sem gravar")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if *in == "" || *out == "" {
-		fmt.Fprintln(stderr, "uso: import-rabbot -in <arquivo|diretório> -out <diretório>")
+	if *in == "" {
+		fmt.Fprintln(stderr, "uso: import-rabbot -in <arquivo|diretório> -out <diretório> [-apply -tenant <slug|uuid> [-publish] [-dry-run]]")
 		return 2
+	}
+	if *apply {
+		if strings.TrimSpace(*tenant) == "" {
+			fmt.Fprintln(stderr, "erro: -apply exige -tenant <slug ou uuid>")
+			return 2
+		}
+	} else {
+		if *out == "" {
+			fmt.Fprintln(stderr, "uso: import-rabbot -in <arquivo|diretório> -out <diretório>")
+			return 2
+		}
+		if *tenant != "" || *publish || *dryRun {
+			fmt.Fprintln(stderr, "erro: -tenant, -publish e -dry-run só valem com -apply")
+			return 2
+		}
 	}
 
 	files, err := listInputs(*in)
@@ -47,15 +78,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "erro:", err)
 		return 1
 	}
-	if err := os.MkdirAll(*out, 0o755); err != nil {
-		fmt.Fprintln(stderr, "erro:", err)
-		return 1
+	if *out != "" {
+		if err := os.MkdirAll(*out, 0o755); err != nil {
+			fmt.Fprintln(stderr, "erro:", err)
+			return 1
+		}
 	}
 
 	failed := false
 	converted := 0
 	byCode := map[string]int{}
 	usedSlugs := map[string]bool{}
+	var all []rabbotimport.Result
 	for _, f := range files {
 		raw, err := os.ReadFile(f)
 		if err != nil {
@@ -70,6 +104,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 			continue
 		}
 		for _, r := range results {
+			all = append(all, r)
+			if *out == "" {
+				converted++
+				for _, w := range r.Warnings {
+					byCode[w.Code]++
+				}
+				continue
+			}
 			slug := uniqueSlug(rabbotimport.Slug(r.TemplateName), usedSlugs)
 			tf := templateFile{Name: r.TemplateName, Kind: r.Kind, Schema: r.Schema}
 			data, err := json.MarshalIndent(tf, "", "  ")
@@ -107,10 +149,80 @@ func run(args []string, stdout, stderr io.Writer) int {
 	for _, c := range codes {
 		fmt.Fprintf(stdout, "  %s: %d\n", c, byCode[c])
 	}
+	if *apply {
+		if len(all) == 0 {
+			fmt.Fprintln(stderr, "erro: nenhum formulário para carregar")
+			return 1
+		}
+		if !applyAll(*tenant, all, rabbotimport.ApplyOptions{Publish: *publish, DryRun: *dryRun}, stdout, stderr) {
+			failed = true
+		}
+	}
 	if failed {
 		return 1
 	}
 	return 0
+}
+
+// applyAll conecta com DATABASE_URL_MIGRATE (igual ao cmd/bootstrap), carrega
+// os resultados e imprime o resumo. Devolve false se algo falhou.
+func applyAll(tenant string, all []rabbotimport.Result, opts rabbotimport.ApplyOptions, stdout, stderr io.Writer) bool {
+	url := os.Getenv("DATABASE_URL_MIGRATE")
+	if url == "" {
+		fmt.Fprintln(stderr, "erro: variável de ambiente ausente: DATABASE_URL_MIGRATE")
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	conn, err := pgx.Connect(ctx, url)
+	if err != nil {
+		fmt.Fprintf(stderr, "erro: conectar: %v\n", err)
+		return false
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+
+	sums, err := rabbotimport.Apply(ctx, conn, tenant, all, opts)
+	if err != nil {
+		fmt.Fprintf(stderr, "erro: %v\n", err)
+		return false
+	}
+	return printApply(stdout, stderr, sums, opts)
+}
+
+func printApply(stdout, stderr io.Writer, sums []rabbotimport.FormSummary, opts rabbotimport.ApplyOptions) bool {
+	mode := "carga"
+	if opts.DryRun {
+		mode = "carga (DRY-RUN: nada foi gravado)"
+	}
+	fmt.Fprintf(stdout, "\n%s:\n", mode)
+	counts := map[rabbotimport.Outcome]int{}
+	cats, fields := 0, 0
+	for _, s := range sums {
+		counts[s.Outcome]++
+		cats += len(s.CategoriesCreated)
+		fields += len(s.FieldsCreated)
+		switch s.Outcome {
+		case rabbotimport.OutcomeFailed:
+			fmt.Fprintf(stdout, "  [falhou]     %s (%s): %v\n", s.TemplateName, orDash(s.SourceID), s.Err)
+			fmt.Fprintf(stderr, "erro: formulário %q: %v\n", s.TemplateName, s.Err)
+			continue
+		}
+		pub := ""
+		if s.Published {
+			pub = ", publicada"
+		}
+		fmt.Fprintf(stdout, "  [%-9s]  %s (%s): versão %d%s; %s\n", s.Outcome, s.TemplateName, orDash(s.SourceID), s.Version, pub, s.Detail)
+		if len(s.CategoriesCreated) > 0 {
+			fmt.Fprintf(stdout, "      categorias de NC criadas: %s\n", strings.Join(s.CategoriesCreated, ", "))
+		}
+		if len(s.FieldsCreated) > 0 {
+			fmt.Fprintf(stdout, "      campos customizados criados: %s\n", strings.Join(s.FieldsCreated, ", "))
+		}
+	}
+	fmt.Fprintf(stdout, "criados: %d, atualizados: %d, pulados: %d, falhas: %d; categorias criadas: %d, campos criados: %d\n",
+		counts[rabbotimport.OutcomeCreated], counts[rabbotimport.OutcomeUpdated], counts[rabbotimport.OutcomeSkipped],
+		counts[rabbotimport.OutcomeFailed], cats, fields)
+	return counts[rabbotimport.OutcomeFailed] == 0
 }
 
 func uniqueSlug(base string, used map[string]bool) string {
@@ -156,8 +268,7 @@ func report(r rabbotimport.Result) string {
 
 	byType := map[string]int{}
 	jumps := 0
-	var fields []string
-	var fixedCats []string
+	var fields, fixedCats []string
 	for _, s := range r.Schema.Sections {
 		for _, it := range s.Items {
 			byType[string(it.Type)]++
@@ -203,9 +314,30 @@ func report(r rabbotimport.Result) string {
 	}
 
 	b.WriteString("\n## Campos customizados exigidos (criar no tenant antes de publicar)\n\n")
-	writeSet(&b, fields)
-	b.WriteString("\n## Categorias de NC exigidas (devem existir em nc_categories)\n\n")
-	writeSet(&b, fixedCats)
+	if len(r.VehicleFields) == 0 && len(fields) > 0 {
+		writeSet(&b, fields) // código especial (odometer_km) ou resultado sem metadados
+	} else if len(r.VehicleFields) == 0 {
+		b.WriteString("Nenhum.\n")
+	}
+	for _, f := range r.VehicleFields {
+		line := fmt.Sprintf("- %s (%s) — rótulo %q", f.Code, f.FieldType, f.Label)
+		if len(f.Options) > 0 {
+			line += " — opções: " + strings.Join(f.Options, ", ")
+		}
+		b.WriteString(line + "\n")
+	}
+	if len(r.VehicleFields) > 0 && hasOdometer(fields) {
+		b.WriteString("- odometer_km — campo nativo do veículo (não é campo customizado)\n")
+	}
+	b.WriteString("\n## Categorias de NC exigidas (criadas em nc_categories pelo -apply se faltarem)\n\n")
+	if len(r.NCCategories) == 0 && len(fixedCats) > 0 {
+		writeSet(&b, fixedCats)
+	} else if len(r.NCCategories) == 0 {
+		b.WriteString("Nenhum.\n")
+	}
+	for _, c := range r.NCCategories {
+		fmt.Fprintf(&b, "- %s — rótulo %q\n", c.Code, c.Label)
+	}
 
 	b.WriteString("\n## Avisos\n\n")
 	if len(r.Warnings) == 0 {
@@ -247,6 +379,15 @@ func writeSet(b *strings.Builder, vals []string) {
 	for _, v := range u {
 		fmt.Fprintf(b, "- %s\n", v)
 	}
+}
+
+func hasOdometer(codes []string) bool {
+	for _, c := range codes {
+		if c == "odometer_km" {
+			return true
+		}
+	}
+	return false
 }
 
 func orDash(s string) string {

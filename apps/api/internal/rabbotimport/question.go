@@ -399,6 +399,7 @@ func (c *conv) convertQuestion(qm map[string]any, pos, idx int, code string, see
 		if ref, ok := cfg.take("categoryReference").(map[string]any); ok {
 			if nc := Slug(str(ref["name"])); nc != "" {
 				item.NcCategoryCode = ptr(nc)
+				c.needNC(nc, str(ref["name"]))
 				c.warn(q, "fixed_category_required", "categoria de NC %q precisa existir em nc_categories do tenant antes de publicar", nc)
 			}
 		}
@@ -416,7 +417,8 @@ func (c *conv) convertQuestion(qm map[string]any, pos, idx int, code string, see
 			}
 		}
 		if block {
-			fc := Slug(str(cfg.take("selectedCategoryName")))
+			fcName := str(cfg.take("selectedCategoryName"))
+			fc := Slug(fcName)
 			if fc == "" {
 				item.Type = genapi.Preview
 				cf = &genapi.TemplateItemConfig{}
@@ -424,6 +426,7 @@ func (c *conv) convertQuestion(qm map[string]any, pos, idx int, code string, see
 			} else {
 				cf.UseAsBlock = ptr(true)
 				cf.FixedCategoryCode = ptr(fc)
+				c.needNC(fc, fcName)
 				c.warn(q, "fixed_category_required", "categoria de NC %q precisa existir em nc_categories do tenant antes de publicar", fc)
 			}
 		} else {
@@ -460,6 +463,15 @@ func (c *conv) convertQuestion(qm map[string]any, pos, idx int, code string, see
 			c.warn(q, "custom_field_dropped", "updateCustomFieldId %q descartado: tipo %s não aceita atualização de campo", cu, item.Type)
 		} else {
 			item.UpdateCustomFieldCode = ptr(slug)
+			if slug != "odometer_km" {
+				vf := VehicleFieldReq{Code: slug, Label: cu, FieldType: fieldTypeFor(&item)}
+				if vf.FieldType == "SINGLE_CHOICE" && item.Options != nil {
+					for _, o := range *item.Options {
+						vf.Options = append(vf.Options, o.Label)
+					}
+				}
+				c.needField(vf)
+			}
 			c.warn(q, "custom_field_required", "campo customizado %q precisa existir no tenant antes de publicar", slug)
 		}
 	}
