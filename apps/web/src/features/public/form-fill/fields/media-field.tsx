@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Camera, CheckCircle2, FileUp, RotateCw, Trash2, Video } from "lucide-react";
 import { Button } from "ui";
-import { acceptAttribute, filesOf, mediaCountLabel, mediaLimit, mediaMin, uploadingLabel } from "../media-rules";
+import { acceptAttribute, filesOf, mediaAttachedLabel, mediaCountLabel, mediaLimit, mediaMin, uploadingLabel } from "../media-rules";
 import type { FillFile } from "../types";
 import type { FileUploads, UploadItem } from "../use-file-uploads";
 import { ErrorNote } from "../layout";
@@ -77,6 +77,6 @@ export function MediaField({ item, uploads, buttonLabel }: Props) {
     </Button>
     {notice ? <ErrorNote>{notice}</ErrorNote> : null}
     {own.length > 0 ? <ul className="mt-4 space-y-3" aria-label="Arquivos anexados">{own.map((file) => <FileRow key={file.id} file={file} item={item} uploads={uploads} />)}</ul> : null}
-    {counted > 0 ? <p className="mt-3 text-sm text-muted-foreground">{mediaCountLabel(item, counted)} anexado(s)</p> : null}
+    {counted > 0 ? <p className="mt-3 text-sm text-muted-foreground">{mediaAttachedLabel(item, counted)}</p> : null}
   </div>;
 }

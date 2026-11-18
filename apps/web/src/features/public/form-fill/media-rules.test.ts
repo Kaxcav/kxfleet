@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  acceptAttribute, ATTACHMENT_SIZE_MESSAGE, canAddMore, canRecompress, checkMediaFile, contentTypeFromFile, DEFAULT_LIMITS, mediaCountLabel,
-  mediaMaxMessage, mediaMinMessage, planScale,
-} from "./media-rules";
+import { acceptAttribute, ATTACHMENT_SIZE_MESSAGE, canAddMore, canRecompress, checkMediaFile, contentTypeFromFile, DEFAULT_LIMITS, mediaAttachedLabel, mediaCountLabel, mediaMaxMessage, mediaMinMessage, planScale } from "./media-rules";
 
 const photo = { type: "photo" as const, label: "Foto do freio" };
 const attachment = { type: "attachment" as const, label: "Laudo" };
@@ -69,5 +66,14 @@ describe("compressão de foto no navegador", () => {
     expect(canRecompress("image/jpeg", photo)).toBe(true);
     expect(canRecompress("application/pdf", attachment)).toBe(false);
     expect(canRecompress("video/mp4", video)).toBe(false);
+  });
+});
+
+describe("contagem de anexos", () => {
+  it("concorda com o tipo e com a quantidade", () => {
+    expect(mediaAttachedLabel({ type: "photo" }, 1)).toBe("1 foto anexada");
+    expect(mediaAttachedLabel({ type: "photo" }, 3)).toBe("3 fotos anexadas");
+    expect(mediaAttachedLabel({ type: "video" }, 1)).toBe("1 vídeo anexado");
+    expect(mediaAttachedLabel({ type: "attachment" }, 2)).toBe("2 arquivos anexados");
   });
 });

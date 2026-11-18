@@ -83,7 +83,8 @@ export function useFillSession({ token, form, getReceipt, onReceiptLost }: FillS
   const [answers, setAnswers] = useState<Record<string, DraftAnswer>>(initial?.answers ?? {});
   const [step, setStep] = useState<FlowStep>(initial?.step ?? { kind: "final" });
   const [returnTo, setReturnTo] = useState<string>();
-  const [stepError, setStepError] = useState<string>();
+  // O aviso vale para os arquivos daquele momento: anexar ou remover um arquivo o desfaz.
+  const [stepProblem, setStepProblem] = useState<{ message: string; fileCount: number }>();
   const [startError, setStartError] = useState<FillSession["startError"]>();
   const [submit, setSubmit] = useState<SubmitState>({ status: "idle" });
   const answersRef = useRef(answers);
@@ -91,6 +92,8 @@ export function useFillSession({ token, form, getReceipt, onReceiptLost }: FillS
 
   const uploads = useFileUploads({ token, limits: form.limits, initial: initial?.files ?? [], getReceipt, onReceiptLost });
   const { getFiles } = uploads;
+  const setStepError = (message: string | undefined) => setStepProblem(message ? { message, fileCount: getFiles().length } : undefined);
+  const stepError = stepProblem && stepProblem.fileCount === uploads.files.length ? stepProblem.message : undefined;
   useEffect(() => { answersRef.current = answers; });
 
   // --- Rascunho local ---

@@ -168,6 +168,12 @@ export function mediaCountLabel(item: Pick<FormItem, "type">, count: number): st
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** "1 foto anexada", "2 vídeos anexados": a contagem com a concordância certa. */
+export function mediaAttachedLabel(item: Pick<FormItem, "type">, count: number): string {
+  const feminine = item.type !== "video" && item.type !== "attachment";
+  return `${mediaCountLabel(item, count)} ${feminine ? "anexada" : "anexado"}${count === 1 ? "" : "s"}`;
+}
+
 /** Quantidade mínima (textos da referência: fotos = "anexar", arquivos e vídeos = "enviar"). */
 export function mediaMinMessage(item: Pick<FormItem, "type">, min: number): string {
   const verb = item.type === "attachment" || item.type === "video" ? "enviar" : "anexar";
