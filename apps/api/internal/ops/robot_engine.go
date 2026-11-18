@@ -245,6 +245,11 @@ func nullable(s string) any {
 
 // ---- histórico das O.S. (gatilho "Ordem de serviço") ----
 
+// boardStageDetail marca, no histórico, a troca de etapa do quadro DENTRO da mesma situação
+// (from_value e to_value trazem os NOMES das etapas, não os códigos de situação). O gatilho
+// "mudou de etapa" nunca confunde essa linha com mudança de situação.
+const boardStageDetail = "etapa do quadro"
+
 var robotRunMarker = regexp.MustCompile(`\[run:([0-9a-f-]{36})\]`)
 
 // sweepServiceOrderHistory lê as linhas novas de service_order_history. A primeira vez só
@@ -264,7 +269,7 @@ func (s *Service) sweepServiceOrderHistory(ctx context.Context) error {
 		}
 		rows, err := tx.Query(ctx, `
 		  select h.id::text, h.tenant_id, h.service_order_id::text, h.kind, coalesce(h.from_value, ''), coalesce(h.to_value, ''),
-		         coalesce(h.detail, ''), h.created_at
+		         coalesce(h.detail, ''), coalesce(h.stage_id::text, ''), h.created_at
 		  from service_order_history h
 		  where h.kind in ('created', 'step_changed', 'cancelled')
 		    and (h.created_at, h.id) > ($1, $2::uuid) and h.created_at < now() - interval '2 seconds'
@@ -273,14 +278,14 @@ func (s *Service) sweepServiceOrderHistory(ctx context.Context) error {
 			return err
 		}
 		type hist struct {
-			id, order, kind, from, to, detail string
-			tenant                            uuid.UUID
+			id, order, kind, from, to, detail, stage string
+			tenant                                   uuid.UUID
 			at                                time.Time
 		}
 		var list []hist
 		for rows.Next() {
 			var h hist
-			if err := rows.Scan(&h.id, &h.tenant, &h.order, &h.kind, &h.from, &h.to, &h.detail, &h.at); err != nil {
+			if err := rows.Scan(&h.id, &h.tenant, &h.order, &h.kind, &h.from, &h.to, &h.detail, &h.stage, &h.at); err != nil {
 				rows.Close()
 				return err
 			}
@@ -299,6 +304,7 @@ func (s *Service) sweepServiceOrderHistory(ctx context.Context) error {
 				}
 			}
 			events := map[string]bool{}
+			stageOnly := h.kind == "step_changed" && h.detail == boardStageDetail
 			switch {
 			case h.kind == "created":
 				events["created"] = true
@@ -306,7 +312,7 @@ func (s *Service) sweepServiceOrderHistory(ctx context.Context) error {
 				events["cancelled"] = true
 			case h.kind == "step_changed":
 				events["step_changed"] = true
-				if h.to == "completed" {
+				if !stageOnly && h.to == "completed" {
 					events["completed"] = true
 				}
 			}
@@ -323,8 +329,18 @@ func (s *Service) sweepServiceOrderHistory(ctx context.Context) error {
 				if !events[ev] {
 					return false
 				}
-				st := cfgString(cfg, "step")
-				return st == "" || st == h.to
+				st, sid := cfgString(cfg, "step"), cfgString(cfg, "stage_id")
+				if ev == "step_changed" {
+					// situação (aberta, em andamento...): só vale para mudança de situação
+					if st != "" && (stageOnly || st != h.to) {
+						return false
+					}
+					// etapa do quadro da empresa: vale para qualquer mudança que deixou a O.S. nela
+					if sid != "" && sid != h.stage {
+						return false
+					}
+				}
+				return true
 			}); err != nil {
 				return err
 			}
@@ -557,10 +573,11 @@ func (s *Service) stockSubjects(ctx context.Context, scope kxdb.Scope, level str
 }
 
 func (s *Service) preventiveSubjects(ctx context.Context, scope kxdb.Scope, cfg map[string]any) ([]stateSubject, error) {
-	statuses := map[string]string{"proxima": "proxima", "vencida": "vencida"}
 	want := map[string]bool{}
 	for _, st := range cfgStrings(cfg, "statuses") {
-		want[statuses[st]] = true
+		if code := robotPreventiveStatus(st); code != "" {
+			want[code] = true
+		}
 	}
 	plans := cfgStrings(cfg, "plan_ids")
 	overview, err := s.PreventiveOverview(ctx, scope)

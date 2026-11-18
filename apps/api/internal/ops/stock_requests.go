@@ -93,6 +93,10 @@ type StockRequest struct {
 	CreatedAt        string             `json:"created_at"`
 	Items            []StockRequestItem `json:"items"`
 	Badges           []StockBadge       `json:"badges"`
+	// AssetInfo: as até duas informações do ativo que a empresa escolheu na configuração do
+	// Almoxarifado ("Identificação do ativo"), com o valor do ativo da O.S. Vazio quando a empresa não
+	// escolheu nenhuma ou a solicitação não é de O.S. (transferência).
+	AssetInfo []StockAssetValue `json:"asset_info"`
 }
 
 // StockRequestInput abre uma solicitação.
@@ -238,6 +242,47 @@ func loadStockRequestItems(ctx context.Context, tx pgx.Tx, reqs []StockRequest) 
 	}
 	for i := range reqs {
 		reqs[i].Badges = stockRequestBadges(reqs[i])
+		reqs[i].AssetInfo = []StockAssetValue{}
+	}
+	return loadStockAssetInfo(ctx, tx, reqs, idx)
+}
+
+// loadStockAssetInfo põe em cada solicitação de O.S. as informações do ativo configuradas.
+func loadStockAssetInfo(ctx context.Context, tx pgx.Tx, reqs []StockRequest, idx map[string]int) error {
+	rows, err := tx.Query(ctx, `select id::text, vehicle_id::text from stock_requests where id = any($1::uuid[]) and vehicle_id is not null`,
+		func() []string {
+			ids := make([]string, len(reqs))
+			for i, r := range reqs {
+				ids[i] = r.ID
+			}
+			return ids
+		}())
+	if err != nil {
+		return err
+	}
+	vehicleOf := map[string]string{}
+	for rows.Next() {
+		var rid, vid string
+		if err := rows.Scan(&rid, &vid); err != nil {
+			rows.Close()
+			return err
+		}
+		vehicleOf[rid] = vid
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	byVehicle := map[string][]StockAssetValue{}
+	for rid, vid := range vehicleOf {
+		info, ok := byVehicle[vid]
+		if !ok {
+			if info, err = resolveStockAssetInfoTx(ctx, tx, vid); err != nil {
+				return err
+			}
+			byVehicle[vid] = info
+		}
+		reqs[idx[rid]].AssetInfo = info
 	}
 	return nil
 }

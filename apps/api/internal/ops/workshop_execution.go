@@ -283,9 +283,9 @@ func (s *Service) SubmitWorkshopComplementary(ctx context.Context, token string,
 			if err != nil {
 				return err
 			}
-			category := a.category
-			if category == "" {
-				category = orderCategory
+			category, err := workshopCategoryTx(ctx, tx, a.category, orderCategory)
+			if err != nil {
+				return err
 			}
 			var apptID string
 			if err := tx.QueryRow(ctx, `

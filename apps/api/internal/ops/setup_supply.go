@@ -351,12 +351,23 @@ var vehicleKindLabel = map[string]string{
 // (vazio quando o cadastro não tem o dado). O painel do almoxarifado mostra o resultado junto do
 // número da O.S. Sem configuração, devolve lista vazia. Veículo de outra empresa: ErrNotFound.
 func (s *Service) ResolveStockAssetInfo(ctx context.Context, scope kxdb.Scope, vehicleID string) ([]StockAssetValue, error) {
+	var out []StockAssetValue
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) (err error) {
+		out, err = resolveStockAssetInfoTx(ctx, tx, vehicleID)
+		return err
+	})
+	return out, err
+}
+
+// resolveStockAssetInfoTx é ResolveStockAssetInfo dentro de uma transação já aberta (a mesma que
+// monta a solicitação de peças).
+func resolveStockAssetInfoTx(ctx context.Context, tx pgx.Tx, vehicleID string) ([]StockAssetValue, error) {
 	vid, err := parseID(vehicleID)
 	if err != nil {
 		return nil, err
 	}
 	out := []StockAssetValue{}
-	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+	err = func() error {
 		var plate, fleet, brand, model, kind string
 		var year, odo *int
 		if err := tx.QueryRow(ctx, `
@@ -413,6 +424,6 @@ func (s *Service) ResolveStockAssetInfo(ctx context.Context, scope kxdb.Scope, v
 			out = append(out, StockAssetValue{Key: k, Label: opt.Label, Value: v})
 		}
 		return nil
-	})
+	}()
 	return out, err
 }

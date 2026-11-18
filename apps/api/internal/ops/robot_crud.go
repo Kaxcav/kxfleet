@@ -60,7 +60,7 @@ func (s *Service) validateRobotRefs(ctx context.Context, tx pgx.Tx, scope kxdb.S
 		}
 		return nil
 	}
-	var templates, units, plans, users []string
+	var templates, units, plans, users, labels []string
 	templates = append(templates, cfgStrings(sp.Trigger.Config, "template_ids")...)
 	plans = append(plans, cfgStrings(sp.Trigger.Config, "plan_ids")...)
 	all := append(append([]RobotNode{}, sp.Conditions...), sp.Yes...)
@@ -85,6 +85,8 @@ func (s *Service) validateRobotRefs(ctx context.Context, tx pgx.Tx, scope kxdb.S
 			users = append(users, cfgString(c, "responsible_id"), cfgString(c, "executor_id"))
 		case "send_email", "send_push", "send_notification":
 			users = append(users, cfgStrings(c, "user_ids")...)
+		case "set_label":
+			labels = append(labels, cfgString(c, "label_id"))
 		case "asset_field", "update_field":
 			code := cfgString(c, "field_code")
 			var ok bool
@@ -109,6 +111,14 @@ func (s *Service) validateRobotRefs(ctx context.Context, tx pgx.Tx, scope kxdb.S
 	}
 	if err := check("preventive_plans", plans, "Plano de preventiva não encontrado nesta empresa."); err != nil {
 		return err
+	}
+	if err := check("board_labels", labels, "Etiqueta não encontrada nesta empresa."); err != nil {
+		return err
+	}
+	if sid := cfgString(sp.Trigger.Config, "stage_id"); sid != "" {
+		if err := check("board_stages", []string{sid}, "Etapa do quadro não encontrada nesta empresa."); err != nil {
+			return err
+		}
 	}
 	for _, u := range uniq(users) {
 		if err := requireActiveMember(ctx, tx, scope, u, "O usuário escolhido"); err != nil {
@@ -262,19 +272,22 @@ func (s *Service) DuplicateRobot(ctx context.Context, scope kxdb.Scope, id strin
 // ---- opções do editor e modelos ----
 
 type RobotCatalog struct {
-	Forms         []catalogForm  `json:"forms"`
-	Steps         []labelValue   `json:"steps"`
-	Users         []catalogUser  `json:"users"`
-	Roles         []labelValue   `json:"roles"`
-	CustomFields  []catalogField `json:"custom_fields"`
-	Units         []catalogRef   `json:"units"`
-	OSCategories  []string       `json:"os_categories"`
-	OSKinds       []labelValue   `json:"os_kinds"`
-	Criticalities []labelValue   `json:"criticalities"`
-	Plans         []catalogRef   `json:"preventive_plans"`
-	Operators     []labelValue   `json:"operators"`
-	Placeholders  []catalogToken `json:"placeholders"`
-	Limits        map[string]int `json:"limits"`
+	Forms              []catalogForm  `json:"forms"`
+	Steps              []labelValue   `json:"steps"`
+	Users              []catalogUser  `json:"users"`
+	Roles              []labelValue   `json:"roles"`
+	CustomFields       []catalogField `json:"custom_fields"`
+	Units              []catalogRef   `json:"units"`
+	OSCategories       []string       `json:"os_categories"`
+	OSKinds            []labelValue   `json:"os_kinds"`
+	Criticalities      []labelValue   `json:"criticalities"`
+	Plans              []catalogRef   `json:"preventive_plans"`
+	Stages             []catalogStage `json:"stages"`
+	Labels             []catalogLabel `json:"labels"`
+	PreventiveStatuses []labelValue   `json:"preventive_statuses"`
+	Operators          []labelValue   `json:"operators"`
+	Placeholders       []catalogToken `json:"placeholders"`
+	Limits             map[string]int `json:"limits"`
 }
 
 type catalogForm struct {
@@ -302,6 +315,17 @@ type catalogRef struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
 }
+type catalogStage struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Step  string `json:"step"`
+	Color string `json:"color"`
+}
+type catalogLabel struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
 type catalogToken struct {
 	Token string `json:"token"`
 	Label string `json:"label"`
@@ -311,6 +335,7 @@ func (s *Service) RobotCatalog(ctx context.Context, scope kxdb.Scope) (RobotCata
 	cat := RobotCatalog{
 		Forms: []catalogForm{}, Users: []catalogUser{}, CustomFields: []catalogField{}, Units: []catalogRef{},
 		OSCategories: []string{}, Plans: []catalogRef{}, Operators: robotOperators,
+		Stages: []catalogStage{}, Labels: []catalogLabel{}, PreventiveStatuses: robotPreventiveStatuses,
 		Steps: []labelValue{{"open", "Aberta"}, {"in_progress", "Em andamento"}, {"waiting_parts", "Aguardando peças"},
 			{"waiting_approval", "Aguardando aprovação"}, {"completed", "Concluída"}},
 		Roles:         []labelValue{{"tenant_admin", "Administrador"}, {"manager", "Gestor"}, {"viewer", "Consulta"}},
@@ -402,7 +427,37 @@ func (s *Service) RobotCatalog(ctx context.Context, scope kxdb.Scope) (RobotCata
 		}); err != nil {
 			return err
 		}
-		return queryInto(ctx, tx, `select distinct category from service_orders where btrim(category) <> '' order by 1`, nil, func(r pgx.Rows) error {
+		// empresa criada depois da migration ainda não tem etapas: o quadro as semeia na primeira abertura
+		if _, err := ensureStages(ctx, tx, scope); err != nil {
+			return err
+		}
+		if err := queryInto(ctx, tx, `select id::text, name, step, color from board_stages order by position, id`, nil, func(r pgx.Rows) error {
+			var st catalogStage
+			if err := r.Scan(&st.ID, &st.Name, &st.Step, &st.Color); err != nil {
+				return err
+			}
+			cat.Stages = append(cat.Stages, st)
+			return nil
+		}); err != nil {
+			return err
+		}
+		if err := queryInto(ctx, tx, `select id::text, name, color from board_labels order by lower(name)`, nil, func(r pgx.Rows) error {
+			var l catalogLabel
+			if err := r.Scan(&l.ID, &l.Name, &l.Color); err != nil {
+				return err
+			}
+			cat.Labels = append(cat.Labels, l)
+			return nil
+		}); err != nil {
+			return err
+		}
+		// categorias: as da configuração de Ordem de Serviço (ativas) e as que já estão em uso
+		return queryInto(ctx, tx, `
+		  select name from (
+		    select name, 0 as o from os_setup_categories where active
+		    union
+		    select distinct category, 1 from service_orders where btrim(category) <> ''
+		  ) c group by name order by min(o), lower(name)`, nil, func(r pgx.Rows) error {
 			var c string
 			if err := r.Scan(&c); err != nil {
 				return err

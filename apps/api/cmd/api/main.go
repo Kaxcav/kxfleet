@@ -164,6 +164,14 @@ func run() error {
 	accessSvc := access.NewService(pools)
 	opsSvc := ops.NewService(pools, fieldKey, cfg.FieldKeyVersion, emailSender)
 	opsSvc.SetPolicy(accessSvc)
+	// oficina: e-mail e armazenamento ligados antes de qualquer rotina que os use
+	opsSvc.SetWorkshopDeps(ops.WorkshopDeps{WebOrigin: cfg.WebOrigin, Mailer: notifSvc, Storage: s3Client})
+	// limpeza diária dos arquivos enviados pela oficina e nunca usados (mesmo desenho da de
+	// formulário por link; registrada antes de RunTickers)
+	metricsSvc.AddDailyTask("workshop_files", func(ctx context.Context) error {
+		_, err := opsSvc.CleanupAbandonedWorkshopFiles(ctx, time.Now())
+		return err
+	})
 
 	runner := metrics.NewRunner(pools, metricsSvc, alertEngine, notifSvc, opsSvc.RobotConsumer(), opsSvc.IntegrationConsumer())
 	runner.AddVolatile(metricsSvc.NewSSEForwarder())
@@ -205,7 +213,6 @@ func run() error {
 
 	opsSvc.SetPhotoFetcher(s3Client.GetBytes)
 	go opsSvc.RunPreventiveScheduler(shutdownCtx) // calculadores de preventiva no horário de ativação
-	opsSvc.SetWorkshopDeps(ops.WorkshopDeps{WebOrigin: cfg.WebOrigin, Mailer: notifSvc, Storage: s3Client})
 	handler, err := identity.NewMux(svc, identity.MuxDeps{
 		Catalog:       catalog.NewAPI(catSvc),
 		Checklist:     checklist.NewAPI(clSvc),

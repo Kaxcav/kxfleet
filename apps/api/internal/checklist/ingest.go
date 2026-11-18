@@ -22,6 +22,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"kxfleet/api/internal/access"
+	"kxfleet/api/internal/ops"
+	kxdb "kxfleet/api/internal/platform/db"
 	genapi "kxfleet/api/internal/gen/api"
 	dbgen "kxfleet/api/internal/gen/db"
 	"kxfleet/api/internal/platform/events"
@@ -787,9 +789,11 @@ func (s *Service) insertChecklistServiceOrder(ctx context.Context, tx pgx.Tx, q 
 	if cl.OdometerKm != nil {
 		odometer = int32(*cl.OdometerKm)
 	}
+	// regra de categoria (configuração de Ordem de Serviço): a categoria vira o nome cadastrado
+	// quando bate e nunca recusa (a ingestão é caminho crítico e idempotente)
 	so, err := q.InsertAutoServiceOrder(ctx, dbgen.InsertAutoServiceOrderParams{
 		TenantID: tenantID, VehicleID: primary.ID, UnitID: primary.UnitID,
-		Category: plan.Category, Title: serviceOrderTitle(templateName, primary.Plate),
+		Category: ops.SoftCategoryTx(ctx, tx, plan.Category), Title: serviceOrderTitle(templateName, primary.Plate),
 		OdometerKm: odometer, ChecklistID: &checklistID,
 	})
 	if err != nil {
@@ -802,7 +806,7 @@ func (s *Service) insertChecklistServiceOrder(ctx context.Context, tx pgx.Tx, q 
 		}
 		if err := q.InsertServiceOrderAppointment(ctx, dbgen.InsertServiceOrderAppointmentParams{
 			TenantID: tenantID, ServiceOrderID: so.ID, Name: ap.Name, Description: pgTxt(ap.Description),
-			Category: ap.Category, Critical: ap.Critical, ChecklistID: &checklistID,
+			Category: ops.SoftCategoryTx(ctx, tx, ap.Category), Critical: ap.Critical, ChecklistID: &checklistID,
 			ChecklistItemCode: pgTxt(ap.ItemCode), NcID: ncID,
 		}); err != nil {
 			return "", fmt.Errorf("ingest: gravar apontamento da O.S.: %w", err)
@@ -814,6 +818,7 @@ func (s *Service) insertChecklistServiceOrder(ctx context.Context, tx pgx.Tx, q 
 	}); err != nil {
 		return "", fmt.Errorf("ingest: histórico da O.S.: %w", err)
 	}
+	ops.ApplyCategoryRuleSafeTx(ctx, tx, kxdb.Scope{TenantID: tenantID, UserID: who.UserID}, so.ID.String())
 	// mesmo evento da O.S. aberta pela não conformidade: a ficha do ativo, as notificações e
 	// os robôs passam a enxergar também a O.S. que nasceu do aplicativo
 	if err := events.Emit(ctx, tx, events.Event{

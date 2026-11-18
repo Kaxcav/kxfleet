@@ -51,6 +51,9 @@ var (
 		"send_push":           "Push no app",
 		"send_notification":   "Notificação interna",
 		"stock_replenishment": "Gerar pedido de reposição",
+		"add_task":            "Adicionar tarefa",
+		"set_label":           "Marcar etiqueta",
+		"set_delivery":        "Data de entrega",
 	}
 	robotOperators = []labelValue{
 		{"eq", "Igual a"}, {"neq", "Diferente de"}, {"contains", "Contém"}, {"not_contains", "Não contém"},
@@ -62,7 +65,23 @@ var (
 	robotRoleValues   = []string{"tenant_admin", "manager", "viewer"}
 	robotTimeRE       = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 	robotFieldSources = []string{"fixed", "plate", "checklist_datetime", "checklist_answer"}
+	// situações da régua da preventiva que o gatilho oferece (as mesmas da tela de Preventiva)
+	robotPreventiveStatuses = []labelValue{{"prevista", "Prevista"}, {"perto_de_vencer", "Perto de vencer"}, {"vencida", "Vencida"}}
 )
+
+// robotPreventiveStatus converte o código gravado nos robôs antigos ("proxima" = perto de vencer)
+// para o código da régua. Devolve "" para um código desconhecido.
+func robotPreventiveStatus(s string) string {
+	if s == "proxima" {
+		return preventivePerto
+	}
+	for _, o := range robotPreventiveStatuses {
+		if o.Value == s {
+			return s
+		}
+	}
+	return ""
+}
 
 type labelValue struct {
 	Value string `json:"value"`
@@ -174,6 +193,16 @@ func validateTriggerConfig(n RobotNode) error {
 				return friendly("Etapa do gatilho inválida.")
 			}
 		}
+		// stage_id: a etapa do quadro da empresa (a que a pessoa vê no Kanban); é a forma que a tela
+		// oferece. "step" (a situação) continua aceito para os robôs já salvos.
+		if sid := cfgString(c, "stage_id"); sid != "" {
+			if ev != "step_changed" {
+				return friendly("A etapa só vale para o gatilho \"mudou de etapa\".")
+			}
+			if _, err := uuid.Parse(sid); err != nil {
+				return friendly("Etapa do gatilho inválida.")
+			}
+		}
 	case "schedule":
 		if !robotTimeRE.MatchString(cfgString(c, "time")) {
 			return friendly("Informe a hora da repetição no formato 08:00.")
@@ -189,7 +218,7 @@ func validateTriggerConfig(n RobotNode) error {
 			return friendly("Escolha ao menos uma situação do plano de preventiva.")
 		}
 		for _, s := range sts {
-			if s != "proxima" && s != "vencida" {
+			if robotPreventiveStatus(s) == "" {
 				return friendly("Situação do plano de preventiva inválida.")
 			}
 		}
@@ -392,6 +421,29 @@ func validateActionConfig(trigger string, n RobotNode) error {
 		if strings.TrimSpace(cfgString(c, "title")) == "" || strings.TrimSpace(cfgString(c, "body")) == "" {
 			return friendly("Informe o título e o texto da mensagem.")
 		}
+	case "add_task":
+		if strings.TrimSpace(cfgString(c, "title")) == "" {
+			return friendly("Escreva a tarefa que o robô vai acrescentar ao card.")
+		}
+		if len([]rune(cfgString(c, "title"))) > 200 {
+			return friendly("A tarefa pode ter no máximo 200 caracteres.")
+		}
+		if _, has := c["due_days"]; has {
+			if d := cfgInt(c, "due_days"); d < 0 || d > 365 {
+				return friendly("O prazo da tarefa deve ficar entre 0 e 365 dias.")
+			}
+		}
+	case "set_label":
+		if _, err := uuid.Parse(cfgString(c, "label_id")); err != nil {
+			return friendly("Escolha a etiqueta.")
+		}
+	case "set_delivery":
+		if _, has := c["days"]; !has {
+			return friendly("Informe em quantos dias o card deve ser entregue.")
+		}
+		if d := cfgInt(c, "days"); d < 0 || d > 365 {
+			return friendly("A data de entrega deve ficar entre 0 e 365 dias a partir de agora.")
+		}
 	case "stock_replenishment":
 	}
 	return nil
@@ -406,7 +458,7 @@ func validateActionOrder(sp robotSpec) error {
 			switch a.Type {
 			case "add_card":
 				hasCard = true
-			case "move_card", "assign_member", "set_criticality":
+			case "move_card", "assign_member", "set_criticality", "add_task", "set_label", "set_delivery":
 				if !hasCard {
 					return friendly("\"" + robotActionLabel[a.Type] + "\" precisa de uma O.S.: use o gatilho \"Ordem de serviço\" ou ponha um \"Adicionar card\" antes.")
 				}
@@ -428,6 +480,18 @@ func normalizeRobotNodes(sp robotSpec) []RobotNode {
 			cfg["branch"] = nodeBranch(n)
 		} else {
 			delete(cfg, "branch")
+		}
+		if kind == "trigger" && n.Type == "preventive_plan" {
+			// código antigo "proxima" vira "perto_de_vencer"; sem repetir
+			var sts []any
+			seen := map[string]bool{}
+			for _, x := range cfgStrings(cfg, "statuses") {
+				if c := robotPreventiveStatus(x); c != "" && !seen[c] {
+					seen[c] = true
+					sts = append(sts, c)
+				}
+			}
+			cfg["statuses"] = sts
 		}
 		return RobotNode{NodeKey: key, NodeKind: kind, Type: n.Type, Label: robotStepLabel(kind, n.Type),
 			Config: cfg, ParentKeys: []string{}, ChildrenKeys: []string{}}
@@ -508,13 +572,17 @@ func robotSummary(sp robotSpec) string {
 			label += " (chegou ao ponto de reposição)"
 		}
 	case "preventive_plan":
-		label += " (perto de vencer ou vencida)"
-		if s := cfgStrings(c, "statuses"); len(s) == 1 {
-			if s[0] == "proxima" {
-				label = "Plano de preventiva (perto de vencer)"
-			} else {
-				label = "Plano de preventiva (vencida)"
+		var names []string
+		for _, o := range robotPreventiveStatuses {
+			for _, st := range cfgStrings(c, "statuses") {
+				if robotPreventiveStatus(st) == o.Value {
+					names = append(names, strings.ToLower(o.Label))
+					break
+				}
 			}
+		}
+		if len(names) > 0 {
+			label += " (" + strings.Join(names, ", ") + ")"
 		}
 	case "nonconformity":
 		if cfgString(c, "severity") == "critical" {
