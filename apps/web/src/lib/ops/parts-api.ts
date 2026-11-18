@@ -74,7 +74,7 @@ export const partsApi = {
   deleteList: (id: string) =>
     requestOpsStrict<{ deleted: boolean }>(`/ops/part-lists/${enc(id)}`, { method: "DELETE" }),
 
-  listRequests: () => requestOpsStrict<{ items: PartRequestRow[] }>("/ops/parts/requests"),
+  listRequests: () => requestOpsStrict<{ items: PartRequestRow[] }>("/ops/parts-catalog/requests"),
   createRequest: (body: { part_id: string; vehicle_id: string; vehicle_plate: string; unit_id?: string; quantity: number }) =>
     requestOpsStrict<PartRequestItem>("/ops/parts/requests", { method: "POST", body: JSON.stringify(body) }),
   approveRequest: (id: string) =>

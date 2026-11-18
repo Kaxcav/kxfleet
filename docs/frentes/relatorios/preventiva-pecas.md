@@ -34,7 +34,7 @@ Acesso por módulo: `/ops/preventive/**`, `/ops/parts-catalog/**`, `/ops/part-li
 ### Peças
 - `PATCH /parts-catalog/{id}` (parcial), `DELETE /parts-catalog/{id}` (400 com o que usa a peça), `GET /parts-catalog/{id}/usage` -> `{requests, stock_items, acquisition_items, part_lists, plan_items, in_use}`
 - `GET/POST /part-lists`, `GET/PATCH/DELETE /part-lists/{id}`. Lista: `{id, title, kind cavalo|carreta, items_count, created_by_name, updated_by_name, created_at, updated_at, items:[{part_id, sku, name, quantity}]}`. `PATCH {title?, kind?, items?}`: Renomear é só `title`; `items` substitui tudo.
-- `GET /parts/requests` -> `{items:[PartRequestItem + approved_by_name, approved_at, rejected_by_name, rejected_at, rejection_reason, received_by_name, received_at]}`
+- `GET /parts-catalog/requests` -> `{items:[PartRequestItem + approved_by_name, approved_at, rejected_by_name, rejected_at, rejection_reason, received_by_name, received_at]}`
 - `POST /parts/requests/{id}/approve` | `/reject {reason}` | `/receive`. pendente -> aprovada ou rejeitada; aprovada -> recebida. Fora da ordem: 400 "Este pedido não pode ser ... porque está ...". Receber só muda a situação (não mexe no saldo do estoque).
 
 ## Tabelas (migrations 0075 a 0079, todas com RLS e down)
@@ -65,7 +65,7 @@ Acesso por módulo: `/ops/preventive/**`, `/ops/parts-catalog/**`, `/ops/part-li
 - Site: `ops-api.ts` e `router.tsx` não editados (as sub-áreas são abas dentro da página). `opsApi.listPreventive` e `preventiveStatusMatches` em `ops-api.ts`/`module-utils.ts` ficaram sem uso.
 
 ## Pedidos a outras áreas
-- `GET /ops/parts/requests` e `GET /ops/parts-catalog/{id}/usage` não têm regra de GET em `access/routes.go` para o módulo Peças (só POST em `/ops/parts/**`; `/ops/parts-catalog/**` cobre o usage). Sugestão: `{"GET", "/ops/parts/**", anyOf(KeyPecas, KeyAlmoxarifado)}`.
+- A lista de pedidos é `GET /parts-catalog/requests` (e não `/parts/requests`) de propósito: `access/routes.go` só tem regra de POST em `/ops/parts/**`, e o teste `TestEveryOpsRouteIsClassified` exige regra para toda rota nova. Se preferirem o nome mais natural, acrescentar `{"GET", "/ops/parts/**", anyOf(KeyPecas, KeyAlmoxarifado)}`.
 - `internal/demo/seed_ops.go` apaga `parts_catalog`; as chaves novas para a peça têm `on delete cascade`, então o reset do demo não trava.
 
 ## Fora do escopo / não feito
@@ -74,6 +74,6 @@ Acesso por módulo: `/ops/preventive/**`, `/ops/parts-catalog/**`, `/ops/part-li
 
 ## Verificação (resultado real)
 - `go build ./... && go vet ./...`: sem erros.
-- `go test ./internal/ops/ -run 'TestPreventiveV2|TestPartsV2'`: ok (testcontainers Postgres 17). Cobre: classificação nas quatro situações (unitário, 17 casos, e pelo banco), régua da empresa e padrão, planos (validação, criar com peças, editar, duplicar, ativar, excluir com e sem histórico), registro à mão, O.S. com apontamentos do plano e vínculo, conclusão gravando a última feita, calculador (log por ativo com as quatro regras, nota de sem histórico, O.S. aberta sem duplicar, tipo Tempo, filtro), execução no horário (uma vez por dia, fuso), migração com dados antigos (up, down, up), rotas (papel e prevalência das novas), isolamento entre empresas em todas as operações, peças (editar, excluir só sem uso, listas, passagens do pedido com quem e quando).
+- `go test ./internal/ops/ ./internal/access/`: ok (ops 350 s, access 54 s; pacote inteiro, não só os novos), inclusive `TestEveryOpsRouteIsClassified`. Testes novos (`TestPreventiveV2*`, `TestPartsV2*`, testcontainers Postgres 17). Cobre: classificação nas quatro situações (unitário, 17 casos, e pelo banco), régua da empresa e padrão, planos (validação, criar com peças, editar, duplicar, ativar, excluir com e sem histórico), registro à mão, O.S. com apontamentos do plano e vínculo, conclusão gravando a última feita, calculador (log por ativo com as quatro regras, nota de sem histórico, O.S. aberta sem duplicar, tipo Tempo, filtro), execução no horário (uma vez por dia, fuso), migração com dados antigos (up, down, up), rotas (papel e prevalência das novas), isolamento entre empresas em todas as operações, peças (editar, excluir só sem uso, listas, passagens do pedido com quem e quando).
 - `apps/web`: `npm run typecheck` ok; `npm run lint` ok (inclui check-colors); `npx vitest run`: 58 arquivos, 573 testes passando (inclui os novos de `preventiva/` e `pecas/`).
 - Não verificado: telas no navegador (nada foi aberto), integração real site x servidor (o site foi escrito contra o contrato; os testes do servidor cobrem as rotas, não o site), disparo do agendador dentro do processo `cmd/api` (testei `RunDuePreventiveCalculators`; o laço de 1 minuto só chama essa função).

@@ -155,7 +155,7 @@ func (a *API) mountPreventiveAndParts(r chi.Router) {
 	r.Delete("/part-lists/{id}", handle(200, func(c *call) (any, error) {
 		return map[string]any{"deleted": true}, svc.DeletePartList(c.ctx, c.scope, c.id())
 	}))
-	get("/parts/requests", func(c *call) (any, error) { return items(svc.ListPartRequests(c.ctx, c.scope)) })
+	get("/parts-catalog/requests", func(c *call) (any, error) { return items(svc.ListPartRequests(c.ctx, c.scope)) })
 	r.Post("/parts/requests/{id}/approve", handle(200, func(c *call) (any, error) { return svc.ApprovePartRequest(c.ctx, c.scope, c.id()) }))
 	r.Post("/parts/requests/{id}/reject", handle(200, func(c *call) (any, error) {
 		var in struct {
