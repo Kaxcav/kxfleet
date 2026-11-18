@@ -1328,6 +1328,12 @@ const TemplatePage: z.ZodType<TemplatePage> = z
 const TemplateInput: z.ZodType<TemplateInput> = z
   .object({ name: z.string(), kind: TemplateKind })
   .passthrough();
+const UserTemplateAccess = z
+  .object({
+    mode: z.string(),
+    template_ids: z.array(z.string().uuid()).optional(),
+  })
+  .passthrough();
 const TemplateVersionStatus = z.enum(["draft", "published", "superseded"]);
 const ItemType = z.enum([
   "ok_nok",
@@ -2042,6 +2048,7 @@ export const schemas = {
   Template,
   TemplatePage,
   TemplateInput,
+  UserTemplateAccess,
   TemplateVersionStatus,
   ItemType,
   LgpdClassification,
@@ -3638,6 +3645,32 @@ const endpoints = makeApi([
     ],
   },
   {
+    method: "get",
+    path: "/templates/:id",
+    alias: "getTemplate",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "id",
+        type: "Path",
+        schema: z.string().uuid(),
+      },
+    ],
+    response: Template,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 404,
+        description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
     method: "post",
     path: "/templates/:id/archive",
     alias: "archiveTemplate",
@@ -4319,6 +4352,73 @@ const endpoints = makeApi([
       },
     ],
     response: z.void(),
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+      {
+        status: 404,
+        description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "get",
+    path: "/users/:id/template-access",
+    alias: "getUserTemplateAccess",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "id",
+        type: "Path",
+        schema: z.string().uuid(),
+      },
+    ],
+    response: UserTemplateAccess,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
+        schema: z.void(),
+      },
+      {
+        status: 404,
+        description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "put",
+    path: "/users/:id/template-access",
+    alias: "setUserTemplateAccess",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "body",
+        type: "Body",
+        schema: UserTemplateAccess,
+      },
+      {
+        name: "id",
+        type: "Path",
+        schema: z.string().uuid(),
+      },
+    ],
+    response: UserTemplateAccess,
     errors: [
       {
         status: 401,

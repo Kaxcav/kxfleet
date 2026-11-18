@@ -539,6 +539,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lê um template de checklist do tenant */
+        get: operations["getTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{id}/template-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lê quais formulários o usuário pode preencher no app */
+        get: operations["getUserTemplateAccess"];
+        /** Define quais formulários o usuário pode preencher no app (admin) */
+        put: operations["setUserTemplateAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/templates/{id}/versions": {
         parameters: {
             query?: never;
@@ -1761,6 +1796,16 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        /**
+         * @description Quais formulários (templates) o usuário enxerga no app para preencher.
+         *     Sem registro, o usuário tem acesso a todos (comportamento original).
+         */
+        UserTemplateAccess: {
+            /** @description all_templates (todos; padrão), selected_templates (só os de template_ids) ou no_templates (nenhum) */
+            mode: string;
+            /** @description Usado quando mode = selected_templates */
+            template_ids?: string[];
+        };
         TemplateVersionList: {
             items: components["schemas"]["TemplateVersion"][];
         };
@@ -1811,7 +1856,8 @@ export interface components {
             /**
              * @description Resposta estruturada. os_appointment: {"appointments":[{"code","label"?,"ok":bool,"note"?}],
              *     "description"?} — answer é nok quando algum apontamento tem ok=false.
-             *     part_items e change_operation: objeto livre (até 8 KiB)
+             *     part_items: {"items":[{"description","quantity":number,"code"?}]} (até 8 KiB).
+             *     change_operation: {"operation","checklist"} (textos livres)
              */
             value_json?: {
                 [key: string]: unknown;
@@ -3531,6 +3577,87 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getUserTemplateAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acesso do usuário a formulários */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserTemplateAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    setUserTemplateAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserTemplateAccess"];
+            };
+        };
+        responses: {
+            /** @description Acesso gravado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserTemplateAccess"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["Problem"];
         };
     };

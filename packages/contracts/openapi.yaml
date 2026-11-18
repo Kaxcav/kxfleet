@@ -1028,6 +1028,77 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
 
+  /templates/{id}:
+    get:
+      operationId: getTemplate
+      tags: [catalog]
+      summary: Lê um template de checklist do tenant
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Template
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Template"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /users/{id}/template-access:
+    get:
+      operationId: getUserTemplateAccess
+      tags: [catalog]
+      summary: Lê quais formulários o usuário pode preencher no app
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Acesso do usuário a formulários
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserTemplateAccess"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setUserTemplateAccess
+      tags: [catalog]
+      summary: Define quais formulários o usuário pode preencher no app (admin)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UserTemplateAccess"
+      responses:
+        "200":
+          description: Acesso gravado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserTemplateAccess"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
   /templates/{id}/versions:
     get:
       operationId: listTemplateVersions
@@ -3449,6 +3520,22 @@ components:
         created_at:
           type: string
           format: date-time
+    UserTemplateAccess:
+      type: object
+      required: [mode]
+      description: |
+        Quais formulários (templates) o usuário enxerga no app para preencher.
+        Sem registro, o usuário tem acesso a todos (comportamento original).
+      properties:
+        mode:
+          type: string
+          description: "all_templates (todos; padrão), selected_templates (só os de template_ids) ou no_templates (nenhum)"
+        template_ids:
+          type: array
+          description: Usado quando mode = selected_templates
+          items:
+            type: string
+            format: uuid
     TemplateVersionList:
       type: object
       required: [items]
@@ -3567,7 +3654,8 @@ components:
           description: |
             Resposta estruturada. os_appointment: {"appointments":[{"code","label"?,"ok":bool,"note"?}],
             "description"?} — answer é nok quando algum apontamento tem ok=false.
-            part_items e change_operation: objeto livre (até 8 KiB)
+            part_items: {"items":[{"description","quantity":number,"code"?}]} (até 8 KiB).
+            change_operation: {"operation","checklist"} (textos livres)
         confidential:
           type: boolean
           description: Marcação de sigilo em runtime pelo vistoriador (soma-se à do template)

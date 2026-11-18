@@ -134,6 +134,18 @@ func (unimplementedStrict) ListTemplateVersions(ctx context.Context, request gen
 	return nil, errNotImplemented
 }
 
+func (unimplementedStrict) GetTemplate(ctx context.Context, request genapi.GetTemplateRequestObject) (genapi.GetTemplateResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplementedStrict) GetUserTemplateAccess(ctx context.Context, request genapi.GetUserTemplateAccessRequestObject) (genapi.GetUserTemplateAccessResponseObject, error) {
+	return nil, errNotImplemented
+}
+
+func (unimplementedStrict) SetUserTemplateAccess(ctx context.Context, request genapi.SetUserTemplateAccessRequestObject) (genapi.SetUserTemplateAccessResponseObject, error) {
+	return nil, errNotImplemented
+}
+
 func (unimplementedStrict) CreateTemplate(ctx context.Context, request genapi.CreateTemplateRequestObject) (genapi.CreateTemplateResponseObject, error) {
 	return nil, errNotImplemented
 }
