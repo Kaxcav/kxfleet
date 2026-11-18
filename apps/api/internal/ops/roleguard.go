@@ -60,6 +60,19 @@ func opsRequiredLevel(method, subpath string) opsLevel {
 	return opsWrite
 }
 
+// RequiredRoleLabel diz, em palavras, o perfil mínimo que pode chamar uma rota /ops. É a mesma
+// regra que o guarda aplica; existe para a documentação de referência ser gerada do código.
+func RequiredRoleLabel(method, subpath string) string {
+	switch opsRequiredLevel(method, subpath) {
+	case opsRead:
+		return "consulta (viewer), gestor ou administrador"
+	case opsWrite:
+		return "gestor ou administrador"
+	default:
+		return "administrador"
+	}
+}
+
 // isSingleResource: o caminho é exatamente prefixo + um id (ex.: /robots/{id}), sem subcaminho.
 func isSingleResource(path, prefix string) bool {
 	rest, ok := strings.CutPrefix(path, prefix)
