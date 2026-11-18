@@ -171,7 +171,7 @@ export function AlmoxarifadoPage() {
             const level = item.reorder_point > 0 ? Math.min(100, (item.balance / item.reorder_point) * 100) : 100;
             return <TableRow key={item.id}>
               <TableCell><Checkbox aria-label={`Selecionar ${item.name}`} checked={selectedIds.includes(item.id)} onCheckedChange={(checked) => toggleItem(item.id, checked === true)} /></TableCell>
-              <TableCell><div className="flex items-center gap-2"><strong>{item.name}</strong><Badge variant="outline">Classe {item.abc_curve}</Badge></div><span className="block font-mono text-xs text-muted-foreground">{item.sku} · {item.unit_name}</span><span className="mt-1 block text-xs text-muted-foreground">{plural(item.reserved, "reservada", "reservadas")} · {formatCurrency(item.unit_cost)}/un.</span></TableCell>
+              <TableCell><div className="flex items-center gap-2"><strong>{item.name}</strong><Badge variant="outline">Curva {item.abc_curve}</Badge></div><span className="block font-mono text-xs text-muted-foreground">{item.sku} · {item.unit_name}</span><span className="mt-1 block text-xs text-muted-foreground">{plural(item.reserved, "reservada", "reservadas")} · {formatCurrency(item.unit_cost)}/un.</span></TableCell>
               <TableCell><span className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium"><MapPin className="size-4 text-muted-foreground" aria-hidden="true" />{item.aisle} · {item.shelf} · {item.bin}</span></TableCell>
               <TableCell><span className="font-mono text-xs">{item.qr_code}</span>{item.label_printed_at ? <span className="mt-1 block text-xs text-muted-foreground">Impressa em {formatDateTime(item.label_printed_at)}</span> : <span className="mt-1 block text-xs text-muted-foreground">Etiqueta pendente</span>}</TableCell>
               <TableCell><div className="min-w-24"><span className="font-mono font-medium tabular-nums">{item.balance} un.</span><Progress className="mt-2" value={level} aria-label={`Saldo de ${item.name}: ${item.balance} unidades`} /></div></TableCell>
@@ -181,10 +181,10 @@ export function AlmoxarifadoPage() {
           })}</TableBody></Table>}</CardContent>
         </Card>
         <Card>
-          <CardHeader><CardTitle>Itens por valor em estoque (A, B, C)</CardTitle><CardDescription>Quanto cada classe pesa no valor do estoque do recorte. A classe A reúne os itens de maior valor.</CardDescription></CardHeader>
+          <CardHeader><CardTitle>Itens por valor em estoque (A, B, C)</CardTitle><CardDescription>Quanto cada curva pesa no valor do estoque do recorte. A curva A reúne os itens de maior valor.</CardDescription></CardHeader>
           <CardContent className="space-y-5">{curveValues.map(({ curve, value }) => {
             const share = inventoryValue > 0 ? (value / inventoryValue) * 100 : 0;
-            return <div key={curve}><div className="mb-2 flex items-center justify-between gap-3"><span className="font-medium">Classe {curve}</span><span className="font-mono text-sm tabular-nums">{formatPercent(share)}</span></div><Progress value={share} aria-label={`Classe ${curve}: ${formatPercent(share)} do valor`} /><p className="mt-2 text-xs text-muted-foreground">{formatCurrency(value)}</p></div>;
+            return <div key={curve}><div className="mb-2 flex items-center justify-between gap-3"><span className="font-medium">Curva {curve}</span><span className="font-mono text-sm tabular-nums">{formatPercent(share)}</span></div><Progress value={share} aria-label={`Curva ${curve}: ${formatPercent(share)} do valor`} /><p className="mt-2 text-xs text-muted-foreground">{formatCurrency(value)}</p></div>;
           })}<p className="text-xs leading-5 text-muted-foreground">A lista de reposição reúne os itens que chegaram ao estoque mínimo de reposição e abre um pedido de compra para cotação.</p></CardContent>
         </Card>
       </div>

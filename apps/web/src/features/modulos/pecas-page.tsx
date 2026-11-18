@@ -131,7 +131,7 @@ export function PecasPage() {
   if (vehicles.length === 0) return <><ModuleHeader slug="pecas" title="Peças" description="Catálogo de peças e pedidos de peça para os ativos." /><EmptyState icon={Truck} title="Nenhum ativo cadastrado" description="Cadastre um ativo antes de pedir peças." action={<Button asChild><Link to="/veiculos">Cadastrar ativo</Link></Button>} /></>;
 
   return <div>
-    <ModuleHeader slug="pecas" title="Peças" description="Catálogo de peças, com a classe de cada peça, e pedidos de peça para os ativos." actions={<>
+    <ModuleHeader slug="pecas" title="Peças" description="Catálogo de peças, com a curva de cada peça, e pedidos de peça para os ativos." actions={<>
       <Button onClick={() => setPartDialogOpen(true)}><Plus aria-hidden="true" />Nova peça</Button>
       <Button onClick={() => openRequest()} disabled={catalog.length === 0}><Plus aria-hidden="true" />Pedir peça</Button>
     </>} />
@@ -142,9 +142,9 @@ export function PecasPage() {
     </section>
 
     <Card className="mt-6">
-      <CardHeader><CardTitle className="flex items-center gap-2"><Package className="size-5" aria-hidden="true" />Catálogo por categoria de problema</CardTitle><CardDescription>Fabricante, classe (A, B ou C), custo e fornecedor de referência de cada peça. A classe A reúne as peças que mais pesam no custo.</CardDescription></CardHeader>
+      <CardHeader><CardTitle className="flex items-center gap-2"><Package className="size-5" aria-hidden="true" />Catálogo por categoria de problema</CardTitle><CardDescription>Fabricante, curva (A, B ou C), custo e fornecedor de referência de cada peça. A curva A reúne as peças que mais pesam no custo.</CardDescription></CardHeader>
       <CardContent>{catalog.length === 0 ? <EmptyState icon={Package} title="Nenhuma peça cadastrada" description="Toque em “Nova peça” para cadastrar a primeira." /> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{catalog.map((part) => <article key={part.id} className="rounded-lg border p-4">
-        <div className="flex items-start justify-between gap-3"><div className="flex flex-wrap gap-2"><Badge variant="secondary">{part.category}</Badge><Badge variant="outline">Classe {part.abc_curve}</Badge></div><Package className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" /></div>
+        <div className="flex items-start justify-between gap-3"><div className="flex flex-wrap gap-2"><Badge variant="secondary">{part.category}</Badge><Badge variant="outline">Curva {part.abc_curve}</Badge></div><Package className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" /></div>
         <h3 className="mt-3 font-semibold">{part.name}</h3><p className="mt-1 font-mono text-xs text-muted-foreground">{part.sku}</p>
         <dl className="mt-4 space-y-2 text-sm">
           <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Fabricante</dt><dd className="text-right font-medium">{part.brand}</dd></div>
@@ -210,13 +210,13 @@ export function PecasPage() {
             <Input id="part-supplier" value={partSupplierName} onChange={(event) => setPartSupplierName(event.target.value)} placeholder="Ex: Distribuidora Silva" className="mt-2" />
           </div>
           <div>
-            <Label htmlFor="part-abc">Classe da peça</Label>
+            <Label htmlFor="part-abc">Curva da peça</Label>
             <Select value={partAbcCurve} onValueChange={(value) => setPartAbcCurve(value as "A" | "B" | "C")}>
               <SelectTrigger id="part-abc" className="mt-2 w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="A">Classe A (pesa mais no custo)</SelectItem>
-                <SelectItem value="B">Classe B</SelectItem>
-                <SelectItem value="C">Classe C</SelectItem>
+                <SelectItem value="A">Curva A (pesa mais no custo)</SelectItem>
+                <SelectItem value="B">Curva B</SelectItem>
+                <SelectItem value="C">Curva C</SelectItem>
               </SelectContent>
             </Select>
           </div>
