@@ -155,8 +155,11 @@ def clean(items: list[str]) -> list[str]:
 
 def block(title: str, data: dict) -> str:
     lines = []
+    tabs = {t.lower() for t in clean(data.get("abas", []))}
     for label, key in (("Aba", "abas"), ("Botão", "botoes"), ("Campo", "campos"), ("Coluna", "colunas")):
         for item in clean(data.get(key, [])):
+            if key == "botoes" and item.lower() in tabs:
+                continue   # a aba já está na lista como aba
             lines.append(f"- [ ] {label}: {item}")
     if not lines:
         return ""
@@ -195,7 +198,8 @@ def main() -> None:
     rows = [r.split("|") for r in ref.splitlines() if r.startswith("| `")]
     body += (
         f"\n## Central de controle: as {len(rows)} funções, uma a uma\n\n"
-        "Para cada uma: desligar, publicar, conferir o efeito descrito, religar, publicar.\n\n"
+        "Para cada uma: desligar, publicar, conferir o efeito descrito, religar, publicar. Nas funções cujo "
+        "efeito é no aplicativo de celular, confira só que a chave desliga, publica e religa sem erro.\n\n"
         "| Função | O que deve acontecer ao desligar |\n|---|---|\n"
     )
     for r in rows:

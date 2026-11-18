@@ -154,11 +154,6 @@ nela. "Ao criar" e "No detalhe" são o que aparece ao abrir o formulário de cri
 - [ ] Aba: Não conformidades
 - [ ] Aba: Ativos
 - [ ] Aba: Operadores
-- [ ] Botão: Meus gráficos
-- [ ] Botão: Checklists
-- [ ] Botão: Não conformidades
-- [ ] Botão: Ativos
-- [ ] Botão: Operadores
 - [ ] Botão: Novo gráfico
 - [ ] Botão: Exportar PDF
 - [ ] Botão: Exportar planilha (.xlsx)
@@ -273,8 +268,6 @@ nela. "Ao criar" e "No detalhe" são o que aparece ao abrir o formulário de cri
 - [ ] Aba: Orçamentos de oficina
 - [ ] Botão: Gerar reposição do almoxarifado
 - [ ] Botão: Solicitar orçamento
-- [ ] Botão: Cotações
-- [ ] Botão: Orçamentos de oficina
 - [ ] Botão: Quadro
 - [ ] Botão: Lista
 - [ ] Botão: Responsável
@@ -296,9 +289,6 @@ nela. "Ao criar" e "No detalhe" são o que aparece ao abrir o formulário de cri
 - [ ] Aba: Inventário
 - [ ] Aba: Movimentações
 - [ ] Aba: Histórico de movimentações
-- [ ] Botão: Inventário
-- [ ] Botão: Movimentações
-- [ ] Botão: Histórico de movimentações
 - [ ] Botão: Novo item de estoque
 - [ ] Botão: Entrada manual
 - [ ] Botão: Solicitar compra para reposição
@@ -417,8 +407,6 @@ nela. "Ao criar" e "No detalhe" são o que aparece ao abrir o formulário de cri
 - [ ] Aba: Robôs
 - [ ] Aba: Histórico de atividades
 - [ ] Botão: Novo Robô
-- [ ] Botão: Robôs
-- [ ] Botão: Histórico de atividades
 - [ ] Botão: Nova etapa
 - [ ] Botão: Ligar etapas
 - [ ] Botão: Adicionar a primeira etapa
@@ -621,9 +609,6 @@ nela. "Ao criar" e "No detalhe" são o que aparece ao abrir o formulário de cri
 - [ ] Botão: Editar
 - [ ] Botão: Imprimir QR
 - [ ] Botão: Bloquear
-- [ ] Botão: Formulários
-- [ ] Botão: Gestão diária
-- [ ] Botão: Atividades
 - [ ] Botão: Ver mais
 
 ### Não conformidades — `/nao-conformidades`
@@ -678,9 +663,6 @@ nela. "Ao criar" e "No detalhe" são o que aparece ao abrir o formulário de cri
 - [ ] Aba: Frota
 - [ ] Aba: Planos
 - [ ] Aba: Calculador de Preventivas
-- [ ] Botão: Frota
-- [ ] Botão: Planos
-- [ ] Botão: Calculador de Preventivas
 - [ ] Botão: Em dia 4
 - [ ] Botão: Prevista 3
 - [ ] Botão: Perto de vencer 3
@@ -710,9 +692,6 @@ nela. "Ao criar" e "No detalhe" são o que aparece ao abrir o formulário de cri
 - [ ] Aba: Lista de peças
 - [ ] Aba: Pedidos de peça
 - [ ] Botão: Pedir peça
-- [ ] Botão: Peças
-- [ ] Botão: Lista de peças
-- [ ] Botão: Pedidos de peça
 - [ ] Botão: Configurar Colunas
 - [ ] Botão: Adicionar Peça
 - [ ] Botão: Editar Peça
@@ -734,10 +713,6 @@ nela. "Ao criar" e "No detalhe" são o que aparece ao abrir o formulário de cri
 - [ ] Aba: Conciliados
 - [ ] Aba: Faturas
 - [ ] Aba: Nota fiscal lançada à mão
-- [ ] Botão: Não conciliados
-- [ ] Botão: Conciliados
-- [ ] Botão: Faturas
-- [ ] Botão: Nota fiscal lançada à mão
 - [ ] Botão: Conciliar
 - [ ] Campo: Buscar por O.S. ou placa
 - [ ] Coluna: Selecionar
@@ -780,11 +755,6 @@ nela. "Ao criar" e "No detalhe" são o que aparece ao abrir o formulário de cri
 - [ ] Aba: Uploads
 - [ ] Aba: Links externos
 - [ ] Botão: Novo condutor
-- [ ] Botão: Condutores
-- [ ] Botão: Campos customizados
-- [ ] Botão: Templates
-- [ ] Botão: Uploads
-- [ ] Botão: Links externos
 
 ### Configurações — `/configuracoes`
 
@@ -856,10 +826,6 @@ nela. "Ao criar" e "No detalhe" são o que aparece ao abrir o formulário de cri
 - [ ] Aba: Aplicativo
 - [ ] Aba: Histórico
 - [ ] Botão: Deixar igual à plataforma anterior
-- [ ] Botão: Visão geral
-- [ ] Botão: Módulos e funções
-- [ ] Botão: Aplicativo
-- [ ] Botão: Histórico
 - [ ] Botão: Ver histórico
 
 ### Configuração de Ordem de Serviço — `/configuracoes/ordem-de-servico`
@@ -998,7 +964,7 @@ Não há lista pronta para estas; enumere você mesmo os controles ao chegar e t
 
 ## Central de controle: as 28 funções, uma a uma
 
-Para cada uma: desligar, publicar, conferir o efeito descrito, religar, publicar.
+Para cada uma: desligar, publicar, conferir o efeito descrito, religar, publicar. Nas funções cujo efeito é no aplicativo de celular, confira só que a chave desliga, publica e religa sem erro.
 
 | Função | O que deve acontecer ao desligar |
 |---|---|
