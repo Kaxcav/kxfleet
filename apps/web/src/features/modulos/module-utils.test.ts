@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Schema } from "../shared/api";
-import { availability, averageHoursInStage, PREVENTIVE_STATUS_LABELS, preventiveStatusMatches, stageCapacityLabel, relativeChange, rowNumber, rowText, widgetNumber, widgetRows } from "./module-utils";
+import { availability, averageHoursInStage, formatIsoDate, PREVENTIVE_STATUS_LABELS, preventiveBasisLabel, preventiveDecisionLabel, preventiveStatusMatches, stageCapacityLabel, relativeChange, rowNumber, rowText, widgetNumber, widgetRows } from "./module-utils";
 
 function widget(data: unknown): Schema["WidgetResult"] {
   return { data } as Schema["WidgetResult"];
@@ -48,17 +48,33 @@ describe("etapas do quadro", () => {
 });
 
 describe("régua da preventiva", () => {
-  it("usa os nomes conhecidos e trata atraso como vencida", () => {
+  it("usa os nomes conhecidos e deixa o ativo sem histórico fora de Vencida", () => {
     expect(PREVENTIVE_STATUS_LABELS.em_dia).toBe("Em dia");
     expect(PREVENTIVE_STATUS_LABELS.proxima).toBe("Perto de vencer");
     expect(PREVENTIVE_STATUS_LABELS.vencida).toBe("Vencida");
-    expect(PREVENTIVE_STATUS_LABELS.em_atraso).toBe("Vencida");
+    expect(PREVENTIVE_STATUS_LABELS.sem_historico).toBe("Sem histórico de preventiva");
   });
 
-  it("filtra a régua sem perder as vencidas", () => {
+  it("filtra a régua e não mistura sem histórico com vencidas", () => {
     expect(preventiveStatusMatches("todos", "em_dia")).toBe(true);
-    expect(preventiveStatusMatches("vencida", "em_atraso")).toBe(true);
+    expect(preventiveStatusMatches("vencida", "sem_historico")).toBe(false);
     expect(preventiveStatusMatches("vencida", "proxima")).toBe(false);
     expect(preventiveStatusMatches("proxima", "proxima")).toBe(true);
+    expect(preventiveStatusMatches("sem_historico", "sem_historico")).toBe(true);
+  });
+
+  it("diz qual intervalo decidiu e quais intervalos o plano usa", () => {
+    expect(preventiveDecisionLabel("km")).toBe("Decidido pelo KM");
+    expect(preventiveDecisionLabel("tempo")).toBe("Decidido pelo tempo");
+    expect(preventiveDecisionLabel("km_e_tempo")).toBe("KM e tempo na mesma situação");
+    expect(preventiveDecisionLabel("")).toBe("");
+    expect(preventiveBasisLabel(10000, 90)).toContain("KM e tempo");
+    expect(preventiveBasisLabel(10000, 0)).toBe("KM");
+    expect(preventiveBasisLabel(0, 90)).toBe("Tempo (dias)");
+  });
+
+  it("formata a data sem deslocar o dia", () => {
+    expect(formatIsoDate("2026-03-01")).toBe("01/03/2026");
+    expect(formatIsoDate(null)).toBe("—");
   });
 });

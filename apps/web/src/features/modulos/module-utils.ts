@@ -67,19 +67,39 @@ export function stageCapacityLabel(count: number, limit: number | undefined): st
 /** Nomes das etapas do quadro de manutenção, na ordem (nomes conhecidos pelos colaboradores). */
 export const STAGE_TITLES = ["Triagem", "Em execução", "Aguardando peças", "Teste e liberação", "Liberado"] as const;
 
-export type PreventiveStatusCode = "em_dia" | "proxima" | "em_atraso" | "vencida";
+export type PreventiveStatusCode = "em_dia" | "proxima" | "vencida" | "sem_historico";
 
-/** Régua da preventiva com os nomes que os colaboradores conhecem. "em_atraso" é tratado como Vencida. */
+/** Régua da preventiva com os nomes que os colaboradores conhecem. */
 export const PREVENTIVE_STATUS_LABELS: Record<PreventiveStatusCode, string> = {
   em_dia: "Em dia",
   proxima: "Perto de vencer",
   vencida: "Vencida",
-  em_atraso: "Vencida",
+  sem_historico: "Sem histórico de preventiva",
 };
 
-/** Filtro da régua: "vencida" também reúne "em_atraso", que significa a mesma coisa. */
+/** Filtro da régua. "todos" não inclui nada além da própria lista. */
 export function preventiveStatusMatches(filter: PreventiveStatusCode | "todos", status: PreventiveStatusCode): boolean {
-  if (filter === "todos") return true;
-  if (filter === "vencida") return status === "vencida" || status === "em_atraso";
-  return status === filter;
+  return filter === "todos" || status === filter;
+}
+
+/** Quem decidiu a situação do ativo, em linguagem simples. */
+export function preventiveDecisionLabel(decidedBy: "km" | "tempo" | "km_e_tempo" | ""): string {
+  if (decidedBy === "km") return "Decidido pelo KM";
+  if (decidedBy === "tempo") return "Decidido pelo tempo";
+  if (decidedBy === "km_e_tempo") return "KM e tempo na mesma situação";
+  return "";
+}
+
+/** Intervalos que o plano usa no cálculo, para o texto do calculador. */
+export function preventiveBasisLabel(intervalKm: number, intervalDays: number): string {
+  if (intervalKm > 0 && intervalDays > 0) return "KM e tempo (vale a pior situação dos dois)";
+  if (intervalKm > 0) return "KM";
+  if (intervalDays > 0) return "Tempo (dias)";
+  return "Nenhum intervalo informado";
+}
+
+/** "AAAA-MM-DD" para "DD/MM/AAAA", sem passar por fuso horário. */
+export function formatIsoDate(value: string | null | undefined): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "—";
 }

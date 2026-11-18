@@ -162,10 +162,17 @@ export interface PreventiveStatusRow {
   unit_name: string;
   plan_name: string;
   current_km: number;
-  last_service_km: number;
-  next_service_km: number;
-  remaining_km: number;
-  status: "em_dia" | "proxima" | "em_atraso" | "vencida";
+  /** Nulos quando o ativo não tem preventiva concluída registrada (ou o plano não usa KM). */
+  last_service_km: number | null;
+  next_service_km: number | null;
+  remaining_km: number | null;
+  /** Datas no formato AAAA-MM-DD; nulas quando não há base para calcular. */
+  last_service_date: string | null;
+  next_service_date: string | null;
+  remaining_days: number | null;
+  status: "em_dia" | "proxima" | "vencida" | "sem_historico";
+  /** Qual intervalo decidiu a situação: o de KM, o de tempo ou os dois (empate). Vazio sem histórico. */
+  decided_by: "km" | "tempo" | "km_e_tempo" | "";
   next_step_label: string;
 }
 
