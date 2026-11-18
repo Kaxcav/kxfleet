@@ -148,3 +148,42 @@ func TestRoleGuard(t *testing.T) {
 	// sem principal o guard não decide: o handler devolve o 401 de sempre
 	require.Equal(t, ok, call(nil, http.MethodPost, write))
 }
+
+// Ligações, item 5c: o que é configuração da empresa (e não o dia a dia do gestor) é só do
+// administrador; o que o gestor faz todo dia continua com ele.
+func TestOpsRequiredLevelLigacoes(t *testing.T) {
+	cases := []struct {
+		method, path string
+		want         opsLevel
+	}{
+		// configuração: só administrador
+		{http.MethodPost, "/boards/stages", opsAdmin},
+		{http.MethodPatch, "/boards/stages/0191", opsAdmin},
+		{http.MethodPost, "/boards/stages/0191/move", opsAdmin},
+		{http.MethodDelete, "/boards/stages/0191", opsAdmin},
+		{http.MethodPut, "/preventive/ruler-settings", opsAdmin},
+		{http.MethodPost, "/preventive/ruler-settings/reset", opsAdmin},
+		{http.MethodDelete, "/robots/0191", opsAdmin},
+		// dia a dia do gestor: continua opsWrite
+		{http.MethodPost, "/boards/gestao-diaria/cards/os:0191/move", opsWrite},
+		{http.MethodPost, "/boards/gestao-diaria/cards", opsWrite},
+		{http.MethodPatch, "/boards/gestao-diaria/cards/os:0191", opsWrite},
+		{http.MethodPost, "/boards/gestao-diaria/cards/os:0191/tasks", opsWrite},
+		{http.MethodPost, "/boards/labels", opsWrite},
+		{http.MethodPatch, "/boards/labels/0191", opsWrite},
+		{http.MethodPost, "/robots", opsWrite},
+		{http.MethodPatch, "/robots/0191", opsWrite},
+		{http.MethodPost, "/robots/0191/toggle", opsWrite},
+		{http.MethodPost, "/robots/0191/duplicate", opsWrite},
+		{http.MethodPost, "/preventive/plans", opsWrite},
+		{http.MethodPost, "/preventive/calculators/0191/execute", opsWrite},
+		{http.MethodPost, "/preventive/orders", opsWrite},
+		// leitura é de todos
+		{http.MethodGet, "/boards/stages", opsRead},
+		{http.MethodGet, "/preventive/ruler-settings", opsRead},
+		{http.MethodGet, "/robots/0191", opsRead},
+	}
+	for _, c := range cases {
+		require.Equal(t, c.want, opsRequiredLevel(c.method, c.path), "%s %s", c.method, c.path)
+	}
+}

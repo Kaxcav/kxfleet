@@ -693,26 +693,28 @@ func TestBoardRoutes(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, code, r.m+" "+r.p)
 	}
 
-	// etapas
-	code, out = call("manager", http.MethodPost, "/boards/stages", map[string]any{"name": "Revisão", "side": "right", "relative_to": first["id"]})
+	// etapas: configurar a estrutura do quadro é do administrador; o gestor só opera os cartões
+	code, _ = call("manager", http.MethodPost, "/boards/stages", map[string]any{"name": "Revisão", "side": "right", "relative_to": first["id"]})
+	require.Equal(t, http.StatusForbidden, code)
+	code, out = call("tenant_admin", http.MethodPost, "/boards/stages", map[string]any{"name": "Revisão", "side": "right", "relative_to": first["id"]})
 	require.Equal(t, http.StatusOK, code, out)
 	stages := out["stages"].([]any)
 	require.Len(t, stages, 6)
 	rev := stages[1].(map[string]any)
 	require.Equal(t, "Revisão", rev["title"])
-	code, out = call("manager", http.MethodPatch, "/boards/stages/"+rev["id"].(string), map[string]any{"sla_value": 2, "sla_unit": "days", "wip_limit": nil})
+	code, out = call("tenant_admin", http.MethodPatch, "/boards/stages/"+rev["id"].(string), map[string]any{"sla_value": 2, "sla_unit": "days", "wip_limit": nil})
 	require.Equal(t, http.StatusOK, code, out)
 	require.Equal(t, float64(2880), out["stages"].([]any)[1].(map[string]any)["sla_minutes"])
-	code, out = call("manager", http.MethodPost, "/boards/stages/"+rev["id"].(string)+"/move", map[string]any{"direction": "left"})
+	code, out = call("tenant_admin", http.MethodPost, "/boards/stages/"+rev["id"].(string)+"/move", map[string]any{"direction": "left"})
 	require.Equal(t, http.StatusOK, code, out)
 	require.Equal(t, "Revisão", out["stages"].([]any)[0].(map[string]any)["title"])
 	code, out = call("manager", http.MethodPost, "/boards/gestao-diaria/cards/os:"+o.ID+"/move", map[string]any{"column_id": rev["id"]})
 	require.Equal(t, http.StatusOK, code, out)
 	require.Equal(t, rev["id"], out["column_id"])
-	code, out = call("manager", http.MethodDelete, "/boards/stages/"+rev["id"].(string), nil)
+	code, out = call("tenant_admin", http.MethodDelete, "/boards/stages/"+rev["id"].(string), nil)
 	require.Equal(t, http.StatusBadRequest, code)
 	require.Contains(t, out["error"], "tem cartões")
-	code, _ = call("manager", http.MethodDelete, "/boards/stages/"+uuid.NewString(), nil)
+	code, _ = call("tenant_admin", http.MethodDelete, "/boards/stages/"+uuid.NewString(), nil)
 	require.Equal(t, http.StatusNotFound, code)
 
 	// etiqueta, tarefa, data de entrega, menção

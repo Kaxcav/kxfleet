@@ -111,6 +111,11 @@ var pathRules = []PathRule{
 	// meta de prazo e vagas de cada coluna do quadro (O.S. de verdade)
 	{"GET", "/ops/boards/settings", all(KeyGestaoDiaria)},
 	{"PUT", "/ops/boards/settings", all(KeyGestaoDiaria)},
+	// leitura do quadro: o GET /ops/boards em si é núcleo (Visão histórica; regra vazia explícita,
+	// porque "/**" também casa o próprio /ops/boards); qualquer outra leitura sob /ops/boards é da
+	// Gestão diária (etapas, etiquetas, membros, busca de ativos)
+	{"GET", "/ops/boards", Rule{}},
+	{"GET", "/ops/boards/**", all(KeyGestaoDiaria)},
 
 	{"GET", "/ops/service-orders", anyOf(KeyServicos, KeyAquisicoes, KeyFinanceiro)},
 	// detalhe da O.S. (apontamentos, histórico): Serviços e o quadro da Gestão diária que abre o cartão

@@ -45,14 +45,25 @@ func opsRequiredLevel(method, subpath string) opsLevel {
 	}
 	switch {
 	case strings.HasPrefix(path, "/budget-2fa/"), // segundo fator da aprovação de orçamento
-		strings.HasPrefix(path, "/org/"),          // empresas, departamentos e setores
-		strings.HasPrefix(path, "/setup/"),        // configurações de manutenção e suprimentos
-		strings.HasPrefix(path, "/integrations/"), // integrações por webhook
-		path == "/custom-fields",                  // campos personalizados
-		path == "/boards/settings":                // metas e vagas do quadro
+		strings.HasPrefix(path, "/org/"),           // empresas, departamentos e setores
+		strings.HasPrefix(path, "/setup/"),         // configurações de manutenção e suprimentos
+		strings.HasPrefix(path, "/integrations/"),  // integrações por webhook
+		path == "/custom-fields",                   // campos personalizados
+		path == "/boards/settings",                 // metas e vagas do quadro
+		path == "/boards/stages",                   // criar etapa do quadro
+		strings.HasPrefix(path, "/boards/stages/"), // renomear, mudar meta/vagas, reordenar e excluir etapa
+		path == "/preventive/ruler-settings",       // régua da preventiva (vale para a empresa toda)
+		path == "/preventive/ruler-settings/reset",
+		method == http.MethodDelete && isSingleResource(path, "/robots/"): // excluir robô apaga o histórico dele
 		return opsAdmin
 	}
 	return opsWrite
+}
+
+// isSingleResource: o caminho é exatamente prefixo + um id (ex.: /robots/{id}), sem subcaminho.
+func isSingleResource(path, prefix string) bool {
+	rest, ok := strings.CutPrefix(path, prefix)
+	return ok && rest != "" && !strings.Contains(rest, "/")
 }
 
 // opsAllowed informa se o principal alcança o nível pedido no tenant ativo.
