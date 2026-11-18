@@ -138,6 +138,10 @@ func (unimplementedStrict) GetTemplate(ctx context.Context, request genapi.GetTe
 	return nil, errNotImplemented
 }
 
+func (unimplementedStrict) GetChecklistSeries(ctx context.Context, request genapi.GetChecklistSeriesRequestObject) (genapi.GetChecklistSeriesResponseObject, error) {
+	return nil, errNotImplemented
+}
+
 func (unimplementedStrict) GetAccessCatalog(ctx context.Context, request genapi.GetAccessCatalogRequestObject) (genapi.GetAccessCatalogResponseObject, error) {
 	return nil, errNotImplemented
 }

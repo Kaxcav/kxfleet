@@ -197,6 +197,11 @@ type ChecklistSummary = {
   vehicle_plate?: string | undefined;
   unit_name?: string | undefined;
   inspector_name?: (string | null) | undefined;
+  template_id?: string | undefined;
+  template_name?: string | undefined;
+  nok_count?: number | undefined;
+  synced_at?: string | undefined;
+  address?: string | undefined;
 };
 type ChecklistResult = "approved" | "approved_with_restrictions" | "rejected";
 type AuditLogPage = {
@@ -417,6 +422,9 @@ type Template = {
   current_version: number;
   created_at: string;
   updated_at?: string | undefined;
+  description?: string | undefined;
+  checklists_last_30d?: number | undefined;
+  has_draft?: boolean | undefined;
 };
 type TemplateKind = "pre_trip" | "post_trip" | "periodic" | "custom";
 type TemplateStatus = "active" | "archived";
@@ -680,6 +688,15 @@ type ConfidentialReveal = {
   justification?: string | undefined;
   value_sha256?: string | undefined;
   created_at: string;
+};
+type ChecklistSeries = {
+  bucket: string;
+  points: Array<ChecklistSeriesPoint>;
+};
+type ChecklistSeriesPoint = {
+  bucket_start: string;
+  count: number;
+  nok_count?: number | undefined;
 };
 type ChecklistDetail = {
   checklist: ChecklistSummary &
@@ -1135,6 +1152,11 @@ const ChecklistSummary: z.ZodType<ChecklistSummary> = z
     vehicle_plate: z.string().optional(),
     unit_name: z.string().optional(),
     inspector_name: z.string().nullish(),
+    template_id: z.string().uuid().optional(),
+    template_name: z.string().optional(),
+    nok_count: z.number().int().optional(),
+    synced_at: z.string().datetime({ offset: true }).optional(),
+    address: z.string().optional(),
   })
   .passthrough();
 const MeExport: z.ZodType<MeExport> = z
@@ -1377,6 +1399,9 @@ const Template: z.ZodType<Template> = z
     current_version: z.number().int(),
     created_at: z.string().datetime({ offset: true }),
     updated_at: z.string().datetime({ offset: true }).optional(),
+    description: z.string().optional(),
+    checklists_last_30d: z.number().int().optional(),
+    has_draft: z.boolean().optional(),
   })
   .passthrough();
 const TemplatePage: z.ZodType<TemplatePage> = z
@@ -1759,6 +1784,16 @@ const ChecklistPage: z.ZodType<ChecklistPage> = z
     items: z.array(ChecklistSummary),
     next_cursor: z.string().nullish(),
   })
+  .passthrough();
+const ChecklistSeriesPoint: z.ZodType<ChecklistSeriesPoint> = z
+  .object({
+    bucket_start: z.string().datetime({ offset: true }),
+    count: z.number().int(),
+    nok_count: z.number().int().optional(),
+  })
+  .passthrough();
+const ChecklistSeries: z.ZodType<ChecklistSeries> = z
+  .object({ bucket: z.string(), points: z.array(ChecklistSeriesPoint) })
   .passthrough();
 const ChecklistVehicle: z.ZodType<ChecklistVehicle> = z
   .object({
@@ -2228,6 +2263,8 @@ export const schemas = {
   PhotoPresignResponse,
   PhotoConfirmRequest,
   ChecklistPage,
+  ChecklistSeriesPoint,
+  ChecklistSeries,
   ChecklistVehicle,
   PhotoStatus,
   ChecklistPhoto,
@@ -3116,6 +3153,31 @@ const endpoints = makeApi([
         schema: z.string().datetime({ offset: true }).optional(),
       },
       {
+        name: "template_id",
+        type: "Query",
+        schema: z.string().uuid().optional(),
+      },
+      {
+        name: "attention",
+        type: "Query",
+        schema: z.boolean().optional(),
+      },
+      {
+        name: "item_code",
+        type: "Query",
+        schema: z.string().optional(),
+      },
+      {
+        name: "answer_contains",
+        type: "Query",
+        schema: z.string().optional(),
+      },
+      {
+        name: "answer_not_contains",
+        type: "Query",
+        schema: z.string().optional(),
+      },
+      {
         name: "cursor",
         type: "Query",
         schema: z.string().optional(),
@@ -3262,6 +3324,52 @@ const endpoints = makeApi([
       {
         status: 404,
         description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "get",
+    path: "/checklists/series",
+    alias: "getChecklistSeries",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "tenant",
+        type: "Query",
+        schema: z.string().uuid().optional(),
+      },
+      {
+        name: "unit_id",
+        type: "Query",
+        schema: z.string().uuid().optional(),
+      },
+      {
+        name: "template_id",
+        type: "Query",
+        schema: z.string().uuid().optional(),
+      },
+      {
+        name: "from",
+        type: "Query",
+        schema: z.string().datetime({ offset: true }),
+      },
+      {
+        name: "to",
+        type: "Query",
+        schema: z.string().datetime({ offset: true }),
+      },
+      {
+        name: "bucket",
+        type: "Query",
+        schema: z.string().optional(),
+      },
+    ],
+    response: ChecklistSeries,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
         schema: z.void(),
       },
     ],

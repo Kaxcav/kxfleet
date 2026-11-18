@@ -882,6 +882,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/checklists/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quantidade de checklists realizados por dia, semana ou mês (mesmos filtros da listagem) */
+        get: operations["getChecklistSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/checklists/{id}": {
         parameters: {
             query?: never;
@@ -1911,6 +1928,12 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at?: string;
+            /** @description Descrição do formulário (settings.description da versão mais recente) */
+            description?: string;
+            /** @description Checklists realizados com este formulário nos últimos 30 dias */
+            checklists_last_30d?: number;
+            /** @description Existe rascunho ainda não publicado */
+            has_draft?: boolean;
         };
         TemplateInput: {
             name: string;
@@ -2296,6 +2319,31 @@ export interface components {
             vehicle_plate?: string;
             unit_name?: string;
             inspector_name?: string | null;
+            /** Format: uuid */
+            template_id?: string;
+            /** @description Nome do formulário respondido */
+            template_name?: string;
+            /** @description Quantidade de respostas não conformes (problemas apontados) */
+            nok_count?: number;
+            /**
+             * Format: date-time
+             * @description Quando o checklist chegou ao servidor (data de sincronização)
+             */
+            synced_at?: string;
+            /** @description Endereço ou local do preenchimento, quando conhecido (nome da filial; coordenadas quando não houver) */
+            address?: string;
+        };
+        ChecklistSeriesPoint: {
+            /** Format: date-time */
+            bucket_start: string;
+            count: number;
+            /** @description Checklists do período com algum problema apontado */
+            nok_count?: number;
+        };
+        ChecklistSeries: {
+            /** @description day | week | month */
+            bucket: string;
+            points: components["schemas"]["ChecklistSeriesPoint"][];
         };
         ChecklistDetail: {
             checklist: components["schemas"]["ChecklistSummary"] & {
@@ -4433,6 +4481,16 @@ export interface operations {
                 result?: components["schemas"]["ChecklistResult"];
                 from?: string;
                 to?: string;
+                /** @description Só checklists deste formulário */
+                template_id?: string;
+                /** @description true = só checklists com algum problema apontado (resposta não conforme) */
+                attention?: boolean;
+                /** @description Filtrar por questão — código do item do formulário (usar com answer_contains ou answer_not_contains) */
+                item_code?: string;
+                /** @description Filtrar por questão — a resposta do item contém este texto (sem diferenciar maiúsculas e acentos) */
+                answer_contains?: string;
+                /** @description Filtrar por questão — a resposta do item não contém este texto */
+                answer_not_contains?: string;
                 /** @description Cursor opaco da página anterior (paginação keyset) */
                 cursor?: components["parameters"]["Cursor"];
                 limit?: components["parameters"]["Limit"];
@@ -4450,6 +4508,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChecklistPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getChecklistSeries: {
+        parameters: {
+            query: {
+                /** @description Tenant ativo (alternativa ao header X-Tenant-Id; validado contra memberships) */
+                tenant?: components["parameters"]["TenantSelector"];
+                unit_id?: string;
+                template_id?: string;
+                from: string;
+                to: string;
+                /** @description day | week | month; ausente = escolhido pela duração do período (até 31 dias = day, até 180 = week, acima = month) */
+                bucket?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Série */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistSeries"];
                 };
             };
             401: components["responses"]["Unauthorized"];

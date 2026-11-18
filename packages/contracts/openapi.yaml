@@ -1614,6 +1614,32 @@ paths:
           schema:
             type: string
             format: date-time
+        - name: template_id
+          in: query
+          description: Só checklists deste formulário
+          schema:
+            type: string
+            format: uuid
+        - name: attention
+          in: query
+          description: true = só checklists com algum problema apontado (resposta não conforme)
+          schema:
+            type: boolean
+        - name: item_code
+          in: query
+          description: Filtrar por questão — código do item do formulário (usar com answer_contains ou answer_not_contains)
+          schema:
+            type: string
+        - name: answer_contains
+          in: query
+          description: Filtrar por questão — a resposta do item contém este texto (sem diferenciar maiúsculas e acentos)
+          schema:
+            type: string
+        - name: answer_not_contains
+          in: query
+          description: Filtrar por questão — a resposta do item não contém este texto
+          schema:
+            type: string
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -1623,6 +1649,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChecklistPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /checklists/series:
+    get:
+      operationId: getChecklistSeries
+      tags: [checklist]
+      summary: Quantidade de checklists realizados por dia, semana ou mês (mesmos filtros da listagem)
+      parameters:
+        - $ref: "#/components/parameters/TenantSelector"
+        - name: unit_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: template_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: bucket
+          in: query
+          description: "day | week | month; ausente = escolhido pela duração do período (até 31 dias = day, até 180 = week, acima = month)"
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Série
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChecklistSeries"
         "401":
           $ref: "#/components/responses/Unauthorized"
         default:
@@ -3690,6 +3762,15 @@ components:
         updated_at:
           type: string
           format: date-time
+        description:
+          type: string
+          description: Descrição do formulário (settings.description da versão mais recente)
+        checklists_last_30d:
+          type: integer
+          description: Checklists realizados com este formulário nos últimos 30 dias
+        has_draft:
+          type: boolean
+          description: Existe rascunho ainda não publicado
     TemplateInput:
       type: object
       required: [name, kind]
@@ -4431,6 +4512,45 @@ components:
         inspector_name:
           type: string
           nullable: true
+        template_id:
+          type: string
+          format: uuid
+        template_name:
+          type: string
+          description: Nome do formulário respondido
+        nok_count:
+          type: integer
+          description: Quantidade de respostas não conformes (problemas apontados)
+        synced_at:
+          type: string
+          format: date-time
+          description: Quando o checklist chegou ao servidor (data de sincronização)
+        address:
+          type: string
+          description: Endereço ou local do preenchimento, quando conhecido (nome da filial; coordenadas quando não houver)
+    ChecklistSeriesPoint:
+      type: object
+      required: [bucket_start, count]
+      properties:
+        bucket_start:
+          type: string
+          format: date-time
+        count:
+          type: integer
+        nok_count:
+          type: integer
+          description: Checklists do período com algum problema apontado
+    ChecklistSeries:
+      type: object
+      required: [bucket, points]
+      properties:
+        bucket:
+          type: string
+          description: "day | week | month"
+        points:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChecklistSeriesPoint"
     ChecklistDetail:
       type: object
       required: [checklist, vehicles, items, photos, nonconformities]
