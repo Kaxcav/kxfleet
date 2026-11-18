@@ -5,12 +5,13 @@ import { BackHandler, Text, View } from "react-native";
 import SignatureCanvas, { type SignatureViewRef } from "react-native-signature-canvas";
 import { v7 as uuidv7 } from "uuid";
 
-import { enqueueInspection, getDraft, saveDraft } from "../../../src/db/database";
+import { enqueueInspection, enqueueInspections, getDraft, listVehicles, saveDraft } from "../../../src/db/database";
 import { base64ToBytes, sha256Bytes } from "../../../src/lib/binary";
 import { stepRoute } from "../../../src/features/vistoria/entry";
 import { previousStep } from "../../../src/features/vistoria/flow";
 import { isOnePerScreen, requiresFinalSignature } from "../../../src/features/vistoria/itemTypes";
 import { draftPathAnswers } from "../../../src/features/vistoria/path";
+import { checklistsToGenerate } from "../../../src/features/vistoria/splitByPlates";
 import { firstQuestionError } from "../../../src/features/vistoria/questionValidation";
 import { inspectionProgress, inspectionSummary, validateInspection } from "../../../src/features/vistoria/validation";
 import { useAppStore } from "../../../src/store/app";
@@ -115,18 +116,24 @@ export default function FinishScreen() {
         status: "completed",
         updatedAt: completedAt,
       };
-      const payload = await withPayloadHash(draftToPayload(completed));
-      const entry: OutboxEntry = {
-        clientId: completed.id,
-        clientBatchId: "",
-        payload,
-        status: "queued",
-        attempts: 0,
-        nextAttemptAt: 0,
-        createdAt: completedAt,
-        updatedAt: completedAt,
-      };
-      await enqueueInspection(completed, entry);
+      // settings.split_by_plates: um checklist por placa conhecida; sem a opção (ou com 0/1 placa) é só o original.
+      const known = completed.schema.settings?.split_by_plates === true ? await listVehicles() : [];
+      const generated = checklistsToGenerate(completed, known, cryptoRandomId);
+      const entries = await Promise.all(generated.map(async (item): Promise<{ draft: InspectionDraft; entry: OutboxEntry }> => ({
+        draft: item,
+        entry: {
+          clientId: item.id,
+          clientBatchId: "",
+          payload: await withPayloadHash(draftToPayload(item)),
+          status: "queued",
+          attempts: 0,
+          nextAttemptAt: 0,
+          createdAt: completedAt,
+          updatedAt: completedAt,
+        },
+      })));
+      if (entries.length === 1 && entries[0]) await enqueueInspection(entries[0].draft, entries[0].entry);
+      else await enqueueInspections(entries);
       router.replace({ pathname: "/vistoria/[id]/enviado", params: { id: completed.id } });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível enfileirar a vistoria.");

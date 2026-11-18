@@ -10,6 +10,7 @@ import { ConformityItem } from "./ConformityItem";
 import { DateTimeItem } from "./DateTimeItem";
 import { FreeObjectItem } from "./FreeObjectItem";
 import { NumericItem } from "./NumericItem";
+import { PlateItem } from "./PlateItem";
 import { RatingItem } from "./RatingItem";
 import { TextItem } from "./TextItem";
 import type { ItemProps } from "./types";
@@ -27,6 +28,8 @@ export function ItemBody(props: ItemProps) {
       return item.type === "rating" ? <RatingItem {...props} /> : <NumericItem {...props} />;
     case "text":
       if (item.type === "date_only" || item.type === "date_time" || item.type === "time_only") return <DateTimeItem {...props} />;
+      // "Selecionar Placa": lista pesquisável dos veículos da referência + digitação livre.
+      if (item.type === "select_plate") return <PlateItem {...props} />;
       // "Ler Placa/Chassi": placa digitada em maiúsculas + foto(s) como evidência (sem OCR offline).
       if (item.type === "plate_chassis") return <><TextItem {...props} /><MediaItem {...props} /></>;
       return <TextItem {...props} />;

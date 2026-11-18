@@ -1,7 +1,8 @@
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft, type TemplateItem } from "../../types";
-import { decimalLength, readAppointments, readFreeText, runeLength } from "./answers";
+import { decimalLength, readAppointments, runeLength } from "./answers";
 import { dateWindowError, validIsoDate, validRfc3339 } from "./datetime";
 import { flowEntries, isPresentationType } from "./flow";
+import { freeObjectBlank } from "./freeObject";
 import { isLegacySchema, itemClass } from "./itemTypes";
 import { filesOf, mediaLimit, mediaMaxMessage, mediaMin, mediaMinMessage } from "./media";
 import { draftPathAnswers } from "./path";
@@ -32,7 +33,7 @@ function isEmpty(item: TemplateItem, answer: DraftAnswer | undefined, own: reado
     case "appointments":
       return readAppointments(answer).appointments.length === 0;
     case "free_object":
-      return !readFreeText(answer).trim();
+      return freeObjectBlank(item, answer);
     case "media":
       return own.length === 0;
     default:

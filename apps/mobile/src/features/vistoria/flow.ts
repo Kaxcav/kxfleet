@@ -1,5 +1,6 @@
 import type { CapturedPhoto, DraftAnswer, TemplateItem, TemplateSchema, TemplateSection } from "../../types";
 import { toDisplay } from "./datetime";
+import { freeObjectBlank } from "./freeObject";
 import { isBlockCategory, itemClass } from "./itemTypes";
 import { mediaCountLabel } from "./media";
 import { flattenItems, reachableItems, type PathAnswers } from "./path";
@@ -143,7 +144,7 @@ export function answerSummary(item: TemplateItem, answer: DraftAnswer | undefine
     case "free_object": {
       const filled = answer?.valueJson !== undefined && (itemClass(item) === "appointments"
         ? Array.isArray(answer.valueJson.appointments) && answer.valueJson.appointments.length > 0
-        : typeof answer.valueJson.text === "string" && answer.valueJson.text.trim() !== "");
+        : !freeObjectBlank(item, answer));
       return filled ? done("Questão preenchida") : none;
     }
     case "media": {

@@ -1,5 +1,6 @@
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft, type TemplateItem } from "../../types";
-import { decimalLength, deriveAnswer, hasAnswer, isBlankAnswer, readAppointments, readFreeText, runeLength } from "./answers";
+import { decimalLength, deriveAnswer, hasAnswer, isBlankAnswer, readAppointments, runeLength } from "./answers";
+import { freeObjectError } from "./freeObject";
 import { headerError } from "./header";
 import { dateWindowError, validIsoDate, validRfc3339, validTimeOnly } from "./datetime";
 import { isAnswerable, isLegacySchema, isOnePerScreen, itemClass, requiresFinalSignature } from "./itemTypes";
@@ -164,7 +165,7 @@ export function validateItem(
     // plate_chassis: a foto é evidência; só o limite e o formato dela são conferidos.
     return item.type === "plate_chassis" ? mediaError(item, photos) : undefined;
   }
-  if (cls === "free_object") return readFreeText(answer).length > 2000 ? `O texto de “${item.label}” é longo demais.` : undefined;
+  if (cls === "free_object") return freeObjectError(item, answer);
 
   if (cls === "single_choice" || cls === "multiple_choice") {
     const message = choiceError(item, answer, cls === "single_choice");

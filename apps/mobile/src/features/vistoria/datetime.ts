@@ -128,6 +128,22 @@ export function fromInput(type: string, input: string): string {
   return parseTimeInput(masked) ?? masked;
 }
 
+/** Data e hora (campo de data + campo de hora do fluxo por questão) -> valor gravado ou entrada parcial. */
+export function composeDateTime(dateInput: string, timeInput: string): string {
+  const date = maskDate(dateInput);
+  const time = maskTime(timeInput);
+  if (date.length === 10 && time.length === 5) return fromInput("date_time", `${date} ${time}`);
+  if (!time) return date;
+  // Data incompleta com hora: guarda cru e alinhado (data com 10 colunas), para separar de novo sem perder a hora.
+  return `${date.padEnd(10, " ")} ${time}`;
+}
+
+/** Valor gravado de date_time -> texto dos campos de data (dd/MM/aaaa) e de hora (HH:mm). */
+export function splitDateTime(value: string): { date: string; time: string } {
+  const display = toDisplay("date_time", value);
+  return { date: display.slice(0, 10).trim(), time: display.slice(11).trim() };
+}
+
 function addDays(isoDate: string, days: number): string {
   const date = new Date(Date.UTC(Number(isoDate.slice(0, 4)), Number(isoDate.slice(5, 7)) - 1, Number(isoDate.slice(8, 10)) + days));
   return `${pad(date.getUTCFullYear(), 4)}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;

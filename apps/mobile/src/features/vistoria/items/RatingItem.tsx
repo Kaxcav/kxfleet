@@ -1,22 +1,14 @@
 import { Pressable, Text, View } from "react-native";
 
 import { tokens, useColors } from "../../../ui/theme";
+import { ratingActive, ratingFormat, ratingGlyphs } from "../ratingUi";
 import { baseAnswer, type ItemProps } from "./types";
 
-const GLYPHS: Record<string, readonly string[]> = {
-  stars: ["★", "★", "★", "★", "★"],
-  heart: ["♥", "♥", "♥", "♥", "♥"],
-  thumbs_up: ["▲", "▲", "▲", "▲", "▲"],
-  numeric_scale: ["1", "2", "3", "4", "5"],
-  emoji: ["✖", "▼", "●", "▲", "✔"],
-};
-const CUMULATIVE = new Set(["stars", "heart", "thumbs_up"]);
-
+/** Avaliação: 5 botões no formato de config.rating_format, com os textos das pontas abaixo. */
 export function RatingItem({ item, sectionCode, answer, onChange }: ItemProps) {
   const colors = useColors();
-  const requested = item.config?.rating_format;
-  const format = requested && GLYPHS[requested] ? requested : "stars";
-  const glyphs = GLYPHS[format] ?? [];
+  const format = ratingFormat(item.config?.rating_format);
+  const glyphs = ratingGlyphs(format);
   const current = answer?.valueNumber ?? 0;
   const left = item.config?.rating_left_label;
   const right = item.config?.rating_right_label;
@@ -25,7 +17,7 @@ export function RatingItem({ item, sectionCode, answer, onChange }: ItemProps) {
       <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
         {glyphs.map((glyph, index) => {
           const value = index + 1;
-          const active = CUMULATIVE.has(format) ? value <= current : value === current;
+          const active = ratingActive(format, value, current);
           return (
             <Pressable
               key={value}
@@ -41,7 +33,7 @@ export function RatingItem({ item, sectionCode, answer, onChange }: ItemProps) {
                 justifyContent: "center",
                 borderRadius: tokens.light.radius,
                 borderWidth: 1,
-                borderColor: colors.border,
+                borderColor: value === current ? colors.primary : colors.border,
                 backgroundColor: active ? colors.primary : colors.secondary,
               }}
             >

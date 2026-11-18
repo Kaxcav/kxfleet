@@ -306,6 +306,15 @@ export async function findVehicleByQr(qrCode: string, scope: DataScope = require
   return parseVehicle(row);
 }
 
+/** Todos os veículos da referência local (para o select_plate e para o split_by_plates), por placa. */
+export async function listVehicles(scope: DataScope = requireScope()): Promise<Vehicle[]> {
+  const rows = getDatabase().getAllSync<VehicleRow>(
+    `SELECT payload FROM reference_vehicles WHERE ${SCOPE_WHERE} ORDER BY plate`,
+    ...scoped(scope),
+  );
+  return rows.map((row) => JSON.parse(row.payload) as Vehicle);
+}
+
 export async function searchVehicles(query: string, kind?: "trailer", scope: DataScope = requireScope()): Promise<Vehicle[]> {
   const pattern = `%${query.trim().toUpperCase()}%`;
   const kindClause = kind ? "AND kind = 'trailer'" : "AND kind != 'trailer'";
@@ -412,34 +421,51 @@ function mapOutbox(row: OutboxRow): OutboxEntry {
   };
 }
 
+function enqueueInTransaction(db: SqliteDatabase, draft: InspectionDraft, entry: OutboxEntry, scope: DataScope): void {
+  const queuedDraft: InspectionDraft = { ...draft, status: "queued", updatedAt: entry.updatedAt };
+  db.runSync(
+    `INSERT INTO outbox(owner_user_id, owner_tenant_id, client_id, client_batch_id, payload, status, attempts, next_attempt_at, created_at, updated_at)
+     VALUES(?, ?, ?, ?, ?, 'queued', 0, 0, ?, ?)`,
+    ...scoped(scope), entry.clientId, entry.clientBatchId, JSON.stringify(entry.payload), entry.createdAt, entry.updatedAt,
+  );
+  // Arquivos de itens fora do caminho não sobem (mesma poda do payload).
+  for (const photo of prunedPhotos(draft)) {
+    db.runSync(
+      `INSERT INTO photo_queue(owner_user_id, owner_tenant_id, id, checklist_id, item_code, uri, bytes, sha256, content_type, status)
+       VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued')`,
+      ...scoped(scope), photo.id, draft.id, photo.itemCode, photo.uri, photo.bytes, photo.sha256, photo.contentType,
+    );
+  }
+  if (draft.signature && requiresFinalSignature(draft.schema)) {
+    const signature = draft.signature;
+    db.runSync(
+      `INSERT INTO photo_queue(owner_user_id, owner_tenant_id, id, checklist_id, item_code, uri, bytes, sha256, content_type, status)
+       VALUES(?, ?, ?, ?, NULL, ?, ?, ?, 'image/png', 'queued')`,
+      ...scoped(scope), signature.id, draft.id, signature.uri, signature.bytes, signature.sha256,
+    );
+  }
+  writeDraft(db, queuedDraft, scope);
+}
+
 export async function enqueueInspection(draft: InspectionDraft, entry: OutboxEntry, scope: DataScope = requireScope()): Promise<void> {
   assertDraftScope(draft, scope);
   if (draft.id !== entry.clientId) throw new Error("Outbox e rascunho possuem identificadores diferentes.");
   const db = getDatabase();
-  const queuedDraft: InspectionDraft = { ...draft, status: "queued", updatedAt: entry.updatedAt };
+  db.withTransactionSync(() => enqueueInTransaction(db, draft, entry, scope));
+}
+
+/**
+ * Enfileira vários checklists de uma vez (settings.split_by_plates): todos na mesma transação, cada um com
+ * o próprio item de fila de envio e as próprias linhas da fila de upload de mídia. Tudo ou nada.
+ */
+export async function enqueueInspections(items: readonly { draft: InspectionDraft; entry: OutboxEntry }[], scope: DataScope = requireScope()): Promise<void> {
+  for (const { draft, entry } of items) {
+    assertDraftScope(draft, scope);
+    if (draft.id !== entry.clientId) throw new Error("Outbox e rascunho possuem identificadores diferentes.");
+  }
+  const db = getDatabase();
   db.withTransactionSync(() => {
-    db.runSync(
-      `INSERT INTO outbox(owner_user_id, owner_tenant_id, client_id, client_batch_id, payload, status, attempts, next_attempt_at, created_at, updated_at)
-       VALUES(?, ?, ?, ?, ?, 'queued', 0, 0, ?, ?)`,
-      ...scoped(scope), entry.clientId, entry.clientBatchId, JSON.stringify(entry.payload), entry.createdAt, entry.updatedAt,
-    );
-    // Arquivos de itens fora do caminho não sobem (mesma poda do payload).
-    for (const photo of prunedPhotos(draft)) {
-      db.runSync(
-        `INSERT INTO photo_queue(owner_user_id, owner_tenant_id, id, checklist_id, item_code, uri, bytes, sha256, content_type, status)
-         VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued')`,
-        ...scoped(scope), photo.id, draft.id, photo.itemCode, photo.uri, photo.bytes, photo.sha256, photo.contentType,
-      );
-    }
-    if (draft.signature && requiresFinalSignature(draft.schema)) {
-      const signature = draft.signature;
-      db.runSync(
-        `INSERT INTO photo_queue(owner_user_id, owner_tenant_id, id, checklist_id, item_code, uri, bytes, sha256, content_type, status)
-         VALUES(?, ?, ?, ?, NULL, ?, ?, ?, 'image/png', 'queued')`,
-        ...scoped(scope), signature.id, draft.id, signature.uri, signature.bytes, signature.sha256,
-      );
-    }
-    writeDraft(db, queuedDraft, scope);
+    for (const { draft, entry } of items) enqueueInTransaction(db, draft, entry, scope);
   });
 }
 

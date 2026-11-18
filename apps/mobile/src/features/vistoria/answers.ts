@@ -1,4 +1,5 @@
 import type { Answer, DraftAnswer, TemplateItem } from "../../types";
+import { freeObjectBlank, freeObjectPayload } from "./freeObject";
 import { isLegacyType, itemClass } from "./itemTypes";
 
 export interface AppointmentEntry {
@@ -68,7 +69,7 @@ export function isBlankAnswer(item: TemplateItem, answer: DraftAnswer): boolean 
     case "appointments":
       return readAppointments(answer).appointments.length === 0;
     case "free_object":
-      return !readFreeText(answer).trim();
+      return freeObjectBlank(item, answer);
     default:
       return false;
   }
@@ -104,7 +105,7 @@ export function payloadJson(item: TemplateItem, answer: DraftAnswer): Record<str
       ...(value.description?.trim() ? { description: value.description.trim() } : {}),
     };
   }
-  if (cls === "free_object") return { text: readFreeText(answer).trim() };
+  if (cls === "free_object") return freeObjectPayload(item, answer);
   return undefined;
 }
 
