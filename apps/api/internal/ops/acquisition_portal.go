@@ -61,7 +61,8 @@ func portalSaveTerms(ctx context.Context, tx pgx.Tx, tenantID, acquisitionID, su
 func addQuotePortalExtras(ctx context.Context, tx pgx.Tx, token string, data map[string]any) error {
 	var acquisitionID, tenantID, supplier string
 	if err := tx.QueryRow(ctx, `select a.id::text, a.tenant_id::text, i.supplier_name from acquisition_invites i
-		join acquisitions a on a.id = i.acquisition_id where i.token = $1 and i.revoked_at is null`, token).
+		join acquisitions a on a.id = i.acquisition_id
+		where i.token_hash = $1 and i.revoked_at is null and i.expires_at > now()`, portalLinkHash(token)).
 		Scan(&acquisitionID, &tenantID, &supplier); err != nil {
 		return err
 	}
