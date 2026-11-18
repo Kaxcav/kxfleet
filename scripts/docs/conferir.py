@@ -135,7 +135,8 @@ def ui_corpus() -> str:
     inv = ROOT / "docs" / "cliente" / "inventario-telas.json"
     if inv.exists():
         parts.append(inv.read_text(encoding="utf-8"))
-    for base in ("apps/web/src", "apps/mobile/app", "apps/mobile/src", "packages/ui/src", "apps/api/internal/access"):
+    for base in ("apps/web/src", "apps/mobile/app", "apps/mobile/src", "packages/ui/src", "apps/api/internal/access", "apps/api/internal/ops", "apps/api/internal/catalog",
+                 "apps/api/internal/checklist", "apps/api/internal/metrics"):
         for f in (ROOT / base).rglob("*"):
             if f.is_file() and f.suffix in {".ts", ".tsx", ".json", ".go"} and "node_modules" not in f.parts:
                 parts.append(f.read_text(encoding="utf-8", errors="ignore"))
@@ -154,9 +155,14 @@ def check_client(path: Path, corpus: str) -> list[str]:
         for target in re.findall(r"!\[[^\]]*\]\(([^)\s]+)\)", line):
             if not (base / target).exists():
                 problems.append(f"{where}: imagem não existe: {target}")
-        for bold in (BOLD.findall(line) if ("manual" in path.relative_to(ROOT).parts or path.name == "manual-de-uso.md") else []):
+        # negrito que abre um item de lista e é seguido de dois-pontos é título do item, não nome de tela
+        scan = re.sub(r"^(\s*(?:[-*]|\d+\.)\s+)\*\*[^*]+\*\*(?=\s*[:.])", r"\1", line)
+        for bold in (BOLD.findall(scan) if ("manual" in path.relative_to(ROOT).parts or path.name == "manual-de-uso.md") else []):
             for name in re.split(r"\s*(?:→|>|/)\s*", bold):
-                name = name.strip().strip(".:,;!?").strip()
+                name = re.sub(r"\\\*|\s*\([^)]*\)$|\s+\d+$|^\d+\.\s*", "", name).strip().strip(".:,;!?*").strip()
+                name = name.split(": ")[0]
+                if re.search(r"\b[NX]\b", name):
+                    continue  # rótulo com número variável ("Adicionar N questões")
                 if len(name) < 3 or name.lower() in NOT_UI or re.fullmatch(r"[\d.,% ]+", name):
                     continue
                 if name not in corpus and name.lower() not in lower:
