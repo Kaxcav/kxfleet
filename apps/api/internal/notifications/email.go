@@ -15,9 +15,14 @@ import (
 	"time"
 )
 
-// resendFrom — remetente default até a tela de configurações de notificação
-// (Etapa 11) tornar isso editável pelo tenant.
-const resendFrom = "kxfleet <noreply@kxfleet.app>"
+// SenderEmailAdapter é um EmailAdapter que aceita o nome do remetente da
+// empresa (o endereço é sempre o do sistema — ver settings.go).
+type SenderEmailAdapter interface {
+	EmailAdapter
+	SendFrom(ctx context.Context, senderName, to, subject, html string) error
+}
+
+const resendEndpoint = "https://api.resend.com/emails"
 
 // NewEmailSender escolhe a implementação: Resend direto quando há chave
 // real; log estruturado em DEMO_MODE ou com chave dummy (Parte 9, Etapa 3).
@@ -25,7 +30,7 @@ func NewEmailSender(demoMode bool, resendAPIKey string) EmailAdapter {
 	if demoMode || resendAPIKey == "" || strings.Contains(resendAPIKey, "dummy") {
 		return logSender{}
 	}
-	return &resendSender{apiKey: resendAPIKey, client: &http.Client{Timeout: 10 * time.Second}}
+	return &resendSender{apiKey: resendAPIKey, client: &http.Client{Timeout: 10 * time.Second}, endpoint: resendEndpoint}
 }
 
 // logSender "envia" logando o e-mail (demo/dev sem chave Resend real).
@@ -39,13 +44,19 @@ func (logSender) Send(ctx context.Context, to, subject, html string) error {
 
 // resendSender chama a API do Resend diretamente (POST /emails).
 type resendSender struct {
-	apiKey string
-	client *http.Client
+	apiKey   string
+	client   *http.Client
+	endpoint string
 }
 
 func (s *resendSender) Send(ctx context.Context, to, subject, html string) error {
+	return s.SendFrom(ctx, "", to, subject, html)
+}
+
+// SendFrom envia como `<senderName> <endereço do sistema>`; nome vazio usa o padrão.
+func (s *resendSender) SendFrom(ctx context.Context, senderName, to, subject, html string) error {
 	body, err := json.Marshal(map[string]string{
-		"from":    resendFrom,
+		"from":    FormatFrom(senderName),
 		"to":      to,
 		"subject": subject,
 		"html":    html,
@@ -54,7 +65,7 @@ func (s *resendSender) Send(ctx context.Context, to, subject, html string) error
 		return fmt.Errorf("email: serializar: %w", err)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		"https://api.resend.com/emails", bytes.NewReader(body))
+		s.endpoint, bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("email: montar request: %w", err)
 	}

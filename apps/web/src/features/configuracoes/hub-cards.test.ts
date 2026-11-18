@@ -41,3 +41,11 @@ describe("Histórico de ações", () => {
     expect(Object.entries(AUDIT_ACTION_LABELS).every(([code, label]) => label !== code)).toBe(true);
   });
 });
+
+describe("textos dos cartões", () => {
+  it("não prometem o que as telas não fazem", () => {
+    const text = HUB_CARDS.map((card) => card.description).join(" ").toLowerCase();
+    expect(text).not.toContain("faturamento");
+    expect(text).not.toContain("canais padrão");
+  });
+});

@@ -45,7 +45,7 @@ export const HUB_CARDS: readonly HubCard[] = [
   { id: "budget-2fa", section: "pessoas", title: "Código de segurança de orçamentos", description: "Exija um código do celular para aprovar orçamentos no portal.", to: "/configuracoes/budget-2fa", icon: ShieldCheck, adminOnly: true },
   { id: "controle", section: "pessoas", title: "Central de controle", description: "Escolha quais telas e funções ficam ligadas para a sua empresa.", to: "/configuracoes/controle", icon: SlidersHorizontal, adminOnly: true },
 
-  { id: "filiais", section: "dados", title: "Filiais", description: "Cadastre as filiais da sua empresa com CNPJ, endereço e dados de faturamento.", to: "/cadastros/unidades", icon: Building2 },
+  { id: "filiais", section: "dados", title: "Filiais", description: "Cadastre a empresa (com CNPJ), os departamentos, os setores e as filiais, com cidade, estado e fuso horário.", to: "/cadastros/unidades", icon: Building2 },
   { id: "campos", section: "dados", title: "Campos customizados", description: "Personalize os campos de cadastro dos seus ativos.", to: CADASTROS, tab: "fields", icon: ListPlus },
   { id: "formularios", section: "dados", title: "Formulários", description: "Personalize formulários garantindo uma coleta de dados eficiente.", to: "/cadastros/templates", icon: ClipboardList },
   { id: "uploads", section: "dados", title: "Uploads", description: "Importe sua base de ativos e condutores em massa.", to: CADASTROS, tab: "uploads", icon: Upload },
@@ -56,9 +56,9 @@ export const HUB_CARDS: readonly HubCard[] = [
   { id: "oficinas", section: "manutencao", title: "Oficinas", description: "Gerencie as oficinas disponíveis para atendimento externo.", to: "/modulos/servicos", icon: Wrench },
 
   { id: "aplicativo", section: "plataforma", title: "Aplicativo", description: "Escolha o que o aplicativo do operador pode fazer no preenchimento de checklists.", to: "/configuracoes/controle", tab: "aplicativo", icon: MonitorSmartphone, adminOnly: true },
-  { id: "templates", section: "plataforma", title: "Templates", description: "Padronize modelos de e-mail e de documentos.", to: CADASTROS, tab: "templates", icon: Mail },
-  { id: "aparencia", section: "plataforma", title: "Aparência da empresa", description: "Logo, cor e tamanho dos textos do sistema.", to: "/configuracoes/marca", icon: Palette, adminOnly: true },
-  { id: "notificacoes", section: "plataforma", title: "Notificações", description: "Defina o remetente e os canais padrão dos alertas.", to: "/configuracoes/notificacoes", icon: Bell, adminOnly: true },
+  { id: "templates", section: "plataforma", title: "Templates", description: "Padronize os modelos de e-mail e de mensagens que o sistema envia.", to: CADASTROS, tab: "templates", icon: Mail },
+  { id: "aparencia", section: "plataforma", title: "Aparência da empresa", description: "Nome, logo, cores e tamanho das linhas das tabelas.", to: "/configuracoes/marca", icon: Palette, adminOnly: true },
+  { id: "notificacoes", section: "plataforma", title: "Notificações", description: "Veja de qual endereço saem os e-mails do sistema.", to: "/configuracoes/notificacoes", icon: Bell, adminOnly: true },
   { id: "retencao", section: "plataforma", title: "Guarda de fotos e dados", description: "Defina por quanto tempo as fotos e assinaturas dos checklists ficam guardadas.", to: "/configuracoes/retencao", icon: DatabaseBackup, adminOnly: true },
   { id: "auditoria", section: "plataforma", title: "Histórico de ações", description: "Veja quem fez o quê e quando no sistema.", to: "/configuracoes/auditoria", icon: History, adminOnly: true },
 ];

@@ -31,7 +31,7 @@ const robotTriggerLabels: Record<RobotTriggerType, string> = {
 const robotTriggerHelp: Record<RobotTriggerType, string> = {
   nc_critical_to_os: "Procura as não conformidades críticas em aberto que ainda não têm O.S. e abre uma O.S. corretiva para cada uma. Cria O.S. de verdade.",
   stock_replenishment: "Cria uma compra com os itens do almoxarifado cujo saldo está no ponto de reposição ou abaixo. Cria a compra de verdade.",
-  overdue_os_alert: "Conta as Ordens de Serviço (O.S.) em aberto que já passaram do prazo. Não altera nada, só avisa.",
+  overdue_os_alert: "Conta as Ordens de Serviço (O.S.) em aberto que já passaram do prazo. Não altera nada e não avisa ninguém: só mostra o total a quem clicou em “Executar agora”.",
 };
 /** Robôs que alteram dados quando executados: pedem confirmação antes. */
 const ROBOT_CHANGES_DATA: Record<RobotTriggerType, boolean> = {
