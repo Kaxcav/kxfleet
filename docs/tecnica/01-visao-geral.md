@@ -100,14 +100,14 @@ O que segue é o retrato de 18/11/2026. O detalhe está em
 | Empresa | `tenant` | o cliente final; a unidade de isolamento dos dados |
 | Filial | `unit` | subdivisão da empresa |
 | Ativo | `vehicle` | veículo ou equipamento vistoriado |
-| Formulário | `checklist_template` | o modelo de checklist, com versões |
+| Formulário | `checklist_templates` (tabela) | o modelo de checklist, com versões |
 | Questão | item do formulário | cada pergunta do formulário |
-| Checklist | `checklist` | um formulário respondido |
-| Não conformidade (NC) | `nonconformity` | resposta reprovada que pede ação |
-| O.S. | `service_order` | ordem de serviço |
-| Apontamento | `service_order_appointment` | cada problema a resolver dentro de uma O.S. |
+| Checklist | `checklists` (tabela) | um formulário respondido |
+| Não conformidade (NC) | `nonconformities` (tabela) | resposta reprovada que pede ação |
+| O.S. | `service_orders` (tabela) | ordem de serviço |
+| Apontamento | `service_order_appointments` (tabela) | cada problema a resolver dentro de uma O.S. |
 | Central de controle | pacote `access` | onde o administrador liga e desliga módulos e funções |
-| Robô | `robot` | automação: gatilho, condições e ações |
+| Robô | `automation_robots` (tabela) | automação: gatilho, condições e ações |
 
 Os perfis de usuário, do menor para o maior: condutor (`driver`), vistoriador (`inspector`),
 consulta (`viewer`), gestor (`manager`), administrador da empresa (`tenant_admin`) e administrador

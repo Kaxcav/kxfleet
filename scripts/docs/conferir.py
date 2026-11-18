@@ -9,6 +9,7 @@ Acusa, com arquivo e linha:
   - caminho citado entre crases que não existe no repositório;
   - rota /v1/... citada que o servidor não tem;
   - variável de ambiente citada que nenhum componente lê;
+  - função, tipo, constante, tabela ou coluna citada entre crases que não aparece no código;
   - `task <nome>` que não está no Taskfile.yml;
   - link relativo de Markdown que não leva a lugar nenhum;
   - nome que não pode aparecer (o da plataforma anterior), fora de caminho de arquivo.
@@ -74,11 +75,48 @@ def known_routes() -> list[re.Pattern[str]]:
     paths |= {"/v1/stream", "/healthz", "/readyz"}
     patterns = []
     for p in paths:
-        rx = re.escape(p)
+        rx = re.escape(p.rstrip("/") or "/")
         rx = re.sub(r"\\\{[^}]*\\\}", r"[^/]+", rx)   # {id} casa com qualquer segmento, inclusive {id} ou :id
         rx = rx.replace(r"/\*", r"(?:/.*)?")
         patterns.append(re.compile("^" + rx + "/?$"))
     return patterns
+
+
+SOURCE_DIRS = ("apps/api", "apps/web/src", "apps/web/public", "apps/web/e2e", "apps/mobile/app", "apps/mobile/src",
+               "apps/mobile/test", "apps/mobile/maestro", "packages", "deploy", "scripts", ".github", "k6")
+SOURCE_EXT = {".go", ".sql", ".ts", ".tsx", ".js", ".mjs", ".json", ".yaml", ".yml", ".sh", ".py", ".toml", ".mod", ".ps1"}
+SOURCE_FILES = ("docker-compose.yml", "Taskfile.yml", "package.json", "firebase.json", "railway.json")
+
+
+def known_identifiers() -> set[str]:
+    """Todas as palavras (identificadores) que aparecem no código do repositório."""
+    words: set[str] = set()
+    files = [ROOT / f for f in SOURCE_FILES]
+    for base in SOURCE_DIRS:
+        for f in (ROOT / base).rglob("*"):
+            if f.is_file() and f.suffix in SOURCE_EXT and "node_modules" not in f.parts and "dist" not in f.parts:
+                files.append(f)
+    for f in files:
+        try:
+            words |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", f.read_text(encoding="utf-8", errors="ignore")))
+        except OSError:
+            pass
+    return words
+
+
+# Termos de fora do repositório que a documentação cita com razão.
+EXTERNAL_TERMS = {"__session", "is_local", "SameSite", "HttpOnly", "BYPASSRLS", "CREATEROLE", "PUBLIC"}
+
+
+IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(?:[.:]{1,2}[A-Za-z_][A-Za-z0-9_]*)*(?:\(\))?$")
+
+
+def looks_like_identifier(token: str) -> bool:
+    """Nome de função, tipo, constante, tabela ou coluna: tem sublinhado, ponto ou maiúscula no meio."""
+    if len(token) < 4 or not IDENT.match(token):
+        return False
+    core = token.rstrip("()")
+    return "_" in core or "." in core or ":" in core or any(c.isupper() for c in core[1:])
 
 
 def known_tasks() -> set[str]:
@@ -102,7 +140,7 @@ def looks_like_path(token: str) -> bool:
     return token.startswith(PATH_PREFIXES) and " " not in token
 
 
-def check(path: Path, env: set[str], routes: list[re.Pattern[str]], tasks: set[str]) -> list[str]:
+def check(path: Path, env: set[str], routes: list[re.Pattern[str]], tasks: set[str], words: set[str]) -> list[str]:
     problems: list[str] = []
     rel = path.relative_to(ROOT).as_posix()
     in_code = False
@@ -126,7 +164,7 @@ def check(path: Path, env: set[str], routes: list[re.Pattern[str]], tasks: set[s
             t = tok.strip().rstrip(".,;:")
             # caminho de arquivo ou pasta
             first = t.split()[0] if t else ""
-            if looks_like_path(first) and not any(c in first for c in "*<>{}$"):
+            if looks_like_path(first) and not any(c in first for c in "*<>{}$") and "NNNN" not in first:
                 candidate = first.split("#")[0].split(":")[0].rstrip("/")
                 if candidate and not (ROOT / candidate).exists():
                     problems.append(f"{where}: caminho não existe: `{first}`")
@@ -140,8 +178,16 @@ def check(path: Path, env: set[str], routes: list[re.Pattern[str]], tasks: set[s
                     if not prefix_ok:
                         problems.append(f"{where}: rota não existe no servidor: `{route}`")
             # variável de ambiente
-            if re.fullmatch(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+", t) and t not in env:
-                problems.append(f"{where}: variável desconhecida: `{t}`")
+            if re.fullmatch(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+", t):
+                if t not in env and t not in words:
+                    problems.append(f"{where}: variável ou constante desconhecida: `{t}`")
+            elif looks_like_identifier(t) and not looks_like_path(first):
+                parts = [x for x in re.split(r"[.:()]+", t) if x]
+                # palavra toda em maiúsculas (comando SQL citado como GRANT, USAGE) vale se existir em minúsculas
+                missing = [x for x in parts if x not in words and not x.isdigit()
+                           and not (x.isupper() and x.lower() in words) and x not in EXTERNAL_TERMS and "NNNN" not in x]
+                if missing:
+                    problems.append(f"{where}: não existe no código: `{t}` (falta: {', '.join(missing)})")
             # tarefa
             for name in re.findall(r"\btask ([a-z][a-z0-9:_-]*)", t):
                 if name not in tasks:
@@ -158,10 +204,10 @@ def check(path: Path, env: set[str], routes: list[re.Pattern[str]], tasks: set[s
 
 def main() -> None:
     files = targets(sys.argv[1:])
-    env, routes, tasks = known_env(), known_routes(), known_tasks()
+    env, routes, tasks, words = known_env(), known_routes(), known_tasks(), known_identifiers()
     problems: list[str] = []
     for f in files:
-        problems += check(f, env, routes, tasks)
+        problems += check(f, env, routes, tasks, words)
     for p in problems:
         print(p)
     print(f"{len(files)} arquivo(s) conferido(s), {len(problems)} apontamento(s).")
