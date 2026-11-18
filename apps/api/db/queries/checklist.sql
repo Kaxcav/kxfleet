@@ -377,35 +377,41 @@ returning id, tenant_id, unit_id, checklist_id, completed_at, vehicle_id, item_c
        nc_category_id, severity, status, work_order_id, resolved_at, resolved_by, note,
        created_at, updated_at;
 
--- work_orders -----------------------------------------------------------------
+-- "work orders" do contrato (O.S. de verdade): a O.S. é service_orders. Estas consultas
+-- devolvem a linha de service_orders no formato antigo da WorkOrder (open, in_progress,
+-- done, cancelled); work_orders não é mais lida nem escrita.
 
 -- name: GetWorkOrder :one
-select id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
-       done_at, created_at, updated_at
-from work_orders where id = sqlc.arg(id);
+select id, tenant_id, unit_id, vehicle_id, nc_id as source_nc_id,
+       (case step when 'completed' then 'done' when 'cancelled' then 'cancelled'
+                  when 'open' then 'open' else 'in_progress' end)::text as status,
+       title, note, created_by, completed_at as done_at, created_at, updated_at
+from service_orders where id = sqlc.arg(id);
 
--- name: ListWorkOrders :many
-select id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
-       done_at, created_at, updated_at
-from work_orders
-where tenant_id = sqlc.arg(tenant_id)
-  and (sqlc.narg(status)::text is null or status = sqlc.narg(status)::text)
-  and (sqlc.narg(vehicle_id)::uuid is null or vehicle_id = sqlc.narg(vehicle_id)::uuid)
-order by created_at desc, id desc
-limit sqlc.arg(lim);
-
+-- CreateWorkOrder — O.S. aberta à mão a partir de uma não conformidade (origin internal,
+-- sem apontamentos). pending_link_to: a O.S. corretiva aberta mais antiga do mesmo ativo.
 -- name: CreateWorkOrder :one
-insert into work_orders (tenant_id, unit_id, vehicle_id, source_nc_id, title, note, created_by)
-values (sqlc.arg(tenant_id), sqlc.arg(unit_id), sqlc.arg(vehicle_id), sqlc.arg(source_nc_id),
-        sqlc.arg(title), sqlc.narg(note), sqlc.arg(created_by))
-returning id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
-       done_at, created_at, updated_at;
+insert into service_orders (tenant_id, unit_id, vehicle_id, kind, category, title, note, created_by,
+                            origin, nc_id, pending_link_to)
+values (sqlc.arg(tenant_id), sqlc.arg(unit_id), sqlc.arg(vehicle_id), 'corrective',
+        coalesce((select nullif(btrim(c.label), '') from nonconformities n
+                  join nc_categories c on c.id = n.nc_category_id
+                  where n.id = sqlc.arg(source_nc_id)), 'Geral'),
+        sqlc.arg(title), sqlc.narg(note), sqlc.narg(created_by),
+        'internal', sqlc.arg(source_nc_id),
+        (select o.id from service_orders o
+          where o.vehicle_id = sqlc.arg(vehicle_id) and o.kind = 'corrective'
+            and o.step not in ('completed', 'cancelled')
+          order by o.created_at, o.id limit 1))
+returning id, tenant_id, unit_id, vehicle_id, nc_id as source_nc_id,
+       (case step when 'completed' then 'done' when 'cancelled' then 'cancelled'
+                  when 'open' then 'open' else 'in_progress' end)::text as status,
+       title, note, created_by, completed_at as done_at, created_at, updated_at;
 
--- name: UpdateWorkOrderStatus :one
-update work_orders set status = sqlc.arg(status), done_at = sqlc.narg(done_at)
-where id = sqlc.arg(id)
-returning id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
-       done_at, created_at, updated_at;
+-- ExistsServiceOrderForNonconformity — a NC já tem O.S. (direta ou por apontamento).
+-- name: ExistsServiceOrderForNonconformity :one
+select (exists (select 1 from service_orders so where so.nc_id = sqlc.arg(nonconformity_id)::uuid)
+        or exists (select 1 from service_order_appointments a where a.nc_id = sqlc.arg(nonconformity_id)::uuid))::boolean as found;
 
 -- bloqueio automático por NC bloqueante (decisão #8: mesma semântica do block
 -- manual — só active→blocked; já blocked/manutenção/inativo não emite evento).
@@ -428,15 +434,40 @@ returning id, tenant_id, device_id, client_batch_id, item_count, result, created
 
 -- O.S. automática por apontamentos (onda 2, §C) ------------------------------
 
--- InsertAutoServiceOrder abre a O.S. corretiva de um item os_appointment nok
--- (mesma tx da ingestão); code e demais colunas vêm dos defaults da tabela.
+-- InsertAutoServiceOrder abre a O.S. corretiva do checklist (uma por checklist, origin app;
+-- mesma tx da ingestão); code e demais colunas vêm dos defaults da tabela. pending_link_to:
+-- a O.S. corretiva aberta mais antiga do mesmo ativo (a pergunta "vincular ou criar nova").
 -- name: InsertAutoServiceOrder :one
 insert into service_orders (tenant_id, vehicle_id, unit_id, kind, category, title, odometer_km,
-                            checklist_id, nc_id)
+                            checklist_id, origin, pending_link_to)
 values (sqlc.arg(tenant_id), sqlc.arg(vehicle_id), sqlc.arg(unit_id), 'corrective',
         sqlc.arg(category), sqlc.arg(title), sqlc.arg(odometer_km),
-        sqlc.arg(checklist_id), sqlc.arg(nc_id))
+        sqlc.arg(checklist_id), 'app',
+        (select o.id from service_orders o
+          where o.vehicle_id = sqlc.arg(vehicle_id) and o.kind = 'corrective'
+            and o.step not in ('completed', 'cancelled')
+          order by o.created_at, o.id limit 1))
 returning id, code;
+
+-- InsertServiceOrderAppointment grava um apontamento reprovado do checklist na O.S.
+-- name: InsertServiceOrderAppointment :exec
+insert into service_order_appointments (tenant_id, service_order_id, name, description, category,
+                                        critical, checklist_id, checklist_item_code, nc_id)
+values (sqlc.arg(tenant_id), sqlc.arg(service_order_id), sqlc.arg(name), sqlc.narg(description),
+        sqlc.arg(category), sqlc.arg(critical), sqlc.arg(checklist_id),
+        sqlc.arg(checklist_item_code), sqlc.narg(nc_id));
+
+-- InsertServiceOrderHistory registra um fato da O.S. (autor e hora).
+-- name: InsertServiceOrderHistory :exec
+insert into service_order_history (tenant_id, service_order_id, kind, to_value, detail, actor_user_id)
+values (sqlc.arg(tenant_id), sqlc.arg(service_order_id), sqlc.arg(kind), sqlc.narg(to_value),
+        sqlc.narg(detail), sqlc.narg(actor_user_id));
+
+-- GetTemplateNameByVersion — nome do formulário (título da O.S. automática).
+-- name: GetTemplateNameByVersion :one
+select t.name from checklist_templates t
+join checklist_template_versions v on v.template_id = t.id
+where v.id = sqlc.arg(version_id);
 
 -- name: ListServiceOrderCodesByChecklist :many
 select code from service_orders

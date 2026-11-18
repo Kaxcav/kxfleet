@@ -809,6 +809,44 @@ type ServiceOrder struct {
 	UpdatedAt              pgtype.Timestamptz `json:"updated_at"`
 	ExternalTokenExpiresAt pgtype.Timestamptz `json:"external_token_expires_at"`
 	ExternalTokenRevokedAt pgtype.Timestamptz `json:"external_token_revoked_at"`
+	Criticality            pgtype.Text        `json:"criticality"`
+	Complexity             pgtype.Text        `json:"complexity"`
+	Origin                 string             `json:"origin"`
+	ResponsibleID          *uuid.UUID         `json:"responsible_id"`
+	ExecutorID             *uuid.UUID         `json:"executor_id"`
+	Sos                    bool               `json:"sos"`
+	Note                   pgtype.Text        `json:"note"`
+	CreatedBy              *uuid.UUID         `json:"created_by"`
+	CancelledAt            pgtype.Timestamptz `json:"cancelled_at"`
+	CancelledBy            *uuid.UUID         `json:"cancelled_by"`
+	CancelReason           pgtype.Text        `json:"cancel_reason"`
+	PendingLinkTo          *uuid.UUID         `json:"pending_link_to"`
+	MergedIntoID           *uuid.UUID         `json:"merged_into_id"`
+	MigratedFromWorkOrder  bool               `json:"migrated_from_work_order"`
+}
+
+type ServiceOrderAppointment struct {
+	ID                uuid.UUID          `json:"id"`
+	TenantID          uuid.UUID          `json:"tenant_id"`
+	ServiceOrderID    uuid.UUID          `json:"service_order_id"`
+	Name              string             `json:"name"`
+	Description       pgtype.Text        `json:"description"`
+	Category          string             `json:"category"`
+	Status            string             `json:"status"`
+	Critical          bool               `json:"critical"`
+	Complementary     bool               `json:"complementary"`
+	Resolution        pgtype.Text        `json:"resolution"`
+	PreviousStatus    pgtype.Text        `json:"previous_status"`
+	ChecklistID       *uuid.UUID         `json:"checklist_id"`
+	ChecklistItemCode pgtype.Text        `json:"checklist_item_code"`
+	NcID              *uuid.UUID         `json:"nc_id"`
+	OpenedAt          pgtype.Timestamptz `json:"opened_at"`
+	ResolvedAt        pgtype.Timestamptz `json:"resolved_at"`
+	ArchivedAt        pgtype.Timestamptz `json:"archived_at"`
+	ArchivedBy        *uuid.UUID         `json:"archived_by"`
+	CreatedBy         *uuid.UUID         `json:"created_by"`
+	CreatedAt         pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt         pgtype.Timestamptz `json:"updated_at"`
 }
 
 type ServiceOrderChat struct {
@@ -819,6 +857,28 @@ type ServiceOrderChat struct {
 	Role           string             `json:"role"`
 	Text           string             `json:"text"`
 	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type ServiceOrderHistory struct {
+	ID             uuid.UUID          `json:"id"`
+	TenantID       uuid.UUID          `json:"tenant_id"`
+	ServiceOrderID uuid.UUID          `json:"service_order_id"`
+	AppointmentID  *uuid.UUID         `json:"appointment_id"`
+	Kind           string             `json:"kind"`
+	FromValue      pgtype.Text        `json:"from_value"`
+	ToValue        pgtype.Text        `json:"to_value"`
+	Detail         pgtype.Text        `json:"detail"`
+	ActorUserID    *uuid.UUID         `json:"actor_user_id"`
+	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+}
+
+type ServiceOrderStepSetting struct {
+	TenantID   uuid.UUID          `json:"tenant_id"`
+	Step       string             `json:"step"`
+	SlaMinutes pgtype.Int4        `json:"sla_minutes"`
+	WipLimit   pgtype.Int4        `json:"wip_limit"`
+	UpdatedBy  *uuid.UUID         `json:"updated_by"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
 }
 
 type StockItem struct {

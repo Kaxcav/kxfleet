@@ -112,11 +112,22 @@ func (q *Queries) ChecklistSeries(ctx context.Context, arg ChecklistSeriesParams
 }
 
 const createWorkOrder = `-- name: CreateWorkOrder :one
-insert into work_orders (tenant_id, unit_id, vehicle_id, source_nc_id, title, note, created_by)
-values ($1, $2, $3, $4,
-        $5, $6, $7)
-returning id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
-       done_at, created_at, updated_at
+insert into service_orders (tenant_id, unit_id, vehicle_id, kind, category, title, note, created_by,
+                            origin, nc_id, pending_link_to)
+values ($1, $2, $3, 'corrective',
+        coalesce((select nullif(btrim(c.label), '') from nonconformities n
+                  join nc_categories c on c.id = n.nc_category_id
+                  where n.id = $4), 'Geral'),
+        $5, $6, $7,
+        'internal', $4,
+        (select o.id from service_orders o
+          where o.vehicle_id = $3 and o.kind = 'corrective'
+            and o.step not in ('completed', 'cancelled')
+          order by o.created_at, o.id limit 1))
+returning id, tenant_id, unit_id, vehicle_id, nc_id as source_nc_id,
+       (case step when 'completed' then 'done' when 'cancelled' then 'cancelled'
+                  when 'open' then 'open' else 'in_progress' end)::text as status,
+       title, note, created_by, completed_at as done_at, created_at, updated_at
 `
 
 type CreateWorkOrderParams struct {
@@ -129,7 +140,24 @@ type CreateWorkOrderParams struct {
 	CreatedBy  *uuid.UUID  `json:"created_by"`
 }
 
-func (q *Queries) CreateWorkOrder(ctx context.Context, arg CreateWorkOrderParams) (WorkOrder, error) {
+type CreateWorkOrderRow struct {
+	ID         uuid.UUID          `json:"id"`
+	TenantID   uuid.UUID          `json:"tenant_id"`
+	UnitID     *uuid.UUID         `json:"unit_id"`
+	VehicleID  uuid.UUID          `json:"vehicle_id"`
+	SourceNcID *uuid.UUID         `json:"source_nc_id"`
+	Status     string             `json:"status"`
+	Title      string             `json:"title"`
+	Note       pgtype.Text        `json:"note"`
+	CreatedBy  *uuid.UUID         `json:"created_by"`
+	DoneAt     pgtype.Timestamptz `json:"done_at"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
+// CreateWorkOrder — O.S. aberta à mão a partir de uma não conformidade (origin internal,
+// sem apontamentos). pending_link_to: a O.S. corretiva aberta mais antiga do mesmo ativo.
+func (q *Queries) CreateWorkOrder(ctx context.Context, arg CreateWorkOrderParams) (CreateWorkOrderRow, error) {
 	row := q.db.QueryRow(ctx, createWorkOrder,
 		arg.TenantID,
 		arg.UnitID,
@@ -139,7 +167,7 @@ func (q *Queries) CreateWorkOrder(ctx context.Context, arg CreateWorkOrderParams
 		arg.Note,
 		arg.CreatedBy,
 	)
-	var i WorkOrder
+	var i CreateWorkOrderRow
 	err := row.Scan(
 		&i.ID,
 		&i.TenantID,
@@ -155,6 +183,19 @@ func (q *Queries) CreateWorkOrder(ctx context.Context, arg CreateWorkOrderParams
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const existsServiceOrderForNonconformity = `-- name: ExistsServiceOrderForNonconformity :one
+select (exists (select 1 from service_orders so where so.nc_id = $1::uuid)
+        or exists (select 1 from service_order_appointments a where a.nc_id = $1::uuid))::boolean as found
+`
+
+// ExistsServiceOrderForNonconformity — a NC já tem O.S. (direta ou por apontamento).
+func (q *Queries) ExistsServiceOrderForNonconformity(ctx context.Context, nonconformityID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, existsServiceOrderForNonconformity, nonconformityID)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
 }
 
 const getChecklistByClientID = `-- name: GetChecklistByClientID :one
@@ -550,17 +591,50 @@ func (q *Queries) GetSyncBatch(ctx context.Context, arg GetSyncBatchParams) (Syn
 	return i, err
 }
 
-const getWorkOrder = `-- name: GetWorkOrder :one
-
-select id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
-       done_at, created_at, updated_at
-from work_orders where id = $1
+const getTemplateNameByVersion = `-- name: GetTemplateNameByVersion :one
+select t.name from checklist_templates t
+join checklist_template_versions v on v.template_id = t.id
+where v.id = $1
 `
 
-// work_orders -----------------------------------------------------------------
-func (q *Queries) GetWorkOrder(ctx context.Context, id uuid.UUID) (WorkOrder, error) {
+// GetTemplateNameByVersion — nome do formulário (título da O.S. automática).
+func (q *Queries) GetTemplateNameByVersion(ctx context.Context, versionID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, getTemplateNameByVersion, versionID)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
+const getWorkOrder = `-- name: GetWorkOrder :one
+
+select id, tenant_id, unit_id, vehicle_id, nc_id as source_nc_id,
+       (case step when 'completed' then 'done' when 'cancelled' then 'cancelled'
+                  when 'open' then 'open' else 'in_progress' end)::text as status,
+       title, note, created_by, completed_at as done_at, created_at, updated_at
+from service_orders where id = $1
+`
+
+type GetWorkOrderRow struct {
+	ID         uuid.UUID          `json:"id"`
+	TenantID   uuid.UUID          `json:"tenant_id"`
+	UnitID     *uuid.UUID         `json:"unit_id"`
+	VehicleID  uuid.UUID          `json:"vehicle_id"`
+	SourceNcID *uuid.UUID         `json:"source_nc_id"`
+	Status     string             `json:"status"`
+	Title      string             `json:"title"`
+	Note       pgtype.Text        `json:"note"`
+	CreatedBy  *uuid.UUID         `json:"created_by"`
+	DoneAt     pgtype.Timestamptz `json:"done_at"`
+	CreatedAt  pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+}
+
+// "work orders" do contrato (O.S. de verdade): a O.S. é service_orders. Estas consultas
+// devolvem a linha de service_orders no formato antigo da WorkOrder (open, in_progress,
+// done, cancelled); work_orders não é mais lida nem escrita.
+func (q *Queries) GetWorkOrder(ctx context.Context, id uuid.UUID) (GetWorkOrderRow, error) {
 	row := q.db.QueryRow(ctx, getWorkOrder, id)
-	var i WorkOrder
+	var i GetWorkOrderRow
 	err := row.Scan(
 		&i.ID,
 		&i.TenantID,
@@ -581,10 +655,14 @@ func (q *Queries) GetWorkOrder(ctx context.Context, id uuid.UUID) (WorkOrder, er
 const insertAutoServiceOrder = `-- name: InsertAutoServiceOrder :one
 
 insert into service_orders (tenant_id, vehicle_id, unit_id, kind, category, title, odometer_km,
-                            checklist_id, nc_id)
+                            checklist_id, origin, pending_link_to)
 values ($1, $2, $3, 'corrective',
         $4, $5, $6,
-        $7, $8)
+        $7, 'app',
+        (select o.id from service_orders o
+          where o.vehicle_id = $2 and o.kind = 'corrective'
+            and o.step not in ('completed', 'cancelled')
+          order by o.created_at, o.id limit 1))
 returning id, code
 `
 
@@ -596,7 +674,6 @@ type InsertAutoServiceOrderParams struct {
 	Title       string     `json:"title"`
 	OdometerKm  int32      `json:"odometer_km"`
 	ChecklistID *uuid.UUID `json:"checklist_id"`
-	NcID        *uuid.UUID `json:"nc_id"`
 }
 
 type InsertAutoServiceOrderRow struct {
@@ -605,8 +682,9 @@ type InsertAutoServiceOrderRow struct {
 }
 
 // O.S. automática por apontamentos (onda 2, §C) ------------------------------
-// InsertAutoServiceOrder abre a O.S. corretiva de um item os_appointment nok
-// (mesma tx da ingestão); code e demais colunas vêm dos defaults da tabela.
+// InsertAutoServiceOrder abre a O.S. corretiva do checklist (uma por checklist, origin app;
+// mesma tx da ingestão); code e demais colunas vêm dos defaults da tabela. pending_link_to:
+// a O.S. corretiva aberta mais antiga do mesmo ativo (a pergunta "vincular ou criar nova").
 func (q *Queries) InsertAutoServiceOrder(ctx context.Context, arg InsertAutoServiceOrderParams) (InsertAutoServiceOrderRow, error) {
 	row := q.db.QueryRow(ctx, insertAutoServiceOrder,
 		arg.TenantID,
@@ -616,7 +694,6 @@ func (q *Queries) InsertAutoServiceOrder(ctx context.Context, arg InsertAutoServ
 		arg.Title,
 		arg.OdometerKm,
 		arg.ChecklistID,
-		arg.NcID,
 	)
 	var i InsertAutoServiceOrderRow
 	err := row.Scan(&i.ID, &i.Code)
@@ -904,6 +981,70 @@ func (q *Queries) InsertNonconformity(ctx context.Context, arg InsertNonconformi
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const insertServiceOrderAppointment = `-- name: InsertServiceOrderAppointment :exec
+insert into service_order_appointments (tenant_id, service_order_id, name, description, category,
+                                        critical, checklist_id, checklist_item_code, nc_id)
+values ($1, $2, $3, $4,
+        $5, $6, $7,
+        $8, $9)
+`
+
+type InsertServiceOrderAppointmentParams struct {
+	TenantID          uuid.UUID   `json:"tenant_id"`
+	ServiceOrderID    uuid.UUID   `json:"service_order_id"`
+	Name              string      `json:"name"`
+	Description       pgtype.Text `json:"description"`
+	Category          string      `json:"category"`
+	Critical          bool        `json:"critical"`
+	ChecklistID       *uuid.UUID  `json:"checklist_id"`
+	ChecklistItemCode pgtype.Text `json:"checklist_item_code"`
+	NcID              *uuid.UUID  `json:"nc_id"`
+}
+
+// InsertServiceOrderAppointment grava um apontamento reprovado do checklist na O.S.
+func (q *Queries) InsertServiceOrderAppointment(ctx context.Context, arg InsertServiceOrderAppointmentParams) error {
+	_, err := q.db.Exec(ctx, insertServiceOrderAppointment,
+		arg.TenantID,
+		arg.ServiceOrderID,
+		arg.Name,
+		arg.Description,
+		arg.Category,
+		arg.Critical,
+		arg.ChecklistID,
+		arg.ChecklistItemCode,
+		arg.NcID,
+	)
+	return err
+}
+
+const insertServiceOrderHistory = `-- name: InsertServiceOrderHistory :exec
+insert into service_order_history (tenant_id, service_order_id, kind, to_value, detail, actor_user_id)
+values ($1, $2, $3, $4,
+        $5, $6)
+`
+
+type InsertServiceOrderHistoryParams struct {
+	TenantID       uuid.UUID   `json:"tenant_id"`
+	ServiceOrderID uuid.UUID   `json:"service_order_id"`
+	Kind           string      `json:"kind"`
+	ToValue        pgtype.Text `json:"to_value"`
+	Detail         pgtype.Text `json:"detail"`
+	ActorUserID    *uuid.UUID  `json:"actor_user_id"`
+}
+
+// InsertServiceOrderHistory registra um fato da O.S. (autor e hora).
+func (q *Queries) InsertServiceOrderHistory(ctx context.Context, arg InsertServiceOrderHistoryParams) error {
+	_, err := q.db.Exec(ctx, insertServiceOrderHistory,
+		arg.TenantID,
+		arg.ServiceOrderID,
+		arg.Kind,
+		arg.ToValue,
+		arg.Detail,
+		arg.ActorUserID,
+	)
+	return err
 }
 
 const insertSyncBatch = `-- name: InsertSyncBatch :one
@@ -1788,62 +1929,6 @@ func (q *Queries) ListVehicleCustomFieldCodes(ctx context.Context, tenantID uuid
 	return items, nil
 }
 
-const listWorkOrders = `-- name: ListWorkOrders :many
-select id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
-       done_at, created_at, updated_at
-from work_orders
-where tenant_id = $1
-  and ($2::text is null or status = $2::text)
-  and ($3::uuid is null or vehicle_id = $3::uuid)
-order by created_at desc, id desc
-limit $4
-`
-
-type ListWorkOrdersParams struct {
-	TenantID  uuid.UUID   `json:"tenant_id"`
-	Status    pgtype.Text `json:"status"`
-	VehicleID *uuid.UUID  `json:"vehicle_id"`
-	Lim       int32       `json:"lim"`
-}
-
-func (q *Queries) ListWorkOrders(ctx context.Context, arg ListWorkOrdersParams) ([]WorkOrder, error) {
-	rows, err := q.db.Query(ctx, listWorkOrders,
-		arg.TenantID,
-		arg.Status,
-		arg.VehicleID,
-		arg.Lim,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []WorkOrder{}
-	for rows.Next() {
-		var i WorkOrder
-		if err := rows.Scan(
-			&i.ID,
-			&i.TenantID,
-			&i.UnitID,
-			&i.VehicleID,
-			&i.SourceNcID,
-			&i.Status,
-			&i.Title,
-			&i.Note,
-			&i.CreatedBy,
-			&i.DoneAt,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const markChecklistPhotoUploaded = `-- name: MarkChecklistPhotoUploaded :one
 update checklist_photos set status = 'uploaded'
 where object_key = $1 and status = 'pending'
@@ -1958,39 +2043,6 @@ func (q *Queries) UpdateNonconformityStatus(ctx context.Context, arg UpdateNonco
 		&i.ResolvedAt,
 		&i.ResolvedBy,
 		&i.Note,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const updateWorkOrderStatus = `-- name: UpdateWorkOrderStatus :one
-update work_orders set status = $1, done_at = $2
-where id = $3
-returning id, tenant_id, unit_id, vehicle_id, source_nc_id, status, title, note, created_by,
-       done_at, created_at, updated_at
-`
-
-type UpdateWorkOrderStatusParams struct {
-	Status string             `json:"status"`
-	DoneAt pgtype.Timestamptz `json:"done_at"`
-	ID     uuid.UUID          `json:"id"`
-}
-
-func (q *Queries) UpdateWorkOrderStatus(ctx context.Context, arg UpdateWorkOrderStatusParams) (WorkOrder, error) {
-	row := q.db.QueryRow(ctx, updateWorkOrderStatus, arg.Status, arg.DoneAt, arg.ID)
-	var i WorkOrder
-	err := row.Scan(
-		&i.ID,
-		&i.TenantID,
-		&i.UnitID,
-		&i.VehicleID,
-		&i.SourceNcID,
-		&i.Status,
-		&i.Title,
-		&i.Note,
-		&i.CreatedBy,
-		&i.DoneAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
