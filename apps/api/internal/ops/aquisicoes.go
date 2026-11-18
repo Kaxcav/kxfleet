@@ -239,7 +239,14 @@ func (s *Service) AddAcquisitionItem(ctx context.Context, scope kxdb.Scope, acqu
 
 	var out AcquisitionOrder
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
+		b, err := lockOpenAcquisition(ctx, tx, acquisitionID)
+		if err != nil {
+			return err
+		}
+		if b.Phase != PhaseRegulation && b.Phase != PhaseQuoting {
+			return friendly("Os itens só mudam até a fase de cotação.")
+		}
+		_, err = tx.Exec(ctx, `
 			insert into acquisition_items (tenant_id, acquisition_id, part_id, sku, name, quantity, reference_price)
 			values ($1::uuid, $2::uuid, nullif($3,'')::uuid, $4, $5, $6, $7)`,
 			scope.TenantID.String(), acquisitionID, in.PartID, in.SKU, name, in.Quantity, in.ReferencePrice,
@@ -258,7 +265,7 @@ func (s *Service) AddAcquisitionItem(ctx context.Context, scope kxdb.Scope, acqu
 
 // acquisitionPhaseOrder é a ordem das fases. A aquisição só anda uma fase para a
 // frente por vez: não pula fase e não volta.
-var acquisitionPhaseOrder = []string{"1_regulation", "2_quoting", "3_technical_approval", "4_purchase_orders", "5_completed"}
+var acquisitionPhaseOrder = []string{PhaseRegulation, PhaseQuoting, PhaseTechnicalApproval, PhaseCommercialApproval, PhasePurchaseOrders, PhaseCompleted}
 
 // nextAcquisitionPhase devolve a única fase que pode vir depois de current.
 func nextAcquisitionPhase(current string) (string, bool) {
@@ -279,52 +286,6 @@ func validAcquisitionPhase(phase string) bool {
 	return false
 }
 
-func (s *Service) AdvanceAcquisitionPhase(ctx context.Context, scope kxdb.Scope, id, phase string) (AcquisitionOrder, error) {
-	if !validAcquisitionPhase(phase) {
-		return AcquisitionOrder{}, validationError("fase P2P inválida")
-	}
-
-	var out AcquisitionOrder
-	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		var current string
-		if err := tx.QueryRow(ctx, `select phase from acquisitions where id = $1::uuid for update`, id).Scan(&current); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return ErrNotFound
-			}
-			return mapWriteError(err)
-		}
-		next, ok := nextAcquisitionPhase(current)
-		if !ok {
-			return validationError("a aquisição já está na última fase")
-		}
-		if phase != next {
-			return validationError("a aquisição só avança para a próxima fase, sem pular nem voltar")
-		}
-
-		tag, err := tx.Exec(ctx, `
-			update acquisitions
-			set phase = $2,
-			    purchase_order_code = case
-			      when $2 = '4_purchase_orders' and purchase_order_code = '' then ('PO-' || to_char(now(), 'YYYY') || '-' || substr(encode(gen_random_bytes(4), 'hex'), 1, 6))
-			      else purchase_order_code
-			    end,
-			    updated_at = now()
-			where id = $1::uuid`, id, phase)
-		if err != nil {
-			return mapWriteError(err)
-		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
-		}
-		out, err = s.getAcquisition(ctx, tx, id)
-		return err
-	})
-	if err != nil {
-		return AcquisitionOrder{}, err
-	}
-	return out, nil
-}
-
 func (s *Service) SubmitSupplierQuote(ctx context.Context, scope kxdb.Scope, acquisitionID string, in AcquisitionQuoteCell) (AcquisitionOrder, error) {
 	if strings.TrimSpace(in.ItemID) == "" {
 		return AcquisitionOrder{}, validationError("item_id é obrigatório")
@@ -343,19 +304,27 @@ func (s *Service) SubmitSupplierQuote(ctx context.Context, scope kxdb.Scope, acq
 
 	var out AcquisitionOrder
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
-			insert into acquisition_quotes (tenant_id, acquisition_id, item_id, supplier_id, supplier_name, unit_price, lead_days, brand_offered, in_stock, selected)
-			values ($1::uuid, $2::uuid, $3::uuid, nullif($4,'')::uuid, $5, $6, $7, $8, $9, $10)
+		// A escolha do fornecedor não vem daqui: ela é gravada pelo mapa de cotação (seleção).
+		// Preço só muda enquanto a cotação está aberta, antes da aprovação.
+		b, err := lockOpenAcquisition(ctx, tx, acquisitionID)
+		if err != nil {
+			return err
+		}
+		if b.Phase != PhaseRegulation && b.Phase != PhaseQuoting {
+			return friendly("A cotação já foi para aprovação. Os preços não mudam mais.")
+		}
+		_, err = tx.Exec(ctx, `
+			insert into acquisition_quotes (tenant_id, acquisition_id, item_id, supplier_id, supplier_name, unit_price, lead_days, brand_offered, in_stock)
+			values ($1::uuid, $2::uuid, $3::uuid, nullif($4,'')::uuid, $5, $6, $7, $8, $9)
 			on conflict (item_id, supplier_name) do update set
 				supplier_id = excluded.supplier_id,
 				unit_price = excluded.unit_price,
 				lead_days = excluded.lead_days,
 				brand_offered = excluded.brand_offered,
 				in_stock = excluded.in_stock,
-				selected = excluded.selected,
 				updated_at = now()`,
 			scope.TenantID.String(), acquisitionID, in.ItemID, supplierID, in.SupplierName,
-			in.UnitPrice, in.LeadDays, in.BrandOffered, in.InStock, in.Selected,
+			in.UnitPrice, in.LeadDays, in.BrandOffered, in.InStock,
 		)
 		if err != nil {
 			return mapWriteError(err)
@@ -381,6 +350,9 @@ func (s *Service) AddAcquisitionChat(ctx context.Context, scope kxdb.Scope, acqu
 
 	var out AcquisitionOrder
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		if _, err := lockOpenAcquisition(ctx, tx, acquisitionID); err != nil {
+			return err
+		}
 		_, err := tx.Exec(ctx, `
 			insert into acquisition_chats (tenant_id, acquisition_id, channel, author, message)
 			values ($1::uuid, $2::uuid, $3, $4, $5)`,
@@ -464,8 +436,8 @@ func (s *Service) GenerateReplenishment(ctx context.Context, scope kxdb.Scope, u
 
 		var acqID string
 		err = tx.QueryRow(ctx, `
-			insert into acquisitions (tenant_id, title, unit_id, priority)
-			values ($1::uuid, $2, nullif($3,'')::uuid, 'urgent')
+			insert into acquisitions (tenant_id, title, unit_id, priority, origin)
+			values ($1::uuid, $2, nullif($3,'')::uuid, 'urgent', 'replenishment')
 			returning id::text`,
 			scope.TenantID.String(), title, acqUnitID,
 		).Scan(&acqID)
@@ -690,6 +662,9 @@ func (s *Service) CreateAcquisitionInvite(ctx context.Context, scope kxdb.Scope,
 	}
 	var out AcquisitionInvite
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		if _, err := lockOpenAcquisition(ctx, tx, acquisitionID); err != nil {
+			return err
+		}
 		var id string
 		err := tx.QueryRow(ctx, `
 		  insert into acquisition_invites (tenant_id, acquisition_id, supplier_name, distributor_id)

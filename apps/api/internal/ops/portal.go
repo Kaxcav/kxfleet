@@ -204,6 +204,9 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 				"supplier_name": supplier, "items": items,
 				"created_at": createdAt.UTC().Format(time.RFC3339),
 			}
+			if err := addQuotePortalExtras(ctx, tx, token, out.Data); err != nil {
+				return err
+			}
 
 		case "budget_approval_2fa":
 			var (
@@ -458,6 +461,9 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 			if !owned {
 				return validationError("item_id não pertence a esta cotação")
 			}
+			if err := portalQuoteGuard(ctx, tx, acquisitionID); err != nil {
+				return err
+			}
 			_, err := tx.Exec(ctx, `
 			  insert into acquisition_quotes
 			    (tenant_id, acquisition_id, item_id, supplier_name, unit_price, lead_days, brand_offered, in_stock)
@@ -468,7 +474,10 @@ func (s *Service) SubmitExternalPortal(ctx context.Context, scope, token string,
 			    updated_at = now()`,
 				tenantID, acquisitionID, itemID, supplier, unitPrice, leadDays,
 				toText(payload["brand_offered"]), payload["in_stock"] != false)
-			return mapWriteError(err)
+			if err != nil {
+				return mapWriteError(err)
+			}
+			return portalSaveTerms(ctx, tx, tenantID, acquisitionID, supplier, payload)
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrNotFound
