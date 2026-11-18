@@ -1,3 +1,4 @@
+import { waivedByAccess, type AppAccess } from "../access/appAccess";
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft, type TemplateItem } from "../../types";
 import { decimalLength, deriveAnswer, hasAnswer, isBlankAnswer, readAppointments, runeLength } from "./answers";
 import { freeObjectError } from "./freeObject";
@@ -128,8 +129,11 @@ export function validateSectionItem(
   now: Date = new Date(),
   legacySchema = false,
   noteRequired = true,
+  access?: AppAccess,
 ): string | undefined {
   if (itemClass(item) !== "media") return validateItem(item, answer, photos, now, noteRequired);
+  // Vídeo desligado pela empresa (app.video): item sem arquivo não bloqueia o envio.
+  if (waivedByAccess(item, photos, access)) return undefined;
   // Template antigo: item photo/signature nunca foi cobrado. A captura é oferecida, mas
   // sem arquivo o item passa; com arquivo valem limite, tipo e tamanho.
   if (legacySchema && !photos.some((photo) => photo.itemCode === item.code)) return undefined;
@@ -178,7 +182,7 @@ export function validateItem(
   return attentionError(item, answer, photos, noteRequired);
 }
 
-export function validateInspection(draft: InspectionDraft, now: Date = new Date()): string | undefined {
+export function validateInspection(draft: InspectionDraft, now: Date = new Date(), access?: AppAccess): string | undefined {
   const reachable = draftReachable(draft);
   const legacy = isLegacySchema(draft.schema);
   // No fluxo "uma questão por tela" a observação de uma escolha de atenção é opcional
@@ -189,7 +193,7 @@ export function validateInspection(draft: InspectionDraft, now: Date = new Date(
       if (!reachable.has(item.code)) continue;
       const cls = itemClass(item);
       const noteRequired = !(onePerScreen && (cls === "single_choice" || cls === "multiple_choice"));
-      const message = validateSectionItem(item, draft.answers[answerKey(section.code, item.code)], draft.photos, now, legacy, noteRequired);
+      const message = validateSectionItem(item, draft.answers[answerKey(section.code, item.code)], draft.photos, now, legacy, noteRequired, access);
       if (message) return message;
     }
   }

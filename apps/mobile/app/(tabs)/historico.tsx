@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
 import { listDrafts } from "../../src/db/database";
+import { historyVisible } from "../../src/features/access/appAccess";
 import { fillRoute } from "../../src/features/vistoria/entry";
 import type { InspectionDraft } from "../../src/types";
 import { Badge, Card, Header, Message, OfflineBanner, Screen } from "../../src/ui/components";
@@ -27,8 +28,19 @@ export default function HistoryScreen() {
   const router = useRouter();
   const colors = useColors();
   const online = useAppStore((state) => state.online);
+  const access = useAppStore((state) => state.access);
   const [drafts, setDrafts] = useState<InspectionDraft[]>([]);
   useFocusEffect(useCallback(() => { void listDrafts().then(setDrafts); }, []));
+
+  // Chave app.checklists_realizados desligada: a aba some; abrir a rota direto só informa (nada é apagado).
+  if (!historyVisible(access)) {
+    return (
+      <Screen>
+        <Header title="Histórico" />
+        <Message text="Esta função foi desligada pela sua empresa." />
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
@@ -49,7 +61,7 @@ export default function HistoryScreen() {
               } else if (draft.status === "completed") {
                 router.push({ pathname: "/vistoria/[id]/finalizar", params: { id: draft.id } });
               } else {
-                router.push(fillRoute(draft));
+                router.push(fillRoute(draft, access));
               }
             }}
           >

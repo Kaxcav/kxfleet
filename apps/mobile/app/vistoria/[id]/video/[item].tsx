@@ -7,6 +7,7 @@ import { getDraft, saveDraft } from "../../../../src/db/database";
 import { contentTypeFromFile, MAX_VIDEO_BYTES, MAX_VIDEO_SECONDS } from "../../../../src/features/vistoria/media";
 import { appendMedia } from "../../../../src/features/vistoria/mediaDraft";
 import { flattenItems } from "../../../../src/features/vistoria/path";
+import { useAppStore } from "../../../../src/store/app";
 import { captureLocalFile } from "../../../../src/lib/mediaFiles";
 import type { TemplateItem } from "../../../../src/types";
 import { Button, Header, Message, Screen } from "../../../../src/ui/components";
@@ -35,6 +36,7 @@ export default function VideoScreen() {
     return () => clearInterval(timer);
   }, [recording]);
 
+  const access = useAppStore((state) => state.access);
   const granted = Boolean(cameraPermission?.granted && micPermission?.granted);
 
   const save = async (uri: string) => {
@@ -71,6 +73,17 @@ export default function VideoScreen() {
   };
 
   const stop = () => camera.current?.stopRecording();
+
+  // Chave app.video desligada: rota aberta direto não grava (a câmera nem é montada).
+  if (!access.video && !recording) {
+    return (
+      <Screen>
+        <Header title={def?.label ?? "Gravar vídeo"} />
+        <Message text="A gravação de vídeo foi desligada pela sua empresa." />
+        <Button label="Voltar" variant="secondary" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen scroll={false}>

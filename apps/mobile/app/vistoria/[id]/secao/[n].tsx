@@ -9,7 +9,8 @@ import type { MediaRoute } from "../../../../src/features/vistoria/items/types";
 import { appendMedia, removeMedia } from "../../../../src/features/vistoria/mediaDraft";
 import { nextReachableSection } from "../../../../src/features/vistoria/path";
 import { draftReachable, validateSectionItem } from "../../../../src/features/vistoria/validation";
-import { isLegacySchema, isOnePerScreen } from "../../../../src/features/vistoria/itemTypes";
+import { usesOnePerScreen } from "../../../../src/features/access/appAccess";
+import { isLegacySchema } from "../../../../src/features/vistoria/itemTypes";
 import { fillRoute } from "../../../../src/features/vistoria/entry";
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft } from "../../../../src/types";
 import { Button, Header, Message, OfflineBanner, Screen } from "../../../../src/ui/components";
@@ -21,6 +22,7 @@ export default function SectionScreen() {
   const router = useRouter();
   const colors = useColors();
   const online = useAppStore((state) => state.online);
+  const access = useAppStore((state) => state.access);
   const [draft, setDraft] = useState<InspectionDraft>();
   const [error, setError] = useState("");
   const sectionNumber = Math.max(0, Number(n) || 0);
@@ -35,15 +37,15 @@ export default function SectionScreen() {
         return;
       }
       // Formulário "uma questão por tela": a tela por seção não se aplica (rota antiga/retomada).
-      if (isOnePerScreen(saved.schema)) {
-        router.replace(fillRoute(saved));
+      if (usesOnePerScreen(saved.schema, access)) {
+        router.replace(fillRoute(saved, access));
         return;
       }
       const next = { ...saved, sectionIndex: sectionNumber };
       setDraft(next);
       void saveDraft(next);
     });
-  }, [id, sectionNumber, router]));
+  }, [id, sectionNumber, router, access]));
 
   const persist = async (next: InspectionDraft) => {
     next.updatedAt = new Date().toISOString();
@@ -76,7 +78,7 @@ export default function SectionScreen() {
     const now = new Date();
     for (const item of section.items) {
       if (!reachable.has(item.code)) continue;
-      const message = validateSectionItem(item, draft.answers[answerKey(section.code, item.code)], draft.photos.filter((photo) => photo.itemCode === item.code), now, isLegacySchema(draft.schema));
+      const message = validateSectionItem(item, draft.answers[answerKey(section.code, item.code)], draft.photos.filter((photo) => photo.itemCode === item.code), now, isLegacySchema(draft.schema), true, access);
       if (message) {
         setError(message);
         return;

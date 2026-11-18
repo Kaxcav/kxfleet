@@ -1,3 +1,4 @@
+import { ALL_ON, splitByPlatesEnabled, type AppAccess } from "../access/appAccess";
 import { answerKey, type InspectionDraft, type Vehicle } from "../../types";
 import { hasAnswer } from "./answers";
 import { findVehicleByPlateInput } from "./plates";
@@ -26,8 +27,9 @@ export function knownPlateVehicles(draft: InspectionDraft, known: readonly Vehic
  * aberto e a tela de sucesso sigam apontando para um checklist real; os outros recebem client_id novo.
  * A mídia reaproveita o mesmo arquivo local, mas com ids próprios (a fila de upload tem o id como chave).
  */
-export function checklistsToGenerate(draft: InspectionDraft, known: readonly Vehicle[], newId: () => string): InspectionDraft[] {
-  if (draft.schema.settings?.split_by_plates !== true) return [draft];
+export function checklistsToGenerate(draft: InspectionDraft, known: readonly Vehicle[], newId: () => string, access: AppAccess = ALL_ON): InspectionDraft[] {
+  // Chave app.replicar_por_placa desligada: um único checklist, como sem split_by_plates.
+  if (!splitByPlatesEnabled(draft.schema, access)) return [draft];
   const plates = knownPlateVehicles(draft, known);
   if (plates.length < 2) return [draft];
   const trailers = draft.vehicles.slice(1);

@@ -1,3 +1,4 @@
+import { waivedByAccess, type AppAccess } from "../access/appAccess";
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft, type TemplateItem } from "../../types";
 import { decimalLength, readAppointments, runeLength } from "./answers";
 import { dateWindowError, validIsoDate, validRfc3339 } from "./datetime";
@@ -48,11 +49,14 @@ export function questionError(
   photos: readonly CapturedPhoto[],
   now: Date = new Date(),
   legacySchema = false,
+  access?: AppAccess,
 ): string | undefined {
   if (isPresentationType(item)) return undefined;
   const cls = itemClass(item);
   if (cls === "display") return undefined;
   const own = filesOf(item, photos);
+  // Vídeo desligado pela empresa (app.video): item sem arquivo não bloqueia.
+  if (waivedByAccess(item, own, access)) return undefined;
   const required = item.required !== false;
 
   if (isEmpty(item, answer, own)) {
@@ -88,14 +92,14 @@ export function questionError(
   // de uma questão seguinte. Por isso, no fluxo por questão, a observação de escolha é
   // opcional. Foto obrigatória (photo_required_on_nok) continua valendo quando configurada.
   const noteRequired = cls !== "single_choice" && cls !== "multiple_choice";
-  return validateSectionItem(item, answer, photos, now, legacySchema, noteRequired);
+  return validateSectionItem(item, answer, photos, now, legacySchema, noteRequired, access);
 }
 
 /** Primeira questão do caminho com erro (para a tela final reabri-la), ou undefined se todas estão válidas. */
-export function firstQuestionError(draft: InspectionDraft, now: Date = new Date()): { code: string; message: string } | undefined {
+export function firstQuestionError(draft: InspectionDraft, now: Date = new Date(), access?: AppAccess): { code: string; message: string } | undefined {
   const legacy = isLegacySchema(draft.schema);
   for (const { item, section } of flowEntries(draft.schema, draftPathAnswers(draft.answers))) {
-    const message = questionError(item, draft.answers[answerKey(section.code, item.code)], draft.photos, now, legacy);
+    const message = questionError(item, draft.answers[answerKey(section.code, item.code)], draft.photos, now, legacy, access);
     if (message) return { code: item.code, message };
   }
   return undefined;

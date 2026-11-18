@@ -3,6 +3,7 @@ import type { components } from "contracts/gen/ts/types";
 export type ApiPaths = import("contracts/gen/ts/types").paths;
 export type Vehicle = components["schemas"]["Vehicle"];
 export type Unit = components["schemas"]["Unit"];
+export type AccessProjection = components["schemas"]["AccessProjection"];
 export type ReferenceDelta = components["schemas"]["ReferenceDelta"];
 export type ReferenceTemplate = components["schemas"]["ReferenceTemplate"];
 export type TemplateSchema = components["schemas"]["TemplateSchema"];

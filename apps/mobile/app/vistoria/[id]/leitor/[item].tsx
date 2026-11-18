@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { getDraft, saveDraft } from "../../../../src/db/database";
 import { baseAnswer } from "../../../../src/features/vistoria/items/types";
 import { flattenItems } from "../../../../src/features/vistoria/path";
+import { useAppStore } from "../../../../src/store/app";
 import { answerKey } from "../../../../src/types";
 import { Button, Header, Message, Screen } from "../../../../src/ui/components";
 import { tokens } from "../../../../src/ui/theme";
@@ -15,6 +16,7 @@ const BARCODES: BarcodeType[] = ["qr", "ean13", "ean8", "upc_a", "upc_e", "code1
 export default function CodeReaderScreen() {
   const { id, item } = useLocalSearchParams<{ id: string; item: string }>();
   const router = useRouter();
+  const access = useAppStore((state) => state.access);
   const [permission, requestPermission] = useCameraPermissions();
   const [error, setError] = useState("");
   const handled = useRef(false);
@@ -35,6 +37,17 @@ export default function CodeReaderScreen() {
       setError(reason instanceof Error ? reason.message : "Não foi possível salvar o código lido.");
     }
   };
+
+  // Chave app.leitura_codigo desligada: rota aberta direto não lê; o código se digita no item.
+  if (!access.leituraCodigo) {
+    return (
+      <Screen>
+        <Header title="Ler etiqueta" />
+        <Message text="A leitura por câmera foi desligada pela sua empresa. Digite o código no item." />
+        <Button label="Voltar" variant="secondary" onPress={() => router.back()} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen scroll={false}>

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { ALL_ON, type AppAccess } from "../features/access/appAccess";
 import type { StoredSession } from "../types";
 
 interface QueueSummary { checklists: number; photos: number; attention: number }
@@ -19,6 +20,9 @@ interface AppState {
   queue: QueueSummary;
   notificationCount: number;
   lastAlert?: LastAlert;
+  /** Chaves app.* da Central de controle (padrão: tudo ligado). */
+  access: AppAccess;
+  setAccess: (access: AppAccess) => void;
   setAuth: (status: AppState["authStatus"], session?: StoredSession) => void;
   setOnline: (online: boolean) => void;
   setSyncing: (syncing: boolean) => void;
@@ -32,6 +36,8 @@ export const useAppStore = create<AppState>((set) => ({
   syncing: false,
   queue: { checklists: 0, photos: 0, attention: 0 },
   notificationCount: 0,
+  access: ALL_ON,
+  setAccess: (access) => set({ access }),
   setAuth: (authStatus, session) => set({ authStatus, session }),
   setOnline: (online) => set({ online }),
   setSyncing: (syncing) => set({ syncing }),

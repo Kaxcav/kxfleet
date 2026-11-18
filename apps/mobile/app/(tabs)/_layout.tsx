@@ -1,9 +1,12 @@
 import { Tabs } from "expo-router";
 
+import { historyVisible } from "../../src/features/access/appAccess";
+import { useAppStore } from "../../src/store/app";
 import { tokens, useColors } from "../../src/ui/theme";
 
 export default function TabsLayout() {
   const colors = useColors();
+  const access = useAppStore((state) => state.access);
   return (
     <Tabs
       screenOptions={{
@@ -16,7 +19,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="inicio" options={{ title: "Início", tabBarAccessibilityLabel: "Ir para Início", tabBarButtonTestID: "tab-inicio" }} />
-      <Tabs.Screen name="historico" options={{ title: "Histórico", tabBarAccessibilityLabel: "Ir para Histórico", tabBarButtonTestID: "tab-historico" }} />
+      <Tabs.Screen name="historico" options={{ href: historyVisible(access) ? undefined : null, title: "Histórico", tabBarAccessibilityLabel: "Ir para Histórico", tabBarButtonTestID: "tab-historico" }} />
       <Tabs.Screen name="perfil" options={{ title: "Perfil", tabBarAccessibilityLabel: "Ir para Perfil", tabBarButtonTestID: "tab-perfil" }} />
     </Tabs>
   );

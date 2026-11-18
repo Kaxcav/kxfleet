@@ -4,6 +4,7 @@ import { requiresFinalSignature } from "../features/vistoria/itemTypes";
 import { prunedPhotos } from "../features/vistoria/payload";
 import type { PresignedPhoto } from "../sync/photoQueueCore";
 import type {
+  AccessProjection,
   InspectionDraft,
   OutboxEntry,
   PhotoQueueEntry,
@@ -198,6 +199,7 @@ export function reconcileDatabase(): void {
   });
 }
 
+const ACCESS_META_KEY = "access_projection";
 const SCOPE_WHERE = "owner_user_id = ? AND owner_tenant_id = ?";
 function scoped(scope: DataScope): [string, string] {
   return [scope.userId, scope.tenantId];
@@ -282,7 +284,28 @@ export async function applyReferenceDelta(delta: ReferenceDelta, scope: DataScop
        ON CONFLICT(owner_user_id, owner_tenant_id, key) DO UPDATE SET value = excluded.value`,
       ...scoped(scope), delta.cursor,
     );
+    // Projeção da Central de controle: só grava quando a resposta traz `access`; resposta sem o campo não apaga a guardada.
+    if (delta.access) {
+      db.runSync(
+        `INSERT INTO meta(owner_user_id, owner_tenant_id, key, value) VALUES(?, ?, '${ACCESS_META_KEY}', ?)
+         ON CONFLICT(owner_user_id, owner_tenant_id, key) DO UPDATE SET value = excluded.value`,
+        ...scoped(scope), JSON.stringify(delta.access),
+      );
+    }
   });
+}
+
+/** Projeção de acesso guardada para o usuário/empresa; undefined (ou valor ilegível) = tudo ligado. */
+export async function getAccessProjection(scope: DataScope = requireScope()): Promise<AccessProjection | undefined> {
+  const raw = await getMeta(ACCESS_META_KEY, scope);
+  if (!raw) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as AccessProjection;
+  } catch {
+    // valor corrompido: trata como ausente (tudo ligado), nunca bloqueia o app
+  }
+  return undefined;
 }
 
 interface VehicleRow { payload: string }

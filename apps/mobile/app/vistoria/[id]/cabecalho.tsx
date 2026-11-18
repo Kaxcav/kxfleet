@@ -5,6 +5,7 @@ import { Text, View } from "react-native";
 import { getDraft, saveDraft } from "../../../src/db/database";
 import { fillRoute } from "../../../src/features/vistoria/entry";
 import { headerError, headerFields } from "../../../src/features/vistoria/header";
+import { useAppStore } from "../../../src/store/app";
 import type { InspectionDraft } from "../../../src/types";
 import { Button, Card, Field, Header, Message, Screen } from "../../../src/ui/components";
 import { tokens, useColors } from "../../../src/ui/theme";
@@ -14,6 +15,7 @@ export default function HeaderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const colors = useColors();
+  const access = useAppStore((state) => state.access);
   const [draft, setDraft] = useState<InspectionDraft>();
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -36,7 +38,7 @@ export default function HeaderScreen() {
       return;
     }
     await saveDraft({ ...draft, headerValues: values, updatedAt: new Date().toISOString() });
-    router.replace(fillRoute({ ...draft, headerValues: values }));
+    router.replace(fillRoute({ ...draft, headerValues: values }, access));
   };
 
   const set = (code: string, value: string) => {

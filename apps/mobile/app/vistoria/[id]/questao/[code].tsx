@@ -12,7 +12,8 @@ import {
 import { headerError } from "../../../../src/features/vistoria/header";
 import { QuestionView } from "../../../../src/features/vistoria/items/QuestionView";
 import type { MediaRoute } from "../../../../src/features/vistoria/items/types";
-import { isLegacySchema, isOnePerScreen } from "../../../../src/features/vistoria/itemTypes";
+import { usesOnePerScreen } from "../../../../src/features/access/appAccess";
+import { isLegacySchema } from "../../../../src/features/vistoria/itemTypes";
 import { isImageType } from "../../../../src/features/vistoria/media";
 import { appendMedia, removeMedia } from "../../../../src/features/vistoria/mediaDraft";
 import { draftPathAnswers } from "../../../../src/features/vistoria/path";
@@ -34,6 +35,7 @@ export default function QuestionScreen() {
   const router = useRouter();
   const colors = useColors();
   const online = useAppStore((state) => state.online);
+  const access = useAppStore((state) => state.access);
   const [draft, setDraft] = useState<InspectionDraft>();
   const [warning, setWarning] = useState("");
   const draftRef = useRef<InspectionDraft | undefined>(undefined);
@@ -49,7 +51,8 @@ export default function QuestionScreen() {
         router.replace({ pathname: "/vistoria/[id]/cabecalho", params: { id: saved.id } });
         return;
       }
-      if (!isOnePerScreen(saved.schema)) {
+      // Chave app.uma_questao_por_tela desligada: o preenchimento segue pelo fluxo por seções (mesmas respostas).
+      if (!usesOnePerScreen(saved.schema, access)) {
         router.replace({ pathname: "/vistoria/[id]/secao/[n]", params: { id: saved.id, n: String(saved.sectionIndex ?? 0) } });
         return;
       }
@@ -68,7 +71,7 @@ export default function QuestionScreen() {
       clearTimeout(advanceTimer.current);
       clearTimeout(warningTimer.current);
     };
-  }, [id, code, aviso, router]));
+  }, [id, code, aviso, router, access]));
 
   const pathAnswers = useMemo(() => (draft ? draftPathAnswers(draft.answers) : {}), [draft]);
   const entry = useMemo(() => (draft ? flowEntries(draft.schema, pathAnswers).find((candidate) => candidate.item.code === code) : undefined), [draft, pathAnswers, code]);
@@ -137,7 +140,7 @@ export default function QuestionScreen() {
     const base = draftRef.current;
     if (!base || !entry) return;
     const { item, section } = entry;
-    const message = questionError(item, base.answers[answerKey(section.code, item.code)], base.photos, new Date(), isLegacySchema(base.schema));
+    const message = questionError(item, base.answers[answerKey(section.code, item.code)], base.photos, new Date(), isLegacySchema(base.schema), access);
     if (message) {
       showWarning(message);
       return;

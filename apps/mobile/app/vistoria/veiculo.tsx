@@ -6,6 +6,7 @@ import { Text } from "react-native";
 import { v7 as uuidv7 } from "uuid";
 
 import { findVehicleByPlate, findVehicleByQr, listCurrentTemplates, saveDraft, searchVehicles } from "../../src/db/database";
+import { vehicleQrReaderVisible } from "../../src/features/access/appAccess";
 import { fillRoute } from "../../src/features/vistoria/entry";
 import { hasHeader } from "../../src/features/vistoria/header";
 import { canStartTemplate, planStart, type StartTemplate } from "../../src/features/vistoria/startRules";
@@ -27,6 +28,7 @@ export default function VehicleScreen() {
   const [odometer, setOdometer] = useState("");
   const [starting, setStarting] = useState(false);
   const online = useAppStore((state) => state.online);
+  const access = useAppStore((state) => state.access);
   // Mais de um formulário aplicável: o vistoriador escolhe em "Novo checklist".
   const [choices, setChoices] = useState<StartTemplate[]>();
   const [error, setError] = useState("");
@@ -127,7 +129,7 @@ export default function VehicleScreen() {
       await saveDraft(draft);
       router.replace(hasHeader(draft.schema)
         ? { pathname: "/vistoria/[id]/cabecalho", params: { id: draft.id } }
-        : fillRoute(draft));
+        : fillRoute(draft, access));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível iniciar a vistoria.");
     } finally {
@@ -156,7 +158,7 @@ export default function VehicleScreen() {
     );
   }
 
-  if (cameraOpen) {
+  if (cameraOpen && vehicleQrReaderVisible(access)) {
     return (
       <Screen scroll={false}>
         <Header title="Escanear QR do veículo" subtitle="Aponte para o código impresso no veículo." />
@@ -174,16 +176,18 @@ export default function VehicleScreen() {
 
   return (
     <Screen>
-      <Header title={trailerMode ? "Adicionar carreta" : "Identificar veículo"} subtitle="Use o QR ou busque a placa no cache offline." />
+      <Header title={trailerMode ? "Adicionar carreta" : "Identificar veículo"} subtitle={vehicleQrReaderVisible(access) ? "Use o QR ou busque a placa no cache offline." : "Busque a placa no cache offline."} />
       <Card>
-        <Button
-          label="Ler QR do veículo"
-          testID="open-qr"
-          onPress={() => {
-            if (!permission?.granted) void requestPermission().then((result) => { if (result.granted) setCameraOpen(true); });
-            else setCameraOpen(true);
-          }}
-        />
+        {vehicleQrReaderVisible(access) ? (
+          <Button
+            label="Ler QR do veículo"
+            testID="open-qr"
+            onPress={() => {
+              if (!permission?.granted) void requestPermission().then((result) => { if (result.granted) setCameraOpen(true); });
+              else setCameraOpen(true);
+            }}
+          />
+        ) : null}
         <Field label="Placa" testID="plate-input" value={plate} onChangeText={(value) => setPlate(value.toUpperCase())} autoCapitalize="characters" placeholder="ABC1D23" />
         <Button label={trailerMode ? "Buscar carreta" : "Buscar placa"} testID="plate-search" variant="secondary" onPress={() => void search()} />
         {results.map((vehicle) => <Button key={vehicle.id} label={`${vehicle.plate} · ${vehicle.kind}`} variant="ghost" onPress={() => select(vehicle)} />)}

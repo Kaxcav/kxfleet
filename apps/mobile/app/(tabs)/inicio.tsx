@@ -19,6 +19,7 @@ export default function HomeScreen() {
   const syncing = useAppStore((state) => state.syncing);
   const setSyncing = useAppStore((state) => state.setSyncing);
   const session = useAppStore((state) => state.session);
+  const access = useAppStore((state) => state.access);
   const [drafts, setDrafts] = useState<InspectionDraft[]>([]);
   const [message, setMessage] = useState("");
 
@@ -89,7 +90,7 @@ export default function HomeScreen() {
               if (draft.status === "completed") {
                 router.push({ pathname: "/vistoria/[id]/finalizar", params: { id: draft.id } });
               } else {
-                router.push(fillRoute(draft));
+                router.push(fillRoute(draft, access));
               }
             }}
           />

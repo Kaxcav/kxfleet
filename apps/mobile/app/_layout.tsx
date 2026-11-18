@@ -7,6 +7,7 @@ import { AppState } from "react-native";
 import { restoreSession } from "../src/api/session";
 import { initializeDatabase, countPending } from "../src/db/database";
 import { getActiveScope } from "../src/db/scope";
+import { refreshAccess } from "../src/features/access/refreshAccess";
 import { registerPushNotificationListeners } from "../src/features/notificacoes/push";
 import { synchronize } from "../src/sync";
 import { useAppStore } from "../src/store/app";
@@ -27,6 +28,12 @@ export default function RootLayout() {
   useEffect(() => {
     if (authStatus === "login") router.replace("/(auth)/login");
   }, [authStatus, router]);
+
+  // Chaves da Central de controle: relê a projeção guardada da conta ativa ao entrar/trocar de conta (padrão: tudo ligado).
+  const sessionUser = useAppStore((state) => state.session?.user.id);
+  useEffect(() => {
+    void refreshAccess();
+  }, [authStatus, sessionUser]);
 
   useEffect(
     () => registerPushNotificationListeners((route) => router.push(route)),

@@ -9,7 +9,8 @@ import { enqueueInspection, enqueueInspections, getDraft, listVehicles, saveDraf
 import { base64ToBytes, sha256Bytes } from "../../../src/lib/binary";
 import { stepRoute } from "../../../src/features/vistoria/entry";
 import { previousStep } from "../../../src/features/vistoria/flow";
-import { isOnePerScreen, requiresFinalSignature } from "../../../src/features/vistoria/itemTypes";
+import { splitByPlatesEnabled, usesOnePerScreen } from "../../../src/features/access/appAccess";
+import { requiresFinalSignature } from "../../../src/features/vistoria/itemTypes";
 import { draftPathAnswers } from "../../../src/features/vistoria/path";
 import { checklistsToGenerate } from "../../../src/features/vistoria/splitByPlates";
 import { firstQuestionError } from "../../../src/features/vistoria/questionValidation";
@@ -31,6 +32,7 @@ export default function FinishScreen() {
   const router = useRouter();
   const colors = useColors();
   const online = useAppStore((state) => state.online);
+  const access = useAppStore((state) => state.access);
   const signatureRef = useRef<SignatureViewRef>(null);
   const [draft, setDraft] = useState<InspectionDraft>();
   const [sending, setSending] = useState(false);
@@ -40,12 +42,13 @@ export default function FinishScreen() {
     void getDraft(id).then(setDraft);
   }, [id]));
 
-  const onePerScreen = draft ? isOnePerScreen(draft.schema) : false;
+  // Fluxo efetivo: one_per_screen só vale com a chave app.uma_questao_por_tela ligada.
+  const onePerScreen = draft ? usesOnePerScreen(draft.schema, access) : false;
   const needsSignature = draft ? requiresFinalSignature(draft.schema) : true;
 
   /** `Voltar` na tela final: última questão do caminho (fluxo por questão) ou a tela anterior. */
   const goBack = useCallback(() => {
-    if (draft && isOnePerScreen(draft.schema)) {
+    if (draft && usesOnePerScreen(draft.schema, access)) {
       const previous = previousStep(draft.schema, draftPathAnswers(draft.answers), { kind: "final" });
       if (previous) {
         router.replace(stepRoute(draft.id, previous));
@@ -53,17 +56,17 @@ export default function FinishScreen() {
       }
     }
     router.back();
-  }, [draft, router]);
+  }, [draft, router, access]);
 
   // No fluxo por questão o botão voltar do aparelho é o `Voltar` da tela final.
   useFocusEffect(useCallback(() => {
-    if (!draft || !isOnePerScreen(draft.schema)) return undefined;
+    if (!draft || !usesOnePerScreen(draft.schema, access)) return undefined;
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       goBack();
       return true;
     });
     return () => subscription.remove();
-  }, [draft, goBack]));
+  }, [draft, goBack, access]));
 
   const signed = async (value: string) => {
     if (!draft) return;
@@ -95,15 +98,15 @@ export default function FinishScreen() {
     setSending(true);
     setError("");
     try {
-      if (isOnePerScreen(draft.schema)) {
+      if (usesOnePerScreen(draft.schema, access)) {
         // Questão inválida: reabre a questão com o aviso no topo (textos da plataforma anterior).
-        const invalid = firstQuestionError(draft);
+        const invalid = firstQuestionError(draft, new Date(), access);
         if (invalid) {
           router.replace({ pathname: "/vistoria/[id]/questao/[code]", params: { id: draft.id, code: invalid.code, aviso: invalid.message } });
           return;
         }
       }
-      const validation = validateInspection(draft);
+      const validation = validateInspection(draft, new Date(), access);
       if (validation) throw new Error(validation);
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!permission.granted) throw new Error("Permita o acesso à localização para registrar o fim da vistoria.");
@@ -117,8 +120,9 @@ export default function FinishScreen() {
         updatedAt: completedAt,
       };
       // settings.split_by_plates: um checklist por placa conhecida; sem a opção (ou com 0/1 placa) é só o original.
-      const known = completed.schema.settings?.split_by_plates === true ? await listVehicles() : [];
-      const generated = checklistsToGenerate(completed, known, cryptoRandomId);
+      // Chave app.replicar_por_placa desligada: um único checklist.
+      const known = splitByPlatesEnabled(completed.schema, access) ? await listVehicles() : [];
+      const generated = checklistsToGenerate(completed, known, cryptoRandomId, access);
       const entries = await Promise.all(generated.map(async (item): Promise<{ draft: InspectionDraft; entry: OutboxEntry }> => ({
         draft: item,
         entry: {

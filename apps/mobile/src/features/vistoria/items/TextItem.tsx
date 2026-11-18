@@ -1,6 +1,8 @@
 import { View, type KeyboardTypeOptions } from "react-native";
 
+import { useAppStore } from "../../../store/app";
 import { Button, Field, Message } from "../../../ui/components";
+import { codeScanButtonVisible } from "../../access/appAccess";
 import { tokens } from "../../../ui/theme";
 import { baseAnswer, type ItemProps } from "./types";
 
@@ -20,6 +22,7 @@ const LABELS: Record<string, string> = {
 
 /** text, long_text, email_address, scan_code, plate_chassis e select_plate (entrada digitada). */
 export function TextItem({ item, sectionCode, answer, onChange, onOpenMedia, question }: ItemProps) {
+  const access = useAppStore((state) => state.access);
   const multiline = item.type === "text" || item.type === "long_text";
   const upper = item.type === "plate_chassis";
   const keyboardType: KeyboardTypeOptions = item.type === "email_address" ? "email-address" : "default";
@@ -29,7 +32,7 @@ export function TextItem({ item, sectionCode, answer, onChange, onOpenMedia, que
   const showChips = question && item.type === "email_address" && value.trim() !== "" && !value.includes("@");
   return (
     <>
-    {item.type === "scan_code" ? (
+    {codeScanButtonVisible(item, access) ? (
       <Button label="Ler etiqueta" testID={`scan-${sectionCode}-${item.code}`} variant="secondary" onPress={() => onOpenMedia("leitor")} />
     ) : null}
     <Field

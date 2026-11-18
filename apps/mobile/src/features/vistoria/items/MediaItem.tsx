@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Alert, Image, Text, View } from "react-native";
 
 import { pickAttachment } from "../../../lib/mediaFiles";
+import { useAppStore } from "../../../store/app";
 import { Button, Message } from "../../../ui/components";
+import { videoRecordingOffered } from "../../access/appAccess";
 import { tokens, useColors } from "../../../ui/theme";
 import { canAddMore, isImageType, isVideoType, mediaCountLabel, mediaLimit, mediaMaxMessage, MAX_VIDEO_SECONDS } from "../media";
 import type { ItemProps } from "./types";
@@ -19,6 +21,7 @@ function describe(file: ItemProps["photos"][number], index: number): string {
 /** photo, video, attachment, signature e as fotos de evidência de plate_chassis, dentro do cartão do item. */
 export function MediaItem({ item, sectionCode, photos, onOpenMedia, onAddFile, onRemoveFile, question }: ItemProps) {
   const colors = useColors();
+  const access = useAppStore((state) => state.access);
   const [error, setError] = useState("");
   const [picking, setPicking] = useState(false);
   const limit = mediaLimit(item);
@@ -58,6 +61,9 @@ export function MediaItem({ item, sectionCode, photos, onOpenMedia, onAddFile, o
         : photos.length ? "Tirar outra foto" : "Tirar foto";
   const canPress = item.type === "signature" || more || Boolean(question);
 
+  // Chave app.video desligada: o item não oferece gravar; arquivos já gravados continuam listados/removíveis.
+  const recordingOffered = videoRecordingOffered(item, access);
+
   return (
     <View style={{ gap: tokens.spacing[2] }}>
       {guide && (item.type === "photo" || item.type === "video" || item.type === "plate_chassis") ? (
@@ -78,7 +84,11 @@ export function MediaItem({ item, sectionCode, photos, onOpenMedia, onAddFile, o
       ) : null}
       {question && item.type === "attachment" ? <Text style={{ color: colors.mutedForeground }}>Tamanho máximo: 15MB</Text> : null}
       {limit !== undefined && item.type !== "signature" && !question ? <Text style={{ color: colors.mutedForeground }}>{photos.length} de {limit}</Text> : null}
-      <Button label={label} testID={`media-${sectionCode}-${item.code}`} variant="secondary" onPress={() => void add()} loading={picking} disabled={!canPress} />
+      {recordingOffered ? (
+        <Button label={label} testID={`media-${sectionCode}-${item.code}`} variant="secondary" onPress={() => void add()} loading={picking} disabled={!canPress} />
+      ) : (
+        <Message text="A gravação de vídeo foi desligada pela sua empresa." />
+      )}
       {error ? <Message text={error} error /> : null}
     </View>
   );

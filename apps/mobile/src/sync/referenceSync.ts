@@ -1,6 +1,7 @@
 import { api, apiError } from "../api/client";
 import { getSession } from "../api/session";
 import { applyReferenceDelta, getMeta } from "../db/database";
+import { refreshAccess } from "../features/access/refreshAccess";
 import { sameScope, scopeFromSession } from "../db/scope";
 import type { StoredSession } from "../types";
 
@@ -15,6 +16,8 @@ export async function syncReference(force = false, session: StoredSession | unde
     throw new Error("A sessão mudou durante a referência. O delta foi descartado.");
   }
   await applyReferenceDelta(data, scope);
+  // Projeção da Central de controle: atualiza o app só se a conta ainda é a mesma.
+  if (sameScope(scopeFromSession(getSession()), scope)) await refreshAccess(scope);
   return {
     cursor: data.cursor,
     counts: `${data.vehicles.length} veículos · ${data.templates.length} templates`,

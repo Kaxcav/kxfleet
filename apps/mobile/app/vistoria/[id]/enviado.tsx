@@ -3,7 +3,7 @@ import { useCallback, useState } from "react";
 import { Text } from "react-native";
 
 import { getDraft } from "../../../src/db/database";
-import { isOnePerScreen } from "../../../src/features/vistoria/itemTypes";
+import { usesOnePerScreen } from "../../../src/features/access/appAccess";
 import { useAppStore } from "../../../src/store/app";
 import { runOutbox } from "../../../src/sync/outbox";
 import type { InspectionDraft } from "../../../src/types";
@@ -27,7 +27,8 @@ export default function SentScreen() {
   const rejected = draft?.status === "rejected";
   const badge = synced ? "Enviado ✓" : rejected ? "Precisa de atenção" : "Na fila";
   // Formulário "uma questão por tela": a plataforma anterior mostra só o sucesso; offline mantém a linha de fila.
-  const onePerScreen = draft ? isOnePerScreen(draft.schema) : false;
+  const access = useAppStore((state) => state.access);
+  const onePerScreen = draft ? usesOnePerScreen(draft.schema, access) : false;
   const title = onePerScreen && !rejected ? "Formulário enviado com sucesso!" : badge;
   const message = synced
     ? "A vistoria foi aceita pelo servidor. As fotos continuam sendo enviadas em segundo plano."

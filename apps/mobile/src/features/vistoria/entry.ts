@@ -1,6 +1,6 @@
 import type { InspectionDraft } from "../../types";
 import { firstStep, flowCodes, type FlowStep } from "./flow";
-import { isOnePerScreen } from "./itemTypes";
+import { ALL_ON, usesOnePerScreen, type AppAccess } from "../access/appAccess";
 import { draftPathAnswers } from "./path";
 
 // Rota de entrada/retomada do preenchimento (depois do cabeçalho): telas por seção como sempre, ou a
@@ -18,8 +18,9 @@ export function stepRoute(id: string, step: FlowStep): FillRoute {
 }
 
 /** Onde o preenchimento deve abrir/retomar. Sem `presentation: one_per_screen` é a tela da seção salva (ou da primeira). */
-export function fillRoute(draft: InspectionDraft): FillRoute {
-  if (!isOnePerScreen(draft.schema)) {
+export function fillRoute(draft: InspectionDraft, access: AppAccess = ALL_ON): FillRoute {
+  // Chave app.uma_questao_por_tela desligada: o formulário one_per_screen abre pelo fluxo por seções (as respostas são as mesmas).
+  if (!usesOnePerScreen(draft.schema, access)) {
     return { pathname: "/vistoria/[id]/secao/[n]", params: { id: draft.id, n: String(draft.sectionIndex ?? 0) } };
   }
   const answers = draftPathAnswers(draft.answers);
