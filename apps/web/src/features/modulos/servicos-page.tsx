@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
-import { CheckCircle2, Clock3, ExternalLink, FilterX, GitBranch, LockOpen, MapPin, MessageSquare, Plus, Search, Star, Wrench } from "lucide-react";
+import { CheckCircle2, Clock3, ExternalLink, FilterX, GitBranch, LockOpen, MapPin, MessageSquare, Plus, Search, Star, Wrench, X } from "lucide-react";
 import {
   Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, CardDescription,
   CardHeader, CardTitle, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader,
@@ -10,6 +10,7 @@ import {
 } from "ui";
 import { api } from "../../lib/api";
 import { bootstrapQueryOptions } from "../../lib/auth";
+import { workshopApi } from "../../lib/ops/workshop-api";
 import { opsApi, type ServiceCenter, type ServiceOrderItem, type ServiceOrderSort } from "../../lib/ops-api";
 import { invalidateBusiness, unwrap, useBusinessContext, type Nonconformity, type Vehicle } from "../shared/api";
 import { ConfirmDialog } from "../shared/confirm-dialog";
@@ -22,8 +23,10 @@ import { ModuleHeader } from "./module-page";
 import { formatCurrency, formatDecimal, formatHours } from "./module-utils";
 import { TOUR } from "../treinamento/tour-ids";
 import { invalidateOrders, useActiveUsers, useDebouncedValue, useOsAccess, useOsDetailRoute } from "./os/os-data";
+import { AdvanceButton } from "./os/os-advance-button";
 import { OsDetailDialog } from "./os/os-detail";
 import { NewOrderDialog } from "./os/os-form-dialog";
+import { emailsProblem, MAX_CONTACT_EMAILS, normalizeEmails } from "./os/os-workshop-logic";
 import {
   appointmentCountLabel, averageOpenAgeHours, centerDistanceLabel, centerHasRating, criticalityLabel, CRITICALITY_OPTIONS, DEFAULT_SERVICE_FILTERS,
   elapsedHours, hasActiveServiceFilters, KIND_LABELS, KIND_OPTIONS, orderIsClosed, orderMarks, ORIGIN_OPTIONS, osErrorMessage, SORT_OPTIONS,
@@ -33,7 +36,7 @@ import {
 type ServiceStep = ServiceOrderItem["step"];
 interface BaseData { ncs: Nonconformity[]; vehicles: Vehicle[] }
 
-type PendingConfirm = { type: "revoke"; order: ServiceOrderItem } | { type: "release"; order: ServiceOrderItem };
+type PendingConfirm = { type: "release"; order: ServiceOrderItem };
 
 const stages: { id: "open" | "in_progress" | "waiting_parts" | "completed"; label: string }[] = [
   { id: "open", label: "Aberta" },
@@ -75,6 +78,8 @@ export function ServicosPage() {
   const [centerPhone, setCenterPhone] = useState("");
   const [centerSegments, setCenterSegments] = useState("");
   const [centerBoxes, setCenterBoxes] = useState(1);
+  const [centerEmails, setCenterEmails] = useState<string[]>([""]);
+  const [centerWhatsapp, setCenterWhatsapp] = useState("");
   const patchFilters = (changes: Partial<ServiceFilterState>) => setFilters((current) => ({ ...current, ...changes }));
 
   const resetCenterForm = () => {
@@ -85,10 +90,23 @@ export function ServicosPage() {
     setCenterPhone("");
     setCenterSegments("");
     setCenterBoxes(1);
+    setCenterEmails([""]);
+    setCenterWhatsapp("");
   };
 
   const createCenter = useMutation({
-    mutationFn: (payload: Partial<ServiceCenter>) => opsApi.createServiceCenter(payload),
+    mutationFn: async (payload: Partial<ServiceCenter> & { contacts?: { contact_emails: string[]; whatsapp: string } }) => {
+      const { contacts, ...body } = payload;
+      const created = await opsApi.createServiceCenter(body);
+      if (contacts && (contacts.contact_emails.length > 0 || contacts.whatsapp)) {
+        try {
+          await workshopApi.updateCenterContacts(created.id, contacts);
+        } catch (error) {
+          throw new UserError(`A oficina ${created.name} foi cadastrada, mas os contatos não foram salvos. ${osErrorMessage(error, "")} Abra a O.S. e informe os contatos ao gerar o link.`);
+        }
+      }
+      return created;
+    },
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: ["servicos", tenantId, search.unit] });
       setCenterDialogOpen(false);
@@ -107,7 +125,13 @@ export function ServicosPage() {
       .split(",")
       .map((segment) => segment.trim())
       .filter(Boolean);
+    const problem = emailsProblem(centerEmails);
+    if (problem) {
+      notify.errorText(problem);
+      return;
+    }
     createCenter.mutate({
+      contacts: { contact_emails: normalizeEmails(centerEmails), whatsapp: centerWhatsapp.trim() },
       name: centerName.trim(),
       cnpj: centerCnpj.trim(),
       city: centerCity.trim(),
@@ -139,14 +163,6 @@ export function ServicosPage() {
       notify.success(`${updated.code} avançou para ${STEP_LABELS[updated.step]}.`);
     },
     onError: (error) => notify.errorText(osErrorMessage(error, "Não foi possível avançar a O.S.")),
-  });
-  const revokeOsLink = useMutation({
-    mutationFn: ({ order }: { order: ServiceOrderItem }) => opsApi.revokePortalToken("os", order.id),
-    onSuccess: (_result, variables) => {
-      void queryClient.invalidateQueries({ queryKey: ["servicos", tenantId, search.unit] });
-      notify.success(`Link da oficina desativado para a ${variables.order.code}.`);
-    },
-    onError: (error) => notify.errorText(osErrorMessage(error, "Não foi possível desativar o link.")),
   });
   const release = useMutation({
     mutationFn: async (order: ServiceOrderItem) => {
@@ -240,8 +256,8 @@ export function ServicosPage() {
                 {order.estimated_cost > 0 ? <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Previsto</dt><dd className="font-mono">{formatCurrency(order.estimated_cost)}</dd></div> : null}
                 {order.actual_cost > 0 ? <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Realizado</dt><dd className="font-mono">{formatCurrency(order.actual_cost)}</dd></div> : null}
               </dl>
-              <div className="mt-3 flex flex-wrap gap-2"><Button size="xs" variant="outline" onClick={() => detail.open(order.id)}>Detalhar O.S</Button><Button size="xs" variant="outline" onClick={() => setChatOrderId(order.id)}><MessageSquare aria-hidden="true" />Conversa ({order.chat_messages.length})</Button>{order.external_token && !closed ? <Button size="xs" variant="outline" asChild><a href={`/os-externa/${order.external_token}`} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Link da oficina</a></Button> : null}{canOperate && order.external_token && !closed ? <Button size="xs" variant="ghost" disabled={revokeOsLink.isPending} onClick={() => setPendingConfirm({ type: "revoke", order })}>Desativar link</Button> : null}{canOperate && !order.parent_id && !closed ? <Button size="xs" variant="ghost" onClick={() => setCreateFor({ parent: order })}><GitBranch aria-hidden="true" />Criar O.S. filha</Button> : null}</div>
-              {canOperate && targetStep ? <Button size="sm" className="mt-3 w-full" disabled={advanceOrder.isPending} onClick={() => advanceOrder.mutate({ id: order.id, step: targetStep })}>Avançar para {STEP_LABELS[targetStep]}</Button> : null}
+              <div className="mt-3 flex flex-wrap gap-2"><Button size="xs" variant="outline" onClick={() => detail.open(order.id)}>Detalhar O.S</Button><Button size="xs" variant="outline" onClick={() => setChatOrderId(order.id)}><MessageSquare aria-hidden="true" />Conversa ({order.chat_messages.length})</Button>{!closed ? <Button size="xs" variant="outline" onClick={() => detail.open(order.id)}><ExternalLink aria-hidden="true" />Link da oficina</Button> : null}{canOperate && !order.parent_id && !closed ? <Button size="xs" variant="ghost" onClick={() => setCreateFor({ parent: order })}><GitBranch aria-hidden="true" />Criar O.S. filha</Button> : null}</div>
+              {canOperate && targetStep ? <AdvanceButton order={order} label={`Avançar para ${STEP_LABELS[targetStep]}`} pending={advanceOrder.isPending} onAdvance={() => advanceOrder.mutate({ id: order.id, step: targetStep })} /> : null}
               {canOperate && order.step === "completed" && nc ? <Button size="sm" variant="outline" className="mt-3 w-full" disabled={release.isPending} onClick={() => setPendingConfirm({ type: "release", order })}><LockOpen aria-hidden="true" />Resolver e liberar ativo</Button> : null}
             </article>;
           })}</div>}</section>;
@@ -249,7 +265,7 @@ export function ServicosPage() {
       </CardContent>
     </Card>
 
-    <Card className="mt-6"><CardHeader><CardTitle className="flex items-center gap-2"><MapPin className="size-5" aria-hidden="true" />Oficinas credenciadas</CardTitle><CardDescription>Serviços que atendem e boxes ocupados de cada oficina aprovada. Distância e nota aparecem quando alguém as informou.</CardDescription></CardHeader><CardContent>{centers.length === 0 ? <EmptyState title="Nenhuma oficina credenciada" description={canOperate ? "Cadastre a primeira oficina em “Nova oficina” para poder abrir O.S." : "Nenhuma oficina foi cadastrada ainda."} /> : <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">{centers.map((center) => {
+    <Card className="mt-6"><CardHeader><CardTitle className="flex items-center gap-2"><MapPin className="size-5" aria-hidden="true" />Oficinas credenciadas</CardTitle><CardDescription>Serviços que atendem e boxes ocupados de cada oficina aprovada. A nota é a média das avaliações das O.S. finalizadas; sem avaliação, não aparece nota.</CardDescription></CardHeader><CardContent>{centers.length === 0 ? <EmptyState title="Nenhuma oficina credenciada" description={canOperate ? "Cadastre a primeira oficina em “Nova oficina” para poder abrir O.S." : "Nenhuma oficina foi cadastrada ainda."} /> : <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">{centers.map((center) => {
       const occupation = center.capacity_boxes > 0 ? Math.min(100, (center.active_orders / center.capacity_boxes) * 100) : 0;
       const distance = centerDistanceLabel(center, formatDecimal);
       return <article key={center.id} className="rounded-lg border p-4"><div className="flex items-start justify-between gap-2"><Wrench className="size-5 text-muted-foreground" aria-hidden="true" />{center.homologated ? <Badge variant="secondary">Aprovada</Badge> : <Badge variant="destructive">Não aprovada</Badge>}</div><h3 className="mt-3 font-semibold">{center.name}</h3>{center.cnpj ? <p className="mt-1 text-xs text-muted-foreground">CNPJ {center.cnpj}</p> : null}<div className="mt-4 rounded-md border p-3"><p className="flex items-center gap-2 text-sm"><MapPin className="size-4 text-muted-foreground" aria-hidden="true" />{[center.city && center.state ? `${center.city}/${center.state}` : center.city || center.state, distance].filter(Boolean).join(" · ") || "Local não informado"}</p>{centerHasRating(center) ? <div className="mt-3"><RatingStars rating={center.rating} /></div> : null}</div><div className="mt-3 flex flex-wrap gap-1.5">{center.segments.map((segment) => <Badge key={segment} variant="outline">{segment}</Badge>)}</div><div className="mt-4"><div className="mb-2 flex justify-between gap-2 text-xs"><span className="text-muted-foreground">Boxes ocupados</span><span className="font-mono tabular-nums">{center.active_orders}/{center.capacity_boxes}</span></div><Progress value={occupation} aria-label={`${center.name}: ${center.active_orders} de ${center.capacity_boxes} boxes ocupados`} /></div>{center.phone ? <p className="mt-3 text-xs text-muted-foreground">{center.phone}</p> : null}</article>;
@@ -293,6 +309,19 @@ export function ServicosPage() {
             <Label htmlFor="center-segments">Serviços que atende (separe por vírgula)</Label>
             <Input id="center-segments" value={centerSegments} onChange={(event) => setCenterSegments(event.target.value)} placeholder="Ex: Freios, Suspensão, Motor" className="mt-2" />
           </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="center-whatsapp">WhatsApp</Label>
+            <Input id="center-whatsapp" inputMode="tel" value={centerWhatsapp} onChange={(event) => setCenterWhatsapp(event.target.value)} placeholder="+55 (19) 99999-0000" className="mt-2" />
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="center-email-0">Emails de contato</Label>
+            <ul className="mt-2 space-y-2">{centerEmails.map((email, index) => <li key={index} className="flex items-center gap-2">
+              <Input id={`center-email-${index}`} type="email" inputMode="email" aria-label={`E-mail de contato ${index + 1}`} value={email} onChange={(event) => setCenterEmails((current) => current.map((value, i) => i === index ? event.target.value : value))} placeholder="contato@oficina.com.br" />
+              {centerEmails.length > 1 ? <Button type="button" size="icon" variant="ghost" aria-label={`Tirar o e-mail ${index + 1}`} onClick={() => setCenterEmails((current) => current.filter((_, i) => i !== index))}><X aria-hidden="true" /></Button> : null}
+            </li>)}</ul>
+            <Button type="button" size="sm" variant="outline" className="mt-2" disabled={centerEmails.length >= MAX_CONTACT_EMAILS} onClick={() => setCenterEmails((current) => [...current, ""])}><Plus aria-hidden="true" />Adicionar email</Button>
+            <p className="mt-1 text-xs text-muted-foreground">Os e-mails e o WhatsApp são usados para enviar o link da O.S. à oficina.</p>
+          </div>
           <div>
             <Label htmlFor="center-boxes">Boxes</Label>
             <Input id="center-boxes" type="number" min={1} value={centerBoxes} onChange={(event) => setCenterBoxes(Number.isFinite(event.target.valueAsNumber) ? Math.max(1, Math.trunc(event.target.valueAsNumber)) : 1)} className="mt-2" />
@@ -306,7 +335,6 @@ export function ServicosPage() {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-    {pendingConfirm?.type === "revoke" ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setPendingConfirm(null); }} title={`Desativar o link da oficina da ${pendingConfirm.order.code}?`} description="Quem tiver o link perde o acesso a esta O.S. Você não poderá reativar este mesmo link." confirmLabel="Desativar link" pending={revokeOsLink.isPending} onConfirm={() => revokeOsLink.mutate({ order: pendingConfirm.order }, { onSettled: () => setPendingConfirm(null) })} /> : null}
     {pendingConfirm?.type === "release" ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setPendingConfirm(null); }} title={`Resolver a não conformidade e liberar ${pendingConfirm.order.vehicle_plate}?`} description={`A não conformidade ligada à ${pendingConfirm.order.code} será marcada como resolvida e o ativo volta a poder rodar.`} confirmLabel="Resolver e liberar" tone="default" pending={release.isPending} onConfirm={() => release.mutate(pendingConfirm.order, { onSettled: () => setPendingConfirm(null) })} /> : null}
   </div>;
 }

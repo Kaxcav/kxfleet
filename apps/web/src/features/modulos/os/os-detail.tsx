@@ -16,7 +16,7 @@ import { unwrap, useBusinessContext } from "../../shared/api";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { notify } from "../../shared/notify";
 import { ErrorState, formatDate, formatDateTime } from "../../shared/states";
-import { useActiveTenantName, useActiveUsers, useInvalidateOrders, useOsAccess, useOsCategories } from "./os-data";
+import { useActiveTenantName, useActiveUsers, useInvalidateOrders, useOsAccess, useOsCategories, useOsLevels } from "./os-data";
 import {
   APPOINTMENT_ACTIVE_STATUSES, APPOINTMENT_BADGE_LABELS, appointmentDates, orderMarks, COMPLEXITY_LABELS, COMPLEXITY_OPTIONS,
   criticalityLabel, CRITICALITY_OPTIONS, formatElapsed, groupAppointments, historyKindLabel, historyValueLabel, KIND_LABELS, LINK_QUESTION,
@@ -25,6 +25,8 @@ import {
 } from "./os-logic";
 import { buildPrintSheet, renderPrintHtml } from "./os-print";
 import { appointmentStatusStyle } from "./os-status-colors";
+import { WorkshopSection } from "./os-workshop-section";
+import { levelDisplay, workshopHistoryValue } from "./os-workshop-logic";
 
 const NONE = "none";
 const textareaClass = "border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 flex w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50";
@@ -135,6 +137,8 @@ function OsDetailBody({ detail, onOpenOrder }: { detail: ServiceOrderDetail; onO
       {canEditAppointments ? <NewAppointment order={order} /> : null}
     </section>
 
+    <WorkshopSection order={order} />
+
     {checklist ? <section aria-label="Checklist que gerou a O.S.">
       <h3 className="text-sm font-semibold tracking-wide">CHECKLIST QUE GEROU A O.S.</h3>
       <p className="mt-2 text-sm">{checklist.template_name}{checklist.completed_at ? ` · ${formatDateTime(checklist.completed_at)}` : ""}</p>
@@ -148,8 +152,8 @@ function OsDetailBody({ detail, onOpenOrder }: { detail: ServiceOrderDetail; onO
     <section aria-label="Histórico da O.S.">
       <h3 className="text-sm font-semibold tracking-wide">TEMPO EM CADA ETAPA E HISTÓRICO</h3>
       {history.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Sem histórico de etapas.</p> : <ol className="mt-2 space-y-2">{history.map((entry) => {
-        const from = historyValueLabel(entry.from);
-        const to = historyValueLabel(entry.to);
+        const from = workshopHistoryValue(entry.kind, entry.from) ?? historyValueLabel(entry.from);
+        const to = workshopHistoryValue(entry.kind, entry.to) ?? historyValueLabel(entry.to);
         return <li key={entry.id} className="rounded-md border p-2 text-sm"><div className="flex flex-wrap items-center justify-between gap-2"><strong>{historyKindLabel(entry.kind)}</strong><time className="text-xs text-muted-foreground" dateTime={entry.created_at}>{formatDateTime(entry.created_at)}</time></div>{from || to ? <p className="mt-1 text-xs text-muted-foreground">{from ? `${from} → ` : ""}{to ?? ""}</p> : null}{entry.detail ? <p className="mt-1 text-xs">{entry.detail}</p> : null}{entry.actor_name ? <p className="mt-1 text-xs text-muted-foreground">Por {entry.actor_name}</p> : null}</li>;
       })}</ol>}
     </section>
@@ -163,14 +167,21 @@ function OsDetailBody({ detail, onOpenOrder }: { detail: ServiceOrderDetail; onO
   </div>;
 }
 
+function LevelText({ label, color }: { label: string; color?: string }) {
+  return <span className="inline-flex items-center gap-1.5">{color ? <span className="inline-block size-2.5 rounded-full border" style={{ backgroundColor: color }} aria-hidden="true" /> : null}{label}</span>;
+}
+
 function OrderHeader({ order }: { order: ServiceOrderItem }) {
   const marks = orderMarks(order);
+  const levels = useOsLevels().data;
+  const criticality = levelDisplay(levels?.criticalities, order.criticality, criticalityLabel(order.criticality));
+  const complexity = levelDisplay(levels?.complexities, order.complexity, order.complexity ? COMPLEXITY_LABELS[order.complexity] : NO_COMPLEXITY_LABEL);
   return <dl className="grid grid-cols-2 gap-4 rounded-lg border bg-muted/20 p-4 md:grid-cols-3 xl:grid-cols-5">
     <HeaderCell label="CÓDIGO"><span className="font-mono font-semibold">{order.code}</span></HeaderCell>
     <HeaderCell label="ATIVO"><Link to="/veiculos/$id" params={{ id: order.vehicle_id }} className="font-mono font-medium hover:underline">{order.vehicle_plate}</Link></HeaderCell>
     <HeaderCell label="TIPO">{KIND_LABELS[order.kind]} · {ORIGIN_LABELS[order.origin]}</HeaderCell>
-    <HeaderCell label="CRITICIDADE">{criticalityLabel(order.criticality)}</HeaderCell>
-    <HeaderCell label="COMPLEXIDADE">{order.complexity ? COMPLEXITY_LABELS[order.complexity] : NO_COMPLEXITY_LABEL}</HeaderCell>
+    <HeaderCell label="CRITICIDADE"><LevelText {...criticality} /></HeaderCell>
+    <HeaderCell label="COMPLEXIDADE"><LevelText {...complexity} /></HeaderCell>
     <HeaderCell label="STATUS"><span className="flex flex-wrap items-center gap-1"><Badge variant="secondary">{STEP_LABELS[order.step]}</Badge>{marks.map((mark) => <Badge key={mark.key} variant={mark.key === "app" ? "outline" : "destructive"} title={mark.title}>{mark.label}</Badge>)}</span></HeaderCell>
     <HeaderCell label="ABERTA EM"><time dateTime={order.started_at}>{formatDateTime(order.started_at)}</time></HeaderCell>
     <HeaderCell label="RESPONSÁVEIS"><span className="block">Responsável: {order.responsible_name || "Não definido"}</span><span className="block">Executor: {order.executor_name || "Não definido"}</span></HeaderCell>
@@ -197,18 +208,21 @@ function PersonSelect({ id, label, value, currentName, people, onChange, disable
 function EditSection({ order, pending, onPatch }: { order: ServiceOrderItem; pending: boolean; onPatch(changes: ServiceOrderPatch): void }) {
   const users = useActiveUsers();
   const people = users.data ?? [];
+  const levels = useOsLevels().data;
+  const criticalityOptions = CRITICALITY_OPTIONS.map((option) => ({ value: option.value, label: levelDisplay(levels?.criticalities, option.value, option.label).label }));
+  const complexityOptions = COMPLEXITY_OPTIONS.map((option) => ({ value: option.value, label: levelDisplay(levels?.complexities, option.value, option.label).label }));
   return <section aria-label="Classificação e responsáveis" className="rounded-lg border p-4">
     <h3 className="text-sm font-semibold tracking-wide">CLASSIFICAÇÃO E RESPONSÁVEIS</h3>
     <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <div><Label htmlFor="os-criticality">Criticidade</Label>
         <Select value={order.criticality ?? NONE} disabled={pending} onValueChange={(value) => onPatch({ criticality: value === NONE ? null : value as Criticality })}>
           <SelectTrigger id="os-criticality" className="mt-2 w-full"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={NONE}>{NO_CRITICALITY_LABEL}</SelectItem>{CRITICALITY_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+          <SelectContent><SelectItem value={NONE}>{NO_CRITICALITY_LABEL}</SelectItem>{criticalityOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
         </Select></div>
       <div><Label htmlFor="os-complexity">Complexidade</Label>
         <Select value={order.complexity ?? NONE} disabled={pending} onValueChange={(value) => onPatch({ complexity: value === NONE ? null : value as Complexity })}>
           <SelectTrigger id="os-complexity" className="mt-2 w-full"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={NONE}>{NO_COMPLEXITY_LABEL}</SelectItem>{COMPLEXITY_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+          <SelectContent><SelectItem value={NONE}>{NO_COMPLEXITY_LABEL}</SelectItem>{complexityOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
         </Select></div>
       <PersonSelect id="os-responsible" label="Responsável" value={order.responsible_id} currentName={order.responsible_name} people={people} disabled={pending || users.isPending} onChange={(value) => onPatch({ responsible_id: value })} />
       <PersonSelect id="os-executor" label="Executor" value={order.executor_id} currentName={order.executor_name} people={people} disabled={pending || users.isPending} onChange={(value) => onPatch({ executor_id: value })} />

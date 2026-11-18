@@ -5,8 +5,11 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { api } from "../../../lib/api";
 import { bootstrapQueryOptions } from "../../../lib/auth";
 import { isCompanyAdmin } from "../../../lib/access-projection";
+import { ignore } from "../../../lib/ignore";
+import { setupApi } from "../../../lib/ops/setup-api";
 import { unwrap, useBusinessContext } from "../../shared/api";
 import { canOperateOrders, osIdFromTab, osTabValue } from "./os-logic";
+import { configuredCategoryOptions } from "./os-workshop-logic";
 
 /** Papel do usuário nas telas de O.S.: só administrador e gestor operam; quem só consulta não vê botões de ação. */
 export function useOsAccess(): { canOperate: boolean; isAdmin: boolean; loading: boolean } {
@@ -44,20 +47,49 @@ export function useActiveUsers(enabled = true) {
   });
 }
 
-/** Categorias de não conformidade da empresa, usadas como categoria dos apontamentos. */
+/**
+ * Categorias dos apontamentos: a lista configurada pela empresa (Configurações > Ordem de Serviço, só as ativas)
+ * quando existir; sem configuração, as categorias de não conformidade, como antes.
+ */
 export function useOsCategories(enabled = true) {
   const { tenantId } = useBusinessContext();
   return useQuery({
-    queryKey: ["nc-categories", tenantId],
+    queryKey: ["os-categories", tenantId],
     enabled,
     staleTime: 60_000,
-    queryFn: async () => (await unwrap(api.GET("/nc-categories"))).items.map((item) => ({ id: item.id, label: item.label })),
+    queryFn: async (): Promise<{ id: string; label: string; color?: string }[]> => {
+      try {
+        const configured = configuredCategoryOptions((await setupApi.categories(true)).items);
+        if (configured.length > 0) return configured;
+      } catch (error) {
+        ignore(error); // sem acesso à configuração: mantém o comportamento atual
+      }
+      return (await unwrap(api.GET("/nc-categories"))).items.map((item) => ({ id: item.id, label: item.label }));
+    },
+  });
+}
+
+/** Nome e cor de prioridade e complexidade configurados pela empresa (ausentes = rótulos padrão). */
+export function useOsLevels() {
+  const { tenantId } = useBusinessContext();
+  return useQuery({
+    queryKey: ["os-levels", tenantId],
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async () => {
+      try {
+        return await setupApi.levels();
+      } catch (error) {
+        ignore(error); // sem configuração legível: telas usam os rótulos padrão
+        return { criticalities: [], complexities: [] };
+      }
+    },
   });
 }
 
 /** Qualquer mudança em uma O.S. atualiza detalhe, quadro, lista de Serviços e ficha do ativo. */
 export function invalidateOrders(queryClient: QueryClient): void {
-  for (const key of ["os-detail", "ops-boards", "servicos", "os-by-vehicle", "os-by-checklist"]) {
+  for (const key of ["os-detail", "os-workshop", "ops-boards", "servicos", "os-by-vehicle", "os-by-checklist"]) {
     void queryClient.invalidateQueries({ queryKey: [key] });
   }
 }

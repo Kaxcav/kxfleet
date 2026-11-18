@@ -1,15 +1,17 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { lazy, Suspense, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertCircle, Building2, CheckCircle2, ClipboardCheck, Clock3, History, KeyRound, Link2, LockKeyhole, Printer, Send, ShieldCheck, ShoppingCart, Truck, Wrench, XCircle } from "lucide-react";
+import { AlertCircle, Building2, CheckCircle2, ClipboardCheck, Clock3, History, KeyRound, Link2, LockKeyhole, Send, ShieldCheck, ShoppingCart, Truck, Wrench, XCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EmptyState, Input, Label, Skeleton } from "ui";
 import { opsApi, type ExternalPortalPayload } from "../../lib/ops-api";
 import { ConfirmDialog } from "../shared/confirm-dialog";
 import { labelOf, plural, VEHICLE_KIND_LABELS } from "../shared/labels";
 import { errorKind } from "../shared/errors";
 import { formatDateTime } from "../shared/states";
+
+const WorkshopPublicPage = lazy(async () => ({ default: (await import("./oficina/workshop-page")).WorkshopPublicPage }));
 import {
-  BUDGET_STATUS_LABELS, normalizeTimeline, OS_STEP_LABELS, portalAvailability, portalLoadMessage, portalSubmitMessage,
-  SCOPE_TITLES, securityCodeReady, serviceOrderHeader,
+  BUDGET_STATUS_LABELS, normalizeTimeline, portalAvailability, portalLoadMessage, portalSubmitMessage,
+  SCOPE_TITLES, securityCodeReady,
 } from "./portal-utils";
 
 function text(data: Record<string, unknown>, key: string, fallback = "Não informado"): string {
@@ -45,31 +47,6 @@ function VehicleView({ portal }: { portal: ExternalPortalPayload }) {
       <div><dt className="text-xs text-muted-foreground">Odômetro</dt><dd className="mt-1 font-mono text-sm font-semibold">{odometer === undefined ? "--" : `${new Intl.NumberFormat("pt-BR").format(odometer)} km`}</dd></div>
     </dl>
     <Alert><ClipboardCheck aria-hidden="true" /><AlertTitle>O checklist não é preenchido por este link</AlertTitle><AlertDescription>Por aqui você só confere os dados do ativo. Para fazer o checklist, use o aplicativo ou entre no sistema com o seu acesso.</AlertDescription></Alert>
-  </div>;
-}
-
-/** Portal da oficina: a API devolve o resumo da O.S. e não aceita envio por este link. */
-function ServiceOrderView({ portal }: { portal: ExternalPortalPayload }) {
-  const started = text(portal.data, "started_at", "");
-  const header = serviceOrderHeader(portal.tenant_name, portal.data);
-  return <div className="space-y-5">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <p className="text-sm text-muted-foreground">O.S. <span className="font-mono text-base font-semibold text-foreground">#{header.orderNumber}</span></p>
-      <Button className="print:hidden" variant="outline" onClick={() => window.print()}><Printer aria-hidden="true" />Imprimir</Button>
-    </div>
-    <dl className="grid gap-3 rounded-lg border bg-muted/20 p-4 sm:grid-cols-2">
-      <div><dt className="text-xs text-muted-foreground">Empresa:</dt><dd className="mt-1 text-sm font-semibold">{header.company}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">CNPJ:</dt><dd className="mt-1 font-mono text-sm font-semibold">{header.cnpj}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">Placa:</dt><dd className="mt-1 font-mono text-sm font-semibold">{header.plate}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">Modelo:</dt><dd className="mt-1 text-sm font-semibold">{header.model}</dd></div>
-    </dl>
-    <dl className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
-      <div><dt className="text-xs text-muted-foreground">Filial</dt><dd className="mt-1 text-sm font-semibold">{text(portal.data, "unit_name")}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">Serviço</dt><dd className="mt-1 text-sm font-semibold">{text(portal.data, "title")}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">Etapa</dt><dd className="mt-1 text-sm font-semibold">{OS_STEP_LABELS[text(portal.data, "step", "")] ?? "--"}</dd></div>
-      {started ? <div><dt className="text-xs text-muted-foreground">Aberta em</dt><dd className="mt-1 text-sm font-semibold"><time dateTime={started}>{formatDateTime(started)}</time></dd></div> : null}
-    </dl>
-    <Alert className="print:hidden"><Wrench aria-hidden="true" /><AlertTitle>Esta página é só para consulta</AlertTitle><AlertDescription>Por aqui você confere os dados da O.S. Ainda não é possível enviar orçamento, laudo ou nota fiscal por este link; combine com a pessoa que abriu a O.S.</AlertDescription></Alert>
   </div>;
 }
 
@@ -184,7 +161,7 @@ const SCOPE_DESCRIPTIONS: Record<ExternalPortalPayload["scope"], string> = {
   timeline_preview: "Ordens de Serviço (O.S.) e não conformidades deste ativo.",
 };
 
-export function ExtPortalPage({ scope, token }: { scope: ExternalPortalPayload["scope"]; token: string }) {
+function LegacyPortal({ scope, token }: { scope: ExternalPortalPayload["scope"]; token: string }) {
   const query = useQuery({ queryKey: ["external-portal", scope, token], queryFn: () => opsApi.getExternalPortal(scope, token) });
   const submission = useMutation({ mutationFn: (payload: Record<string, unknown>) => opsApi.submitExternalPortal(scope, token, payload) });
 
@@ -220,7 +197,6 @@ export function ExtPortalPage({ scope, token }: { scope: ExternalPortalPayload["
             {availability.unavailable ? <Alert className="mb-5"><AlertCircle aria-hidden="true" /><AlertTitle>{availability.label}</AlertTitle><AlertDescription>{availability.reason}</AlertDescription></Alert> : null}
             {submission.error ? <Alert className="mb-5" variant="destructive"><AlertCircle aria-hidden="true" /><AlertTitle>Não foi possível concluir o envio</AlertTitle><AlertDescription>{portalSubmitMessage(submission.error)}</AlertDescription></Alert> : null}
             {scope === "checklist_open" ? <VehicleView portal={portal} /> : null}
-            {scope === "os_external" ? <ServiceOrderView portal={portal} /> : null}
             {scope === "quote_supplier" ? <QuoteSupplierForm {...formProps} /> : null}
             {scope === "budget_approval_2fa" ? <BudgetApprovalForm {...formProps} /> : null}
             {scope === "timeline_preview" ? <TimelineView portal={portal} /> : null}
@@ -230,4 +206,15 @@ export function ExtPortalPage({ scope, token }: { scope: ExternalPortalPayload["
       <footer className="mt-5 flex flex-col gap-2 text-center text-xs leading-5 text-muted-foreground sm:flex-row sm:items-center sm:justify-center"><span className="flex items-center justify-center gap-1"><LockKeyhole className="size-3.5" aria-hidden="true" />Não compartilhe este link com terceiros.</span><span aria-hidden="true">·</span><span>Este link não dá acesso às outras áreas do sistema.</span></footer>
     </div>
   </main>;
+}
+
+/**
+ * Portal por link. O link da oficina (`os_external`) abre a página nova, com o passo a passo da oficina;
+ * os demais escopos seguem como antes.
+ */
+export function ExtPortalPage({ scope, token }: { scope: ExternalPortalPayload["scope"]; token: string }) {
+  if (scope === "os_external") {
+    return <Suspense fallback={<main className="min-h-dvh bg-muted/40" aria-busy="true"><p role="status" className="p-8 text-center text-lg text-muted-foreground">Abrindo a O.S.…</p></main>}><WorkshopPublicPage token={token} /></Suspense>;
+  }
+  return <LegacyPortal scope={scope} token={token} />;
 }

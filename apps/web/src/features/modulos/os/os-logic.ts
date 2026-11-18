@@ -10,6 +10,7 @@ import type {
 import { OpsHttpError } from "../../../lib/ops-api";
 import { ApiError } from "../../../lib/api";
 import { friendlyError } from "../../shared/errors";
+import { WORKSHOP_HISTORY_LABELS } from "./os-workshop-logic";
 
 export const NO_CRITICALITY_LABEL = "Sem criticidade";
 export const CRITICALITY_LABELS: Record<Criticality, string> = { low: "Baixa", medium: "Média", high: "Alta", urgent: "Urgente" };
@@ -334,6 +335,7 @@ export const HISTORY_KIND_LABELS: Record<string, string> = {
   created: "O.S. aberta", step_changed: "Mudança de etapa", cancelled: "Cancelamento", linked: "Vinculada a outra O.S.",
   link_kept: "Mantida como nova O.S.", updated: "Dados alterados", appointment_added: "Apontamento adicionado",
   appointment_status: "Situação do apontamento", appointment_updated: "Apontamento alterado",
+  ...WORKSHOP_HISTORY_LABELS,
 };
 
 export function historyKindLabel(kind: string): string {
