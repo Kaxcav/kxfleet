@@ -101,6 +101,8 @@ def known_identifiers() -> set[str]:
             words |= set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", f.read_text(encoding="utf-8", errors="ignore")))
         except OSError:
             pass
+    for f in files:
+        words.add(f.name)
     return words
 
 
@@ -181,7 +183,7 @@ def check(path: Path, env: set[str], routes: list[re.Pattern[str]], tasks: set[s
             if re.fullmatch(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+", t):
                 if t not in env and t not in words:
                     problems.append(f"{where}: variável ou constante desconhecida: `{t}`")
-            elif looks_like_identifier(t) and not looks_like_path(first):
+            elif looks_like_identifier(t) and not looks_like_path(first) and t not in words:
                 parts = [x for x in re.split(r"[.:()]+", t) if x]
                 # palavra toda em maiúsculas (comando SQL citado como GRANT, USAGE) vale se existir em minúsculas
                 missing = [x for x in parts if x not in words and not x.isdigit()
