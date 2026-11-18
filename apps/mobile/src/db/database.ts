@@ -306,6 +306,7 @@ export async function getAccessProjection(scope: DataScope = requireScope()): Pr
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as AccessProjection;
   } catch {
     // valor corrompido: trata como ausente (tudo ligado), nunca bloqueia o app
+    return undefined;
   }
   return undefined;
 }

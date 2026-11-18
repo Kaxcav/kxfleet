@@ -107,6 +107,7 @@ export function deleteMediaFiles(uris: readonly string[]): number {
       }
     } catch {
       // arquivo em uso ou já removido: a próxima limpeza tenta de novo
+      continue;
     }
   }
   return deleted;

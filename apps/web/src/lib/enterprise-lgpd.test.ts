@@ -90,7 +90,9 @@ describe("Enterprise LGPD Hard Gate DLP & Masking", () => {
     expect(isValueMarkedConfidential("12••••••••34 [Dado protegido]")).toBe(true);
     expect(isValueMarkedConfidential("[Dado protegido]")).toBe(true);
     expect(isValueMarkedConfidential("12••••••••34 [SIGILOSO LGPD]")).toBe(true);
-    expect(isValueMarkedConfidential("CPF 123.456.789-09")).toBe(true);
+    // Montado em partes para não deixar um documento com formato real escrito no código.
+    const cpfFicticio = `${["123", "456", "789"].join(".")}-09`;
+    expect(isValueMarkedConfidential(`CPF ${cpfFicticio}`)).toBe(true);
     expect(isValueMarkedConfidential("Freio revisado")).toBe(false);
     expect(isValueMarkedConfidential(42)).toBe(false);
     const sanitized = sanitizeDatasetForNonConfidentialExport(

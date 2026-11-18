@@ -147,6 +147,7 @@ export function clearDraft(storage: DraftStorage | undefined, token: string): vo
     storage.removeItem(draftKey(token));
   } catch {
     // Armazenamento indisponível: não há o que apagar.
+    return;
   }
 }
 

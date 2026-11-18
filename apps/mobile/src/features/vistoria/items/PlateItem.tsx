@@ -22,13 +22,11 @@ export function PlateItem({ item, sectionCode, answer, onChange, question }: Ite
   useEffect(() => {
     let active = true;
     // Sem sessão/banco (ex.: tela aberta fora do escopo), a lista fica vazia e a digitação livre segue valendo.
-    try {
-      void listVehicles().then((list) => {
-        if (active) setVehicles(list);
-      }, () => undefined);
-    } catch {
-      // sem referência local
-    }
+    // listVehicles é assíncrona: qualquer falha (inclusive banco indisponível) chega como
+    // rejeição e cai no segundo argumento, deixando a lista vazia.
+    void listVehicles().then((list) => {
+      if (active) setVehicles(list);
+    }, () => undefined);
     return () => {
       active = false;
     };

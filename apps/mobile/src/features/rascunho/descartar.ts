@@ -25,13 +25,17 @@ export function discardDecision(status: DraftStatus | undefined, hasOutboxEntry:
 
 /** Normaliza o endereço para comparar (ignora `file://`, `%20` e barra duplicada). */
 export function normalizeUri(uri: string): string {
-  let value = uri.trim();
-  try {
-    value = decodeURIComponent(value);
-  } catch {
-    // endereço com `%` solto: compara como está
-  }
+  const value = decodeOrKeep(uri.trim());
   return value.replace(/^file:\/\//i, "").replace(/\/{2,}/g, "/");
+}
+
+/** Decodifica `%20` e afins; endereço com `%` solto é devolvido como veio. */
+function decodeOrKeep(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
 }
 
 /** Arquivo gravado no aparelho (não é imagem embutida `data:` nem endereço remoto). */

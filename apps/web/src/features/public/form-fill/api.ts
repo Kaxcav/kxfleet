@@ -24,6 +24,7 @@ async function toApiError(response: Response): Promise<PublicApiError> {
     if (typeof parsed === "object" && parsed !== null) body = parsed as Record<string, unknown>;
   } catch {
     // Corpo vazio ou que não é JSON: segue só com o status.
+    body = {};
   }
   const retry = Number(response.headers.get("Retry-After"));
   return new PublicApiError(
