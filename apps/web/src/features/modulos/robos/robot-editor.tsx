@@ -7,10 +7,7 @@ import { robotErrorText, robotsApi, type Robot, type RobotCatalog, type RobotCon
 import { notify } from "../../shared/notify";
 import { CheckGroup, Section, SelectField, TextField, TokenTextField, type Option } from "./robot-fields";
 import {
-  ACTION_LABELS, ACTION_STEP_VALUES, ACTION_TYPES, CONDITION_LABELS, NC_SEVERITIES, OPERATOR_LABELS, OS_FIELDS, PREVENTIVE_STATUSES,
-  SERVICE_ORDER_EVENTS, STOCK_LEVELS, TRIGGER_LABELS, TRIGGER_TYPES, UPDATE_SOURCES, WEEKDAY_NAMES, allowedConditionTypes,
-  bool, buildNodes, defaultConfig, formsForTrigger, moveItem, num, nums, str, stepErrors, strs, summarizeDraft, summaryLines,
-  validateDraft, type DraftNode, type RobotDraft,
+  ACTION_LABELS, ACTION_STEP_VALUES, ACTION_TYPES, allowedConditionTypes, answerChoices, bool, buildNodes, CONDITION_LABELS, defaultConfig, type DraftNode, formsForTrigger, moveItem, NC_SEVERITIES, num, nums, OPERATOR_LABELS, OS_FIELDS, PREVENTIVE_STATUSES, type RobotDraft, SERVICE_ORDER_EVENTS, stepErrors, STOCK_LEVELS, str, strs, summarizeDraft, summaryLines, TRIGGER_LABELS, TRIGGER_TYPES, UPDATE_SOURCES, validateDraft, WEEKDAY_NAMES,
 } from "./robots-logic";
 
 const STEP_TITLES = ["Nome e gatilho", "Condições", "Ações", "Resumo"] as const;
@@ -225,13 +222,14 @@ function TriggerFields({ trigger, patch, catalog }: { trigger: RobotDraft["trigg
 }
 
 /* ---------------- condição ---------------- */
-function OpValue({ c, patch, catalog, valueOptions }: { c: RobotConfig; patch(p: RobotConfig): void; catalog: RobotCatalog; valueOptions?: string[] }) {
+function OpValue({ c, patch, catalog, valueOptions, valueChoices }: { c: RobotConfig; patch(p: RobotConfig): void; catalog: RobotCatalog; valueOptions?: string[]; valueChoices?: Option[] }) {
   const ops = catalog.operators.length > 0 ? catalog.operators : toOptions(OPERATOR_LABELS);
   const needsValue = str(c, "op") !== "empty" && str(c, "op") !== "not_empty";
+  const choices: Option[] = valueChoices ?? (valueOptions ?? []).map((v) => ({ value: v, label: v }));
   return <div className="grid gap-3 sm:grid-cols-2">
     <SelectField label="Comparação" value={str(c, "op")} onChange={(op) => patch({ op })} options={ops} />
-    {needsValue ? (valueOptions && valueOptions.length > 0
-      ? <SelectField label="Valor" value={str(c, "value")} onChange={(value) => patch({ value })} placeholder="Escolha" options={valueOptions.map((v) => ({ value: v, label: v }))} />
+    {needsValue ? (choices.length > 0
+      ? <SelectField label="Valor" value={str(c, "value")} onChange={(value) => patch({ value })} placeholder="Escolha" options={choices} />
       : <TextField label="Valor" value={str(c, "value")} onChange={(value) => patch({ value })} />) : null}
   </div>;
 }
@@ -245,9 +243,9 @@ function ConditionFields({ condition, trigger, catalog, patch }: { condition: Dr
       return <>
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField label="Formulário" value={str(c, "template_id")} onChange={(template_id) => patch({ template_id, question_code: "" })} placeholder="Escolha o formulário" options={forms.map((f) => ({ value: f.id, label: f.name }))} />
-          <SelectField label="Questão" value={str(c, "question_code")} onChange={(question_code) => patch({ question_code })} placeholder="Escolha a questão" options={(form?.questions ?? []).map((q) => ({ value: q.code, label: q.label }))} disabled={!form} />
+          <SelectField label="Questão" value={str(c, "question_code")} onChange={(question_code) => patch({ question_code, value: "" })} placeholder="Escolha a questão" options={(form?.questions ?? []).map((q) => ({ value: q.code, label: q.label }))} disabled={!form} />
         </div>
-        <OpValue c={c} patch={patch} catalog={catalog} />
+        <OpValue c={c} patch={patch} catalog={catalog} valueChoices={answerChoices(form?.questions.find((q) => q.code === str(c, "question_code"))?.type)} />
       </>;
     }
     case "asset_field": {

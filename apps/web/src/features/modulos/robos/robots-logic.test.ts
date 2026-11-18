@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { activitiesQueryString, type Robot, type RobotCatalog } from "../../../lib/ops/robots-api";
 import {
-  allowedConditionTypes, appendToken, buildNodes, defaultConfig, draftFromRobot, emptyDraft, filterRobots, formsForTrigger,
-  historyQuery, lastRunText, moveItem, pageInfo, statusLabel, stepErrors, summarizeDraft, summaryLines, validateDraft, type RobotDraft,
+  allowedConditionTypes, answerChoices, appendToken, buildNodes, defaultConfig, draftFromRobot, emptyDraft, filterRobots, formsForTrigger, historyQuery, lastRunText, moveItem, pageInfo, type RobotDraft, statusLabel, stepErrors, summarizeDraft, summaryLines, validateDraft,
 } from "./robots-logic";
 
 function at<T>(list: T[], i: number): T {
@@ -188,5 +187,16 @@ describe("lista e histórico", () => {
     expect(pageInfo(45, 0)).toEqual({ from: 1, to: 20, hasPrev: false, hasNext: true });
     expect(pageInfo(45, 2)).toEqual({ from: 41, to: 45, hasPrev: true, hasNext: false });
     expect(pageInfo(0, 0)).toEqual({ from: 0, to: 0, hasPrev: false, hasNext: false });
+  });
+});
+
+describe("respostas de questão de conformidade", () => {
+  it("oferece as respostas com o valor que o checklist guarda", () => {
+    expect(answerChoices("ok_nok")).toEqual([{ value: "nok", label: "Não OK" }, { value: "ok", label: "OK" }]);
+    expect(answerChoices("ok_nok_na")?.map((choice) => choice.value)).toEqual(["nok", "ok", "na"]);
+  });
+  it("deixa texto livre para os outros tipos", () => {
+    expect(answerChoices("text")).toBeUndefined();
+    expect(answerChoices(undefined)).toBeUndefined();
   });
 });

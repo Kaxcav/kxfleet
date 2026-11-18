@@ -360,6 +360,17 @@ export function describeTrigger(t: RobotDraft["trigger"], cat: RobotCatalog): st
   }
 }
 
+/**
+ * Respostas possíveis de uma questão de conformidade, com o texto que a pessoa vê e o valor que
+ * o checklist guarda. Sem isto a condição pedia um texto livre e "Não OK" nunca casava com o
+ * valor guardado ("nok"): o robô ficava mudo. Outros tipos de questão seguem com texto livre.
+ */
+export function answerChoices(questionType: string | undefined): { value: string; label: string }[] | undefined {
+  if (questionType === "ok_nok") return [{ value: "nok", label: "Não OK" }, { value: "ok", label: "OK" }];
+  if (questionType === "ok_nok_na") return [{ value: "nok", label: "Não OK" }, { value: "ok", label: "OK" }, { value: "na", label: "N/A" }];
+  return undefined;
+}
+
 export function describeCondition(c: DraftNode, cat: RobotCatalog): string {
   const cfg = c.config;
   const op = (OPERATOR_LABELS[str(cfg, "op")] ?? str(cfg, "op")).toLowerCase();
@@ -368,7 +379,9 @@ export function describeCondition(c: DraftNode, cat: RobotCatalog): string {
     case "checklist_answer": {
       const form = cat.forms.find((f) => f.id === str(cfg, "template_id"));
       const q = form?.questions.find((x) => x.code === str(cfg, "question_code"));
-      return `a resposta de "${q?.label ?? "questão"}"${form ? ` (${form.name})` : ""} for ${withValue}`;
+      const shown = answerChoices(q?.type)?.find((choice) => choice.value === str(cfg, "value"))?.label;
+      const answer = shown && !OPERATORS_WITHOUT_VALUE.includes(str(cfg, "op")) ? `${op} "${shown}"` : withValue;
+      return `a resposta de "${q?.label ?? "questão"}"${form ? ` (${form.name})` : ""} for ${answer}`;
     }
     case "asset_field": {
       const f = cat.custom_fields.find((x) => x.code === str(cfg, "field_code"));
