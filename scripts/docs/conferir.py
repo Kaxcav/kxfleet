@@ -180,7 +180,8 @@ def targets(argv: list[str]) -> list[Path]:
     files = [ROOT / "README.md"]
     for base in ("docs/tecnica", "docs/cliente"):
         for f in sorted((ROOT / base).rglob("*.md")):
-            if "referencia" not in f.relative_to(ROOT / base).parts:
+            # manual-de-uso.md é a soma dos capítulos, que já são conferidos um a um
+            if "referencia" not in f.relative_to(ROOT / base).parts and f.name != "manual-de-uso.md":
                 files.append(f)
     return [f for f in files if f.exists()]
 
