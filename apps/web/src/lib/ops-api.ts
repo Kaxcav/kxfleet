@@ -1,18 +1,31 @@
 import { API_URL, getActiveTenant, getCsrfToken } from "./api";
 import { ignore } from "./ignore";
 
+/** Erro de uma chamada de operação: `message` é o texto que o servidor mandou (em português). */
+export class OpsHttpError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = "OpsHttpError";
+  }
+}
+
+export type Criticality = "low" | "medium" | "high" | "urgent";
+export type Complexity = "low" | "medium" | "high";
+export type ServiceOrderOrigin = "internal" | "app" | "external";
+export type ServiceOrderStep = "open" | "in_progress" | "waiting_parts" | "waiting_approval" | "completed" | "cancelled";
+export type AppointmentStatus = "unresolved" | "in_resolution" | "awaiting_validation" | "resolved" | "no_action_needed" | "archived";
+export type AppointmentCounts = Record<AppointmentStatus, number>;
+
 export interface KanbanColumn {
   id: string;
   title: string;
   position: number;
-  sla_hours: number;
-  wip_limit?: number;
-}
-
-export interface KanbanTask {
-  id: string;
-  title: string;
-  done: boolean;
+  /** Etapa da O.S. que a coluna representa. */
+  step: ServiceOrderStep;
+  /** Meta de tempo na coluna, em minutos. Nulo = o administrador ainda não configurou. */
+  sla_minutes: number | null;
+  /** Limite de cartões da coluna. Nulo = sem limite configurado. */
+  wip_limit: number | null;
 }
 
 export interface KanbanComment {
@@ -24,6 +37,7 @@ export interface KanbanComment {
 }
 
 export interface KanbanCard {
+  /** "os:<id da O.S.>" ou "nc:<id da não conformidade>" (cartão de não conformidade ainda sem O.S.). */
   id: string;
   board_id: string;
   column_id: string;
@@ -33,14 +47,25 @@ export interface KanbanCard {
   unit_name: string;
   title: string;
   description: string;
-  priority: "low" | "medium" | "high" | "critical";
-  sla_due_at: string;
+  criticality: Criticality | null;
+  /** Só existe quando há O.S. */
+  sla_due_at?: string;
   sla_breached: boolean;
+  /** Categorias dos apontamentos. */
   tags: string[];
+  /** Responsável real da O.S. (vazio quando ninguém foi indicado). */
   assignee_name: string;
+  executor_name?: string;
+  kind?: "corrective" | "preventive";
+  workshop_name?: string;
+  sos: boolean;
+  cancelled: boolean;
+  origin?: ServiceOrderOrigin;
+  appointments_open: number;
+  appointments_total: number;
+  /** Código da O.S. (ex.: OS-2026-0001). */
   work_order_id?: string;
   nc_id?: string;
-  tasks: KanbanTask[];
   comments: KanbanComment[];
   entered_stage_at: string;
   created_at: string;
@@ -61,10 +86,24 @@ export interface OffenderMetric {
   subject_label: string;
   unit_name: string;
   category: string;
-  breaches: number;
+  nonconformity_count: number;
   avg_delay_hours: number;
   mttr_hours: number;
   recurrent_count: number;
+}
+
+export interface StepSetting {
+  step: ServiceOrderStep;
+  column_id: string;
+  title: string;
+  sla_minutes: number | null;
+  wip_limit: number | null;
+}
+
+export interface StepSettingInput {
+  step: ServiceOrderStep;
+  sla_minutes: number | null;
+  wip_limit: number | null;
 }
 
 export interface ServiceOrderItem {
@@ -77,7 +116,7 @@ export interface ServiceOrderItem {
   unit_name: string;
   kind: "corrective" | "preventive";
   category: string;
-  step: "open" | "in_progress" | "waiting_parts" | "waiting_approval" | "completed";
+  step: ServiceOrderStep;
   title: string;
   workshop_id: string;
   workshop_name: string;
@@ -92,6 +131,130 @@ export interface ServiceOrderItem {
   external_token?: string;
   children_count: number;
   chat_messages: { id: string; sender: string; role: string; text: string; created_at: string }[];
+  criticality: Criticality | null;
+  complexity: Complexity | null;
+  origin: ServiceOrderOrigin;
+  responsible_id?: string;
+  responsible_name?: string;
+  executor_id?: string;
+  executor_name?: string;
+  sos: boolean;
+  note?: string;
+  created_by?: string;
+  created_at?: string;
+  cancelled_at?: string;
+  cancelled_by?: string;
+  cancel_reason?: string;
+  pending_link_to?: string;
+  merged_into_id?: string;
+  categories: string[];
+  appointment_counts: AppointmentCounts;
+  /** Não resolvidos + em progresso + aguardando validação. */
+  appointments_open: number;
+  /** Todos menos os arquivados. */
+  appointments_total: number;
+}
+
+export interface ServiceOrderAppointment {
+  id: string;
+  service_order_id: string;
+  name: string;
+  description?: string;
+  category: string;
+  status: AppointmentStatus;
+  critical: boolean;
+  complementary: boolean;
+  resolution?: string;
+  previous_status?: AppointmentStatus;
+  checklist_id?: string;
+  checklist_item_code?: string;
+  nc_id?: string;
+  opened_at: string;
+  resolved_at?: string;
+  archived_at?: string;
+  archived_by?: string;
+  created_by?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ServiceOrderHistoryEntry {
+  id: string;
+  kind: string;
+  from?: string;
+  to?: string;
+  detail?: string;
+  appointment_id?: string;
+  actor_id?: string;
+  actor_name?: string;
+  created_at: string;
+}
+
+export interface ServiceOrderDetail {
+  order: ServiceOrderItem;
+  appointments: ServiceOrderAppointment[];
+  checklist: { id: string; template_name: string; completed_at: string } | null;
+  children: ServiceOrderItem[];
+  /** Preenchido quando há a pergunta "vincular a O.S. existente ou criar nova" pendente. */
+  open_order: ServiceOrderItem | null;
+  history: ServiceOrderHistoryEntry[];
+}
+
+export interface AppointmentInput {
+  name: string;
+  description?: string;
+  category: string;
+  critical?: boolean;
+}
+
+export type ServiceOrderSort = "created_desc" | "created_asc" | "code" | "criticality";
+
+export interface ServiceOrderFilters {
+  kind?: "corrective" | "preventive";
+  step?: ServiceOrderStep;
+  criticality?: Criticality;
+  origin?: ServiceOrderOrigin;
+  responsible_id?: string;
+  executor_id?: string;
+  unit_id?: string;
+  vehicle_id?: string;
+  sos?: boolean;
+  overdue?: boolean;
+  q?: string;
+  sort?: ServiceOrderSort;
+}
+
+export interface ServiceOrderPatch {
+  criticality?: Criticality | null;
+  complexity?: Complexity | null;
+  responsible_id?: string | null;
+  executor_id?: string | null;
+  sos?: boolean;
+  title?: string;
+  note?: string | null;
+  sla_hours?: number;
+}
+
+export interface AppointmentPatch {
+  status?: AppointmentStatus;
+  resolution?: string;
+  name?: string;
+  description?: string;
+  category?: string;
+  critical?: boolean;
+}
+
+export type ServiceOrderCreateInput = Partial<Omit<ServiceOrderItem, "appointment_counts" | "categories">> & { appointments?: AppointmentInput[] };
+
+/** Monta a query string das O.S.: só entram os filtros preenchidos. */
+export function serviceOrderQueryString(filters: ServiceOrderFilters = {}): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value === undefined || value === null || value === "" || value === false) continue;
+    params.set(key, value === true ? "true" : String(value));
+  }
+  const text = params.toString();
+  return text ? `?${text}` : "";
 }
 
 export interface ServiceCenter {
@@ -649,7 +812,7 @@ async function requestOpsStrict<T>(path: string, init?: RequestInit): Promise<T>
     } catch (error) {
       ignore(error); // resposta sem corpo JSON: mantém detail = HTTP status
     }
-    throw new Error(detail);
+    throw new OpsHttpError(detail, response.status);
   }
   return (await response.json()) as T;
 }
@@ -744,15 +907,30 @@ export const opsApi = {
       method: "POST",
       body: JSON.stringify({ body }),
     }),
-  toggleCardTask: (boardId: string, cardId: string, taskId: string) =>
-    requestOpsStrict<{ ok: boolean }>(`/ops/boards/${boardId}/cards/${cardId}/tasks/${taskId}/toggle`, {
-      method: "POST",
+  getStepSettings: () =>
+    requestOpsStrict<{ settings: StepSetting[] }>("/ops/boards/settings"),
+  saveStepSettings: (settings: StepSettingInput[]) =>
+    requestOpsStrict<{ settings: StepSetting[] }>("/ops/boards/settings", {
+      method: "PUT",
+      body: JSON.stringify({ settings }),
     }),
-  listServiceOrders: () =>
-    requestOpsStrict<{ items: ServiceOrderItem[]; service_centers: ServiceCenter[] }>("/ops/service-orders"),
+  listServiceOrders: (filters: ServiceOrderFilters = {}) =>
+    requestOpsStrict<{ items: ServiceOrderItem[]; service_centers: ServiceCenter[] }>(`/ops/service-orders${serviceOrderQueryString(filters)}`),
+  getServiceOrder: (id: string) =>
+    requestOpsStrict<ServiceOrderDetail>(`/ops/service-orders/${id}`),
+  updateServiceOrder: (id: string, patch: ServiceOrderPatch) =>
+    requestOpsStrict<ServiceOrderItem>(`/ops/service-orders/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+  cancelServiceOrder: (id: string, reason: string) =>
+    requestOpsStrict<ServiceOrderItem>(`/ops/service-orders/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
+  decideServiceOrderLink: (id: string, action: "link" | "keep") =>
+    requestOpsStrict<ServiceOrderItem>(`/ops/service-orders/${id}/link-decision`, { method: "POST", body: JSON.stringify({ action }) }),
+  addServiceOrderAppointment: (id: string, input: AppointmentInput) =>
+    requestOpsStrict<ServiceOrderAppointment>(`/ops/service-orders/${id}/appointments`, { method: "POST", body: JSON.stringify(input) }),
+  updateAppointment: (id: string, patch: AppointmentPatch) =>
+    requestOpsStrict<ServiceOrderAppointment>(`/ops/service-order-appointments/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
   createServiceCenter: (payload: Partial<ServiceCenter>) =>
     requestOpsStrict<ServiceCenter>("/ops/service-centers", { method: "POST", body: JSON.stringify(payload) }),
-  createServiceOrder: (payload: Partial<ServiceOrderItem>) =>
+  createServiceOrder: (payload: ServiceOrderCreateInput) =>
     requestOpsStrict<ServiceOrderItem>("/ops/service-orders", { method: "POST", body: JSON.stringify(payload) }),
   advanceServiceOrder: (id: string, step: ServiceOrderItem["step"]) =>
     requestOpsStrict<ServiceOrderItem>(`/ops/service-orders/${id}/step`, { method: "POST", body: JSON.stringify({ step }) }),

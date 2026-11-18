@@ -120,12 +120,12 @@ export function VisaoHistoricaPage() {
   const maxMonthlyIndex = Math.max(...monthly.map((month) => month.index), 0);
   const hasMonthlyVolume = monthly.some((month) => month.total > 0);
   const monthlyInsight = hasMonthlyVolume ? `O índice mais recente é ${formatDecimal(monthly[monthly.length - 1]?.index ?? 0, 2)} não conformidade por checklist; o maior do período é ${formatDecimal(maxMonthlyIndex, 2)}.` : "Não há meses com dados no período.";
-  const offenders = [...(boardsQuery.data?.offenders ?? [])].sort((a, b) => b.breaches - a.breaches || b.mttr_hours - a.mttr_hours);
-  const totalBreaches = offenders.reduce((sum, offender) => sum + offender.breaches, 0);
+  const offenders = [...(boardsQuery.data?.offenders ?? [])].sort((a, b) => b.nonconformity_count - a.nonconformity_count || b.mttr_hours - a.mttr_hours);
+  const totalNonconformities = offenders.reduce((sum, offender) => sum + offender.nonconformity_count, 0);
   const totalRecurrences = offenders.reduce((sum, offender) => sum + offender.recurrent_count, 0);
   const averageDelay = offenders.length > 0 ? offenders.reduce((sum, offender) => sum + offender.avg_delay_hours, 0) / offenders.length : 0;
   const averageMttr = offenders.length > 0 ? offenders.reduce((sum, offender) => sum + offender.mttr_hours, 0) / offenders.length : 0;
-  const recurrenceIndex = totalBreaches > 0 ? Math.min(100, (totalRecurrences / totalBreaches) * 100) : 0;
+  const recurrenceIndex = totalNonconformities > 0 ? Math.min(100, (totalRecurrences / totalNonconformities) * 100) : 0;
 
   return <div>
     <ModuleHeader slug="visao-historica" title={title} description={description} actions={rangeSelector} />
@@ -171,23 +171,23 @@ export function VisaoHistoricaPage() {
     </>}
 
     <Card className="mt-6">
-      <CardHeader><CardTitle className="flex items-center gap-2"><TriangleAlert className="size-5" aria-hidden="true" />Ativos com mais atrasos e reparos demorados</CardTitle><CardDescription>Por ativo e categoria: quantas vezes passou do prazo, atraso médio, tempo médio de reparo e problemas que voltaram a acontecer.</CardDescription></CardHeader>
+      <CardHeader><CardTitle className="flex items-center gap-2"><TriangleAlert className="size-5" aria-hidden="true" />Ativos com mais não conformidades e reparos demorados</CardTitle><CardDescription>Por ativo e categoria: quantas não conformidades o ativo teve, atraso médio, tempo médio de reparo e problemas que voltaram a acontecer.</CardDescription></CardHeader>
       <CardContent>
-        {boardsQuery.isPending ? <div className="rounded-lg border p-6 text-sm text-muted-foreground" role="status">Carregando os ativos com atrasos...</div> : null}
-        {boardsQuery.error ? <EmptyState title="Não foi possível carregar os atrasos" description={friendlyError(boardsQuery.error)} action={<Button onClick={() => void boardsQuery.refetch()}>Tentar novamente</Button>} /> : null}
-        {!boardsQuery.isPending && !boardsQuery.error && offenders.length === 0 ? <EmptyState icon={CheckCircle2} title="Nenhum ativo com atraso" description="Nenhum ativo passou do prazo nem repetiu problema neste período." /> : null}
+        {boardsQuery.isPending ? <div className="rounded-lg border p-6 text-sm text-muted-foreground" role="status">Carregando os ativos...</div> : null}
+        {boardsQuery.error ? <EmptyState title="Não foi possível carregar os ativos" description={friendlyError(boardsQuery.error)} action={<Button onClick={() => void boardsQuery.refetch()}>Tentar novamente</Button>} /> : null}
+        {!boardsQuery.isPending && !boardsQuery.error && offenders.length === 0 ? <EmptyState icon={CheckCircle2} title="Nenhum ativo com não conformidades" description="Nenhum ativo tem não conformidade registrada neste período." /> : null}
         {offenders.length > 0 ? <>
           <dl className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-lg border p-3"><dt className="text-xs text-muted-foreground">Vezes que passou do prazo</dt><dd className="mt-1 font-mono text-xl font-semibold tabular-nums">{totalBreaches}</dd></div>
+            <div className="rounded-lg border p-3"><dt className="text-xs text-muted-foreground">Não conformidades do ativo</dt><dd className="mt-1 font-mono text-xl font-semibold tabular-nums">{totalNonconformities}</dd></div>
             <div className="rounded-lg border p-3"><dt className="text-xs text-muted-foreground">Atraso médio</dt><dd className="mt-1 font-mono text-xl font-semibold tabular-nums">{formatDecimal(averageDelay, 1)} h</dd></div>
             <div className="rounded-lg border p-3"><dt className="text-xs text-muted-foreground">Tempo médio de reparo</dt><dd className="mt-1 font-mono text-xl font-semibold tabular-nums">{formatDecimal(averageMttr, 1)} h</dd></div>
             <div className="rounded-lg border p-3"><dt className="text-xs text-muted-foreground">Problemas repetidos</dt><dd className="mt-1 font-mono text-xl font-semibold tabular-nums">{formatPercent(recurrenceIndex)}</dd></div>
           </dl>
-          <Table><TableHeader><TableRow><TableHead>Ativo</TableHead><TableHead>Categoria</TableHead><TableHead>Filial</TableHead><TableHead>Vezes que passou do prazo</TableHead><TableHead>Atraso médio (h)</TableHead><TableHead>Tempo médio de reparo (h)</TableHead><TableHead>Problemas repetidos (%)</TableHead></TableRow></TableHeader><TableBody>{offenders.map((offender) => {
-            const offenderRecurrence = offender.breaches > 0 ? Math.min(100, (offender.recurrent_count / offender.breaches) * 100) : 0;
-            return <TableRow key={`${offender.subject_id}-${offender.category}`}><TableCell className="font-medium">{offender.subject_label}</TableCell><TableCell><Badge variant="outline">{offender.category}</Badge></TableCell><TableCell>{offender.unit_name}</TableCell><TableCell><Badge variant={offender.breaches > 0 ? "destructive" : "secondary"}>{offender.breaches}</Badge></TableCell><TableCell className="font-mono tabular-nums">{formatDecimal(offender.avg_delay_hours, 1)} h</TableCell><TableCell className="font-mono tabular-nums">{formatDecimal(offender.mttr_hours, 1)} h</TableCell><TableCell><span className="font-mono font-medium tabular-nums">{formatPercent(offenderRecurrence)}</span><span className="block text-xs text-muted-foreground">{plural(offender.recurrent_count, "repetição", "repetições")}</span></TableCell></TableRow>;
+          <Table><TableHeader><TableRow><TableHead>Ativo</TableHead><TableHead>Categoria</TableHead><TableHead>Filial</TableHead><TableHead>Não conformidades do ativo</TableHead><TableHead>Atraso médio (h)</TableHead><TableHead>Tempo médio de reparo (h)</TableHead><TableHead>Problemas repetidos (%)</TableHead></TableRow></TableHeader><TableBody>{offenders.map((offender) => {
+            const offenderRecurrence = offender.nonconformity_count > 0 ? Math.min(100, (offender.recurrent_count / offender.nonconformity_count) * 100) : 0;
+            return <TableRow key={`${offender.subject_id}-${offender.category}`}><TableCell className="font-medium">{offender.subject_label}</TableCell><TableCell><Badge variant="outline">{offender.category}</Badge></TableCell><TableCell>{offender.unit_name}</TableCell><TableCell><Badge variant={offender.nonconformity_count > 0 ? "destructive" : "secondary"}>{offender.nonconformity_count}</Badge></TableCell><TableCell className="font-mono tabular-nums">{formatDecimal(offender.avg_delay_hours, 1)} h</TableCell><TableCell className="font-mono tabular-nums">{formatDecimal(offender.mttr_hours, 1)} h</TableCell><TableCell><span className="font-mono font-medium tabular-nums">{formatPercent(offenderRecurrence)}</span><span className="block text-xs text-muted-foreground">{plural(offender.recurrent_count, "repetição", "repetições")}</span></TableCell></TableRow>;
           })}</TableBody></Table>
-          <p className="mt-3 text-xs text-muted-foreground">Problemas repetidos (%) compara as repetições com as vezes que o ativo passou do prazo, com limite de 100%. Atraso e tempo de reparo aparecem em horas.</p>
+          <p className="mt-3 text-xs text-muted-foreground">Problemas repetidos (%) compara as repetições com o total de não conformidades do ativo, com limite de 100%. Atraso e tempo de reparo aparecem em horas.</p>
         </> : null}
       </CardContent>
     </Card>
