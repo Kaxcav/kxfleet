@@ -8,7 +8,8 @@ nesses pontos ao vivo.
 
 | O quê | Como |
 |---|---|
-| Endereço | `http://localhost:5173` — use **localhost**, não `127.0.0.1` |
+| Endereço nesta máquina | `http://localhost:5173` — use **localhost**, não `127.0.0.1` |
+| Endereço na nuvem (Cloud Run) | `https://hyperfleet-759835246302.southamerica-east1.run.app` — mesma versão e cópia dos mesmos dados, tirada às 12:34 do dia 18; o que for feito num endereço não aparece no outro |
 | Conta do gestor | `admin@transnorte.demo` · senha `Transnorte#Demo2026` |
 | Outra empresa (para mostrar isolamento) | `admin@logsul.demo` · senha `Logsul#Demo2026` |
 | Se algo cair ou a máquina reiniciar | abra o Docker Desktop e rode no Git Bash: `sh /c/kaxcav/kxfleet-central-de-controle/.demo-local/iniciar.sh` |

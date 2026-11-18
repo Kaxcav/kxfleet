@@ -1,6 +1,6 @@
 # Prompt para o testador (Claude no navegador, por acesso remoto)
 
-Cole o bloco abaixo inteiro. Troque `ENDEREÇO` pelo endereço publicado antes de colar.
+Cole o bloco abaixo inteiro.
 
 ---
 
@@ -15,7 +15,7 @@ mais do que muitos achados vagos.
 
 ## Onde e com que conta
 
-- Endereço: ENDEREÇO
+- Endereço: https://hyperfleet-759835246302.southamerica-east1.run.app
 - Empresa de teste, onde você pode criar, alterar e apagar à vontade:
   `admin@logsul.demo` · senha `Logsul#Demo2026`
 - Empresa da demonstração, **somente leitura**: `admin@transnorte.demo` · senha `Transnorte#Demo2026`
