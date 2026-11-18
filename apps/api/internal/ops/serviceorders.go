@@ -374,6 +374,11 @@ func (s *Service) AddServiceOrderAppointment(ctx context.Context, scope kxdb.Sco
 		if step == "completed" || step == "cancelled" {
 			return friendly(stepClosedMessage(step))
 		}
+		validCategory, err := ValidateCategoryTx(ctx, tx, in.Category)
+		if err != nil {
+			return err
+		}
+		in.Category = validCategory
 		var apID string
 		if err := tx.QueryRow(ctx, `
 			insert into service_order_appointments
@@ -477,7 +482,11 @@ func (s *Service) UpdateAppointment(ctx context.Context, scope kxdb.Scope, appoi
 			if err := json.Unmarshal(raw, &v); err != nil || strings.TrimSpace(v) == "" {
 				return friendly("Informe a categoria do apontamento.")
 			}
-			set("category", strings.TrimSpace(v))
+			valid, err := ValidateCategoryTx(ctx, tx, v)
+			if err != nil {
+				return err
+			}
+			set("category", valid)
 			edited = append(edited, "categoria")
 		}
 		for _, f := range []struct{ key, col, label string }{

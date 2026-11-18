@@ -293,6 +293,7 @@ func (e *robotEnv) addCard(ctx context.Context, c map[string]any) (string, error
 				return nil
 			}
 		}
+		category = SoftCategoryTx(ctx, tx, category)
 		var id, code string
 		err := tx.QueryRow(ctx, `
 		  insert into service_orders
@@ -316,6 +317,7 @@ func (e *robotEnv) addCard(ctx context.Context, c map[string]any) (string, error
 		if err := insertHistory(ctx, tx, e.scope, id, "", "created", "", step, e.marker("O.S. aberta")); err != nil {
 			return err
 		}
+		ApplyCategoryRuleSafeTx(ctx, tx, e.scope, id)
 		if ncID != "" {
 			if _, err := tx.Exec(ctx, `update nonconformities set status = 'in_progress', updated_at = now() where id = $1::uuid and status = 'open'`, ncID); err != nil {
 				return mapWriteError(err)

@@ -313,8 +313,9 @@ func (s *Service) AddWorkshopAppointment(ctx context.Context, token string, in A
 		if total >= wsMaxAppointments {
 			return friendly(fmt.Sprintf("Esta O.S. aceita até %d apontamentos.", wsMaxAppointments))
 		}
-		if category == "" {
-			category = orderCategory
+		category, err = workshopCategoryTx(ctx, tx, category, orderCategory)
+		if err != nil {
+			return err
 		}
 		var id string
 		if err := tx.QueryRow(ctx, `

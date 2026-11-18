@@ -18,6 +18,8 @@ import (
 
 	genapi "kxfleet/api/internal/gen/api"
 	dbgen "kxfleet/api/internal/gen/db"
+	"kxfleet/api/internal/ops"
+	kxdb "kxfleet/api/internal/platform/db"
 	"kxfleet/api/internal/platform/events"
 	"kxfleet/api/internal/platform/httpx"
 )
@@ -300,6 +302,7 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 			ActorUserID: &p.UserID}); err != nil {
 			return fmt.Errorf("work-order: histórico: %w", err)
 		}
+		ops.ApplyRuleToNewOrderTx(ctx, tx, kxdb.Scope{TenantID: p.ActiveTenantID, UserID: p.UserID}, created.ID.String())
 		if err := events.Emit(ctx, tx, events.Event{
 			TenantID: p.ActiveTenantID, Type: "work_order.created",
 			AggregateType: "work_order", AggregateID: created.ID,

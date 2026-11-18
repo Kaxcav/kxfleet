@@ -268,6 +268,9 @@ func (s *Service) CreateServiceOrderWithAppointments(ctx context.Context, scope 
 	if category == "" && len(appts) > 0 {
 		category = appts[0].Category
 	}
+	// categoria que a pessoa escolheu (explícita ou do primeiro apontamento) é validada contra a
+	// configuração de Ordem de Serviço; o "Geral" de reserva não é escolha de ninguém
+	categoryChosen := category != ""
 	if category == "" {
 		category = "Geral"
 	}
@@ -302,6 +305,22 @@ func (s *Service) CreateServiceOrderWithAppointments(ctx context.Context, scope 
 		if err := requireActiveMember(ctx, tx, scope, in.ExecutorID, "O executor"); err != nil {
 			return err
 		}
+		if categoryChosen {
+			valid, err := ValidateCategoryTx(ctx, tx, category)
+			if err != nil {
+				return err
+			}
+			category = valid
+		} else {
+			category = SoftCategoryTx(ctx, tx, category)
+		}
+		for i := range appts {
+			valid, err := ValidateCategoryTx(ctx, tx, appts[i].Category)
+			if err != nil {
+				return err
+			}
+			appts[i].Category = valid
+		}
 		var id string
 		err := tx.QueryRow(ctx, `
 		  insert into service_orders
@@ -335,6 +354,7 @@ func (s *Service) CreateServiceOrderWithAppointments(ctx context.Context, scope 
 		if err := insertHistory(ctx, tx, scope, id, "", "created", "", "open", "Aberta no site"); err != nil {
 			return err
 		}
+		ApplyCategoryRuleSafeTx(ctx, tx, scope, id)
 		if err := emitWorkOrderEvent(ctx, tx, scope, "work_order.created", id, in.VehicleID, map[string]any{"origin": "internal"}); err != nil {
 			return err
 		}
