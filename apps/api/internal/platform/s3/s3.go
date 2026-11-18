@@ -45,8 +45,17 @@ func New(cfg Config) *Client {
 	}
 	cli := awss3.NewFromConfig(awsCfg, func(o *awss3.Options) {
 		o.UsePathStyle = true
+		applyCompat(o)
+		signWithoutRewrittenHeaders(o)
 	})
-	return &Client{bucket: cfg.Bucket, api: cli, presigner: awss3.NewPresignClient(cli)}
+	// Os links assinados saem de um cliente à parte: o caminho de pré-assinatura monta a própria
+	// etapa de assinatura e não aceita o ajuste de cabeçalhos (nem precisa dele: quem envia o
+	// pedido é o navegador, com os cabeçalhos dele).
+	presignCli := awss3.NewFromConfig(awsCfg, func(o *awss3.Options) {
+		o.UsePathStyle = true
+		applyCompat(o)
+	})
+	return &Client{bucket: cfg.Bucket, api: cli, presigner: awss3.NewPresignClient(presignCli)}
 }
 
 // Delete remove um objeto (retenção da Parte 6.5 — Etapa 6). S3 é
