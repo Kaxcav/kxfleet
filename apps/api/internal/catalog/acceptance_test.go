@@ -755,6 +755,31 @@ func TestBrandingContrast(t *testing.T) {
 	require.Equal(t, http.StatusConflict, r.status, string(r.body))
 }
 
+// TestTenantSenderNameIsSavedClean — o nome do remetente dos e-mails
+// (Configurações > Notificações) é gravado e devolvido; o que quebraria o
+// cabeçalho do e-mail (quebra de linha, < >, aspas, arroba) sai já ao salvar.
+func TestTenantSenderNameIsSavedClean(t *testing.T) {
+	env := newTestEnv(t)
+	fx := seedFixture(t, env)
+	cookie, csrf := loginWeb(t, env, fx.admin.email)
+
+	r := doReq(t, env, http.MethodPatch, "/v1/tenant",
+		map[string]any{"settings": map[string]any{"notification_sender_name": "Frota  Aurora" + string([]byte{13, 10}) + "Bcc: <x@y.z>"}}, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	var got struct {
+		Settings struct {
+			Name string `json:"notification_sender_name"`
+		} `json:"settings"`
+	}
+	require.NoError(t, json.Unmarshal(r.body, &got))
+	require.Equal(t, "Frota Aurora Bcc xy.z", got.Settings.Name)
+
+	r = doReq(t, env, http.MethodGet, "/v1/tenant", nil, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	require.NoError(t, json.Unmarshal(r.body, &got))
+	require.Equal(t, "Frota Aurora Bcc xy.z", got.Settings.Name)
+}
+
 // TestAuthzMatrixCatalog — matriz papel×rota da Parte 6.2 nas rotas da
 // etapa: sem credencial → 401; inspector não cria veículo (403); manager
 // bloqueia (200) e inspector não (403); viewer não cria unidade (403);

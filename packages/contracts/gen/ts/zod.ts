@@ -154,6 +154,7 @@ type TenantSettings = Partial<{
   locale: string;
   retention_days: number;
   checklist_cadence_days: number;
+  notification_sender_name: string;
 }>;
 type Unit = {
   id: string;
@@ -1068,6 +1069,7 @@ const TenantSettings: z.ZodType<TenantSettings> = z
     locale: z.string(),
     retention_days: z.number().int().default(730),
     checklist_cadence_days: z.number().int().default(1),
+    notification_sender_name: z.string().max(60),
   })
   .partial()
   .passthrough();

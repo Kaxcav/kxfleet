@@ -2853,6 +2853,10 @@ components:
         checklist_cadence_days:
           type: integer
           default: 1
+        notification_sender_name:
+          type: string
+          maxLength: 60
+          description: Nome exibido como remetente dos e-mails da empresa. O endereço de envio é sempre o do sistema. Vazio usa o nome padrão.
 
     # ---- Auth ----
     DeviceInput:

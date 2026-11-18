@@ -1437,6 +1437,8 @@ export interface components {
             retention_days: number;
             /** @default 1 */
             checklist_cadence_days: number;
+            /** @description Nome exibido como remetente dos e-mails da empresa. O endereço de envio é sempre o do sistema. Vazio usa o nome padrão. */
+            notification_sender_name?: string;
         };
         DeviceInput: {
             /** @example android */

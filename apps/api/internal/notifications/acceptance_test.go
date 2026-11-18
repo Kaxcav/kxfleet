@@ -61,9 +61,16 @@ type fakeEmailAdapter struct {
 	mu       sync.Mutex
 	failNext int
 	sent     []string
+	senders  []string
 }
 
-func (f *fakeEmailAdapter) Send(_ context.Context, to, _, _ string) error {
+func (f *fakeEmailAdapter) Send(ctx context.Context, to, subject, html string) error {
+	return f.SendFrom(ctx, "", to, subject, html)
+}
+
+// SendFrom faz do adaptador de teste um SenderEmailAdapter: guarda o nome do
+// remetente que a fila pediu para cada entrega bem-sucedida.
+func (f *fakeEmailAdapter) SendFrom(_ context.Context, senderName, to, _, _ string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.failNext > 0 {
@@ -71,6 +78,7 @@ func (f *fakeEmailAdapter) Send(_ context.Context, to, _, _ string) error {
 		return fmt.Errorf("falha proposital (%d restantes)", f.failNext)
 	}
 	f.sent = append(f.sent, to)
+	f.senders = append(f.senders, senderName)
 	return nil
 }
 
@@ -342,6 +350,35 @@ func webHdrs(cookie, csrf string) map[string]string {
 }
 
 // ---- testes ---------------------------------------------------------------
+
+// TestEmailUsesTenantSenderName — o nome salvo em Configurações > Notificações
+// (tenants.settings.notification_sender_name) é o que a fila entrega ao adaptador;
+// sem nome salvo, vai vazio (o adaptador usa o padrão do sistema).
+func TestEmailUsesTenantSenderName(t *testing.T) {
+	env := newTestEnv(t)
+	fx := seedFixture(t, env)
+	ctx := context.Background()
+	send := func() string {
+		err := env.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
+			return env.notifSvc.EnqueueEmail(ctx, tx, fx.tenantA, fx.manager.id, "Assunto", "<p>corpo</p>")
+		})
+		require.NoError(t, err)
+		n, err := env.notifSvc.DrainOnce(ctx)
+		require.NoError(t, err)
+		require.Equal(t, 1, n)
+		env.emailAdp.mu.Lock()
+		defer env.emailAdp.mu.Unlock()
+		require.NotEmpty(t, env.emailAdp.senders)
+		return env.emailAdp.senders[len(env.emailAdp.senders)-1]
+	}
+
+	require.Equal(t, "", send(), "sem nome salvo, o adaptador recebe vazio e usa o padrão")
+
+	_, err := env.admin.Exec(ctx,
+		`update tenants set settings = settings || '{"notification_sender_name":"Transportes Aurora"}'::jsonb where id = $1`, fx.tenantA)
+	require.NoError(t, err)
+	require.Equal(t, "Transportes Aurora", send())
+}
 
 // TestNotificationRetry — aceite: falha de entrega mantém a linha queued com
 // backoff exponencial e erro gravado; a próxima drenagem entrega (sent).

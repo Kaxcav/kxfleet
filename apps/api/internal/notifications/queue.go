@@ -147,6 +147,19 @@ func (s *Service) deliverEmail(ctx context.Context, n dbgen.Notification) error 
 			"to", maskEmail(to), "subject", subject)
 		return nil
 	}
+	// Nome do remetente escolhido pela empresa (Configurações > Notificações). O
+	// endereço é sempre o do sistema. Se a empresa não puder ser lida, o e-mail sai
+	// com o nome padrão: a entrega não depende dessa leitura.
+	if sender, ok := s.email.(SenderEmailAdapter); ok {
+		name := ""
+		if tenant, err := dbgen.New(s.pools.Worker).GetTenant(ctx, n.TenantID); err == nil {
+			name = SenderNameFromSettings(tenant.Settings)
+		} else {
+			slog.WarnContext(ctx, "notifications: nome do remetente indisponível, usando o padrão",
+				"tenant_id", n.TenantID, "error", err)
+		}
+		return sender.SendFrom(ctx, name, to, subject, p.HTML)
+	}
 	return s.email.Send(ctx, to, subject, p.HTML)
 }
 

@@ -16,8 +16,19 @@ import (
 	genapi "kxfleet/api/internal/gen/api"
 	dbgen "kxfleet/api/internal/gen/db"
 	kxdb "kxfleet/api/internal/platform/db"
+	"kxfleet/api/internal/notifications"
 	"kxfleet/api/internal/platform/httpx"
 )
+
+// cleanTenantSettings normaliza o que vai para tenants.settings. O nome do
+// remetente entra no cabeçalho dos e-mails, então é gravado já limpo (sem quebra
+// de linha, aspas, < > etc.): o que a tela mostra é o que o envio usa.
+func cleanTenantSettings(s *genapi.TenantSettings) {
+	if s.NotificationSenderName != nil {
+		clean := notifications.SanitizeSenderName(*s.NotificationSenderName)
+		s.NotificationSenderName = &clean
+	}
+}
 
 // tamanho máximo do upload do logo (mesmo teto das fotos, Parte 6.3).
 const maxLogoBytes = 2 << 20
@@ -61,6 +72,7 @@ func (h *API) CreateTenant(ctx context.Context, request genapi.CreateTenantReque
 		branding = b
 	}
 	if in.Settings != nil {
+		cleanTenantSettings(in.Settings)
 		b, err := json.Marshal(in.Settings)
 		if err != nil {
 			return nil, fmt.Errorf("tenant: serializar settings: %w", err)
@@ -179,6 +191,7 @@ func (h *API) UpdateTenant(ctx context.Context, request genapi.UpdateTenantReque
 		params.Branding = b
 	}
 	if in.Settings != nil {
+		cleanTenantSettings(in.Settings)
 		b, err := json.Marshal(in.Settings)
 		if err != nil {
 			return nil, fmt.Errorf("tenant: serializar settings: %w", err)

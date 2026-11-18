@@ -58,7 +58,7 @@ export const HUB_CARDS: readonly HubCard[] = [
   { id: "aplicativo", section: "plataforma", title: "Aplicativo", description: "Escolha o que o aplicativo do operador pode fazer no preenchimento de checklists.", to: "/configuracoes/controle", tab: "aplicativo", icon: MonitorSmartphone, adminOnly: true },
   { id: "templates", section: "plataforma", title: "Templates", description: "Padronize os modelos de e-mail e de mensagens que o sistema envia.", to: CADASTROS, tab: "templates", icon: Mail },
   { id: "aparencia", section: "plataforma", title: "Aparência da empresa", description: "Nome, logo, cores e tamanho das linhas das tabelas.", to: "/configuracoes/marca", icon: Palette, adminOnly: true },
-  { id: "notificacoes", section: "plataforma", title: "Notificações", description: "Veja de qual endereço saem os e-mails do sistema.", to: "/configuracoes/notificacoes", icon: Bell, adminOnly: true },
+  { id: "notificacoes", section: "plataforma", title: "Notificações", description: "Escolha o nome que aparece como remetente dos e-mails da sua empresa.", to: "/configuracoes/notificacoes", icon: Bell, adminOnly: true },
   { id: "retencao", section: "plataforma", title: "Guarda de fotos e dados", description: "Defina por quanto tempo as fotos e assinaturas dos checklists ficam guardadas.", to: "/configuracoes/retencao", icon: DatabaseBackup, adminOnly: true },
   { id: "auditoria", section: "plataforma", title: "Histórico de ações", description: "Veja quem fez o quê e quando no sistema.", to: "/configuracoes/auditoria", icon: History, adminOnly: true },
 ];
