@@ -36,3 +36,5 @@ ai-memory.db*
 
 # Material de engenharia reversa do site antigo (NUNCA versionar)
 Engenharia-Reversa-Site-Antigo-Rabbot/
+scripts/docs/__pycache__/
+__pycache__/

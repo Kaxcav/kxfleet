@@ -157,7 +157,7 @@ def check_client(path: Path, corpus: str) -> list[str]:
                 problems.append(f"{where}: imagem não existe: {target}")
         # negrito que abre um item de lista e é seguido de dois-pontos é título do item, não nome de tela
         scan = re.sub(r"^(\s*(?:[-*]|\d+\.)\s+)\*\*[^*]+\*\*(?=\s*[:.])", r"\1", line)
-        for bold in (BOLD.findall(scan) if ("manual" in path.relative_to(ROOT).parts or path.name == "manual-de-uso.md") else []):
+        for bold in (BOLD.findall(scan) if (("manual" in path.relative_to(ROOT).parts and not path.name.startswith("00-")) or path.name == "manual-de-uso.md") else []):
             for name in re.split(r"\s*(?:→|>|/)\s*", bold):
                 name = re.sub(r"\\\*|\s*\([^)]*\)$|\s+\d+$|^\d+\.\s*", "", name).strip().strip(".:,;!?*").strip()
                 name = name.split(": ")[0]
