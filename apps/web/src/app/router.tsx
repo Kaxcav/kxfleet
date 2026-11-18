@@ -31,6 +31,12 @@ const TemplateEditorPage = lazyRouteComponent(() => import("../features/cadastro
 const MarcaPage = lazyRouteComponent(() => import("../features/configuracoes/marca-page"), "MarcaPage");
 const SsoPage = lazyRouteComponent(() => import("../features/configuracoes/sso-page"), "SsoPage");
 const Budget2faPage = lazyRouteComponent(() => import("../features/configuracoes/budget-2fa-page"), "Budget2faPage");
+const OsSetupPage = lazyRouteComponent(() => import("../features/configuracoes/manutencao/os-setup-page"), "OsSetupPage");
+const ServiceListPage = lazyRouteComponent(() => import("../features/configuracoes/manutencao/service-list-page"), "ServiceListPage");
+const PaymentTermsPage = lazyRouteComponent(() => import("../features/configuracoes/manutencao/payment-terms-page"), "PaymentTermsPage");
+const AcquisitionSetupPage = lazyRouteComponent(() => import("../features/configuracoes/manutencao/acquisition-setup-page"), "AcquisitionSetupPage");
+const ExternalMaintenancePage = lazyRouteComponent(() => import("../features/configuracoes/manutencao/external-maintenance-page"), "ExternalMaintenancePage");
+const StockSetupPage = lazyRouteComponent(() => import("../features/configuracoes/manutencao/stock-setup-page"), "StockSetupPage");
 const NotificacoesPage = lazyRouteComponent(() => import("../features/configuracoes/notificacoes-page"), "NotificacoesPage");
 const RetencaoPage = lazyRouteComponent(() => import("../features/configuracoes/retencao-page"), "RetencaoPage");
 const AuditoriaPage = lazyRouteComponent(() => import("../features/configuracoes/auditoria-page"), "AuditoriaPage");
@@ -131,6 +137,9 @@ const featureRoutes = [
   feature("/configuracoes/marca", MarcaPage), feature("/configuracoes/sso", SsoPage), feature("/configuracoes/budget-2fa", Budget2faPage), feature("/configuracoes/notificacoes", NotificacoesPage),
   feature("/configuracoes/retencao", RetencaoPage), feature("/configuracoes/auditoria", AuditoriaPage),
   feature("/configuracoes/controle", ControlePage), feature("/brainstorming", ControlePage),
+  feature("/configuracoes/ordem-de-servico", OsSetupPage), feature("/configuracoes/lista-de-servicos", ServiceListPage),
+  feature("/configuracoes/condicoes-de-pagamento", PaymentTermsPage), feature("/configuracoes/aquisicao", AcquisitionSetupPage),
+  feature("/configuracoes/manutencao-externa", ExternalMaintenancePage), feature("/configuracoes/almoxarifado", StockSetupPage),
   feature("/modulos/gestao-diaria", GestaoDiariaPage), feature("/modulos/pecas", PecasPage),
   feature("/modulos/almoxarifado", AlmoxarifadoPage),
   feature("/modulos/preventiva", PreventivaPage),
