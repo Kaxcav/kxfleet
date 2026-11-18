@@ -45,7 +45,7 @@ func TestPortalAcceptance(t *testing.T) {
 	})
 	require.NoError(t, err)
 	osCode := createdOS.Code
-	osToken := createdOS.ExternalToken
+	osToken := testIssueLink(t, env, scopeA, createdOS.ID)
 
 	createdAcq, err := env.svc.CreateAcquisition(ctx, scopeA, ops.AcquisitionOrder{
 		Title: "Compra teste",
@@ -215,22 +215,23 @@ func TestPortalAcceptance(t *testing.T) {
 	require.Error(t, err)
 	require.True(t, errors.Is(err, ops.ErrNotFound))
 
-	// (b) OS com external_token_expires_at no passado NÃO resolve.
+	// (b) link da O.S. com expires_at no passado NÃO resolve.
 	expiredOS, err := env.svc.CreateServiceOrder(ctx, scopeA, ops.ServiceOrderItem{
 		Title:         "OS token expirado",
 		VehicleID:     vehicleID.String(),
 		EstimatedCost: 500,
 	})
 	require.NoError(t, err)
-	_, err = env.svc.ResolveExternalPortal(ctx, "os_external", expiredOS.ExternalToken)
+	expiredTok := testIssueLink(t, env, scopeA, expiredOS.ID)
+	_, err = env.svc.ResolveExternalPortal(ctx, "os_external", expiredTok)
 	require.NoError(t, err)
 	require.NoError(t, env.pools.WithWorkerTx(ctx, func(tx pgx.Tx) error {
 		_, execErr := tx.Exec(ctx,
-			`update service_orders set external_token_expires_at = now() - interval '1 hour' where id = $1::uuid`,
+			`update service_order_links set created_at = now() - interval '2 hour', expires_at = now() - interval '1 hour' where service_order_id = $1::uuid`,
 			expiredOS.ID)
 		return execErr
 	}))
-	_, err = env.svc.ResolveExternalPortal(ctx, "os_external", expiredOS.ExternalToken)
+	_, err = env.svc.ResolveExternalPortal(ctx, "os_external", expiredTok)
 	require.Error(t, err)
 	require.True(t, errors.Is(err, ops.ErrNotFound))
 
@@ -306,6 +307,7 @@ func TestPortalAcceptance(t *testing.T) {
 		EstimatedCost: 250,
 	})
 	require.NoError(t, err)
+	httpTok := testIssueLink(t, env, scopeA, httpOS.ID)
 	err = env.svc.RevokePortalToken(ctx, scopeB, "os", httpOS.ID)
 	require.Error(t, err)
 	require.True(t, errors.Is(err, ops.ErrNotFound))
@@ -340,7 +342,7 @@ func TestPortalAcceptance(t *testing.T) {
 	require.NoError(t, json.Unmarshal(okRec.Body.Bytes(), &okBody))
 	require.True(t, okBody["ok"])
 
-	_, err = env.svc.ResolveExternalPortal(ctx, "os_external", httpOS.ExternalToken)
+	_, err = env.svc.ResolveExternalPortal(ctx, "os_external", httpTok)
 	require.Error(t, err)
 	require.True(t, errors.Is(err, ops.ErrNotFound))
 }

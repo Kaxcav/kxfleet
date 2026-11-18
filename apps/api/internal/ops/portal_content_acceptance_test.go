@@ -47,9 +47,11 @@ func TestPortalContentAcceptance(t *testing.T) {
 	invite, err := env.svc.CreateAcquisitionInvite(ctx, scopeA, acq.ID, ops.AcquisitionInvite{SupplierName: "Fornecedor Cnt"})
 	require.NoError(t, err)
 
+	orderToken := testIssueLink(t, env, scopeA, order.ID)
+
 	t.Run("validade real do link (O.S. e orçamento) e vazio onde o link não expira", func(t *testing.T) {
 		now := time.Now()
-		for scope, token := range map[string]string{"os_external": order.ExternalToken, "budget_approval_2fa": budget.ExternalToken} {
+		for scope, token := range map[string]string{"os_external": orderToken, "budget_approval_2fa": budget.ExternalToken} {
 			p, err := env.svc.ResolveExternalPortal(ctx, scope, token)
 			require.NoError(t, err)
 			exp, err := time.Parse(time.RFC3339, p.ExpiresAt)
@@ -60,11 +62,11 @@ func TestPortalContentAcceptance(t *testing.T) {
 		// a data devolvida é a gravada no banco (não uma conta feita na tela)
 		var stored time.Time
 		require.NoError(t, env.pools.Worker.QueryRow(ctx,
-			`select external_token_expires_at from service_orders where id = $1::uuid`, order.ID).Scan(&stored))
+			`select expires_at from service_order_links where service_order_id = $1::uuid`, order.ID).Scan(&stored))
 		_, err := env.pools.Worker.Exec(ctx,
-			`update service_orders set external_token_expires_at = $2 where id = $1::uuid`, order.ID, stored.Add(48*time.Hour))
+			`update service_order_links set expires_at = $2 where service_order_id = $1::uuid`, order.ID, stored.Add(48*time.Hour))
 		require.NoError(t, err)
-		p, err := env.svc.ResolveExternalPortal(ctx, "os_external", order.ExternalToken)
+		p, err := env.svc.ResolveExternalPortal(ctx, "os_external", orderToken)
 		require.NoError(t, err)
 		require.Equal(t, stored.Add(48*time.Hour).UTC().Format(time.RFC3339), p.ExpiresAt)
 
@@ -74,7 +76,7 @@ func TestPortalContentAcceptance(t *testing.T) {
 	})
 
 	t.Run("a oficina não recebe o custo estimado do cliente (nem em outro nome)", func(t *testing.T) {
-		p, err := env.svc.ResolveExternalPortal(ctx, "os_external", order.ExternalToken)
+		p, err := env.svc.ResolveExternalPortal(ctx, "os_external", orderToken)
 		require.NoError(t, err)
 		require.NotContains(t, p.Data, "estimated_cost")
 		raw, err := json.Marshal(p)
@@ -85,7 +87,7 @@ func TestPortalContentAcceptance(t *testing.T) {
 	})
 
 	t.Run("cabeçalho da oficina: empresa, CNPJ, placa, modelo e número da O.S.", func(t *testing.T) {
-		p, err := env.svc.ResolveExternalPortal(ctx, "os_external", order.ExternalToken)
+		p, err := env.svc.ResolveExternalPortal(ctx, "os_external", orderToken)
 		require.NoError(t, err)
 		require.Equal(t, "Transportes Cnt", p.TenantName)
 		require.Equal(t, fictitiousCompanyDoc, p.Data["tenant_cnpj"])
@@ -107,7 +109,7 @@ func TestPortalContentAcceptance(t *testing.T) {
 	})
 
 	t.Run("status só vem onde informa algo (orçamento); sem 'active' fixo", func(t *testing.T) {
-		for scope, token := range map[string]string{"os_external": order.ExternalToken, "quote_supplier": invite.Token} {
+		for scope, token := range map[string]string{"os_external": orderToken, "quote_supplier": invite.Token} {
 			p, err := env.svc.ResolveExternalPortal(ctx, scope, token)
 			require.NoError(t, err)
 			require.Empty(t, p.Status, scope)

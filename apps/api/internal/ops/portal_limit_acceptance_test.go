@@ -88,9 +88,10 @@ func TestPortalLimitsAcceptance(t *testing.T) {
 	t.Run("token inexistente e link revogado respondem igual (não revela se existe)", func(t *testing.T) {
 		order, err := env.svc.CreateServiceOrder(ctx, scopeA, ops.ServiceOrderItem{Title: "OS lim", VehicleID: vehicleA.String()})
 		require.NoError(t, err)
+		goneTok := testIssueLink(t, env, scopeA, order.ID)
 		require.NoError(t, env.svc.RevokePortalToken(ctx, scopeA, "os", order.ID))
 
-		gone := do(pub, http.MethodGet, "/os_external/"+order.ExternalToken, "198.51.100.1", nil, nil)
+		gone := do(pub, http.MethodGet, "/os_external/"+goneTok, "198.51.100.1", nil, nil)
 		unknown := do(pub, http.MethodGet, "/os_external/ffffffffffffffffffffffff", "198.51.100.1", nil, nil)
 		require.Equal(t, http.StatusNotFound, gone.Code)
 		require.Equal(t, gone.Code, unknown.Code)

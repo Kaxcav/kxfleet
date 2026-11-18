@@ -153,7 +153,7 @@ func TestMaintenanceAcceptance(t *testing.T) {
 	}
 
 	// 2. CreateServiceOrder com Title+VehicleID(do vehicle)+WorkshopID(da oficina)
-	// -> retorna ID não-vazio, Code começa com "OS-", Step=="open", ExternalToken não-vazio,
+	// -> retorna ID não-vazio, Code começa com "OS-", Step=="open",
 	// VehiclePlate igual à placa do vehicle, WorkshopName igual ao nome da oficina.
 	orderIn := ops.ServiceOrderItem{
 		Title:      "Revisão Preventiva Geral",
@@ -165,7 +165,6 @@ func TestMaintenanceAcceptance(t *testing.T) {
 	require.NotEmpty(t, createdOrder.ID)
 	require.True(t, strings.HasPrefix(createdOrder.Code, "OS-"), "code deve começar com OS-")
 	require.Equal(t, "open", createdOrder.Step)
-	require.NotEmpty(t, createdOrder.ExternalToken)
 	require.Equal(t, "ABC1D23", createdOrder.VehiclePlate)
 	require.Equal(t, "Oficina Central", createdOrder.WorkshopName)
 

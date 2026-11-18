@@ -53,7 +53,7 @@ func TestCreatesAcceptance(t *testing.T) {
 	require.Equal(t, -22.9056, scOut.Lat)
 	require.Equal(t, -47.0608, scOut.Lng)
 	require.Equal(t, 12.4, scOut.DistanceKM)
-	require.Equal(t, 4.9, scOut.Rating)
+	require.Equal(t, 0.0, scOut.Rating, "a nota da oficina é a média das avaliações reais; a digitada no cadastro é ignorada")
 	require.Equal(t, []string{"Mecânica Pesada", "Freios"}, scOut.Segments)
 	require.Equal(t, 6, scOut.CapacityBoxes)
 	require.Equal(t, "(19) 99888-7766", scOut.Phone)

@@ -216,6 +216,12 @@ func (s *Service) CreatePreventiveOrder(ctx context.Context, scope kxdb.Scope, v
 // recordPreventiveOrderDone grava a última preventiva quando uma O.S. de preventiva é concluída.
 // Chamada por AdvanceServiceOrder dentro da mesma transação.
 func (s *Service) recordPreventiveOrderDone(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, orderID string) error {
+	return recordPreventiveOrderDoneTx(ctx, tx, scope, orderID)
+}
+
+// recordPreventiveOrderDoneTx é chamada em TODO ponto em que uma O.S. passa a concluída
+// (botão, Kanban, robô e fluxo da oficina), dentro da transação de quem conclui.
+func recordPreventiveOrderDoneTx(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, orderID string) error {
 	var (
 		kind, vehicleID string
 		orderKM         int
