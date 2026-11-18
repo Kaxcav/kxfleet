@@ -890,6 +890,14 @@ type User struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
+type UserTemplateAccess struct {
+	TenantID    uuid.UUID          `json:"tenant_id"`
+	UserID      uuid.UUID          `json:"user_id"`
+	Mode        string             `json:"mode"`
+	TemplateIds []uuid.UUID        `json:"template_ids"`
+	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
+}
+
 type Vehicle struct {
 	ID          uuid.UUID          `json:"id"`
 	TenantID    uuid.UUID          `json:"tenant_id"`

@@ -309,3 +309,22 @@ from checklist_template_versions
 where template_id = any($1::uuid[])
   and (status = 'published' or (status = 'superseded' and superseded_at > now() - interval '30 days'))
 order by template_id, version desc;
+
+-- acesso a formulários por usuário (onda 4): sem linha = all_templates
+-- name: GetUserTemplateAccess :one
+select tenant_id, user_id, mode, template_ids, updated_at
+from user_template_access
+where tenant_id = $1 and user_id = $2;
+
+-- name: UpsertUserTemplateAccess :one
+insert into user_template_access (tenant_id, user_id, mode, template_ids, updated_at)
+values ($1, $2, $3, $4, now())
+on conflict (tenant_id, user_id) do update
+  set mode = excluded.mode, template_ids = excluded.template_ids, updated_at = now()
+returning tenant_id, user_id, mode, template_ids, updated_at;
+
+-- quantos dos ids informados são templates do tenant (validação do PUT)
+-- name: CountTemplatesByIDs :one
+select count(*)::int as n
+from checklist_templates
+where tenant_id = sqlc.arg(tenant_id) and id = any(sqlc.arg(ids)::uuid[]);

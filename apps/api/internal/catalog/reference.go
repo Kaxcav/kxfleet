@@ -66,9 +66,39 @@ func (h *API) SyncReference(ctx context.Context, request genapi.SyncReferenceReq
 			out.Vehicles = append(out.Vehicles, mapVehicle(v))
 			track(v.UpdatedAt)
 		}
-		templates, err := q.ListTemplatesChanged(ctx, dbgen.ListTemplatesChangedParams{TenantID: p.ActiveTenantID, Since: since})
+		// Acesso a formulários (só inspector/driver sem papel administrativo).
+		// Se o acesso mudou depois do cursor do app, a lista de templates é
+		// reenviada por inteiro (since ignorado): os visíveis vêm completos
+		// (inclusive os que entraram sem terem mudado) e os ocultos vêm como
+		// archived sem versões — o app já descarta archived. O updated_at do
+		// registro entra no cursor, então a sincronização seguinte volta ao delta.
+		var access *dbgen.UserTemplateAccess
+		accessChanged := false
+		tplSince := since
+		if accessRestricted(p) {
+			access, err = loadTemplateAccess(ctx, q, p.ActiveTenantID, p.UserID)
+			if err != nil {
+				return fmt.Errorf("reference: acesso: %w", err)
+			}
+			if access != nil && since.Valid && access.UpdatedAt.Valid && access.UpdatedAt.Time.After(since.Time) {
+				accessChanged = true
+				tplSince = pgtype.Timestamptz{}
+				track(access.UpdatedAt)
+			}
+		}
+		allTemplates, err := q.ListTemplatesChanged(ctx, dbgen.ListTemplatesChangedParams{TenantID: p.ActiveTenantID, Since: tplSince})
 		if err != nil {
 			return fmt.Errorf("reference: templates: %w", err)
+		}
+		var templates []dbgen.ChecklistTemplate
+		hidden := map[uuid.UUID]bool{}
+		for _, t := range allTemplates {
+			if templateVisible(access, t.ID) {
+				templates = append(templates, t)
+			} else if accessChanged {
+				hidden[t.ID] = true
+				templates = append(templates, t)
+			}
 		}
 		cats, err := q.ListNCCategoriesChanged(ctx, dbgen.ListNCCategoriesChangedParams{TenantID: p.ActiveTenantID, Since: since})
 		if err != nil {
@@ -81,7 +111,9 @@ func (h *API) SyncReference(ctx context.Context, request genapi.SyncReferenceReq
 		// versões de referência dos templates do delta (published + superseded < 30 d)
 		var templateIDs []uuid.UUID
 		for _, t := range templates {
-			templateIDs = append(templateIDs, t.ID)
+			if !hidden[t.ID] {
+				templateIDs = append(templateIDs, t.ID)
+			}
 		}
 		versions := map[uuid.UUID][]genapi.TemplateVersion{}
 		if len(templateIDs) > 0 {
@@ -99,7 +131,11 @@ func (h *API) SyncReference(ctx context.Context, request genapi.SyncReferenceReq
 			if vs == nil {
 				vs = []genapi.TemplateVersion{}
 			}
-			out.Templates = append(out.Templates, genapi.ReferenceTemplate{Template: mapTemplate(t), Versions: vs})
+			mt := mapTemplate(t)
+			if hidden[t.ID] {
+				mt.Status = genapi.TemplateStatusArchived
+			}
+			out.Templates = append(out.Templates, genapi.ReferenceTemplate{Template: mt, Versions: vs})
 			track(t.UpdatedAt)
 		}
 		return nil

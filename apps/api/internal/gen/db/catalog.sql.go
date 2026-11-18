@@ -12,6 +12,25 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countTemplatesByIDs = `-- name: CountTemplatesByIDs :one
+select count(*)::int as n
+from checklist_templates
+where tenant_id = $1 and id = any($2::uuid[])
+`
+
+type CountTemplatesByIDsParams struct {
+	TenantID uuid.UUID   `json:"tenant_id"`
+	Ids      []uuid.UUID `json:"ids"`
+}
+
+// quantos dos ids informados são templates do tenant (validação do PUT)
+func (q *Queries) CountTemplatesByIDs(ctx context.Context, arg CountTemplatesByIDsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countTemplatesByIDs, arg.TenantID, arg.Ids)
+	var n int32
+	err := row.Scan(&n)
+	return n, err
+}
+
 const createNCCategory = `-- name: CreateNCCategory :one
 insert into nc_categories (tenant_id, code, label, "group")
 values ($1, $2, $3, $4)
@@ -624,6 +643,31 @@ func (q *Queries) GetUnit(ctx context.Context, id uuid.UUID) (Unit, error) {
 		&i.Lng,
 		&i.Timezone,
 		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getUserTemplateAccess = `-- name: GetUserTemplateAccess :one
+select tenant_id, user_id, mode, template_ids, updated_at
+from user_template_access
+where tenant_id = $1 and user_id = $2
+`
+
+type GetUserTemplateAccessParams struct {
+	TenantID uuid.UUID `json:"tenant_id"`
+	UserID   uuid.UUID `json:"user_id"`
+}
+
+// acesso a formulários por usuário (onda 4): sem linha = all_templates
+func (q *Queries) GetUserTemplateAccess(ctx context.Context, arg GetUserTemplateAccessParams) (UserTemplateAccess, error) {
+	row := q.db.QueryRow(ctx, getUserTemplateAccess, arg.TenantID, arg.UserID)
+	var i UserTemplateAccess
+	err := row.Scan(
+		&i.TenantID,
+		&i.UserID,
+		&i.Mode,
+		&i.TemplateIds,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -1651,6 +1695,39 @@ func (q *Queries) UpdateVehicle(ctx context.Context, arg UpdateVehicleParams) (V
 		&i.QrCode,
 		&i.Metadata,
 		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const upsertUserTemplateAccess = `-- name: UpsertUserTemplateAccess :one
+insert into user_template_access (tenant_id, user_id, mode, template_ids, updated_at)
+values ($1, $2, $3, $4, now())
+on conflict (tenant_id, user_id) do update
+  set mode = excluded.mode, template_ids = excluded.template_ids, updated_at = now()
+returning tenant_id, user_id, mode, template_ids, updated_at
+`
+
+type UpsertUserTemplateAccessParams struct {
+	TenantID    uuid.UUID   `json:"tenant_id"`
+	UserID      uuid.UUID   `json:"user_id"`
+	Mode        string      `json:"mode"`
+	TemplateIds []uuid.UUID `json:"template_ids"`
+}
+
+func (q *Queries) UpsertUserTemplateAccess(ctx context.Context, arg UpsertUserTemplateAccessParams) (UserTemplateAccess, error) {
+	row := q.db.QueryRow(ctx, upsertUserTemplateAccess,
+		arg.TenantID,
+		arg.UserID,
+		arg.Mode,
+		arg.TemplateIds,
+	)
+	var i UserTemplateAccess
+	err := row.Scan(
+		&i.TenantID,
+		&i.UserID,
+		&i.Mode,
+		&i.TemplateIds,
 		&i.UpdatedAt,
 	)
 	return i, err
