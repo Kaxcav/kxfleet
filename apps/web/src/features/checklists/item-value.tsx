@@ -58,6 +58,48 @@ function describeAppointments(json: Record<string, unknown>, def: TemplateItemDe
   return lines.length > 0 ? lines.join("; ") : undefined;
 }
 
+export interface PartItemRow {
+  description: string;
+  /** Quantidade já formatada em pt-BR (vírgula decimal, até 3 casas). */
+  quantity: string;
+  code?: string;
+}
+
+const quantityFormat = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 });
+
+/** Linhas da resposta de part_items ({"items":[{description,quantity,code?}]}); undefined se não for esse formato. */
+export function partItemRows(json: Record<string, unknown> | null | undefined): PartItemRow[] | undefined {
+  if (!json || !Array.isArray(json.items)) return undefined;
+  const rows: PartItemRow[] = [];
+  for (const entry of json.items as unknown[]) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const { description, quantity, code } = entry as Record<string, unknown>;
+    if (typeof description !== "string" || !description.trim()) continue;
+    const amount = typeof quantity === "number" && Number.isFinite(quantity) ? quantity : Number(quantity);
+    rows.push({ description: description.trim(), quantity: Number.isFinite(amount) ? quantityFormat.format(amount) : "", ...(typeof code === "string" && code ? { code } : {}) });
+  }
+  return rows;
+}
+
+/** "Operação: … · Checklist: …" para change_operation ({"operation","checklist"}); undefined se não for esse formato. */
+export function describeChangeOperation(json: Record<string, unknown> | null | undefined): string | undefined {
+  if (!json || (typeof json.operation !== "string" && typeof json.checklist !== "string")) return undefined;
+  const parts: string[] = [];
+  if (typeof json.operation === "string" && json.operation.trim()) parts.push(`Operação: ${json.operation.trim()}`);
+  if (typeof json.checklist === "string" && json.checklist.trim()) parts.push(`Checklist: ${json.checklist.trim()}`);
+  return parts.length > 0 ? parts.join(" · ") : undefined;
+}
+
+function describeJson(json: Record<string, unknown>, def: TemplateItemDef | undefined): string | undefined {
+  const rows = partItemRows(json);
+  if (rows) return rows.length > 0 ? rows.map((row) => `${row.description} × ${row.quantity}`).join("; ") : undefined;
+  if (typeof json.operation === "string" || typeof json.checklist === "string") return describeChangeOperation(json);
+  // Formato antigo de respostas livres: {"text": "..."}.
+  if (typeof json.text === "string" && Object.keys(json).length === 1) return json.text;
+  if (Array.isArray(json.appointments) || typeof json.description === "string") return describeAppointments(json, def);
+  return JSON.stringify(json);
+}
+
 /**
  * Texto legível da resposta de um item de checklist. `def` (quando a versão do template está
  * disponível) traduz códigos de opção em rótulos e escolhe o formato; sem ele, os códigos aparecem
@@ -70,9 +112,7 @@ export function describeItemValue(item: ChecklistItem, def?: TemplateItemDef): s
     parts.push(item.value_options.map((code) => def?.options?.find((option) => option.code === code)?.label ?? code).join(", "));
   }
   if (item.value_json) {
-    const text = Array.isArray(item.value_json.appointments) || typeof item.value_json.description === "string"
-      ? describeAppointments(item.value_json, def)
-      : JSON.stringify(item.value_json);
+    const text = describeJson(item.value_json, def);
     if (text) parts.push(text);
   }
   if (item.value_number !== undefined && item.value_number !== null) parts.push(formatNumber(item.value_number, def?.type));

@@ -4,7 +4,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { ClipboardList, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button, EmptyState } from "ui";
-import { api } from "../../lib/api";
+import { api, ApiError } from "../../lib/api";
 import { opsApi } from "../../lib/ops-api";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { ErrorState, PageHeader, PageSkeleton } from "../shared/states";
@@ -12,15 +12,13 @@ import { EditorWorkspace } from "./template-editor/editor-workspace";
 import { decideOpen } from "./template-editor/open-version";
 import type { CustomFieldOption } from "./template-editor/types";
 
-/** O contrato não tem GET de template por id: percorre a listagem paginada até achar. */
+/** Busca o template por id; 404 vira undefined (estado "Template não encontrado"). */
 async function findTemplate(id: string): Promise<Schema["Template"] | undefined> {
-  let cursor: string | undefined;
-  for (;;) {
-    const page = await unwrap(api.GET("/templates", { params: { query: { cursor, limit: 100 } } }));
-    const found = page.items.find((item) => item.id === id);
-    if (found) return found;
-    if (!page.next_cursor) return undefined;
-    cursor = page.next_cursor;
+  try {
+    return await unwrap(api.GET("/templates/{id}", { params: { path: { id } } }));
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return undefined;
+    throw error;
   }
 }
 

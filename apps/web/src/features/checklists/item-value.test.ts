@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Schema } from "../shared/api";
 import type { ItemDef } from "../cadastros/template-editor/types";
-import { describeItemValue } from "./item-value";
+import { describeChangeOperation, describeItemValue, partItemRows } from "./item-value";
 
 type Item = Schema["ChecklistItem"];
 type Def = ItemDef;
@@ -49,6 +49,26 @@ describe("describeItemValue", () => {
 
   it("não expõe valor de item mascarado e serializa objeto livre", () => {
     expect(describeItemValue(base({ masked: true, confidential: true, value_text: "segredo" }))).toBeUndefined();
-    expect(describeItemValue(base({ value_json: { operation: "troca" } }))).toBe('{"operation":"troca"}');
+    expect(describeItemValue(base({ value_json: { foo: 1 } }))).toBe('{"foo":1}');
+  });
+
+  it("part_items: resumo textual e linhas com vírgula decimal", () => {
+    const json = { items: [{ description: "Filtro de óleo", quantity: 2 }, { description: " Óleo 15W40 ", quantity: 1.5, code: "OL-1" }, { description: "  ", quantity: 3 }] };
+    expect(partItemRows(json)).toStrictEqual([{ description: "Filtro de óleo", quantity: "2" }, { description: "Óleo 15W40", quantity: "1,5", code: "OL-1" }]);
+    expect(describeItemValue(base({ value_json: json }))).toBe("Filtro de óleo × 2; Óleo 15W40 × 1,5");
+    expect(partItemRows({ items: [{ description: "X", quantity: 0.125 }] })?.[0]?.quantity).toBe("0,125");
+    expect(partItemRows({ text: "a" })).toBeUndefined();
+    expect(partItemRows(null)).toBeUndefined();
+    expect(describeItemValue(base({ value_json: { items: [] } }))).toBeUndefined();
+  });
+
+  it("change_operation: Operação · Checklist", () => {
+    expect(describeItemValue(base({ value_json: { operation: "Cavalo", checklist: "Pré-viagem" } }))).toBe("Operação: Cavalo · Checklist: Pré-viagem");
+    expect(describeChangeOperation({ operation: "Cavalo", checklist: "" })).toBe("Operação: Cavalo");
+    expect(describeChangeOperation({ foo: 1 })).toBeUndefined();
+  });
+
+  it("formato antigo {text} continua como texto", () => {
+    expect(describeItemValue(base({ value_json: { text: "peça trocada" } }))).toBe("peça trocada");
   });
 });
