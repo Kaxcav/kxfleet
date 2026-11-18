@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "../../lib/api";
-import { normalizeTimeline, portalAvailability, portalLoadMessage, portalSubmitMessage, securityCodeReady } from "./portal-utils";
+import { normalizeTimeline, portalAvailability, portalLoadMessage, portalSubmitMessage, securityCodeReady, serviceOrderHeader } from "./portal-utils";
 
 const NOW = new Date("2026-06-01T12:00:00Z").getTime();
 const FUTURE = "2026-07-01T12:00:00Z";
@@ -64,5 +64,18 @@ describe("mensagens em português", () => {
     expect(securityCodeReady(true, "12345")).toBe(false);
     expect(securityCodeReady(true, "123456")).toBe(true);
     expect(securityCodeReady(true, "12345a")).toBe(false);
+  });
+});
+
+describe("cabeçalho da O.S. para a oficina", () => {
+  it("mostra empresa, CNPJ, placa, modelo e número da O.S.", () => {
+    expect(serviceOrderHeader("Transportes Norte", { tenant_cnpj: "12.345.678/0001-90", vehicle_plate: "ABC1D23", vehicle_model: "FH 460", work_order_code: "OS-2026-0007" })).toEqual({
+      company: "Transportes Norte", cnpj: "12.345.678/0001-90", plate: "ABC1D23", model: "FH 460", orderNumber: "OS-2026-0007",
+    });
+  });
+  it("o que o servidor não mandou aparece como 'Não informado', sem inventar dado", () => {
+    expect(serviceOrderHeader("", { vehicle_plate: "  " })).toEqual({
+      company: "Não informado", cnpj: "Não informado", plate: "Não informado", model: "Não informado", orderNumber: "Não informado",
+    });
   });
 });

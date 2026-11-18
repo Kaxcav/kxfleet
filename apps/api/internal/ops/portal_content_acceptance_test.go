@@ -81,6 +81,16 @@ func TestPortalContentAcceptance(t *testing.T) {
 		require.Equal(t, "Revisão de freios", p.Data["title"])
 	})
 
+	t.Run("cabeçalho da oficina: empresa, CNPJ, placa, modelo e número da O.S.", func(t *testing.T) {
+		p, err := env.svc.ResolveExternalPortal(ctx, "os_external", order.ExternalToken)
+		require.NoError(t, err)
+		require.Equal(t, "Transportes Cnt", p.TenantName)
+		require.Equal(t, "12.345.678/0001-90", p.Data["tenant_cnpj"])
+		require.Equal(t, "CNT1A23", p.Data["vehicle_plate"])
+		require.Equal(t, "FH 460", p.Data["vehicle_model"])
+		require.Equal(t, order.Code, p.Data["work_order_code"])
+	})
+
 	t.Run("o fornecedor não recebe fase, prioridade nem preço de referência", func(t *testing.T) {
 		p, err := env.svc.ResolveExternalPortal(ctx, "quote_supplier", invite.Token)
 		require.NoError(t, err)

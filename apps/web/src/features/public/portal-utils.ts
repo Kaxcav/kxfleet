@@ -11,7 +11,7 @@ export type PortalScope = ExternalPortalPayload["scope"];
 
 export const SCOPE_TITLES: Record<PortalScope, string> = {
   checklist_open: "Checklist de veículo",
-  os_external: "Portal da oficina",
+  os_external: "Ordem de Serviço",
   quote_supplier: "Cotação de preço",
   budget_approval_2fa: "Aprovação de orçamento",
   timeline_preview: "Histórico do veículo",
@@ -125,4 +125,30 @@ export function portalSubmitMessage(error: unknown): string {
 /** O código de segurança só é exigido quando o orçamento pede; precisa ter 6 dígitos. */
 export function securityCodeReady(required: boolean, code: string): boolean {
   return !required || /^\d{6}$/.test(code);
+}
+
+export interface ServiceOrderHeader {
+  company: string;
+  cnpj: string;
+  plate: string;
+  model: string;
+  /** Número da O.S. (sem o "#"). */
+  orderNumber: string;
+}
+
+const NOT_INFORMED = "Não informado";
+
+/** Cabeçalho que a oficina reconhece: Empresa, CNPJ, Placa, Modelo e número da O.S. Campo vazio vira "Não informado". */
+export function serviceOrderHeader(tenantName: string, data: Record<string, unknown>): ServiceOrderHeader {
+  const pick = (key: string): string => {
+    const value = data[key];
+    return typeof value === "string" && value.trim() ? value.trim() : NOT_INFORMED;
+  };
+  return {
+    company: tenantName.trim() || NOT_INFORMED,
+    cnpj: pick("tenant_cnpj"),
+    plate: pick("vehicle_plate"),
+    model: pick("vehicle_model"),
+    orderNumber: pick("work_order_code"),
+  };
 }

@@ -127,12 +127,12 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 		switch scope {
 		case "os_external":
 			var (
-				code, plate, model, unitName, step, title string
+				code, plate, model, unitName, step, title, cnpj string
 				startedAt                                 time.Time
 				expiresAt                                 *time.Time
 			)
 			if err := tx.QueryRow(ctx, `
-			  select t.name, so.code, coalesce(v.plate,''), coalesce(v.model,''), coalesce(u.name,''),
+			  select t.name, coalesce(t.cnpj,''), so.code, coalesce(v.plate,''), coalesce(v.model,''), coalesce(u.name,''),
 			         so.step, so.title, so.started_at, so.external_token_expires_at
 			  from service_orders so
 			  join tenants t on t.id = so.tenant_id
@@ -141,14 +141,14 @@ func (s *Service) ResolveExternalPortal(ctx context.Context, scope, token string
 			  where so.external_token = $1
 			    and so.external_token_revoked_at is null
 			    and (so.external_token_expires_at is null or so.external_token_expires_at > now())`, token).
-				Scan(&out.TenantName, &code, &plate, &model, &unitName, &step, &title, &startedAt, &expiresAt); err != nil {
+				Scan(&out.TenantName, &cnpj, &code, &plate, &model, &unitName, &step, &title, &startedAt, &expiresAt); err != nil {
 				return err
 			}
 			out.ExpiresAt = portalExpiry(expiresAt)
 			out.Data = map[string]any{
 				"work_order_code": code, "vehicle_plate": plate, "vehicle_model": model,
 				"unit_name": unitName, "step": step, "title": title,
-				"started_at": startedAt.UTC().Format(time.RFC3339),
+				"tenant_cnpj": cnpj, "started_at": startedAt.UTC().Format(time.RFC3339),
 			}
 
 		case "quote_supplier":

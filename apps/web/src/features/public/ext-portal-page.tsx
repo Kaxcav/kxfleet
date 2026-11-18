@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { AlertCircle, Building2, CheckCircle2, ClipboardCheck, Clock3, History, KeyRound, Link2, LockKeyhole, Send, ShieldCheck, ShoppingCart, Truck, Wrench, XCircle } from "lucide-react";
+import { AlertCircle, Building2, CheckCircle2, ClipboardCheck, Clock3, History, KeyRound, Link2, LockKeyhole, Printer, Send, ShieldCheck, ShoppingCart, Truck, Wrench, XCircle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EmptyState, Input, Label, Skeleton } from "ui";
 import { opsApi, type ExternalPortalPayload } from "../../lib/ops-api";
 import { ConfirmDialog } from "../shared/confirm-dialog";
@@ -9,7 +9,7 @@ import { errorKind } from "../shared/errors";
 import { formatDateTime } from "../shared/states";
 import {
   BUDGET_STATUS_LABELS, normalizeTimeline, OS_STEP_LABELS, portalAvailability, portalLoadMessage, portalSubmitMessage,
-  SCOPE_TITLES, securityCodeReady,
+  SCOPE_TITLES, securityCodeReady, serviceOrderHeader,
 } from "./portal-utils";
 
 function text(data: Record<string, unknown>, key: string, fallback = "Não informado"): string {
@@ -51,16 +51,25 @@ function VehicleView({ portal }: { portal: ExternalPortalPayload }) {
 /** Portal da oficina: a API devolve o resumo da O.S. e não aceita envio por este link. */
 function ServiceOrderView({ portal }: { portal: ExternalPortalPayload }) {
   const started = text(portal.data, "started_at", "");
+  const header = serviceOrderHeader(portal.tenant_name, portal.data);
   return <div className="space-y-5">
-    <dl className="grid gap-3 rounded-lg border bg-muted/20 p-4 sm:grid-cols-3">
-      <div><dt className="text-xs text-muted-foreground">Ordem de Serviço (O.S.)</dt><dd className="mt-1 font-mono text-sm font-semibold">{text(portal.data, "work_order_code")}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">Ativo</dt><dd className="mt-1 font-mono text-sm font-semibold">{text(portal.data, "vehicle_plate")}</dd></div>
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <p className="text-sm text-muted-foreground">O.S. <span className="font-mono text-base font-semibold text-foreground">#{header.orderNumber}</span></p>
+      <Button className="print:hidden" variant="outline" onClick={() => window.print()}><Printer aria-hidden="true" />Imprimir</Button>
+    </div>
+    <dl className="grid gap-3 rounded-lg border bg-muted/20 p-4 sm:grid-cols-2">
+      <div><dt className="text-xs text-muted-foreground">Empresa:</dt><dd className="mt-1 text-sm font-semibold">{header.company}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">CNPJ:</dt><dd className="mt-1 font-mono text-sm font-semibold">{header.cnpj}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">Placa:</dt><dd className="mt-1 font-mono text-sm font-semibold">{header.plate}</dd></div>
+      <div><dt className="text-xs text-muted-foreground">Modelo:</dt><dd className="mt-1 text-sm font-semibold">{header.model}</dd></div>
+    </dl>
+    <dl className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
       <div><dt className="text-xs text-muted-foreground">Filial</dt><dd className="mt-1 text-sm font-semibold">{text(portal.data, "unit_name")}</dd></div>
       <div><dt className="text-xs text-muted-foreground">Serviço</dt><dd className="mt-1 text-sm font-semibold">{text(portal.data, "title")}</dd></div>
       <div><dt className="text-xs text-muted-foreground">Etapa</dt><dd className="mt-1 text-sm font-semibold">{OS_STEP_LABELS[text(portal.data, "step", "")] ?? "--"}</dd></div>
       {started ? <div><dt className="text-xs text-muted-foreground">Aberta em</dt><dd className="mt-1 text-sm font-semibold"><time dateTime={started}>{formatDateTime(started)}</time></dd></div> : null}
     </dl>
-    <Alert><Wrench aria-hidden="true" /><AlertTitle>Esta O.S. é só para consulta</AlertTitle><AlertDescription>Por este link você acompanha os dados da O.S. Para enviar laudo ou nota fiscal, fale com a pessoa que abriu a O.S.</AlertDescription></Alert>
+    <Alert className="print:hidden"><Wrench aria-hidden="true" /><AlertTitle>Esta página é só para consulta</AlertTitle><AlertDescription>Por aqui você confere os dados da O.S. Ainda não é possível enviar orçamento, laudo ou nota fiscal por este link; combine com a pessoa que abriu a O.S.</AlertDescription></Alert>
   </div>;
 }
 
@@ -187,7 +196,7 @@ export function ExtPortalPage({ scope, token }: { scope: ExternalPortalPayload["
   }
 
   const portal = query.data;
-  const availability = portalAvailability(scope, portal.status, portal.expires_at, Date.now());
+  const availability = portalAvailability(scope, portal.status, portal.expires_at, query.dataUpdatedAt);
   const formProps: ScopeFormProps = {
     portal,
     disabled: availability.unavailable,
@@ -200,13 +209,13 @@ export function ExtPortalPage({ scope, token }: { scope: ExternalPortalPayload["
 
   return <main className="min-h-screen bg-muted/30 px-4 py-6 sm:py-10">
     <div className="mx-auto max-w-5xl">
-      <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-2 font-semibold"><Truck className="size-6" aria-hidden="true" />kxfleet</div><Badge variant="outline"><Link2 aria-hidden="true" />Link de acesso único, sem senha</Badge></header>
+      <header className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-2 font-semibold"><Truck className="size-6" aria-hidden="true" />{scope === "os_external" ? portal.tenant_name : "kxfleet"}</div><Badge className="print:hidden" variant="outline"><Link2 aria-hidden="true" />Link de acesso único, sem senha</Badge></header>
       <Card>
         <CardHeader className="border-b">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div className="flex items-start gap-3"><div className="rounded-lg border bg-muted/30 p-3"><ScopeIcon scope={scope} /></div><div><p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground"><Building2 className="size-3.5" aria-hidden="true" />{portal.tenant_name}</p><CardTitle className="text-xl leading-7">{SCOPE_TITLES[scope]}</CardTitle><CardDescription className="mt-2 leading-6">{SCOPE_DESCRIPTIONS[scope]}</CardDescription></div></div><Badge variant={availability.unavailable ? "destructive" : "secondary"}>{availability.label}</Badge></div>
         </CardHeader>
         <CardContent className="pt-6">
-          <div className="mb-6 flex flex-col gap-3 rounded-lg border bg-muted/20 p-4 text-sm sm:flex-row sm:items-center sm:justify-between"><span className="flex items-center gap-2"><ShieldCheck className="size-5 text-status-ok" aria-hidden="true" />Este link só abre este documento</span><span className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-4" aria-hidden="true" />{portal.expires_at ? <>Vale até <time dateTime={portal.expires_at}>{formatDateTime(portal.expires_at)}</time></> : "Este link não tem data de validade"}</span></div>
+          <div className="mb-6 flex flex-col gap-3 rounded-lg border bg-muted/20 p-4 text-sm sm:flex-row sm:items-center sm:justify-between print:hidden"><span className="flex items-center gap-2"><ShieldCheck className="size-5 text-status-ok" aria-hidden="true" />Este link só abre este documento</span><span className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-4" aria-hidden="true" />{portal.expires_at ? <>Vale até <time dateTime={portal.expires_at}>{formatDateTime(portal.expires_at)}</time></> : "Este link não tem data de validade"}</span></div>
           {availability.unavailable && (scope === "quote_supplier" || scope === "budget_approval_2fa") ? <Alert variant="destructive"><AlertCircle aria-hidden="true" /><AlertTitle>{availability.label}</AlertTitle><AlertDescription>{availability.reason} Por segurança, nada pode ser alterado por este link.</AlertDescription></Alert> : receipt ? <div className="rounded-lg border bg-muted/20 p-8 text-center" role="status"><CheckCircle2 className="mx-auto size-12 text-status-ok" aria-hidden="true" /><h2 className="mt-4 text-xl font-semibold">{scope === "budget_approval_2fa" ? "Decisão registrada" : "Cotação enviada"}</h2><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">{scope === "budget_approval_2fa" ? "A sua decisão sobre o orçamento foi registrada. Guarde o número abaixo." : "A sua proposta foi recebida. Guarde o número abaixo."}</p><dl className="mx-auto mt-6 max-w-md space-y-3 rounded-lg border bg-card p-4 text-left"><div><dt className="text-xs text-muted-foreground">{scope === "budget_approval_2fa" ? "Orçamento" : "Cotação"}</dt><dd className="mt-1 break-all font-mono font-semibold">{receiptReference}</dd></div>{receiptStatus ? <div><dt className="text-xs text-muted-foreground">Situação</dt><dd className="mt-1 text-sm">{BUDGET_STATUS_LABELS[receiptStatus] ?? receiptStatus}</dd></div> : null}<div><dt className="text-xs text-muted-foreground">Registrado em</dt><dd className="mt-1 text-sm"><time dateTime={String(receipt.submitted_at)}>{formatDateTime(String(receipt.submitted_at))}</time></dd></div></dl></div> : <>
             {availability.unavailable ? <Alert className="mb-5"><AlertCircle aria-hidden="true" /><AlertTitle>{availability.label}</AlertTitle><AlertDescription>{availability.reason}</AlertDescription></Alert> : null}
             {submission.error ? <Alert className="mb-5" variant="destructive"><AlertCircle aria-hidden="true" /><AlertTitle>Não foi possível concluir o envio</AlertTitle><AlertDescription>{portalSubmitMessage(submission.error)}</AlertDescription></Alert> : null}
