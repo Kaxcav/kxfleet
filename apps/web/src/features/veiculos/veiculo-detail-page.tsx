@@ -10,6 +10,7 @@ import { ConfirmDialog } from "../shared/confirm-dialog";
 import { EVENT_TYPE_LABELS, humanizeCode, plural, spellOutNc } from "../shared/labels";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageHeader, PageSkeleton, WidgetSkeleton } from "../shared/states";
+import { VehicleOrdersList } from "../modulos/os/os-links";
 import { VehicleFormDialog } from "./vehicle-form-dialog";
 import { VehicleQrDialog } from "./vehicle-qr-dialog";
 
@@ -42,7 +43,6 @@ export function VeiculoDetailPage() {
   if (vehicle.error) return <><PageHeader title="Detalhe do ativo" /><ErrorState error={vehicle.error} onRetry={() => void vehicle.refetch()} /></>;
   const data = vehicle.data;
   const events = timeline.data?.pages.flatMap((page) => page.items) ?? [];
-  const orders = events.filter((event) => event.type.startsWith("work_order."));
   const realized = checklists.data?.pages.flatMap((page) => page.items) ?? [];
   const setTab = (next: string) => void navigate({ to: "/veiculos/$id", params: { id }, search: (previous) => ({ ...previous, tab: next }), replace: true });
   return <div>
@@ -70,7 +70,7 @@ export function VeiculoDetailPage() {
           </TabsContent>
 
           <TabsContent value="gestao-diaria" className="mt-4 space-y-6">
-            <Card><CardHeader><CardTitle className="flex items-center gap-2"><Wrench className="size-5" aria-hidden="true" />Ordens de serviço (O.S.)</CardTitle></CardHeader><CardContent>{timeline.isPending ? <WidgetSkeleton /> : orders.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma O.S. registrada para este ativo.</p> : <ul className="space-y-3">{orders.map((order, index) => <li key={`${order.work_order_id}-${index}`}><p className="text-sm font-medium">{order.description ?? eventLabel(order.type)}</p><p className="text-xs text-muted-foreground">{eventLabel(order.type)} · {formatDateTime(order.occurred_at)}</p>{order.work_order_id ? <code className="text-xs" title={`Código completo: ${order.work_order_id}`}>O.S. {shortCode(order.work_order_id)}</code> : null}</li>)}</ul>}</CardContent></Card>
+            <Card><CardHeader><CardTitle className="flex items-center gap-2"><Wrench className="size-5" aria-hidden="true" />Ordens de serviço (O.S.)</CardTitle></CardHeader><CardContent><VehicleOrdersList vehicleId={id} /></CardContent></Card>
             <Card><CardHeader><CardTitle>Não conformidades</CardTitle></CardHeader><CardContent>{ncs.isPending ? <WidgetSkeleton /> : ncs.error ? <ErrorState error={ncs.error} onRetry={() => void ncs.refetch()} /> : ncs.data.items.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma não conformidade registrada.</p> : <ul className="divide-y">{ncs.data.items.map((nc) => <li key={nc.id} className="py-3 first:pt-0 last:pb-0"><div className="flex flex-wrap items-center gap-2"><Link to="/checklists/$id" params={{ id: nc.checklist_id }} className="font-medium hover:underline">{humanizeCode(nc.item_code)}</Link><StatusBadge status={nc.severity} /><StatusBadge status={nc.status} /></div><p className="mt-1 text-xs text-muted-foreground">{formatDateTime(nc.created_at)}{nc.work_order_id ? ` · O.S. ${shortCode(nc.work_order_id)}` : ""}</p></li>)}</ul>}</CardContent></Card>
           </TabsContent>
 

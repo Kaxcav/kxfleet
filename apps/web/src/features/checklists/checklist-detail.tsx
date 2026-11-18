@@ -26,6 +26,7 @@ import { PartItemsTable } from "./part-items-table";
 import { PhotoCarousel } from "./photo-carousel";
 import { headerEntries, itemDefsFrom, mediaKind } from "./template-labels";
 import { ResponsibleCell } from "./responsible";
+import { ChecklistOrdersList } from "../modulos/os/os-links";
 
 const MASK_PLACEHOLDER = PROTECTED_MARK;
 type DetailItem = ChecklistDetail["items"][number];
@@ -210,7 +211,7 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
       {serviceOrders.length > 0 ? (
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><Wrench className="size-5" aria-hidden="true" />Ordens de serviço criadas por este checklist</CardTitle></CardHeader>
-          <CardContent><ul className="flex flex-wrap gap-2">{serviceOrders.map((code) => <li key={code}><Link to="/modulos/servicos" className="inline-block rounded-md border px-3 py-2 font-mono text-sm font-semibold hover:bg-accent" title="Abrir a tela de Serviços">{code}</Link></li>)}</ul></CardContent>
+          <CardContent><ChecklistOrdersList checklistId={checklist.id} vehicleIds={data.vehicles.map((vehicle) => vehicle.vehicle_id)} codes={serviceOrders} /></CardContent>
         </Card>
       ) : null}
 
