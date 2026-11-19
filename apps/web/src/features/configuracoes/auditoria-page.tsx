@@ -140,7 +140,7 @@ export function AuditoriaPage() {
                   <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
                       <h2 className="text-sm font-semibold">{auditActionLabel(entry.action)}</h2>
-                      <p className="mt-1 text-sm text-muted-foreground">{auditTargetLabel(entry.target_type)}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{auditTargetLabel(entry.target_type ?? "")}</p>
                     </div>
                     <time className="shrink-0 text-sm text-muted-foreground tabular-nums" dateTime={entry.created_at}>
                       {formatDateTime(entry.created_at)}

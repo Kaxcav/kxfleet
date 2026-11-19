@@ -35,6 +35,8 @@ export interface PublicItem {
   flagged: boolean;
   executed: boolean;
   executed_at?: string;
+  not_executed?: boolean;
+  not_executed_reason?: string;
   execution_evidence?: PublicFile | null;
 }
 
@@ -56,6 +58,8 @@ export interface Banner { kind: BannerKind; title: string; text?: string; messag
 export interface ExecutionSummary {
   approved_items: number;
   executed_items: number;
+  not_executed_items?: number;
+  pending_items?: number;
   nf_parts_required: boolean;
   nf_services_required: boolean;
 }

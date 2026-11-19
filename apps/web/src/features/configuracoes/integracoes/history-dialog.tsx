@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, Send } from "lucide-react";
 import {
@@ -6,18 +6,16 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "ui";
 import { integrationsApi, type Delivery, type DeliveryStatus, type Integration, type IntegrationPolicy } from "../../../lib/ops/integrations-api";
+import { useBusinessContext } from "../../shared/api";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { notify } from "../../shared/notify";
 import { ErrorState, formatDateTime } from "../../shared/states";
 import { reportSetupError } from "../manutencao/report-error";
-import { deliveryStatusLabel, httpLabel, prettyBody } from "./integracoes-logic";
-
-const STATUS_FILTER: ReadonlyArray<{ value: DeliveryStatus | "all"; label: string }> = [
-  { value: "all", label: "Todas as situações" },
-  { value: "sent", label: "Enviado" },
-  { value: "pending", label: "Aguardando nova tentativa" },
-  { value: "failed", label: "Falhou" },
-];
+import { INTEGRATIONS_KEY } from "./integration-form-dialog";
+import {
+  DELIVERY_STATUS_FILTER, deliveryHttpLabel, deliveryStatusLabel, httpLabel, prettyBody,
+  type DeliveryFilterValue, type ExtendedDelivery,
+} from "./integracoes-logic";
 
 const BADGE: Record<DeliveryStatus, "default" | "secondary" | "destructive"> = { sent: "default", pending: "secondary", failed: "destructive" };
 
@@ -38,17 +36,31 @@ export function HistoryDialog({ integration, policy, canOperate, onClose }: Prop
 
 function HistoryBody({ integration, policy, canOperate }: { integration: Integration; policy: IntegrationPolicy | undefined; canOperate: boolean }) {
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState<DeliveryStatus | "all">("all");
+  const { timeZone } = useBusinessContext();
+  const [status, setStatus] = useState<DeliveryFilterValue>("all");
   const [offset, setOffset] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [resending, setResending] = useState<Delivery | null>(null);
   const key = ["integration-deliveries", integration.id, status, offset] as const;
+  const queryStatus = (status === "all" ? "" : status) as DeliveryStatus | "";
   const list = useQuery({
     queryKey: key,
-    queryFn: () => integrationsApi.deliveries(integration.id, status === "all" ? "" : status, offset),
-    refetchInterval: 10_000, // a fila anda sozinha: a situação se atualiza sem a pessoa recarregar
+    queryFn: () => integrationsApi.deliveries(integration.id, queryStatus, offset),
+    // Quando há entrega pendente na fila, atualiza mais depressa para refletir o resultado logo em seguida.
+    refetchInterval: (current) =>
+      current.state.data?.items.some((item) => item.status === "pending") ? 3_000 : 10_000,
   });
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["integration-deliveries", integration.id] });
+
+  useEffect(() => {
+    if (list.dataUpdatedAt > 0) {
+      void queryClient.invalidateQueries({ queryKey: INTEGRATIONS_KEY });
+    }
+  }, [list.dataUpdatedAt, queryClient]);
+
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["integration-deliveries", integration.id] });
+    void queryClient.invalidateQueries({ queryKey: INTEGRATIONS_KEY });
+  };
 
   const test = useMutation({
     mutationFn: () => integrationsApi.sendTest(integration.id),
@@ -63,6 +75,7 @@ function HistoryBody({ integration, policy, canOperate }: { integration: Integra
 
   const total = list.data?.total ?? 0;
   const pageSize = 50;
+  const items = (list.data?.items ?? []) as ExtendedDelivery[];
   return (
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
       <DialogHeader>
@@ -73,10 +86,10 @@ function HistoryBody({ integration, policy, canOperate }: { integration: Integra
       </DialogHeader>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Select value={status} onValueChange={(value) => { setStatus(value as DeliveryStatus | "all"); setOffset(0); }}>
+        <Select value={status} onValueChange={(value) => { setStatus(value as DeliveryFilterValue); setOffset(0); }}>
           <SelectTrigger aria-label="Filtrar por situação" className="w-64"><SelectValue /></SelectTrigger>
           <SelectContent>
-            {STATUS_FILTER.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
+            {DELIVERY_STATUS_FILTER.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}
           </SelectContent>
         </Select>
         <div className="flex gap-2">
@@ -93,7 +106,7 @@ function HistoryBody({ integration, policy, canOperate }: { integration: Integra
         <p role="status" className="py-8 text-center text-sm text-muted-foreground">Carregando o histórico…</p>
       ) : list.error || !list.data ? (
         <ErrorState error={list.error ?? new Error("histórico")} onRetry={() => void list.refetch()} />
-      ) : list.data.items.length === 0 ? (
+      ) : items.length === 0 ? (
         <EmptyState
           title={status === "all" ? "Nenhuma entrega registrada" : "Nenhuma entrega com esta situação"}
           description={status === "all" ? "Quando um dos eventos escolhidos acontecer, ou quando você enviar um teste, a entrega aparece aqui." : "Troque o filtro para ver as outras entregas."}
@@ -112,13 +125,13 @@ function HistoryBody({ integration, policy, canOperate }: { integration: Integra
               </TableRow>
             </TableHeader>
             <TableBody>
-              {list.data.items.map((d) => (
+              {items.map((d) => (
                 <TableRow key={d.id}>
                   <TableCell className="whitespace-nowrap">{formatDateTime(d.created_at)}</TableCell>
                   <TableCell>{d.event_label}{d.test ? <Badge variant="outline" className="ml-2">Teste</Badge> : null}</TableCell>
-                  <TableCell><Badge variant={BADGE[d.status]}>{deliveryStatusLabel(d)}</Badge></TableCell>
-                  <TableCell>{httpLabel(d.status_code)}</TableCell>
-                  <TableCell className="text-right">{d.attempts} de {d.max_attempts}</TableCell>
+                  <TableCell><Badge variant={BADGE[d.status]}>{deliveryStatusLabel(d, timeZone)}</Badge></TableCell>
+                  <TableCell>{deliveryHttpLabel(d)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{d.attempts} de {d.max_attempts}</TableCell>
                   <TableCell className="whitespace-nowrap text-right">
                     <Button type="button" variant="ghost" size="sm" onClick={() => setOpenId(d.id)}>Ver detalhes</Button>
                     {canOperate && d.status !== "pending" ? <Button type="button" variant="ghost" size="sm" onClick={() => setResending(d)}>Reenviar</Button> : null}
@@ -137,7 +150,7 @@ function HistoryBody({ integration, policy, canOperate }: { integration: Integra
         </>
       )}
 
-      <DeliveryDetail integrationId={integration.id} deliveryId={openId} onClose={() => setOpenId(null)} />
+      <DeliveryDetail integrationId={integration.id} deliveryId={openId} timeZone={timeZone} onClose={() => setOpenId(null)} />
       <ConfirmDialog
         open={resending !== null}
         onOpenChange={(open) => { if (!open) setResending(null); }}
@@ -152,13 +165,13 @@ function HistoryBody({ integration, policy, canOperate }: { integration: Integra
   );
 }
 
-function DeliveryDetail({ integrationId, deliveryId, onClose }: { integrationId: string; deliveryId: string | null; onClose(): void }) {
+function DeliveryDetail({ integrationId, deliveryId, timeZone, onClose }: { integrationId: string; deliveryId: string | null; timeZone: string; onClose(): void }) {
   const detail = useQuery({
     queryKey: ["integration-delivery", integrationId, deliveryId],
     queryFn: () => integrationsApi.delivery(integrationId, deliveryId ?? ""),
     enabled: deliveryId !== null,
   });
-  const d = detail.data?.delivery;
+  const d = detail.data?.delivery as ExtendedDelivery | undefined;
   return (
     <Dialog open={deliveryId !== null} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
@@ -174,7 +187,7 @@ function DeliveryDetail({ integrationId, deliveryId, onClose }: { integrationId:
           <div className="space-y-4 text-sm">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
               <dt className="text-muted-foreground">Evento</dt><dd>{d.event_label}{d.test ? " (teste)" : ""}</dd>
-              <dt className="text-muted-foreground">Situação</dt><dd>{deliveryStatusLabel(d)}</dd>
+              <dt className="text-muted-foreground">Situação</dt><dd>{deliveryStatusLabel(d, timeZone)}</dd>
               <dt className="text-muted-foreground">Registrada em</dt><dd>{formatDateTime(d.created_at)}</dd>
               {d.delivered_at ? <><dt className="text-muted-foreground">Enviada em</dt><dd>{formatDateTime(d.delivered_at)}</dd></> : null}
               {d.next_attempt_at ? <><dt className="text-muted-foreground">Próxima tentativa</dt><dd>{formatDateTime(d.next_attempt_at)}</dd></> : null}
@@ -198,10 +211,13 @@ function DeliveryDetail({ integrationId, deliveryId, onClose }: { integrationId:
                 <p className="text-muted-foreground">Nenhuma tentativa feita ainda.</p>
               ) : (
                 <ol className="space-y-1">
-                  {(d.attempt_list ?? []).map((a, index) => (
-                    <li key={index} className="flex flex-wrap gap-x-3">
-                      <span>{index + 1}ª</span><span>{formatDateTime(a.at)}</span><span>{httpLabel(a.status_code)}</span><span>{a.duration_ms} ms</span>
-                      {a.error ? <span className="text-destructive">{a.error}</span> : null}
+                  {(d.attempt_list ?? []).map((attempt, index) => (
+                    <li key={`${attempt.at}-${index}`} className="flex flex-wrap gap-x-3 rounded border px-2.5 py-1.5 text-xs">
+                      <span className="font-medium">#{index + 1}</span>
+                      <span>{formatDateTime(attempt.at)}</span>
+                      <span>Código: {httpLabel(attempt.status_code)}</span>
+                      <span>{attempt.duration_ms} ms</span>
+                      {attempt.error ? <span className="text-destructive">{attempt.error}</span> : null}
                     </li>
                   ))}
                 </ol>

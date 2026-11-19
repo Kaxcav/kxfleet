@@ -1,4 +1,4 @@
-import { API_URL, getActiveTenant, getCsrfToken } from "./api";
+import { API_URL, getActiveTenant, getCsrfToken, notifyIfSessionEnded, withActiveTenantHeaders } from "./api";
 import { ignore } from "./ignore";
 import { isModuleDisabledProblem, MODULE_DISABLED_MESSAGE } from "./module-disabled";
 
@@ -814,15 +814,15 @@ export function computeBestMix(acq: AcquisitionOrder): BestMixResult {
 // mascarar com dados falsos.
 /** Pedido às rotas /ops: use este em clientes de área novos (apps/web/src/lib/ops/<área>-api.ts). */
 export async function requestOpsStrict<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
+  const url = `${API_URL}${path}`;
+  const headers = withActiveTenantHeaders(init?.headers, url);
   headers.set("Content-Type", "application/json");
-  const tenant = getActiveTenant();
-  if (tenant) headers.set("X-Tenant-Id", tenant);
   const csrf = getCsrfToken();
-  if (csrf && init?.method && init.method !== "GET" && init.method !== "HEAD") {
+  if (csrf && !path.startsWith("/public/") && init?.method && init.method !== "GET" && init.method !== "HEAD") {
     headers.set("X-CSRF-Token", csrf);
   }
-  const response = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: "include" });
+  const response = await fetch(url, { ...init, headers, credentials: "include" });
+  await notifyIfSessionEnded(response);
   if (!response.ok) {
     let detail = `HTTP ${response.status}`;
     try {
@@ -836,12 +836,12 @@ export async function requestOpsStrict<T>(path: string, init?: RequestInit): Pro
 }
 
 async function postMultipart<T>(path: string, form: FormData): Promise<T> {
-  const headers = new Headers();
-  const tenant = getActiveTenant();
-  if (tenant) headers.set("X-Tenant-Id", tenant);
+  const url = `${API_URL}${path}`;
+  const headers = withActiveTenantHeaders(undefined, url);
   const csrf = getCsrfToken();
   if (csrf) headers.set("X-CSRF-Token", csrf);
-  const response = await fetch(`${API_URL}${path}`, { method: "POST", headers, body: form, credentials: "include" });
+  const response = await fetch(url, { method: "POST", headers, body: form, credentials: "include" });
+  await notifyIfSessionEnded(response);
   if (!response.ok) {
     let detail = `HTTP ${response.status}`;
     try {
@@ -849,7 +849,7 @@ async function postMultipart<T>(path: string, form: FormData): Promise<T> {
     } catch (error) {
       ignore(error); // resposta sem corpo JSON: mantém detail = HTTP status
     }
-    throw new Error(detail);
+    throw new OpsHttpError(detail, response.status);
   }
   return (await response.json()) as T;
 }
@@ -1056,7 +1056,12 @@ export const opsApi = {
     form.append("file", file);
     return postMultipart<ImportResult>("/ops/upload-jobs/import", form);
   },
-  importTemplateUrl: (entity: ImportEntity) => `${API_URL}/ops/upload-jobs/template?entity=${entity}`,
+  importTemplateUrl: (entity: ImportEntity) => {
+    const params = new URLSearchParams({ entity });
+    const tenant = getActiveTenant();
+    if (tenant) params.set("tenant", tenant);
+    return `${API_URL}/ops/upload-jobs/template?${params.toString()}`;
+  },
   listMLModels: () => requestOpsStrict<{ items: VisualAiModel[]; categories: NCCategoryOption[] }>("/ops/ml-models"),
   createMLModel: (payload: Partial<VisualAiModel>) =>
     requestOpsStrict<VisualAiModel>("/ops/ml-models", { method: "POST", body: JSON.stringify(payload) }),

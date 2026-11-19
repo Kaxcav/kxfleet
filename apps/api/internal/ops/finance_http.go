@@ -20,7 +20,9 @@ package ops
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -78,6 +80,51 @@ func (a *API) financeInternalRoutes(r chi.Router) {
 		}
 		v, err := a.svc.CancelBill(r.Context(), sc, id, in.Reason)
 		a.wsRespond(w, http.StatusOK, v, err)
+	}))
+	r.Get("/financial/bills/{id}/files/{fileId}/download", a.wsInternal(func(w http.ResponseWriter, r *http.Request, sc kxdb.Scope, id string) {
+		dl, err := a.svc.DownloadBillFile(r.Context(), sc, id, chi.URLParam(r, "fileId"))
+		if err != nil {
+			writeWorkshopError(w, err)
+			return
+		}
+		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", dl.Filename))
+		if dl.RedirectURL != "" {
+			http.Redirect(w, r, dl.RedirectURL, http.StatusFound)
+			return
+		}
+		if dl.ContentType != "" {
+			w.Header().Set("Content-Type", dl.ContentType)
+		}
+		w.Header().Set("Content-Length", strconv.Itoa(len(dl.Body)))
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(dl.Body)
+	}))
+	r.Get("/financial/service-orders", a.wsInternal(func(w http.ResponseWriter, r *http.Request, sc kxdb.Scope, _ string) {
+		orders, err := a.svc.ListInvoiceServiceOrders(r.Context(), sc)
+		a.wsRespond(w, http.StatusOK, map[string]any{"items": orders}, err)
+	}))
+	r.Get("/financial/manual-invoices", a.wsInternal(func(w http.ResponseWriter, r *http.Request, sc kxdb.Scope, _ string) {
+		items, err := a.svc.ListManualInvoices(r.Context(), sc)
+		a.wsRespond(w, http.StatusOK, map[string]any{"items": items}, err)
+	}))
+	r.Post("/financial/manual-invoices", a.wsInternal(func(w http.ResponseWriter, r *http.Request, sc kxdb.Scope, _ string) {
+		var in FinancialInvoice
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+		out, err := a.svc.CreateManualInvoice(r.Context(), sc, in)
+		a.wsRespond(w, http.StatusCreated, out, err)
+	}))
+	r.Post("/financial/invoices/{id}/review", a.wsInternal(func(w http.ResponseWriter, r *http.Request, sc kxdb.Scope, id string) {
+		var in struct {
+			Action string `json:"action"`
+			Note   string `json:"note"`
+		}
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+		out, err := a.svc.ReviewManualInvoice(r.Context(), sc, id, in.Action, in.Note)
+		a.wsRespond(w, http.StatusOK, out, err)
 	}))
 }
 

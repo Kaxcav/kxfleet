@@ -4,6 +4,7 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogH
 import { api } from "../../lib/api";
 import { latestVersion } from "../cadastros/template-editor/copy-template";
 import { unwrap } from "../shared/api";
+import type { FormOption } from "../shared/form-options";
 import { questionOptions, type QuestionFilter } from "./checklist-list";
 
 export interface QuestionFilterValue {
@@ -14,7 +15,7 @@ export interface QuestionFilterValue {
 interface QuestionFilterDialogProps {
   open: boolean;
   onOpenChange(open: boolean): void;
-  templates: { id: string; name: string }[];
+  templates: readonly FormOption[];
   /** Filtro atual (para reabrir já preenchido). */
   value?: QuestionFilterValue;
   initialTemplateId?: string;
@@ -72,7 +73,7 @@ function QuestionFilterForm({ onOpenChange, templates, value, initialTemplateId,
         <Label htmlFor="qf-template">Selecione o formulário</Label>
         <Select value={templateId || undefined} onValueChange={(next) => { setTemplateId(next); setItemCode(""); }}>
           <SelectTrigger id="qf-template"><SelectValue placeholder="Selecione o formulário" /></SelectTrigger>
-          <SelectContent>{templates.map((template) => <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>)}</SelectContent>
+          <SelectContent>{templates.map((template) => <SelectItem key={template.value} value={template.value}>{template.label}</SelectItem>)}</SelectContent>
         </Select>
       </div>
       <div className="space-y-2">

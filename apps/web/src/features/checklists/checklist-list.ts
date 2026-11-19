@@ -1,9 +1,10 @@
 /**
  * Lógica pura da lista de checklists realizados (Dados da operação): código curto, parâmetros da consulta,
- * agrupamento do gráfico e rótulos. Sem React nem rede, para ser testada.
+ * filtro por responsável (usuário ou link), persistência na URL, paginação, agrupamento do gráfico e rótulos.
  */
 import { addCalendarDays, dateTimeEnd, dateTimeStart } from "../shared/api";
 import { MISSING_VALUE } from "../shared/labels";
+import type { AppSearch } from "../shared/search";
 import { PAGE_SIZES, type PageSize } from "../shared/table-format";
 import type { EditableSchema } from "../cadastros/template-editor/types";
 
@@ -46,10 +47,84 @@ export function responsibleOf(item: { origin?: string; responder_name?: string; 
   return { name: item.inspector_name?.trim() || MISSING_VALUE, viaLink: false };
 }
 
+export const LINK_RESPONDER_PREFIX = "link:";
+
+function normalizePersonKey(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLocaleLowerCase("pt-BR")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Valor do seletor de responsável para quem respondeu pelo link (`link:<nome>`). */
+export function encodeLinkResponder(name: string): string {
+  return `${LINK_RESPONDER_PREFIX}${name.replace(/\s+/g, " ").trim()}`;
+}
+
+/** Separa o valor do seletor de responsável entre id de usuário e nome de quem respondeu pelo link. */
+export function parseResponsibleFilter(raw: string | undefined): { inspectorUserId?: string; linkResponder?: string } {
+  const trimmed = raw?.trim();
+  if (!trimmed) return {};
+  if (trimmed.startsWith(LINK_RESPONDER_PREFIX)) {
+    const name = trimmed.slice(LINK_RESPONDER_PREFIX.length).replace(/\s+/g, " ").trim();
+    return name ? { linkResponder: name } : {};
+  }
+  return { inspectorUserId: trimmed };
+}
+
+/** Confere se o checklist veio por link e foi respondido pela pessoa escolhida (sem diferenciar maiúsculas e acentos). */
+export function matchesLinkResponder(
+  item: { origin?: string; responder_name?: string | null },
+  linkResponder: string | undefined,
+): boolean {
+  if (!linkResponder) return true;
+  if (item.origin !== "link") return false;
+  const candidate = item.responder_name ? normalizePersonKey(item.responder_name) : "";
+  const expected = normalizePersonKey(linkResponder);
+  return Boolean(expected) && candidate === expected;
+}
+
+/**
+ * Opções do filtro de responsável: usuários da empresa seguidos de quem respondeu pelo link,
+ * distinguido como "<Nome> (pelo link)".
+ */
+export function buildResponsibleOptions(
+  users: readonly { id: string; name: string }[],
+  linkChecklists: readonly { origin?: string; responder_name?: string | null }[],
+  activeValue?: string,
+): { value: string; label: string }[] {
+  const options: { value: string; label: string }[] = users.map((user) => ({ value: user.id, label: user.name }));
+  const byKey = new Map<string, string>();
+  for (const item of linkChecklists) {
+    if (item.origin && item.origin !== "link") continue;
+    const clean = item.responder_name?.replace(/\s+/g, " ").trim();
+    if (!clean || clean === MISSING_VALUE) continue;
+    const key = normalizePersonKey(clean);
+    if (key && !byKey.has(key)) byKey.set(key, clean);
+  }
+  const activeParsed = parseResponsibleFilter(activeValue);
+  if (activeParsed.linkResponder) {
+    const key = normalizePersonKey(activeParsed.linkResponder);
+    if (key && !byKey.has(key)) byKey.set(key, activeParsed.linkResponder);
+  }
+  const linkNames = [...byKey.values()].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  for (const name of linkNames) {
+    options.push({
+      value: encodeLinkResponder(name),
+      label: `${name} (pelo link)`,
+    });
+  }
+  return options;
+}
+
 export interface ListFilters {
   unitId?: string;
   vehicleId?: string;
   inspectorUserId?: string;
+  /** Nome de quem respondeu pelo link (filtrado na tela; `GET /checklists` está no contrato OpenAPI sem este parâmetro). */
+  linkResponder?: string;
   result?: "approved" | "approved_with_restrictions" | "rejected";
   templateId?: string;
   attention?: boolean;
@@ -71,17 +146,25 @@ export function isQuestionFilterActive(filter: QuestionFilter | undefined): filt
   return Boolean(filter && filter.itemCode && filter.text.trim());
 }
 
-/** Parâmetros de GET /checklists (sem cursor). Item e texto só entram juntos e só com formulário escolhido. */
+/** Combinação vazia por definição: responsável "pelo link" junto com origem "Aplicativo". */
+export function isContradictoryChecklistFilter(filters: ListFilters): boolean {
+  return Boolean(filters.linkResponder && filters.origin === "app");
+}
+
+/** Parâmetros de GET /checklists. Item e texto só entram juntos e só com formulário escolhido. */
 export function buildListQuery(filters: ListFilters, period: Period, timeZone: string, limit: PageSize | number, cursor?: string) {
   const question = filters.templateId && isQuestionFilterActive(filters.question) ? filters.question : undefined;
+  const effectiveOrigin: ChecklistOrigin | undefined = filters.linkResponder
+    ? (filters.origin ?? "link")
+    : filters.origin;
   return {
     unit_id: filters.unitId,
     vehicle_id: filters.vehicleId,
-    inspector_user_id: filters.inspectorUserId,
+    inspector_user_id: filters.linkResponder ? undefined : filters.inspectorUserId,
     result: filters.result,
     template_id: filters.templateId,
     attention: filters.attention ? true : undefined,
-    origin: filters.origin,
+    origin: effectiveOrigin,
     item_code: question?.itemCode,
     answer_contains: question?.mode === "contains" ? question.text.trim() : undefined,
     answer_not_contains: question?.mode === "not_contains" ? question.text.trim() : undefined,
@@ -123,6 +206,189 @@ export { cursorRangeLabel } from "../shared/table-format";
 
 export function isPageSize(value: number): value is PageSize {
   return (PAGE_SIZES as readonly number[]).includes(value);
+}
+
+export const CHECKLIST_ATTENTION_VALUE = "problems";
+
+/** Parâmetros do endereço lidos pela tela de Checklists (declarados em `AppSearch` e validados no roteador). */
+export type ChecklistSearch = AppSearch;
+
+export interface ChecklistUrlState {
+  responsible?: string;
+  result?: AppSearch["result"];
+  templateId?: string;
+  attention: boolean;
+  origin?: ChecklistOrigin;
+  question?: QuestionFilter;
+  pageSize: PageSize;
+}
+
+function parseOriginParam(raw: string | undefined): ChecklistOrigin | undefined {
+  return raw === "app" || raw === "link" ? raw : undefined;
+}
+
+function parseModeParam(raw: string | undefined): QuestionFilter["mode"] {
+  return raw === "not_contains" ? "not_contains" : "contains";
+}
+
+function parsePageSizeParam(raw: string | number | undefined): PageSize {
+  const num = typeof raw === "number" ? raw : Number(raw);
+  return isPageSize(num) ? num : 20;
+}
+
+/** Lê todos os filtros da tela de Checklists a partir dos parâmetros da URL (`useSearch`). */
+export function parseChecklistSearch(search: Partial<ChecklistSearch>): ChecklistUrlState {
+  const templateId = search.formulario?.trim() || undefined;
+  const origin = parseOriginParam(search.origem);
+  const itemCode = search.questao?.trim() ?? "";
+  const text = search.texto?.trim() ?? "";
+  const mode = parseModeParam(search.modo);
+  const question: QuestionFilter | undefined =
+    templateId && itemCode && text ? { itemCode, mode, text } : undefined;
+  const attention =
+    search.attention === CHECKLIST_ATTENTION_VALUE ||
+    search.attention === "true" ||
+    search.attention === "1";
+  const responsible = search.inspector_user_id?.trim() || undefined;
+  const result =
+    search.result === "approved" ||
+    search.result === "approved_with_restrictions" ||
+    search.result === "rejected"
+      ? search.result
+      : undefined;
+  const pageSize = parsePageSizeParam(search.linhas);
+  return {
+    responsible,
+    result,
+    templateId,
+    attention,
+    origin,
+    question,
+    pageSize,
+  };
+}
+
+/** Grava os filtros da tela de Checklists nos parâmetros da rota, preservando empresa, filial e período. */
+export function buildChecklistSearch(previous: AppSearch, next: ChecklistUrlState): ChecklistSearch {
+  const activeQuestion = next.templateId && isQuestionFilterActive(next.question) ? next.question : undefined;
+  return {
+    ...previous,
+    inspector_user_id: next.responsible || undefined,
+    result: next.result,
+    attention: next.attention ? CHECKLIST_ATTENTION_VALUE : undefined,
+    formulario: next.templateId || undefined,
+    origem: next.origin,
+    questao: activeQuestion?.itemCode,
+    modo: activeQuestion?.mode,
+    texto: activeQuestion?.text.trim(),
+    linhas: next.pageSize !== 20 ? `${next.pageSize}` : undefined,
+  };
+}
+
+/** Limpa todos os filtros da tela de Checklists, preservando empresa, filial do topo, período e linhas por página. */
+export function clearChecklistSearch(previous: AppSearch, pageSize: PageSize = 20): ChecklistSearch {
+  return {
+    tenant: previous.tenant,
+    unit: previous.unit,
+    period: previous.period,
+    from: previous.from,
+    to: previous.to,
+    tour: previous.tour,
+    linhas: pageSize !== 20 ? `${pageSize}` : undefined,
+  };
+}
+
+/** Indica se a soma de `/checklists/series` reflete exatamente os mesmos filtros ativos na tabela. */
+export function canUseSeriesTotal(filters: ListFilters): boolean {
+  return Boolean(
+    !filters.vehicleId &&
+    !filters.inspectorUserId &&
+    !filters.linkResponder &&
+    !filters.result &&
+    !filters.origin &&
+    !isQuestionFilterActive(filters.question),
+  );
+}
+
+/** Soma o total do período (ou só os com problema, quando `attention` está marcado) a partir de `/checklists/series`. */
+export function sumSeriesTotal(
+  points: readonly { count: number; nok_count?: number }[] | undefined,
+  attention = false,
+): number | undefined {
+  if (!points) return undefined;
+  let sum = 0;
+  for (const point of points) {
+    sum += attention ? (point.nok_count ?? 0) : point.count;
+  }
+  return sum;
+}
+
+export interface ChecklistPaginationInfo {
+  rangeText: string;
+  pageText: string;
+  totalKnown: boolean;
+  total?: number;
+  totalPages?: number;
+}
+
+/**
+ * Texto de contagem e página da tabela de checklists:
+ * - quando não há próxima página ou o total exato é conhecido: "Exibindo 1 - 20 de 303" e "Página 1 de 16";
+ * - quando há mais páginas e o servidor não devolve total para o filtro: "Exibindo 1 - 20 de mais de 20" e "Página 1".
+ */
+export function checklistPaginationInfo(params: {
+  page: number;
+  pageSize: PageSize;
+  before: number;
+  shown: number;
+  hasNext: boolean;
+  exactTotal?: number;
+}): ChecklistPaginationInfo {
+  const fmt = new Intl.NumberFormat("pt-BR");
+  const safePage = Math.max(1, params.page);
+
+  if (!params.hasNext) {
+    const total = params.before + params.shown;
+    const pages = total === 0 ? 1 : safePage;
+    const rangeText =
+      params.shown === 0
+        ? `Exibindo 0 de ${fmt.format(total)}`
+        : `Exibindo ${fmt.format(params.before + 1)} - ${fmt.format(total)} de ${fmt.format(total)}`;
+    return {
+      rangeText,
+      pageText: `Página ${fmt.format(Math.min(safePage, pages))} de ${fmt.format(pages)}`,
+      totalKnown: true,
+      total,
+      totalPages: pages,
+    };
+  }
+
+  const seen = params.before + params.shown;
+  if (params.exactTotal !== undefined && params.exactTotal > seen) {
+    const total = params.exactTotal;
+    const pages = Math.max(safePage + 1, Math.ceil(total / params.pageSize));
+    const rangeText =
+      params.shown === 0
+        ? `Exibindo 0 de ${fmt.format(total)}`
+        : `Exibindo ${fmt.format(params.before + 1)} - ${fmt.format(seen)} de ${fmt.format(total)}`;
+    return {
+      rangeText,
+      pageText: `Página ${fmt.format(safePage)} de ${fmt.format(pages)}`,
+      totalKnown: true,
+      total,
+      totalPages: pages,
+    };
+  }
+
+  const rangeText =
+    params.shown === 0
+      ? "Exibindo 0"
+      : `Exibindo ${fmt.format(params.before + 1)} - ${fmt.format(seen)} de mais de ${fmt.format(seen)}`;
+  return {
+    rangeText,
+    pageText: `Página ${fmt.format(safePage)}`,
+    totalKnown: false,
+  };
 }
 
 export interface QuestionOption { code: string; label: string }

@@ -76,6 +76,8 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
     status: choice(search.status, ["open", "in_progress", "resolved", "dismissed", "active", "blocked", "maintenance", "inactive", "triggered", "acknowledged"] as const),
     severity: choice(search.severity, ["low", "medium", "high", "critical"] as const),
     vehicle_id: text(search.vehicle_id), inspector_user_id: text(search.inspector_user_id), unit_id: text(search.unit_id), nc_category_id: text(search.nc_category_id), attention: text(search.attention), tour: text(search.tour),
+    formulario: text(search.formulario), origem: choice(search.origem, ["app", "link"] as const), questao: text(search.questao),
+    modo: choice(search.modo, ["contains", "not_contains"] as const), texto: text(search.texto), linhas: choice(search.linhas, ["20", "50", "100"] as const),
   }),
   component: Outlet,
   errorComponent: ({ error }) => <RouteErrorPage error={error} />,

@@ -61,6 +61,8 @@ type CalcLog struct {
 	RunID        string  `json:"run_id"`
 	RunAt        string  `json:"run_at"`
 	RunStatus    string  `json:"run_status"`
+	RunTrigger   string  `json:"run_trigger"`
+	TriggeredBy  string  `json:"triggered_by_name"`
 	FilterText   string  `json:"filter_text"`
 	VehicleID    *string `json:"vehicle_id"`
 	VehiclePlate string  `json:"vehicle_plate"`
@@ -351,6 +353,45 @@ func (s *Service) GetCalculator(ctx context.Context, scope kxdb.Scope, id string
 	return out, err
 }
 
+func normalizeCalcTrigger(trigger string) string {
+	if strings.TrimSpace(trigger) == "schedule" {
+		return "schedule"
+	}
+	return "manual"
+}
+
+// initialScheduledDate evita disparo agendado retroativo no mesmo dia quando o calculador é criado
+// ou tem seu horário alterado para uma hora que já passou hoje no fuso da empresa (evitando que
+// o agendador dispare segundos depois e encubra uma execução manual).
+func initialScheduledDate(now time.Time, tz string, runTime *string) *string {
+	if runTime == nil || strings.TrimSpace(*runTime) == "" {
+		return nil
+	}
+	loc, err := time.LoadLocation(tz)
+	if err != nil || tz == "" {
+		loc, _ = time.LoadLocation("America/Sao_Paulo")
+		if loc == nil {
+			loc = time.UTC
+		}
+	}
+	ln := now.In(loc)
+	if ln.Format("15:04") >= strings.TrimSpace(*runTime) {
+		d := ln.Format("2006-01-02")
+		return &d
+	}
+	return nil
+}
+
+func tenantTimezone(ctx context.Context, tx pgx.Tx, scope kxdb.Scope) string {
+	var tz string
+	_ = tx.QueryRow(ctx, `select coalesce((select settings->>'timezone' from tenants where id = $1::uuid), 'America/Sao_Paulo')`,
+		scope.TenantID.String()).Scan(&tz)
+	if strings.TrimSpace(tz) == "" {
+		return "America/Sao_Paulo"
+	}
+	return tz
+}
+
 func (s *Service) CreateCalculator(ctx context.Context, scope kxdb.Scope, in Calculator) (Calculator, error) {
 	if err := in.normalize(); err != nil {
 		return Calculator{}, err
@@ -360,14 +401,15 @@ func (s *Service) CreateCalculator(ctx context.Context, scope kxdb.Scope, in Cal
 		if err := checkCalcWrite(ctx, tx, in, ""); err != nil {
 			return err
 		}
+		initialLastOn := initialScheduledDate(time.Now().UTC(), tenantTimezone(ctx, tx, scope), in.RunTime)
 		var id string
 		if err := tx.QueryRow(ctx, `
-			insert into preventive_calculators (tenant_id, name, enabled, run_time, analysis_type, filters, auto_open_orders, created_by, updated_by)
-			values ($1::uuid, $2, $3, nullif($4, '')::time, $5, $6, $7,
+			insert into preventive_calculators (tenant_id, name, enabled, run_time, last_scheduled_on, analysis_type, filters, auto_open_orders, created_by, updated_by)
+			values ($1::uuid, $2, $3, nullif($4, '')::time, nullif($9, '')::date, $5, $6, $7,
 			        (select x.id from users x where x.id = $8::uuid), (select x.id from users x where x.id = $8::uuid))
 			returning id::text`,
 			scope.TenantID.String(), in.Name, in.Enabled, strOrEmpty(in.RunTime), in.AnalysisType, jsonMarshal(in.Filters),
-			in.AutoOpenOrders, scope.UserID.String()).Scan(&id); err != nil {
+			in.AutoOpenOrders, scope.UserID.String(), strOrEmpty(initialLastOn)).Scan(&id); err != nil {
 			return mapWriteError(err)
 		}
 		if err := writeCalcPlans(ctx, tx, scope, id, in.PlanIDs); err != nil {
@@ -399,15 +441,16 @@ func (s *Service) UpdateCalculator(ctx context.Context, scope kxdb.Scope, id str
 		if err := checkCalcWrite(ctx, tx, in, id); err != nil {
 			return err
 		}
-		// trocar o horário libera o disparo de hoje
+		initialLastOn := initialScheduledDate(time.Now().UTC(), tenantTimezone(ctx, tx, scope), in.RunTime)
+		// trocar para um horário futuro libera o disparo de hoje; se o novo horário já passou hoje, agenda para amanhã
 		if _, err := tx.Exec(ctx, `
 			update preventive_calculators
 			   set name = $2, enabled = $3,
-			       last_scheduled_on = case when run_time is distinct from nullif($4, '')::time then null else last_scheduled_on end,
+			       last_scheduled_on = case when run_time is distinct from nullif($4, '')::time then nullif($9, '')::date else last_scheduled_on end,
 			       run_time = nullif($4, '')::time, analysis_type = $5, filters = $6, auto_open_orders = $7,
 			       updated_by = (select x.id from users x where x.id = $8::uuid), updated_at = now()
 			 where id = $1::uuid`,
-			id, in.Name, in.Enabled, strOrEmpty(in.RunTime), in.AnalysisType, jsonMarshal(in.Filters), in.AutoOpenOrders, scope.UserID.String()); err != nil {
+			id, in.Name, in.Enabled, strOrEmpty(in.RunTime), in.AnalysisType, jsonMarshal(in.Filters), in.AutoOpenOrders, scope.UserID.String(), strOrEmpty(initialLastOn)); err != nil {
 			return mapWriteError(err)
 		}
 		if err := writeCalcPlans(ctx, tx, scope, id, in.PlanIDs); err != nil {
@@ -521,10 +564,13 @@ func (s *Service) ListCalculatorLogs(ctx context.Context, scope kxdb.Scope, id, 
 			return ErrNotFound
 		}
 		q := `
-		  select l.id::text, l.run_id::text, r.started_at, r.status, l.filter_text, l.vehicle_id::text, l.vehicle_plate, l.fleet_number,
+		  select l.id::text, l.run_id::text, r.started_at, r.status, r.trigger, coalesce(u.name, ''),
+		         l.filter_text, l.vehicle_id::text, l.vehicle_plate, l.fleet_number,
 		         l.plan_id::text, l.plan_name, l.analysis_type, l.last_done_date, l.last_done_km, l.interval_text, l.next_km, l.next_date,
 		         l.current_km, l.remaining_km, l.remaining_days, l.status, l.rule, l.note, nullif(l.order_code, '')
-		    from preventive_calculator_logs l join preventive_calculator_runs r on r.id = l.run_id
+		    from preventive_calculator_logs l
+		    join preventive_calculator_runs r on r.id = l.run_id
+		    left join users u on u.id = r.triggered_by
 		   where l.calculator_id = $1::uuid`
 		args := []any{id}
 		if runID != "" {
@@ -551,7 +597,8 @@ func (s *Service) ListCalculatorLogs(ctx context.Context, scope kxdb.Scope, id, 
 				lastDone *time.Time
 				nextDate *time.Time
 			)
-			if err := rows.Scan(&l.ID, &l.RunID, &runAt, &l.RunStatus, &l.FilterText, &l.VehicleID, &l.VehiclePlate, &l.FleetNumber,
+			if err := rows.Scan(&l.ID, &l.RunID, &runAt, &l.RunStatus, &l.RunTrigger, &l.TriggeredBy,
+				&l.FilterText, &l.VehicleID, &l.VehiclePlate, &l.FleetNumber,
 				&l.PlanID, &l.PlanName, &l.AnalysisType, &lastDone, &l.LastDoneKM, &l.IntervalText, &l.NextKM, &nextDate,
 				&l.CurrentKM, &l.RemainingKM, &l.RemainingDay, &l.Status, &l.Rule, &l.Note, &l.OrderCode); err != nil {
 				return err
@@ -576,6 +623,7 @@ func (s *Service) ListCalculatorLogs(ctx context.Context, scope kxdb.Scope, id, 
 // runCalculatorTx avalia os ativos do calculador, grava a execução e uma linha de log por ativo
 // avaliado e, se configurado, abre a O.S. de preventiva dos vencidos.
 func (s *Service) runCalculatorTx(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, calcID, trigger string, now time.Time) (CalcRun, error) {
+	trigger = normalizeCalcTrigger(trigger)
 	cs, err := loadCalculators(ctx, tx, calcID)
 	if err != nil {
 		return CalcRun{}, err
@@ -718,6 +766,7 @@ func (s *Service) runCalculatorTx(ctx context.Context, tx pgx.Tx, scope kxdb.Sco
 
 // RunCalculator executa o calculador agora (execução manual) e devolve a execução e quantas O.S. abriu.
 func (s *Service) RunCalculator(ctx context.Context, scope kxdb.Scope, id, trigger string) (CalcRun, error) {
+	trigger = normalizeCalcTrigger(trigger)
 	var run CalcRun
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) (err error) {
 		run, err = s.runCalculatorTx(ctx, tx, scope, id, trigger, time.Now().UTC())

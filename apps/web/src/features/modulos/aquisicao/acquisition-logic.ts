@@ -285,6 +285,9 @@ export function buildRequestInput(draft: RequestDraft): { ok: true; input: impor
   if (draft.origin === "os" && draft.serviceOrderId === "") return { ok: false, error: "Escolha a O.S. em andamento." };
   if (draft.origin === "replenishment" && draft.unitId === "") return { ok: false, error: "Escolha a filial que vai receber as peças." };
   if (draft.items.length === 0) return { ok: false, error: "Adicione pelo menos uma peça ao orçamento." };
+  if (draft.items.some((item) => !Number.isInteger(item.quantity) || item.quantity < 1)) {
+    return { ok: false, error: "A quantidade deve ser pelo menos 1." };
+  }
   const vehicle = draft.origin === "replenishment" ? "" : draft.vehicleId || (draft.origin === "os" ? draft.serviceOrderVehicleId : "");
   return {
     ok: true,
@@ -304,4 +307,95 @@ export function buildRequestInput(draft: RequestDraft): { ok: true; input: impor
       })),
     },
   };
+}
+
+export const MAX_PART_QUANTITY = 100_000;
+
+export type PartQuantityCheck =
+  | { ok: true; quantity: number }
+  | { ok: false; error: string };
+
+/** Valida a quantidade de uma peça a incluir no orçamento: inteiro de 1 a 100.000. */
+export function validatePartQuantity(raw: string): PartQuantityCheck {
+  const trimmed = raw.trim();
+  if (trimmed === "") return { ok: false, error: "A quantidade deve ser pelo menos 1." };
+  const normalized = trimmed.replace(",", ".");
+  const value = Number(normalized);
+  if (!Number.isFinite(value)) return { ok: false, error: "Informe a quantidade em número inteiro (pelo menos 1)." };
+  if (value < 1) return { ok: false, error: "A quantidade deve ser pelo menos 1." };
+  if (!Number.isInteger(value)) return { ok: false, error: "A quantidade deve ser um número inteiro." };
+  if (value > MAX_PART_QUANTITY) return { ok: false, error: "A quantidade máxima por item é 100.000." };
+  return { ok: true, quantity: value };
+}
+
+export interface ReceivedQuoteEntry {
+  key: string;
+  supplierName: string;
+  itemId: string;
+  itemName: string;
+  sku: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  leadDays: number;
+  brand: string;
+  inStock: boolean;
+  unavailable: boolean;
+}
+
+/** Lista somente leitura das propostas já recebidas (fases 1 e 2, antes de enviar para aprovação). */
+export function receivedQuotesFromDetail(detail: Pick<AcqDetail, "items" | "map">): ReceivedQuoteEntry[] {
+  const itemById = new Map(detail.items.map((item) => [item.id, item]));
+  const entries: ReceivedQuoteEntry[] = [];
+  for (const row of detail.map) {
+    const item = itemById.get(row.item_id);
+    for (const cell of row.cells) {
+      if (!cell.quoted) continue;
+      entries.push({
+        key: `${row.item_id}:${cell.supplier_name}`,
+        supplierName: cell.supplier_name,
+        itemId: row.item_id,
+        itemName: item?.name ?? "Peça",
+        sku: item?.sku ?? "",
+        quantity: row.quantity,
+        unitPrice: cell.unit_price,
+        lineTotal: cell.line_total,
+        leadDays: cell.lead_days,
+        brand: cell.brand,
+        inStock: cell.in_stock !== false,
+        unavailable: cell.unavailable,
+      });
+    }
+  }
+  return entries;
+}
+
+const ACQ_TAB_PREFIX = "cotacao:";
+export const ACQ_WORKSHOP_TAB = "workshop";
+
+/** Valor gravado no parâmetro `tab` do endereço para manter a cotação aberta ao recarregar (mesmo padrão `os:<id>` de Serviços). */
+export function acqTabValue(id: string): string {
+  return `${ACQ_TAB_PREFIX}${id.trim()}`;
+}
+
+/** Lê o id da cotação aberta a partir de `search` (`?tab=cotacao:<id>` ou `?cotacao=<id>`). */
+export function acqIdFromSearch(search: { tab?: unknown; cotacao?: unknown }): string {
+  if (typeof search.cotacao === "string" && search.cotacao.trim() !== "") {
+    return search.cotacao.trim();
+  }
+  if (typeof search.tab === "string" && search.tab.startsWith(ACQ_TAB_PREFIX)) {
+    return search.tab.slice(ACQ_TAB_PREFIX.length).trim();
+  }
+  return "";
+}
+
+/** Lê `?cotacao=<id>` direto da query string bruta caso esse endereço seja aberto manualmente. */
+export function acqIdFromRawLocationSearch(rawSearch: string): string {
+  const value = new URLSearchParams(rawSearch).get("cotacao");
+  return value ? value.trim() : "";
+}
+
+/** Aba ativa da tela de Aquisição a partir de `tab` no endereço. */
+export function acqActiveTab(tab: unknown): "quotes" | "workshop" {
+  return tab === ACQ_WORKSHOP_TAB ? "workshop" : "quotes";
 }

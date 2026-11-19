@@ -57,6 +57,7 @@ export interface AcqMapCell {
   quoted: boolean;
   available: boolean;
   unavailable: boolean;
+  in_stock?: boolean;
   unit_price: number;
   line_total: number;
   lead_days: number;

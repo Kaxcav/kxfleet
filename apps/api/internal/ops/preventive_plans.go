@@ -114,10 +114,35 @@ func intervalText(iv planIntervals, only string) string {
 	return strings.Join(parts, " + ")
 }
 
+func validPlanVehicleKind(kind string) bool {
+	switch kind {
+	case "tractor", "trailer", "truck", "van", "utility", "other", "light":
+		return true
+	default:
+		return false
+	}
+}
+
+// vehicleKindMatchesPlan aceita os seis tipos do cadastro de ativos e mantém compatibilidade com
+// planos antigos gravados como "light" (Leve), que seguem cobrindo truck/van/utility/other.
+func vehicleKindMatchesPlan(vehicleKind, planKind string) bool {
+	if planKind == "light" {
+		return normalizeVehicleKind(vehicleKind) == "light"
+	}
+	return validPlanVehicleKind(planKind) && vehicleKind == planKind
+}
+
+func mapPlanWriteError(err error) error {
+	if err != nil && strings.Contains(err.Error(), "preventive_plans_vehicle_kind_check") {
+		return friendly("O banco de dados ainda não aceita este tipo de ativo no plano; aplique a migração de tipos de ativo da preventiva.")
+	}
+	return mapWriteError(err)
+}
+
 // vehicleMatchesPlan: o tipo de ativo do plano e, quando o plano tem modelo, o texto do modelo
 // precisa aparecer na marca/modelo do ativo.
 func vehicleMatchesPlan(kind, brand, model, planKind, planModel string) bool {
-	if normalizeVehicleKind(kind) != planKind {
+	if !vehicleKindMatchesPlan(kind, planKind) {
 		return false
 	}
 	pm := trimLower(planModel)
@@ -132,7 +157,8 @@ const planSelect = `
          p.interval_km, p.interval_days, p.interval_months, p.recurrent, p.interval_color, p.enabled,
          p.created_at, p.updated_at,
          (select count(*) from vehicles v
-           where case v.kind when 'tractor' then 'tractor' when 'trailer' then 'trailer' else 'light' end = p.vehicle_kind
+           where ((p.vehicle_kind = 'light' and v.kind in ('truck', 'van', 'utility', 'other'))
+                  or v.kind = p.vehicle_kind)
              and (btrim(p.brand_model) = ''
                   or strpos(lower(coalesce(v.brand, '') || ' ' || coalesce(v.model, '')), lower(btrim(p.brand_model))) > 0))::int,
          (exists (select 1 from preventive_records r where r.plan_id = p.id)
@@ -272,10 +298,8 @@ func (p *PlanDetail) normalize() error {
 	if p.Name == "" {
 		return friendly("Dê um nome ao plano.")
 	}
-	switch p.VehicleKind {
-	case "tractor", "trailer", "light":
-	default:
-		return friendly("Escolha o tipo de ativo do plano: cavalo, carreta ou leve.")
+	if !validPlanVehicleKind(p.VehicleKind) {
+		return friendly("Escolha o tipo de ativo do plano: Cavalo, Carreta, Caminhão, Van, Utilitário ou Outro.")
 	}
 	if p.IntervalColor != "" && !planColorRe.MatchString(p.IntervalColor) {
 		return friendly("A cor do intervalo precisa estar no formato #rrggbb.")
@@ -454,7 +478,7 @@ func (s *Service) CreatePlan(ctx context.Context, scope kxdb.Scope, in PlanDetai
 			returning id::text`,
 			scope.TenantID.String(), in.Name, in.Description, in.VehicleKind, in.BrandModel, iv.KM, iv.Days, iv.Months,
 			triggerModeFor(iv), in.Enabled, in.Recurrent, in.IntervalColor).Scan(&id); err != nil {
-			return mapWriteError(err)
+			return mapPlanWriteError(err)
 		}
 		if err := writePlanBody(ctx, tx, scope, id, in); err != nil {
 			return err
@@ -498,7 +522,7 @@ func (s *Service) UpdatePlan(ctx context.Context, scope kxdb.Scope, id string, i
 			 where id = $1::uuid`,
 			id, in.Name, in.Description, in.VehicleKind, in.BrandModel, iv.KM, iv.Days, iv.Months,
 			triggerModeFor(iv), in.Enabled, in.Recurrent, in.IntervalColor); err != nil {
-			return mapWriteError(err)
+			return mapPlanWriteError(err)
 		}
 		if err := writePlanBody(ctx, tx, scope, id, in); err != nil {
 			return err
@@ -562,7 +586,7 @@ func (s *Service) DuplicatePlan(ctx context.Context, scope kxdb.Scope, id string
 			returning id::text`,
 			scope.TenantID.String(), src.Name, src.Description, src.VehicleKind, src.BrandModel, iv.KM, iv.Days, iv.Months,
 			triggerModeFor(iv), src.Enabled, src.Recurrent, src.IntervalColor).Scan(&nid); err != nil {
-			return mapWriteError(err)
+			return mapPlanWriteError(err)
 		}
 		if err := writePlanBody(ctx, tx, scope, nid, src); err != nil {
 			return err

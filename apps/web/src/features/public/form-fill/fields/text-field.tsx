@@ -3,6 +3,8 @@ import { CalendarDays } from "lucide-react";
 import { Button, Input } from "ui";
 import { EMAIL_DOMAINS, applyEmailDomain, plateText, showEmailDomains, textAnswer } from "../input-answers";
 import { composeDateTime, fromInput, splitDateTime, toDisplay, maskDate, maskTime } from "../masks";
+import { filterPlateSuggestions, normalizePlateOrChassisInput } from "../plate-chassis";
+import { BarcodeScanner } from "./barcode-scanner";
 import type { FieldProps } from "./field-types";
 import { Textarea } from "./textarea";
 
@@ -10,9 +12,15 @@ const PLATE_TYPES = new Set(["scan_code", "plate_chassis", "select_plate"]);
 
 const PLACEHOLDERS: Record<string, string> = {
   email_address: "nome@email.com",
-  select_plate: "Digite a placa (ex.: ABC1D23)",
-  plate_chassis: "Digite a placa ou o chassi",
-  scan_code: "Digite o código da etiqueta",
+  select_plate: "Ex.: ABC1D23 ou ABC1234",
+  plate_chassis: "Ex.: ABC1D23 ou 9BWZZZ377VT004251",
+  scan_code: "Ex.: LACRE-001234",
+};
+
+const FIELD_HINTS: Record<string, string> = {
+  select_plate: "Informe a placa no padrão antigo (ABC1234) ou Mercosul (ABC1D23).",
+  plate_chassis: "Aceita placa brasileira (ABC1234 ou ABC1D23) ou chassi de 17 caracteres (sem as letras I, O e Q).",
+  scan_code: "Digite o código impresso na etiqueta, lacre ou código de barras.",
 };
 
 function MinHint({ min }: { min: number | undefined }) {
@@ -57,9 +65,9 @@ function EmailField({ item, answer, onChange, invalid, errorId }: FieldProps) {
   </div>;
 }
 
-/** Texto curto/longo, e-mail, placa/chassi/etiqueta (texto digitado), data, data e hora e hora. */
-export function TextField(props: FieldProps) {
-  const { item, answer, onChange, invalid, errorId } = props;
+/** Texto curto/longo, e-mail, placa/chassi/etiqueta (texto digitado + câmera opcional), data, data e hora e hora. */
+export function TextField(props: FieldProps & { plates?: readonly string[] }) {
+  const { item, answer, onChange, invalid, errorId, plates } = props;
   const value = answer?.valueText ?? "";
   if (item.type === "email_address") return <EmailField {...props} />;
   if (item.type === "date_time") return <DateTimeField {...props} />;
@@ -76,10 +84,42 @@ export function TextField(props: FieldProps) {
       <MinHint min={item.config?.min_length} /></div>;
   }
   const plate = PLATE_TYPES.has(item.type);
+  const strictPlate = item.type === "plate_chassis" || item.type === "select_plate";
+  const canScan = item.type === "scan_code" || item.type === "plate_chassis";
+  const hint = FIELD_HINTS[item.type];
+  const hintId = hint ? `${item.code}-hint` : undefined;
+  const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
+  const suggestions = item.type === "select_plate" ? filterPlateSuggestions(plates, value) : [];
+  const normalize = (raw: string): string => {
+    if (strictPlate) return normalizePlateOrChassisInput(raw);
+    if (item.type === "scan_code") return plateText(raw);
+    return raw;
+  };
+
   return <div>
-    <Input id={item.code} value={value} autoComplete="off" autoCapitalize={plate ? "characters" : undefined} placeholder={PLACEHOLDERS[item.type] ?? "Digite a resposta aqui"}
-      aria-invalid={invalid || undefined} aria-describedby={errorId} className={`h-14 text-lg ${plate ? "font-mono uppercase" : ""}`}
-      onChange={(event) => onChange(textAnswer(item.type === "scan_code" || plate ? plateText(event.target.value) : event.target.value))} />
+    <Input
+      id={item.code}
+      value={value}
+      autoComplete="off"
+      autoCapitalize={plate ? "characters" : undefined}
+      spellCheck={plate ? false : undefined}
+      placeholder={PLACEHOLDERS[item.type] ?? "Digite a resposta aqui"}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
+      className={`h-14 text-lg ${plate ? "font-mono uppercase" : ""}`}
+      onChange={(event) => onChange(textAnswer(normalize(event.target.value)))}
+    />
+    {hint ? <p id={hintId} className="mt-2 text-sm text-muted-foreground">{hint}</p> : null}
     <MinHint min={item.config?.min_length} />
+    {suggestions.length > 0 ? <div className="mt-3 flex flex-wrap gap-2" aria-label="Placas sugeridas">
+      {suggestions.map((candidate) => <Button
+        key={candidate}
+        type="button"
+        variant="outline"
+        className="h-11 font-mono text-base"
+        onClick={() => onChange(textAnswer(candidate))}
+      >{candidate}</Button>)}
+    </div> : null}
+    {canScan ? <BarcodeScanner onDetect={(detected) => onChange(textAnswer(normalize(detected)))} /> : null}
   </div>;
 }

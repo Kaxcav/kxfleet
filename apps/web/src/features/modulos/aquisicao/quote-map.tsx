@@ -16,7 +16,7 @@ function CellBody({ cell }: { cell: AcqMapCell }) {
       {cell.fastest ? <Badge variant="outline">Mais rápido</Badge> : null}
       {cell.selected ? <Badge><CheckCircle2 aria-hidden="true" />Escolhida</Badge> : null}
     </span>
-    <span className="mt-1 block text-xs">Prazo de entrega: {plural(cell.lead_days, "dia")}</span>
+    <span className="mt-1 block text-xs">{cell.in_stock === false ? "Sob encomenda" : "Em estoque"} · Prazo de entrega: {plural(cell.lead_days, "dia")}</span>
     {cell.brand ? <span className="block text-xs text-muted-foreground">{cell.brand}</span> : null}
     <span className="mt-1 block font-mono text-xs text-muted-foreground">Total: {formatCurrency(cell.line_total)}</span>
   </span>;

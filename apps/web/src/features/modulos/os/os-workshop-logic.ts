@@ -215,13 +215,27 @@ export function formatFileSize(bytes: number): string {
 export const CHAT_MAX = 2000;
 
 export function chatProblem(text: string): string | undefined {
-  if (text.trim() === "") return "Escreva a mensagem.";
+  if (text.trim() === "") return "Escreva a mensagem para enviar.";
   if (text.trim().length > CHAT_MAX) return `A mensagem pode ter no máximo ${CHAT_MAX} caracteres.`;
   return undefined;
 }
 
-/** Texto do aviso fixo ao lado do envio: deixa claro quem vai ler. */
-export function chatAudienceNotice(visibleToWorkshop: boolean): string {
+/** A oficina só lê e responde quando a O.S. não está cancelada e já existe link da oficina. */
+export function canSendToWorkshop(input: { hasWorkshopLink: boolean; cancelled: boolean }): boolean {
+  return input.hasWorkshopLink && !input.cancelled;
+}
+
+/** Texto do aviso fixo ao lado do envio: deixa claro quem vai ler e quando falta o link da oficina. */
+export function chatAudienceNotice(
+  visibleToWorkshop: boolean,
+  options: { hasWorkshopLink?: boolean; cancelled?: boolean } = {},
+): string {
+  if (options.cancelled) {
+    return "Esta O.S. foi cancelada: a oficina não recebe mais mensagens. Você ainda pode registrar notas internas da equipe.";
+  }
+  if (options.hasWorkshopLink === false) {
+    return "Para conversar com a oficina, gere o link da oficina no detalhe da O.S. As mensagens enviadas agora ficam internas para a equipe.";
+  }
   return visibleToWorkshop
     ? "A oficina vai ler esta mensagem pelo link."
     : "Mensagem interna: só a equipe da empresa lê.";

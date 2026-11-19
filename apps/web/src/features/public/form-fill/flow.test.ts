@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  firstStep, flowEntries, nextStep, previewRows, previousStep, progressPercent, stepAfterPreviewEdit, unsupportedItems, UNANSWERED_TEXT,
+  firstStep, flowEntries, nextStep, normalizeStepForMode, presentationMode, previewRows, previousStep, progressPercent,
+  sectionFlows, stepAfterPreviewEdit, unsupportedItems, UNANSWERED_TEXT,
 } from "./flow";
 import { pathAnswersOf } from "./path";
 import { answer, item, options, schemaOf, text } from "./test-helpers";
-import type { FillFile } from "./types";
+import type { FillFile, FormSchema } from "./types";
 
 const schema = schemaOf([
   item({ code: "intro", type: "intro" }),
@@ -80,5 +81,75 @@ describe("pré-visualização", () => {
     const empty = previewRows(preview, {}, [], "p");
     expect(empty.every((row) => !row.summary.answered)).toBe(true);
     expect(UNANSWERED_TEXT).toBe("Questão não respondida");
+  });
+});
+
+describe("fluxo por seções", () => {
+  const sectioned: FormSchema = {
+    sections: [
+      {
+        code: "cabine",
+        label: "Cabine",
+        items: [
+          item({
+            code: "usa_carreta",
+            type: "single_choice",
+            options: [
+              { code: "sim", label: "Sim", attention: false },
+              { code: "nao", label: "Não", attention: false, next_item_code: "obs_final" },
+            ],
+          }),
+          item({ code: "painel", type: "ok_nok" }),
+        ],
+      },
+      {
+        code: "carreta",
+        label: "Carreta",
+        items: [item({ code: "engate", type: "ok_nok" })],
+      },
+      {
+        code: "fechamento",
+        label: "Fechamento",
+        items: [item({ code: "obs_final", type: "text" })],
+      },
+    ],
+    settings: { presentation: "sections" },
+  };
+
+  it("usa 'sections' por padrão e respeita 'one_per_screen' quando configurado", () => {
+    expect(presentationMode(sectioned)).toBe("sections");
+    expect(presentationMode({ sections: [] })).toBe("sections");
+    expect(presentationMode({ sections: [], settings: { presentation: "one_per_screen" } })).toBe("one_per_screen");
+  });
+
+  it("agrupa todas as questões da seção e pula seções fora do caminho condicional", () => {
+    expect(sectionFlows(sectioned, {}).map((entry) => [entry.section.code, entry.items.map((i) => i.code)])).toEqual([
+      ["cabine", ["usa_carreta", "painel"]],
+      ["carreta", ["engate"]],
+      ["fechamento", ["obs_final"]],
+    ]);
+
+    const jumped = pathAnswersOf({ usa_carreta: options("nao") });
+    expect(sectionFlows(sectioned, jumped).map((entry) => [entry.section.code, entry.items.map((i) => i.code)])).toEqual([
+      ["cabine", ["usa_carreta"]],
+      ["fechamento", ["obs_final"]],
+    ]);
+
+    expect(firstStep(sectioned, jumped, false, "sections")).toEqual({ kind: "section", code: "cabine" });
+    expect(nextStep(sectioned, jumped, false, { kind: "section", code: "cabine" }, "sections")).toEqual({ kind: "section", code: "fechamento" });
+    expect(nextStep(sectioned, jumped, true, { kind: "section", code: "fechamento" }, "sections")).toEqual({ kind: "signature" });
+    expect(previousStep(sectioned, jumped, false, { kind: "section", code: "fechamento" }, "sections")).toEqual({ kind: "section", code: "cabine" });
+    expect(previousStep(sectioned, jumped, false, { kind: "section", code: "cabine" }, "sections")).toBeUndefined();
+  });
+
+  it("converte questão apontada em seção correspondente e calcula progresso por seção", () => {
+    expect(normalizeStepForMode(sectioned, {}, false, { kind: "item", code: "engate" }, "sections")).toEqual({
+      kind: "section",
+      code: "carreta",
+    });
+    expect(progressPercent(sectioned, { kind: "section", code: "cabine" }, false)).toBe(25);
+    expect(progressPercent(sectioned, { kind: "section", code: "carreta" }, false)).toBe(50);
+    expect(progressPercent(sectioned, { kind: "section", code: "fechamento" }, false)).toBe(75);
+    expect(progressPercent(sectioned, { kind: "final" }, false)).toBe(100);
   });
 });

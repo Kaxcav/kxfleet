@@ -52,6 +52,25 @@ export interface DecimalInputResult {
   valid: boolean;
 }
 
+/** Limpa entrada de número inteiro ("Numérico"): remove vírgula, ponto e letras, mantendo eventual sinal negativo. */
+export function sanitizeIntegerInput(input: string): string {
+  const trimmed = input.trim();
+  const negative = trimmed.startsWith("-");
+  const digits = trimmed.replace(/\D/g, "");
+  if (!digits) return negative ? "-" : "";
+  return `${negative ? "-" : ""}${digits}`;
+}
+
+/** Número inteiro sem casas decimais (recusa vírgula e ponto). */
+export function parseIntegerInput(input: string): DecimalInputResult {
+  const trimmed = input.trim();
+  if (!trimmed) return { value: null, valid: true };
+  if (!/^-?\d+$/.test(trimmed)) return { value: null, valid: false };
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value)) return { value: null, valid: false };
+  return { value, valid: true };
+}
+
 /** Aceita vírgula ou ponto, mas não os dois juntos. Expoente e infinito não entram no contrato. */
 export function parseDecimalInput(input: string): DecimalInputResult {
   const trimmed = input.trim();

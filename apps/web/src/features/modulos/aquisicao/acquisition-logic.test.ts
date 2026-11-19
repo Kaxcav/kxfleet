@@ -168,7 +168,10 @@ describe("textos", () => {
   });
 });
 
-import { buildRequestInput, type RequestDraft } from "./acquisition-logic";
+import {
+  acqActiveTab, acqIdFromRawLocationSearch, acqIdFromSearch, acqTabValue, buildRequestInput,
+  receivedQuotesFromDetail, validatePartQuantity, type RequestDraft,
+} from "./acquisition-logic";
 
 const draft = (patch: Partial<RequestDraft> = {}): RequestDraft => ({
   origin: "later", title: "", serviceOrderId: "", serviceOrderVehicleId: "", vehicleId: "", unitId: "", priority: "normal",
@@ -196,5 +199,82 @@ describe("pedido de orçamento", () => {
     const result = buildRequestInput(draft({ origin: "replenishment", unitId: "u1", vehicleId: "v1" }));
     expect(result.ok && result.input.unit_id).toBe("u1");
     expect(result.ok && result.input.vehicle_id).toBeUndefined();
+  });
+  it("valida quantidade mínima de 1 ao adicionar peça", () => {
+    expect(validatePartQuantity("-2")).toEqual({ ok: false, error: "A quantidade deve ser pelo menos 1." });
+    expect(validatePartQuantity("0")).toEqual({ ok: false, error: "A quantidade deve ser pelo menos 1." });
+    expect(validatePartQuantity("")).toEqual({ ok: false, error: "A quantidade deve ser pelo menos 1." });
+    expect(validatePartQuantity("2,5")).toEqual({ ok: false, error: "A quantidade deve ser um número inteiro." });
+    expect(validatePartQuantity("abc").ok).toBe(false);
+    expect(validatePartQuantity("20")).toEqual({ ok: true, quantity: 20 });
+  });
+});
+
+describe("propostas recebidas na fase Cotação e endereço da cotação aberta", () => {
+  it("extrai apenas as propostas já enviadas com fornecedor, peça, preço, prazo e marca", () => {
+    const entries = receivedQuotesFromDetail({
+      items: [{ id: "i1", part_id: "p1", sku: "FLT-01", name: "Filtro de óleo", quantity: 20, reference_price: 45 }],
+      map: [{
+        item_id: "i1",
+        quantity: 20,
+        reference_price: 45,
+        selected_supplier: "",
+        selected_brand: "",
+        cells: [
+          {
+            supplier_name: "Distribuidora A",
+            quoted: true,
+            available: true,
+            unavailable: false,
+            in_stock: false,
+            unit_price: 41,
+            line_total: 820,
+            lead_days: 5,
+            brand: "Tecfil",
+            best_price: false,
+            fastest: false,
+            selected: false,
+          },
+          {
+            supplier_name: "Distribuidora B",
+            quoted: false,
+            available: false,
+            unavailable: false,
+            unit_price: 0,
+            line_total: 0,
+            lead_days: 0,
+            brand: "",
+            best_price: false,
+            fastest: false,
+            selected: false,
+          },
+        ],
+      }],
+    });
+    expect(entries).toEqual([{
+      key: "i1:Distribuidora A",
+      supplierName: "Distribuidora A",
+      itemId: "i1",
+      itemName: "Filtro de óleo",
+      sku: "FLT-01",
+      quantity: 20,
+      unitPrice: 41,
+      lineTotal: 820,
+      leadDays: 5,
+      brand: "Tecfil",
+      inStock: false,
+      unavailable: false,
+    }]);
+  });
+
+  it("guarda e recupera a cotação aberta no endereço", () => {
+    expect(acqTabValue("acq-123")).toBe("cotacao:acq-123");
+    expect(acqIdFromSearch({ tab: "cotacao:acq-123" })).toBe("acq-123");
+    expect(acqIdFromSearch({ cotacao: "acq-456" })).toBe("acq-456");
+    expect(acqIdFromSearch({ tab: "workshop" })).toBe("");
+    expect(acqIdFromRawLocationSearch("?tenant=logsul&cotacao=acq-789")).toBe("acq-789");
+    expect(acqActiveTab("workshop")).toBe("workshop");
+    expect(acqActiveTab("cotacao:acq-123")).toBe("quotes");
+    expect(acqActiveTab(undefined)).toBe("quotes");
   });
 });

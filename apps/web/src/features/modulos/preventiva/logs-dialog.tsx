@@ -4,7 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "ui";
 import { preventiveApi, type Calculator, type RunStatus } from "../../../lib/ops/preventive-api";
 import { ErrorState } from "../../shared/states";
-import { formatKm, formatLast, formatNext, formatRemainingDays, formatRunDate, formatRunTime, logRuleText, RUN_STATUS_LABELS, runLabel } from "./logic";
+import { formatKm, formatLast, formatNext, formatRemainingDays, formatRunDate, formatRunTime, logOriginLabel, logRuleText, RUN_STATUS_LABELS, runLabel, runOriginLabel } from "./logic";
 import { ListSkeleton, selectClass, StatusPill } from "./shared";
 
 const STATUS_FILTERS: { value: RunStatus | ""; label: string }[] = [
@@ -21,6 +21,7 @@ function LogsBody({ calculator }: { calculator: Calculator }) {
   });
   const refresh = () => { void runs.refetch(); void logs.refetch(); };
   const shownRuns = (runs.data?.items ?? []).filter((run) => status === "" || run.status === status);
+  const activeRun = runId ? runs.data?.items.find((run) => run.id === runId) ?? null : shownRuns[0] ?? null;
 
   const table = () => {
     if (logs.isPending) return <ListSkeleton label="Carregando os logs" />;
@@ -33,25 +34,29 @@ function LogsBody({ calculator }: { calculator: Calculator }) {
         <Table>
           <TableHeader>
             <TableRow>
-              {["DATA", "HORÁRIO", "FILTRO", "ID/ATIVO", "ÚLTIMA PREVENTIVA", "INTERVALO MANUTENÇÃO", "PRÓXIMA", "KM ATUAL", "KM RESTANTES", "SITUAÇÃO", "REGRA APLICADA"].map((label) => <TableHead key={label}>{label}</TableHead>)}
+              {["DATA", "HORÁRIO", "ORIGEM", "FILTRO", "ID/ATIVO", "ÚLTIMA PREVENTIVA", "INTERVALO MANUTENÇÃO", "PRÓXIMA", "KM ATUAL", "KM RESTANTES", "SITUAÇÃO", "REGRA APLICADA"].map((label) => <TableHead key={label}>{label}</TableHead>)}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {logs.data.items.map((log) => (
-              <TableRow key={log.id}>
-                <TableCell>{formatRunDate(log.run_at)}</TableCell>
-                <TableCell>{formatRunTime(log.run_at)}</TableCell>
-                <TableCell>{log.filter_text || "—"}</TableCell>
-                <TableCell>{log.vehicle_plate}{log.fleet_number ? ` · ${log.fleet_number}` : ""}</TableCell>
-                <TableCell>{formatLast(log.last_done_date, log.last_done_km)}</TableCell>
-                <TableCell>{log.interval_text || "—"}</TableCell>
-                <TableCell>{formatNext(log.next_km, log.next_date)}</TableCell>
-                <TableCell>{formatKm(log.current_km)}</TableCell>
-                <TableCell>{log.remaining_km !== null ? formatKm(log.remaining_km) : formatRemainingDays(log.remaining_days) || "—"}</TableCell>
-                <TableCell><StatusPill status={log.status} /></TableCell>
-                <TableCell>{logRuleText(log)}</TableCell>
-              </TableRow>
-            ))}
+            {logs.data.items.map((log) => {
+              const matchedRun = runs.data?.items.find((run) => run.id === log.run_id) ?? activeRun;
+              return (
+                <TableRow key={log.id}>
+                  <TableCell>{formatRunDate(log.run_at)}</TableCell>
+                  <TableCell>{formatRunTime(log.run_at)}</TableCell>
+                  <TableCell>{logOriginLabel(log, matchedRun)}</TableCell>
+                  <TableCell>{log.filter_text || "—"}</TableCell>
+                  <TableCell>{log.vehicle_plate}{log.fleet_number ? ` · ${log.fleet_number}` : ""}</TableCell>
+                  <TableCell>{formatLast(log.last_done_date, log.last_done_km)}</TableCell>
+                  <TableCell>{log.interval_text || "—"}</TableCell>
+                  <TableCell>{formatNext(log.next_km, log.next_date)}</TableCell>
+                  <TableCell>{formatKm(log.current_km)}</TableCell>
+                  <TableCell>{log.remaining_km !== null ? formatKm(log.remaining_km) : formatRemainingDays(log.remaining_days) || "—"}</TableCell>
+                  <TableCell><StatusPill status={log.status} /></TableCell>
+                  <TableCell>{logRuleText(log)}</TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </div>
@@ -64,7 +69,7 @@ function LogsBody({ calculator }: { calculator: Calculator }) {
         <div className="space-y-1.5">
           <label htmlFor="log-exec" className="text-sm font-medium">Execução</label>
           <select id="log-exec" className={`${selectClass} min-w-72`} value={runId} onChange={(event) => setRunId(event.target.value)} disabled={runs.isPending || runs.isError}>
-            <option value="">Última execução</option>
+            <option value="">{shownRuns[0] ? `Última execução (${runLabel(shownRuns[0])})` : "Última execução"}</option>
             {shownRuns.map((run) => <option key={run.id} value={run.id}>{runLabel(run)}</option>)}
           </select>
         </div>
@@ -81,7 +86,7 @@ function LogsBody({ calculator }: { calculator: Calculator }) {
         <p className="text-xs text-muted-foreground">
           {runs.data.items.length === 1 ? "1 execução guardada" : `${runs.data.items.length} execuções guardadas`}
           {runs.data.items[0]?.error ? ` · Última com erro: ${runs.data.items[0].error}` : ""}
-          {runs.data.items[0] ? ` · Última: ${RUN_STATUS_LABELS[runs.data.items[0].status]}` : ""}
+          {runs.data.items[0] ? ` · Última: ${runOriginLabel(runs.data.items[0])} · ${RUN_STATUS_LABELS[runs.data.items[0].status]}` : ""}
         </p>
       ) : null}
       {table()}

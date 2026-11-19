@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyExecuted, approvedGroups, bannerTitle, buildComplementaryBody, buildDiagnosticBody, buildFinalizeBody, chooseOutcome, clampDiscount,
   complementaryTotal, discountIssue, draftFromBody, draftTotals, emptyComplementary, executionProgress, markCompliant, needsIncompleteConfirm,
-  newRow, patchAppointment, paymentTermIssue, screenForPhase, storedFilesFromBody, submitSummary, validateComplementary, validateDiagnostic,
+  newRow, notExecutedReasonIssue, patchAppointment, paymentTermIssue, screenForPhase, storedFilesFromBody, submitSummary, validateComplementary, validateDiagnostic,
   validateFinalize, EMPTY_DIAGNOSTIC, type DiagnosticDraft,
 } from "./logic";
 import type { Limits, PublicAppointment, PublicItem, PublicState } from "./types";
@@ -209,13 +209,27 @@ describe("execução", () => {
     expect(groups).toHaveLength(1);
     expect(groups[0]?.items.map((entry) => entry.id)).toEqual(["i1"]);
   });
-  it("progresso e confirmação de finalizar sem marcar tudo", () => {
+  it("progresso, não executado com motivo e bloqueio de finalizar com itens pendentes", () => {
+    const zero = { approved_items: 3, executed_items: 0, nf_parts_required: true, nf_services_required: false };
+    expect(executionProgress(zero)).toMatchObject({
+      done: 0, pending: 3, total: 3, complete: false, canFinalize: false,
+      pendingLabel: "Faltam 3 itens: marque cada item como executado ou informe o motivo de não ter executado para finalizar.",
+    });
     const partial = { approved_items: 3, executed_items: 1, nf_parts_required: true, nf_services_required: false };
-    expect(executionProgress(partial)).toMatchObject({ done: 1, total: 3, complete: false, label: "1 de 3 itens executados" });
+    expect(executionProgress(partial)).toMatchObject({ done: 1, pending: 2, total: 3, complete: false, canFinalize: false, label: "1 de 3 itens executados" });
     expect(needsIncompleteConfirm(partial)).toBe(true);
+    const mixed = { approved_items: 3, executed_items: 2, not_executed_items: 1, pending_items: 0, nf_parts_required: true, nf_services_required: false };
+    expect(executionProgress(mixed)).toMatchObject({
+      done: 2, notExecuted: 1, pending: 0, total: 3, complete: false, canFinalize: true,
+      label: "2 de 3 itens executados · 1 não executado", pendingLabel: "",
+    });
+    expect(needsIncompleteConfirm(mixed)).toBe(false);
     expect(needsIncompleteConfirm({ ...partial, executed_items: 3 })).toBe(false);
     expect(executionProgress({ ...partial, approved_items: 1, executed_items: 1 }).label).toBe("1 de 1 item executado");
     expect(needsIncompleteConfirm(null)).toBe(false);
+    expect(notExecutedReasonIssue("  ")).toBe("Informe o motivo de não ter executado (ao menos 3 letras).");
+    expect(notExecutedReasonIssue("ab")).toBe("Informe o motivo de não ter executado (ao menos 3 letras).");
+    expect(notExecutedReasonIssue("Peça em falta")).toBeNull();
   });
   it("marcar um item atualiza o item e o resumo na tela", () => {
     const state = { appointments: [{ ...appt("a"), items: [item({}), item({ id: "i2" })] }], execution: null } as unknown as PublicState;
@@ -229,6 +243,9 @@ describe("finalizar", () => {
   const base = { summary: { approved_items: 1, executed_items: 1, nf_parts_required: true, nf_services_required: true }, signerName: "Maria", signatureId: "s1", nfPartsIds: ["p"], nfServicesIds: ["s"], uploadsBusy: false };
   it("NF de peças e de serviços são obrigatórias só quando o servidor diz", () => {
     expect(validateFinalize(base)).toEqual([]);
+    expect(validateFinalize({ ...base, summary: { ...base.summary, approved_items: 3, executed_items: 0 } }).map((issue) => issue.message)).toContain(
+      "Faltam 3 itens: marque cada item como executado ou informe o motivo de não ter executado para finalizar.",
+    );
     expect(validateFinalize({ ...base, nfPartsIds: [] }).map((issue) => issue.message)).toEqual(["Anexe a NF de Peças da oficina."]);
     expect(validateFinalize({ ...base, nfServicesIds: [] }).map((issue) => issue.message)).toEqual(["Anexe a NF de Serviços."]);
     expect(validateFinalize({ ...base, nfPartsIds: [], nfServicesIds: [], summary: { ...base.summary, nf_parts_required: false, nf_services_required: false } })).toEqual([]);

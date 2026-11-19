@@ -425,7 +425,9 @@ func TestIntegrationRetryLimitAndResend(t *testing.T) {
 	f.dispatchAll(t)
 	d = func() ops.DeliveryView { x, e := f.env.svc.GetDelivery(ctx, f.scopeA, view.ID, d.ID); require.NoError(t, e); return x }()
 	require.Equal(t, "sent", d.Status)
-	require.Equal(t, 1, d.Attempts)
+	// a contagem é a real (6 que falharam + a que deu certo) e o teto cresce a cada reenvio
+	require.Equal(t, 7, d.Attempts)
+	require.Equal(t, 12, d.MaxAttempts)
 	require.Equal(t, 204, *d.StatusCode)
 }
 

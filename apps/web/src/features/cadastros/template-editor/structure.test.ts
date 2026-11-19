@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { flatItems, fromSchema, validationMessage } from "./schema";
-import { addItemNextTo, copyLabel, duplicateItem, duplicateSection, filledItemCount, isBlankItem, sectionNeedsRemoveConfirmation } from "./structure";
+import {
+  addItemNextTo, canMoveItem, canMoveSection, copyLabel, duplicateItem, duplicateSection,
+  duplicateSectionNotice, filledItemCount, isBlankItem, moveItem, moveSection, sectionNeedsRemoveConfirmation,
+} from "./structure";
 import type { EditableSchema } from "./types";
 
 const build = () => fromSchema({
@@ -143,8 +146,31 @@ describe("duplicar seção", () => {
     const section = sections[1];
     if (!section) throw new Error("fixture");
     const result = duplicateSection(sections, section.id);
-    expect(result?.skippedUnique).toBe(1);
-    expect(result?.sections[2]?.items.map((item) => item.def.code)).toStrictEqual(["farol_2"]);
+    if (!result) throw new Error("sem resultado");
+    expect(result.skippedUnique).toBe(1);
+    expect(result.skippedUniqueTypes).toStrictEqual(["intro"]);
+    expect(result.sections[2]?.items.map((item) => item.def.code)).toStrictEqual(["farol_2"]);
+    expect(duplicateSectionNotice(result)).toContain("A Introdução não foi copiada");
+  });
+
+  it("gera o aviso completo em uma única mensagem quando Introdução e Conclusão ficam de fora junto com saltos externos", () => {
+    const { sections } = fromSchema({
+      sections: [
+        { code: "s1", label: "Seção 1", items: [
+          { code: "i1", label: "Intro", type: "intro" },
+          { code: "q1", label: "Pergunta", type: "ok_nok", next_item_code: "c1" },
+          { code: "c1", label: "Fim", type: "conclusion" },
+        ] },
+      ],
+    } as unknown as EditableSchema);
+    const first = sections[0];
+    if (!first) throw new Error("fixture");
+    const result = duplicateSection(sections, first.id);
+    if (!result) throw new Error("sem resultado");
+    expect(result.skippedUnique).toBe(2);
+    const notice = duplicateSectionNotice(result);
+    expect(notice).toContain("A Introdução e a Conclusão não foram copiadas: o formulário só pode ter uma de cada.");
+    expect(notice).toContain("1 salto da cópia apontava para questões fora da seção e foi removido.");
   });
 
   it("o resultado continua válido quando o original era válido", () => {
@@ -178,5 +204,54 @@ describe("confirmação ao remover", () => {
     const fresh = { ...filled, items: [{ id: "i", def: { code: "", label: "", type: "ok_nok_na" as const } }] };
     expect(sectionNeedsRemoveConfirmation(fresh)).toBe(false);
     expect(sectionNeedsRemoveConfirmation({ ...filled, items: [] })).toBe(false);
+  });
+});
+
+describe("mover para cima e para baixo", () => {
+  it("move questões dentro da seção, desabilita no topo e no fim e limpa saltos inválidos", () => {
+    const { sections } = build();
+    const first = sections[0]?.items[0];
+    const middle = sections[0]?.items[1];
+    const last = sections[0]?.items[2];
+    if (!first || !middle || !last) throw new Error("fixture");
+
+    expect(canMoveItem(sections, first.id, "up")).toBe(false);
+    expect(canMoveItem(sections, first.id, "down")).toBe(true);
+    expect(canMoveItem(sections, middle.id, "up")).toBe(true);
+    expect(canMoveItem(sections, middle.id, "down")).toBe(true);
+    expect(canMoveItem(sections, last.id, "up")).toBe(true);
+    expect(canMoveItem(sections, last.id, "down")).toBe(false);
+    expect(moveItem(sections, first.id, "up")).toBeUndefined();
+    expect(moveItem(sections, last.id, "down")).toBeUndefined();
+
+    // Mover "Freio" (que salta para "luz") para baixo de "Luz" invalida esse salto e o limpa
+    const down = moveItem(sections, first.id, "down");
+    expect(down?.sections[0]?.items.map((item) => item.def.code)).toStrictEqual(["luz", "freio", "buzina"]);
+    expect(down?.sections[0]?.items[1]?.def.next_item_code).toBeUndefined();
+    expect(down?.cleared.length).toBeGreaterThan(0);
+
+    // Mover "Buzina" para cima troca com "Luz"
+    const up = moveItem(sections, last.id, "up");
+    expect(up?.sections[0]?.items.map((item) => item.def.code)).toStrictEqual(["freio", "buzina", "luz"]);
+  });
+
+  it("move seções para cima e para baixo, desabilita na primeira e na última e limpa saltos que virarem para trás", () => {
+    const { sections } = build();
+    const first = sections[0];
+    const second = sections[1];
+    if (!first || !second) throw new Error("fixture");
+
+    expect(canMoveSection(sections, first.id, "up")).toBe(false);
+    expect(canMoveSection(sections, first.id, "down")).toBe(true);
+    expect(canMoveSection(sections, second.id, "up")).toBe(true);
+    expect(canMoveSection(sections, second.id, "down")).toBe(false);
+    expect(moveSection(sections, first.id, "up")).toBeUndefined();
+    expect(moveSection(sections, second.id, "down")).toBeUndefined();
+
+    const moved = moveSection(sections, second.id, "up");
+    expect(moved?.sections.map((section) => section.code)).toStrictEqual(["externo", "cabine"]);
+    // Os saltos de Cabine que apontavam para "farol" (em Externo) deixaram de ir para frente e foram limpos
+    expect(moved?.cleared.length).toBeGreaterThan(0);
+    expect(validationMessage(moved?.sections ?? [])).toBeUndefined();
   });
 });

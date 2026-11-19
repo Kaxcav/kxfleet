@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Progress } from "ui";
 import { CodeGate } from "./code-gate";
+import { sectionFlows } from "./flow";
 import { FillShell, MessageScreen, TerminalScreen } from "./layout";
 import { TERMINAL_TEXTS } from "./link-state";
-import { flattenItems } from "./path";
+import { flattenItems, pathAnswersOf } from "./path";
 import { QuestionScreen } from "./question-screen";
 import { AlreadyAnsweredScreen, FinalScreen, PresentationScreen, PreviewScreen, RestoredNotice, SentScreen, SignatureScreen } from "./screens";
+import { SectionScreen } from "./section-screen";
 import { StartScreen } from "./start-screen";
 import type { PublicReadyForm } from "./types";
 import { useFillSession, type FillSession } from "./use-fill-session";
@@ -31,6 +33,14 @@ function ProgressBar({ percent }: { percent: number }) {
 function CurrentStep({ form, session }: { form: PublicReadyForm; session: FillSession }) {
   const { step } = session;
   if (step.kind === "signature") return <SignatureScreen session={session} />;
+  if (step.kind === "section") {
+    const flows = sectionFlows(form.form.schema, pathAnswersOf(session.answers));
+    const active = flows.find((entry) => entry.section.code === step.code) ?? flows[0];
+    if (active) {
+      return <SectionScreen key={active.section.code} section={active.section} items={active.items} form={form} session={session} />;
+    }
+    return <FinalScreen form={form} session={session} />;
+  }
   if (step.kind === "item") {
     const item = flattenItems(form.form.schema).find((entry) => entry.item.code === step.code)?.item;
     if (item?.type === "preview") return <PreviewScreen key={item.code} item={item} form={form} session={session} />;

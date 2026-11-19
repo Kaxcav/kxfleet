@@ -41,6 +41,44 @@ var (
 	}
 )
 
+// isCompatibleWorkshopPurpose aceita a mesma nota fiscal para peças e serviços (nota conjugada).
+func isCompatibleWorkshopPurpose(existing, requested string) bool {
+	if existing == requested {
+		return true
+	}
+	return (existing == "nf_parts" && requested == "nf_services") ||
+		(existing == "nf_services" && requested == "nf_parts")
+}
+
+func workshopPurposeLabel(purpose string) string {
+	switch purpose {
+	case "evidence":
+		return "foto do problema"
+	case "quote":
+		return "orçamento"
+	case "execution":
+		return "foto do serviço"
+	case "nf_parts":
+		return "nota fiscal de peças"
+	case "nf_services":
+		return "nota fiscal de serviços"
+	case "boleto":
+		return "boleto"
+	case "signature":
+		return "assinatura"
+	default:
+		return "outro anexo"
+	}
+}
+
+func duplicateWorkshopFileMessage(existingPurpose, requestedPurpose string, sameMeta bool) string {
+	if !sameMeta {
+		return "Este arquivo já foi enviado antes com outro formato ou tamanho. Salve o arquivo novamente e tente de novo."
+	}
+	return fmt.Sprintf("Este arquivo já foi enviado como %s. Escolha o arquivo de %s.",
+		workshopPurposeLabel(existingPurpose), workshopPurposeLabel(requestedPurpose))
+}
+
 // PresignRequestFile é um arquivo do pedido de URL assinada.
 type PresignRequestFile struct {
 	Purpose     string `json:"purpose"`
@@ -112,18 +150,18 @@ func (s *Service) PresignWorkshopFiles(ctx context.Context, token string, req Pr
 			}
 			key := fmt.Sprintf("t/%s/os/%s/w/%s.%s", scope.TenantID, l.OrderID, sha, ext)
 			var (
-				id, ct, purpose string
-				size            int
-				existed         bool
+				id, existingKey, ct, purpose string
+				size                         int
 			)
-			err = tx.QueryRow(ctx, `select id::text, content_type, bytes, purpose from workshop_files where service_order_id = $1::uuid and sha256 = $2`,
-				l.OrderID, raw).Scan(&id, &ct, &size, &purpose)
+			err = tx.QueryRow(ctx, `select id::text, object_key, content_type, bytes, purpose from workshop_files where service_order_id = $1::uuid and sha256 = $2`,
+				l.OrderID, raw).Scan(&id, &existingKey, &ct, &size, &purpose)
 			switch {
 			case err == nil:
-				existed = true
-				if ct != f.ContentType || size != f.Bytes || purpose != f.Purpose {
-					return friendly("Este arquivo já foi registrado com outro tipo, tamanho ou finalidade.")
+				sameMeta := ct == f.ContentType && size == f.Bytes
+				if !sameMeta || !isCompatibleWorkshopPurpose(purpose, f.Purpose) {
+					return friendly(duplicateWorkshopFileMessage(purpose, f.Purpose, sameMeta))
 				}
+				key = existingKey
 			case errors.Is(err, pgx.ErrNoRows):
 				if total >= wsMaxFilesPerOrder {
 					return friendly(fmt.Sprintf("Esta O.S. aceita até %d arquivos.", wsMaxFilesPerOrder))
@@ -138,7 +176,6 @@ func (s *Service) PresignWorkshopFiles(ctx context.Context, token string, req Pr
 			default:
 				return err
 			}
-			_ = existed
 			put, err := s.workshop.Storage.PresignPut(ctx, key, f.ContentType, int64(f.Bytes))
 			if err != nil {
 				return fmt.Errorf("ops: presign: %w", err)
@@ -173,11 +210,11 @@ func (s *Service) checkFileIDs(ctx context.Context, tx pgx.Tx, orderID string, i
 			continue
 		}
 		seen[id] = true
-		var key string
+		var key, gotPurpose string
 		var size int
-		err = tx.QueryRow(ctx, `select object_key, bytes from workshop_files where id = $1::uuid and service_order_id = $2::uuid and purpose = $3`,
-			id, orderID, purpose).Scan(&key, &size)
-		if errors.Is(err, pgx.ErrNoRows) {
+		err = tx.QueryRow(ctx, `select object_key, bytes, purpose from workshop_files where id = $1::uuid and service_order_id = $2::uuid`,
+			id, orderID).Scan(&key, &size, &gotPurpose)
+		if errors.Is(err, pgx.ErrNoRows) || !isCompatibleWorkshopPurpose(gotPurpose, purpose) {
 			return nil, friendly("Arquivo inválido em " + label + ": envie de novo.")
 		}
 		if err != nil {

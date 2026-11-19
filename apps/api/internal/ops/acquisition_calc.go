@@ -71,8 +71,9 @@ type TermsInput struct {
 	PaymentDays     int     `json:"payment_days"`
 }
 
-// quoteAvailable: cotação que pode ser escolhida (tem estoque e tem preço).
-func quoteAvailable(q QuoteInput) bool { return q.InStock && q.UnitPrice > 0 }
+// quoteAvailable: cotação com preço válido pode ser comparada e escolhida (em estoque ou sob encomenda).
+// Preço zero representa item informado como indisponível pelo fornecedor.
+func quoteAvailable(q QuoteInput) bool { return q.UnitPrice > 0 }
 
 // MapCell é uma célula do mapa de cotação (item x fornecedor).
 type MapCell struct {
@@ -80,6 +81,7 @@ type MapCell struct {
 	Quoted       bool    `json:"quoted"`
 	Available    bool    `json:"available"`
 	Unavailable  bool    `json:"unavailable"`
+	InStock      bool    `json:"in_stock"`
 	UnitPrice    float64 `json:"unit_price"`
 	LineTotal    float64 `json:"line_total"`
 	LeadDays     int     `json:"lead_days"`
@@ -118,7 +120,8 @@ func BuildQuoteMap(items []ItemInput, suppliers []string, quotes []QuoteInput) [
 			if ok {
 				cell.Quoted = true
 				cell.Available = quoteAvailable(q)
-				cell.Unavailable = !q.InStock
+				cell.Unavailable = !cell.Available
+				cell.InStock = q.InStock
 				cell.UnitPrice = q.UnitPrice
 				cell.LineTotal = fromCents(toCents(q.UnitPrice) * int64(it.Quantity))
 				cell.LeadDays = q.LeadDays

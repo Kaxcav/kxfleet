@@ -148,6 +148,25 @@ func (h *API) GetNonconformity(ctx context.Context, request genapi.GetNonconform
 	return genapi.GetNonconformity200JSONResponse(*out), nil
 }
 
+// validateNCPatchNote exige nota não vazia tanto ao resolver quanto ao descartar uma não conformidade.
+func validateNCPatchNote(status genapi.NCPatchStatus, note *string) (string, string) {
+	trimmed := ""
+	if note != nil {
+		trimmed = strings.TrimSpace(*note)
+	}
+	switch status {
+	case genapi.NCPatchStatusResolved:
+		if trimmed == "" {
+			return "", "Informe como a não conformidade foi resolvida."
+		}
+	case genapi.NCPatchStatusDismissed:
+		if trimmed == "" {
+			return "", "Informe o motivo para descartar a não conformidade."
+		}
+	}
+	return trimmed, ""
+}
+
 // UpdateNonconformity — PATCH /nonconformities/{id}: resolved|dismissed com
 // guarda de transição; emite nonconformity.resolved|.dismissed e audita.
 func (h *API) UpdateNonconformity(ctx context.Context, request genapi.UpdateNonconformityRequestObject) (genapi.UpdateNonconformityResponseObject, error) {
@@ -168,10 +187,16 @@ func (h *API) UpdateNonconformity(ctx context.Context, request genapi.UpdateNonc
 				problemOf(fieldErr("body", "corpo obrigatório")))}, nil
 	}
 	newStatus := string(request.Body.Status)
-	if newStatus == string(genapi.NCPatchStatusDismissed) && (request.Body.Note == nil || *request.Body.Note == "") {
+	cleanNote, noteErr := validateNCPatchNote(request.Body.Status, request.Body.Note)
+	if noteErr != "" {
+		prob := problemOf(fieldErr("note", noteErr))
+		prob.Detail = &noteErr
 		return genapi.UpdateNonconformity400ApplicationProblemPlusJSONResponse{
-			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
-				problemOf(fieldErr("note", "nota obrigatória ao descartar")))}, nil
+			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(prob)}, nil
+	}
+	var notePtr *string
+	if cleanNote != "" {
+		notePtr = &cleanNote
 	}
 
 	var updated dbgen.Nonconformity
@@ -188,7 +213,7 @@ func (h *API) UpdateNonconformity(ctx context.Context, request genapi.UpdateNonc
 		}
 		updated, err = q.UpdateNonconformityStatus(ctx, dbgen.UpdateNonconformityStatusParams{
 			ID: request.Id, Status: newStatus,
-			Note: pgText(request.Body.Note), ResolvedBy: &p.UserID,
+			Note: pgText(notePtr), ResolvedBy: &p.UserID,
 		})
 		if isNoRows(err) {
 			return ErrConflict // transição inválida (guarda SQL)
@@ -213,7 +238,7 @@ func (h *API) UpdateNonconformity(ctx context.Context, request genapi.UpdateNonc
 		}
 		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "checklist.nc_update",
 			"nonconformity", updated.ID,
-			map[string]any{"status": newStatus, "note": request.Body.Note}, remoteIP(ctx))
+			map[string]any{"status": newStatus, "note": notePtr}, remoteIP(ctx))
 	})
 	if err != nil {
 		switch {

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { DndContext, KeyboardSensor, PointerSensor, closestCorners, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, arrayMove, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useBlocker, useSearch } from "@tanstack/react-router";
 import { ArrowLeft, ClipboardList, Plus, Save, Send, ShieldCheck } from "lucide-react";
@@ -17,13 +17,14 @@ import { TOUR } from "../../treinamento/tour-ids";
 import { autoCodeFor } from "./codes";
 import { BulkAddDialog } from "./bulk-add-dialog";
 import { addBulkItems } from "./bulk-add";
+import { EDITOR_SCREEN_READER_INSTRUCTIONS, editorCollisionDetection, editorDndAnnouncements, editorKeyboardCoordinates } from "./editor-dnd";
 import { EditorHeader } from "./editor-header";
 import { SectionCard } from "./section-card";
 import { releaseLock, tryAcquireLock } from "./single-flight";
 import { useLocalDraft } from "./use-local-draft";
 import { changeItemType, draftSaveMessage, flatItems, fromSchema, itemsBefore, jumpTargetsAfter, listProblems, newItem, newSection, patchConfig, patchItem, rewriteCodeReferences, sanitizeJumps, toSchema } from "./schema";
 import { SettingsPanel } from "./settings-panel";
-import { addItemNextTo, duplicateItem, duplicateSection, filledItemCount, isBlankItem, sectionNeedsRemoveConfirmation } from "./structure";
+import { addItemNextTo, duplicateItem, duplicateSection, duplicateSectionNotice, filledItemCount, isBlankItem, moveItem, moveSection, sectionNeedsRemoveConfirmation } from "./structure";
 import { patchSettings, readSettings, validateSettings, type SettingsDef } from "./settings";
 import type { CustomFieldOption, EditorSection, SectionCallbacks } from "./types";
 
@@ -55,6 +56,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   // Remoção que espera confirmação (seção com questões preenchidas ou questão já preenchida).
   const [bulkSectionId, setBulkSectionId] = useState<string>();
   const [removal, setRemoval] = useState<{ kind: "item" | "section"; id: string }>();
+  const [sectionNotice, setSectionNotice] = useState<{ sectionId: string; message: string }>();
   // Questão/seção que acabou de ser criada: recebe foco e rolagem quando aparece na tela.
   const focusId = useRef<string | undefined>(undefined);
   // Abas: "?tab=detalhes" abre direto nas configurações; qualquer outro valor abre em "Questões".
@@ -63,8 +65,9 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   // Nomes internos que já vinham da versão carregada: o nome na tela nunca os altera (preserva saltos e referências).
   const [lockedItemCodes] = useState(() => new Set(flatItems(doc.sections).map((item) => item.def.code).filter(Boolean)));
   const [lockedSectionCodes] = useState(() => new Set(doc.sections.map((section) => section.code).filter(Boolean)));
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: editorKeyboardCoordinates }));
   const editable = versionStatus === "draft" && !readOnly;
+  const isArchived = readOnly && !canCreateDraft;
   const settings = readSettings(extras);
 
   // Sair com alterações não salvas: pergunta antes (menu, "Voltar", botão voltar do navegador) e avisa ao fechar a aba.
@@ -162,8 +165,19 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
       if (!result) return;
       commit(result.sections);
       focusId.current = result.firstItemId ?? result.newSectionId;
-      if (result.skippedUnique > 0) notify.warning("A Introdução e a Conclusão não foram copiadas: o formulário só pode ter uma de cada.");
-      if (result.clearedOutside > 0) notify.warning(`${plural(result.clearedOutside, "salto da cópia apontava", "saltos da cópia apontavam")} para questões fora da seção e ${result.clearedOutside === 1 ? "foi removido" : "foram removidos"}.`);
+      const notice = duplicateSectionNotice(result);
+      if (notice) {
+        setSectionNotice({ sectionId: result.newSectionId, message: notice });
+        notify.warning(notice);
+      } else {
+        setSectionNotice(undefined);
+      }
+    },
+    moveSection: (id, direction) => {
+      const result = moveSection(sections, id, direction);
+      if (!result) return;
+      commit(result.sections);
+      focusId.current = id;
       for (const message of result.cleared) notify.warning(message);
     },
     updateItem: (itemId, patch) => {
@@ -201,6 +215,13 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
       if (!result) return;
       commit(result.sections);
       focusId.current = result.newItemId;
+    },
+    moveItem: (itemId, direction) => {
+      const result = moveItem(sections, itemId, direction);
+      if (!result) return;
+      commit(result.sections);
+      focusId.current = itemId;
+      for (const message of result.cleared) notify.warning(message);
     },
     openBulkAdd: (sectionId) => setBulkSectionId(sectionId),
     addItem: (sectionId) => commit(sections.map((section) => (section.id === sectionId ? { ...section, items: [...section.items, newItem()] } : section))),
@@ -248,7 +269,10 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
   const dragEnd = ({ active, over }: DragEndEvent) => {
     if (!editable || !over || active.id === over.id) return;
     if (active.data.current?.type === "section") {
-      commitStructural(arrayMove(sections, sections.findIndex((section) => section.id === active.id), sections.findIndex((section) => section.id === over.id)));
+      const oldIndex = sections.findIndex((section) => section.id === active.id);
+      const newIndex = sections.findIndex((section) => section.id === over.id);
+      if (oldIndex < 0 || newIndex < 0 || oldIndex === newIndex) return;
+      commitStructural(arrayMove(sections, oldIndex, newIndex));
       return;
     }
     if (active.data.current?.type !== "item") return;
@@ -284,7 +308,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
 
   return <div>
     <Button variant="ghost" size="sm" className="mb-3" asChild><Link to="/cadastros/templates"><ArrowLeft aria-hidden="true" />Voltar para formulários</Link></Button>
-    <EditorHeader title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<div className="flex flex-wrap gap-2" data-tour={TOUR.editorAcoes}>{extraActions}{editable ? <><Button variant="outline" disabled={isSaving || Boolean(saveBlocker) || !dirty} onClick={() => triggerSave(false)}><Save aria-hidden="true" />{isSaving ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={isSaving || pendingCount > 0} onClick={() => setPublishOpen(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</div>} />
+    <EditorHeader templateId={templateId} canRename={!isArchived} title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste ou use o menu (⋮) para reordenar seções e questões.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<div className="flex flex-wrap gap-2" data-tour={TOUR.editorAcoes}>{extraActions}{editable ? <><Button variant="outline" disabled={isSaving || Boolean(saveBlocker) || !dirty} onClick={() => triggerSave(false)}><Save aria-hidden="true" />{isSaving ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={isSaving || pendingCount > 0} onClick={() => setPublishOpen(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</div>} />
 
     <div className="mb-6 max-w-sm">
       <Card className="border-status-ok/30 bg-status-ok/10" data-tour={TOUR.editorProtegidas}><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold">Questões protegidas</p><p className="mt-1 font-mono text-2xl font-bold">{confidentialCount} de {totalItems}</p></div><ShieldCheck className="size-8 text-status-ok opacity-80" aria-hidden="true" /></CardContent></Card>
@@ -302,7 +326,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
       <TabsContent value="questoes" data-tour={TOUR.editorQuestoes}>
     {sections.length === 0
       ? <EmptyState icon={ClipboardList} title="O formulário está vazio" description="Adicione a primeira seção para começar a montar o checklist." action={<Button disabled={!editable} onClick={() => commit([newSection()])}><Plus aria-hidden="true" />Adicionar seção</Button>} />
-      : <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={dragEnd}><SortableContext items={sections.map((section) => section.id)} strategy={verticalListSortingStrategy}><div className="space-y-4">{sections.map((section) => <SectionCard key={section.id} section={section} categories={categories} customFields={customFields} targetsFor={(itemId) => jumpTargetsAfter(sections, itemId)} previousFor={(itemId) => itemsBefore(sections, itemId)} disabled={!editable} callbacks={callbacks} />)}</div></SortableContext></DndContext>}
+      : <DndContext sensors={sensors} collisionDetection={editorCollisionDetection} accessibility={{ announcements: editorDndAnnouncements, screenReaderInstructions: EDITOR_SCREEN_READER_INSTRUCTIONS }} onDragEnd={dragEnd}><SortableContext items={sections.map((section) => section.id)} strategy={verticalListSortingStrategy}><div className="space-y-4">{sections.map((section, sectionIndex) => <SectionCard key={section.id} section={section} categories={categories} customFields={customFields} targetsFor={(itemId) => jumpTargetsAfter(sections, itemId)} previousFor={(itemId) => itemsBefore(sections, itemId)} canMoveUp={sectionIndex > 0} canMoveDown={sectionIndex < sections.length - 1} notice={sectionNotice?.sectionId === section.id ? sectionNotice.message : undefined} onDismissNotice={() => setSectionNotice(undefined)} disabled={!editable} callbacks={callbacks} />)}</div></SortableContext></DndContext>}
     {editable ? <div className="mt-4 flex flex-wrap items-center gap-3"><Button variant="outline" onClick={() => commit([...sections, newSection()])}><Plus aria-hidden="true" />Adicionar seção</Button><Badge variant="secondary">{plural(sections.length, "seção", "seções")} · {plural(totalItems, "item", "itens")}</Badge></div> : null}
       </TabsContent>
     </Tabs>

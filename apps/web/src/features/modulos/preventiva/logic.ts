@@ -2,9 +2,10 @@
 import { OpsHttpError } from "../../../lib/ops-api";
 import type {
   AnalysisType, Calculator, CalculatorBody, CalculatorFilter, CalculatorLog, FilterField, FilterOp, IntervalUnit,
-  LastRecordBody, Plan, PlanBody, PlanCategory, PlanPart, PreventiveRow, PreventiveStatus, RulerSettings,
-  RulerSettingsBody, Run, RunStatus, VehicleKind,
+  LastRecordBody, PlanCategory, PlanPart, PreventiveRow, PreventiveStatus, RulerSettings,
+  Plan, PlanBody, RulerSettingsBody, Run, RunStatus, VehicleKind,
 } from "../../../lib/ops/preventive-api";
+import { humanizeCode, VEHICLE_KIND_LABELS as ASSET_VEHICLE_KIND_LABELS } from "../../shared/labels";
 
 /* ---------- situação ---------- */
 
@@ -89,8 +90,28 @@ export function formatRunTime(iso: string): string {
 
 export const RUN_STATUS_LABELS: Record<RunStatus, string> = { success: "Sucesso", error: "Erro", running: "Executando" };
 export const RUN_TRIGGER_LABELS: Record<Run["trigger"], string> = { schedule: "Agendada", manual: "Manual" };
+
+export function runOriginLabel(run: Pick<Run, "trigger"> & { triggered_by_name?: string }): string {
+  if (run.trigger === "manual") {
+    const actor = run.triggered_by_name?.trim();
+    return actor ? `Manual (executada agora por ${actor})` : "Manual";
+  }
+  return "Agendada";
+}
+
 export const runLabel = (run: Run): string =>
-  `${formatRunDate(run.started_at)} ${formatRunTime(run.started_at)} · ${RUN_TRIGGER_LABELS[run.trigger]} · ${RUN_STATUS_LABELS[run.status]}`;
+  `${formatRunDate(run.started_at)} ${formatRunTime(run.started_at)} · ${runOriginLabel(run)} · ${RUN_STATUS_LABELS[run.status]}`;
+
+export function logOriginLabel(
+  log: Pick<CalculatorLog, "run_trigger" | "triggered_by_name">,
+  fallbackRun?: (Pick<Run, "trigger"> & { triggered_by_name?: string }) | null,
+): string {
+  if (log.run_trigger) {
+    return runOriginLabel({ trigger: log.run_trigger, triggered_by_name: log.triggered_by_name });
+  }
+  if (fallbackRun) return runOriginLabel(fallbackRun);
+  return "—";
+}
 
 export const logRuleText = (log: Pick<CalculatorLog, "rule" | "note">): string => log.rule || log.note || "—";
 
@@ -205,7 +226,25 @@ export function localToday(now = new Date()): string {
 
 /* ---------- planos ---------- */
 
-export const VEHICLE_KIND_LABELS: Record<VehicleKind, string> = { tractor: "Cavalo", trailer: "Carreta", light: "Leve" };
+export const VEHICLE_KIND_LABELS: Readonly<Record<string, string>> = {
+  ...ASSET_VEHICLE_KIND_LABELS,
+  light: "Leve",
+};
+
+/** Rótulo legível do tipo de ativo do plano (reaproveita o cadastro de ativos e mantém tipos antigos como "Leve"). */
+export function planVehicleKindLabel(kind: string): string {
+  return VEHICLE_KIND_LABELS[kind] ?? humanizeCode(kind);
+}
+
+/** Opções de tipo de ativo no formulário do plano: a mesma lista do cadastro de ativos; se o plano editado tiver tipo antigo, mantém-no visível. */
+export function planVehicleKindOptions(currentKind: string): { value: VehicleKind; label: string }[] {
+  const base = (Object.entries(ASSET_VEHICLE_KIND_LABELS) as [VehicleKind, string][]).map(([value, label]) => ({ value, label }));
+  if (currentKind && !(currentKind in ASSET_VEHICLE_KIND_LABELS)) {
+    return [{ value: currentKind as VehicleKind, label: planVehicleKindLabel(currentKind) }, ...base];
+  }
+  return base;
+}
+
 export const UNIT_LABELS: Record<IntervalUnit, string> = { km: "KM", days: "Dias", months: "Meses" };
 export const INTERVAL_COLORS = ["#3b82f6", "#22c55e", "#8b5cf6", "#f59e0b"] as const;
 export const ALL_MODELS_LABEL = "Todos os modelos";
@@ -238,7 +277,7 @@ export function groupByModel(plans: readonly Plan[]): ModelGroup[] {
     .map(([key, list]) => ({
       key,
       label: key === "" ? ALL_MODELS_LABEL : key,
-      kinds: [...new Set(list.map((plan) => VEHICLE_KIND_LABELS[plan.vehicle_kind]))],
+      kinds: [...new Set(list.map((plan) => planVehicleKindLabel(plan.vehicle_kind)))],
       plans: list,
     }));
 }

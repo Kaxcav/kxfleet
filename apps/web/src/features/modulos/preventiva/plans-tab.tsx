@@ -2,11 +2,11 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { Badge, Button, EmptyState, Input, Switch } from "ui";
-import { preventiveApi, type Plan } from "../../../lib/ops/preventive-api";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { notify } from "../../shared/notify";
 import { ErrorState } from "../../shared/states";
-import { DELETE_PLAN_TEXT, deleteResultText, errorText, filterPlans, formatIntervals, groupByModel, VEHICLE_KIND_LABELS } from "./logic";
+import { DELETE_PLAN_TEXT, deleteResultText, errorText, filterPlans, formatIntervals, groupByModel, planVehicleKindLabel } from "./logic";
+import { preventiveApi, type Plan } from "../../../lib/ops/preventive-api";
 import { ListSkeleton, PLANS_KEY } from "./shared";
 import { PlanFormDialog } from "./plan-form";
 
@@ -29,7 +29,7 @@ function PlanCard({ plan, canOperate, busy, onEdit, onDuplicate, onDelete, onTog
       </div>
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
         <div className="flex gap-2"><dt className="text-muted-foreground">Intervalo:</dt><dd className="font-medium">{formatIntervals(plan)}{plan.intervals.length > 0 && plan.recurrent ? " (recorrente)" : ""}</dd></div>
-        <div className="flex gap-2"><dt className="text-muted-foreground">Tipo:</dt><dd>{VEHICLE_KIND_LABELS[plan.vehicle_kind]}</dd></div>
+        <div className="flex gap-2"><dt className="text-muted-foreground">Tipo:</dt><dd>{planVehicleKindLabel(plan.vehicle_kind)}</dd></div>
         <div className="flex gap-2"><dt className="text-muted-foreground">Modelo:</dt><dd>{plan.brand_model || "Todos os modelos"}</dd></div>
         <div className="flex gap-2"><dt className="text-muted-foreground">Apontamentos / peças:</dt><dd>{plan.items_count} / {plan.parts_count}</dd></div>
       </dl>

@@ -126,7 +126,7 @@ func TestLigacaoLinksDeOrcamentoEConviteSoGuardamHash(t *testing.T) {
 	require.Empty(t, invites[0].Token, "a listagem não devolve mais o token")
 	_, err = svc.ResolveExternalPortal(ctx, "quote_supplier", inv.Token)
 	require.NoError(t, err)
-	_, err = svc.SubmitExternalPortal(ctx, "quote_supplier", inv.Token, map[string]any{"item_id": acq.Items[0].ID, "unit_price": 9.5, "lead_days": 3})
+	_, err = svc.SubmitExternalPortal(ctx, "quote_supplier", inv.Token, map[string]any{"in_stock": true, "item_id": acq.Items[0].ID, "unit_price": 9.5, "lead_days": 3})
 	require.NoError(t, err)
 
 	// validade: vencido não abre nem aceita proposta
@@ -134,7 +134,7 @@ func TestLigacaoLinksDeOrcamentoEConviteSoGuardamHash(t *testing.T) {
 	require.NoError(t, err)
 	_, err = svc.ResolveExternalPortal(ctx, "quote_supplier", inv.Token)
 	require.ErrorIs(t, err, ops.ErrNotFound)
-	_, err = svc.SubmitExternalPortal(ctx, "quote_supplier", inv.Token, map[string]any{"item_id": acq.Items[0].ID, "unit_price": 8.0, "lead_days": 3})
+	_, err = svc.SubmitExternalPortal(ctx, "quote_supplier", inv.Token, map[string]any{"in_stock": true, "item_id": acq.Items[0].ID, "unit_price": 8.0, "lead_days": 3})
 	require.Error(t, err)
 	view, err = svc.GetInviteLink(ctx, f.scopeA, inv.ID)
 	require.NoError(t, err)

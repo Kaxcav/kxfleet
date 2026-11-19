@@ -5,13 +5,14 @@ import {
   Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, EmptyState,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "ui";
-import { financeApi, type BillDetail, type BillFilter } from "../../../lib/ops/finance-api";
+import { financeApi, type BillDetail, type BillFilter, type FinanceFile } from "../../../lib/ops/finance-api";
 import { useBusinessContext } from "../../shared/api";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { notify } from "../../shared/notify";
 import { ErrorState, formatDateTime, PageSkeleton } from "../../shared/states";
 import { formatCurrency } from "../module-utils";
-import { BILL_FILTERS, billActions, divergenceTone, NF_LABEL, statusTone } from "./finance-logic";
+import { BILL_FILTERS, billActions, divergenceTone, NF_LABEL, nfDownloadFilename, statusTone } from "./finance-logic";
+import { downloadBillNf } from "./manual-nf-api";
 
 /** Aba «Faturas»: Nº de pedido | Fatura | Oficina | OS vinculadas | Valor oficina | Status | Última atualização. */
 export function FaturasTab({ canOperate }: { canOperate: boolean }) {
@@ -43,6 +44,7 @@ function BillDialog({ id, canOperate, onClose }: { id: string; canOperate: boole
   const queryClient = useQueryClient();
   const { tenantId } = useBusinessContext();
   const [confirm, setConfirm] = useState<"pay" | "cancel" | undefined>();
+  const [downloadingKey, setDownloadingKey] = useState<string | undefined>();
   const query = useQuery({ queryKey: ["financeiro-bill", tenantId, id], queryFn: () => financeApi.bill(id) });
   const refresh = (bill: BillDetail) => {
     queryClient.setQueryData(["financeiro-bill", tenantId, id], bill);
@@ -61,6 +63,36 @@ function BillDialog({ id, canOperate, onClose }: { id: string; canOperate: boole
   });
   const bill = query.data;
   const actions = bill ? billActions(bill.status) : undefined;
+
+  const fileRows = (() => {
+    if (!bill) return [];
+    const totalByPurpose = { nf_parts: 0, nf_services: 0 };
+    for (const file of bill.files) totalByPurpose[file.purpose] += 1;
+    const indexByPurpose = { nf_parts: 0, nf_services: 0 };
+    return bill.files.map((file: FinanceFile & { download_name?: string }) => {
+      indexByPurpose[file.purpose] += 1;
+      const filename = nfDownloadFilename(
+        bill.number,
+        file,
+        indexByPurpose[file.purpose],
+        totalByPurpose[file.purpose],
+        bill.files.length,
+      );
+      return { file, filename, rowKey: `${file.origin}-${file.id}` };
+    });
+  })();
+
+  const handleDownload = async (fileId: string, rowKey: string, filename: string) => {
+    if (!bill) return;
+    setDownloadingKey(rowKey);
+    try {
+      await downloadBillNf(bill.id, fileId, filename);
+    } catch (error) {
+      notify.error(error, "Não foi possível baixar a nota fiscal.");
+    } finally {
+      setDownloadingKey(undefined);
+    }
+  };
 
   return <>
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -82,8 +114,8 @@ function BillDialog({ id, canOperate, onClose }: { id: string; canOperate: boole
             <ul className="mt-2 space-y-1">{bill.divergence.lines.map((line) => <li key={line.category}>{line.label}: aprovado {formatCurrency(line.approved)} · nota {line.nf_amount === null ? "não informada" : formatCurrency(line.nf_amount)}{line.difference !== null && line.difference !== 0 ? <span className="text-destructive"> · diferença {formatCurrency(line.difference)}</span> : null}</li>)}</ul></section> : null}
 
           <section aria-label="Notas fiscais"><h3 className="font-medium">Notas fiscais</h3>
-            {bill.files.length === 0 ? <p className="mt-1 text-muted-foreground">Nenhuma nota anexada.</p> : <ul className="mt-2 space-y-1">{bill.files.map((file) => <li key={`${file.origin}-${file.id}`} className="flex flex-wrap items-center gap-2"><span>{NF_LABEL[file.purpose === "nf_parts" ? "parts" : "services"]}{file.os_code ? ` · ${file.os_code}` : " · do lote"}{file.original_name ? ` · ${file.original_name}` : ""}</span>
-              {file.download_url ? <Button asChild size="sm" variant="outline"><a href={file.download_url} target="_blank" rel="noreferrer" download><Download aria-hidden="true" />Baixar</a></Button> : <span className="text-xs text-muted-foreground">Arquivo indisponível agora</span>}</li>)}</ul>}</section>
+            {fileRows.length === 0 ? <p className="mt-1 text-muted-foreground">Nenhuma nota anexada.</p> : <ul className="mt-2 space-y-1">{fileRows.map(({ file, filename, rowKey }) => <li key={rowKey} className="flex flex-wrap items-center gap-2"><span>{NF_LABEL[file.purpose === "nf_parts" ? "parts" : "services"]}{file.os_code ? ` · ${file.os_code}` : " · do lote"}{file.original_name ? ` · ${file.original_name}` : ""}</span>
+              {file.download_url ? <Button type="button" size="sm" variant="outline" disabled={downloadingKey === rowKey} title={`Baixar como ${filename}`} onClick={() => void handleDownload(file.id, rowKey, filename)}><Download aria-hidden="true" />{downloadingKey === rowKey ? "Baixando..." : "Baixar"}</Button> : <span className="text-xs text-muted-foreground">Arquivo indisponível agora</span>}</li>)}</ul>}</section>
 
           {canOperate && actions && (actions.canPay || actions.canCancel) ? <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
             {actions.canCancel ? <Button variant="outline" onClick={() => setConfirm("cancel")}><XCircle aria-hidden="true" />Cancelar fatura</Button> : null}

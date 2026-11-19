@@ -102,7 +102,6 @@ export function QuadroKanban() {
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <div role="group" aria-label="Visão" className="flex gap-1"><Button size="sm" variant="secondary" aria-pressed="true">Kanban</Button></div>
           <div role="group" aria-label="Exibição" className="flex gap-1">
             <Button size="sm" variant={view === "board" ? "secondary" : "outline"} aria-pressed={view === "board"} onClick={() => setView("board")}>Quadro</Button>
             <Button size="sm" variant={view === "list" ? "secondary" : "outline"} aria-pressed={view === "list"} onClick={() => setView("list")}>Lista</Button>

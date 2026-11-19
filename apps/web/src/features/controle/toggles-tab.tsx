@@ -3,7 +3,7 @@ import { SearchX, Search } from "lucide-react";
 import { Button, EmptyState, Input, Label } from "ui";
 import { ToggleCard } from "./toggle-card";
 import {
-  blockedByParent, effectiveValues, EMPTY_FILTER, filterToggles, groupToggles,
+  blockedByParent, effectiveValues, EMPTY_FILTER, filterToggles, groupToggles, parentToggle,
   type Toggle, type ToggleFilter,
 } from "./policy";
 import type { DraftEditor } from "./use-draft-editor";
@@ -64,6 +64,7 @@ export function TogglesTab({ catalog, groups, editor, idPrefix }: TogglesTabProp
                 toggle={toggle}
                 enabled={effective[toggle.id] ?? true}
                 changed={changedIds.has(toggle.id)}
+                parent={parentToggle(toggle, catalog)}
                 blockedBy={blockedByParent(toggle, catalog, effective)}
                 onChange={(value) => editor.setToggle(toggle, value)}
               />

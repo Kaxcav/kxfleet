@@ -10,7 +10,67 @@ import (
 	kxdb "kxfleet/api/internal/platform/db"
 )
 
-// parts_catalog.go — Editar e excluir peça do catálogo (a criação e a listagem ficam em maintenance.go).
+// parts_catalog.go — Cadastrar, editar e excluir peça do catálogo.
+
+func duplicatePartSKUError(sku string) error {
+	sku = strings.TrimSpace(sku)
+	if sku == "" {
+		return friendly("Já existe uma peça com este SKU.")
+	}
+	return friendly("Já existe uma peça com o SKU " + sku + ".")
+}
+
+func normalizeNewPartCatalogItem(in PartCatalogItem) (PartCatalogItem, error) {
+	in.SKU = strings.TrimSpace(in.SKU)
+	in.Name = strings.TrimSpace(in.Name)
+	in.Category = strings.TrimSpace(in.Category)
+	in.Brand = strings.TrimSpace(in.Brand)
+	in.SupplierName = strings.TrimSpace(in.SupplierName)
+	in.NCCategoryCode = strings.TrimSpace(in.NCCategoryCode)
+	if in.SKU == "" {
+		return PartCatalogItem{}, friendly("Informe o código (SKU) da peça.")
+	}
+	if in.Name == "" {
+		return PartCatalogItem{}, friendly("Informe o nome da peça.")
+	}
+	if in.UnitCost < 0 {
+		return PartCatalogItem{}, friendly("O custo unitário deve ser zero ou mais.")
+	}
+	if in.SLAHours < 0 {
+		return PartCatalogItem{}, friendly("O prazo de entrega não pode ser negativo.")
+	}
+	if in.ABCCurve != "A" && in.ABCCurve != "B" && in.ABCCurve != "C" {
+		in.ABCCurve = "C"
+	}
+	return in, nil
+}
+
+// SaveNewPartCatalogItem cadastra uma peça no catálogo devolvendo motivo claro para SKU repetido.
+func (s *Service) SaveNewPartCatalogItem(ctx context.Context, scope kxdb.Scope, in PartCatalogItem) (PartCatalogItem, error) {
+	clean, err := normalizeNewPartCatalogItem(in)
+	if err != nil {
+		return PartCatalogItem{}, err
+	}
+	var out PartCatalogItem
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `
+		  insert into parts_catalog
+		    (tenant_id, sku, name, category, brand, unit_cost, sla_hours, supplier_name, abc_curve, nc_category_code)
+		  values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+		  returning id::text, sku, name, category, brand, unit_cost::float8, sla_hours, supplier_name, abc_curve, nc_category_code`,
+			scope.TenantID.String(), clean.SKU, clean.Name, clean.Category, clean.Brand, clean.UnitCost,
+			clean.SLAHours, clean.SupplierName, clean.ABCCurve, clean.NCCategoryCode,
+		).Scan(&out.ID, &out.SKU, &out.Name, &out.Category, &out.Brand, &out.UnitCost, &out.SLAHours, &out.SupplierName, &out.ABCCurve, &out.NCCategoryCode)
+		if err != nil {
+			if strings.Contains(err.Error(), "violates unique constraint") {
+				return duplicatePartSKUError(clean.SKU)
+			}
+			return mapWriteError(err)
+		}
+		return nil
+	})
+	return out, err
+}
 
 // PartCatalogPatch: só os campos enviados mudam.
 type PartCatalogPatch struct {
@@ -44,8 +104,8 @@ func (s *Service) UpdatePartCatalogItem(ctx context.Context, scope kxdb.Scope, i
 	if in.UnitCost != nil && *in.UnitCost < 0 {
 		return PartCatalogItem{}, friendly("O custo não pode ser negativo.")
 	}
-	if in.SLAHours != nil && *in.SLAHours <= 0 {
-		return PartCatalogItem{}, friendly("O prazo de entrega precisa ser maior que zero.")
+	if in.SLAHours != nil && *in.SLAHours < 0 {
+		return PartCatalogItem{}, friendly("O prazo de entrega não pode ser negativo.")
 	}
 	if in.ABCCurve != nil && *in.ABCCurve != "A" && *in.ABCCurve != "B" && *in.ABCCurve != "C" {
 		return PartCatalogItem{}, friendly("A curva precisa ser A, B ou C.")
@@ -67,7 +127,11 @@ func (s *Service) UpdatePartCatalogItem(ctx context.Context, scope kxdb.Scope, i
 		}
 		if err != nil {
 			if strings.Contains(err.Error(), "violates unique constraint") {
-				return friendly("Já existe uma peça com este código (SKU).")
+				attempted := ""
+				if in.SKU != nil {
+					attempted = *in.SKU
+				}
+				return duplicatePartSKUError(attempted)
 			}
 			return mapWriteError(err)
 		}

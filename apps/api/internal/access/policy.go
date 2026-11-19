@@ -91,15 +91,21 @@ type Change struct {
 	Consequence string
 }
 
-// Diff lista, na ordem do catálogo, as chaves cujo valor no documento muda de a
-// para b. Compara o valor declarado (não o efetivo): religar uma filha cuja mãe
-// segue desligada ainda é uma mudança do rascunho. Ids fora do catálogo são ignorados.
+// Diff lista, na ordem do catálogo, as chaves que mudaram de a para b.
+// Considera o estado efetivo (desligar ou religar a mãe também registra as filhas dependentes no
+// rascunho e no histórico) e preserva mudanças explícitas da filha quando a mãe segue desligada.
+// Ids fora do catálogo são ignorados.
 func Diff(a, b Document) []Change {
+	effA, effB := Effective(a), Effective(b)
 	var out []Change
 	for _, t := range toggles {
-		from, to := a.explicit(t.ID), b.explicit(t.ID)
+		from, to := effA[t.ID], effB[t.ID]
 		if from == to {
-			continue
+			expFrom, expTo := a.explicit(t.ID), b.explicit(t.ID)
+			if expFrom == expTo {
+				continue
+			}
+			from, to = expFrom, expTo
 		}
 		c := Change{ToggleID: t.ID, Label: t.Label, From: from, To: to}
 		if to {

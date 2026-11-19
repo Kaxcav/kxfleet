@@ -7,9 +7,10 @@ import {
 } from "ui";
 import { acquisitionApi, type AcqDetail, type AcqSupplier } from "../../../lib/ops/acquisition-api";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
+import { plural } from "../../shared/labels";
 import { notify } from "../../shared/notify";
 import { formatCurrency } from "../module-utils";
-import { parseDecimal, supplierQuoteLink } from "./acquisition-logic";
+import { parseDecimal, receivedQuotesFromDetail, supplierQuoteLink, validatePartQuantity } from "./acquisition-logic";
 import { useAcqAction, useInvites, usePaymentTerms } from "./use-acquisition";
 
 const NONE = "none";
@@ -17,8 +18,11 @@ const NONE = "none";
 function ItemsCard({ detail, editable }: { detail: AcqDetail; editable: boolean }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", sku: "", quantity: "1", price: "" });
-  const add = useAcqAction(detail.id, (value: typeof form) => acquisitionApi.addItem(detail.id, { name: value.name.trim(), sku: value.sku.trim(), quantity: Math.trunc(parseDecimal(value.quantity)) || 1, reference_price: parseDecimal(value.price) }),
-    { success: "Peça incluída na cotação.", error: "Não foi possível incluir a peça." }, () => { setOpen(false); setForm({ name: "", sku: "", quantity: "1", price: "" }); });
+  const [qtyAttempted, setQtyAttempted] = useState(false);
+  const qtyCheck = validatePartQuantity(form.quantity);
+  const showQtyError = !qtyCheck.ok && (form.quantity.trim() !== "" || qtyAttempted);
+  const add = useAcqAction(detail.id, (value: typeof form & { quantityNumber: number }) => acquisitionApi.addItem(detail.id, { name: value.name.trim(), sku: value.sku.trim(), quantity: value.quantityNumber, reference_price: parseDecimal(value.price) }),
+    { success: "Peça incluída na cotação.", error: "Não foi possível incluir a peça." }, () => { setOpen(false); setForm({ name: "", sku: "", quantity: "1", price: "" }); setQtyAttempted(false); });
   const addButton = <Button size="sm" variant="outline" onClick={() => setOpen(true)}><Plus aria-hidden="true" />Adicionar peça</Button>;
   return <Card>
     <CardHeader><div className="flex flex-wrap items-start justify-between gap-2"><div><CardTitle>Peças da cotação</CardTitle><CardDescription>As peças que os distribuidores vão cotar.</CardDescription></div>{editable ? addButton : null}</div></CardHeader>
@@ -28,17 +32,18 @@ function ItemsCard({ detail, editable }: { detail: AcqDetail; editable: boolean 
         <TableBody>{detail.items.map((item) => <TableRow key={item.id}><TableCell>{item.name}</TableCell><TableCell className="font-mono">{item.sku || "—"}</TableCell><TableCell>{item.quantity}</TableCell><TableCell>{item.reference_price > 0 ? formatCurrency(item.reference_price) : "—"}</TableCell></TableRow>)}</TableBody>
       </Table>}
     </CardContent>
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent>
+    <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setQtyAttempted(false); }}><DialogContent>
       <DialogHeader><DialogTitle>Adicionar peça</DialogTitle><DialogDescription>Inclua uma peça em {detail.code}.</DialogDescription></DialogHeader>
       <div className="space-y-4">
         <div><Label htmlFor="acq-item-name">Nome da peça</Label><Input id="acq-item-name" className="mt-2" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></div>
         <div><Label htmlFor="acq-item-sku">Código (opcional)</Label><Input id="acq-item-sku" className="mt-2 font-mono" value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} /></div>
         <div className="grid grid-cols-2 gap-3">
-          <div><Label htmlFor="acq-item-qty">Qtd</Label><Input id="acq-item-qty" inputMode="numeric" className="mt-2 font-mono" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} /></div>
+          <div><Label htmlFor="acq-item-qty">Qtd</Label><Input id="acq-item-qty" inputMode="numeric" className="mt-2 font-mono" aria-invalid={showQtyError || undefined} aria-describedby={showQtyError ? "acq-item-qty-error" : undefined} value={form.quantity} onChange={(event) => { setForm({ ...form, quantity: event.target.value }); if (qtyAttempted) setQtyAttempted(false); }} />
+            {showQtyError ? <p id="acq-item-qty-error" role="alert" className="mt-1 text-xs text-destructive">{qtyCheck.error}</p> : null}</div>
           <div><Label htmlFor="acq-item-price">Preço de referência (opcional)</Label><Input id="acq-item-price" inputMode="decimal" className="mt-2 font-mono" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></div>
         </div>
       </div>
-      <DialogFooter><Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button disabled={form.name.trim() === "" || add.isPending} onClick={() => add.mutate(form)}>{add.isPending ? "Incluindo…" : "Incluir peça"}</Button></DialogFooter>
+      <DialogFooter><Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button disabled={form.name.trim() === "" || add.isPending} onClick={() => { if (!qtyCheck.ok) { setQtyAttempted(true); return; } add.mutate({ ...form, quantityNumber: qtyCheck.quantity }); }}>{add.isPending ? "Incluindo…" : "Incluir peça"}</Button></DialogFooter>
     </DialogContent></Dialog>
   </Card>;
 }
@@ -150,7 +155,30 @@ function SuppliersCard({ detail }: { detail: AcqDetail }) {
   return <p className="text-sm text-muted-foreground" role="status">{detail.suppliers.length === 0 ? "Nenhum fornecedor convidado ainda." : `${quoted} de ${detail.suppliers.length} fornecedores já enviaram cotação.`}</p>;
 }
 
-/** Fases 1 e 2: peças, convites, cotação digitada e condições por fornecedor. */
+function ReceivedQuotesCard({ detail }: { detail: AcqDetail }) {
+  const received = receivedQuotesFromDetail(detail);
+  if (detail.phase !== "2_quoting" && received.length === 0) return null;
+  return <Card>
+    <CardHeader>
+      <CardTitle>Propostas recebidas</CardTitle>
+      <CardDescription>Consulta das propostas já enviadas pelos fornecedores. A escolha do fornecedor vencedor é feita após enviar para aprovação.</CardDescription>
+    </CardHeader>
+    <CardContent>
+      {received.length === 0 ? <p role="status" className="text-sm text-muted-foreground">Nenhuma proposta recebida ainda.</p> : <div className="overflow-x-auto"><Table>
+        <TableHeader><TableRow><TableHead>Fornecedor</TableHead><TableHead>Peça</TableHead><TableHead>Preço unitário</TableHead><TableHead>Prazo</TableHead><TableHead>Marca</TableHead></TableRow></TableHeader>
+        <TableBody>{received.map((entry) => <TableRow key={entry.key}>
+          <TableCell className="font-medium">{entry.supplierName}</TableCell>
+          <TableCell className="whitespace-normal">{entry.itemName}{entry.sku ? <span className="ml-2 font-mono text-xs text-muted-foreground">{entry.sku}</span> : null}<span className="ml-2 text-xs text-muted-foreground">Qtd {entry.quantity}</span></TableCell>
+          <TableCell className="font-mono">{entry.unavailable ? <span className="font-sans text-muted-foreground">Indisponível</span> : <>{formatCurrency(entry.unitPrice)}<span className="block text-xs text-muted-foreground">Total: {formatCurrency(entry.lineTotal)}</span></>}</TableCell>
+          <TableCell>{entry.unavailable ? "—" : `${plural(entry.leadDays, "dia")} · ${entry.inStock ? "Em estoque" : "Sob encomenda"}`}</TableCell>
+          <TableCell>{entry.brand || "—"}</TableCell>
+        </TableRow>)}</TableBody>
+      </Table></div>}
+    </CardContent>
+  </Card>;
+}
+
+/** Fases 1 e 2: peças, convites, propostas já recebidas, cotação digitada e condições por fornecedor. */
 export function PrepSection({ detail, editable }: { detail: AcqDetail; editable: boolean }) {
   const [quoteOpen, setQuoteOpen] = useState(false);
   return <div className="space-y-6">
@@ -160,6 +188,7 @@ export function PrepSection({ detail, editable }: { detail: AcqDetail; editable:
       <SuppliersCard detail={detail} />
       {editable && detail.items.length > 0 ? <Button size="sm" variant="outline" onClick={() => setQuoteOpen(true)}><Plus aria-hidden="true" />Digitar cotação de fornecedor</Button> : null}
     </div>
+    <ReceivedQuotesCard detail={detail} />
     {editable ? <TermsCard detail={detail} /> : null}
     {editable ? <QuoteDialog detail={detail} open={quoteOpen} onOpenChange={setQuoteOpen} /> : null}
   </div>;

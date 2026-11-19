@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstQuestionError, questionError, type ValidationContext } from "./validation";
+import { firstQuestionError, questionError, sectionQuestionErrors, type ValidationContext } from "./validation";
 import { answer, item, options, schemaOf, text } from "./test-helpers";
 import type { FillFile } from "./types";
 
@@ -101,6 +101,55 @@ describe("regras por tipo", () => {
 
   it("apresentação nunca tem erro", () => {
     expect(questionError(item({ code: "i", type: "intro" }), undefined, ctx())).toBeUndefined();
+  });
+
+  it("numérico aceita só inteiro e valores decimais continuam aceitando vírgula", () => {
+    const inteiro = item({ code: "num", label: "Eixos", type: "number" });
+    expect(questionError(inteiro, answer({ valueNumber: 4, numberInput: "4" }), ctx())).toBeUndefined();
+    expect(questionError(inteiro, answer({ valueNumber: 2.5, numberInput: "2,5" }), ctx())).toBe("Informe um número inteiro (sem vírgula) em “Eixos”.");
+    expect(questionError(inteiro, answer({ valueNumber: null, numberInput: "2,5", numberInvalid: true }), ctx())).toBe("Informe um número inteiro (sem vírgula) em “Eixos”.");
+
+    const dec = item({ code: "dec", label: "Litros", type: "decimal" });
+    expect(questionError(dec, answer({ valueNumber: 2.5, numberInput: "2,5" }), ctx())).toBeUndefined();
+  });
+
+  it("placa/chassi, selecionar placa e ler etiqueta validam formatos esperados", () => {
+    const pc = item({ code: "pc", label: "Placa ou chassi", type: "plate_chassis" });
+    expect(questionError(pc, text("12"), ctx())).toContain("chassi com 17 caracteres");
+    expect(questionError(pc, text("9BWZZZ377VT00425I"), ctx())).toContain("I, O nem Q");
+    expect(questionError(pc, text("ABC1D23"), ctx())).toBeUndefined();
+    expect(questionError(pc, text("9BWZZZ377VT004251"), ctx())).toBeUndefined();
+
+    const sp = item({ code: "sp", label: "Placa", type: "select_plate" });
+    expect(questionError(sp, text("12"), ctx())).toContain("ABC1234");
+    expect(questionError(sp, text("ABC1234"), ctx())).toBeUndefined();
+    expect(questionError(sp, text("ABC1D23"), ctx())).toBeUndefined();
+
+    const etq = item({ code: "etq", label: "Etiqueta", type: "scan_code" });
+    expect(questionError(etq, text("LACRE-12"), ctx())).toBeUndefined();
+  });
+
+  it("itens/peças recusam quantidade menor que 1", () => {
+    const p = item({ code: "p", type: "part_items" });
+    expect(questionError(p, answer({ valueJson: { items: [{ description: "Filtro", quantity: 0.5 }] } }), ctx())).toContain("quantidade mínima de cada item é 1");
+    expect(questionError(p, answer({ valueJson: { items: [{ description: "Filtro", quantity: 1 }] } }), ctx())).toBeUndefined();
+  });
+});
+
+describe("validação por seção", () => {
+  it("devolve todas as questões pendentes da seção atual sem misturar outras seções", () => {
+    const multiSection = {
+      sections: [
+        { code: "s1", label: "Seção 1", items: [item({ code: "q1", type: "text" }), item({ code: "q2", type: "number", label: "Qtd" })] },
+        { code: "s2", label: "Seção 2", items: [item({ code: "q3", type: "text" })] },
+      ],
+    };
+    const errors = sectionQuestionErrors(multiSection, "s1", { q2: answer({ valueNumber: 2.5, numberInput: "2,5" }) }, [], NOW);
+    expect(errors).toEqual({
+      q1: "Questão obrigatória, responda para continuar.",
+      q2: "Informe um número inteiro (sem vírgula) em “Qtd”.",
+    });
+    expect(sectionQuestionErrors(multiSection, "s1", { q1: text("ok"), q2: answer({ valueNumber: 2, numberInput: "2" }) }, [], NOW)).toEqual({});
   });
 });
 

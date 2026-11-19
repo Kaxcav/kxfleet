@@ -309,19 +309,22 @@ func TestAcquisitionSelectionAndTotals(t *testing.T) {
 	pv, err := svc.ResolveExternalPortal(ctx, "quote_supplier", invA.Token)
 	require.NoError(t, err)
 	require.Len(t, pv.Data["payment_terms"], 1)
-	_, err = svc.SubmitExternalPortal(ctx, "quote_supplier", invA.Token, map[string]any{"item_id": d.Items[0].ID, "unit_price": 1.0})
+	_, err = svc.SubmitExternalPortal(ctx, "quote_supplier", invA.Token, map[string]any{"in_stock": true, "item_id": d.Items[0].ID, "unit_price": 1.0})
 	require.ErrorIs(t, err, ops.ErrValidation, "cotação já na aprovação não aceita proposta")
 
 	inv2, err := svc.CreateAcquisitionInvite(ctx, f.scopeA, early.ID, ops.AcquisitionInvite{SupplierName: "Fornecedor Portal"})
 	require.NoError(t, err)
 	_, err = svc.SubmitExternalPortal(ctx, "quote_supplier", inv2.Token, map[string]any{
-		"item_id": early.Items[0].ID, "unit_price": 10.0, "lead_days": 3.0, "freight": -1.0})
+		"in_stock": true,
+		"item_id":  early.Items[0].ID, "unit_price": 10.0, "lead_days": 3.0, "freight": -1.0})
 	require.ErrorIs(t, err, ops.ErrValidation, "frete negativo")
 	_, err = svc.SubmitExternalPortal(ctx, "quote_supplier", inv2.Token, map[string]any{
-		"item_id": early.Items[0].ID, "unit_price": 10.0, "lead_days": 3.0, "payment_term_code": "B-ONLY"})
+		"in_stock": true,
+		"item_id":  early.Items[0].ID, "unit_price": 10.0, "lead_days": 3.0, "payment_term_code": "B-ONLY"})
 	require.ErrorIs(t, err, ops.ErrValidation, "condição de outra empresa não existe aqui")
 	_, err = svc.SubmitExternalPortal(ctx, "quote_supplier", inv2.Token, map[string]any{
-		"item_id": early.Items[0].ID, "unit_price": 10.0, "lead_days": 3.0, "freight": 25.5, "discount": 1.0, "payment_term_code": "30dd"})
+		"in_stock": true,
+		"item_id":  early.Items[0].ID, "unit_price": 10.0, "lead_days": 3.0, "freight": 25.5, "discount": 1.0, "payment_term_code": "30dd"})
 	require.NoError(t, err)
 	pv, err = svc.ResolveExternalPortal(ctx, "quote_supplier", inv2.Token)
 	require.NoError(t, err)
@@ -682,7 +685,7 @@ func TestAcquisitionCancel(t *testing.T) {
 	require.ErrorIs(t, err, ops.ErrValidation)
 	_, err = svc.AddAcquisitionChat(ctx, f.scopeA, d.ID, "internal", "Ana", "oi")
 	require.ErrorIs(t, err, ops.ErrValidation)
-	_, err = svc.SubmitExternalPortal(ctx, "quote_supplier", inv.Token, map[string]any{"item_id": d.Items[0].ID, "unit_price": 1.0})
+	_, err = svc.SubmitExternalPortal(ctx, "quote_supplier", inv.Token, map[string]any{"in_stock": true, "item_id": d.Items[0].ID, "unit_price": 1.0})
 	require.ErrorIs(t, err, ops.ErrValidation)
 
 	// some do quadro, a menos que se peça as canceladas

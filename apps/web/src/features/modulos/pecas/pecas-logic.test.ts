@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { OpsHttpError } from "../../../lib/ops-api";
 import type { PartCatalogItem, PartRequestRow } from "../../../lib/ops/parts-api";
 import {
   addListLine, allowedRequestActions, buildListBody, buildPartBody, buildRejectBody, canOfferPartDelete, canSaveColumns,
   columnsStorageKey, DEFAULT_COLUMNS, describeUsage, emptyListForm, emptyPartForm, filterByTitle, filterParts,
-  filterRequests, loadColumns, normalizeColumns, removeListLine, requestHistory, saveColumns, selectAllColumns,
-  setListLineQuantity, toggleColumn, validateListForm, validatePartForm, validateRejectReason, validateTitle,
+  filterRequests, formatPartCost, loadColumns, normalizeColumns, parsePartCost, parsePartRequestQuantity, partErrorText,
+  partToForm, removeListLine, requestHistory, saveColumns, selectAllColumns, setListLineQuantity, toggleColumn,
+  validateListForm, validatePartForm, validatePartRequestQuantity, validateRejectReason, validateTitle,
   type KeyValueStorage,
 } from "./pecas-logic";
 
@@ -82,6 +84,21 @@ describe("formulário de peça", () => {
     expect(buildPartBody({ ...emptyPartForm(), sku: " A ", name: " B ", unit_cost: "12,5", sla_hours: "24", abc_curve: "A" })).toEqual({
       sku: "A", name: "B", category: "Geral", brand: "", unit_cost: 12.5, sla_hours: 24, supplier_name: "", abc_curve: "A", nc_category_code: "",
     });
+    expect(buildPartBody({ ...emptyPartForm(), sku: "A", name: "B", unit_cost: "1.234,56" }).unit_cost).toBe(1234.56);
+  });
+  it("abre custo unitário com duas casas e vírgula (ex.: 45.9 -> 45,90) e aceita vírgula na gravação", () => {
+    expect(formatPartCost(45.9)).toBe("45,90");
+    expect(formatPartCost(0)).toBe("0,00");
+    expect(partToForm(part({ unit_cost: 45.9 })).unit_cost).toBe("45,90");
+    expect(parsePartCost("45,90")).toBe(45.9);
+    expect(parsePartCost("1.234,50")).toBe(1234.5);
+    expect(Number.isNaN(parsePartCost("45,9,1"))).toBe(true);
+  });
+  it("preserva a mensagem de SKU duplicado vinda do servidor sem vazar erro SQL", () => {
+    expect(partErrorText(new OpsHttpError("Já existe uma peça com o SKU FLT_001.", 409), "Não foi possível salvar a peça."))
+      .toBe("Já existe uma peça com o SKU FLT_001.");
+    expect(partErrorText(new OpsHttpError("pq: duplicate key value violates unique constraint", 500), "Não foi possível salvar a peça."))
+      .not.toMatch(/pq:|unique constraint/);
   });
 });
 
@@ -144,5 +161,14 @@ describe("pedidos de peça", () => {
     const done = request({ status: "received", approved_at: "a", approved_by_name: "Ana", received_at: "b", received_by_name: "Beto" });
     expect(requestHistory(done).map((row) => row.verb)).toEqual(["Aprovada", "Recebida"]);
     expect(requestHistory(request({ status: "rejected", rejected_at: "c", rejected_by_name: "Cris" }))[0]?.by).toBe("Cris");
+  });
+  it("recusa quantidade 0, negativa ou vazia no pedido de peça com aviso claro", () => {
+    expect(validatePartRequestQuantity("0")).toBe("A quantidade mínima é 1.");
+    expect(validatePartRequestQuantity("-3")).toBe("A quantidade mínima é 1.");
+    expect(validatePartRequestQuantity("")).toMatch(/mínimo 1/);
+    expect(validatePartRequestQuantity("2,5")).toMatch(/inteiro/);
+    expect(validatePartRequestQuantity("1")).toBeUndefined();
+    expect(parsePartRequestQuantity("0")).toBeNaN();
+    expect(parsePartRequestQuantity("3")).toBe(3);
   });
 });

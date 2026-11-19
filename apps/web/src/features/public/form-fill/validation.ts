@@ -7,6 +7,7 @@ import {
 } from "./masks";
 import { DEFAULT_LIMITS, filesOf, mediaLimit, mediaMaxMessage, mediaMin, mediaMinMessage } from "./media-rules";
 import { pathAnswersOf } from "./path";
+import { plateChassisError, selectPlateError } from "./plate-chassis";
 import { validEmail } from "./header";
 import type { DraftAnswer, DraftAnswers, FillFile, FormItem, FormSchema, PublicLimits } from "./types";
 
@@ -46,16 +47,24 @@ function numberMessage(label: string): string {
   return `Informe um número válido em “${label}”. Use vírgula ou ponto para decimais.`;
 }
 
+function integerMessage(label: string): string {
+  return `Informe um número inteiro (sem vírgula) em “${label}”.`;
+}
+
 function numericError(item: FormItem, answer: DraftAnswer): string | undefined {
-  if (!validContractNumber(answer.valueNumber, answer.numberInvalid)) return numberMessage(item.label);
-  if (item.type === "rating" && (!Number.isInteger(answer.valueNumber) || answer.valueNumber < 1 || answer.valueNumber > 5)) {
-    return `Escolha uma nota de 1 a 5 em “${item.label}”.`;
-  }
   if (item.type === "number") {
+    if (!validContractNumber(answer.valueNumber, answer.numberInvalid) || !Number.isInteger(answer.valueNumber)) {
+      return integerMessage(item.label);
+    }
     const length = decimalLength(answer.valueNumber);
     const { min_length: min, max_length: max } = item.config ?? {};
     if (min !== undefined && length < min) return minLengthMessage(min);
     if (max !== undefined && length > max) return `“${item.label}” aceita no máximo ${max} caracteres.`;
+    return undefined;
+  }
+  if (!validContractNumber(answer.valueNumber, answer.numberInvalid)) return numberMessage(item.label);
+  if (item.type === "rating" && (!Number.isInteger(answer.valueNumber) || answer.valueNumber < 1 || answer.valueNumber > 5)) {
+    return `Escolha uma nota de 1 a 5 em “${item.label}”.`;
   }
   return undefined;
 }
@@ -67,6 +76,14 @@ function windowMessage(item: FormItem, value: string, now: Date): string | undef
 
 function textError(item: FormItem, answer: DraftAnswer, now: Date): string | undefined {
   const value = answer.valueText ?? "";
+  if (item.type === "plate_chassis") {
+    const problem = plateChassisError(value);
+    if (problem) return problem;
+  }
+  if (item.type === "select_plate") {
+    const problem = selectPlateError(value);
+    if (problem) return problem;
+  }
   if (MIN_LENGTH_TYPES.has(item.type)) {
     const length = runeLength(value);
     const { min_length: min, max_length: max } = item.config ?? {};
@@ -185,4 +202,23 @@ export function firstQuestionError(schema: FormSchema, answers: DraftAnswers, fi
     if (message) return { code: item.code, message };
   }
   return undefined;
+}
+
+/** Erros de todas as questões alcançáveis de uma seção no modo "Por seções" (chave = código da questão). */
+export function sectionQuestionErrors(
+  schema: FormSchema,
+  sectionCode: string,
+  answers: DraftAnswers,
+  files: readonly FillFile[],
+  now: Date = new Date(),
+  limits: PublicLimits = DEFAULT_LIMITS,
+): Record<string, string> {
+  const legacy = isLegacySchema(schema);
+  const errors: Record<string, string> = {};
+  for (const entry of flowEntries(schema, pathAnswersOf(answers))) {
+    if (entry.section.code !== sectionCode) continue;
+    const message = questionError(entry.item, answers[entry.item.code], { files, legacy, now, limits });
+    if (message) errors[entry.item.code] = message;
+  }
+  return errors;
 }

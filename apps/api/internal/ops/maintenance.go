@@ -3,10 +3,13 @@ package ops
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	kxdb "kxfleet/api/internal/platform/db"
 )
@@ -227,6 +230,216 @@ func (s *Service) CreateServiceCenter(ctx context.Context, scope kxdb.Scope, in 
 		return ServiceCenter{}, err
 	}
 	return out, nil
+}
+
+// ServiceCenterUpdateInput reúne os campos cadastrais e os contatos opcionais de edição da oficina.
+type ServiceCenterUpdateInput struct {
+	ServiceCenter
+	ContactEmails *[]string `json:"contact_emails,omitempty"`
+	WhatsApp      *string   `json:"whatsapp,omitempty"`
+}
+
+const (
+	serviceCenterHasOrdersMsg  = "Esta oficina já tem Ordem de Serviço (O.S.) vinculada e não pode ser excluída."
+	serviceCenterHasHistoryMsg = "Esta oficina já possui histórico de orçamento, link ou avaliação e não pode ser excluída."
+)
+
+// ApproveServiceCenter marca a oficina como aprovada (homologated = true) no tenant atual.
+func (s *Service) ApproveServiceCenter(ctx context.Context, scope kxdb.Scope, id string) (ServiceCenter, error) {
+	cid, err := parseID(id)
+	if err != nil {
+		return ServiceCenter{}, err
+	}
+	var out ServiceCenter
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		var updatedID string
+		err := tx.QueryRow(ctx, `
+		  update service_centers
+		     set homologated = true,
+		         updated_at = now()
+		   where id = $1::uuid
+		   returning id::text`, cid).Scan(&updatedID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return mapWriteError(err)
+		}
+		out, err = scanServiceCenter(tx.QueryRow(ctx, serviceCenterSelect+` where sc.id = $1::uuid`, updatedID))
+		return err
+	})
+	if err != nil {
+		return ServiceCenter{}, err
+	}
+	return out, nil
+}
+
+// UpdateServiceCenter altera os dados cadastrais e, quando informados, os contatos da oficina.
+func (s *Service) UpdateServiceCenter(ctx context.Context, scope kxdb.Scope, id string, in ServiceCenterUpdateInput) (ServiceCenter, error) {
+	cid, err := parseID(id)
+	if err != nil {
+		return ServiceCenter{}, err
+	}
+	clean, err := validateServiceCenterInput(in.ServiceCenter)
+	if err != nil {
+		return ServiceCenter{}, err
+	}
+	segments := make([]string, 0, len(clean.Segments))
+	for _, seg := range clean.Segments {
+		if trimmed := strings.TrimSpace(seg); trimmed != "" {
+			segments = append(segments, trimmed)
+		}
+	}
+	if len(segments) == 0 {
+		segments = []string{"Geral"}
+	}
+	clean.Segments = segments
+
+	var emails *[]string
+	if in.ContactEmails != nil {
+		normalized, err := normalizeEmails(*in.ContactEmails)
+		if err != nil {
+			return ServiceCenter{}, err
+		}
+		emails = &normalized
+	}
+	var whats *string
+	if in.WhatsApp != nil {
+		w := strings.TrimSpace(*in.WhatsApp)
+		if err := ValidatePhone(w, false); err != nil {
+			return ServiceCenter{}, err
+		}
+		whats = &w
+	}
+
+	var out ServiceCenter
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		var updatedID string
+		err := tx.QueryRow(ctx, `
+		  update service_centers
+		     set name = $2,
+		         cnpj = $3,
+		         city = $4,
+		         state = $5,
+		         lat = case when $6::float8 = 0 and $7::float8 = 0 then lat else $6 end,
+		         lng = case when $6::float8 = 0 and $7::float8 = 0 then lng else $7 end,
+		         distance_km = case when $8::float8 = 0 then distance_km else $8 end,
+		         segments = $9,
+		         capacity_boxes = case when $10::int <= 0 then capacity_boxes else $10 end,
+		         phone = $11,
+		         updated_at = now()
+		   where id = $1::uuid
+		   returning id::text`,
+			cid, clean.Name, clean.CNPJ, clean.City, clean.State,
+			clean.Lat, clean.Lng, clean.DistanceKM, clean.Segments, clean.CapacityBoxes, clean.Phone,
+		).Scan(&updatedID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return mapWriteError(err)
+		}
+		if emails != nil {
+			if _, err := tx.Exec(ctx, `update service_centers set contact_emails = $2, updated_at = now() where id = $1::uuid`, updatedID, *emails); err != nil {
+				return mapWriteError(err)
+			}
+		}
+		if whats != nil {
+			if _, err := tx.Exec(ctx, `update service_centers set whatsapp = $2, updated_at = now() where id = $1::uuid`, updatedID, *whats); err != nil {
+				return mapWriteError(err)
+			}
+		}
+		out, err = scanServiceCenter(tx.QueryRow(ctx, serviceCenterSelect+` where sc.id = $1::uuid`, updatedID))
+		return err
+	})
+	if err != nil {
+		return ServiceCenter{}, err
+	}
+	return out, nil
+}
+
+// DeleteServiceCenter exclui a oficina quando ela não tem O.S., link, orçamento ou avaliação ligada.
+func (s *Service) DeleteServiceCenter(ctx context.Context, scope kxdb.Scope, id string) error {
+	cid, err := parseID(id)
+	if err != nil {
+		return err
+	}
+	return s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		var name string
+		if err := tx.QueryRow(ctx, `select name from service_centers where id = $1::uuid for update`, cid).Scan(&name); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return err
+		}
+		var hasOrders bool
+		if err := tx.QueryRow(ctx, `select exists (select 1 from service_orders where workshop_id = $1::uuid)`, cid).Scan(&hasOrders); err != nil {
+			return err
+		}
+		if hasOrders {
+			return friendly(serviceCenterHasOrdersMsg)
+		}
+		var hasHistory bool
+		if err := tx.QueryRow(ctx, `
+		  select exists (select 1 from service_order_links where service_center_id = $1::uuid)
+		      or exists (select 1 from service_center_feedback where service_center_id = $1::uuid)
+		      or exists (select 1 from budgets where workshop_id = $1::uuid)`, cid).Scan(&hasHistory); err != nil {
+			return err
+		}
+		if hasHistory {
+			return friendly(serviceCenterHasHistoryMsg)
+		}
+		if _, err := tx.Exec(ctx, `delete from service_centers where id = $1::uuid`, cid); err != nil {
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23503" {
+				return friendly(serviceCenterHasHistoryMsg)
+			}
+			return mapWriteError(err)
+		}
+		return nil
+	})
+}
+
+func (a *API) approveServiceCenter(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	out, err := a.svc.ApproveServiceCenter(r.Context(), p.Scope, chi.URLParam(r, "id"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) updateServiceCenter(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in ServiceCenterUpdateInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.UpdateServiceCenter(r.Context(), p.Scope, chi.URLParam(r, "id"), in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) deleteServiceCenter(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	if err := a.svc.DeleteServiceCenter(r.Context(), p.Scope, chi.URLParam(r, "id")); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // CreateServiceOrder insere uma OS na etapa 'open' e devolve a linha completa já

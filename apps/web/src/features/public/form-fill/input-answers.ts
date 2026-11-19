@@ -1,4 +1,4 @@
-import { currencyFieldText, maskCurrency, parseCurrency, parseDecimalInput } from "./masks";
+import { currencyFieldText, maskCurrency, parseCurrency, parseDecimalInput, parseIntegerInput } from "./masks";
 import type { DraftAnswer, FormItem } from "./types";
 
 // Como o que a pessoa digita vira resposta (e como a resposta volta para o campo). Sem React.
@@ -32,13 +32,13 @@ export function plateText(input: string): string {
 
 const CURRENCY_TYPES = new Set(["currency"]);
 
-/** Resposta numérica a partir do texto digitado (decimal com vírgula ou moeda mascarada). */
+/** Resposta numérica a partir do texto digitado (inteiro em `number`, decimal com vírgula ou moeda mascarada). */
 export function numberAnswer(item: Pick<FormItem, "type">, raw: string): DraftAnswer {
   if (CURRENCY_TYPES.has(item.type)) {
     const masked = maskCurrency(raw);
     return { answer: "ok", valueNumber: parseCurrency(masked), valueText: null, numberInput: masked };
   }
-  const parsed = parseDecimalInput(raw);
+  const parsed = item.type === "number" ? parseIntegerInput(raw) : parseDecimalInput(raw);
   return { answer: "ok", valueNumber: parsed.value, valueText: null, numberInput: raw, numberInvalid: !parsed.valid };
 }
 

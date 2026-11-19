@@ -3,7 +3,8 @@ import type { WorkshopAppointment, WorkshopItem, WorkshopView } from "../../../l
 import type { SetupCategory } from "../../../lib/ops/setup-api";
 import { historyKindLabel } from "./os-logic";
 import {
-  acceptAllAvailable, canAdvanceManually, canCancelLink, canConfirmRegulation, canRate, canRegulate, canRequote, chatAudienceNotice, chatProblem,
+  acceptAllAvailable, canAdvanceManually, canCancelLink, canConfirmRegulation, canRate, canRegulate, canRequote, canSendToWorkshop,
+  chatAudienceNotice, chatProblem,
   configuredCategoryOptions, contactsChanged, emailsProblem, executionLabel, executionProgress, formatFileSize, issueLinkProblem, levelDisplay,
   linkAction, normalizeEmails, outcomeLabel, pendingDecisionsLabel, previousVersions, ratingProblem, requoteProblem, sumByDecision,
   workshopHistoryValue, workshopPhaseLabel, workshopRatingLabel,
@@ -156,9 +157,16 @@ describe("execução", () => {
 });
 
 describe("conversa", () => {
-  it("avisa quem vai ler", () => {
+  it("avisa quem vai ler e explica quando falta o link da oficina", () => {
     expect(chatAudienceNotice(false)).toContain("interna");
     expect(chatAudienceNotice(true)).toContain("A oficina vai ler");
+    expect(chatAudienceNotice(false, { hasWorkshopLink: false })).toContain("gere o link da oficina no detalhe da O.S.");
+    expect(chatAudienceNotice(false, { cancelled: true })).toContain("cancelada");
+  });
+  it("só libera enviar para a oficina com link gerado e O.S. ativa", () => {
+    expect(canSendToWorkshop({ hasWorkshopLink: true, cancelled: false })).toBe(true);
+    expect(canSendToWorkshop({ hasWorkshopLink: false, cancelled: false })).toBe(false);
+    expect(canSendToWorkshop({ hasWorkshopLink: true, cancelled: true })).toBe(false);
   });
   it("valida o texto", () => {
     expect(chatProblem(" ")).toBeDefined();

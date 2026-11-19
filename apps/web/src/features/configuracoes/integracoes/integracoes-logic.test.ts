@@ -2,8 +2,8 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { Integration, IntegrationEventDef, IntegrationPolicy } from "../../../lib/ops/integrations-api";
 import {
-  deliveryStatusLabel, draftFromIntegration, EMPTY_DRAFT, eventsSummary, httpLabel, inputFromDraft, limitsText, prettyBody, retryPolicyText,
-  SIGNATURE_EXAMPLE, SIGNATURE_STEPS, toggleEvent, validateDraft, waitLabel,
+  DELIVERY_STATUS_FILTER, deliveryHttpLabel, deliveryStatusLabel, draftFromIntegration, EMPTY_DRAFT, eventsSummary, httpLabel,
+  inputFromDraft, lastDeliverySummary, limitsText, prettyBody, retryPolicyText, SIGNATURE_EXAMPLE, SIGNATURE_STEPS, toggleEvent, validateDraft, waitLabel,
 } from "./integracoes-logic";
 
 const events: IntegrationEventDef[] = [
@@ -19,16 +19,41 @@ const integration: Integration = {
 };
 const valid = { ...EMPTY_DRAFT, name: "ERP", url: "https://erp.exemplo.com.br/hook", events: ["work_order.created"] };
 
-describe("situação da entrega", () => {
-  it("usa os três rótulos e distingue a fila de uma nova tentativa", () => {
+describe("situação da entrega, fila e filtro", () => {
+  it("usa os rótulos e distingue a fila de envio de uma nova tentativa com hora agendada", () => {
     expect(deliveryStatusLabel({ status: "sent", attempts: 1 })).toBe("Enviado");
     expect(deliveryStatusLabel({ status: "failed", attempts: 6 })).toBe("Falhou");
     expect(deliveryStatusLabel({ status: "pending", attempts: 2 })).toBe("Aguardando nova tentativa");
     expect(deliveryStatusLabel({ status: "pending", attempts: 0 })).toBe("Na fila de envio");
+    expect(
+      deliveryStatusLabel({ status: "pending", attempts: 1, queued: true, next_attempt_at: "2026-11-19T13:42:00Z" }, "America/Sao_Paulo"),
+    ).toBe("Na fila — próxima tentativa às 10:42");
+    expect(
+      deliveryStatusLabel({ status: "pending", attempts: 2, queued: false, next_attempt_at: "2026-11-19T13:45:00Z" }, "America/Sao_Paulo"),
+    ).toBe("Aguardando nova tentativa — próxima às 10:45");
   });
-  it("código HTTP ausente não vira 0", () => {
+  it("oferece 'Na fila de envio' no filtro de situação", () => {
+    expect(DELIVERY_STATUS_FILTER.map((o) => o.value)).toEqual(["all", "sent", "queued", "retrying", "failed"]);
+    expect(DELIVERY_STATUS_FILTER.find((o) => o.value === "queued")?.label).toBe("Na fila de envio");
+  });
+  it("código HTTP na fila explica quando o valor veio da tentativa anterior", () => {
     expect(httpLabel(503)).toBe("503");
     expect(httpLabel(null)).toBe("Sem resposta");
+    expect(deliveryHttpLabel({ status: "pending", status_code: null })).toBe("Ainda não enviado");
+    expect(deliveryHttpLabel({ status: "pending", status_code: 401 })).toBe("401 (tentativa anterior)");
+    expect(deliveryHttpLabel({ status: "failed", status_code: 401 })).toBe("401");
+  });
+  it("marca o envio de teste na coluna Última entrega sem confundir com entrega real", () => {
+    const fmt = () => "19/11/2026, 10:42";
+    expect(lastDeliverySummary({ last_delivery_at: undefined, last_status: undefined }, fmt)).toBeNull();
+    expect(lastDeliverySummary({ last_delivery_at: "2026-11-19T13:42:00Z", last_status: "sent", last_is_test: true }, fmt)).toEqual({
+      badge: "Teste enviado",
+      variant: "outline",
+      dateText: "19/11/2026, 10:42",
+      fullText: "Teste enviado 19/11/2026, 10:42",
+    });
+    expect(lastDeliverySummary({ last_delivery_at: "2026-11-19T13:42:00Z", last_status: "failed", last_is_test: true }, fmt)?.badge).toBe("Teste falhou");
+    expect(lastDeliverySummary({ last_delivery_at: "2026-11-19T13:42:00Z", last_status: "sent", last_is_test: false }, fmt)?.badge).toBe("Enviado");
   });
 });
 

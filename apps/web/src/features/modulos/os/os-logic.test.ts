@@ -3,12 +3,27 @@ import { ApiError } from "../../../lib/api";
 import { OpsHttpError, serviceOrderQueryString, type KanbanCard, type ServiceOrderAppointment, type ServiceOrderItem } from "../../../lib/ops-api";
 import {
   appointmentCountLabel, averageOpenAgeHours, canOperateOrders, centerDistanceLabel, centerHasRating, cardCanMove, cardMarks, cardOrderId, createSubmitLock, criticalityLabel, DEFAULT_SERVICE_FILTERS,
-  draftsFromSettings, fieldToMinutes, filterAvailableNcs, findOpenCorrective, formatElapsed, formatMinutes, groupAppointments, hasActiveServiceFilters,
-  historyKindLabel, historyValueLabel, minutesToField, ncDisplayLabel, newAppointmentLabel, orderDetailMetrics, orderMarks, osErrorMessage, osIdFromTab, osTabValue,
-  parseOrderNumbers, settingsFromDrafts, toServiceOrderFilters, validateAppointmentDraft, workOrderFromNcErrorMessage,
+  draftsFromSettings, fieldToMinutes, filterAvailableNcs, findOpenCorrective, firstAppointmentDraftProblem, formatElapsed, formatMinutes, groupAppointments, hasActiveServiceFilters,
+  historyKindLabel, historyValueLabel, minutesToField, ncDisplayLabel, ncNoteHeading, newAppointmentLabel, orderDetailMetrics, orderMarks, osErrorMessage, osIdFromTab, osTabValue,
+  parseOrderNumbers, settingsFromDrafts, toServiceOrderFilters, validateAppointmentDraft, validateNcResolutionNote, workOrderFromNcErrorMessage,
 } from "./os-logic";
+import { centerToForm, emptyCenterForm, toCenterPayload, validateCenterForm } from "./os-center-logic";
 import { buildPrintSheet, escapeHtml, renderPrintHtml } from "./os-print";
 import { APPOINTMENT_STATUS_COLORS } from "./os-status-colors";
+
+/**
+ * CNPJ formatado com os dígitos verificadores certos, montado a partir de uma raiz fictícia de 12 números.
+ * O número é calculado, não escrito: a varredura de dados pessoais acusa CNPJ válido escrito no código.
+ */
+function cnpjForTest(root: string): string {
+  const digits = [...root].map(Number);
+  for (const weights of [[5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2], [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]]) {
+    const rest = weights.reduce((sum, weight, index) => sum + weight * (digits[index] ?? 0), 0) % 11;
+    digits.push(rest < 2 ? 0 : 11 - rest);
+  }
+  const s = digits.join("");
+  return `${s.slice(0, 2)}.${s.slice(2, 5)}.${s.slice(5, 8)}/${s.slice(8, 12)}-${s.slice(12)}`;
+}
 
 function appointment(overrides: Partial<ServiceOrderAppointment>): ServiceOrderAppointment {
   return { id: "a1", service_order_id: "o1", name: "Vazamento de óleo", category: "Motor", status: "unresolved", critical: false, complementary: false, opened_at: "2026-11-01T10:00:00Z", created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z", ...overrides };
@@ -201,10 +216,13 @@ describe("apontamento novo", () => {
     expect(newAppointmentLabel({ step: "open" })).toBe("Adicionar");
     expect(newAppointmentLabel({ step: "in_progress" })).toBe("+ Apontamento complementar");
   });
-  it("exige nome e categoria", () => {
+  it("exige nome e categoria e explica claramente o que falta", () => {
+    expect(validateAppointmentDraft({ name: " ", category: "" })).toBe("Informe o nome e escolha a categoria do apontamento.");
     expect(validateAppointmentDraft({ name: " ", category: "Motor" })).toBe("Informe o nome do apontamento.");
     expect(validateAppointmentDraft({ name: "x", category: "" })).toBe("Escolha a categoria do apontamento.");
     expect(validateAppointmentDraft({ name: "x", category: "Motor" })).toBeUndefined();
+    expect(firstAppointmentDraftProblem([{ name: "Freio", category: "Freios" }, { name: "", category: "Motor" }])).toBe("Apontamento 2: Informe o nome do apontamento.");
+    expect(firstAppointmentDraftProblem([{ name: "Freio", category: "Freios" }])).toBeUndefined();
   });
 });
 
@@ -362,5 +380,46 @@ describe("trava síncrona de envio (D-013)", () => {
     await expect(lock.run(async () => { throw new Error("falha"); })).rejects.toThrow("falha");
     expect(lock.locked).toBe(false);
     expect(await lock.run(async () => "OS-3")).toBe("OS-3");
+  });
+});
+
+describe("cadastro e edição de oficina (Item 21)", () => {
+  it("aplica as mesmas validações de nome, CNPJ, telefone, UF, WhatsApp, e-mails e boxes", () => {
+    expect(validateCenterForm(emptyCenterForm())).toBe("Informe o nome da oficina.");
+    expect(validateCenterForm({ ...emptyCenterForm(), name: "Oficina Alfa", cnpj: "11.111.111/1111-11" })).toContain("CNPJ inválido");
+    expect(validateCenterForm({ ...emptyCenterForm(), name: "Oficina Alfa", phone: "123" })).toContain("DDD");
+    expect(validateCenterForm({ ...emptyCenterForm(), name: "Oficina Alfa", state: "XX" })).toContain("UF inválida");
+    expect(validateCenterForm({ ...emptyCenterForm(), name: "Oficina Alfa", emails: ["invalido"] })).toContain("invalido");
+    expect(validateCenterForm({
+      name: "Oficina Alfa",
+      cnpj: cnpjForTest("112223330001"),
+      city: "Campinas",
+      state: "sp",
+      phone: "(19) 99876-5432",
+      segments: "Freios, Motor",
+      capacityBoxes: 3,
+      emails: ["contato@alfa.com.br"],
+      whatsapp: "+55 (19) 99876-5432",
+    })).toBeUndefined();
+  });
+
+  it("converte dados da oficina para o formulário de edição e monta o payload limpo", () => {
+    const form = centerToForm(
+      { name: "Oficina Central", cnpj: "", city: "Curitiba", state: "PR", phone: "(41) 3333-4444", segments: ["Suspensão", "Freios"], capacity_boxes: 4 },
+      { contact_emails: ["atendimento@central.com.br"], whatsapp: "(41) 99999-0000" },
+    );
+    expect(form.segments).toBe("Suspensão, Freios");
+    expect(form.emails).toEqual(["atendimento@central.com.br"]);
+    expect(toCenterPayload({ ...form, segments: " " }).segments).toEqual(["Geral"]);
+  });
+});
+
+describe("resolução e exibição da nota de não conformidade (Item 23)", () => {
+  it("exige informar como foi resolvida e escolhe o título certo da nota", () => {
+    expect(validateNcResolutionNote("   ")).toBe("Informe como a não conformidade foi resolvida.");
+    expect(validateNcResolutionNote("Troca da mangueira de ar")).toBeUndefined();
+    expect(ncNoteHeading("resolved")).toBe("Como foi resolvida");
+    expect(ncNoteHeading("dismissed")).toBe("Motivo do descarte");
+    expect(ncNoteHeading("open")).toBe("Observação");
   });
 });

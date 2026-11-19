@@ -51,18 +51,121 @@ export function buildExportFile(template: { name: string; kind: TemplateKind }, 
   return { formato: FILE_FORMAT, versao: FILE_VERSION, name: template.name, kind: template.kind, schema: stripInternalIds(schema) };
 }
 
-/** Versão que vai para o arquivo: o rascunho, se houver; senão a publicada; na falta das duas, a mais nova. */
-export function exportSourceVersion<T extends { version: number; status: string }>(versions: readonly T[]): T | undefined {
+export type ExportTarget = "auto" | "published" | "draft";
+
+export interface ExportChoice {
+  target: "published" | "draft";
+  label: string;
+  pendingLabel: string;
+}
+
+/**
+ * Opções explícitas no menu da linha quando o formulário tem versão publicada E rascunho ao mesmo tempo.
+ * Quando só há uma versão disponível, devolve lista vazia (a tela mostra apenas "Exportar").
+ */
+export function exportMenuChoices(template: { current_version: number; has_draft?: boolean }): ExportChoice[] {
+  if (template.current_version > 0 && template.has_draft) {
+    return [
+      {
+        target: "published",
+        label: `Exportar versão publicada (v${template.current_version})`,
+        pendingLabel: "Exportando versão publicada…",
+      },
+      {
+        target: "draft",
+        label: `Exportar rascunho (v${template.current_version + 1})`,
+        pendingLabel: "Exportando rascunho…",
+      },
+    ];
+  }
+  return [];
+}
+
+/**
+ * Versão que vai para o arquivo:
+ * - `published`: a publicada mais recente;
+ * - `draft`: o rascunho mais recente;
+ * - `auto` (padrão): o rascunho, se houver; senão a publicada; na falta das duas, a mais nova.
+ */
+export function exportSourceVersion<T extends { version: number; status: string }>(
+  versions: readonly T[],
+  target: ExportTarget = "auto",
+): T | undefined {
   const newest = (list: readonly T[]): T | undefined => list.reduce<T | undefined>((best, version) => (!best || version.version > best.version ? version : best), undefined);
+  if (target === "published") return newest(versions.filter((version) => version.status === "published"));
+  if (target === "draft") return newest(versions.filter((version) => version.status === "draft"));
   return newest(versions.filter((version) => version.status === "draft")) ?? newest(versions.filter((version) => version.status === "published")) ?? newest(versions);
 }
 
 export const serializeExportFile = (file: TemplateFile): string => `${JSON.stringify(file, null, 2)}\n`;
 
-/** Nome do arquivo: `<nome>.formulario.json`, sem caracteres que o sistema de arquivos não aceita. */
-export function exportFileName(name: string): string {
+/**
+ * Nome do arquivo: `<nome>.formulario.json` quando sem versão, ou `<nome> - v<N> (rascunho).formulario.json` /
+ * `<nome> - v<N>.formulario.json` dizendo a versão e se é rascunho, sem caracteres proibidos pelo sistema de arquivos.
+ */
+export function exportFileName(name: string, version?: { version: number; status: string }): string {
   const safe = name.replace(/[\\/:*?"<>|\u0000-\u001f]/gu, " ").replace(/\s+/gu, " ").trim().replace(/^\.+/u, "").slice(0, 80).trim();
-  return `${safe || "formulario"}.formulario.json`;
+  const base = safe || "formulario";
+  if (!version) return `${base}.formulario.json`;
+  const suffix = version.status === "draft" ? ` - v${version.version} (rascunho)` : ` - v${version.version}`;
+  return `${base}${suffix}.formulario.json`;
+}
+
+/** Frase do aviso de sucesso informando exatamente qual versão foi exportada e em qual arquivo. */
+export function exportSuccessMessage(templateName: string, version: { version: number; status: string }, fileName: string): string {
+  if (version.status === "draft") {
+    return `Rascunho (v${version.version}) do formulário “${templateName}” exportado no arquivo “${fileName}”.`;
+  }
+  if (version.status === "published") {
+    return `Versão publicada (v${version.version}) do formulário “${templateName}” exportada no arquivo “${fileName}”.`;
+  }
+  return `Versão v${version.version} do formulário “${templateName}” exportada no arquivo “${fileName}”.`;
+}
+
+const normalizeFormName = (value: string): string => value.replace(/\s+/gu, " ").trim().toLocaleLowerCase("pt-BR");
+
+function withImportSuffix(base: string, suffix: string): string {
+  const chars = [...base];
+  const maxBase = MAX_NAME_LENGTH - [...suffix].length;
+  const clipped = chars.length > maxBase ? chars.slice(0, maxBase).join("").trimEnd() : base;
+  return `${clipped}${suffix}`;
+}
+
+/**
+ * Nome atribuído ao formulário importado: se não existir formulário ativo (não arquivado) com o mesmo nome,
+ * mantém o nome do arquivo; se existir, gera "<nome> (importado)", depois "<nome> (importado 2)" etc.,
+ * respeitando sempre o limite de 120 caracteres.
+ */
+export function importedTemplateName(
+  rawName: string,
+  existing: readonly { name: string; status: string }[],
+): string {
+  const clean = rawName.replace(/\s+/gu, " ").trim();
+  const chars = [...clean];
+  const initial = chars.length > MAX_NAME_LENGTH ? chars.slice(0, MAX_NAME_LENGTH).join("").trimEnd() : clean;
+  const taken = new Set(
+    existing
+      .filter((item) => item.status !== "archived")
+      .map((item) => normalizeFormName(item.name)),
+  );
+  if (!taken.has(normalizeFormName(initial))) return initial;
+  const stripped = initial.replace(/\s+\(importado(?:\s+\d+)?\)$/iu, "").trim();
+  const base = [...stripped].length >= 1 ? stripped : initial;
+  const first = withImportSuffix(base, " (importado)");
+  if (!taken.has(normalizeFormName(first))) return first;
+  let n = 2;
+  while (taken.has(normalizeFormName(withImportSuffix(base, ` (importado ${n})`)))) {
+    n += 1;
+  }
+  return withImportSuffix(base, ` (importado ${n})`);
+}
+
+/** Frase do aviso de sucesso da importação, dizendo o nome atribuído ao formulário criado. */
+export function importSuccessMessage(originalName: string, createdName: string): string {
+  if (normalizeFormName(originalName) !== normalizeFormName(createdName)) {
+    return `Já existia um formulário com esse nome: importado como “${createdName}” em rascunho. Revise as pendências antes de publicar.`;
+  }
+  return `Formulário “${createdName}” importado em rascunho. Revise as pendências antes de publicar.`;
 }
 
 export type ParsedImport = { ok: true; name: string; kind: TemplateKind; schema: TemplateSchema } | { ok: false; message: string };

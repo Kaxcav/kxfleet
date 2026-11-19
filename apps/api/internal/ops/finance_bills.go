@@ -228,7 +228,7 @@ func (s *Service) loadBill(ctx context.Context, tx pgx.Tx, id, centerID string, 
 	}
 	d.OrdersCount = len(d.Orders)
 
-	if d.Files, err = s.loadBillFiles(ctx, tx, id); err != nil {
+	if d.Files, err = s.loadBillFiles(ctx, tx, id, d.Number); err != nil {
 		return BillDetail{}, err
 	}
 
@@ -264,14 +264,46 @@ func (s *Service) loadBill(ctx context.Context, tx pgx.Tx, id, centerID string, 
 	return d, nil
 }
 
-// loadBillFiles junta as NF do lote e as que a oficina anexou ao finalizar cada O.S. da fatura.
-func (s *Service) loadBillFiles(ctx context.Context, tx pgx.Tx, billID string) ([]FinanceFile, error) {
-	out := []FinanceFile{}
-	type pending struct {
-		f   FinanceFile
-		key string
+type billFileEntry struct {
+	file FinanceFile
+	key  string
+}
+
+func billFileExt(contentType, originalName string) string {
+	lower := strings.ToLower(strings.TrimSpace(originalName))
+	for _, ext := range []string{"pdf", "xml", "jpg", "jpeg", "png"} {
+		if strings.HasSuffix(lower, "."+ext) {
+			if ext == "jpeg" {
+				return "jpg"
+			}
+			return ext
+		}
 	}
-	var all []pending
+	if ext, ok := wsDocTypes[strings.ToLower(strings.TrimSpace(contentType))]; ok {
+		return ext
+	}
+	return "pdf"
+}
+
+// billFileDownloadName monta o nome legível para baixar a NF da fatura (ex.: nf-001.pdf, nf-001-pecas.pdf).
+func billFileDownloadName(billNumber int, purpose, contentType, originalName string, indexInPurpose, totalInPurpose, totalFiles int) string {
+	ext := billFileExt(contentType, originalName)
+	num := fmt.Sprintf("%03d", billNumber)
+	if totalFiles <= 1 {
+		return fmt.Sprintf("nf-%s.%s", num, ext)
+	}
+	kindSlug := "servicos"
+	if purpose == "nf_parts" {
+		kindSlug = "pecas"
+	}
+	if totalInPurpose <= 1 {
+		return fmt.Sprintf("nf-%s-%s.%s", num, kindSlug, ext)
+	}
+	return fmt.Sprintf("nf-%s-%s-%d.%s", num, kindSlug, indexInPurpose, ext)
+}
+
+func (s *Service) collectBillFiles(ctx context.Context, tx pgx.Tx, billID string, billNumber int) ([]billFileEntry, error) {
+	var all []billFileEntry
 	rows, err := tx.Query(ctx, `
 		select id::text, purpose, content_type, bytes, coalesce(original_name,''), created_at, object_key
 		  from finance_bill_files where bill_id = $1::uuid order by created_at, id`, billID)
@@ -279,14 +311,14 @@ func (s *Service) loadBillFiles(ctx context.Context, tx pgx.Tx, billID string) (
 		return nil, err
 	}
 	for rows.Next() {
-		var p pending
+		var p billFileEntry
 		var at time.Time
-		p.f.Origin = "lot"
-		if err := rows.Scan(&p.f.ID, &p.f.Purpose, &p.f.ContentType, &p.f.Bytes, &p.f.OriginalName, &at, &p.key); err != nil {
+		p.file.Origin = "lot"
+		if err := rows.Scan(&p.file.ID, &p.file.Purpose, &p.file.ContentType, &p.file.Bytes, &p.file.OriginalName, &at, &p.key); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		p.f.CreatedAt = fmtTime(at)
+		p.file.CreatedAt = fmtTime(at)
 		all = append(all, p)
 	}
 	rows.Close()
@@ -307,29 +339,118 @@ func (s *Service) loadBillFiles(ctx context.Context, tx pgx.Tx, billID string) (
 		return nil, err
 	}
 	for rows.Next() {
-		var p pending
+		var p billFileEntry
 		var at time.Time
-		p.f.Origin = "os"
-		if err := rows.Scan(&p.f.ID, &p.f.Purpose, &p.f.ContentType, &p.f.Bytes, &p.f.OriginalName, &at, &p.key, &p.f.OSCode); err != nil {
+		p.file.Origin = "os"
+		if err := rows.Scan(&p.file.ID, &p.file.Purpose, &p.file.ContentType, &p.file.Bytes, &p.file.OriginalName, &at, &p.key, &p.file.OSCode); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		p.f.CreatedAt = fmtTime(at)
+		p.file.CreatedAt = fmtTime(at)
 		all = append(all, p)
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	byPurposeTotal := map[string]int{}
+	for _, p := range all {
+		byPurposeTotal[p.file.Purpose]++
+	}
+	byPurposeIdx := map[string]int{}
+	for i := range all {
+		purpose := all[i].file.Purpose
+		byPurposeIdx[purpose]++
+		all[i].file.DownloadName = billFileDownloadName(
+			billNumber,
+			purpose,
+			all[i].file.ContentType,
+			all[i].file.OriginalName,
+			byPurposeIdx[purpose],
+			byPurposeTotal[purpose],
+			len(all),
+		)
+	}
+	return all, nil
+}
+
+// loadBillFiles junta as NF do lote e as que a oficina anexou ao finalizar cada O.S. da fatura.
+func (s *Service) loadBillFiles(ctx context.Context, tx pgx.Tx, billID string, billNumber int) ([]FinanceFile, error) {
+	all, err := s.collectBillFiles(ctx, tx, billID, billNumber)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]FinanceFile, 0, len(all))
 	for _, p := range all {
 		if s.workshop.Storage != nil {
 			if u, err := s.workshop.Storage.PresignGet(ctx, p.key); err == nil {
-				p.f.DownloadURL = u
+				p.file.DownloadURL = u
 			}
 		}
-		out = append(out, p.f)
+		out = append(out, p.file)
 	}
 	return out, nil
+}
+
+// BillFileDownload é a resposta de download direto de uma NF da fatura, já com nome legível.
+type BillFileDownload struct {
+	Filename    string
+	ContentType string
+	Body        []byte
+	RedirectURL string
+}
+
+// DownloadBillFile baixa a NF da fatura com Content-Disposition amigável (ex.: nf-001.pdf).
+func (s *Service) DownloadBillFile(ctx context.Context, scope kxdb.Scope, billID, fileID string) (BillFileDownload, error) {
+	bid, err := parseID(billID)
+	if err != nil {
+		return BillFileDownload{}, ErrNotFound
+	}
+	fid, err := parseID(fileID)
+	if err != nil {
+		return BillFileDownload{}, ErrNotFound
+	}
+	if s.workshop.Storage == nil {
+		return BillFileDownload{}, wsUnavailable("O armazenamento de arquivos não está disponível agora.")
+	}
+	var target billFileEntry
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		var number int
+		if err := tx.QueryRow(ctx, `select number from finance_bills where id = $1::uuid`, bid).Scan(&number); err != nil {
+			return mapNoRows(err)
+		}
+		items, err := s.collectBillFiles(ctx, tx, bid, number)
+		if err != nil {
+			return err
+		}
+		for _, it := range items {
+			if it.file.ID == fid {
+				target = it
+				return nil
+			}
+		}
+		return ErrNotFound
+	})
+	if err != nil {
+		return BillFileDownload{}, err
+	}
+	if getter, ok := s.workshop.Storage.(interface {
+		GetBytes(ctx context.Context, key string) ([]byte, string, error)
+	}); ok {
+		body, ct, err := getter.GetBytes(ctx, target.key)
+		if err != nil {
+			return BillFileDownload{}, wsUnavailable("Não foi possível baixar a nota fiscal agora. Tente de novo em instantes.")
+		}
+		if ct == "" {
+			ct = target.file.ContentType
+		}
+		return BillFileDownload{Filename: target.file.DownloadName, ContentType: ct, Body: body}, nil
+	}
+	u, err := s.workshop.Storage.PresignGet(ctx, target.key)
+	if err != nil {
+		return BillFileDownload{}, wsUnavailable("Não foi possível baixar a nota fiscal agora. Tente de novo em instantes.")
+	}
+	return BillFileDownload{Filename: target.file.DownloadName, ContentType: target.file.ContentType, RedirectURL: u}, nil
 }
 
 // BillRow é uma linha da lista: Nº de pedido | Fatura | Oficina | OS vinculadas | Valor oficina | Status | Última atualização.

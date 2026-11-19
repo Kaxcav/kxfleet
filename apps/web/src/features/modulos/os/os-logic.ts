@@ -96,8 +96,22 @@ export function newAppointmentLabel(order: Pick<ServiceOrderItem, "step">): stri
 }
 
 export function validateAppointmentDraft(draft: { name: string; category: string }): string | undefined {
-  if (!draft.name.trim()) return "Informe o nome do apontamento.";
-  if (!draft.category.trim()) return "Escolha a categoria do apontamento.";
+  const hasName = draft.name.trim().length > 0;
+  const hasCategory = draft.category.trim().length > 0;
+  if (!hasName && !hasCategory) return "Informe o nome e escolha a categoria do apontamento.";
+  if (!hasName) return "Informe o nome do apontamento.";
+  if (!hasCategory) return "Escolha a categoria do apontamento.";
+  return undefined;
+}
+
+/** Motivo do primeiro apontamento incompleto na Nova O.S., para desligar o botão Criar O.S. com explicação. */
+export function firstAppointmentDraftProblem(drafts: readonly { name: string; category: string }[]): string | undefined {
+  for (let index = 0; index < drafts.length; index += 1) {
+    const draft = drafts[index];
+    if (!draft) continue;
+    const problem = validateAppointmentDraft(draft);
+    if (problem) return drafts.length > 1 ? `Apontamento ${index + 1}: ${problem}` : problem;
+  }
   return undefined;
 }
 
@@ -200,6 +214,18 @@ export function orderDetailMetrics(order: Pick<ServiceOrderItem, "odometer_km" |
 export function ncDisplayLabel(nc: Pick<Nonconformity, "item_code" | "item_label">): string {
   const label = nc.item_label?.trim();
   return label ? label : humanizeCode(nc.item_code);
+}
+
+/** Título da nota da não conformidade conforme a situação. */
+export function ncNoteHeading(status: Nonconformity["status"]): string {
+  if (status === "resolved") return "Como foi resolvida";
+  if (status === "dismissed") return "Motivo do descarte";
+  return "Observação";
+}
+
+/** Exige texto descrevendo como a não conformidade foi resolvida antes de enviar ao servidor. */
+export function validateNcResolutionNote(note: string): string | undefined {
+  return note.trim().length > 0 ? undefined : "Informe como a não conformidade foi resolvida.";
 }
 
 /** Não conformidades abertas e sem O.S. do ativo escolhido. */

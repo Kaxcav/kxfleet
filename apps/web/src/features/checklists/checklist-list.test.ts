@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  answerNumber, bucketForPeriod, buildListQuery, buildSeriesQuery, cursorRangeLabel, defaultPeriod, isQuestionFilterActive,
-  orMissing, periodDays, responsibleOf, questionOptions, seriesLabel, shortCode,
+  answerNumber, bucketForPeriod, buildChecklistSearch, buildListQuery, buildResponsibleOptions, buildSeriesQuery,
+  canUseSeriesTotal, checklistPaginationInfo, clearChecklistSearch, cursorRangeLabel, defaultPeriod,
+  encodeLinkResponder, isContradictoryChecklistFilter, isQuestionFilterActive, matchesLinkResponder,
+  orMissing, parseChecklistSearch, parseResponsibleFilter, periodDays, questionOptions, responsibleOf,
+  seriesLabel, shortCode, sumSeriesTotal,
 } from "./checklist-list";
 import type { EditableSchema } from "../cadastros/template-editor/types";
 
@@ -77,11 +80,43 @@ describe("buildSeriesQuery", () => {
   });
 });
 
-describe("paginação por cursor e utilitários", () => {
-  it("mostra o intervalo sem total", () => {
+describe("paginação por cursor, total e utilitários", () => {
+  it("mostra o intervalo sem total em cursorRangeLabel", () => {
     expect(cursorRangeLabel(0, 20)).toBe("Exibindo 1 - 20");
     expect(cursorRangeLabel(40, 7)).toBe("Exibindo 41 - 47");
     expect(cursorRangeLabel(0, 0)).toBe("Exibindo 0");
+  });
+  it("mostra total exato e Página X de Y quando conhecido ou na última página", () => {
+    expect(checklistPaginationInfo({ page: 1, pageSize: 20, before: 0, shown: 20, hasNext: true, exactTotal: 303 })).toEqual({
+      rangeText: "Exibindo 1 - 20 de 303",
+      pageText: "Página 1 de 16",
+      totalKnown: true,
+      total: 303,
+      totalPages: 16,
+    });
+    expect(checklistPaginationInfo({ page: 2, pageSize: 20, before: 20, shown: 7, hasNext: false })).toEqual({
+      rangeText: "Exibindo 21 - 27 de 27",
+      pageText: "Página 2 de 2",
+      totalKnown: true,
+      total: 27,
+      totalPages: 2,
+    });
+  });
+  it("mostra 'mais de N' e página atual quando há mais páginas sem total do servidor", () => {
+    expect(checklistPaginationInfo({ page: 2, pageSize: 20, before: 20, shown: 20, hasNext: true })).toEqual({
+      rangeText: "Exibindo 21 - 40 de mais de 40",
+      pageText: "Página 2",
+      totalKnown: false,
+    });
+  });
+  it("soma total da série somente quando não há subfiltros exclusivos da tabela", () => {
+    expect(canUseSeriesTotal({ unitId: "u1", templateId: "t1", attention: true })).toBe(true);
+    expect(canUseSeriesTotal({ result: "approved" })).toBe(false);
+    expect(canUseSeriesTotal({ origin: "link" })).toBe(false);
+    expect(canUseSeriesTotal({ linkResponder: "Marcos" })).toBe(false);
+    const points = [{ count: 10, nok_count: 2 }, { count: 5, nok_count: 1 }];
+    expect(sumSeriesTotal(points, false)).toBe(15);
+    expect(sumSeriesTotal(points, true)).toBe(3);
   });
   it("numera respostas com dois dígitos", () => {
     expect(answerNumber(0)).toBe("01");
@@ -107,7 +142,7 @@ describe("questionOptions", () => {
   });
 });
 
-describe("origem do checklist", () => {
+describe("origem do checklist e filtro de responsável pelo link", () => {
   it("envia origin só quando escolhida", () => {
     expect(buildListQuery({}, period, "America/Sao_Paulo", 20).origin).toBeUndefined();
     expect(buildListQuery({ origin: "link" }, period, "America/Sao_Paulo", 20).origin).toBe("link");
@@ -120,5 +155,83 @@ describe("origem do checklist", () => {
     expect(responsibleOf({ inspector_name: "Maria" })).toEqual({ name: "Maria", viaLink: false });
     expect(responsibleOf({ origin: "app", inspector_name: "Maria" })).toEqual({ name: "Maria", viaLink: false });
     expect(responsibleOf({})).toEqual({ name: "--", viaLink: false });
+  });
+  it("inclui quem respondeu pelo link como '<Nome> (pelo link)' sem duplicar e filtra na tela", () => {
+    const options = buildResponsibleOptions(
+      [{ id: "u1", name: "Ana Silva" }],
+      [
+        { origin: "link", responder_name: "Marcos Antunes" },
+        { origin: "link", responder_name: "marcos  antunes " },
+        { origin: "link", responder_name: "Testador QA" },
+        { origin: "app", responder_name: "Ignorado" },
+      ],
+    );
+    expect(options).toEqual([
+      { value: "u1", label: "Ana Silva" },
+      { value: "link:Marcos Antunes", label: "Marcos Antunes (pelo link)" },
+      { value: "link:Testador QA", label: "Testador QA (pelo link)" },
+    ]);
+    expect(parseResponsibleFilter(encodeLinkResponder("Marcos Antunes"))).toEqual({ linkResponder: "Marcos Antunes" });
+    expect(parseResponsibleFilter("u1")).toEqual({ inspectorUserId: "u1" });
+    expect(matchesLinkResponder({ origin: "link", responder_name: "Marcos Antunes" }, "marcos antunes")).toBe(true);
+    expect(matchesLinkResponder({ origin: "app", responder_name: "Marcos Antunes" }, "Marcos Antunes")).toBe(false);
+    expect(buildListQuery({ linkResponder: "Marcos Antunes" }, period, "America/Sao_Paulo", 20)).toMatchObject({
+      origin: "link",
+      inspector_user_id: undefined,
+    });
+    expect(isContradictoryChecklistFilter({ linkResponder: "Marcos Antunes", origin: "app" })).toBe(true);
+  });
+});
+
+describe("endereço (URL) dos filtros de checklists", () => {
+  it("grava e restaura todos os filtros pela URL", () => {
+    const built = buildChecklistSearch(
+      { tenant: "t1", unit: "u1", period: "30d" },
+      {
+        responsible: "link:Marcos Antunes",
+        result: "approved_with_restrictions",
+        templateId: "tpl-1",
+        attention: true,
+        origin: "link",
+        question: { itemCode: "freio", mode: "not_contains", text: "gasto" },
+        pageSize: 50,
+      },
+    );
+    expect(built).toMatchObject({ formulario: "tpl-1", origem: "link", questao: "freio", modo: "not_contains", texto: "gasto", linhas: "50" });
+    expect(parseChecklistSearch(built)).toEqual({
+      responsible: "link:Marcos Antunes",
+      result: "approved_with_restrictions",
+      templateId: "tpl-1",
+      attention: true,
+      origin: "link",
+      question: { itemCode: "freio", mode: "not_contains", text: "gasto" },
+      pageSize: 50,
+    });
+  });
+
+  it("lê parâmetros diretos (?formulario=...&origem=...) e ignora a busca livre de outras telas", () => {
+    expect(parseChecklistSearch({ formulario: "tpl-2", origem: "app", linhas: "100" })).toMatchObject({
+      templateId: "tpl-2",
+      origin: "app",
+      pageSize: 100,
+    });
+    expect(parseChecklistSearch({ q: "ABC1D23", attention: "overdue" })).toEqual({
+      responsible: undefined,
+      result: undefined,
+      templateId: undefined,
+      attention: false,
+      origin: undefined,
+      question: undefined,
+      pageSize: 20,
+    });
+    expect(clearChecklistSearch({ tenant: "t1", unit: "u1", period: "30d", result: "rejected", formulario: "tpl-1" }, 50)).toEqual({
+      tenant: "t1",
+      unit: "u1",
+      period: "30d",
+      from: undefined,
+      to: undefined,
+      tour: undefined,
+      linhas: "50",
+    });
   });
 });

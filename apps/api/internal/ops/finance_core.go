@@ -135,6 +135,7 @@ type FinanceFile struct {
 	ContentType  string `json:"content_type"`
 	Bytes        int    `json:"bytes"`
 	OriginalName string `json:"original_name,omitempty"`
+	DownloadName string `json:"download_name,omitempty"`
 	CreatedAt    string `json:"created_at"`
 	DownloadURL  string `json:"download_url,omitempty"`
 }
@@ -195,21 +196,23 @@ func (s *Service) presignFinanceFiles(ctx context.Context, tx pgx.Tx, scope kxdb
 		}
 		key := fmt.Sprintf("t/%s/fin/%s/%s.%s", scope.TenantID, centerID, sha, ext)
 		var (
-			id, ct, purpose, billStatus string
-			size                        int
+			id, existingKey, ct, purpose, billStatus string
+			size                                     int
 		)
 		err = tx.QueryRow(ctx, `
-			select f.id::text, f.content_type, f.bytes, f.purpose, coalesce(b.status,'')
+			select f.id::text, f.object_key, f.content_type, f.bytes, f.purpose, coalesce(b.status,'')
 			  from finance_bill_files f left join finance_bills b on b.id = f.bill_id
-			 where f.service_center_id = $1::uuid and f.sha256 = $2`, centerID, raw).Scan(&id, &ct, &size, &purpose, &billStatus)
+			 where f.service_center_id = $1::uuid and f.sha256 = $2`, centerID, raw).Scan(&id, &existingKey, &ct, &size, &purpose, &billStatus)
 		switch {
 		case err == nil:
-			if ct != f.ContentType || size != f.Bytes || purpose != f.Purpose {
-				return nil, friendly("Este arquivo já foi registrado com outro tipo, tamanho ou finalidade.")
+			sameMeta := ct == f.ContentType && size == f.Bytes
+			if !sameMeta || !isCompatibleWorkshopPurpose(purpose, f.Purpose) {
+				return nil, friendly(duplicateWorkshopFileMessage(purpose, f.Purpose, sameMeta))
 			}
 			if billStatus != "" && billStatus != "cancelled" {
 				return nil, friendly("Este arquivo já foi usado em outra fatura.")
 			}
+			key = existingKey
 		case errors.Is(err, pgx.ErrNoRows):
 			if unattached >= finMaxUnattached {
 				return nil, friendly("Há arquivos demais enviados e ainda sem fatura. Concilie ou tente mais tarde.")
@@ -253,13 +256,13 @@ func (s *Service) checkFinanceFileIDs(ctx context.Context, tx pgx.Tx, centerID s
 			continue
 		}
 		seen[id] = true
-		var key, billStatus string
+		var key, gotPurpose, billStatus string
 		var size int
 		err = tx.QueryRow(ctx, `
-			select f.object_key, f.bytes, coalesce(b.status,'')
+			select f.object_key, f.bytes, f.purpose, coalesce(b.status,'')
 			  from finance_bill_files f left join finance_bills b on b.id = f.bill_id
-			 where f.id = $1::uuid and f.service_center_id = $2::uuid and f.purpose = $3`, id, centerID, purpose).Scan(&key, &size, &billStatus)
-		if errors.Is(err, pgx.ErrNoRows) {
+			 where f.id = $1::uuid and f.service_center_id = $2::uuid`, id, centerID).Scan(&key, &size, &gotPurpose, &billStatus)
+		if errors.Is(err, pgx.ErrNoRows) || !isCompatibleWorkshopPurpose(gotPurpose, purpose) {
 			return nil, friendly("Arquivo inválido em " + label + ": envie de novo.")
 		}
 		if err != nil {

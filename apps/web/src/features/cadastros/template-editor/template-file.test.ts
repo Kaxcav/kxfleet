@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildExportFile, exportFileName, exportSourceVersion, FILE_FORMAT, MAX_FILE_BYTES, parseImportText, serializeExportFile, stripInternalIds } from "./template-file";
+import {
+  buildExportFile, exportFileName, exportMenuChoices, exportSourceVersion, exportSuccessMessage,
+  FILE_FORMAT, importedTemplateName, importSuccessMessage, MAX_FILE_BYTES, parseImportText,
+  serializeExportFile, stripInternalIds,
+} from "./template-file";
 import { listProblems, fromSchema } from "./schema";
 import type { EditableSchema, TemplateSchema } from "./types";
 
@@ -46,6 +50,19 @@ describe("exportar", () => {
     expect(exportFileName("  ...  ")).toBe("formulario.formulario.json");
     expect(exportFileName("x".repeat(200))).toBe(`${"x".repeat(80)}.formulario.json`);
   });
+
+  it("nome do arquivo com versão: informa número da versão e quando é rascunho", () => {
+    expect(exportFileName("Pré-viagem", { version: 1, status: "published" })).toBe("Pré-viagem - v1.formulario.json");
+    expect(exportFileName("Pré-viagem", { version: 2, status: "draft" })).toBe("Pré-viagem - v2 (rascunho).formulario.json");
+    expect(exportFileName("Cavalo / carreta?", { version: 3, status: "draft" })).toBe("Cavalo carreta - v3 (rascunho).formulario.json");
+  });
+
+  it("aviso de sucesso da exportação diz se foi rascunho ou versão publicada", () => {
+    expect(exportSuccessMessage("Pré-viagem", { version: 1, status: "published" }, "Pré-viagem - v1.formulario.json"))
+      .toBe("Versão publicada (v1) do formulário “Pré-viagem” exportada no arquivo “Pré-viagem - v1.formulario.json”.");
+    expect(exportSuccessMessage("Pré-viagem", { version: 2, status: "draft" }, "Pré-viagem - v2 (rascunho).formulario.json"))
+      .toBe("Rascunho (v2) do formulário “Pré-viagem” exportado no arquivo “Pré-viagem - v2 (rascunho).formulario.json”.");
+  });
 });
 
 describe("versão exportada", () => {
@@ -55,6 +72,57 @@ describe("versão exportada", () => {
     expect(exportSourceVersion([v(2, "published"), v(1, "superseded")])).toStrictEqual(v(2, "published"));
     expect(exportSourceVersion([v(1, "superseded"), v(4, "superseded")])).toStrictEqual(v(4, "superseded"));
     expect(exportSourceVersion([])).toBeUndefined();
+  });
+
+  it("permite escolher explicitamente a publicada ou o rascunho", () => {
+    const list = [v(2, "draft"), v(1, "published")];
+    expect(exportSourceVersion(list, "published")).toStrictEqual(v(1, "published"));
+    expect(exportSourceVersion(list, "draft")).toStrictEqual(v(2, "draft"));
+  });
+
+  it("menu de exportação oferece escolha só quando há publicada e rascunho ao mesmo tempo", () => {
+    expect(exportMenuChoices({ current_version: 0, has_draft: true })).toStrictEqual([]);
+    expect(exportMenuChoices({ current_version: 2, has_draft: false })).toStrictEqual([]);
+    expect(exportMenuChoices({ current_version: 1, has_draft: true }).map((item) => item.label)).toStrictEqual([
+      "Exportar versão publicada (v1)",
+      "Exportar rascunho (v2)",
+    ]);
+  });
+});
+
+describe("nome do formulário importado", () => {
+  const active = (name: string) => ({ name, status: "active" });
+  const archived = (name: string) => ({ name, status: "archived" });
+
+  it("mantém o nome original quando não existe homônimo ativo (ignora arquivados)", () => {
+    expect(importedTemplateName("Pré-viagem", [])).toBe("Pré-viagem");
+    expect(importedTemplateName("Pré-viagem", [archived("Pré-viagem")])).toBe("Pré-viagem");
+    expect(importSuccessMessage("Pré-viagem", "Pré-viagem")).toContain("Formulário “Pré-viagem” importado em rascunho.");
+  });
+
+  it("acrescenta (importado), (importado 2), (importado 3) quando já existe ativo com mesmo nome", () => {
+    const first = importedTemplateName("QA Claude", [active("QA Claude")]);
+    expect(first).toBe("QA Claude (importado)");
+    const second = importedTemplateName("QA Claude", [active("QA Claude"), active(first)]);
+    expect(second).toBe("QA Claude (importado 2)");
+    const third = importedTemplateName("QA Claude", [active("QA Claude"), active(first), active(second)]);
+    expect(third).toBe("QA Claude (importado 3)");
+    expect(importSuccessMessage("QA Claude", first)).toContain("“QA Claude (importado)”");
+  });
+
+  it("compara sem diferenciar maiúsculas e reaproveita a base se o arquivo já tinha (importado)", () => {
+    expect(importedTemplateName("pré-viagem", [active("Pré-viagem")])).toBe("pré-viagem (importado)");
+    expect(importedTemplateName("Pré-viagem (importado)", [active("Pré-viagem (importado)")])).toBe("Pré-viagem (importado 2)");
+  });
+
+  it("nunca ultrapassa 120 caracteres mesmo com acentos e múltiplas importações", () => {
+    const long = "á".repeat(120);
+    const first = importedTemplateName(long, [active(long)]);
+    expect([...first]).toHaveLength(120);
+    expect(first.endsWith(" (importado)")).toBe(true);
+    const second = importedTemplateName(long, [active(long), active(first)]);
+    expect([...second]).toHaveLength(120);
+    expect(second.endsWith(" (importado 2)")).toBe(true);
   });
 });
 

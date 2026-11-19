@@ -4,7 +4,8 @@ import { formLinkApi } from "./api";
 import { AUTO_ADVANCE_DELAY_MS, autoAdvances } from "./choice-ui";
 import { clearDraft, hasWorkInProgress, loadDraft, saveDraft, type DraftStorage, type FillDraft } from "./draft-store";
 import {
-  firstStep, nextStep, previousStep, progressPercent, stepAfterPreviewEdit, type FlowStep,
+  firstStep, nextStep, normalizeStepForMode, presentationMode, previousStep, progressPercent, stepAfterPreviewEdit,
+  type FlowStep, type PresentationMode,
 } from "./flow";
 import { headerError, headerFieldsOf, responderError, type ResponderField } from "./header";
 import { isLegacySchema, requiresFinalSignature } from "./item-types";
@@ -13,7 +14,9 @@ import { pathAnswersOf } from "./path";
 import { classifySubmitError, type SubmitFailure } from "./submit-outcome";
 import type { DraftAnswer, FormItem, PublicReadyForm, Responder, SubmitResult } from "./types";
 import { useFileUploads, type FileUploads } from "./use-file-uploads";
-import { firstQuestionError, questionError } from "./validation";
+import { firstQuestionError, questionError, sectionQuestionErrors } from "./validation";
+
+const EMPTY_SECTION_ERRORS: Readonly<Record<string, string>> = {};
 
 export type SubmitState =
   | { status: "idle" }
@@ -30,6 +33,7 @@ export interface FillSessionOptions {
 
 export interface FillSession {
   started: boolean;
+  mode: PresentationMode;
   step: FlowStep;
   progress: number;
   canGoBack: boolean;
@@ -38,7 +42,10 @@ export interface FillSession {
   headerValues: Record<string, string>;
   answers: Readonly<Record<string, DraftAnswer>>;
   uploads: FileUploads;
+  plates: readonly string[] | undefined;
   stepError: string | undefined;
+  sectionErrors: Readonly<Record<string, string>>;
+  focusItemCode: string | undefined;
   startError: { field: ResponderField | "header"; code?: string; message: string } | undefined;
   submit: SubmitState;
   /** Quantos arquivos do rascunho recarregado precisam ser anexados de novo. */
@@ -48,9 +55,11 @@ export interface FillSession {
   setHeaderValue(code: string, value: string): void;
   start(): void;
   setAnswer(item: FormItem, answer: DraftAnswer): void;
-  /** Escolha com auto-avanço (Sim/Não e Lista): grava e, 100 ms depois, confirma e avança. */
+  /** Escolha com auto-avanço no modo uma questão por vez (Sim/Não e Lista). */
   chooseAndAdvance(item: FormItem, answer: DraftAnswer): void;
   confirm(item: FormItem): void;
+  /** Valida a seção inteira no modo "Por seções"; devolve o código da 1ª questão inválida, ou undefined ao avançar. */
+  confirmSection(sectionCode: string): string | undefined;
   confirmSignature(): void;
   back(): void;
   openFromPreview(code: string, previewCode: string): void;
@@ -70,6 +79,7 @@ function browserStorage(): DraftStorage | undefined {
 
 export function useFillSession({ token, form, getReceipt, onReceiptLost }: FillSessionOptions): FillSession {
   const schema = form.form.schema;
+  const mode = useMemo(() => presentationMode(schema), [schema]);
   const withSignature = requiresFinalSignature(schema);
   const legacy = useMemo(() => isLegacySchema(schema), [schema]);
   const fields = useMemo(() => headerFieldsOf(schema, form.header_fields), [schema, form.header_fields]);
@@ -81,10 +91,14 @@ export function useFillSession({ token, form, getReceipt, onReceiptLost }: FillS
   const [responder, setResponder] = useState<Responder>(initial?.responder ?? { name: "", email: "", phone: "" });
   const [headerValues, setHeaderValues] = useState<Record<string, string>>(initial?.headerValues ?? {});
   const [answers, setAnswers] = useState<Record<string, DraftAnswer>>(initial?.answers ?? {});
-  const [step, setStep] = useState<FlowStep>(initial?.step ?? { kind: "final" });
+  const [step, setStep] = useState<FlowStep>(() =>
+    initial ? normalizeStepForMode(schema, pathAnswersOf(initial.answers), withSignature, initial.step, mode) : { kind: "final" },
+  );
   const [returnTo, setReturnTo] = useState<string>();
+  const [focusItemCode, setFocusItemCode] = useState<string>();
   // O aviso vale para os arquivos daquele momento: anexar ou remover um arquivo o desfaz.
   const [stepProblem, setStepProblem] = useState<{ message: string; fileCount: number }>();
+  const [sectionProblem, setSectionProblem] = useState<{ errors: Record<string, string>; fileCount: number }>();
   const [startError, setStartError] = useState<FillSession["startError"]>();
   const [submit, setSubmit] = useState<SubmitState>({ status: "idle" });
   const answersRef = useRef(answers);
@@ -94,6 +108,9 @@ export function useFillSession({ token, form, getReceipt, onReceiptLost }: FillS
   const { getFiles } = uploads;
   const setStepError = (message: string | undefined) => setStepProblem(message ? { message, fileCount: getFiles().length } : undefined);
   const stepError = stepProblem && stepProblem.fileCount === uploads.files.length ? stepProblem.message : undefined;
+  const sectionErrors = sectionProblem && sectionProblem.fileCount === uploads.files.length
+    ? sectionProblem.errors
+    : EMPTY_SECTION_ERRORS;
   useEffect(() => { answersRef.current = answers; });
 
   // --- Rascunho local ---
@@ -127,7 +144,15 @@ export function useFillSession({ token, form, getReceipt, onReceiptLost }: FillS
 
   const pathNow = (current: Readonly<Record<string, DraftAnswer>>) => pathAnswersOf(current);
   const progress = progressPercent(schema, step, withSignature);
-  const canGoBack = previousStep(schema, pathNow(answers), withSignature, step) !== undefined;
+  const canGoBack = previousStep(schema, pathNow(answers), withSignature, step, mode) !== undefined;
+
+  const clearItemSectionError = (itemCode: string) => {
+    setSectionProblem((previous) => {
+      if (!previous || !(itemCode in previous.errors)) return previous;
+      const rest = Object.fromEntries(Object.entries(previous.errors).filter(([code]) => code !== itemCode));
+      return Object.keys(rest).length > 0 ? { errors: rest, fileCount: previous.fileCount } : undefined;
+    });
+  };
 
   const start = (() => {
     const problem = responderError(responder);
@@ -137,11 +162,12 @@ export function useFillSession({ token, form, getReceipt, onReceiptLost }: FillS
     setStartError(undefined);
     if (!started) setStartedAt(new Date().toISOString());
     setStarted(true);
-    if (!initial || !initial.started) setStep(firstStep(schema, pathNow(answers), withSignature));
+    if (!initial || !initial.started) setStep(firstStep(schema, pathNow(answers), withSignature, mode));
   });
 
   const setAnswer = ((item: FormItem, answer: DraftAnswer) => {
     setStepError(undefined);
+    clearItemSectionError(item.code);
     setAnswers((previous) => ({ ...previous, [item.code]: answer }));
   });
 
@@ -152,7 +178,7 @@ export function useFillSession({ token, form, getReceipt, onReceiptLost }: FillS
     const path = pathNow(current);
     const target = returnTo !== undefined
       ? stepAfterPreviewEdit(schema, path, withSignature, item.code, returnTo)
-      : nextStep(schema, path, withSignature, { kind: "item", code: item.code });
+      : nextStep(schema, path, withSignature, { kind: "item", code: item.code }, mode);
     setReturnTo(undefined);
     setStep(target);
     return true;
@@ -160,12 +186,27 @@ export function useFillSession({ token, form, getReceipt, onReceiptLost }: FillS
 
   const confirm = ((item: FormItem) => { goForward(item, answersRef.current); });
 
+  const confirmSection = ((sectionCode: string): string | undefined => {
+    const currentFiles = getFiles();
+    const errors = sectionQuestionErrors(schema, sectionCode, answersRef.current, currentFiles, new Date(), form.limits);
+    const firstCode = Object.keys(errors)[0];
+    if (firstCode) {
+      setSectionProblem({ errors, fileCount: currentFiles.length });
+      return firstCode;
+    }
+    setSectionProblem(undefined);
+    setFocusItemCode(undefined);
+    setStep(nextStep(schema, pathNow(answersRef.current), withSignature, { kind: "section", code: sectionCode }, mode));
+    return undefined;
+  });
+
   const chooseAndAdvance = ((item: FormItem, answer: DraftAnswer) => {
     const next = { ...answersRef.current, [item.code]: answer };
     answersRef.current = next;
     setAnswers(next);
     setStepError(undefined);
-    if (!autoAdvances(item, (answer.valueOptions?.length ?? 0) > 0) || advancing.current) return;
+    clearItemSectionError(item.code);
+    if (mode === "sections" || !autoAdvances(item, (answer.valueOptions?.length ?? 0) > 0) || advancing.current) return;
     advancing.current = true;
     window.setTimeout(() => {
       advancing.current = false;
@@ -184,20 +225,34 @@ export function useFillSession({ token, form, getReceipt, onReceiptLost }: FillS
 
   const back = (() => {
     setStepError(undefined);
+    setSectionProblem(undefined);
+    setFocusItemCode(undefined);
     setReturnTo(undefined);
-    const previous = previousStep(schema, pathNow(answersRef.current), withSignature, step);
+    const previous = previousStep(schema, pathNow(answersRef.current), withSignature, step, mode);
     if (previous) setStep(previous);
   });
 
   const openFromPreview = ((code: string, previewCode: string) => {
     setStepError(undefined);
+    setSectionProblem(undefined);
+    if (mode === "sections") {
+      setFocusItemCode(code);
+      setStep(normalizeStepForMode(schema, pathNow(answersRef.current), withSignature, { kind: "item", code }, mode));
+      return;
+    }
     setReturnTo(previewCode);
     setStep({ kind: "item", code });
   });
 
   const goTo = ((code: string) => {
     setStepError(undefined);
+    setSectionProblem(undefined);
     setReturnTo(undefined);
+    if (mode === "sections") {
+      setFocusItemCode(code);
+      setStep(normalizeStepForMode(schema, pathNow(answersRef.current), withSignature, { kind: "item", code }, mode));
+      return;
+    }
     setStep({ kind: "item", code });
   });
 
@@ -223,11 +278,13 @@ export function useFillSession({ token, form, getReceipt, onReceiptLost }: FillS
   const dismissFailure = () => setSubmit({ status: "idle" });
 
   return {
-    started, step, progress, canGoBack, withSignature, responder, headerValues, answers, uploads, stepError, startError, submit,
+    started, mode, step, progress, canGoBack, withSignature, responder, headerValues, answers, uploads,
+    plates: form.fleet_plates,
+    stepError, sectionErrors, focusItemCode, startError, submit,
     lostFiles: initial?.pendingFiles ?? 0,
     restored: initial !== undefined && initial.started,
     setResponder: (next) => { if (startError) setStartError(undefined); setResponder(next); },
     setHeaderValue: (code, value) => { if (startError) setStartError(undefined); setHeaderValues((previous) => ({ ...previous, [code]: value })); },
-    start, setAnswer, chooseAndAdvance, confirm, confirmSignature, back, openFromPreview, goTo, send, dismissFailure,
+    start, setAnswer, chooseAndAdvance, confirm, confirmSection, confirmSignature, back, openFromPreview, goTo, send, dismissFailure,
   };
 }

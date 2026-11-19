@@ -10,6 +10,7 @@ import { useBusinessContext } from "../../shared/api";
 import { ErrorState, formatDateTime, PageSkeleton } from "../../shared/states";
 import { formatCurrency } from "../module-utils";
 import { ConciliarDialog } from "./conciliar-dialog";
+import { conciliarButtonBlock } from "./finance-logic";
 
 /** Aba «Não conciliados»: O.S. finalizadas pela oficina e ainda sem fatura, por oficina. */
 export function NaoConciliadosTab({ canOperate }: { canOperate: boolean }) {
@@ -34,9 +35,13 @@ export function NaoConciliadosTab({ canOperate }: { canOperate: boolean }) {
     <div className="max-w-sm"><Label htmlFor="pending-search">Buscar por O.S. ou placa</Label><div className="relative mt-2"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input id="pending-search" className="pl-9" maxLength={60} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Ex.: OS-2026-0004 ou ABC1D23" /></div></div>
     {workshops.length === 0 ? <EmptyState icon={Handshake} title={search.trim() ? "Nenhuma O.S. encontrada" : "Nada para conciliar"} description={search.trim() ? "Tente outro número de O.S. ou outra placa." : "Quando uma oficina finalizar os serviços de uma O.S., ela aparece aqui para conciliar."} /> : workshops.map((workshop) => {
       const checked = selected[workshop.workshop_id] ?? [];
+      const blockReason = conciliarButtonBlock(checked.length);
       return <Card key={workshop.workshop_id}>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-3"><CardTitle>{workshop.workshop_name}</CardTitle>
-          {canOperate ? <div className="flex gap-2"><Button size="sm" onClick={() => setDialog({ workshopId: workshop.workshop_id, ids: checked })}>Conciliar{checked.length > 0 ? ` (${checked.length})` : ""}</Button></div> : null}
+          {canOperate ? <div className="flex flex-wrap items-center gap-2">
+            {blockReason ? <span className="text-xs text-muted-foreground">{blockReason}</span> : null}
+            <Button size="sm" disabled={Boolean(blockReason)} title={blockReason ?? undefined} onClick={() => setDialog({ workshopId: workshop.workshop_id, ids: checked })}>Conciliar{checked.length > 0 ? ` (${checked.length})` : ""}</Button>
+          </div> : null}
         </CardHeader>
         <CardContent>
           <section aria-label={`Totais de ${workshop.workshop_name}`} className="mb-4 grid gap-3 sm:grid-cols-3">

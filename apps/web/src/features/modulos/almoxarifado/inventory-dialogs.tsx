@@ -3,11 +3,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { Alert, AlertDescription, Badge, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "ui";
 import { stockApi, type StockApplication, type StockItemDetail, type StockLookups, type StockPartKind } from "../../../lib/ops/stock-api";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
+import { friendlyError, UserError } from "../../shared/errors";
 import { notify } from "../../shared/notify";
 import { ErrorState } from "../../shared/states";
 import { plural } from "../../shared/labels";
 import { formatCurrency, formatPercent } from "../module-utils";
-import { APPLICATION_LABELS, parseQuantity, PART_KIND_LABELS } from "./stock-logic";
+import {
+  APPLICATION_LABELS, parseQuantity, parseWholeNonNegative, PART_KIND_LABELS,
+  validateEditStockItemNumbers, validateNewStockItemNumbers, validateStockWholeField,
+} from "./stock-logic";
 import { useStockKeys } from "./stock-queries";
 
 function Shell({ title, description, onClose, children, footer }: { title: string; description: string; onClose(): void; children: ReactNode; footer: ReactNode }) {
@@ -28,8 +32,6 @@ function EnumSelect<T extends string>({ id, value, onChange, labels }: { id: str
   return <Select value={value} onValueChange={(v) => onChange(v as T)}><SelectTrigger id={id} className="w-full"><SelectValue /></SelectTrigger><SelectContent>{(Object.keys(labels) as T[]).map((k) => <SelectItem key={k} value={k}>{labels[k]}</SelectItem>)}</SelectContent></Select>;
 }
 
-const numberValue = (text: string) => Math.max(0, Number.parseInt(text, 10) || 0);
-
 /** Novo item de estoque: peça do catálogo numa unidade, com o saldo inicial registrado como movimentação. */
 export function NewItemDialog({ lookups, defaultUnitId, onClose }: { lookups: StockLookups; defaultUnitId?: string; onClose(): void }) {
   const keys = useStockKeys();
@@ -40,27 +42,54 @@ export function NewItemDialog({ lookups, defaultUnitId, onClose }: { lookups: St
   const [kind, setKind] = useState<StockPartKind>("new");
   const [application, setApplication] = useState<StockApplication>("both");
   const [minimum, setMinimum] = useState("0"); const [reorder, setReorder] = useState("0"); const [initial, setInitial] = useState("0");
+  const [submitError, setSubmitError] = useState<string | undefined>();
+
+  const minimumError = validateStockWholeField(minimum, "O estoque mínimo");
+  const reorderError = validateStockWholeField(reorder, "O ponto de reposição");
+  const initialError = validateStockWholeField(initial, "O saldo inicial");
+  const numberErrors = validateNewStockItemNumbers({ minimum, reorder, initial });
+  const disabledReason = !partId ? "Selecione uma peça" : !unitId ? "Selecione a unidade" : numberErrors[0];
+
   const create = useMutation({
-    mutationFn: () => stockApi.createItem({ part_id: partId, unit_id: unitId, aisle, shelf, bin, client_code: clientCode, kind, application, minimum: numberValue(minimum), reorder_point: numberValue(reorder), initial_balance: numberValue(initial) }),
+    mutationFn: () => {
+      if (numberErrors[0]) throw new UserError(numberErrors[0]);
+      return stockApi.createItem({
+        part_id: partId, unit_id: unitId, aisle, shelf, bin, client_code: clientCode, kind, application,
+        minimum: parseWholeNonNegative(minimum), reorder_point: parseWholeNonNegative(reorder), initial_balance: parseWholeNonNegative(initial),
+      });
+    },
     onSuccess: (item) => { notify.success(`${item.name} cadastrado no estoque de ${item.unit_name}.`); void keys.refreshAll(); onClose(); },
-    onError: (error) => notify.error(error, "Não foi possível cadastrar o item."),
+    onError: (error) => {
+      setSubmitError(friendlyError(error, { fallback: "Não foi possível cadastrar o item.", keepDetail: true }));
+      notify.error(error, "Não foi possível cadastrar o item.");
+    },
   });
   return <Shell title="Novo item de estoque" description="Cadastre onde a peça fica guardada e os níveis dela. O saldo inicial fica registrado como ajuste de inventário." onClose={onClose}
-    footer={<><Button variant="outline" onClick={onClose}>Cancelar</Button><Button disabled={!partId || !unitId || create.isPending} onClick={() => create.mutate()}>{create.isPending ? "Salvando..." : "Salvar item de estoque"}</Button></>}>
+    footer={<><Button variant="outline" onClick={onClose}>Cancelar</Button><span title={disabledReason}><Button disabled={Boolean(disabledReason) || create.isPending} onClick={() => create.mutate()}>{create.isPending ? "Salvando..." : "Salvar item de estoque"}</Button></span></>}>
     {lookups.parts.length === 0 ? <Alert><AlertDescription>Cadastre uma peça em Peças antes de criar o item de estoque.</AlertDescription></Alert> : null}
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field id="ni-part" label="Peça (obrigatório)" wide><Select value={partId} onValueChange={setPartId}><SelectTrigger id="ni-part" className="w-full"><SelectValue placeholder="Selecione uma peça" /></SelectTrigger><SelectContent>{lookups.parts.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} ({p.sku})</SelectItem>)}</SelectContent></Select></Field>
-      <Field id="ni-unit" label="Unidade (obrigatório)" wide><Select value={unitId} onValueChange={setUnitId}><SelectTrigger id="ni-unit" className="w-full"><SelectValue placeholder="Selecione a unidade" /></SelectTrigger><SelectContent>{lookups.units.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}</SelectContent></Select></Field>
+      <Field id="ni-part" label="Peça (obrigatório)" wide><Select value={partId} onValueChange={(v) => { setPartId(v); setSubmitError(undefined); }}><SelectTrigger id="ni-part" className="w-full"><SelectValue placeholder="Selecione uma peça" /></SelectTrigger><SelectContent>{lookups.parts.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} ({p.sku})</SelectItem>)}</SelectContent></Select></Field>
+      <Field id="ni-unit" label="Unidade (obrigatório)" wide><Select value={unitId} onValueChange={(v) => { setUnitId(v); setSubmitError(undefined); }}><SelectTrigger id="ni-unit" className="w-full"><SelectValue placeholder="Selecione a unidade" /></SelectTrigger><SelectContent>{lookups.units.map((u) => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}</SelectContent></Select></Field>
       <Field id="ni-aisle" label="Rua (corredor)"><Input id="ni-aisle" value={aisle} onChange={(e) => setAisle(e.target.value)} /></Field>
       <Field id="ni-shelf" label="Prateleira"><Input id="ni-shelf" value={shelf} onChange={(e) => setShelf(e.target.value)} /></Field>
       <Field id="ni-bin" label="Posição"><Input id="ni-bin" value={bin} onChange={(e) => setBin(e.target.value)} /></Field>
       <Field id="ni-client" label="Cód. cliente"><Input id="ni-client" value={clientCode} onChange={(e) => setClientCode(e.target.value)} /></Field>
       <Field id="ni-kind" label="Tipo"><EnumSelect id="ni-kind" value={kind} onChange={setKind} labels={PART_KIND_LABELS} /></Field>
       <Field id="ni-app" label="Aplicação"><EnumSelect id="ni-app" value={application} onChange={setApplication} labels={APPLICATION_LABELS} /></Field>
-      <Field id="ni-min" label="Estoque Mín."><Input id="ni-min" type="number" min={0} value={minimum} onChange={(e) => setMinimum(e.target.value)} /></Field>
-      <Field id="ni-reorder" label="Ponto de reposição"><Input id="ni-reorder" type="number" min={0} value={reorder} onChange={(e) => setReorder(e.target.value)} /></Field>
-      <Field id="ni-initial" label="Saldo inicial" wide><Input id="ni-initial" type="number" min={0} value={initial} onChange={(e) => setInitial(e.target.value)} /></Field>
+      <Field id="ni-min" label="Estoque Mín.">
+        <Input id="ni-min" type="number" inputMode="numeric" min={0} step={1} aria-invalid={minimumError !== undefined} value={minimum} onChange={(e) => { setMinimum(e.target.value); setSubmitError(undefined); }} />
+        {minimumError ? <p role="alert" className="mt-1.5 text-sm text-destructive">{minimumError}</p> : null}
+      </Field>
+      <Field id="ni-reorder" label="Ponto de reposição">
+        <Input id="ni-reorder" type="number" inputMode="numeric" min={0} step={1} aria-invalid={reorderError !== undefined} value={reorder} onChange={(e) => { setReorder(e.target.value); setSubmitError(undefined); }} />
+        {reorderError ? <p role="alert" className="mt-1.5 text-sm text-destructive">{reorderError}</p> : null}
+      </Field>
+      <Field id="ni-initial" label="Saldo inicial" wide>
+        <Input id="ni-initial" type="number" inputMode="numeric" min={0} step={1} aria-invalid={initialError !== undefined} value={initial} onChange={(e) => { setInitial(e.target.value); setSubmitError(undefined); }} />
+        {initialError ? <p role="alert" className="mt-1.5 text-sm text-destructive">{initialError}</p> : null}
+      </Field>
     </div>
+    {numberErrors.length === 0 && submitError ? <p role="alert" className="text-sm text-destructive">{submitError}</p> : null}
   </Shell>;
 }
 
@@ -72,13 +101,28 @@ export function EditItemDialog({ item, onClose }: { item: StockItemDetail; onClo
   const [kind, setKind] = useState(item.kind); const [application, setApplication] = useState(item.application);
   const [category, setCategory] = useState(item.category);
   const [minimum, setMinimum] = useState(String(item.minimum)); const [reorder, setReorder] = useState(String(item.reorder_point));
+  const [submitError, setSubmitError] = useState<string | undefined>();
+
+  const minimumError = validateStockWholeField(minimum, "O estoque mínimo");
+  const reorderError = validateStockWholeField(reorder, "O ponto de reposição");
+  const numberErrors = validateEditStockItemNumbers({ minimum, reorder });
+
   const save = useMutation({
-    mutationFn: () => stockApi.updateItem(item.id, { aisle, shelf, bin, client_code: clientCode, kind, application, category, minimum: numberValue(minimum), reorder_point: numberValue(reorder) }),
+    mutationFn: () => {
+      if (numberErrors[0]) throw new UserError(numberErrors[0]);
+      return stockApi.updateItem(item.id, {
+        aisle, shelf, bin, client_code: clientCode, kind, application, category,
+        minimum: parseWholeNonNegative(minimum), reorder_point: parseWholeNonNegative(reorder),
+      });
+    },
     onSuccess: () => { notify.success("Item atualizado."); void keys.refreshAll(); onClose(); },
-    onError: (error) => notify.error(error, "Não foi possível salvar o item."),
+    onError: (error) => {
+      setSubmitError(friendlyError(error, { fallback: "Não foi possível salvar o item.", keepDetail: true }));
+      notify.error(error, "Não foi possível salvar o item.");
+    },
   });
   return <Shell title={`Editar ${item.name}`} description={`${item.sku} · ${item.unit_name}. O saldo (${item.balance} un.) não se edita aqui: use uma entrada ou uma movimentação.`} onClose={onClose}
-    footer={<><Button variant="outline" onClick={onClose}>Cancelar</Button><Button disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Salvando..." : "Salvar alterações"}</Button></>}>
+    footer={<><Button variant="outline" onClick={onClose}>Cancelar</Button><span title={numberErrors[0]}><Button disabled={numberErrors.length > 0 || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Salvando..." : "Salvar alterações"}</Button></span></>}>
     <div className="grid gap-4 sm:grid-cols-2">
       <Field id="ei-aisle" label="Rua (corredor)"><Input id="ei-aisle" value={aisle} onChange={(e) => setAisle(e.target.value)} /></Field>
       <Field id="ei-shelf" label="Prateleira"><Input id="ei-shelf" value={shelf} onChange={(e) => setShelf(e.target.value)} /></Field>
@@ -87,9 +131,16 @@ export function EditItemDialog({ item, onClose }: { item: StockItemDetail; onClo
       <Field id="ei-kind" label="Tipo"><EnumSelect id="ei-kind" value={kind} onChange={setKind} labels={PART_KIND_LABELS} /></Field>
       <Field id="ei-app" label="Aplicação"><EnumSelect id="ei-app" value={application} onChange={setApplication} labels={APPLICATION_LABELS} /></Field>
       <Field id="ei-cat" label="Categoria" wide><Input id="ei-cat" value={category} onChange={(e) => setCategory(e.target.value)} /></Field>
-      <Field id="ei-min" label="Estoque Mín."><Input id="ei-min" type="number" min={0} value={minimum} onChange={(e) => setMinimum(e.target.value)} /></Field>
-      <Field id="ei-reorder" label="Ponto de reposição"><Input id="ei-reorder" type="number" min={0} value={reorder} onChange={(e) => setReorder(e.target.value)} /></Field>
+      <Field id="ei-min" label="Estoque Mín.">
+        <Input id="ei-min" type="number" inputMode="numeric" min={0} step={1} aria-invalid={minimumError !== undefined} value={minimum} onChange={(e) => { setMinimum(e.target.value); setSubmitError(undefined); }} />
+        {minimumError ? <p role="alert" className="mt-1.5 text-sm text-destructive">{minimumError}</p> : null}
+      </Field>
+      <Field id="ei-reorder" label="Ponto de reposição">
+        <Input id="ei-reorder" type="number" inputMode="numeric" min={0} step={1} aria-invalid={reorderError !== undefined} value={reorder} onChange={(e) => { setReorder(e.target.value); setSubmitError(undefined); }} />
+        {reorderError ? <p role="alert" className="mt-1.5 text-sm text-destructive">{reorderError}</p> : null}
+      </Field>
     </div>
+    {numberErrors.length === 0 && submitError ? <p role="alert" className="text-sm text-destructive">{submitError}</p> : null}
   </Shell>;
 }
 

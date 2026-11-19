@@ -15,6 +15,7 @@ const (
 	maxImageBytes = 2 << 20  // 2 MiB: foto, assinatura, anexo em imagem
 	maxPDFBytes   = 15 << 20 // 15 MiB: anexo PDF e demais documentos (onda 3 §E)
 	maxVideoBytes = 50 << 20 // 50 MiB: vídeo
+
 )
 
 // mediaMaxBytes devolve o teto de bytes por content_type (0 = tipo desconhecido).
@@ -27,7 +28,7 @@ func mediaMaxBytes(ct genapi.PhotoContentType) int {
 		return maxPDFBytes
 	}
 	switch ct {
-	case genapi.PhotoContentTypeVideomp4, genapi.PhotoContentTypeVideoquicktime:
+	case genapi.PhotoContentTypeVideomp4, genapi.PhotoContentTypeVideoquicktime, genapi.PhotoContentTypeVideowebm:
 		return maxVideoBytes
 	}
 	return 0
@@ -60,7 +61,7 @@ func mediaTypeAllowed(itemType genapi.ItemType, known bool, ct genapi.PhotoConte
 	case genapi.Signature:
 		return ct == genapi.PhotoContentTypeImagepng
 	case genapi.Video:
-		return ct == genapi.PhotoContentTypeVideomp4 || ct == genapi.PhotoContentTypeVideoquicktime
+		return ct == genapi.PhotoContentTypeVideomp4 || ct == genapi.PhotoContentTypeVideoquicktime || ct == genapi.PhotoContentTypeVideowebm
 	case genapi.Attachment:
 		return isImage || isDocumentType(ct)
 	}

@@ -5,7 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { Archive, ArchiveRestore, Printer, Save, XCircle } from "lucide-react";
 import {
   Alert, AlertDescription, AlertTitle, Badge, Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogHeader,
-  DialogTitle, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton,
+  DialogTitle, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton, StatusBadge,
 } from "ui";
 import { api } from "../../../lib/api";
 import {
@@ -20,8 +20,8 @@ import { useActiveTenantName, useActiveUsers, useInvalidateOrders, useOsAccess, 
 import {
   APPOINTMENT_ACTIVE_STATUSES, APPOINTMENT_BADGE_LABELS, appointmentDates, orderDetailMetrics, orderMarks, COMPLEXITY_LABELS, COMPLEXITY_OPTIONS,
   criticalityLabel, CRITICALITY_OPTIONS, formatElapsed, groupAppointments, historyKindLabel, historyValueLabel, KIND_LABELS, LINK_QUESTION,
-  newAppointmentLabel, NO_COMPLEXITY_LABEL, NO_CRITICALITY_LABEL, orderIsClosed, ORIGIN_LABELS, osErrorMessage, SOS_HELP, STEP_LABELS,
-  validateAppointmentDraft,
+  ncDisplayLabel, ncNoteHeading, newAppointmentLabel, NO_COMPLEXITY_LABEL, NO_CRITICALITY_LABEL, orderIsClosed, ORIGIN_LABELS, osErrorMessage,
+  SOS_HELP, STEP_LABELS, validateAppointmentDraft,
 } from "./os-logic";
 import { buildPrintSheet, renderPrintHtml } from "./os-print";
 import { appointmentStatusStyle } from "./os-status-colors";
@@ -139,13 +139,15 @@ function OsDetailBody({ detail, onOpenOrder }: { detail: ServiceOrderDetail; onO
 
     <WorkshopSection order={order} />
 
+    {order.nc_id ? <SourceNcSection ncId={order.nc_id} /> : null}
+
     {checklist ? <section aria-label="Checklist que gerou a O.S.">
       <h3 className="text-sm font-semibold tracking-wide">CHECKLIST QUE GEROU A O.S.</h3>
       <p className="mt-2 text-sm">{checklist.template_name}{checklist.completed_at ? ` · ${formatDateTime(checklist.completed_at)}` : ""}</p>
       <Button variant="link" className="px-0" asChild><Link to="/checklists/$id" params={{ id: checklist.id }}>Ver as respostas do checklist</Link></Button>
     </section> : null}
 
-    <NotesSection order={order} editable={canEdit} pending={patch.isPending} onSave={(note) => patch.mutate({ note: note.trim() === "" ? null : note.trim() })} />
+    <NotesSection key={order.note ?? ""} order={order} editable={canEdit} pending={patch.isPending} onSave={(note) => patch.mutate({ note: note.trim() === "" ? null : note.trim() })} />
 
     {children.length > 0 ? <section aria-label="O.S. filhas"><h3 className="text-sm font-semibold tracking-wide">O.S. FILHAS</h3><ul className="mt-2 flex flex-wrap gap-2">{children.map((child) => <li key={child.id}><Button size="sm" variant="outline" onClick={() => onOpenOrder(child.id)}><span className="font-mono">{child.code}</span><span className="ml-2 text-muted-foreground">{child.category}</span></Button></li>)}</ul></section> : null}
 
@@ -306,6 +308,7 @@ function NewAppointment({ order }: { order: ServiceOrderItem }) {
     add.mutate();
   };
   const options = categories.data ?? [];
+  const draftProblem = validateAppointmentDraft({ name, category });
   return <form className="mt-5 rounded-lg border p-4" onSubmit={(event) => { event.preventDefault(); submit(); }}>
     <h4 className="text-sm font-semibold">Novo apontamento</h4>
     <div className="mt-3 grid gap-4 sm:grid-cols-2">
@@ -322,9 +325,36 @@ function NewAppointment({ order }: { order: ServiceOrderItem }) {
     </div>
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2"><Checkbox id="ap-new-critical" checked={critical} onCheckedChange={(checked) => setCritical(checked === true)} /><Label htmlFor="ap-new-critical">Apontamento crítico</Label></div>
-      <Button type="submit" disabled={add.isPending}>{add.isPending ? "Adicionando..." : newAppointmentLabel(order)}</Button>
+      <div className="flex flex-wrap items-center gap-3">
+        {draftProblem ? <span id="ap-new-reason" className="text-xs text-muted-foreground" role="status">{draftProblem}</span> : null}
+        <Button type="submit" disabled={add.isPending || Boolean(draftProblem)} aria-describedby={draftProblem ? "ap-new-reason" : undefined} title={draftProblem}>{add.isPending ? "Adicionando..." : newAppointmentLabel(order)}</Button>
+      </div>
     </div>
   </form>;
+}
+
+function SourceNcSection({ ncId }: { ncId: string }) {
+  const { tenantId } = useBusinessContext();
+  const ncQuery = useQuery({
+    queryKey: ["nonconformity", tenantId, ncId],
+    queryFn: () => unwrap(api.GET("/nonconformities/{id}", { params: { path: { id: ncId } } })),
+    staleTime: 30_000,
+  });
+  if (ncQuery.isPending) return <Skeleton className="h-16 w-full" />;
+  if (!ncQuery.data) return null;
+  const nc = ncQuery.data;
+  const savedNote = nc.note?.trim();
+  return <section aria-label="Não conformidade de origem" className="rounded-lg border p-4">
+    <h3 className="text-sm font-semibold tracking-wide">NÃO CONFORMIDADE DE ORIGEM</h3>
+    <div className="mt-2 flex flex-wrap items-center gap-2">
+      <strong className="text-sm">{ncDisplayLabel(nc)}</strong>
+      <StatusBadge status={nc.severity} />
+      <StatusBadge status={nc.status} />
+    </div>
+    {savedNote ? <p className="mt-2 whitespace-pre-wrap text-sm"><strong>{ncNoteHeading(nc.status)}:</strong> {savedNote}</p> : <p className="mt-2 text-xs text-muted-foreground">Sem nota registrada na não conformidade.</p>}
+    {nc.resolved_at ? <p className="mt-1 text-xs text-muted-foreground">Atualizada em {formatDateTime(nc.resolved_at)}</p> : null}
+    <Button variant="link" className="mt-1 h-auto px-0" asChild><Link to="/checklists/$id" params={{ id: nc.checklist_id }}>Abrir checklist da não conformidade</Link></Button>
+  </section>;
 }
 
 function NotesSection({ order, editable, pending, onSave }: { order: ServiceOrderItem; editable: boolean; pending: boolean; onSave(note: string): void }) {

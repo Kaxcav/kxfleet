@@ -7,7 +7,7 @@ import { FilePicker } from "./file-picker";
 import { FinalizeSection } from "./finalize-section";
 import {
   applyExecuted, approvedGroups, bannerTitle, buildComplementaryBody, complementaryTotal, discountIssue, emptyComplementary,
-  executionProgress, paymentTermIssue, validateComplementary, type Issue,
+  executionProgress, notExecutedReasonIssue, paymentTermIssue, validateComplementary, type Issue,
 } from "./logic";
 import { formatCents, reaisToCents } from "./money";
 import { RowsEditor } from "./rows-editor";
@@ -26,9 +26,24 @@ function ItemRow({ token, item, session, onItem, onWrongPhase }: { token: string
   const scope = `execution:${item.id}`;
   const linked = useRef(new Set<string>());
   const [message, setMessage] = useState<string>();
+  const [editingReason, setEditingReason] = useState(false);
+  const [reasonText, setReasonText] = useState(item.not_executed_reason ?? "");
+  const [reasonError, setReasonError] = useState<string | null>(null);
   const mark = useMutation({
-    mutationFn: (input: { executed: boolean; evidence?: string }) => workshopPublicApi.markExecuted(token, item.id, input.executed, input.evidence),
-    onSuccess: (result) => { setMessage(undefined); onItem(result.item, result.execution); },
+    mutationFn: (input: { executed: boolean; evidence?: string; notExecuted?: boolean; reason?: string }) =>
+      workshopPublicApi.markExecuted(
+        token,
+        item.id,
+        input.executed,
+        input.evidence,
+        input.notExecuted ? { notExecuted: true, reason: input.reason } : undefined,
+      ),
+    onSuccess: (result) => {
+      setMessage(undefined);
+      setEditingReason(false);
+      setReasonError(null);
+      onItem(result.item, result.execution);
+    },
     onError: (error) => { if (isWrongPhase(error)) onWrongPhase(); else setMessage(friendlyMessage(error)); },
   });
   const file = session.uploads.filesOf(scope).find((candidate) => candidate.status === "done" && candidate.uploadId);
@@ -41,19 +56,55 @@ function ItemRow({ token, item, session, onItem, onWrongPhase }: { token: string
     mark.mutate({ executed: true, evidence: uploadId }, { onSuccess: () => session.uploads.clearScope(scope) });
   }, [file?.uploadId, mark, scope, session.uploads]);
 
+  const saveNotExecuted = () => {
+    const issue = notExecutedReasonIssue(reasonText);
+    if (issue) {
+      setReasonError(issue);
+      return;
+    }
+    mark.mutate({ executed: false, notExecuted: true, reason: reasonText.trim() });
+  };
+
   const label = `${item.kind === "part" ? `${item.quantity} × ` : ""}${item.description}${item.brand ? ` (${item.brand})` : ""}`;
   return <li className="rounded-xl border bg-background p-3">
     <Label className="flex min-h-12 items-start gap-3 text-base font-normal">
       <Checkbox className="mt-0.5 size-7" checked={item.executed} disabled={mark.isPending} onCheckedChange={(checked) => mark.mutate({ executed: checked === true })} />
       <span className="min-w-0 flex-1 break-words">{label}<span className="block text-sm text-muted-foreground">{item.kind === "part" ? "Peça" : "Serviço"} · {item.no_charge ? "Sem custo" : formatCents(reaisToCents(item.net_total))}</span></span>
     </Label>
+    {item.not_executed && !editingReason ? <div className="mt-2 rounded-lg border border-muted-foreground/30 bg-muted/50 p-3 text-sm">
+      <p className="font-medium">Não executado: <span className="font-normal">{item.not_executed_reason}</span></p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" disabled={mark.isPending} onClick={() => { setReasonText(item.not_executed_reason ?? ""); setReasonError(null); setEditingReason(true); }}>Alterar motivo</Button>
+        <Button type="button" variant="ghost" size="sm" disabled={mark.isPending} onClick={() => mark.mutate({ executed: false })}>Desmarcar</Button>
+      </div>
+    </div> : null}
+    {!item.executed && !item.not_executed && !editingReason ? <div className="mt-2">
+      <Button type="button" variant="outline" className="h-11 text-base" disabled={mark.isPending} onClick={() => { setReasonText(""); setReasonError(null); setEditingReason(true); }}>Não executado</Button>
+    </div> : null}
+    {editingReason ? <div className="mt-3 rounded-lg border p-3">
+      <Label htmlFor={`not-exec-${item.id}`} className="text-base">Motivo de não ter executado</Label>
+      <Input
+        id={`not-exec-${item.id}`}
+        className="mt-1 h-12 text-base"
+        maxLength={200}
+        placeholder="Ex.: peça indisponível ou serviço dispensado"
+        aria-invalid={reasonError !== null}
+        value={reasonText}
+        onChange={(event) => { setReasonText(event.target.value); if (reasonError) setReasonError(null); }}
+      />
+      {reasonError ? <p role="alert" className="mt-1 text-sm text-destructive">{reasonError}</p> : null}
+      <div className="mt-3 flex gap-2">
+        <Button type="button" variant="outline" className="h-11 flex-1 text-base" disabled={mark.isPending} onClick={() => { setEditingReason(false); setReasonError(null); }}>Cancelar</Button>
+        <Button type="button" className="h-11 flex-1 text-base" disabled={mark.isPending} onClick={saveNotExecuted}>{mark.isPending ? "Salvando…" : "Confirmar motivo"}</Button>
+      </div>
+    </div> : null}
     {item.execution_evidence ? <p className="mt-2 text-base">
       <a className="underline" href={item.execution_evidence.download_url} target="_blank" rel="noreferrer">Ver a foto registrada</a>
     </p> : null}
-    <div className="mt-3">
+    {!item.not_executed ? <div className="mt-3">
       <p className="mb-2 text-base font-medium">Registre o serviço com foto</p>
       <FilePicker uploads={session.uploads} scope={scope} purpose="execution" label={item.execution_evidence ? "Trocar a foto" : "Adicionar foto"} maxCount={1} multiple={false} disabled={mark.isPending} />
-    </div>
+    </div> : null}
     {message ? <ErrorNote>{message}</ErrorNote> : null}
   </li>;
 }
@@ -161,7 +212,8 @@ export function ExecutionScreen({ token, state, session, patchState, onRefresh }
     <FillCard className="mb-3">
       <Button type="button" variant="outline" className="h-12 w-full text-base" onClick={() => setComplementaryOpen(true)}>+ Apontamento complementar</Button>
     </FillCard>
-    <Button type="button" className="mb-3 h-14 w-full text-base font-semibold" onClick={() => setStep("finish")}>Finalizar serviços</Button>
+    {!progress.canFinalize ? <p role="status" className="mb-2 rounded-xl border bg-card p-3 text-center text-base text-muted-foreground">{progress.pendingLabel}</p> : null}
+    <Button type="button" className="mb-3 h-14 w-full text-base font-semibold" disabled={!progress.canFinalize} title={!progress.canFinalize ? progress.pendingLabel : undefined} onClick={() => setStep("finish")}>Finalizar serviços</Button>
 
     <ComplementaryDialog token={token} state={state} session={session} open={complementaryOpen} onOpenChange={setComplementaryOpen} onSent={onRefresh} onWrongPhase={onRefresh} />
   </div>;

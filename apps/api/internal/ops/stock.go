@@ -163,8 +163,8 @@ func (s *Service) ListStock(ctx context.Context, scope kxdb.Scope) ([]StockInven
 // CreateStockItem cadastra um item no estoque do tenant e devolve a linha
 // completa com os dados do catálogo associado e QR code gerado.
 func (s *Service) CreateStockItem(ctx context.Context, scope kxdb.Scope, in StockInventoryItem) (StockInventoryItem, error) {
-	if in.Balance < 0 {
-		return StockInventoryItem{}, friendly("O saldo inicial não pode ser negativo.")
+	if err := validateStockItemQuantities(in.Minimum, in.ReorderPoint, in.Balance); err != nil {
+		return StockInventoryItem{}, err
 	}
 	if in.PartID == "" {
 		return StockInventoryItem{}, validationError("part_id é obrigatório")

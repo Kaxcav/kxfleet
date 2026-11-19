@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { Calculator, Plan, PreventiveRow } from "../../../lib/ops/preventive-api";
+import type { Calculator, Plan, PreventiveRow, Run } from "../../../lib/ops/preventive-api";
 import { OpsHttpError } from "../../../lib/ops-api";
+import { VEHICLE_KIND_LABELS as ASSET_KIND_LABELS } from "../../shared/labels";
 import {
   buildCalculatorBody, buildPlanBody, buildRecordBody, buildRulerBody, emptyCalculatorForm, emptyPlanForm, errorText,
   filterPlans, filterRows, formatInterval, formatRemaining, freeUnits, groupByModel, hasLastRecord, liveRecordErrors,
-  logRuleText, movePlan, PLAN_NEEDS_ITEM_MESSAGE, recordToForm, rulesText, rulerToForm, statusColor, statusLabel,
-  validateCalculatorForm, validatePlanForm, validateRecord, validateRuler,
+  logOriginLabel, logRuleText, movePlan, PLAN_NEEDS_ITEM_MESSAGE, planVehicleKindLabel, planVehicleKindOptions, recordToForm,
+  rulesText, rulerToForm, runLabel, runOriginLabel, statusColor, statusLabel, validateCalculatorForm, validatePlanForm,
+  validateRecord, validateRuler,
 } from "./logic";
 
 const plan = (over: Partial<Plan>): Plan => ({
@@ -145,6 +147,18 @@ describe("planos", () => {
     expect(body.categories[0]?.items).toEqual([{ code: "A1", name: "Trocar óleo", description: "", critical: true, mandatory: false, parts: [{ part_id: "x" }] }]);
     expect(body.intervals).toEqual([{ unit: "km", value: 10000 }]);
   });
+  it("reaproveita os tipos do cadastro de ativos e mantém planos antigos com tipo Leve legíveis", () => {
+    expect(planVehicleKindOptions("tractor")).toEqual(
+      Object.entries(ASSET_KIND_LABELS).map(([value, label]) => ({ value, label })),
+    );
+    expect(planVehicleKindOptions("tractor").map((o) => o.label)).toEqual([
+      "Cavalo", "Carreta", "Caminhão", "Van", "Utilitário", "Outro",
+    ]);
+    expect(planVehicleKindOptions("light")[0]).toEqual({ value: "light", label: "Leve" });
+    expect(planVehicleKindLabel("light")).toBe("Leve");
+    expect(planVehicleKindLabel("truck")).toBe("Caminhão");
+    expect(planVehicleKindLabel("utility")).toBe("Utilitário");
+  });
 });
 
 describe("calculadores", () => {
@@ -178,6 +192,20 @@ describe("calculadores", () => {
   it("mostra a regra ou a observação do log", () => {
     expect(logRuleText({ rule: "REGRA 4 - PREVENTIVA VENCIDA", note: "" })).toBe("REGRA 4 - PREVENTIVA VENCIDA");
     expect(logRuleText({ rule: "", note: "Sem histórico de preventiva" })).toBe("Sem histórico de preventiva");
+  });
+  it("distingue execução Manual (com quem executou agora) de Agendada", () => {
+    const manualByAdmin: Run = {
+      id: "r1", calculator_id: "c1", calculator_name: "Calc", trigger: "manual", triggered_by_name: "Ana Gestora",
+      started_at: "2026-11-18T21:02:00Z", finished_at: "2026-11-18T21:02:01Z", status: "success", evaluated: 5, opened_orders: 0, error: "",
+    };
+    const scheduled: Run = { ...manualByAdmin, id: "r2", trigger: "schedule", triggered_by_name: "" };
+    expect(runOriginLabel(manualByAdmin)).toBe("Manual (executada agora por Ana Gestora)");
+    expect(runOriginLabel({ trigger: "manual", triggered_by_name: "" })).toBe("Manual");
+    expect(runOriginLabel(scheduled)).toBe("Agendada");
+    expect(runLabel(manualByAdmin)).toContain("Manual (executada agora por Ana Gestora) · Sucesso");
+    expect(runLabel(scheduled)).toContain("Agendada · Sucesso");
+    expect(logOriginLabel({ run_trigger: "manual", triggered_by_name: "Ana Gestora" }, null)).toBe("Manual (executada agora por Ana Gestora)");
+    expect(logOriginLabel({}, scheduled)).toBe("Agendada");
   });
 });
 

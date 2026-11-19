@@ -205,6 +205,8 @@ type WorkshopItem struct {
 	Flagged           bool          `json:"flagged,omitempty"` // a recotação pediu ajuste neste item
 	Executed          bool          `json:"executed"`
 	ExecutedAt        string        `json:"executed_at,omitempty"`
+	NotExecuted       bool          `json:"not_executed,omitempty"`
+	NotExecutedReason string        `json:"not_executed_reason,omitempty"`
 	ExecutionEvidence *WorkshopFile `json:"execution_evidence,omitempty"`
 }
 
@@ -240,6 +242,12 @@ func buildItem(st *wsState, it wsItem, public bool) WorkshopItem {
 	if it.ExecFileID != "" {
 		if f, ok := st.Files[it.ExecFileID]; ok {
 			out.ExecutionEvidence = &f
+		}
+	}
+	if it.ExecutedAt == nil {
+		if reason := st.notExecutedMap()[it.ID]; reason != "" {
+			out.NotExecuted = true
+			out.NotExecutedReason = reason
 		}
 	}
 	if it.Decision == "requote" {
@@ -390,10 +398,11 @@ type WorkshopInternalView struct {
 }
 
 type finalizeFiles struct {
-	NFParts    []string `json:"nf_parts"`
-	NFServices []string `json:"nf_services"`
-	Boletos    []string `json:"boletos"`
-	Signature  string   `json:"signature"`
+	NFParts     []string          `json:"nf_parts,omitempty"`
+	NFServices  []string          `json:"nf_services,omitempty"`
+	Boletos     []string          `json:"boletos,omitempty"`
+	Signature   string            `json:"signature,omitempty"`
+	NotExecuted map[string]string `json:"not_executed,omitempty"`
 }
 
 func (st *wsState) filesByIDs(ids []string) []WorkshopFile {
@@ -412,6 +421,14 @@ func (st *wsState) finalizeFilesParsed() finalizeFiles {
 		_ = json.Unmarshal(st.FinalizeFiles, &ff)
 	}
 	return ff
+}
+
+func (st *wsState) notExecutedMap() map[string]string {
+	ff := st.finalizeFilesParsed()
+	if ff.NotExecuted == nil {
+		return map[string]string{}
+	}
+	return ff.NotExecuted
 }
 
 // GetWorkshopView — GET /ops/service-orders/{id}/workshop.
@@ -565,6 +582,8 @@ type WorkshopPublicQuote struct {
 type WorkshopExecution struct {
 	ApprovedItems      int  `json:"approved_items"`
 	ExecutedItems      int  `json:"executed_items"`
+	NotExecutedItems   int  `json:"not_executed_items"`
+	PendingItems       int  `json:"pending_items"`
 	NFPartsRequired    bool `json:"nf_parts_required"`
 	NFServicesRequired bool `json:"nf_services_required"`
 }
@@ -594,15 +613,26 @@ const (
 	textFinalBody    = "Recebemos a confirmação da execução. Aguardando conciliação do cliente."
 )
 
-// approvedAmounts: valores aprovados (com desconto) em peças e serviços com valor, para a regra das NF.
-func (st *wsState) approvedAmounts() (parts, services int64, approved, executed int) {
-	for _, it := range st.activeItems() {
-		if it.Decision != "accepted" {
+// summarizeExecution: valores aprovados (com desconto) em peças e serviços com valor, excluindo itens
+// marcados como "não executado" pela oficina, e contagens de execução.
+func summarizeExecution(items []wsItem, notExecuted map[string]string) (parts, services int64, approved, executed, notExec int) {
+	for _, it := range items {
+		if it.Superseded || it.Decision != "accepted" {
 			continue
 		}
 		approved++
 		if it.ExecutedAt != nil {
 			executed++
+			if it.Kind == "part" {
+				parts += it.net()
+			} else {
+				services += it.net()
+			}
+			continue
+		}
+		if notExecuted[it.ID] != "" {
+			notExec++
+			continue
 		}
 		if it.Kind == "part" {
 			parts += it.net()
@@ -611,6 +641,26 @@ func (st *wsState) approvedAmounts() (parts, services int64, approved, executed 
 		}
 	}
 	return
+}
+
+// approvedAmounts: valores aprovados (com desconto) em peças e serviços com valor, para a regra das NF.
+func (st *wsState) approvedAmounts() (parts, services int64, approved, executed, notExec int) {
+	return summarizeExecution(st.Items, st.notExecutedMap())
+}
+
+func buildWorkshopExecution(parts, services int64, approved, executed, notExec int) WorkshopExecution {
+	pending := approved - executed - notExec
+	if pending < 0 {
+		pending = 0
+	}
+	return WorkshopExecution{
+		ApprovedItems:      approved,
+		ExecutedItems:      executed,
+		NotExecutedItems:   notExec,
+		PendingItems:       pending,
+		NFPartsRequired:    parts > 0,
+		NFServicesRequired: services > 0,
+	}
 }
 
 func (st *wsState) publicView(linkExpires time.Time) WorkshopPublicView {
@@ -665,8 +715,9 @@ func (st *wsState) publicView(linkExpires time.Time) WorkshopPublicView {
 		v.Draft = st.prefillDraft()
 	}
 	if st.Phase == phaseExecution {
-		parts, services, approved, executed := st.approvedAmounts()
-		v.Execution = &WorkshopExecution{ApprovedItems: approved, ExecutedItems: executed, NFPartsRequired: parts > 0, NFServicesRequired: services > 0}
+		parts, services, approved, executed, notExec := st.approvedAmounts()
+		ex := buildWorkshopExecution(parts, services, approved, executed, notExec)
+		v.Execution = &ex
 	}
 	if st.Phase == phaseCompleted && st.FinalizedAt != nil {
 		f := &WorkshopPublicFinal{FinalizedAt: tsText(st.FinalizedAt), Title: textFinalTitle, Text: textFinalBody}

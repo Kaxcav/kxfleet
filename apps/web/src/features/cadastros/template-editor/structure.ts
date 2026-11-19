@@ -2,6 +2,7 @@
  * Operações puras sobre a estrutura do formulário (seções e questões): duplicar, inserir acima/abaixo
  * e decidir quando remover pede confirmação. Nada aqui toca em React nem em rede.
  */
+import { plural } from "../../shared/labels";
 import { slugifyCode } from "./codes";
 import { editorId, flatItems, newItem, sanitizeJumps } from "./schema";
 import { END_JUMP } from "./types";
@@ -77,6 +78,8 @@ export function duplicateItem(sections: EditorSection[], itemId: string): Insert
   return { sections: clean, newItemId: created.id, cleared };
 }
 
+export type UniqueItemKind = "intro" | "conclusion";
+
 export interface DuplicateSectionResult {
   sections: EditorSection[];
   newSectionId: string;
@@ -86,6 +89,8 @@ export interface DuplicateSectionResult {
   clearedOutside: number;
   /** Introdução/Conclusão não são copiadas (só pode haver uma de cada). */
   skippedUnique: number;
+  /** Tipos únicos que ficaram de fora ao duplicar a seção. */
+  skippedUniqueTypes: UniqueItemKind[];
   cleared: string[];
 }
 
@@ -101,9 +106,14 @@ export function duplicateSection(sections: EditorSection[], sectionId: string): 
   const taken = new Set(allItemCodes(sections).map((code) => code.trim()));
   const mapping = new Map<string, string>();
   let skippedUnique = 0;
+  const skippedUniqueTypes: UniqueItemKind[] = [];
   const copies: EditorItem[] = [];
   for (const item of original.items) {
-    if (isUniqueKindItem(item.def)) { skippedUnique += 1; continue; }
+    if (item.def.type === "intro" || item.def.type === "conclusion") {
+      skippedUnique += 1;
+      if (!skippedUniqueTypes.includes(item.def.type)) skippedUniqueTypes.push(item.def.type);
+      continue;
+    }
     const def = cloneDef(item.def);
     const oldCode = item.def.code.trim();
     if (oldCode) {
@@ -147,7 +157,83 @@ export function duplicateSection(sections: EditorSection[], sectionId: string): 
   void _sourceKey;
   const copy: EditorSection = { id: editorId("section"), code, label, extras, items: remapped };
   const { sections: clean, cleared } = sanitizeJumps([...sections.slice(0, index + 1), copy, ...sections.slice(index + 1)]);
-  return { sections: clean, newSectionId: copy.id, firstItemId: remapped[0]?.id, clearedOutside, skippedUnique, cleared };
+  return { sections: clean, newSectionId: copy.id, firstItemId: remapped[0]?.id, clearedOutside, skippedUnique, skippedUniqueTypes, cleared };
+}
+
+/**
+ * Monta um aviso único e claro ao duplicar seção (evitando empilhar múltiplos avisos que se encobrem).
+ * Devolve `undefined` quando tudo foi copiado sem ressalvas.
+ */
+export function duplicateSectionNotice(
+  result: Pick<DuplicateSectionResult, "skippedUniqueTypes" | "clearedOutside" | "cleared">,
+): string | undefined {
+  const messages: string[] = [];
+  const hasIntro = result.skippedUniqueTypes.includes("intro");
+  const hasConclusion = result.skippedUniqueTypes.includes("conclusion");
+  if (hasIntro && hasConclusion) {
+    messages.push("A Introdução e a Conclusão não foram copiadas: o formulário só pode ter uma de cada.");
+  } else if (hasIntro) {
+    messages.push("A Introdução não foi copiada: o formulário só pode ter uma de cada (Introdução e Conclusão).");
+  } else if (hasConclusion) {
+    messages.push("A Conclusão não foi copiada: o formulário só pode ter uma de cada (Introdução e Conclusão).");
+  }
+  if (result.clearedOutside > 0) {
+    messages.push(
+      `${plural(result.clearedOutside, "salto da cópia apontava", "saltos da cópia apontavam")} para questões fora da seção e ${result.clearedOutside === 1 ? "foi removido" : "foram removidos"}.`,
+    );
+  }
+  messages.push(...result.cleared);
+  return messages.length > 0 ? messages.join(" ") : undefined;
+}
+
+export type MoveDirection = "up" | "down";
+
+export interface MoveResult {
+  sections: EditorSection[];
+  cleared: string[];
+}
+
+/** Indica se a seção pode subir ou descer (falso no topo e no fim). */
+export function canMoveSection(sections: readonly EditorSection[], sectionId: string, direction: MoveDirection): boolean {
+  const index = sections.findIndex((section) => section.id === sectionId);
+  if (index < 0) return false;
+  return direction === "up" ? index > 0 : index < sections.length - 1;
+}
+
+/** Move a seção uma posição para cima ou para baixo e limpa saltos que deixarem de apontar para frente. */
+export function moveSection(sections: EditorSection[], sectionId: string, direction: MoveDirection): MoveResult | undefined {
+  const from = sections.findIndex((section) => section.id === sectionId);
+  const to = direction === "up" ? from - 1 : from + 1;
+  if (from < 0 || to < 0 || to >= sections.length) return undefined;
+  const next = [...sections];
+  const [moved] = next.splice(from, 1);
+  if (!moved) return undefined;
+  next.splice(to, 0, moved);
+  return sanitizeJumps(next);
+}
+
+/** Indica se a questão pode subir ou descer dentro da sua seção (falso no topo e no fim da seção). */
+export function canMoveItem(sections: readonly EditorSection[], itemId: string, direction: MoveDirection): boolean {
+  const spot = locate(sections as EditorSection[], itemId);
+  if (!spot) return false;
+  const count = sections[spot.sectionIndex]?.items.length ?? 0;
+  return direction === "up" ? spot.itemIndex > 0 : spot.itemIndex < count - 1;
+}
+
+/** Move a questão uma posição para cima ou para baixo dentro da sua seção e limpa saltos inválidos. */
+export function moveItem(sections: EditorSection[], itemId: string, direction: MoveDirection): MoveResult | undefined {
+  const spot = locate(sections, itemId);
+  if (!spot) return undefined;
+  const section = sections[spot.sectionIndex];
+  if (!section) return undefined;
+  const to = direction === "up" ? spot.itemIndex - 1 : spot.itemIndex + 1;
+  if (to < 0 || to >= section.items.length) return undefined;
+  const items = [...section.items];
+  const [moved] = items.splice(spot.itemIndex, 1);
+  if (!moved) return undefined;
+  items.splice(to, 0, moved);
+  const next = sections.map((entry, index) => (index === spot.sectionIndex ? { ...entry, items } : entry));
+  return sanitizeJumps(next);
 }
 
 /** Questão ainda sem nada preenchido (recém-criada): remover não perde trabalho. */

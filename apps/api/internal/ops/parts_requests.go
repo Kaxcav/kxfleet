@@ -70,6 +70,53 @@ func scanPartRequestDetail(row pgx.Row) (PartRequestDetail, error) {
 
 var requestStatusLabel = map[string]string{"pending": "pendente", "approved": "aprovado", "rejected": "rejeitado", "received": "recebido"}
 
+func validateNewPartRequest(in PartRequestItem) (PartRequestItem, error) {
+	in.PartID = strings.TrimSpace(in.PartID)
+	in.VehicleID = strings.TrimSpace(in.VehicleID)
+	in.UnitID = strings.TrimSpace(in.UnitID)
+	if in.PartID == "" {
+		return PartRequestItem{}, friendly("Escolha uma peça.")
+	}
+	if in.VehicleID == "" {
+		return PartRequestItem{}, friendly("Escolha um ativo.")
+	}
+	if in.Quantity < 1 {
+		return PartRequestItem{}, friendly("A quantidade mínima é 1.")
+	}
+	if in.Quantity > 999 {
+		return PartRequestItem{}, friendly("A quantidade máxima por pedido é 999.")
+	}
+	return in, nil
+}
+
+// SaveNewPartRequest registra o pedido de peça recusando quantidade zero ou negativa com motivo em português.
+func (s *Service) SaveNewPartRequest(ctx context.Context, scope kxdb.Scope, in PartRequestItem) (PartRequestItem, error) {
+	clean, err := validateNewPartRequest(in)
+	if err != nil {
+		return PartRequestItem{}, err
+	}
+	var out PartRequestItem
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		var id string
+		err := tx.QueryRow(ctx, `
+		  insert into part_requests (tenant_id, part_id, vehicle_id, unit_id, quantity, unit_cost, total_cost, status)
+		  select $1::uuid, pc.id, $3::uuid, nullif($4,'')::uuid, $5::int, pc.unit_cost, pc.unit_cost * $5::int, 'pending'
+		  from parts_catalog pc where pc.id = $2::uuid
+		  returning id::text`,
+			scope.TenantID.String(), clean.PartID, clean.VehicleID, clean.UnitID, clean.Quantity,
+		).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return mapWriteError(err)
+		}
+		out, err = scanPartRequest(tx.QueryRow(ctx, partRequestSelect+` where pr.id = $1::uuid`, id))
+		return err
+	})
+	return out, err
+}
+
 func (s *Service) ListPartRequests(ctx context.Context, scope kxdb.Scope) ([]PartRequestDetail, error) {
 	out := []PartRequestDetail{}
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {

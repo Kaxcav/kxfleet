@@ -62,9 +62,18 @@ export const workshopPublicApi = {
   addAppointment: (token: string, body: { name: string; description: string; category?: string }) =>
     call<PublicState["appointments"][number]>(token, "/appointments", "POST", body),
   presign: (token: string, files: PresignRequest[]) => call<{ files: Presigned[] }>(token, "/uploads/presign", "POST", { files }),
-  markExecuted: (token: string, itemId: string, executed: boolean, evidenceUploadId?: string) =>
-    call<{ item: PublicItem; execution: ExecutionSummary }>(token, `/execution/items/${encodeURIComponent(itemId)}/executed`, "POST",
-      { executed, ...(evidenceUploadId ? { evidence_upload_id: evidenceUploadId } : {}) }),
+  markExecuted: (
+    token: string,
+    itemId: string,
+    executed: boolean,
+    evidenceUploadId?: string,
+    notExecuted?: { notExecuted: boolean; reason?: string },
+  ) =>
+    call<{ item: PublicItem; execution: ExecutionSummary }>(token, `/execution/items/${encodeURIComponent(itemId)}/executed`, "POST", {
+      executed,
+      ...(evidenceUploadId ? { evidence_upload_id: evidenceUploadId } : {}),
+      ...(notExecuted?.notExecuted ? { not_executed: true, not_executed_reason: notExecuted.reason ?? "" } : {}),
+    }),
   markAll: (token: string) => call<{ marked: number; execution: ExecutionSummary }>(token, "/execution/mark-all", "POST"),
   submitComplementary: (token: string, body: ComplementaryBody) => call<SubmitResult>(token, "/complementary/submit", "POST", body),
   finalize: (token: string, body: FinalizeBody) => call<SubmitResult>(token, "/finalize", "POST", body),

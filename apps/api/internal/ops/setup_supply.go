@@ -271,7 +271,7 @@ type AssetFieldOption struct {
 // AssetFieldOptions são as informações do ativo que podem ser escolhidas (colunas do cadastro de veículos).
 var AssetFieldOptions = []AssetFieldOption{
 	{"plate", "Placa"}, {"fleet_number", "Frota"}, {"brand", "Marca"}, {"model", "Modelo"},
-	{"year", "Ano"}, {"kind", "Tipo"}, {"odometer_km", "Hodômetro (km)"},
+	{"year", "Ano"}, {"kind", "Tipo"}, {"odometer_km", "Odômetro (km)"},
 }
 
 const maxStockAssetFields = 2

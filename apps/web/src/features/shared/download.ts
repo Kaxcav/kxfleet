@@ -1,13 +1,12 @@
-import { errorFrom, getActiveTenant } from "../../lib/api";
+import { errorFrom, notifyIfSessionEnded, withActiveTenantHeaders } from "../../lib/api";
 
 export async function downloadFile(url: string, filename: string): Promise<void> {
-  const headers = new Headers();
-  const tenantId = getActiveTenant();
-  if (tenantId) headers.set("X-Tenant-Id", tenantId);
+  const headers = withActiveTenantHeaders(undefined, url);
   const response = await fetch(url, { credentials: "include", headers });
+  await notifyIfSessionEnded(response);
   if (!response.ok) {
     const problem: unknown = await response.json().catch(() => undefined);
-    throw errorFrom(response.status, problem);
+    throw errorFrom(response.status, problem, response.headers.get("Retry-After"));
   }
   const objectUrl = URL.createObjectURL(await response.blob());
   const anchor = document.createElement("a");

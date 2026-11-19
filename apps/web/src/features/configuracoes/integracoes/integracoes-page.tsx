@@ -4,13 +4,14 @@ import { History, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, EmptyState, Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "ui";
 import { integrationsApi, type Integration, type IntegrationOptions } from "../../../lib/ops/integrations-api";
 import { useOsAccess } from "../../modulos/os/os-data";
+import { useBusinessContext } from "../../shared/api";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { notify } from "../../shared/notify";
 import { ErrorState, formatDateTime, PageHeader, PageSkeleton } from "../../shared/states";
 import { reportSetupError } from "../manutencao/report-error";
 import { HistoryDialog } from "./history-dialog";
 import { INTEGRATIONS_KEY, IntegrationFormDialog } from "./integration-form-dialog";
-import { deliveryStatusLabel, eventsSummary, limitsText, retryPolicyText, SIGNATURE_EXAMPLE, SIGNATURE_HEADERS, SIGNATURE_STEPS } from "./integracoes-logic";
+import { eventsSummary, lastDeliverySummary, limitsText, retryPolicyText, SIGNATURE_EXAMPLE, SIGNATURE_HEADERS, SIGNATURE_STEPS, type ExtendedIntegration } from "./integracoes-logic";
 import { SecretDialog } from "./secret-dialog";
 
 const OPTIONS_KEY = ["integrations-options"] as const;
@@ -44,9 +45,10 @@ function HowItWorks({ options }: { options: IntegrationOptions }) {
 /** Integrações: avisos por webhook para o sistema da empresa. Ler: todos; gravar: administrador. */
 export function IntegracoesPage() {
   const queryClient = useQueryClient();
+  const { tenantId } = useBusinessContext();
   const access = useOsAccess();
   const canEdit = access.isAdmin;
-  const list = useQuery({ queryKey: INTEGRATIONS_KEY, queryFn: integrationsApi.list });
+  const list = useQuery({ queryKey: [...INTEGRATIONS_KEY, tenantId], queryFn: integrationsApi.list });
   const options = useQuery({ queryKey: OPTIONS_KEY, queryFn: integrationsApi.options, staleTime: 5 * 60_000 });
   const [formFor, setFormFor] = useState<Integration | "nova" | null>(null);
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
@@ -116,34 +118,37 @@ export function IntegracoesPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {items.map((item) => (
-              <TableRow key={item.id}>
-                <TableCell className="font-medium">{item.name}</TableCell>
-                <TableCell className="max-w-64 truncate font-mono text-xs" title={item.url}>{item.url}</TableCell>
-                <TableCell className="max-w-64 text-sm">{eventsSummary(item.events, events)}</TableCell>
-                <TableCell className="text-sm">
-                  {item.last_delivery_at && item.last_status ? (
-                    <div className="space-y-1">
-                      <Badge variant={item.last_status === "failed" ? "destructive" : item.last_status === "sent" ? "default" : "secondary"}>{deliveryStatusLabel({ status: item.last_status, attempts: 1 })}</Badge>
-                      <div className="text-xs text-muted-foreground">{formatDateTime(item.last_delivery_at)}</div>
-                    </div>
-                  ) : <span className="text-muted-foreground">Nenhuma ainda</span>}
-                </TableCell>
-                <TableCell>
-                  <Switch aria-label={`Integração ${item.name} ligada`} checked={item.enabled} disabled={!canEdit || toggle.isPending} onCheckedChange={() => toggle.mutate(item)} />
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-right">
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setHistoryOf(item)}><History className="size-4" aria-hidden="true" />Histórico</Button>
-                  {canEdit ? (
-                    <>
-                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Editar ${item.name}`} onClick={() => setFormFor(item)}><Pencil className="size-4" /></Button>
-                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Trocar o segredo de ${item.name}`} onClick={() => setRotating(item)}><KeyRound className="size-4" /></Button>
-                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Excluir ${item.name}`} onClick={() => setRemoving(item)}><Trash2 className="size-4" /></Button>
-                    </>
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
+            {(items as ExtendedIntegration[]).map((item) => {
+              const last = lastDeliverySummary(item, formatDateTime);
+              return (
+                <TableRow key={item.id}>
+                  <TableCell className="font-medium">{item.name}</TableCell>
+                  <TableCell className="max-w-64 truncate font-mono text-xs" title={item.url}>{item.url}</TableCell>
+                  <TableCell className="max-w-64 text-sm">{eventsSummary(item.events, events)}</TableCell>
+                  <TableCell className="text-sm">
+                    {last ? (
+                      <div className="space-y-1">
+                        <Badge variant={last.variant}>{last.badge}</Badge>{" "}
+                        <div className="text-xs text-muted-foreground">{last.dateText}</div>
+                      </div>
+                    ) : <span className="text-muted-foreground">Nenhuma ainda</span>}
+                  </TableCell>
+                  <TableCell>
+                    <Switch aria-label={`Integração ${item.name} ligada`} checked={item.enabled} disabled={!canEdit || toggle.isPending} onCheckedChange={() => toggle.mutate(item)} />
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right">
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setHistoryOf(item)}><History className="size-4" aria-hidden="true" />Histórico</Button>
+                    {canEdit ? (
+                      <>
+                        <Button type="button" variant="ghost" size="icon-sm" aria-label={`Editar ${item.name}`} onClick={() => setFormFor(item)}><Pencil className="size-4" /></Button>
+                        <Button type="button" variant="ghost" size="icon-sm" aria-label={`Trocar o segredo de ${item.name}`} onClick={() => setRotating(item)}><KeyRound className="size-4" /></Button>
+                        <Button type="button" variant="ghost" size="icon-sm" aria-label={`Excluir ${item.name}`} onClick={() => setRemoving(item)}><Trash2 className="size-4" /></Button>
+                      </>
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       )}
@@ -158,7 +163,7 @@ export function IntegracoesPage() {
         onCreated={(created, value) => setSecret({ name: created.name, value })}
       />
       <SecretDialog open={secret !== null} name={secret?.name ?? ""} secret={secret?.value ?? ""} onClose={() => setSecret(null)} />
-      <HistoryDialog integration={historyOf} policy={policy} canOperate={canEdit} onClose={() => setHistoryOf(null)} />
+      <HistoryDialog integration={historyOf} policy={policy} canOperate={canEdit} onClose={() => { setHistoryOf(null); refresh(); }} />
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => { if (!open) setRemoving(null); }}

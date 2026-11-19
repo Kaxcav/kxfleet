@@ -13,7 +13,10 @@ import { formatCurrency } from "../module-utils";
 import { buildLabelSheetHtml, openLabelSheet } from "../suprimentos-etiquetas";
 import { CategoryDialog, ClassifyDialog, DeleteItemDialog, EditItemDialog, EntryDialog, LocationDialog, NewItemDialog } from "./inventory-dialogs";
 import { ReplenishmentDialog } from "./replenishment-dialog";
-import { APPLICATION_LABELS, filterInventory, hasLocation, inventorySummary, locationText, PART_KIND_LABELS, stockLevel, streetOptions } from "./stock-logic";
+import {
+  APPLICATION_LABELS, BULK_NO_SELECTION_REASON, canBulkActOnInventory, filterInventory, hasLocation,
+  inventorySummary, locationText, PART_KIND_LABELS, selectedInventoryItems, stockLevel, streetOptions,
+} from "./stock-logic";
 import { useStockKeys, useStockLookups } from "./stock-queries";
 
 type Dialog = "new" | "entry" | "classify" | "location" | "category" | "replenish" | null;
@@ -39,8 +42,9 @@ export function InventoryTab({ canOperate }: { canOperate: boolean }) {
   const summary = inventorySummary(filtered);
   const streets = useMemo(() => streetOptions(items), [items]);
   const units = lookups.data?.units ?? [];
-  const selectedItems = items.filter((i) => selectedIds.includes(i.id));
-  const allSelected = filtered.length > 0 && filtered.every((i) => selectedIds.includes(i.id));
+  const selectedItems = useMemo(() => selectedInventoryItems(filtered, selectedIds), [filtered, selectedIds]);
+  const noBulkSelection = !canBulkActOnInventory(selectedItems.length);
+  const allSelected = filtered.length > 0 && selectedItems.length === filtered.length;
   const belowMinimum = filtered.filter((i) => stockLevel(i) === "below").length;
 
   const printLabels = useMutation({
@@ -51,7 +55,7 @@ export function InventoryTab({ canOperate }: { canOperate: boolean }) {
 
   // A folha sai pelo navegador; a peça só conta como etiquetada depois da confirmação do lote.
   const startPrint = () => {
-    const targets = selectedIds.length > 0 ? selectedItems : filtered;
+    const targets = selectedItems.length > 0 ? selectedItems : filtered;
     const html = buildLabelSheetHtml(targets.map((i) => ({ code: i.qr_code, name: i.name, sku: i.sku, location: locationText(i) })));
     if (!openLabelSheet(html)) { notify.errorText("O navegador bloqueou a janela da folha de etiquetas. Libere as janelas deste site e tente de novo."); return; }
     setPendingBatch(targets.map((i) => i.id));
@@ -89,17 +93,21 @@ export function InventoryTab({ canOperate }: { canOperate: boolean }) {
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2" role="toolbar" aria-label="Ações em lote">
-        <span className="text-sm text-muted-foreground">{selectedIds.length > 0 ? plural(selectedIds.length, "item selecionado", "itens selecionados") : "Marque itens para agir em lote."}</span>
+        <span className="text-sm text-muted-foreground">{noBulkSelection ? BULK_NO_SELECTION_REASON : plural(selectedItems.length, "item selecionado", "itens selecionados")}</span>
         {canOperate ? <>
-          <Button size="sm" variant="outline" disabled={selectedIds.length === 0} onClick={() => setDialog("location")}><MapPin aria-hidden="true" />Definir locação</Button>
-          <Button size="sm" variant="outline" disabled={selectedIds.length === 0} onClick={() => setDialog("category")}><FolderTree aria-hidden="true" />Definir categoria</Button>
+          <span title={noBulkSelection ? BULK_NO_SELECTION_REASON : undefined}>
+            <Button size="sm" variant="outline" disabled={noBulkSelection} aria-disabled={noBulkSelection} onClick={() => { if (!noBulkSelection) setDialog("location"); }}><MapPin aria-hidden="true" />Definir locação</Button>
+          </span>
+          <span title={noBulkSelection ? BULK_NO_SELECTION_REASON : undefined}>
+            <Button size="sm" variant="outline" disabled={noBulkSelection} aria-disabled={noBulkSelection} onClick={() => { if (!noBulkSelection) setDialog("category"); }}><FolderTree aria-hidden="true" />Definir categoria</Button>
+          </span>
         </> : null}
-        <Button size="sm" variant="outline" disabled={filtered.length === 0 || printLabels.isPending} onClick={startPrint}><Printer aria-hidden="true" />Imprimir etiquetas{selectedIds.length === 0 ? " (todo o recorte)" : ""}</Button>
+        <Button size="sm" variant="outline" disabled={filtered.length === 0 || printLabels.isPending} onClick={startPrint}><Printer aria-hidden="true" />Imprimir etiquetas{noBulkSelection ? " (todo o recorte)" : ""}</Button>
         {belowMinimum > 0 ? <Badge variant="destructive"><AlertTriangle aria-hidden="true" />{plural(belowMinimum, "item abaixo do mínimo", "itens abaixo do mínimo")}</Badge> : null}
       </div>
 
       <Card className="mt-3"><CardContent className="pt-6">
-        {filtered.length === 0 ? <EmptyState title="Nenhum item neste recorte" description="Mude a busca ou os filtros para ver outros itens." action={<Button onClick={() => { setSearch(""); setUnitId(undefined); setKind(undefined); setApplication(undefined); setStreet(undefined); setLabel(undefined); }}>Limpar filtros</Button>} /> : <Table>
+        {filtered.length === 0 ? <EmptyState title="Nenhum item neste recorte" description="Mude a busca ou os filtros para ver outros itens." action={<Button onClick={() => { setSearch(""); setUnitId(undefined); setKind(undefined); setApplication(undefined); setStreet(undefined); setLabel(undefined); setSelectedIds([]); }}>Limpar filtros</Button>} /> : <Table>
           <TableHeader><TableRow>
             <TableHead><Checkbox aria-label="Selecionar todos os itens do recorte" checked={allSelected} onCheckedChange={(c) => toggleAll(c === true)} /></TableHead>
             <TableHead>Código</TableHead><TableHead>Nome</TableHead><TableHead>Cód. cliente</TableHead><TableHead>Localização</TableHead><TableHead>Etiqueta</TableHead><TableHead>Tipo</TableHead><TableHead>Aplicação</TableHead><TableHead>Categoria</TableHead><TableHead>Curva</TableHead><TableHead>Marcas</TableHead><TableHead>Qtd. Total</TableHead><TableHead>Estoque Mín.</TableHead><TableHead>Valor Total</TableHead>
@@ -133,10 +141,10 @@ export function InventoryTab({ canOperate }: { canOperate: boolean }) {
     {dialog === "entry" && lookups.data ? <EntryDialog lookups={lookups.data} defaultUnitId={unitId} onClose={() => setDialog(null)} /> : null}
     {dialog === "replenish" && lookups.data ? <ReplenishmentDialog lookups={lookups.data} defaultUnitId={unitId} onClose={() => setDialog(null)} /> : null}
     {dialog === "classify" ? <ClassifyDialog onClose={() => setDialog(null)} /> : null}
-    {dialog === "location" ? <LocationDialog items={selectedItems} onClose={() => setDialog(null)} onDone={() => { setDialog(null); setSelectedIds([]); }} /> : null}
-    {dialog === "category" ? <CategoryDialog items={selectedItems} onClose={() => setDialog(null)} onDone={() => { setDialog(null); setSelectedIds([]); }} /> : null}
+    {dialog === "location" && selectedItems.length > 0 ? <LocationDialog items={selectedItems} onClose={() => setDialog(null)} onDone={() => { setDialog(null); setSelectedIds([]); }} /> : null}
+    {dialog === "category" && selectedItems.length > 0 ? <CategoryDialog items={selectedItems} onClose={() => setDialog(null)} onDone={() => { setDialog(null); setSelectedIds([]); }} /> : null}
     {editing ? <EditItemDialog item={editing} onClose={() => setEditing(null)} /> : null}
-    {deleting ? <DeleteItemDialog item={deleting} onClose={() => setDeleting(null)} /> : null}
+    {deleting ? <DeleteItemDialog item={deleting} onClose={() => { setSelectedIds((cur) => cur.filter((id) => id !== deleting.id)); setDeleting(null); }} /> : null}
     {pendingBatch ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setPendingBatch(null); }} title="Lote impresso com sucesso?" description={`A folha com ${plural(pendingBatch.length, "etiqueta", "etiquetas")} foi aberta em outra janela. As peças só passam a contar como etiquetadas se você confirmar que o lote saiu.`} confirmLabel="Sim, o lote saiu" cancelLabel="Não, nada foi impresso" tone="default" pending={printLabels.isPending} onConfirm={() => printLabels.mutate(pendingBatch, { onSettled: () => setPendingBatch(null) })} /> : null}
   </div>;
 }

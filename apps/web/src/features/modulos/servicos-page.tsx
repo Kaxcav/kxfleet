@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
-import { CheckCircle2, Clock3, ExternalLink, FilterX, GitBranch, LockOpen, MapPin, MessageSquare, Plus, Search, Star, Wrench, X } from "lucide-react";
+import {
+  CheckCircle2, Clock3, ExternalLink, FilterX, GitBranch, LockOpen, MapPin, MessageSquare, Pencil, Plus, Search, Star, Trash2, Wrench, X,
+} from "lucide-react";
 import {
   Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, CardDescription,
   CardHeader, CardTitle, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader,
@@ -10,7 +12,7 @@ import {
 } from "ui";
 import { api } from "../../lib/api";
 import { bootstrapQueryOptions } from "../../lib/auth";
-import { BR_STATES, validateBrPhone, validateCnpj, validateUf } from "../../lib/br-validators";
+import { BR_STATES } from "../../lib/br-validators";
 import { workshopApi } from "../../lib/ops/workshop-api";
 import { opsApi, type ServiceCenter, type ServiceOrderItem, type ServiceOrderSort } from "../../lib/ops-api";
 import { invalidateBusiness, unwrap, useBusinessContext, type Nonconformity, type Vehicle } from "../shared/api";
@@ -19,25 +21,30 @@ import { friendlyError, UserError } from "../shared/errors";
 import { FilterSelect } from "../shared/filters";
 import { humanizeCode, plural } from "../shared/labels";
 import { notify } from "../shared/notify";
-import { ErrorState, formatDateTime, PageSkeleton } from "../shared/states";
+import { ErrorState, PageSkeleton } from "../shared/states";
 import { ModuleHeader } from "./module-page";
 import { formatCurrency, formatDecimal, formatHours } from "./module-utils";
 import { TOUR } from "../treinamento/tour-ids";
 import { invalidateOrders, useActiveUsers, useDebouncedValue, useOsAccess, useOsDetailRoute } from "./os/os-data";
 import { AdvanceButton } from "./os/os-advance-button";
+import { centerToForm, emptyCenterForm, toCenterPayload, validateCenterForm, type CenterFormState } from "./os/os-center-logic";
+import { serviceCentersApi } from "./os/os-centers-api";
+import { OsChatDialog } from "./os/os-chat-dialog";
 import { OsDetailDialog } from "./os/os-detail";
 import { NewOrderDialog } from "./os/os-form-dialog";
-import { emailsProblem, MAX_CONTACT_EMAILS, normalizeEmails } from "./os/os-workshop-logic";
+import { MAX_CONTACT_EMAILS } from "./os/os-workshop-logic";
 import {
   appointmentCountLabel, averageOpenAgeHours, centerDistanceLabel, centerHasRating, criticalityLabel, CRITICALITY_OPTIONS, DEFAULT_SERVICE_FILTERS,
   elapsedHours, hasActiveServiceFilters, KIND_LABELS, KIND_OPTIONS, orderIsClosed, orderMarks, ORIGIN_OPTIONS, osErrorMessage, SORT_OPTIONS,
-  STEP_LABELS, toServiceOrderFilters, type ServiceFilterState,
+  STEP_LABELS, toServiceOrderFilters, validateNcResolutionNote, type ServiceFilterState,
 } from "./os/os-logic";
 
 type ServiceStep = ServiceOrderItem["step"];
 interface BaseData { ncs: Nonconformity[]; vehicles: Vehicle[] }
 
-type PendingConfirm = { type: "release"; order: ServiceOrderItem };
+type PendingConfirm =
+  | { type: "release"; order: ServiceOrderItem }
+  | { type: "delete-center"; center: ServiceCenter };
 
 const NO_UF = "none";
 
@@ -74,96 +81,115 @@ export function ServicosPage() {
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
   const [chatOrderId, setChatOrderId] = useState<string | undefined>();
   const [centerDialogOpen, setCenterDialogOpen] = useState(false);
-  const [centerName, setCenterName] = useState("");
-  const [centerCnpj, setCenterCnpj] = useState("");
-  const [centerCity, setCenterCity] = useState("");
-  const [centerState, setCenterState] = useState("");
-  const [centerPhone, setCenterPhone] = useState("");
-  const [centerSegments, setCenterSegments] = useState("");
-  const [centerBoxes, setCenterBoxes] = useState(1);
-  const [centerEmails, setCenterEmails] = useState<string[]>([""]);
-  const [centerWhatsapp, setCenterWhatsapp] = useState("");
-  const patchFilters = (changes: Partial<ServiceFilterState>) => setFilters((current) => ({ ...current, ...changes }));
+  const [editingCenter, setEditingCenter] = useState<ServiceCenter | null>(null);
+  const [loadingCenterContacts, setLoadingCenterContacts] = useState(false);
+  const [centerForm, setCenterForm] = useState<CenterFormState>(emptyCenterForm);
+  const editRequestRef = useRef(0);
 
-  const resetCenterForm = () => {
-    setCenterName("");
-    setCenterCnpj("");
-    setCenterCity("");
-    setCenterState("");
-    setCenterPhone("");
-    setCenterSegments("");
-    setCenterBoxes(1);
-    setCenterEmails([""]);
-    setCenterWhatsapp("");
+  const patchFilters = (changes: Partial<ServiceFilterState>) => setFilters((current) => ({ ...current, ...changes }));
+  const patchCenterForm = (changes: Partial<CenterFormState>) => setCenterForm((current) => ({ ...current, ...changes }));
+
+  const invalidateCenters = () => {
+    void queryClient.invalidateQueries({ queryKey: ["servicos"] });
+    void queryClient.invalidateQueries({ queryKey: ["os-centers"] });
+    void queryClient.invalidateQueries({ queryKey: ["os-center"] });
+    void queryClient.invalidateQueries({ queryKey: ["os-detail"] });
+    void queryClient.invalidateQueries({ queryKey: ["os-workshop"] });
   };
 
-  const createCenter = useMutation({
-    mutationFn: async (payload: Partial<ServiceCenter> & { contacts?: { contact_emails: string[]; whatsapp: string } }) => {
-      const { contacts, ...body } = payload;
+  const closeCenterDialog = () => {
+    editRequestRef.current += 1;
+    setCenterDialogOpen(false);
+    setEditingCenter(null);
+    setLoadingCenterContacts(false);
+    setCenterForm(emptyCenterForm());
+  };
+
+  const openNewCenter = () => {
+    editRequestRef.current += 1;
+    setEditingCenter(null);
+    setLoadingCenterContacts(false);
+    setCenterForm(emptyCenterForm());
+    setCenterDialogOpen(true);
+  };
+
+  const openEditCenter = (center: ServiceCenter) => {
+    const reqId = editRequestRef.current + 1;
+    editRequestRef.current = reqId;
+    setEditingCenter(center);
+    setCenterForm(centerToForm(center));
+    setCenterDialogOpen(true);
+    setLoadingCenterContacts(true);
+    void workshopApi.center(center.id)
+      .then((loaded) => {
+        if (editRequestRef.current !== reqId) return;
+        setCenterForm((current) => ({
+          ...current,
+          emails: loaded.contact_emails.length > 0 ? [...loaded.contact_emails] : [""],
+          whatsapp: loaded.whatsapp ?? "",
+        }));
+      })
+      .catch(() => {
+        if (editRequestRef.current !== reqId) return;
+        notify.warning("Não foi possível carregar os e-mails e o WhatsApp salvos desta oficina. Confira antes de salvar.");
+      })
+      .finally(() => {
+        if (editRequestRef.current === reqId) setLoadingCenterContacts(false);
+      });
+  };
+
+  const saveCenter = useMutation({
+    mutationFn: async ({ editing, form }: { editing: ServiceCenter | null; form: CenterFormState }) => {
+      const payload = toCenterPayload(form);
+      if (editing) {
+        return serviceCentersApi.update(editing.id, payload);
+      }
+      const { contact_emails, whatsapp, ...body } = payload;
       const created = await opsApi.createServiceCenter(body);
-      if (contacts && (contacts.contact_emails.length > 0 || contacts.whatsapp)) {
+      if (contact_emails.length > 0 || whatsapp) {
         try {
-          await workshopApi.updateCenterContacts(created.id, contacts);
+          await workshopApi.updateCenterContacts(created.id, { contact_emails, whatsapp });
         } catch (error) {
-          throw new UserError(`A oficina ${created.name} foi cadastrada, mas os contatos não foram salvos. ${osErrorMessage(error, "")} Abra a O.S. e informe os contatos ao gerar o link.`);
+          throw new UserError(`A oficina ${created.name} foi cadastrada, mas os contatos não foram salvos. ${osErrorMessage(error, "")} Edite a oficina para salvar os contatos.`);
         }
       }
       return created;
     },
-    onSuccess: (created) => {
-      void queryClient.invalidateQueries({ queryKey: ["servicos", tenantId, search.unit] });
-      setCenterDialogOpen(false);
-      resetCenterForm();
-      notify.success(`Oficina ${created.name} cadastrada.`);
+    onSuccess: (saved, variables) => {
+      invalidateCenters();
+      closeCenterDialog();
+      notify.success(variables.editing ? `Oficina ${saved.name} atualizada.` : `Oficina ${saved.name} cadastrada.`);
     },
-    onError: (error) => notify.errorText(osErrorMessage(error, "Não foi possível cadastrar a oficina.")),
+    onError: (error, variables) => notify.errorText(osErrorMessage(error, variables.editing ? "Não foi possível atualizar a oficina." : "Não foi possível cadastrar a oficina.")),
+  });
+
+  const approveCenter = useMutation({
+    mutationFn: (center: ServiceCenter) => serviceCentersApi.approve(center.id),
+    onSuccess: (approved) => {
+      invalidateCenters();
+      notify.success(`Oficina ${approved.name} aprovada.`);
+    },
+    onError: (error) => notify.errorText(osErrorMessage(error, "Não foi possível aprovar a oficina.")),
+  });
+
+  const deleteCenter = useMutation({
+    mutationFn: (center: ServiceCenter) => serviceCentersApi.remove(center.id),
+    onSuccess: (_res, center) => {
+      invalidateCenters();
+      notify.success(`Oficina ${center.name} excluída.`);
+    },
+    onError: (error) => notify.errorText(osErrorMessage(error, "Não foi possível excluir a oficina.")),
   });
 
   const submitCenter = () => {
-    if (!centerName.trim()) {
-      notify.errorText("Informe o nome da oficina.");
-      return;
-    }
-    const cnpjProblem = validateCnpj(centerCnpj);
-    if (cnpjProblem) {
-      notify.errorText(cnpjProblem);
-      return;
-    }
-    const phoneProblem = validateBrPhone(centerPhone);
-    if (phoneProblem) {
-      notify.errorText(phoneProblem);
-      return;
-    }
-    const ufProblem = validateUf(centerState);
-    if (ufProblem) {
-      notify.errorText(ufProblem);
-      return;
-    }
-    const whatsappProblem = validateBrPhone(centerWhatsapp);
-    if (whatsappProblem) {
-      notify.errorText(whatsappProblem);
-      return;
-    }
-    const segments = centerSegments
-      .split(",")
-      .map((segment) => segment.trim())
-      .filter(Boolean);
-    const problem = emailsProblem(centerEmails);
+    const problem = validateCenterForm(centerForm);
     if (problem) {
       notify.errorText(problem);
       return;
     }
-    createCenter.mutate({
-      contacts: { contact_emails: normalizeEmails(centerEmails), whatsapp: centerWhatsapp.trim() },
-      name: centerName.trim(),
-      cnpj: centerCnpj.trim(),
-      city: centerCity.trim(),
-      state: centerState.trim().toUpperCase(),
-      phone: centerPhone.trim(),
-      segments: segments.length > 0 ? segments : ["Geral"],
-      capacity_boxes: centerBoxes,
-    });
+    saveCenter.mutate({ editing: editingCenter, form: centerForm });
   };
+
   const baseQuery = useQuery<BaseData>({
     queryKey: ["servicos", tenantId, search.unit, "base"],
     queryFn: async () => {
@@ -188,11 +214,21 @@ export function ServicosPage() {
     onError: (error) => notify.errorText(osErrorMessage(error, "Não foi possível avançar a O.S.")),
   });
   const release = useMutation({
-    mutationFn: async (order: ServiceOrderItem) => {
-      const nc = baseQuery.data?.ncs.find((item) => item.id === order.nc_id);
-      if (!nc) throw new UserError("Só é possível liberar o ativo por aqui quando a O.S. corretiva está ligada a uma não conformidade em andamento.");
-      await unwrap(api.PATCH("/nonconformities/{id}", { params: { path: { id: nc.id } }, body: { status: "resolved", note: `Manutenção concluída pela ${order.code}.` } }));
-      const vehicle = baseQuery.data?.vehicles.find((item) => item.id === order.vehicle_id);
+    mutationFn: async ({ order, note }: { order: ServiceOrderItem; note: string }) => {
+      const noteProblem = validateNcResolutionNote(note);
+      if (noteProblem) throw new UserError(noteProblem);
+      const nc =
+        baseQuery.data?.ncs.find((item) => item.id === order.nc_id) ??
+        (order.nc_id
+          ? await unwrap(api.GET("/nonconformities/{id}", { params: { path: { id: order.nc_id } } })).catch(() => undefined)
+          : undefined);
+      if (!nc || (nc.status !== "in_progress" && nc.status !== "open")) {
+        throw new UserError("Só é possível liberar o ativo por aqui quando a O.S. corretiva está ligada a uma não conformidade aberta ou em andamento.");
+      }
+      await unwrap(api.PATCH("/nonconformities/{id}", { params: { path: { id: nc.id } }, body: { status: "resolved", note: note.trim() } }));
+      const vehicle =
+        baseQuery.data?.vehicles.find((item) => item.id === order.vehicle_id) ??
+        await unwrap(api.GET("/vehicles/{id}", { params: { path: { id: order.vehicle_id } } })).catch(() => undefined);
       try {
         if (vehicle?.status === "blocked") await unwrap(api.POST("/vehicles/{id}/unblock", { params: { path: { id: vehicle.id } } }));
         if (vehicle?.status === "maintenance") await unwrap(api.PATCH("/vehicles/{id}", { params: { path: { id: vehicle.id } }, body: { status: "active" } }));
@@ -203,7 +239,10 @@ export function ServicosPage() {
     },
     onSuccess: ({ status, plate }) => notify.success(status === "blocked" || status === "maintenance" ? `Não conformidade resolvida e ativo ${plate} liberado para a operação.` : `Não conformidade resolvida. O ativo ${plate} já estava liberado.`),
     onError: (error) => notify.error(error, "Não foi possível resolver e liberar."),
-    onSettled: () => invalidateBusiness(queryClient),
+    onSettled: () => {
+      invalidateBusiness(queryClient);
+      invalidateOrders(queryClient);
+    },
   });
 
   const header = <ModuleHeader slug="servicos" title="Serviços" description="Ordens de Serviço (O.S.) corretivas e preventivas e liberação dos ativos." />;
@@ -224,9 +263,22 @@ export function ServicosPage() {
   const units = (bootstrap.data?.units ?? []).map((unit) => ({ value: unit.id, label: unit.name }));
   const personOptions = (users.data ?? []).map((person) => ({ value: person.id, label: person.name }));
   const canCreate = canOperate && vehicles.length > 0;
+  const centerFormProblem = validateCenterForm(centerForm);
 
   return <div>
-    <ModuleHeader slug="servicos" title="Serviços" description="Ordens de Serviço (O.S.) por etapa, com O.S. pai e O.S. filha, oficinas credenciadas e liberação dos ativos." actions={canOperate ? <div className="flex flex-wrap gap-2" data-tour={TOUR.servicosAcoes}><Button onClick={() => setCenterDialogOpen(true)}><Plus aria-hidden="true" />Nova oficina</Button><Button onClick={() => setCreateFor({})} disabled={!canCreate}><Plus aria-hidden="true" />Nova O.S.</Button></div> : undefined} />
+    <ModuleHeader
+      slug="servicos"
+      title="Serviços"
+      description="Ordens de Serviço (O.S.) por etapa, com O.S. pai e O.S. filha, oficinas credenciadas e liberação dos ativos."
+      actions={canOperate ? (
+        <div className="flex flex-wrap gap-2" data-tour={TOUR.servicosAcoes}>
+          <Button onClick={openNewCenter}><Plus aria-hidden="true" />Nova oficina</Button>
+          <Button onClick={() => setCreateFor({})} disabled={!canCreate} title={!canCreate ? "Cadastre ao menos um ativo para abrir uma O.S." : undefined}>
+            <Plus aria-hidden="true" />Nova O.S.
+          </Button>
+        </div>
+      ) : undefined}
+    />
     <section aria-label="Resumo de serviços" data-tour={TOUR.servicosResumo} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <KpiTile label="O.S. corretivas em andamento" value={activeCorrective.length} intent="neutral" />
       <KpiTile label="Preventivas em andamento" value={preventive.length} intent="neutral" />
@@ -288,45 +340,103 @@ export function ServicosPage() {
       </CardContent>
     </Card>
 
-    <Card className="mt-6"><CardHeader><CardTitle className="flex items-center gap-2"><MapPin className="size-5" aria-hidden="true" />Oficinas credenciadas</CardTitle><CardDescription>Serviços que atendem e boxes ocupados de cada oficina aprovada. A nota é a média das avaliações das O.S. finalizadas; sem avaliação, não aparece nota.</CardDescription></CardHeader><CardContent>{centers.length === 0 ? <EmptyState title="Nenhuma oficina credenciada" description={canOperate ? "Cadastre a primeira oficina em “Nova oficina” para poder abrir O.S." : "Nenhuma oficina foi cadastrada ainda."} /> : <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-5">{centers.map((center) => {
-      const occupation = center.capacity_boxes > 0 ? Math.min(100, (center.active_orders / center.capacity_boxes) * 100) : 0;
-      const distance = centerDistanceLabel(center, formatDecimal);
-      return <article key={center.id} className="rounded-lg border p-4"><div className="flex items-start justify-between gap-2"><Wrench className="size-5 text-muted-foreground" aria-hidden="true" />{center.homologated ? <Badge variant="secondary">Aprovada</Badge> : <Badge variant="destructive">Não aprovada</Badge>}</div><h3 className="mt-3 font-semibold">{center.name}</h3>{center.cnpj ? <p className="mt-1 text-xs text-muted-foreground">CNPJ {center.cnpj}</p> : null}<div className="mt-4 rounded-md border p-3"><p className="flex items-center gap-2 text-sm"><MapPin className="size-4 text-muted-foreground" aria-hidden="true" />{[center.city && center.state ? `${center.city}/${center.state}` : center.city || center.state, distance].filter(Boolean).join(" · ") || "Local não informado"}</p>{centerHasRating(center) ? <div className="mt-3"><RatingStars rating={center.rating} /></div> : null}</div><div className="mt-3 flex flex-wrap gap-1.5">{center.segments.map((segment) => <Badge key={segment} variant="outline">{segment}</Badge>)}</div><div className="mt-4"><div className="mb-2 flex justify-between gap-2 text-xs"><span className="text-muted-foreground">Boxes ocupados</span><span className="font-mono tabular-nums">{center.active_orders}/{center.capacity_boxes}</span></div><Progress value={occupation} aria-label={`${center.name}: ${center.active_orders} de ${center.capacity_boxes} boxes ocupados`} /></div>{center.phone ? <p className="mt-3 text-xs text-muted-foreground">{center.phone}</p> : null}</article>;
-    })}</div>}</CardContent></Card>
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><MapPin className="size-5" aria-hidden="true" />Oficinas credenciadas</CardTitle>
+        <CardDescription>Serviços que atendem e boxes ocupados de cada oficina. A nota é a média das avaliações das O.S. finalizadas; sem avaliação, não aparece nota.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {centers.length === 0 ? (
+          <EmptyState title="Nenhuma oficina credenciada" description={canOperate ? "Cadastre a primeira oficina em “Nova oficina” para poder abrir O.S." : "Nenhuma oficina foi cadastrada ainda."} />
+        ) : (
+          <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-5">
+            {centers.map((center) => {
+              const occupation = center.capacity_boxes > 0 ? Math.min(100, (center.active_orders / center.capacity_boxes) * 100) : 0;
+              const distance = centerDistanceLabel(center, formatDecimal);
+              const approvingThis = approveCenter.isPending && approveCenter.variables?.id === center.id;
+              return (
+                <article key={center.id} className="rounded-lg border p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <Wrench className="size-5 text-muted-foreground" aria-hidden="true" />
+                    {center.homologated ? <Badge variant="secondary">Aprovada</Badge> : <Badge variant="destructive">Não aprovada</Badge>}
+                  </div>
+                  <h3 className="mt-3 font-semibold">{center.name}</h3>
+                  {center.cnpj ? <p className="mt-1 text-xs text-muted-foreground">CNPJ {center.cnpj}</p> : null}
+                  <div className="mt-4 rounded-md border p-3">
+                    <p className="flex items-center gap-2 text-sm">
+                      <MapPin className="size-4 text-muted-foreground" aria-hidden="true" />
+                      {[center.city && center.state ? `${center.city}/${center.state}` : center.city || center.state, distance].filter(Boolean).join(" · ") || "Local não informado"}
+                    </p>
+                    {centerHasRating(center) ? <div className="mt-3"><RatingStars rating={center.rating} /></div> : null}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">{center.segments.map((segment) => <Badge key={segment} variant="outline">{segment}</Badge>)}</div>
+                  <div className="mt-4">
+                    <div className="mb-2 flex justify-between gap-2 text-xs">
+                      <span className="text-muted-foreground">Boxes ocupados</span>
+                      <span className="font-mono tabular-nums">{center.active_orders}/{center.capacity_boxes}</span>
+                    </div>
+                    <Progress value={occupation} aria-label={`${center.name}: ${center.active_orders} de ${center.capacity_boxes} boxes ocupados`} />
+                  </div>
+                  {center.phone ? <p className="mt-3 text-xs text-muted-foreground">{center.phone}</p> : null}
+                  {canOperate ? (
+                    <div className="mt-4 flex flex-wrap gap-2 border-t pt-3">
+                      {!center.homologated ? (
+                        <Button size="xs" disabled={approveCenter.isPending} onClick={() => approveCenter.mutate(center)}>
+                          <CheckCircle2 aria-hidden="true" />{approvingThis ? "Aprovando..." : "Aprovar"}
+                        </Button>
+                      ) : null}
+                      <Button size="xs" variant="outline" onClick={() => openEditCenter(center)}>
+                        <Pencil aria-hidden="true" />Editar
+                      </Button>
+                      <Button size="xs" variant="outline" onClick={() => setPendingConfirm({ type: "delete-center", center })}>
+                        <Trash2 aria-hidden="true" />Excluir
+                      </Button>
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
 
     {release.error ? <Alert variant="destructive" className="mt-4"><AlertTitle>Não foi possível liberar o ativo</AlertTitle><AlertDescription>{friendlyError(release.error)}</AlertDescription></Alert> : null}
 
-    <NewOrderDialog open={createFor !== null} onOpenChange={(open) => { if (!open) setCreateFor(null); }} parent={createFor?.parent} vehicles={vehicles} centers={centers} ncs={ncs} onOpenOrder={detail.open} />
+    <NewOrderDialog open={createFor !== null} onOpenChange={(open) => { if (!open) setCreateFor(null); }} parent={createFor?.parent} vehicles={vehicles} centers={centers} ncs={ncs} unitId={search.unit} onOpenOrder={detail.open} />
     <OsDetailDialog osId={detail.osId} onClose={detail.close} onOpenOrder={detail.open} />
+    <OsChatDialog order={chatOrder} onClose={() => setChatOrderId(undefined)} onOpenDetail={detail.open} />
 
-    <Dialog open={Boolean(chatOrder)} onOpenChange={(open) => { if (!open) setChatOrderId(undefined); }}><DialogContent><DialogHeader><DialogTitle>Conversa da O.S.</DialogTitle><DialogDescription>{chatOrder?.code} · Mensagens trocadas com a oficina e a equipe interna.</DialogDescription></DialogHeader>{chatOrder?.chat_messages.length ? <ol className="max-h-96 space-y-4 overflow-y-auto">{chatOrder.chat_messages.map((message) => <li key={message.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{message.sender}</strong><Badge variant="outline">{message.role}</Badge></div><p className="mt-2 text-sm">{message.text}</p><time className="mt-2 block text-xs text-muted-foreground" dateTime={message.created_at}>{formatDateTime(message.created_at)}</time></li>)}</ol> : <EmptyState icon={MessageSquare} title="Nenhuma mensagem" description="Esta O.S. ainda não tem mensagens." />}</DialogContent></Dialog>
-
-    <Dialog open={centerDialogOpen} onOpenChange={(open) => { setCenterDialogOpen(open); if (!open) resetCenterForm(); }}>
+    <Dialog open={centerDialogOpen} onOpenChange={(open) => { if (!open) closeCenterDialog(); else setCenterDialogOpen(true); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Nova oficina</DialogTitle>
-          <DialogDescription>Cadastre uma oficina para ela receber Ordens de Serviço (O.S.).</DialogDescription>
+          <DialogTitle>{editingCenter ? `Editar oficina — ${editingCenter.name}` : "Nova oficina"}</DialogTitle>
+          <DialogDescription>
+            {editingCenter
+              ? "Altere os dados cadastrais, serviços atendidos, boxes e contatos da oficina."
+              : "Cadastre uma oficina para ela receber Ordens de Serviço (O.S.)."}
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <Label htmlFor="center-name">Nome (obrigatório)</Label>
-            <Input id="center-name" value={centerName} onChange={(event) => setCenterName(event.target.value)} placeholder="Ex: Oficina Mecânica Central" className="mt-2" />
+            <Input id="center-name" value={centerForm.name} onChange={(event) => patchCenterForm({ name: event.target.value })} placeholder="Ex: Oficina Mecânica Central" className="mt-2" />
           </div>
           <div>
             <Label htmlFor="center-cnpj">CNPJ</Label>
-            <Input id="center-cnpj" value={centerCnpj} onChange={(event) => setCenterCnpj(event.target.value)} placeholder="00.000.000/0000-00" className="mt-2" />
+            <Input id="center-cnpj" value={centerForm.cnpj} onChange={(event) => patchCenterForm({ cnpj: event.target.value })} placeholder="00.000.000/0000-00" className="mt-2" />
           </div>
           <div>
             <Label htmlFor="center-phone">Telefone</Label>
-            <Input id="center-phone" value={centerPhone} onChange={(event) => setCenterPhone(event.target.value)} placeholder="(11) 99999-9999" className="mt-2" />
+            <Input id="center-phone" value={centerForm.phone} onChange={(event) => patchCenterForm({ phone: event.target.value })} placeholder="(11) 99999-9999" className="mt-2" />
           </div>
           <div>
             <Label htmlFor="center-city">Cidade</Label>
-            <Input id="center-city" value={centerCity} onChange={(event) => setCenterCity(event.target.value)} placeholder="Ex: São Paulo" className="mt-2" />
+            <Input id="center-city" value={centerForm.city} onChange={(event) => patchCenterForm({ city: event.target.value })} placeholder="Ex: São Paulo" className="mt-2" />
           </div>
           <div>
             <Label htmlFor="center-state">UF</Label>
-            <Select value={centerState || NO_UF} onValueChange={(value) => setCenterState(value === NO_UF ? "" : value)}>
+            <Select value={centerForm.state || NO_UF} onValueChange={(value) => patchCenterForm({ state: value === NO_UF ? "" : value })}>
               <SelectTrigger id="center-state" className="mt-2">
                 <SelectValue placeholder="Não informado" />
               </SelectTrigger>
@@ -338,34 +448,63 @@ export function ServicosPage() {
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="center-segments">Serviços que atende (separe por vírgula)</Label>
-            <Input id="center-segments" value={centerSegments} onChange={(event) => setCenterSegments(event.target.value)} placeholder="Ex: Freios, Suspensão, Motor" className="mt-2" />
+            <Input id="center-segments" value={centerForm.segments} onChange={(event) => patchCenterForm({ segments: event.target.value })} placeholder="Ex: Freios, Suspensão, Motor" className="mt-2" />
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="center-whatsapp">WhatsApp</Label>
-            <Input id="center-whatsapp" inputMode="tel" value={centerWhatsapp} onChange={(event) => setCenterWhatsapp(event.target.value)} placeholder="+55 (19) 99999-0000" className="mt-2" />
+            <Input id="center-whatsapp" inputMode="tel" disabled={loadingCenterContacts} value={centerForm.whatsapp} onChange={(event) => patchCenterForm({ whatsapp: event.target.value })} placeholder={loadingCenterContacts ? "Carregando contatos…" : "+55 (19) 99999-0000"} className="mt-2" />
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="center-email-0">Emails de contato</Label>
-            <ul className="mt-2 space-y-2">{centerEmails.map((email, index) => <li key={index} className="flex items-center gap-2">
-              <Input id={`center-email-${index}`} type="email" inputMode="email" aria-label={`E-mail de contato ${index + 1}`} value={email} onChange={(event) => setCenterEmails((current) => current.map((value, i) => i === index ? event.target.value : value))} placeholder="contato@oficina.com.br" />
-              {centerEmails.length > 1 ? <Button type="button" size="icon" variant="ghost" aria-label={`Tirar o e-mail ${index + 1}`} onClick={() => setCenterEmails((current) => current.filter((_, i) => i !== index))}><X aria-hidden="true" /></Button> : null}
+            <ul className="mt-2 space-y-2">{centerForm.emails.map((email, index) => <li key={index} className="flex items-center gap-2">
+              <Input id={`center-email-${index}`} type="email" inputMode="email" disabled={loadingCenterContacts} aria-label={`E-mail de contato ${index + 1}`} value={email} onChange={(event) => patchCenterForm({ emails: centerForm.emails.map((value, i) => i === index ? event.target.value : value) })} placeholder={loadingCenterContacts ? "Carregando contatos…" : "contato@oficina.com.br"} />
+              {centerForm.emails.length > 1 ? <Button type="button" size="icon" variant="ghost" disabled={loadingCenterContacts} aria-label={`Tirar o e-mail ${index + 1}`} onClick={() => patchCenterForm({ emails: centerForm.emails.filter((_, i) => i !== index) })}><X aria-hidden="true" /></Button> : null}
             </li>)}</ul>
-            <Button type="button" size="sm" variant="outline" className="mt-2" disabled={centerEmails.length >= MAX_CONTACT_EMAILS} onClick={() => setCenterEmails((current) => [...current, ""])}><Plus aria-hidden="true" />Adicionar email</Button>
+            <Button type="button" size="sm" variant="outline" className="mt-2" disabled={loadingCenterContacts || centerForm.emails.length >= MAX_CONTACT_EMAILS} onClick={() => patchCenterForm({ emails: [...centerForm.emails, ""] })}><Plus aria-hidden="true" />Adicionar email</Button>
             <p className="mt-1 text-xs text-muted-foreground">Os e-mails e o WhatsApp são usados para enviar o link da O.S. à oficina.</p>
           </div>
           <div>
             <Label htmlFor="center-boxes">Boxes</Label>
-            <Input id="center-boxes" type="number" min={1} value={centerBoxes} onChange={(event) => setCenterBoxes(Number.isFinite(event.target.valueAsNumber) ? Math.max(1, Math.trunc(event.target.valueAsNumber)) : 1)} className="mt-2" />
+            <Input id="center-boxes" type="number" min={1} value={centerForm.capacityBoxes} onChange={(event) => patchCenterForm({ capacityBoxes: Number.isFinite(event.target.valueAsNumber) ? Math.max(1, Math.trunc(event.target.valueAsNumber)) : 1 })} className="mt-2" />
           </div>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => { setCenterDialogOpen(false); resetCenterForm(); }}>Cancelar</Button>
-          <Button disabled={!centerName.trim() || createCenter.isPending} onClick={submitCenter}>
-            <CheckCircle2 aria-hidden="true" />{createCenter.isPending ? "Salvando..." : "Salvar oficina"}
+        <DialogFooter className="flex-wrap items-center gap-2">
+          {centerFormProblem ? <p className="mr-auto text-xs text-muted-foreground" role="status">{centerFormProblem}</p> : null}
+          <Button variant="outline" disabled={saveCenter.isPending} onClick={closeCenterDialog}>Cancelar</Button>
+          <Button disabled={Boolean(centerFormProblem) || saveCenter.isPending || loadingCenterContacts} title={centerFormProblem} onClick={submitCenter}>
+            <CheckCircle2 aria-hidden="true" />{loadingCenterContacts ? "Carregando contatos..." : saveCenter.isPending ? "Salvando..." : editingCenter ? "Salvar alterações" : "Salvar oficina"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
-    {pendingConfirm?.type === "release" ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setPendingConfirm(null); }} title={`Resolver a não conformidade e liberar ${pendingConfirm.order.vehicle_plate}?`} description={`A não conformidade ligada à ${pendingConfirm.order.code} será marcada como resolvida e o ativo volta a poder rodar.`} confirmLabel="Resolver e liberar" tone="default" pending={release.isPending} onConfirm={() => release.mutate(pendingConfirm.order, { onSettled: () => setPendingConfirm(null) })} /> : null}
+
+    {pendingConfirm?.type === "release" ? (
+      <ConfirmDialog
+        open
+        onOpenChange={(open) => { if (!open) setPendingConfirm(null); }}
+        variant="reason"
+        title={`Resolver a não conformidade e liberar ${pendingConfirm.order.vehicle_plate}?`}
+        description={`A não conformidade ligada à ${pendingConfirm.order.code} será marcada como resolvida e o ativo volta a poder rodar.`}
+        reasonLabel="Como foi resolvida? *"
+        reasonPlaceholder={`Descreva o reparo concluído na ${pendingConfirm.order.code}`}
+        confirmLabel="Resolver e liberar"
+        tone="default"
+        pending={release.isPending}
+        onConfirm={(reason) => release.mutate({ order: pendingConfirm.order, note: reason }, { onSettled: () => setPendingConfirm(null) })}
+      />
+    ) : null}
+
+    {pendingConfirm?.type === "delete-center" ? (
+      <ConfirmDialog
+        open
+        onOpenChange={(open) => { if (!open) setPendingConfirm(null); }}
+        title={`Excluir a oficina ${pendingConfirm.center.name}?`}
+        description="A oficina deixa de aparecer na lista de credenciadas. Se houver Ordem de Serviço (O.S.), orçamento ou link vinculado, a exclusão será recusada para preservar o histórico."
+        confirmLabel="Excluir oficina"
+        tone="danger"
+        pending={deleteCenter.isPending}
+        onConfirm={() => deleteCenter.mutate(pendingConfirm.center, { onSettled: () => setPendingConfirm(null) })}
+      />
+    ) : null}
   </div>;
 }

@@ -12,6 +12,8 @@ describe("tipos e tamanhos do contrato", () => {
     expect(contentTypeFromFile("", "laudo.PDF")).toBe("application/pdf");
     expect(contentTypeFromFile("", "planilha.xlsx")).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     expect(contentTypeFromFile("video/quicktime", "v.mov")).toBe("video/quicktime");
+    expect(contentTypeFromFile("video/webm;codecs=vp9,opus", "gravacao.webm")).toBe("video/webm");
+    expect(contentTypeFromFile("", "gravacao.WEBM")).toBe("video/webm");
   });
 
   it("foto: só JPEG/WebP até 2 MiB", () => {
@@ -28,8 +30,11 @@ describe("tipos e tamanhos do contrato", () => {
     expect(checkMediaFile(attachment, { contentType: "application/pdf", bytes: 15 * MIB, name: "a.pdf" })).toBeUndefined();
   });
 
-  it("vídeo: MP4 ou MOV até 50 MiB, com limites que o servidor devolve", () => {
+  it("vídeo: MP4, MOV ou WebM até 50 MiB, com limites que o servidor devolve", () => {
     expect(checkMediaFile(video, { contentType: "video/mp4", bytes: 50 * MIB, name: "v.mp4" })).toBeUndefined();
+    expect(checkMediaFile(video, { contentType: "video/webm", bytes: 50 * MIB, name: "v.webm" })).toBeUndefined();
+    expect(checkMediaFile(video, { contentType: "video/webm", bytes: 50 * MIB + 1, name: "v.webm" })).toContain("O vídeo");
+    expect(checkMediaFile(photo, { contentType: "video/webm", bytes: 1024, name: "v.webm" })).toContain("imagem JPEG ou WebP");
     expect(checkMediaFile(video, { contentType: "video/mp4", bytes: 50 * MIB + 1, name: "v.mp4" })).toContain("O vídeo");
     expect(checkMediaFile(video, { contentType: "video/mp4", bytes: 6 * MIB, name: "v.mp4" }, { ...DEFAULT_LIMITS, max_video_bytes: 5 * MIB })).toContain("passa do limite");
   });
@@ -52,7 +57,7 @@ describe("quantidade e mensagens", () => {
   });
   it("o seletor do aparelho oferece a câmera para foto e vídeo", () => {
     expect(acceptAttribute(photo)).toBe("image/*");
-    expect(acceptAttribute(video)).toContain("video/");
+    expect(acceptAttribute(video)).toContain("video/webm");
     expect(acceptAttribute(attachment)).toContain(".pdf");
   });
 });

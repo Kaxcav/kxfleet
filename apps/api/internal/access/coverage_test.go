@@ -92,7 +92,7 @@ var coreOperations = map[string]string{
 	"getAccessPolicyVersion": "a própria central", "restoreAccessPolicyVersion": "a própria central",
 	"getTemplate": "formulários", "getUserTemplateAccess": "formulários", "setUserTemplateAccess": "formulários",
 	"listTemplateVersions": "formulários", "createTemplateVersion": "formulários",
-	"updateTemplateVersionSchema": "formulários", "publishTemplateVersion": "formulários", "archiveTemplate": "formulários",
+	"updateTemplateVersionSchema": "formulários", "publishTemplateVersion": "formulários", "archiveTemplate": "formulários", "renameTemplate": "formulários",
 	"listNCCategories": "não conformidades", "syncReference": "sincronização", "ingestSyncBatch": "sincronização",
 	"presignPhotos": "sincronização", "confirmPhotos": "sincronização",
 	"listChecklists": "vistorias", "getChecklistSeries": "vistorias", "getChecklist": "vistorias", "revealConfidentialItem": "vistorias",

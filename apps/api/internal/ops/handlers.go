@@ -48,10 +48,11 @@ func (a *API) Routes() http.Handler {
 	r.Post("/service-orders/{id}/appointments", a.addServiceOrderAppointment)
 	r.Patch("/service-order-appointments/{id}", a.updateServiceOrderAppointment)
 	r.Post("/service-centers", a.createServiceCenter)
+	r.Post("/service-centers/{id}/approve", a.approveServiceCenter)
+	r.Put("/service-centers/{id}", a.updateServiceCenter)
+	r.Delete("/service-centers/{id}", a.deleteServiceCenter)
 	r.Post("/service-orders/{id}/step", a.advanceServiceOrder)
 	r.Get("/parts", a.listParts)
-	r.Post("/parts-catalog", a.createPartCatalogItem)
-	r.Post("/parts/requests", a.createPartRequest)
 	r.Get("/stock", a.listStock)
 	r.Post("/stock-items", a.createStockItem)
 	r.Post("/stock/print-labels", a.printStockLabels)
@@ -450,40 +451,6 @@ func (a *API) listParts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"catalog": catalog, "requests": requests})
-}
-
-func (a *API) createPartRequest(w http.ResponseWriter, r *http.Request) {
-	p, ok := opsPrincipal(w, r)
-	if !ok {
-		return
-	}
-	var in PartRequestItem
-	if !decodeJSON(w, r, &in) {
-		return
-	}
-	out, err := a.svc.CreatePartRequest(r.Context(), p.Scope, in)
-	if err != nil {
-		writeServiceError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, out)
-}
-
-func (a *API) createPartCatalogItem(w http.ResponseWriter, r *http.Request) {
-	p, ok := opsPrincipal(w, r)
-	if !ok {
-		return
-	}
-	var in PartCatalogItem
-	if !decodeJSON(w, r, &in) {
-		return
-	}
-	out, err := a.svc.CreatePartCatalogItem(r.Context(), p.Scope, in)
-	if err != nil {
-		writeServiceError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, out)
 }
 
 func (a *API) listStock(w http.ResponseWriter, r *http.Request) {

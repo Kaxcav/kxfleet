@@ -60,14 +60,28 @@ export function withValue(doc: PolicyDocument, toggle: Toggle, value: boolean): 
   return { ...doc, modules };
 }
 
-/** Mudanças de `next` em relação a `base`, na ordem do catálogo, com rótulo e consequência. */
+/**
+ * Mudanças de `next` em relação a `base`, na ordem do catálogo, com rótulo e consequência.
+ * Inclui as filhas arrastadas pela mãe (mesma regra de `Diff` no servidor) e preserva mudanças
+ * explícitas da filha quando a mãe permanece desligada.
+ */
 export function computeChanges(catalog: readonly Toggle[], base: PolicyDocument, next: PolicyDocument): Change[] {
+  const effBase = effectiveValues(catalog, base);
+  const effNext = effectiveValues(catalog, next);
   const changes: Change[] = [];
   for (const toggle of catalog) {
     if (toggle.core) continue;
-    const from = ownValue(toggle, base);
-    const to = ownValue(toggle, next);
-    if (from !== to) changes.push({ toggle_id: toggle.id, label: toggle.label, from, to, consequence: toggle.consequence });
+    let from = effBase[toggle.id] ?? true;
+    let to = effNext[toggle.id] ?? true;
+    if (from === to) {
+      const ownFrom = ownValue(toggle, base);
+      const ownTo = ownValue(toggle, next);
+      if (ownFrom === ownTo) continue;
+      from = ownFrom;
+      to = ownTo;
+    }
+    const consequence = to ? "Volta a funcionar; os dados guardados reaparecem." : toggle.consequence;
+    changes.push({ toggle_id: toggle.id, label: toggle.label, from, to, consequence });
   }
   return changes;
 }
@@ -127,8 +141,14 @@ export function filterToggles(toggles: readonly Toggle[], filter: ToggleFilter, 
   });
 }
 
+/** Chave-mãe da qual esta função depende (visível mesmo quando a mãe está ligada). */
+export function parentToggle(toggle: Toggle, catalog: readonly Toggle[]): Toggle | undefined {
+  if (!toggle.parent_id) return undefined;
+  return catalog.find((candidate) => candidate.id === toggle.parent_id);
+}
+
 /** Mãe de uma chave, quando ela está desligada e puxa a filha para baixo. */
 export function blockedByParent(toggle: Toggle, catalog: readonly Toggle[], effective: Record<string, boolean>): Toggle | undefined {
   if (!toggle.parent_id || effective[toggle.parent_id] !== false) return undefined;
-  return catalog.find((candidate) => candidate.id === toggle.parent_id);
+  return parentToggle(toggle, catalog);
 }

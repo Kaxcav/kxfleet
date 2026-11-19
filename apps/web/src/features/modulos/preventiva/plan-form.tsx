@@ -5,8 +5,8 @@ import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFoote
 import { preventiveApi, type CatalogPart, type IntervalUnit, type Plan, type VehicleKind } from "../../../lib/ops/preventive-api";
 import { notify } from "../../shared/notify";
 import {
-  buildPlanBody, emptyCategory, emptyItem, emptyPlanForm, errorText, freeUnits, INTERVAL_COLORS, normalize, planToForm, UNIT_LABELS,
-  validatePlanForm, VEHICLE_KIND_LABELS, type CategoryForm, type ItemForm, type PlanForm,
+  buildPlanBody, emptyCategory, emptyItem, emptyPlanForm, errorText, freeUnits, INTERVAL_COLORS, normalize, planToForm,
+  planVehicleKindOptions, UNIT_LABELS, validatePlanForm, type CategoryForm, type ItemForm, type PlanForm,
 } from "./logic";
 import { Field, FormErrors, PLANS_KEY, selectClass, textareaClass } from "./shared";
 
@@ -131,7 +131,7 @@ function PlanFormBody({ plan, onClose }: { plan: Plan | null; onClose(): void })
         <Field label="Nome do plano" htmlFor={`${id}-nome`}><Input id={`${id}-nome`} value={form.name} onChange={(event) => patch({ name: event.target.value })} /></Field>
         <Field label="Tipo de ativo" htmlFor={`${id}-tipo`}>
           <select id={`${id}-tipo`} className={selectClass} value={form.vehicle_kind} onChange={(event) => patch({ vehicle_kind: event.target.value as VehicleKind })}>
-            {(Object.keys(VEHICLE_KIND_LABELS) as VehicleKind[]).map((kind) => <option key={kind} value={kind}>{VEHICLE_KIND_LABELS[kind]}</option>)}
+            {planVehicleKindOptions(form.vehicle_kind).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </Field>
         <Field label="Descrição" htmlFor={`${id}-desc`}>

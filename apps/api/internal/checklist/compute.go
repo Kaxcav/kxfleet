@@ -35,6 +35,7 @@ type ItemRule struct {
 	AllowDynamicAppointments bool
 	NoteRequiredOnNok        bool
 	UseAsBlock               bool // os_category com use_as_block: só exibição
+	IntegerOnly              bool // number em formulário com tipos novos exige inteiro
 	MinLength, MaxLength     *int
 	UpdateCustomFieldCode    string
 }
@@ -96,6 +97,7 @@ func CompileSchema(schemaJSON []byte, ncCategoryIDs map[string]string) (*Compile
 	if err := json.Unmarshal(schemaJSON, &schema); err != nil {
 		return nil, fmt.Errorf("checklist: schema da versão ilegível: %w", err)
 	}
+	legacy := isLegacyEtapa5Schema(schema)
 	rules := make(map[string]ItemRule)
 	defs := make(map[string]genapi.TemplateItemDef)
 	for _, sec := range schema.Sections {
@@ -103,7 +105,7 @@ func CompileSchema(schemaJSON []byte, ncCategoryIDs map[string]string) (*Compile
 			if _, dup := defs[item.Code]; !dup {
 				defs[item.Code] = item
 			}
-			rule := ItemRule{Type: item.Type, Severity: "medium"}
+			rule := ItemRule{Type: item.Type, Severity: "medium", IntegerOnly: item.Type == genapi.Number && !legacy}
 			if item.Severity != nil && *item.Severity != "" {
 				rule.Severity = string(*item.Severity)
 			}
@@ -329,8 +331,8 @@ func checkLengthN(rule ItemRule, it genapi.SyncItem, n int) *RejectError {
 	return nil
 }
 
-// checkNumber exige valor finito e aplica min/max_length ao comprimento da
-// representação decimal sem expoente (SPEC §1) — só para o tipo number.
+// checkNumber exige valor finito, inteiro quando o tipo é number (em formulários
+// pós-Etapa 5) e aplica min/max_length ao comprimento da representação decimal.
 func checkNumber(rule ItemRule, it genapi.SyncItem) *RejectError {
 	v := float64(*it.ValueNumber)
 	if math.IsNaN(v) || math.IsInf(v, 0) {
@@ -338,6 +340,9 @@ func checkNumber(rule ItemRule, it genapi.SyncItem) *RejectError {
 	}
 	if rule.Type != genapi.Number {
 		return nil
+	}
+	if rule.IntegerOnly && !ValidIntegerNumber(v) {
+		return invalidAnswer(it, "informe um número inteiro (sem vírgula)")
 	}
 	return checkLengthN(rule, it, len(strconv.FormatFloat(v, 'f', -1, 64)))
 }
@@ -367,7 +372,17 @@ func checkTextClass(rule ItemRule, it genapi.SyncItem) *RejectError {
 		if !validHHMM(v) {
 			return invalidAnswer(it, "hora inválida (esperado HH:MM)")
 		}
-	case genapi.LongText, genapi.ScanCode, genapi.PlateChassis:
+	case genapi.PlateChassis:
+		if ok, msg := ValidatePlateOrChassisText(v); !ok {
+			return invalidAnswer(it, msg)
+		}
+		return checkLengthN(rule, it, utf8.RuneCountInString(v))
+	case genapi.SelectPlate:
+		if ok, msg := ValidateSelectPlateText(v); !ok {
+			return invalidAnswer(it, msg)
+		}
+		return checkLengthN(rule, it, utf8.RuneCountInString(v))
+	case genapi.LongText, genapi.ScanCode:
 		return checkLengthN(rule, it, utf8.RuneCountInString(v))
 	}
 	return nil
@@ -506,6 +521,11 @@ func checkFreeObject(rule ItemRule, it genapi.SyncItem) *RejectError {
 	raw, err := json.Marshal(*it.ValueJson)
 	if err != nil || len(raw) > maxFreeObjectBytes {
 		return invalidAnswer(it, fmt.Sprintf("value_json acima de %d bytes", maxFreeObjectBytes))
+	}
+	if rule.Type == genapi.PartItems {
+		if ok, msg := ValidatePartItemsObject(*it.ValueJson, false); !ok {
+			return invalidAnswer(it, msg)
+		}
 	}
 	return nil
 }

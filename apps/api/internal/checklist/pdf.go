@@ -305,7 +305,7 @@ func addPDFPhotos(ctx context.Context, m core.Maroto, photos []genapi.ChecklistP
 // aparecem como descrição textual no laudo, nunca embutidos como imagem.
 func isNonEmbeddedMedia(ct genapi.PhotoContentType) bool {
 	switch ct {
-	case genapi.PhotoContentTypeVideomp4, genapi.PhotoContentTypeVideoquicktime:
+	case genapi.PhotoContentTypeVideomp4, genapi.PhotoContentTypeVideoquicktime, genapi.PhotoContentTypeVideowebm:
 		return true
 	}
 	return isDocumentType(ct)

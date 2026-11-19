@@ -12,7 +12,9 @@ export interface OperationValue {
   checklist: string;
 }
 
+export const MIN_PART_QUANTITY = 1;
 export const PART_ZERO_MESSAGE = "Quantidade 0 não são aceitos.\nInforme a quantidade ou remova os itens não desejados.";
+export const PART_MIN_QUANTITY_MESSAGE = "A quantidade mínima de cada item é 1. Informe um valor a partir de 1 ou toque em “Remover” para retirar a peça.";
 export const MAX_QUANTITY_DECIMALS = 3;
 export const MAX_FREE_TEXT = 2000;
 
@@ -39,7 +41,10 @@ export function describedRows(rows: readonly PartRow[]): PartRow[] {
 }
 
 export function partItemsError(rows: readonly PartRow[]): string | undefined {
-  return describedRows(rows).some((row) => !(row.quantity > 0)) ? PART_ZERO_MESSAGE : undefined;
+  const filled = describedRows(rows);
+  if (filled.some((row) => !(row.quantity > 0))) return PART_ZERO_MESSAGE;
+  if (filled.some((row) => row.quantity < MIN_PART_QUANTITY)) return PART_MIN_QUANTITY_MESSAGE;
+  return undefined;
 }
 
 export function readOperation(answer: DraftAnswer | undefined): OperationValue {
@@ -101,8 +106,8 @@ export function parseQuantity(input: string): number {
   return Number.isFinite(value) ? value : 0;
 }
 
-/** Botões `+` / `-`: soma ou tira 1, sem passar de 0 e sem erro de ponto flutuante. */
+/** Botões `+` / `-`: soma ou tira 1, mantendo o mínimo 1 (para tirar a peça há o botão `Remover`). */
 export function stepQuantity(value: number, delta: 1 | -1): number {
   const next = Math.round((value + delta) * 10 ** MAX_QUANTITY_DECIMALS) / 10 ** MAX_QUANTITY_DECIMALS;
-  return next < 0 ? 0 : next;
+  return next < MIN_PART_QUANTITY ? MIN_PART_QUANTITY : next;
 }

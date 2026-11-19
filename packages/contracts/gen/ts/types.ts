@@ -1357,12 +1357,12 @@ export interface components {
         /**
          * @description Tipo do arquivo de evidência. image/jpeg e image/webp: fotos (até 2 MiB).
          *     image/png: assinatura do checklist ou de um item signature (até 2 MiB).
-         *     video/mp4 e video/quicktime: só em item video (até 50 MiB).
+         *     video/mp4, video/quicktime e video/webm: só em item video (até 50 MiB).
          *     Documentos (pdf, txt, csv, xls, xlsx, doc, docx, xml, json, zip): só em item
          *     attachment (até 15 MiB); item attachment também aceita image/jpeg e image/webp.
          * @enum {string}
          */
-        PhotoContentType: "image/jpeg" | "image/webp" | "image/png" | "video/mp4" | "video/quicktime" | "application/pdf" | "text/plain" | "text/csv" | "application/vnd.ms-excel" | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" | "application/msword" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document" | "application/xml" | "application/json" | "application/zip";
+        PhotoContentType: "image/jpeg" | "image/webp" | "image/png" | "video/mp4" | "video/quicktime" | "video/webm" | "application/pdf" | "text/plain" | "text/csv" | "application/vnd.ms-excel" | "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" | "application/msword" | "application/vnd.openxmlformats-officedocument.wordprocessingml.document" | "application/xml" | "application/json" | "application/zip";
         /** @enum {string} */
         PhotoStatus: "pending" | "uploaded";
         /** @enum {string} */

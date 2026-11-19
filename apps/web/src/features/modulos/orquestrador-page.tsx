@@ -1,11 +1,15 @@
-import { useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { 
   Clock3, Workflow, Plus, Trash2, ArrowRight, PlayCircle, ShieldAlert, Move
 } from "lucide-react";
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Label, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "ui";
+import { api } from "../../lib/api";
 import { opsApi } from "../../lib/ops-api";
+import { robotsApi, type RobotCatalog } from "../../lib/ops/robots-api";
+import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { ConfirmDialog } from "../shared/confirm-dialog";
+import { buildFormOptions, filterCatalogForms } from "../shared/form-options";
 import { plural } from "../shared/labels";
 import { notify } from "../shared/notify";
 import { ModuleHeader } from "./module-page";
@@ -14,6 +18,7 @@ import { useEnterpriseStore, type ChecklistFlowNode, type ChecklistFlowEdge } fr
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 
 const orgQueryKey = ["org"] as const;
+const robotCatalogKey = ["ops", "robots", "catalog"] as const;
 
 const edgeConditionLabels: Record<ChecklistFlowEdge["condition"], string> = {
   on_approved: "Aprovado",
@@ -27,7 +32,56 @@ function generateId() {
 }
 
 export function OrquestradorPage() {
+  const queryClient = useQueryClient();
+  const { tenantId, timeZone } = useBusinessContext();
   const [removeConfirm, setRemoveConfirm] = useState<{ kind: "node" | "edge"; id: string; label: string } | null>(null);
+
+  useEffect(() => {
+    queryClient.setQueryDefaults(robotCatalogKey, { staleTime: 60_000 });
+  }, [queryClient]);
+
+  const templatesQuery = useQuery({
+    queryKey: ["templates", tenantId, "orquestrador-forms"],
+    queryFn: async () => {
+      const all: Schema["Template"][] = [];
+      let cur: string | undefined;
+      for (let pageIndex = 0; pageIndex < 20; pageIndex += 1) {
+        const pageData = await unwrap(api.GET("/templates", { params: { query: { status: "active", cursor: cur, limit: 100 } } }));
+        all.push(...pageData.items);
+        if (!pageData.next_cursor) break;
+        cur = pageData.next_cursor;
+      }
+      return all;
+    },
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const publishedFormOptions = useMemo(
+    () => (templatesQuery.data ? buildFormOptions(templatesQuery.data, { timeZone }) : undefined),
+    [templatesQuery.data, timeZone],
+  );
+
+  const robotCatalogQuery = useQuery({
+    queryKey: robotCatalogKey,
+    queryFn: () => robotsApi.catalog(),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  useEffect(() => {
+    const catalog = robotCatalogQuery.data;
+    if (!catalog || !publishedFormOptions) return;
+    const nextForms = filterCatalogForms(catalog.forms, publishedFormOptions);
+    const unchanged =
+      nextForms.length === catalog.forms.length &&
+      nextForms.every((form, index) => form.id === catalog.forms[index]?.id && form.name === catalog.forms[index]?.name);
+    if (unchanged) return;
+    queryClient.setQueryData<RobotCatalog>(robotCatalogKey, {
+      ...catalog,
+      forms: nextForms,
+    });
+  }, [publishedFormOptions, queryClient, robotCatalogQuery.data]);
 
   const orgQuery = useQuery({ queryKey: orgQueryKey, queryFn: () => opsApi.listOrg() });
   const companies = useMemo(() => orgQuery.data?.companies ?? [], [orgQuery.data]);
@@ -750,11 +804,19 @@ export function OrquestradorPage() {
             <Label htmlFor="node-template">Formulário do checklist (opcional)</Label>
             <Input
               id="node-template"
+              list="orquestrador-node-templates"
               value={newNodeTemplate}
               onChange={(e) => setNewNodeTemplate(e.target.value)}
               placeholder="Ex: Checklist de saída"
               className="focus-visible:ring-ring"
             />
+            {publishedFormOptions && publishedFormOptions.length > 0 ? (
+              <datalist id="orquestrador-node-templates">
+                {publishedFormOptions.map((option) => (
+                  <option key={option.value} value={option.label} />
+                ))}
+              </datalist>
+            ) : null}
           </div>
 
           <div className="space-y-1.5">

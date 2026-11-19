@@ -26,4 +26,11 @@ export interface AppSearch {
   nc_category_id?: string;
   attention?: string;
   tour?: string;
+  /** Filtros da tela de Checklists (formulário, origem, filtro por questão e linhas por página). */
+  formulario?: string;
+  origem?: "app" | "link";
+  questao?: string;
+  modo?: "contains" | "not_contains";
+  texto?: string;
+  linhas?: "20" | "50" | "100";
 }

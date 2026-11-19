@@ -1,16 +1,82 @@
 /** Regras puras da tela de Integrações (testadas em integracoes-logic.test.ts). */
 import type { Delivery, DeliveryStatus, HeaderInput, Integration, IntegrationEventDef, IntegrationInput, IntegrationPolicy } from "../../../lib/ops/integrations-api";
 
+export type DeliveryFilterValue = "all" | "sent" | "queued" | "retrying" | "failed";
+export type ExtendedDelivery = Delivery & { queued?: boolean };
+export type ExtendedIntegration = Integration & { last_is_test?: boolean };
+
+export const DELIVERY_STATUS_FILTER: ReadonlyArray<{ value: DeliveryFilterValue; label: string }> = [
+  { value: "all", label: "Todas as situações" },
+  { value: "sent", label: "Enviado" },
+  { value: "queued", label: "Na fila de envio" },
+  { value: "retrying", label: "Aguardando nova tentativa" },
+  { value: "failed", label: "Falhou" },
+];
+
 export const DELIVERY_STATUS_LABEL: Record<DeliveryStatus, string> = {
   sent: "Enviado",
   pending: "Aguardando nova tentativa",
   failed: "Falhou",
 };
 
-/** Uma entrega ainda sem nenhuma tentativa está só na fila (não "aguardando nova tentativa"). */
-export function deliveryStatusLabel(d: Pick<Delivery, "status" | "attempts">): string {
-  if (d.status === "pending" && d.attempts === 0) return "Na fila de envio";
+/** Verdadeiro quando a entrega está na fila imediata (recém-criada ou recém-reenviada). */
+export function isQueuedDelivery(d: Pick<ExtendedDelivery, "status" | "attempts" | "queued">): boolean {
+  return d.status === "pending" && (d.queued === true || (d.queued === undefined && d.attempts === 0));
+}
+
+/** Hora curta (HH:mm) em português para a próxima tentativa agendada. */
+export function formatQueueTime(iso: string | undefined, timeZone = "America/Sao_Paulo"): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone }).format(date);
+}
+
+/** Rótulo da situação da entrega, incluindo o horário da próxima tentativa enquanto está na fila. */
+export function deliveryStatusLabel(
+  d: Pick<ExtendedDelivery, "status" | "attempts" | "queued" | "next_attempt_at">,
+  timeZone = "America/Sao_Paulo",
+): string {
+  if (d.status === "pending") {
+    const nextTime = formatQueueTime(d.next_attempt_at, timeZone);
+    if (isQueuedDelivery(d)) {
+      return nextTime ? `Na fila — próxima tentativa às ${nextTime}` : "Na fila de envio";
+    }
+    return nextTime ? `Aguardando nova tentativa — próxima às ${nextTime}` : "Aguardando nova tentativa";
+  }
   return DELIVERY_STATUS_LABEL[d.status];
+}
+
+/** Resumo da coluna "Última entrega", diferenciando envio de teste de entrega real. */
+export interface LastDeliverySummary {
+  badge: string;
+  variant: "default" | "secondary" | "destructive" | "outline";
+  dateText: string;
+  fullText: string;
+}
+
+export function lastDeliverySummary(
+  item: Pick<ExtendedIntegration, "last_delivery_at" | "last_status" | "last_is_test">,
+  formatAt: (iso: string) => string,
+): LastDeliverySummary | null {
+  if (!item.last_delivery_at || !item.last_status) return null;
+  const dateText = formatAt(item.last_delivery_at);
+  if (item.last_is_test) {
+    if (item.last_status === "sent") {
+      return { badge: "Teste enviado", variant: "outline", dateText, fullText: `Teste enviado ${dateText}` };
+    }
+    if (item.last_status === "failed") {
+      return { badge: "Teste falhou", variant: "destructive", dateText, fullText: `Teste falhou ${dateText}` };
+    }
+    return { badge: "Teste na fila", variant: "secondary", dateText, fullText: `Teste na fila ${dateText}` };
+  }
+  if (item.last_status === "sent") {
+    return { badge: "Enviado", variant: "default", dateText, fullText: `Enviado ${dateText}` };
+  }
+  if (item.last_status === "failed") {
+    return { badge: "Falhou", variant: "destructive", dateText, fullText: `Falhou ${dateText}` };
+  }
+  return { badge: "Na fila de envio", variant: "secondary", dateText, fullText: `Na fila de envio ${dateText}` };
 }
 
 export function eventLabel(key: string, events: readonly IntegrationEventDef[]): string {
@@ -130,7 +196,15 @@ export function prettyBody(body: string | undefined): string {
   }
 }
 
-/** Código HTTP (ou "Sem resposta") para a coluna da tabela. */
+/** Código HTTP (ou "Sem resposta") para uma tentativa encerrada. */
 export function httpLabel(code: number | null | undefined): string {
   return code ? String(code) : "Sem resposta";
+}
+
+/** Coluna "Código de resposta": na fila indica quando o código pertence à tentativa anterior. */
+export function deliveryHttpLabel(d: Pick<Delivery, "status" | "status_code">): string {
+  if (d.status === "pending") {
+    return d.status_code ? `${d.status_code} (tentativa anterior)` : "Ainda não enviado";
+  }
+  return httpLabel(d.status_code);
 }

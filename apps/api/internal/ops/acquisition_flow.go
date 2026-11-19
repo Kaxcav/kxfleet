@@ -86,8 +86,11 @@ func (s *Service) CreateQuoteRequest(ctx context.Context, scope kxdb.Scope, in Q
 	for i := range in.Items {
 		it := &in.Items[i]
 		it.Name, it.SKU = strings.TrimSpace(it.Name), strings.TrimSpace(it.SKU)
-		if it.Quantity <= 0 || it.Quantity > 100000 {
-			return AcquisitionDetail{}, friendly("A quantidade de cada peça precisa ser maior que zero.")
+		if it.Quantity < 1 {
+			return AcquisitionDetail{}, friendly("A quantidade deve ser pelo menos 1.")
+		}
+		if it.Quantity > 100000 {
+			return AcquisitionDetail{}, friendly("A quantidade máxima por item é 100.000.")
 		}
 		if !validMoney(it.ReferencePrice) {
 			return AcquisitionDetail{}, friendly("O preço de referência não pode ser negativo.")
@@ -395,7 +398,7 @@ func (s *Service) SetAcquisitionSelection(ctx context.Context, scope kxdb.Scope,
 			name := strings.TrimSpace(sel.SupplierName)
 			if name != "" {
 				var ok bool
-				if err := tx.QueryRow(ctx, `select exists(select 1 from acquisition_quotes where item_id = $1::uuid and supplier_name = $2 and in_stock and unit_price > 0)`, sel.ItemID, name).Scan(&ok); err != nil {
+				if err := tx.QueryRow(ctx, `select exists(select 1 from acquisition_quotes where item_id = $1::uuid and supplier_name = $2 and unit_price > 0)`, sel.ItemID, name).Scan(&ok); err != nil {
 					return err
 				}
 				if !ok {
@@ -606,7 +609,7 @@ func (s *Service) AdvanceAcquisitionPhase(ctx context.Context, scope kxdb.Scope,
 			}
 		case PhaseQuoting:
 			var n int
-			if err := tx.QueryRow(ctx, `select count(*) from acquisition_quotes where acquisition_id = $1::uuid and in_stock and unit_price > 0`, id).Scan(&n); err != nil {
+			if err := tx.QueryRow(ctx, `select count(*) from acquisition_quotes where acquisition_id = $1::uuid and unit_price > 0`, id).Scan(&n); err != nil {
 				return err
 			}
 			if n == 0 {

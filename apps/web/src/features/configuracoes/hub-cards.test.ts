@@ -37,7 +37,8 @@ describe("hub de Configurações", () => {
 describe("Histórico de ações", () => {
   it("traduz o código da ação e nunca mostra o código cru", () => {
     expect(auditActionLabel("template.published")).toBe("Formulário publicado");
-    expect(auditActionLabel("algo.novo_aqui")).toBe("Algo novo aqui");
+    // ação que ainda não tem tradução cai num texto em português, nunca no código cru
+    expect(auditActionLabel("algo.novo_aqui")).toBe("Outra ação registrada no sistema");
     expect(Object.entries(AUDIT_ACTION_LABELS).every(([code, label]) => label !== code)).toBe(true);
   });
 });

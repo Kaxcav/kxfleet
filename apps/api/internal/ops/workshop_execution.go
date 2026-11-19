@@ -13,6 +13,7 @@ package ops
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -61,8 +62,10 @@ func syncExecutionStatus(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, order
 
 // MarkExecutedInput é o corpo de POST /execution/items/{itemId}/executed.
 type MarkExecutedInput struct {
-	Executed         bool   `json:"executed"`
-	EvidenceUploadID string `json:"evidence_upload_id"`
+	Executed          bool   `json:"executed"`
+	NotExecuted       bool   `json:"not_executed"`
+	NotExecutedReason string `json:"not_executed_reason"`
+	EvidenceUploadID  string `json:"evidence_upload_id"`
 }
 
 // WorkshopExecutionResult é a resposta das rotas de execução.
@@ -72,13 +75,61 @@ type WorkshopExecutionResult struct {
 	Execution WorkshopExecution `json:"execution"`
 }
 
+func validateItemExecutionMark(in MarkExecutedInput) (string, string, error) {
+	if in.Executed && in.NotExecuted {
+		return "", "", friendly("Escolha apenas uma opção: executado ou não executado.")
+	}
+	if in.NotExecuted {
+		reason, err := cleanText(in.NotExecutedReason, "o motivo de não ter executado o serviço", wsMaxDescription, true)
+		if err != nil {
+			return "", "", err
+		}
+		if len([]rune(reason)) < 3 {
+			return "", "", friendly("Informe o motivo de não ter executado (ao menos 3 caracteres).")
+		}
+		return "not_executed", reason, nil
+	}
+	if in.Executed {
+		return "executed", "", nil
+	}
+	return "pending", "", nil
+}
+
+func updateNotExecutedTx(ctx context.Context, tx pgx.Tx, orderID string, mutate func(m map[string]string)) error {
+	var raw json.RawMessage
+	if err := tx.QueryRow(ctx, `select finalize_files from service_order_workshop where service_order_id = $1::uuid`, orderID).Scan(&raw); err != nil {
+		return err
+	}
+	var ff finalizeFiles
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &ff)
+	}
+	if ff.NotExecuted == nil {
+		ff.NotExecuted = map[string]string{}
+	}
+	mutate(ff.NotExecuted)
+	if len(ff.NotExecuted) == 0 {
+		ff.NotExecuted = nil
+	}
+	if len(ff.NFParts) == 0 && len(ff.NFServices) == 0 && len(ff.Boletos) == 0 && ff.Signature == "" && len(ff.NotExecuted) == 0 {
+		_, err := tx.Exec(ctx, `update service_order_workshop set finalize_files = null where service_order_id = $1::uuid`, orderID)
+		return mapWriteError(err)
+	}
+	encoded, err := json.Marshal(ff)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `update service_order_workshop set finalize_files = $2::jsonb where service_order_id = $1::uuid`, orderID, string(encoded))
+	return mapWriteError(err)
+}
+
 func (s *Service) executionResult(ctx context.Context, tx pgx.Tx, orderID, itemID string) (WorkshopExecutionResult, error) {
 	st, err := s.loadWorkshopState(ctx, tx, orderID)
 	if err != nil {
 		return WorkshopExecutionResult{}, err
 	}
-	parts, services, approved, executed := st.approvedAmounts()
-	res := WorkshopExecutionResult{Execution: WorkshopExecution{ApprovedItems: approved, ExecutedItems: executed, NFPartsRequired: parts > 0, NFServicesRequired: services > 0}}
+	parts, services, approved, executed, notExec := st.approvedAmounts()
+	res := WorkshopExecutionResult{Execution: buildWorkshopExecution(parts, services, approved, executed, notExec)}
 	for _, it := range st.Items {
 		if it.ID == itemID {
 			b := buildItem(st, it, true)
@@ -88,7 +139,7 @@ func (s *Service) executionResult(ctx context.Context, tx pgx.Tx, orderID, itemI
 	return res, nil
 }
 
-// MarkWorkshopItemExecuted — marca ou desmarca um item aprovado como executado.
+// MarkWorkshopItemExecuted — marca ou desmarca um item aprovado como executado ou "não executado" com motivo.
 func (s *Service) MarkWorkshopItemExecuted(ctx context.Context, token, itemID string, in MarkExecutedInput) (WorkshopExecutionResult, error) {
 	iid, err := parseID(itemID)
 	if err != nil {
@@ -96,6 +147,10 @@ func (s *Service) MarkWorkshopItemExecuted(ctx context.Context, token, itemID st
 	}
 	var out WorkshopExecutionResult
 	err = s.executionTx(ctx, token, func(tx pgx.Tx, l wsLink, scope kxdb.Scope) error {
+		mode, reason, err := validateItemExecutionMark(in)
+		if err != nil {
+			return err
+		}
 		var appt string
 		if err := tx.QueryRow(ctx, `select appointment_id::text from workshop_quote_items
 		                             where id = $1::uuid and service_order_id = $2::uuid and superseded_at is null and decision = 'accepted' for update`,
@@ -106,20 +161,29 @@ func (s *Service) MarkWorkshopItemExecuted(ctx context.Context, token, itemID st
 			return err
 		}
 		evidence := ""
-		if in.Executed && in.EvidenceUploadID != "" {
+		if mode == "executed" && in.EvidenceUploadID != "" {
 			ids, err := s.checkFileIDs(ctx, tx, l.OrderID, []string{in.EvidenceUploadID}, "execution", 1, "a foto do serviço", true)
 			if err != nil {
 				return err
 			}
 			evidence = ids[0]
 		}
-		if in.Executed {
+		if mode == "executed" {
 			_, err = tx.Exec(ctx, `update workshop_quote_items set executed_at = coalesce(executed_at, now()), execution_file_id = coalesce(nullif($2,'')::uuid, execution_file_id) where id = $1::uuid`, iid, evidence)
 		} else {
 			_, err = tx.Exec(ctx, `update workshop_quote_items set executed_at = null, execution_file_id = null where id = $1::uuid`, iid)
 		}
 		if err != nil {
 			return mapWriteError(err)
+		}
+		if err := updateNotExecutedTx(ctx, tx, l.OrderID, func(m map[string]string) {
+			if mode == "not_executed" {
+				m[iid] = reason
+			} else {
+				delete(m, iid)
+			}
+		}); err != nil {
+			return err
 		}
 		if err := syncExecutionStatus(ctx, tx, scope, l.OrderID, appt); err != nil {
 			return err
@@ -153,6 +217,13 @@ func (s *Service) MarkAllWorkshopItemsExecuted(ctx context.Context, token string
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
+			return err
+		}
+		if err := updateNotExecutedTx(ctx, tx, l.OrderID, func(m map[string]string) {
+			for k := range m {
+				delete(m, k)
+			}
+		}); err != nil {
 			return err
 		}
 		for a := range appts {
@@ -354,6 +425,17 @@ type FinalizeInput struct {
 	ConfirmIncomplete   bool     `json:"confirm_incomplete"`
 }
 
+func checkFinalizeExecution(approved, executed, notExec int, confirmIncomplete bool) error {
+	decided := executed + notExec
+	pending := approved - decided
+	if (approved > 0 && decided == 0) || (pending > 0 && !confirmIncomplete) {
+		return &wsError{Status: 400, Code: "incomplete_execution",
+			Msg:   fmt.Sprintf("Para finalizar, marque cada item aprovado como executado ou informe o motivo de não ter executado (%d pendente(s)).", pending),
+			Extra: map[string]any{"pending_items": pending}}
+	}
+	return nil
+}
+
 // FinalizeWorkshopServices — "Finalizar serviços" (idempotente por client_id) → Finalizada + aguardando conciliação.
 func (s *Service) FinalizeWorkshopServices(ctx context.Context, token string, in FinalizeInput) (WorkshopSubmitResult, error) {
 	clientID, err := parseID(in.ClientID)
@@ -396,14 +478,12 @@ func (s *Service) FinalizeWorkshopServices(ctx context.Context, token string, in
 		if err != nil {
 			return err
 		}
-		parts, services, approved, executed := st.approvedAmounts()
+		parts, services, approved, executed, notExec := st.approvedAmounts()
 		if parts < 0 || services < 0 || parts+services < 0 {
 			return friendly("O valor total do orçamento não pode ser negativo.")
 		}
-		if executed < approved && !in.ConfirmIncomplete {
-			return &wsError{Status: 400, Code: "incomplete_execution",
-				Msg:   fmt.Sprintf("Finalizar sem marcar tudo? Ainda há %d item(ns) aprovado(s) sem marcação de execução.", approved-executed),
-				Extra: map[string]any{"pending_items": approved - executed}}
+		if err := checkFinalizeExecution(approved, executed, notExec, in.ConfirmIncomplete); err != nil {
+			return err
 		}
 		nfParts, err := s.checkFileIDs(ctx, tx, l.OrderID, in.NFPartsUploadIDs, "nf_parts", 5, "a NF de peças", true)
 		if err != nil {
@@ -427,7 +507,21 @@ func (s *Service) FinalizeWorkshopServices(ctx context.Context, token string, in
 		if err != nil {
 			return err
 		}
-		ff := fmt.Sprintf(`{"nf_parts":%s,"nf_services":%s,"boletos":%s,"signature":%q}`, jsonStrings(nfParts), jsonStrings(nfServices), jsonStrings(boletos), sig[0])
+		notExecMap := st.notExecutedMap()
+		if len(notExecMap) == 0 {
+			notExecMap = nil
+		}
+		ffBytes, err := json.Marshal(finalizeFiles{
+			NFParts:     nfParts,
+			NFServices:  nfServices,
+			Boletos:     boletos,
+			Signature:   sig[0],
+			NotExecuted: notExecMap,
+		})
+		if err != nil {
+			return err
+		}
+		ff := string(ffBytes)
 		if _, err := tx.Exec(ctx, `
 			update service_order_workshop set finalized_at = now(), finalize_client_id = $2::uuid, finalize_files = $3::jsonb, signer_name = $4,
 			       conciliate_now = $5, awaiting_conciliation = true where service_order_id = $1::uuid`,

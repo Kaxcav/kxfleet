@@ -54,7 +54,10 @@ export function FilePicker({ uploads, scope, purpose, label, maxCount, multiple 
         {file.status === "done" ? <p className="mt-1 text-sm text-muted-foreground">Enviado</p> : null}
         {file.status === "error" ? <div className="mt-2">
           <p role="alert" className="text-sm text-destructive">{file.error ?? "O envio falhou."}</p>
-          <Button type="button" variant="outline" className="mt-2 h-11" onClick={() => uploads.retry(file.id)}><RotateCcw aria-hidden="true" />Tentar de novo</Button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button type="button" variant="outline" className="h-11" onClick={() => uploads.retry(file.id)}><RotateCcw aria-hidden="true" />Tentar de novo</Button>
+            <Button type="button" variant="outline" className="h-11" onClick={() => uploads.remove(file.id)}><X aria-hidden="true" />Remover</Button>
+          </div>
         </div> : null}
       </li>)}
     </ul> : null}

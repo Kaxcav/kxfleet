@@ -8,17 +8,22 @@ import {
 } from "ui";
 import { api, apiBaseUrl } from "../../lib/api";
 import { ACCESS_KEYS, useAccess } from "../../lib/access-projection";
-import { dateTimeEnd, dateTimeStart, periodDates, unwrap, useBusinessContext } from "../shared/api";
+import { dateTimeEnd, dateTimeStart, periodDates, unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { downloadFile } from "../shared/download";
 import { FilterSelect } from "../shared/filters";
+import { buildFormOptions } from "../shared/form-options";
 import { CHECKLIST_RESULT_LABELS, MISSING_VALUE, plural } from "../shared/labels";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
-import { PAGE_SIZES, EMPTY_TABLE_TEXT, cursorRangeLabel, type PageSize } from "../shared/table-format";
+import { PAGE_SIZES, EMPTY_TABLE_TEXT } from "../shared/table-format";
 import { TOUR } from "../treinamento/tour-ids";
 import { ChecklistDetailView } from "./checklist-detail";
 import {
-  bucketForPeriod, buildListQuery, isPageSize, orMissing, shortCode, isQuestionFilterActive, ORIGIN_OPTIONS, type ChecklistOrigin, type ListFilters, type SeriesBucket,
+  bucketForPeriod, buildChecklistSearch, buildListQuery, buildResponsibleOptions, buildSeriesQuery,
+  canUseSeriesTotal, checklistPaginationInfo, clearChecklistSearch, isContradictoryChecklistFilter,
+  isPageSize, isQuestionFilterActive, matchesLinkResponder, ORIGIN_OPTIONS, orMissing,
+  parseChecklistSearch, parseResponsibleFilter, shortCode, sumSeriesTotal,
+  type ChecklistOrigin, type ChecklistUrlState, type ListFilters, type SeriesBucket,
 } from "./checklist-list";
 import { ResponsibleCell } from "./responsible";
 import { ChecklistSeriesChart } from "./checklist-series-chart";
@@ -26,6 +31,12 @@ import { QuestionFilterDialog, type QuestionFilterValue } from "./question-filte
 
 const MAX_AUTO_SKIPS = 10;
 const resultOptions = Object.entries(CHECKLIST_RESULT_LABELS).map(([value, label]) => ({ value, label }));
+
+interface ChecklistListQueryData {
+  items: Schema["ChecklistSummary"][];
+  next_cursor?: string | null;
+  exactTotal?: number;
+}
 
 export function ChecklistsPage() {
   const canExport = useAccess().isEnabled(ACCESS_KEYS.exportarPlanilha);
@@ -41,12 +52,23 @@ export function ChecklistsPage() {
   const dates = periodDates(search.period ?? "30d", search.from, search.to, timeZone);
   const unitId = search.unit_id ?? search.unit;
 
-  const [templateId, setTemplateId] = useState<string>();
-  const [attention, setAttention] = useState(false);
-  const [origin, setOrigin] = useState<ChecklistOrigin>();
-  const [question, setQuestion] = useState<QuestionFilterValue>();
+  const urlState = useMemo(() => parseChecklistSearch(search), [search]);
+  const { responsible, result: selectedResult, templateId, attention, origin, question: urlQuestion, pageSize } = urlState;
+  const parsedResponsible = useMemo(() => parseResponsibleFilter(responsible), [responsible]);
+  const questionValue: QuestionFilterValue | undefined = useMemo(
+    () => (templateId && urlQuestion ? { templateId, question: urlQuestion } : undefined),
+    [templateId, urlQuestion],
+  );
+
+  const updateUrlFilters = (patch: Partial<ChecklistUrlState>) => {
+    const next: ChecklistUrlState = { ...urlState, ...patch };
+    void navigate({
+      to: "/checklists",
+      search: (previous) => buildChecklistSearch(previous, next),
+    });
+  };
+
   const [questionOpen, setQuestionOpen] = useState(false);
-  const [pageSize, setPageSize] = useState<PageSize>(20);
   // Pilha de páginas por cursor; `before` = linhas que vieram nas páginas anteriores (o servidor pode devolver páginas curtas).
   const [paging, setPaging] = useState<{ key: string; stack: { cursor?: string; before: number }[] }>({ key: "", stack: [{ before: 0 }] });
   const [bucketChoice, setBucketChoice] = useState<SeriesBucket>();
@@ -54,9 +76,16 @@ export function ChecklistsPage() {
   const [openId, setOpenId] = useState<string>();
 
   const filters: ListFilters = useMemo(() => ({
-    unitId, vehicleId: search.vehicle_id, inspectorUserId: search.inspector_user_id, result: search.result,
-    templateId, attention, question: question?.question, origin,
-  }), [unitId, search.vehicle_id, search.inspector_user_id, search.result, templateId, attention, question, origin]);
+    unitId,
+    vehicleId: search.vehicle_id,
+    inspectorUserId: parsedResponsible.inspectorUserId,
+    linkResponder: parsedResponsible.linkResponder,
+    result: selectedResult,
+    templateId,
+    attention,
+    question: urlQuestion,
+    origin,
+  }), [unitId, search.vehicle_id, parsedResponsible.inspectorUserId, parsedResponsible.linkResponder, selectedResult, templateId, attention, urlQuestion, origin]);
 
   const filterKey = JSON.stringify([tenantId, filters, dates, pageSize]);
   const fresh = paging.key === filterKey;
@@ -65,44 +94,151 @@ export function ChecklistsPage() {
   const current = stack[stack.length - 1] ?? { before: 0 };
   const cursor = current.cursor;
 
-  const query = useQuery({
+  const query = useQuery<ChecklistListQueryData>({
     queryKey: ["checklists", tenantId, filters, dates.from, dates.to, pageSize, cursor],
     // Com filtro por questão o servidor limita a varredura e pode devolver página vazia com `next_cursor`:
     // busca a seguinte sozinho, até um limite de tentativas ("Procurando…").
+    // Quando o filtro é por quem respondeu pelo link, `GET /checklists` (no contrato OpenAPI) filtra `origin=link`
+    // e a tela recorta o nome do respondente mantendo paginação e total exato.
     queryFn: async () => {
+      if (isContradictoryChecklistFilter(filters)) {
+        return { items: [], next_cursor: undefined, exactTotal: 0 };
+      }
+      if (filters.linkResponder) {
+        const parsedOffset = cursor?.startsWith("offset:") ? Number(cursor.slice("offset:".length)) : 0;
+        const safeOffset = Number.isFinite(parsedOffset) && parsedOffset >= 0 ? parsedOffset : 0;
+        const matched: Schema["ChecklistSummary"][] = [];
+        let scanCursor: string | undefined;
+        let trailingCursor: string | undefined;
+        for (let batch = 0; batch < MAX_AUTO_SKIPS; batch += 1) {
+          const batchData = await unwrap(api.GET("/checklists", { params: { query: buildListQuery(filters, dates, timeZone, 200, scanCursor) } }));
+          for (const item of batchData.items) {
+            if (matchesLinkResponder(item, filters.linkResponder)) matched.push(item);
+          }
+          if (!batchData.next_cursor) {
+            trailingCursor = undefined;
+            break;
+          }
+          scanCursor = batchData.next_cursor;
+          trailingCursor = batchData.next_cursor;
+        }
+        const slice = matched.slice(safeOffset, safeOffset + pageSize);
+        const hasMoreMatched = matched.length > safeOffset + pageSize;
+        return {
+          items: slice,
+          next_cursor: hasMoreMatched ? `offset:${safeOffset + pageSize}` : trailingCursor,
+          exactTotal: trailingCursor ? undefined : matched.length,
+        };
+      }
       let at = cursor;
       let result = await unwrap(api.GET("/checklists", { params: { query: buildListQuery(filters, dates, timeZone, pageSize, at) } }));
       for (let attempt = 0; attempt < MAX_AUTO_SKIPS && result.items.length === 0 && result.next_cursor; attempt += 1) {
         at = result.next_cursor;
         result = await unwrap(api.GET("/checklists", { params: { query: buildListQuery(filters, dates, timeZone, pageSize, at) } }));
       }
-      return result;
+      return { items: result.items, next_cursor: result.next_cursor };
     },
     placeholderData: (previous) => previous,
   });
+
   const templates = useQuery({
     queryKey: ["templates", tenantId, "filter"],
-    queryFn: () => unwrap(api.GET("/templates", { params: { query: { limit: 100 } } })),
+    queryFn: async () => {
+      const all: Schema["Template"][] = [];
+      let cur: string | undefined;
+      for (let pageIndex = 0; pageIndex < 20; pageIndex += 1) {
+        const pageData = await unwrap(api.GET("/templates", { params: { query: { cursor: cur, limit: 100 } } }));
+        all.push(...pageData.items);
+        if (!pageData.next_cursor) break;
+        cur = pageData.next_cursor;
+      }
+      return all;
+    },
     retry: false,
   });
+
   const users = useQuery({
     queryKey: ["users", tenantId, "filter"],
     queryFn: () => unwrap(api.GET("/users", { params: { query: { limit: 200 } } })),
     retry: false,
   });
 
+  const linkChecklists = useQuery({
+    queryKey: ["checklists", tenantId, "link-responders", unitId, dates.from, dates.to],
+    queryFn: async () => {
+      const collected: Pick<Schema["ChecklistSummary"], "origin" | "responder_name">[] = [];
+      let cur: string | undefined;
+      for (let pageIndex = 0; pageIndex < 5; pageIndex += 1) {
+        const pageData = await unwrap(
+          api.GET("/checklists", {
+            params: {
+              query: {
+                unit_id: unitId,
+                origin: "link",
+                from: dateTimeStart(dates.from, timeZone),
+                to: dateTimeEnd(dates.to, timeZone),
+                cursor: cur,
+                limit: 200,
+              },
+            },
+          }),
+        );
+        collected.push(...pageData.items);
+        if (!pageData.next_cursor) break;
+        cur = pageData.next_cursor;
+      }
+      return collected;
+    },
+    staleTime: 30_000,
+    retry: false,
+  });
+
   const items = query.data?.items ?? [];
   const nextCursor = query.data?.next_cursor ?? undefined;
   const bucket = bucketChoice ?? bucketForPeriod(dates.from, dates.to);
-  const templateOptions = (templates.data?.items ?? []).map((template) => ({ id: template.id, name: template.name }));
-  const userOptions = (users.data?.items ?? []).map((entry) => ({ value: entry.user.id, label: entry.user.name }));
+  // a chave da consulta é comparada por valor; não precisa de useMemo
+  const seriesParams = buildSeriesQuery(filters, dates, timeZone, bucket);
+  const useSeriesTotal = canUseSeriesTotal(filters);
+  const seriesQuery = useQuery({
+    queryKey: ["checklists-series", tenantId, seriesParams],
+    queryFn: () => unwrap(api.GET("/checklists/series", { params: { query: seriesParams } })),
+    enabled: useSeriesTotal,
+    retry: false,
+  });
+
+  const templateOptions = useMemo(() => {
+    const built = buildFormOptions(templates.data ?? [], { includeArchived: true, timeZone });
+    if (templateId && !built.some((option) => option.value === templateId)) {
+      const found = (templates.data ?? []).find((item) => item.id === templateId);
+      if (found) {
+        return [...built, { value: found.id, label: found.status === "archived" ? `${found.name} (arquivado)` : found.name }];
+      }
+    }
+    return built;
+  }, [templateId, templates.data, timeZone]);
+
+  const responsibleOptions = useMemo(() => {
+    const appUsers = (users.data?.items ?? []).map((entry) => ({ id: entry.user.id, name: entry.user.name }));
+    const linkSources = [...(linkChecklists.data ?? []), ...(query.data?.items ?? [])];
+    return buildResponsibleOptions(appUsers, linkSources, responsible);
+  }, [linkChecklists.data, query.data?.items, responsible, users.data]);
+
+  const exactTotal = query.data?.exactTotal ?? (useSeriesTotal ? sumSeriesTotal(seriesQuery.data?.points, attention) : undefined);
+  const pagination = checklistPaginationInfo({
+    page,
+    pageSize,
+    before: current.before,
+    shown: items.length,
+    hasNext: Boolean(nextCursor),
+    exactTotal,
+  });
 
   const exportExcel = useMutation({
     mutationFn: () => {
       const url = new URL(`${apiBaseUrl()}/export/checklists.xlsx`);
       if (unitId) url.searchParams.set("unit_id", unitId);
       if (search.vehicle_id) url.searchParams.set("vehicle_id", search.vehicle_id);
-      if (search.result) url.searchParams.set("result", search.result);
+      if (selectedResult) url.searchParams.set("result", selectedResult);
       url.searchParams.set("from", dateTimeStart(dates.from, timeZone));
       url.searchParams.set("to", dateTimeEnd(dates.to, timeZone));
       return downloadFile(url.toString(), `checklists-${dates.from}-${dates.to}.xlsx`);
@@ -114,12 +250,21 @@ export function ChecklistsPage() {
   const goNext = () => { if (nextCursor) setPaging({ key: filterKey, stack: [...stack, { cursor: nextCursor, before: current.before + items.length }] }); };
   const goPrevious = () => { if (stack.length > 1) setPaging({ key: filterKey, stack: stack.slice(0, -1) }); };
 
-
-
-  const hasFilters = Boolean(search.result || search.vehicle_id || search.inspector_user_id || search.unit_id || templateId || attention || origin || isQuestionFilterActive(question?.question));
+  const hasFilters = Boolean(
+    selectedResult ||
+    search.vehicle_id ||
+    responsible ||
+    search.unit_id ||
+    templateId ||
+    attention ||
+    origin ||
+    isQuestionFilterActive(urlQuestion),
+  );
   const clearFilters = () => {
-    setTemplateId(undefined); setOrigin(undefined); setAttention(false); setQuestion(undefined);
-    void navigate({ to: "/checklists", search: (previous) => ({ tenant: previous.tenant, unit: previous.unit, period: previous.period, from: previous.from, to: previous.to }) });
+    void navigate({
+      to: "/checklists",
+      search: (previous) => clearChecklistSearch(previous, pageSize),
+    });
   };
 
   const openIndex = openId ? items.findIndex((item) => item.id === openId) : -1;
@@ -142,38 +287,45 @@ export function ChecklistsPage() {
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtros" data-tour={TOUR.checklistsFiltros}>
         <div className="min-w-48">
           <Label htmlFor="checklist-template" className="sr-only">Formulário</Label>
-          <Select value={templateId ?? "all"} onValueChange={(next) => { setTemplateId(next === "all" ? undefined : next); setQuestion(undefined); }}>
+          <Select value={templateId ?? "all"} onValueChange={(next) => updateUrlFilters({ templateId: next === "all" ? undefined : next, question: undefined })}>
             <SelectTrigger id="checklist-template" aria-label="Formulário" className="bg-card"><SelectValue placeholder="Formulários" /></SelectTrigger>
-            <SelectContent><SelectItem value="all">Todos os formulários</SelectItem>{templateOptions.map((template) => <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>)}</SelectContent>
+            <SelectContent><SelectItem value="all">Todos os formulários</SelectItem>{templateOptions.map((template) => <SelectItem key={template.value} value={template.value}>{template.label}</SelectItem>)}</SelectContent>
           </Select>
         </div>
-        {userOptions.length > 0 ? (
+        {responsibleOptions.length > 0 ? (
           <FilterSelect
             id="checklist-inspector"
             label="Filtrar por responsável"
-            value={search.inspector_user_id}
+            value={responsible}
             allLabel="Todos os responsáveis"
-            options={userOptions}
-            onChange={(inspector) => void navigate({ to: "/checklists", search: (previous) => ({ ...previous, inspector_user_id: inspector }) })}
+            options={responsibleOptions}
+            onChange={(nextResponsible) => updateUrlFilters({ responsible: nextResponsible })}
           />
         ) : null}
         <FilterSelect
           id="checklist-result"
           label="Filtrar por resultado"
-          value={search.result}
+          value={selectedResult}
           allLabel="Todos os resultados"
           options={resultOptions}
-          onChange={(result) => void navigate({ to: "/checklists", search: (previous) => ({ ...previous, result: result as typeof previous.result }) })}
+          onChange={(nextResult) => updateUrlFilters({ result: nextResult as ChecklistUrlState["result"] })}
         />
         <span className="text-sm text-muted-foreground">Origem</span>
-        <FilterSelect id="checklist-origin" label="Filtrar por origem" value={origin} allLabel="Todos" options={ORIGIN_OPTIONS.map((option) => ({ value: option.value, label: option.label }))} onChange={(next) => setOrigin(next as ChecklistOrigin | undefined)} />
+        <FilterSelect
+          id="checklist-origin"
+          label="Filtrar por origem"
+          value={origin}
+          allLabel="Todos"
+          options={ORIGIN_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+          onChange={(next) => updateUrlFilters({ origin: next as ChecklistOrigin | undefined })}
+        />
         <div className="flex items-center gap-2 rounded-md border bg-card px-3 py-2">
-          <Checkbox id="checklist-attention" checked={attention} onCheckedChange={(checked) => setAttention(checked === true)} />
+          <Checkbox id="checklist-attention" checked={attention} onCheckedChange={(checked) => updateUrlFilters({ attention: checked === true })} />
           <Label htmlFor="checklist-attention" className="text-sm">Só com problemas apontados</Label>
         </div>
         <Button type="button" variant="outline" onClick={() => setQuestionOpen(true)}>
           <ListFilter aria-hidden="true" />
-          {question ? "Questão filtrada" : "Filtrar por questão"}
+          {questionValue ? "Questão filtrada" : "Filtrar por questão"}
         </Button>
         {search.vehicle_id ? <Badge variant="secondary">Ativo filtrado</Badge> : null}
         {hasFilters ? <Button variant="ghost" size="sm" onClick={clearFilters}><FilterX aria-hidden="true" />Limpar filtros</Button> : null}
@@ -241,19 +393,24 @@ export function ChecklistsPage() {
               </TableBody>
             </Table>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm">
-              <span aria-live="polite">{cursorRangeLabel(current.before, items.length)}{nextCursor ? " (há mais)" : ""}</span>
+              <span aria-live="polite">{pagination.rangeText}</span>
               <div className="flex flex-wrap items-center gap-3">
                 <Button type="button" variant="outline" size="sm" onClick={() => setShowChart((value) => !value)}>{showChart ? "Ocultar gráfico" : "Mostrar gráfico"}</Button>
                 <div className="flex items-center gap-2">
                   <Label htmlFor="checklist-page-size" className="text-xs text-muted-foreground">Linhas</Label>
-                  <Select value={String(pageSize)} onValueChange={(next) => { const size = Number(next); if (isPageSize(size)) setPageSize(size); }}>
+                  <Select value={String(pageSize)} onValueChange={(next) => { const size = Number(next); if (isPageSize(size)) updateUrlFilters({ pageSize: size }); }}>
                     <SelectTrigger id="checklist-page-size" className="h-8 w-20"><SelectValue /></SelectTrigger>
                     <SelectContent>{PAGE_SIZES.map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
+                <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite">{pagination.pageText}</span>
                 <div className="flex gap-1">
-                  <Button type="button" variant="outline" size="icon" aria-label="Página anterior" disabled={page === 1} onClick={goPrevious}><ChevronLeft aria-hidden="true" /></Button>
-                  <Button type="button" variant="outline" size="icon" aria-label="Próxima página" disabled={!nextCursor} onClick={goNext}><ChevronRight aria-hidden="true" /></Button>
+                  <span title={page === 1 ? "Você já está na primeira página" : undefined}>
+                    <Button type="button" variant="outline" size="icon" aria-label="Página anterior" title="Página anterior" disabled={page === 1} onClick={goPrevious}><ChevronLeft aria-hidden="true" /></Button>
+                  </span>
+                  <span title={!nextCursor ? "Você já está na última página" : undefined}>
+                    <Button type="button" variant="outline" size="icon" aria-label="Próxima página" title="Próxima página" disabled={!nextCursor} onClick={goNext}><ChevronRight aria-hidden="true" /></Button>
+                  </span>
                 </div>
               </div>
             </div>
@@ -265,10 +422,10 @@ export function ChecklistsPage() {
         open={questionOpen}
         onOpenChange={setQuestionOpen}
         templates={templateOptions}
-        value={question}
+        value={questionValue}
         initialTemplateId={templateId}
-        onApply={(value) => { setTemplateId(value.templateId); setQuestion(value); }}
-        onClear={() => setQuestion(undefined)}
+        onApply={(value) => updateUrlFilters({ templateId: value.templateId, question: value.question })}
+        onClear={() => updateUrlFilters({ question: undefined })}
       />
 
       <Sheet open={Boolean(openId)} onOpenChange={(open) => { if (!open) setOpenId(undefined); }}>

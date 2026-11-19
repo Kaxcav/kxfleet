@@ -9,6 +9,8 @@ interface ToggleCardProps {
   enabled: boolean;
   /** Mudou neste rascunho em relação ao publicado. */
   changed: boolean;
+  /** Chave-mãe da qual esta função depende (mostrada mesmo quando a mãe está ligada). */
+  parent?: Toggle;
   /** Mãe desligada que bloqueia esta chave. */
   blockedBy?: Toggle;
   disabled?: boolean;
@@ -24,7 +26,7 @@ function StateText({ enabled }: { enabled: boolean }) {
 }
 
 /** Uma chave: nome, o que faz, o que acontece ao desligar (sempre visível) e o interruptor. */
-export function ToggleCard({ toggle, enabled, changed, blockedBy, disabled = false, onChange }: ToggleCardProps) {
+export function ToggleCard({ toggle, enabled, changed, parent, blockedBy, disabled = false, onChange }: ToggleCardProps) {
   const inputId = `toggle-${toggle.id.replace(/[^a-z0-9]/gi, "-")}`;
   const noteId = `${inputId}-nota`;
   const locked = toggle.core;
@@ -45,6 +47,11 @@ export function ToggleCard({ toggle, enabled, changed, blockedBy, disabled = fal
             {changed ? <Badge variant="outline" className="border-primary/60 text-primary">Mudou neste rascunho</Badge> : null}
           </div>
           {toggle.description ? <p className="text-sm text-muted-foreground">{toggle.description}</p> : null}
+          {parent && !blockedBy ? (
+            <p className="text-xs text-muted-foreground">
+              Depende de <strong className="font-medium text-foreground">{parent.label}</strong>.
+            </p>
+          ) : null}
           <p id={noteId} className="text-sm">
             {locked ? (
               <span className="inline-flex items-start gap-1.5 text-muted-foreground">

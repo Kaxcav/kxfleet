@@ -16,7 +16,11 @@ export interface DraftStorage {
   removeItem(key: string): void;
 }
 
-export type StepRef = { kind: "item"; code: string } | { kind: "signature" } | { kind: "final" };
+export type StepRef =
+  | { kind: "item"; code: string }
+  | { kind: "section"; code: string }
+  | { kind: "signature" }
+  | { kind: "final" };
 
 export interface FillDraft {
   v: typeof DRAFT_VERSION;
@@ -46,7 +50,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isStep(value: unknown): value is StepRef {
   if (!isRecord(value)) return false;
-  if (value.kind === "item") return typeof value.code === "string";
+  if (value.kind === "item" || value.kind === "section") return typeof value.code === "string";
   return value.kind === "signature" || value.kind === "final";
 }
 

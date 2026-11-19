@@ -18,9 +18,67 @@ const configuredOrigin = (import.meta.env.VITE_API_URL as string | undefined) ??
 export const API_URL = `${configuredOrigin.replace(/\/$/, "")}${configuredOrigin.replace(/\/$/, "").endsWith("/v1") ? "" : "/v1"}`;
 export function apiBaseUrl(): string { return API_URL; }
 
+const ACTIVE_TENANT_STORAGE_KEY = "hyperfleet:active-tenant";
+
 let csrfToken: string | undefined;
 let activeTenantId: string | undefined;
 let unauthorizedListener: (() => void) | undefined;
+
+function readStoredTenant(): string | undefined {
+  try {
+    if (typeof window === "undefined" || !window.sessionStorage) return undefined;
+    return window.sessionStorage.getItem(ACTIVE_TENANT_STORAGE_KEY)?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeStoredTenant(tenantId: string | undefined): void {
+  try {
+    if (typeof window === "undefined" || !window.sessionStorage) return;
+    if (tenantId) window.sessionStorage.setItem(ACTIVE_TENANT_STORAGE_KEY, tenantId);
+    else window.sessionStorage.removeItem(ACTIVE_TENANT_STORAGE_KEY);
+  } catch {
+    // Ambientes sem sessionStorage seguem só com a variável em memória.
+    return;
+  }
+}
+
+function readUrlTenant(): string | undefined {
+  try {
+    if (typeof window === "undefined" || !window.location?.search) return undefined;
+    return new URLSearchParams(window.location.search).get("tenant")?.trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function isUnscopedPublicUrl(url: string): boolean {
+  return url.includes("/auth/") || url.includes("/public/");
+}
+
+/** Resolve qual empresa deve acompanhar um pedido HTTP ao servidor. */
+export function resolveRequestTenant(url: string, headers?: Headers): string | undefined {
+  if (isUnscopedPublicUrl(url)) return undefined;
+  const fromHeader = headers?.get("X-Tenant-Id")?.trim();
+  if (fromHeader) return fromHeader;
+  try {
+    const fromQuery = new URL(url, "http://localhost").searchParams.get("tenant")?.trim();
+    if (fromQuery) return fromQuery;
+  } catch {
+    // endereço que não dá para ler: vale a empresa ativa
+    return getActiveTenant();
+  }
+  return getActiveTenant();
+}
+
+/** Monta cabeçalhos já com `X-Tenant-Id` da empresa escolhida (para downloads, PDF e clientes fora do OpenAPI). */
+export function withActiveTenantHeaders(initHeaders?: HeadersInit, url = ""): Headers {
+  const headers = new Headers(initHeaders);
+  const tenant = resolveRequestTenant(url, headers);
+  if (tenant) headers.set("X-Tenant-Id", tenant);
+  return headers;
+}
 
 export class ApiError extends Error {
   public readonly retryAfterSeconds?: number;
@@ -60,14 +118,19 @@ export async function sessionEnded(response: Response): Promise<boolean> {
   }
 }
 
+export async function notifyIfSessionEnded(response: Response): Promise<void> {
+  if (await sessionEnded(response)) unauthorizedListener?.();
+}
+
 const middleware: Middleware = {
   onRequest({ request }) {
-    if (activeTenantId && !request.url.includes("/auth/")) request.headers.set("X-Tenant-Id", activeTenantId);
+    const tenant = resolveRequestTenant(request.url, request.headers);
+    if (tenant) request.headers.set("X-Tenant-Id", tenant);
     if (csrfToken && request.method !== "GET" && request.method !== "HEAD") request.headers.set("X-CSRF-Token", csrfToken);
     return request;
   },
   async onResponse({ response }) {
-    if (await sessionEnded(response)) unauthorizedListener?.();
+    await notifyIfSessionEnded(response);
     return response;
   },
 };
@@ -77,12 +140,37 @@ api.use(middleware);
 
 export function setCsrfToken(token: string | undefined): void { csrfToken = token; }
 export function getCsrfToken(): string | undefined { return csrfToken; }
-export function setActiveTenant(tenantId: string | undefined): void { activeTenantId = tenantId; }
-export function getActiveTenant(): string | undefined { return activeTenantId; }
+export function setActiveTenant(tenantId: string | undefined): void {
+  const normalized = tenantId?.trim() || undefined;
+  activeTenantId = normalized;
+  writeStoredTenant(normalized);
+}
+export function getActiveTenant(): string | undefined {
+  const urlTenant = readUrlTenant();
+  if (urlTenant) {
+    if (activeTenantId !== urlTenant) {
+      activeTenantId = urlTenant;
+      writeStoredTenant(urlTenant);
+    }
+    return urlTenant;
+  }
+  if (!activeTenantId) {
+    activeTenantId = readStoredTenant();
+  }
+  return activeTenantId;
+}
 export function setUnauthorizedListener(listener: (() => void) | undefined): void { unauthorizedListener = listener; }
 
 export async function getBootstrap(tenant?: string): Promise<Bootstrap> {
-  const { data, error, response } = await api.GET("/bootstrap", { params: { query: { tenant } } });
+  const explicitTenant = tenant?.trim() || undefined;
+  const requestedTenant = explicitTenant ?? getActiveTenant();
+  if (explicitTenant) setActiveTenant(explicitTenant);
+  let { data, error, response } = await api.GET("/bootstrap", { params: { query: { tenant: requestedTenant } } });
+  // Se a empresa guardada da aba pertencia a outra sessão sem acesso aqui, limpa e pede a empresa padrão.
+  if (error && response.status === 403 && !explicitTenant && requestedTenant) {
+    setActiveTenant(undefined);
+    ({ data, error, response } = await api.GET("/bootstrap", { params: { query: {} } }));
+  }
   if (error) throw errorFrom(response.status, error, response.headers.get("Retry-After"));
   if (!data) throw new ApiError(500);
   setCsrfToken(data.csrf_token);
@@ -93,6 +181,7 @@ export async function getBootstrap(tenant?: string): Promise<Bootstrap> {
 }
 
 export async function login(email: string, password: string): Promise<LoginResponse> {
+  setActiveTenant(undefined);
   const { data, error, response } = await api.POST("/auth/login", { params: { query: { client: "web" } }, body: { email, password } });
   if (error) throw errorFrom(response.status, error, response.headers.get("Retry-After"));
   if (!data) throw new ApiError(500);
@@ -101,6 +190,7 @@ export async function login(email: string, password: string): Promise<LoginRespo
 }
 
 export async function acceptInvite(token: string, name: string, password: string): Promise<LoginResponse> {
+  setActiveTenant(undefined);
   const { data, error, response } = await api.POST("/auth/invite/{token}", { params: { path: { token } }, body: { name, password } });
   if (error) throw errorFrom(response.status, error, response.headers.get("Retry-After"));
   if (!data) throw new ApiError(500);

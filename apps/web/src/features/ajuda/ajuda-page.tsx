@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useSearch } from "@tanstack/react-router";
 import { LifeBuoy, Save } from "lucide-react";
 import {
   Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Label,
@@ -66,7 +66,8 @@ function SupportForm({ tenant, canEdit }: { tenant: Schema["Tenant"]; canEdit: b
 
 /** Página Ajuda: onde ficou cada coisa, treinamentos e contato de suporte da empresa. */
 export function AjudaPage() {
-  const bootstrap = useQuery(bootstrapQueryOptions(undefined));
+  const search = useSearch({ strict: false });
+  const bootstrap = useQuery(bootstrapQueryOptions(search.tenant));
   const tenant = bootstrap.data?.active_tenant;
   return (
     <div className="space-y-8">

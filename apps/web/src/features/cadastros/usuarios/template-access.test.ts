@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAccessBody, filterTemplates, needsEmptySelectionConfirmation, normalizeMode, summarizeAccess, toggleId } from "./template-access";
+import { buildAccessBody, needsEmptySelectionConfirmation, normalizeMode, summarizeAccess, toggleId } from "./template-access";
 
 describe("buildAccessBody", () => {
   it("em selected_templates envia os ids sem repetição", () => {
@@ -33,18 +33,6 @@ describe("confirmação de seleção vazia", () => {
     expect(needsEmptySelectionConfirmation("selected_templates", [])).toBe(true);
     expect(needsEmptySelectionConfirmation("selected_templates", ["a"])).toBe(false);
     expect(needsEmptySelectionConfirmation("no_templates", [])).toBe(false);
-  });
-});
-
-describe("filterTemplates", () => {
-  const list = [{ name: "Inspeção Pré-viagem" }, { name: "Checklist de Pneus" }, { name: "Vistoria de entrega" }];
-  it("sem termo devolve tudo", () => {
-    expect(filterTemplates(list, "  ")).toHaveLength(3);
-  });
-  it("ignora maiúsculas e acentos", () => {
-    expect(filterTemplates(list, "INSPECAO").map((t) => t.name)).toStrictEqual(["Inspeção Pré-viagem"]);
-    expect(filterTemplates(list, "pre-viagem")).toHaveLength(1);
-    expect(filterTemplates(list, "zzz")).toHaveLength(0);
   });
 });
 

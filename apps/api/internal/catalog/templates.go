@@ -732,7 +732,7 @@ func (h *API) UpdateTemplateVersionSchema(ctx context.Context, request genapi.Up
 		return nil, fmt.Errorf("templates: serializar schema: %w", err)
 	}
 	var version dbgen.ChecklistTemplateVersion
-	err = h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+	err = h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		if _, err := loadDraft(ctx, q, request.Id, request.V); err != nil {
 			return err
 		}
@@ -750,6 +750,9 @@ func (h *API) UpdateTemplateVersionSchema(ctx context.Context, request genapi.Up
 			return ErrConflict // deixou de ser draft entre a leitura e o update
 		} else if err != nil {
 			return fmt.Errorf("templates: atualizar schema: %w", err)
+		}
+		if _, err := tx.Exec(ctx, "update checklist_templates set updated_at = now() where id = $1", request.Id); err != nil {
+			return fmt.Errorf("templates: atualizar updated_at: %w", err)
 		}
 		version = v
 		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "catalog.template_version_update", "template", request.Id,
@@ -822,6 +825,9 @@ func (h *API) PublishTemplateVersion(ctx context.Context, request genapi.Publish
 		}); err != nil {
 			return fmt.Errorf("templates: current_version: %w", err)
 		}
+		if _, err := tx.Exec(ctx, "update checklist_templates set updated_at = now() where id = $1", request.Id); err != nil {
+			return fmt.Errorf("templates: atualizar updated_at: %w", err)
+		}
 		version = v
 		if err := events.Emit(ctx, tx, events.Event{
 			TenantID:      p.ActiveTenantID,
@@ -871,7 +877,7 @@ func (h *API) ArchiveTemplate(ctx context.Context, request genapi.ArchiveTemplat
 				problemOf(ErrForbidden))}, nil
 	}
 	var tmpl dbgen.ChecklistTemplate
-	err := h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+	err := h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		t, err := q.GetTemplate(ctx, request.Id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
@@ -885,6 +891,9 @@ func (h *API) ArchiveTemplate(ctx context.Context, request genapi.ArchiveTemplat
 		t, err = q.UpdateTemplateStatus(ctx, dbgen.UpdateTemplateStatusParams{ID: t.ID, Status: "archived"})
 		if err != nil {
 			return fmt.Errorf("templates: arquivar: %w", err)
+		}
+		if err := tx.QueryRow(ctx, "update checklist_templates set updated_at = now() where id = $1 returning updated_at", t.ID).Scan(&t.UpdatedAt); err != nil {
+			return fmt.Errorf("templates: atualizar updated_at: %w", err)
 		}
 		tmpl = t
 		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "catalog.template_archive", "template", t.ID, nil, remoteIP(ctx))

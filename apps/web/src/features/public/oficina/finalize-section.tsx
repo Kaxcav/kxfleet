@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Checkbox, Input, Label } from "ui";
-import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { ErrorNote, FillCard } from "../form-fill/layout";
 import { friendlyMessage, isWrongPhase, workshopPublicApi, WorkshopApiError } from "./api";
 import { FilePicker } from "./file-picker";
-import { buildFinalizeBody, executionProgress, needsIncompleteConfirm, validateFinalize, type Issue } from "./logic";
+import { buildFinalizeBody, executionProgress, validateFinalize, type Issue } from "./logic";
 import { SIGNATURE_SCOPE, SignatureBox } from "./signature-box";
 import type { PublicState } from "./types";
 import type { Session } from "./use-session";
@@ -15,6 +14,7 @@ function finalizeMessage(error: unknown): string {
   if (error instanceof WorkshopApiError) {
     if (error.code === "nf_parts_required") return "Anexe a NF de Peças da oficina.";
     if (error.code === "nf_services_required") return "Anexe a NF de Serviços.";
+    if (error.code === "incomplete_execution") return error.detail || "Marque cada item aprovado como executado ou informe o motivo de não ter executado.";
   }
   return friendlyMessage(error);
 }
@@ -25,7 +25,6 @@ interface Props { token: string; state: PublicState; session: Session; onBack():
 export function FinalizeSection({ token, state, session, onBack, onRefresh }: Props) {
   const { uploads } = session;
   const [issues, setIssues] = useState<Issue[]>([]);
-  const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<string>();
   const summary = state.execution;
   const progress = executionProgress(summary);
@@ -40,14 +39,12 @@ export function FinalizeSection({ token, state, session, onBack, onRefresh }: Pr
   });
 
   const finalize = useMutation({
-    mutationFn: (confirmIncomplete: boolean) => workshopPublicApi.finalize(token, buildFinalizeBody({
-      ...input(), boletoIds: uploads.idsOf("boleto"), conciliateLater: session.conciliateLater, confirmIncomplete, clientId: session.clientId("finalize"),
+    mutationFn: () => workshopPublicApi.finalize(token, buildFinalizeBody({
+      ...input(), boletoIds: uploads.idsOf("boleto"), conciliateLater: session.conciliateLater, confirmIncomplete: false, clientId: session.clientId("finalize"),
     })),
-    onSuccess: () => { session.forgetClientId("finalize"); session.discard(); setConfirming(false); onRefresh(); },
+    onSuccess: () => { session.forgetClientId("finalize"); session.discard(); onRefresh(); },
     onError: (error) => {
-      setConfirming(false);
       if (isWrongPhase(error)) { onRefresh(); return; }
-      if (error instanceof WorkshopApiError && error.code === "incomplete_execution") { setConfirming(true); return; }
       setMessage(finalizeMessage(error));
     },
   });
@@ -57,8 +54,7 @@ export function FinalizeSection({ token, state, session, onBack, onRefresh }: Pr
     setIssues(found);
     setMessage(undefined);
     if (found.length > 0) return;
-    if (needsIncompleteConfirm(summary)) setConfirming(true);
-    else finalize.mutate(false);
+    finalize.mutate();
   };
 
   return <div>
@@ -75,7 +71,7 @@ export function FinalizeSection({ token, state, session, onBack, onRefresh }: Pr
         <FilePicker uploads={uploads} scope="boleto" purpose="boleto" label="Anexar boleto (opcional)" />
       </div>
       {summary && (summary.nf_parts_required || summary.nf_services_required) ? <p className="mt-3 text-sm text-muted-foreground">
-        {summary.nf_parts_required && summary.nf_services_required ? "A NF de Peças e a NF de Serviços são obrigatórias, pois há valor aprovado nas duas." : summary.nf_parts_required ? "A NF de Peças é obrigatória, pois há valor aprovado em peças." : "A NF de Serviços é obrigatória, pois há valor aprovado em serviços."}
+        {summary.nf_parts_required && summary.nf_services_required ? "A NF de Peças e a NF de Serviços são obrigatórias, pois há valor aprovado nas duas. Se uma única nota cobrir peças e serviços, anexe o mesmo arquivo nos dois campos." : summary.nf_parts_required ? "A NF de Peças é obrigatória, pois há valor aprovado em peças." : "A NF de Serviços é obrigatória, pois há valor aprovado em serviços."}
       </p> : null}
     </FillCard>
 
@@ -88,16 +84,13 @@ export function FinalizeSection({ token, state, session, onBack, onRefresh }: Pr
 
     <FillCard className="mb-3">
       <Label className="flex min-h-12 items-center gap-3 text-base font-normal"><Checkbox className="size-6" checked={session.conciliateLater} onCheckedChange={(checked) => session.setConciliateLater(checked === true)} />Conciliar depois</Label>
+      {!progress.canFinalize ? <p role="status" className="mt-3 text-sm text-destructive">{progress.pendingLabel}</p> : null}
       {issues.length > 0 ? <div role="alert" className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-base text-destructive"><p className="font-semibold">Falta ajustar:</p><ul className="mt-1 list-disc space-y-1 pl-5">{issues.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul></div> : null}
       {message ? <ErrorNote>{message}</ErrorNote> : null}
       <div className="mt-4 flex gap-3">
         <Button type="button" variant="outline" className="h-14 flex-1 text-base" disabled={finalize.isPending} onClick={onBack}>Voltar</Button>
-        <Button type="button" className="h-14 flex-[2] text-base font-semibold" disabled={finalize.isPending} onClick={start}>{finalize.isPending ? "Finalizando…" : "Finalizar serviços"}</Button>
+        <Button type="button" className="h-14 flex-[2] text-base font-semibold" disabled={finalize.isPending || !progress.canFinalize} title={!progress.canFinalize ? progress.pendingLabel : undefined} onClick={start}>{finalize.isPending ? "Finalizando…" : "Finalizar serviços"}</Button>
       </div>
     </FillCard>
-
-    <ConfirmDialog open={confirming} onOpenChange={(open) => { if (!open && !finalize.isPending) { setConfirming(false); onBack(); } }} tone="default"
-      title="Finalizar sem marcar tudo?" description={`Ainda há itens aprovados sem marcação (${progress.done} de ${progress.total} executados). Se finalizar assim, o cliente verá que a execução ficou incompleta.`}
-      confirmLabel="Finalizar assim mesmo" cancelLabel="Voltar e marcar" pending={finalize.isPending} onConfirm={() => finalize.mutate(true)} />
   </div>;
 }

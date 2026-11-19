@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { AlertCircle, Building2, CheckCircle2, ClipboardCheck, Clock3, History, KeyRound, Link2, LockKeyhole, Send, ShieldCheck, ShoppingCart, Truck, Wrench, XCircle } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EmptyState, Input, Label, Skeleton } from "ui";
+import { Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, Input, Label, Skeleton } from "ui";
 import { opsApi, type ExternalPortalPayload } from "../../lib/ops-api";
 import { ConfirmDialog } from "../shared/confirm-dialog";
 import { labelOf, plural, VEHICLE_KIND_LABELS } from "../shared/labels";
@@ -10,7 +10,11 @@ import { formatDateTime } from "../shared/states";
 
 const WorkshopPublicPage = lazy(async () => ({ default: (await import("./oficina/workshop-page")).WorkshopPublicPage }));
 import {
-  BUDGET_STATUS_LABELS, normalizeTimeline, portalAvailability, portalLoadMessage, portalSubmitMessage,
+  QUOTE_AVAILABILITY_OPTIONS, resolveExtPortalAvailability, resolvePortalValidityDisplay,
+  validateSupplierQuoteForm, type QuoteAvailabilityChoice,
+} from "./ext-portal-logic";
+import {
+  BUDGET_STATUS_LABELS, normalizeTimeline, portalLoadMessage, portalSubmitMessage,
   SCOPE_TITLES, securityCodeReady,
 } from "./portal-utils";
 
@@ -58,53 +62,44 @@ function QuoteSupplierForm({ portal, disabled, pending, onSubmit }: ScopeFormPro
   const [unitPrice, setUnitPrice] = useState("");
   const [leadDays, setLeadDays] = useState("1");
   const [brand, setBrand] = useState("");
-  const [inStock, setInStock] = useState(true);
+  const [availability, setAvailability] = useState<QuoteAvailabilityChoice>("");
   const [validation, setValidation] = useState("");
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const price = Number(unitPrice.replace(",", "."));
-    const days = Number(leadDays);
-    if (!Number.isFinite(price) || price <= 0) {
-      setValidation("Informe um preço unitário maior que zero.");
-      return;
-    }
-    if (!Number.isInteger(days) || days < 0) {
-      setValidation("Informe o prazo de entrega em dias inteiros, maior ou igual a zero.");
-      return;
-    }
-    if (!brand.trim()) {
-      setValidation("Informe a marca ofertada.");
-      return;
-    }
-    if (!itemId) {
-      setValidation("Escolha o item que está sendo cotado.");
+    const result = validateSupplierQuoteForm({ itemId, unitPrice, leadDays, brand, availability });
+    if (!result.ok) {
+      setValidation(result.error);
       return;
     }
     setValidation("");
     // A proposta é gravada por item; o fornecedor é identificado pelo convite, não por campo do formulário.
-    onSubmit({
-      item_id: itemId,
-      unit_price: price,
-      lead_days: days,
-      brand_offered: brand.trim(),
-      in_stock: inStock,
-    });
-  }
+    onSubmit({ ...result.payload });
+  };
 
   return <form className="space-y-6" onSubmit={submit}>
     <div className="rounded-lg border bg-muted/20 p-4"><span className="text-xs text-muted-foreground">Cotação para {text(portal.data, "supplier_name", "o fornecedor convidado")}</span><h3 className="mt-1 font-mono text-lg font-semibold">{text(portal.data, "acquisition_code")}</h3><p className="mt-2 text-sm text-muted-foreground">Preencha a sua melhor oferta. Não é preciso cadastro. O envio vale só para este convite.</p></div>
     <div><Label htmlFor="external-quote-item">Item cotado</Label>
-      {items.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Esta cotação ainda não tem itens. Volte mais tarde ou avise quem enviou o convite.</p> : <select id="external-quote-item" className="mt-2 h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" disabled={disabled || pending} value={itemId} onChange={(event) => setItemId(event.target.value)}>
+      {items.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Esta cotação ainda não tem itens. Volte mais tarde ou avise quem enviou o convite.</p> : <select id="external-quote-item" className="mt-2 h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm" disabled={disabled || pending} value={itemId} onChange={(event) => { setItemId(event.target.value); setValidation(""); }}>
         {items.map((item) => <option key={item.id} value={item.id}>{item.name}{item.sku ? ` · ${item.sku}` : ""} · {plural(item.quantity, "unidade", "unidades")}{item.quoted ? " (você já cotou)" : ""}</option>)}
       </select>}
     </div>
+    <fieldset className="space-y-2" disabled={disabled || pending}>
+      <legend className="text-sm font-medium leading-none">Disponibilidade</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {QUOTE_AVAILABILITY_OPTIONS.map((option) => (
+          <label key={option.id} className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring ${availability === option.id ? "border-primary bg-accent font-medium" : ""}`}>
+            <input type="radio" name="external-quote-availability" value={option.id} className="size-4 accent-primary" checked={availability === option.id} disabled={disabled || pending} onChange={() => { setAvailability(option.id); setValidation(""); }} />
+            <span>{option.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
     <div className="grid gap-4 sm:grid-cols-3">
       <div><Label htmlFor="external-quote-price">Preço unitário (R$)</Label><Input id="external-quote-price" className="mt-2 font-mono" required type="number" inputMode="decimal" min={0.01} step={0.01} disabled={disabled || pending} value={unitPrice} onChange={(event) => setUnitPrice(event.target.value)} placeholder="0,00" /></div>
       <div><Label htmlFor="external-quote-lead">Prazo de entrega (dias)</Label><Input id="external-quote-lead" className="mt-2 font-mono" required type="number" inputMode="numeric" min={0} step={1} disabled={disabled || pending} value={leadDays} onChange={(event) => setLeadDays(event.target.value)} /></div>
       <div><Label htmlFor="external-quote-brand">Marca ofertada</Label><Input id="external-quote-brand" className="mt-2" required disabled={disabled || pending} value={brand} onChange={(event) => setBrand(event.target.value)} placeholder="Fabricante da peça" /></div>
     </div>
-    <Label className="flex items-center gap-2 font-normal"><Checkbox checked={inStock} disabled={disabled || pending} onCheckedChange={(checked) => setInStock(checked === true)} />Item em estoque, pronto para enviar</Label>
     {validation ? <p className="text-sm text-status-fail" role="alert">{validation}</p> : null}
     <Button className="w-full" type="submit" disabled={disabled || pending || items.length === 0}><Send aria-hidden="true" />{pending ? "Enviando oferta…" : "Enviar cotação"}</Button>
   </form>;
@@ -173,7 +168,8 @@ function LegacyPortal({ scope, token }: { scope: ExternalPortalPayload["scope"];
   }
 
   const portal = query.data;
-  const availability = portalAvailability(scope, portal.status, portal.expires_at, query.dataUpdatedAt);
+  const availability = resolveExtPortalAvailability(portal, query.dataUpdatedAt);
+  const validity = resolvePortalValidityDisplay(portal);
   const formProps: ScopeFormProps = {
     portal,
     disabled: availability.unavailable,
@@ -192,8 +188,8 @@ function LegacyPortal({ scope, token }: { scope: ExternalPortalPayload["scope"];
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div className="flex items-start gap-3"><div className="rounded-lg border bg-muted/30 p-3"><ScopeIcon scope={scope} /></div><div><p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground"><Building2 className="size-3.5" aria-hidden="true" />{portal.tenant_name}</p><CardTitle className="text-xl leading-7">{SCOPE_TITLES[scope]}</CardTitle><CardDescription className="mt-2 leading-6">{SCOPE_DESCRIPTIONS[scope]}</CardDescription></div></div><Badge variant={availability.unavailable ? "destructive" : "secondary"}>{availability.label}</Badge></div>
         </CardHeader>
         <CardContent className="pt-6">
-          <div className="mb-6 flex flex-col gap-3 rounded-lg border bg-muted/20 p-4 text-sm sm:flex-row sm:items-center sm:justify-between print:hidden"><span className="flex items-center gap-2"><ShieldCheck className="size-5 text-status-ok" aria-hidden="true" />Este link só abre este documento</span><span className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-4" aria-hidden="true" />{portal.expires_at ? <>Vale até <time dateTime={portal.expires_at}>{formatDateTime(portal.expires_at)}</time></> : "Este link não tem data de validade"}</span></div>
-          {availability.unavailable && (scope === "quote_supplier" || scope === "budget_approval_2fa") ? <Alert variant="destructive"><AlertCircle aria-hidden="true" /><AlertTitle>{availability.label}</AlertTitle><AlertDescription>{availability.reason} Por segurança, nada pode ser alterado por este link.</AlertDescription></Alert> : receipt ? <div className="rounded-lg border bg-muted/20 p-8 text-center" role="status"><CheckCircle2 className="mx-auto size-12 text-status-ok" aria-hidden="true" /><h2 className="mt-4 text-xl font-semibold">{scope === "budget_approval_2fa" ? "Decisão registrada" : "Cotação enviada"}</h2><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">{scope === "budget_approval_2fa" ? "A sua decisão sobre o orçamento foi registrada. Guarde o número abaixo." : "A sua proposta foi recebida. Guarde o número abaixo."}</p><dl className="mx-auto mt-6 max-w-md space-y-3 rounded-lg border bg-card p-4 text-left"><div><dt className="text-xs text-muted-foreground">{scope === "budget_approval_2fa" ? "Orçamento" : "Cotação"}</dt><dd className="mt-1 break-all font-mono font-semibold">{receiptReference}</dd></div>{receiptStatus ? <div><dt className="text-xs text-muted-foreground">Situação</dt><dd className="mt-1 text-sm">{BUDGET_STATUS_LABELS[receiptStatus] ?? receiptStatus}</dd></div> : null}<div><dt className="text-xs text-muted-foreground">Registrado em</dt><dd className="mt-1 text-sm"><time dateTime={String(receipt.submitted_at)}>{formatDateTime(String(receipt.submitted_at))}</time></dd></div></dl></div> : <>
+          <div className="mb-6 flex flex-col gap-3 rounded-lg border bg-muted/20 p-4 text-sm sm:flex-row sm:items-center sm:justify-between print:hidden"><span className="flex items-center gap-2"><ShieldCheck className="size-5 text-status-ok" aria-hidden="true" />Este link só abre este documento</span><span className="flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="size-4" aria-hidden="true" />{validity.kind === "expires_at" ? <>Vale até <time dateTime={validity.expiresAt}>{formatDateTime(validity.expiresAt)}</time></> : validity.kind === "quote_open_until" ? <>{validity.text} (até <time dateTime={validity.expiresAt}>{formatDateTime(validity.expiresAt)}</time>)</> : validity.text}</span></div>
+          {availability.unavailable && (scope === "quote_supplier" || scope === "budget_approval_2fa") ? <Alert variant="destructive"><AlertCircle aria-hidden="true" /><AlertTitle>{availability.title ?? availability.label}</AlertTitle><AlertDescription>{availability.reason} Por segurança, nada pode ser alterado por este link.</AlertDescription></Alert> : receipt ? <div className="rounded-lg border bg-muted/20 p-8 text-center" role="status"><CheckCircle2 className="mx-auto size-12 text-status-ok" aria-hidden="true" /><h2 className="mt-4 text-xl font-semibold">{scope === "budget_approval_2fa" ? "Decisão registrada" : "Cotação enviada"}</h2><p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">{scope === "budget_approval_2fa" ? "A sua decisão sobre o orçamento foi registrada. Guarde o número abaixo." : "A sua proposta foi recebida. Guarde o número abaixo."}</p><dl className="mx-auto mt-6 max-w-md space-y-3 rounded-lg border bg-card p-4 text-left"><div><dt className="text-xs text-muted-foreground">{scope === "budget_approval_2fa" ? "Orçamento" : "Cotação"}</dt><dd className="mt-1 break-all font-mono font-semibold">{receiptReference}</dd></div>{receiptStatus ? <div><dt className="text-xs text-muted-foreground">Situação</dt><dd className="mt-1 text-sm">{BUDGET_STATUS_LABELS[receiptStatus] ?? receiptStatus}</dd></div> : null}<div><dt className="text-xs text-muted-foreground">Registrado em</dt><dd className="mt-1 text-sm"><time dateTime={String(receipt.submitted_at)}>{formatDateTime(String(receipt.submitted_at))}</time></dd></div></dl></div> : <>
             {availability.unavailable ? <Alert className="mb-5"><AlertCircle aria-hidden="true" /><AlertTitle>{availability.label}</AlertTitle><AlertDescription>{availability.reason}</AlertDescription></Alert> : null}
             {submission.error ? <Alert className="mb-5" variant="destructive"><AlertCircle aria-hidden="true" /><AlertTitle>Não foi possível concluir o envio</AlertTitle><AlertDescription>{portalSubmitMessage(submission.error)}</AlertDescription></Alert> : null}
             {scope === "checklist_open" ? <VehicleView portal={portal} /> : null}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Button, Input, Label } from "ui";
 import {
-  formatQuantity, parseQuantity, readOperation, readPartRows, sanitizeQuantityInput, stepQuantity, type PartRow,
+  MIN_PART_QUANTITY, formatQuantity, parseQuantity, readOperation, readPartRows, sanitizeQuantityInput, stepQuantity, type PartRow,
 } from "../free-object";
 import type { DraftAnswer } from "../types";
 import type { FieldProps } from "./field-types";
@@ -12,14 +12,23 @@ function partsAnswer(rows: PartRow[]): DraftAnswer {
   return { answer: "ok", valueNumber: null, valueText: null, valueJson: { items: rows } };
 }
 
-/** Quantidade com + e -; guarda o texto digitado ("1,") sem atropelar a vírgula. */
+/** Quantidade com + e - (mínimo 1); guarda o texto digitado ("1,") sem atropelar a vírgula. */
 function QuantityInput({ label, value, onChange }: { label: string; value: number; onChange(value: number): void }) {
   // Enquanto digita, mostra o texto como foi digitado ("1,"); ao sair, volta a mostrar o número formatado.
   const [typing, setTyping] = useState<string>();
   const shown = typing ?? formatQuantity(value);
+  const atMin = value <= MIN_PART_QUANTITY;
   const apply = (next: number) => { setTyping(undefined); onChange(next); };
   return <>
-    <Button type="button" variant="outline" className="h-12 w-12" aria-label="Diminuir a quantidade" onClick={() => apply(stepQuantity(value, -1))}><Minus aria-hidden="true" /></Button>
+    <Button
+      type="button"
+      variant="outline"
+      className="h-12 w-12"
+      aria-label="Diminuir a quantidade"
+      disabled={atMin}
+      title={atMin ? "A quantidade mínima é 1. Use Remover para tirar o item." : undefined}
+      onClick={() => apply(stepQuantity(value, -1))}
+    ><Minus aria-hidden="true" /></Button>
     <Input aria-label={label} inputMode="decimal" value={shown} className="h-12 w-24 text-center text-lg"
       onChange={(event) => { const clean = sanitizeQuantityInput(event.target.value); setTyping(clean); onChange(parseQuantity(clean)); }}
       onBlur={() => setTyping(undefined)} />
@@ -47,15 +56,45 @@ function PartItems({ item, answer, onChange }: FieldProps) {
   </div>;
 }
 
-/** Mudar operação: a operação e o checklist (textos livres). */
-function ChangeOperation({ item, answer, onChange }: FieldProps) {
+/** Mudar operação: registra no checklist a nova operação do veículo e o formulário indicado para ela. */
+function ChangeOperation({ item, answer, onChange, invalid, errorId }: FieldProps) {
   const value = readOperation(answer);
+  const opHelpId = `${item.code}-op-help`;
+  const ckHelpId = `${item.code}-ck-help`;
+  const opDescribedBy = [opHelpId, errorId].filter(Boolean).join(" ");
+  const ckDescribedBy = [ckHelpId, errorId].filter(Boolean).join(" ");
   const set = (patch: Partial<typeof value>) => onChange({ answer: "ok", valueNumber: null, valueText: null, valueJson: { ...value, ...patch } });
   return <div className="space-y-4">
-    <div><Label htmlFor={`${item.code}-op`} className="text-base">Operação</Label>
-      <Input id={`${item.code}-op`} value={value.operation} className="mt-2 h-14 text-base" placeholder="Digite a resposta aqui" onChange={(event) => set({ operation: event.target.value })} /></div>
-    <div><Label htmlFor={`${item.code}-ck`} className="text-base">Checklist</Label>
-      <Textarea id={`${item.code}-ck`} className="mt-2" rows={3} value={value.checklist} placeholder="Digite a resposta aqui" onChange={(text) => set({ checklist: text })} /></div>
+    <p className="text-sm leading-relaxed text-muted-foreground">
+      Informe para qual operação o veículo vai seguir. Essa anotação fica registrada neste checklist para a equipe acompanhar.
+    </p>
+    <div>
+      <Label htmlFor={`${item.code}-op`} className="text-base">Nova operação do veículo</Label>
+      <p id={opHelpId} className="mt-1 text-sm text-muted-foreground">Para qual atividade, rota ou contrato o veículo passa a rodar.</p>
+      <Input
+        id={`${item.code}-op`}
+        value={value.operation}
+        aria-invalid={invalid || undefined}
+        aria-describedby={opDescribedBy}
+        className="mt-2 h-14 text-base"
+        placeholder="Ex.: Transferência entre filiais"
+        onChange={(event) => set({ operation: event.target.value })}
+      />
+    </div>
+    <div>
+      <Label htmlFor={`${item.code}-ck`} className="text-base">Checklist que passa a valer</Label>
+      <p id={ckHelpId} className="mt-1 text-sm text-muted-foreground">Qual formulário de vistoria deve ser usado nessa operação ou observações sobre a troca.</p>
+      <Textarea
+        id={`${item.code}-ck`}
+        className="mt-2"
+        rows={3}
+        value={value.checklist}
+        invalid={invalid}
+        describedBy={ckDescribedBy}
+        placeholder="Ex.: Pré-viagem rodoviário"
+        onChange={(text) => set({ checklist: text })}
+      />
+    </div>
   </div>;
 }
 

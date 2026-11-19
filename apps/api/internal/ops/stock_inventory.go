@@ -104,6 +104,19 @@ type NewStockItemInput struct {
 	InitialBalance int    `json:"initial_balance"`
 }
 
+func validateStockItemQuantities(minimum, reorderPoint, initialBalance int) error {
+	if initialBalance < 0 {
+		return friendly("O saldo inicial não pode ser negativo.")
+	}
+	if minimum < 0 {
+		return friendly("O estoque mínimo não pode ser negativo.")
+	}
+	if reorderPoint < 0 {
+		return friendly("O ponto de reposição não pode ser negativo.")
+	}
+	return nil
+}
+
 func (s *Service) CreateStockItemDetailed(ctx context.Context, scope kxdb.Scope, in NewStockItemInput) (StockItemDetail, error) {
 	if !isUUID(in.PartID) {
 		return StockItemDetail{}, friendly("Escolha a peça do catálogo.")
@@ -111,8 +124,8 @@ func (s *Service) CreateStockItemDetailed(ctx context.Context, scope kxdb.Scope,
 	if !isUUID(in.UnitID) {
 		return StockItemDetail{}, friendly("Escolha a unidade.")
 	}
-	if in.Minimum < 0 || in.ReorderPoint < 0 || in.InitialBalance < 0 {
-		return StockItemDetail{}, friendly("Quantidades não podem ser negativas.")
+	if err := validateStockItemQuantities(in.Minimum, in.ReorderPoint, in.InitialBalance); err != nil {
+		return StockItemDetail{}, err
 	}
 	if in.Kind == "" {
 		in.Kind = "new"

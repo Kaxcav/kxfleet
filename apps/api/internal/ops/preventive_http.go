@@ -140,6 +140,13 @@ func (a *API) mountPreventiveAndParts(r chi.Router) {
 	}))
 
 	// peças
+	r.Post("/parts-catalog", handle(201, func(c *call) (any, error) {
+		var in PartCatalogItem
+		if !c.body(&in) {
+			return nil, errHandled
+		}
+		return svc.SaveNewPartCatalogItem(c.ctx, c.scope, in)
+	}))
 	r.Patch("/parts-catalog/{id}", handle(200, func(c *call) (any, error) {
 		var in PartCatalogPatch
 		if !c.body(&in) {
@@ -171,6 +178,13 @@ func (a *API) mountPreventiveAndParts(r chi.Router) {
 		return map[string]any{"deleted": true}, svc.DeletePartList(c.ctx, c.scope, c.id())
 	}))
 	get("/parts-catalog/requests", func(c *call) (any, error) { return items(svc.ListPartRequests(c.ctx, c.scope)) })
+	r.Post("/parts/requests", handle(201, func(c *call) (any, error) {
+		var in PartRequestItem
+		if !c.body(&in) {
+			return nil, errHandled
+		}
+		return svc.SaveNewPartRequest(c.ctx, c.scope, in)
+	}))
 	r.Post("/parts/requests/{id}/approve", handle(200, func(c *call) (any, error) { return svc.ApprovePartRequest(c.ctx, c.scope, c.id()) }))
 	r.Post("/parts/requests/{id}/reject", handle(200, func(c *call) (any, error) {
 		var in struct {

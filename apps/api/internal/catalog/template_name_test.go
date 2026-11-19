@@ -14,6 +14,9 @@ func TestValidateTemplateName(t *testing.T) {
 	if msg != "" || name != "Pré-viagem" {
 		t.Fatalf("nome comum: %q, %q", name, msg)
 	}
+	if one, oneMsg := validateTemplateName(" A "); oneMsg != "" || one != "A" {
+		t.Fatalf("nome de 1 caractere deveria passar: %q, %q", one, oneMsg)
+	}
 	// conta caracteres, não bytes: 120 letras acentuadas passam
 	accented := strings.Repeat("ç", maxTemplateNameLen)
 	if _, msg := validateTemplateName(accented); msg != "" {

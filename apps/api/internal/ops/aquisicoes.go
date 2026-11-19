@@ -233,8 +233,11 @@ func (s *Service) AddAcquisitionItem(ctx context.Context, scope kxdb.Scope, acqu
 	if name == "" {
 		return AcquisitionOrder{}, validationError("name é obrigatório")
 	}
-	if in.Quantity <= 0 {
-		return AcquisitionOrder{}, validationError("quantity deve ser maior que zero")
+	if in.Quantity < 1 {
+		return AcquisitionOrder{}, friendly("A quantidade deve ser pelo menos 1.")
+	}
+	if in.Quantity > 100000 {
+		return AcquisitionOrder{}, friendly("A quantidade máxima por item é 100.000.")
 	}
 
 	var out AcquisitionOrder

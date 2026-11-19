@@ -13,7 +13,7 @@ import { unwrap, useBusinessContext, type Vehicle } from "../../shared/api";
 import { UserError } from "../../shared/errors";
 import { notify } from "../../shared/notify";
 import { formatCurrency } from "../module-utils";
-import { buildRequestInput, parseDecimal, PRIORITY_LABELS, type DraftItem, type RequestDraft } from "./acquisition-logic";
+import { buildRequestInput, parseDecimal, PRIORITY_LABELS, validatePartQuantity, type DraftItem, type RequestDraft } from "./acquisition-logic";
 import { useRefreshAcquisition } from "./use-acquisition";
 
 const ORIGINS: { id: AcqOrigin; title: string; text: string }[] = [
@@ -31,8 +31,12 @@ export function RequestDialog({ open, onOpenChange, onCreated }: { open: boolean
   const [partId, setPartId] = useState(FREE);
   const [freeName, setFreeName] = useState("");
   const [qty, setQty] = useState("1");
+  const [qtyAttempted, setQtyAttempted] = useState(false);
+  const [nameError, setNameError] = useState("");
   const [price, setPrice] = useState("");
   const refresh = useRefreshAcquisition("");
+  const qtyCheck = validatePartQuantity(qty);
+  const showQtyError = !qtyCheck.ok && (qty.trim() !== "" || qtyAttempted);
 
   const openOrders = useQuery({
     queryKey: ["acq-open-orders", tenantId, vehicle?.id ?? ""],
@@ -59,18 +63,17 @@ export function RequestDialog({ open, onOpenChange, onCreated }: { open: boolean
     onError: (error) => notify.error(error, "Não foi possível criar o orçamento."),
   });
 
-  function reset() { setDraft(EMPTY); setVehicle(undefined); setPartId(FREE); setFreeName(""); setQty("1"); setPrice(""); }
+  function reset() { setDraft(EMPTY); setVehicle(undefined); setPartId(FREE); setFreeName(""); setQty("1"); setQtyAttempted(false); setNameError(""); setPrice(""); }
   const patch = (value: Partial<RequestDraft>) => setDraft((previous) => ({ ...previous, ...value }));
 
   function addItem() {
-    const quantity = Math.trunc(parseDecimal(qty));
-    if (quantity < 1) { notify.errorText("Informe a quantidade da peça."); return; }
+    if (!qtyCheck.ok) { setQtyAttempted(true); return; }
     const part = parts.find((candidate) => candidate.id === partId);
     const name = part ? part.name : freeName.trim();
-    if (name === "") { notify.errorText("Escolha uma peça do catálogo ou escreva o nome da peça."); return; }
-    const item: DraftItem = { key: `${Date.now()}-${draft.items.length}`, part_id: part?.id ?? "", sku: part?.sku ?? "", name, quantity, reference_price: parseDecimal(price) };
+    if (name === "") { setNameError("Escolha uma peça do catálogo ou escreva o nome da peça."); return; }
+    const item: DraftItem = { key: `${Date.now()}-${draft.items.length}`, part_id: part?.id ?? "", sku: part?.sku ?? "", name, quantity: qtyCheck.quantity, reference_price: parseDecimal(price) };
     patch({ items: [...draft.items, item] });
-    setPartId(FREE); setFreeName(""); setQty("1"); setPrice("");
+    setPartId(FREE); setFreeName(""); setQty("1"); setQtyAttempted(false); setNameError(""); setPrice("");
   }
 
   const check = buildRequestInput({ ...draft, vehicleId: vehicle?.id ?? "" });
@@ -111,12 +114,14 @@ export function RequestDialog({ open, onOpenChange, onCreated }: { open: boolean
           <p className="text-sm font-medium">Adicionar peça ao orçamento</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
             <div><Label htmlFor="acq-new-part">Peça</Label>
-              <Select value={partId} onValueChange={setPartId}><SelectTrigger id="acq-new-part" className="mt-2 w-full"><SelectValue /></SelectTrigger>
+              <Select value={partId} onValueChange={(value) => { setPartId(value); setNameError(""); }}><SelectTrigger id="acq-new-part" className="mt-2 w-full"><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value={FREE}>Outra peça (escrever o nome)</SelectItem>{parts.map((part) => <SelectItem key={part.id} value={part.id}>{part.sku} · {part.name}</SelectItem>)}</SelectContent></Select></div>
-            <div><Label htmlFor="acq-new-qty">Qtd</Label><Input id="acq-new-qty" inputMode="numeric" className="mt-2 font-mono" value={qty} onChange={(event) => setQty(event.target.value)} /></div>
+            <div><Label htmlFor="acq-new-qty">Qtd</Label><Input id="acq-new-qty" inputMode="numeric" className="mt-2 font-mono" aria-invalid={showQtyError || undefined} aria-describedby={showQtyError ? "acq-new-qty-error" : undefined} value={qty} onChange={(event) => { setQty(event.target.value); if (qtyAttempted) setQtyAttempted(false); }} />
+              {showQtyError ? <p id="acq-new-qty-error" role="alert" className="mt-1 text-xs text-destructive">{qtyCheck.error}</p> : null}</div>
             <div><Label htmlFor="acq-new-price">Preço de referência (opcional)</Label><Input id="acq-new-price" inputMode="decimal" placeholder="0,00" className="mt-2 font-mono" value={price} onChange={(event) => setPrice(event.target.value)} /></div>
           </div>
-          {partId === FREE ? <div className="mt-3"><Label htmlFor="acq-new-name">Nome da peça</Label><Input id="acq-new-name" className="mt-2" value={freeName} onChange={(event) => setFreeName(event.target.value)} /></div> : null}
+          {partId === FREE ? <div className="mt-3"><Label htmlFor="acq-new-name">Nome da peça</Label><Input id="acq-new-name" className="mt-2" aria-invalid={nameError !== "" || undefined} aria-describedby={nameError !== "" ? "acq-new-name-error" : undefined} value={freeName} onChange={(event) => { setFreeName(event.target.value); if (nameError) setNameError(""); }} />
+            {nameError ? <p id="acq-new-name-error" role="alert" className="mt-1 text-xs text-destructive">{nameError}</p> : null}</div> : null}
           {catalog.error ? <p role="alert" className="mt-2 text-sm text-muted-foreground">O catálogo de peças não carregou; você ainda pode escrever o nome da peça.</p> : null}
           <Button type="button" variant="outline" size="sm" className="mt-3" onClick={addItem}><Plus aria-hidden="true" />Adicionar peça ao orçamento</Button>
           {draft.items.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Nenhuma peça adicionada ainda.</p> : <ul className="mt-3 divide-y rounded-md border" aria-label="Peças do orçamento">

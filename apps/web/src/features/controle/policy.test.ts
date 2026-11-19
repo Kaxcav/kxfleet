@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyLegacy, blockedByParent, computeChanges, disabledToggles, effectiveValues, filterToggles,
-  controleTabFromSearch, groupLabel, groupToggles, legacyTargets, summarizeChanges, withValue, EMPTY_FILTER, type Toggle,
+  controleTabFromSearch, groupLabel, groupToggles, legacyTargets, parentToggle, summarizeChanges, withValue, EMPTY_FILTER, type Toggle,
 } from "./policy";
 
 const t = (id: string, over: Partial<Toggle> = {}): Toggle => ({
@@ -53,13 +53,14 @@ describe("withValue e computeChanges", () => {
   it("ignora núcleo", () => {
     expect(withValue({}, at("nucleo.x"), false)).toEqual({});
   });
-  it("lista as mudanças do rascunho em relação ao publicado", () => {
+  it("lista as mudanças do rascunho em relação ao publicado, incluindo a filha dependente", () => {
     const published = { modules: { "mod.alertas": false } };
     const draft = { modules: { "ia.inspecao_visual": false } };
     const changes = computeChanges(catalog, published, draft);
     expect(changes.map((c) => [c.toggle_id, c.from, c.to])).toEqual([
       ["mod.alertas", false, true],
       ["ia.inspecao_visual", true, false],
+      ["ia.abrir_nc", true, false],
     ]);
     expect(changes[1]?.label).toBe("Inspeção visual das fotos");
   });
@@ -84,7 +85,7 @@ describe("resumo de publicação", () => {
   it("separa desligar de religar na ordem do catálogo", () => {
     const changes = computeChanges(catalog, { modules: { "mod.alertas": false } }, { modules: { "ia.abrir_nc": false, "mod.orquestrador": false } });
     const summary = summarizeChanges([...changes].reverse(), catalog);
-    expect(summary.turnOff.map((c) => c.toggle_id)).toEqual(["mod.orquestrador", "ia.abrir_nc"]);
+    expect(summary.turnOff.map((c) => c.toggle_id)).toEqual(["mod.orquestrador", "auto.robos", "ia.abrir_nc"]);
     expect(summary.turnOn.map((c) => c.toggle_id)).toEqual(["mod.alertas"]);
   });
 });
@@ -107,7 +108,9 @@ describe("agrupamento, filtro e dependência", () => {
     expect(filterToggles(catalog, { ...EMPTY_FILTER, onlyNew: true }, eff).map((x) => x.id)).toEqual(["mod.alertas", "ia.inspecao_visual", "ia.abrir_nc"]);
     expect(filterToggles(catalog, { query: "alert", onlyOff: false, onlyNew: true }, eff)).toHaveLength(1);
   });
-  it("informa a mãe que bloqueia a filha", () => {
+  it("informa sempre a mãe de que a filha depende, e indica bloqueio quando a mãe está desligada", () => {
+    expect(parentToggle(at("ia.abrir_nc"), catalog)?.label).toBe("Inspeção visual das fotos");
+    expect(parentToggle(at("mod.alertas"), catalog)).toBeUndefined();
     const eff = effectiveValues(catalog, { modules: { "ia.inspecao_visual": false } });
     expect(blockedByParent(at("ia.abrir_nc"), catalog, eff)?.id).toBe("ia.inspecao_visual");
     expect(blockedByParent(at("auto.robos"), catalog, eff)).toBeUndefined();

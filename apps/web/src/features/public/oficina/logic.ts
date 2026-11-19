@@ -310,15 +310,53 @@ export function approvedGroups(appointments: readonly PublicAppointment[]) {
     .filter((group) => group.items.length > 0);
 }
 
-export function executionProgress(summary: ExecutionSummary | null): { done: number; total: number; label: string; complete: boolean } {
-  const total = summary?.approved_items ?? 0;
-  const done = summary?.executed_items ?? 0;
-  return { done, total, complete: total > 0 && done >= total, label: `${done} de ${total} ${total === 1 ? "item executado" : "itens executados"}` };
+export interface ExecutionProgress {
+  done: number;
+  notExecuted: number;
+  pending: number;
+  total: number;
+  label: string;
+  pendingLabel: string;
+  complete: boolean;
+  canFinalize: boolean;
 }
 
-/** "Finalizar sem marcar tudo?" aparece quando há item aprovado sem marcação. */
+export function executionProgress(summary: ExecutionSummary | null): ExecutionProgress {
+  const total = summary?.approved_items ?? 0;
+  const done = summary?.executed_items ?? 0;
+  const notExecuted = summary?.not_executed_items ?? 0;
+  const pending = summary?.pending_items ?? Math.max(0, total - done - notExecuted);
+  const baseLabel = `${done} de ${total} ${total === 1 ? "item executado" : "itens executados"}`;
+  const label = notExecuted > 0
+    ? `${baseLabel} · ${notExecuted} ${notExecuted === 1 ? "não executado" : "não executados"}`
+    : baseLabel;
+  const pendingLabel = pending <= 0
+    ? ""
+    : pending === 1
+      ? "Falta 1 item: marque como executado ou informe o motivo de não ter executado para finalizar."
+      : `Faltam ${pending} itens: marque cada item como executado ou informe o motivo de não ter executado para finalizar.`;
+  return {
+    done,
+    notExecuted,
+    pending,
+    total,
+    label,
+    pendingLabel,
+    complete: total > 0 && done >= total,
+    canFinalize: total === 0 || pending === 0,
+  };
+}
+
+export function notExecutedReasonIssue(reason: string): string | null {
+  const trimmed = reason.trim();
+  if (trimmed.length < 3) return "Informe o motivo de não ter executado (ao menos 3 letras).";
+  if (trimmed.length > 200) return "O motivo aceita até 200 letras.";
+  return null;
+}
+
+/** Há item aprovado ainda sem decisão (nem executado, nem marcado como não executado)? */
 export function needsIncompleteConfirm(summary: ExecutionSummary | null): boolean {
-  return (summary?.executed_items ?? 0) < (summary?.approved_items ?? 0);
+  return !executionProgress(summary).canFinalize;
 }
 
 export interface FinalizeInput {
@@ -330,9 +368,11 @@ export interface FinalizeInput {
   uploadsBusy: boolean;
 }
 
-/** Regra de NF pelo que o servidor devolveu (valor aprovado com desconto maior que zero). */
+/** Regra de NF e de execução completa pelo que o servidor devolveu. */
 export function validateFinalize(input: FinalizeInput): Issue[] {
   const out: Issue[] = [];
+  const progress = executionProgress(input.summary);
+  if (!progress.canFinalize) out.push({ message: progress.pendingLabel });
   if (input.summary?.nf_parts_required && input.nfPartsIds.length === 0) out.push({ message: "Anexe a NF de Peças da oficina." });
   if (input.summary?.nf_services_required && input.nfServicesIds.length === 0) out.push({ message: "Anexe a NF de Serviços." });
   if (input.signerName.trim() === "") out.push({ message: "Informe o nome de quem assina." });

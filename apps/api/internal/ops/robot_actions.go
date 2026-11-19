@@ -590,6 +590,30 @@ func (e *robotEnv) updateField(ctx context.Context, c map[string]any) (string, e
 	return "Campo " + code + " atualizado.", err
 }
 
+func robotNotificationPayload(channel, title, body, robotID, robotName, orderID string) []byte {
+	if channel == "email" {
+		payload, _ := json.Marshal(map[string]any{
+			"kind":    "transactional",
+			"subject": title,
+			"html":    "<p>" + strings.ReplaceAll(html.EscapeString(body), "\n", "<br>") + "</p>",
+		})
+		return payload
+	}
+	data := map[string]any{
+		"kind":       "robot",
+		"title":      title,
+		"reason":     body,
+		"body":       body,
+		"robot_id":   robotID,
+		"robot_name": robotName,
+	}
+	if orderID != "" {
+		data["subject_type"], data["subject_id"] = "service_order", orderID
+	}
+	payload, _ := json.Marshal(data)
+	return payload
+}
+
 // notify enfileira a mensagem nos canais de notificação que já existem (e-mail, push e
 // notificação interna) para usuários e papéis da PRÓPRIA empresa. Não existe endereço livre.
 func (e *robotEnv) notify(ctx context.Context, typ string, c map[string]any) (string, error) {
@@ -600,17 +624,7 @@ func (e *robotEnv) notify(ctx context.Context, typ string, c map[string]any) (st
 	} else {
 		title, body = e.render(cfgString(c, "title")), e.render(cfgString(c, "body"))
 	}
-	var payload []byte
-	if channel == "email" {
-		payload, _ = json.Marshal(map[string]any{"kind": "transactional", "subject": title,
-			"html": "<p>" + strings.ReplaceAll(html.EscapeString(body), "\n", "<br>") + "</p>"})
-	} else {
-		data := map[string]any{"kind": "robot", "title": title, "reason": body, "body": body, "robot_id": e.robot.ID}
-		if o := e.str("order_id"); o != "" {
-			data["subject_type"], data["subject_id"] = "service_order", o
-		}
-		payload, _ = json.Marshal(data)
-	}
+	payload := robotNotificationPayload(channel, title, body, e.robot.ID, e.robot.Name, e.str("order_id"))
 	count := 0
 	err := e.s.pools.WithRequestTx(ctx, e.scope, func(tx pgx.Tx) error {
 		users := cfgStrings(c, "user_ids")

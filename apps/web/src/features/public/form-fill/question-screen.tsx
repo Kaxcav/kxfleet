@@ -48,14 +48,14 @@ export function QuestionHead({ item, focusKey }: { item: FormItem; focusKey: str
   </div>;
 }
 
-function QuestionBody({ item, session, invalid, errorId, sigRef }: Props & { invalid: boolean; errorId: string; sigRef: React.Ref<SignatureHandle> }) {
+export function QuestionBody({ item, session, invalid, errorId, sigRef }: Props & { invalid: boolean; errorId: string; sigRef: React.Ref<SignatureHandle> }) {
   const answer = session.answers[item.code];
   const common = { item, answer, onChange: (next: NonNullable<typeof answer>) => session.setAnswer(item, next), invalid, errorId };
   switch (itemClass(item)) {
     case "conformity": return <ConformityField {...common} />;
     case "numeric": return <NumberField {...common} />;
     case "text": return <>
-      <TextField {...common} />
+      <TextField {...common} plates={session.plates} />
       {item.type === "plate_chassis" && (item.config?.media_limit || item.config?.media_min) ? <div className="mt-5"><MediaField item={item} uploads={session.uploads} /></div> : null}
     </>;
     case "single_choice":

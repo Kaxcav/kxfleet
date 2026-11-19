@@ -6,7 +6,7 @@ import { preventiveApi, type Calculator } from "../../../lib/ops/preventive-api"
 import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { notify } from "../../shared/notify";
 import { ErrorState, formatDateTime } from "../../shared/states";
-import { errorText, filterCalculators, formatFilter, RUN_STATUS_LABELS, rulesText } from "./logic";
+import { errorText, filterCalculators, formatFilter, RUN_STATUS_LABELS, runOriginLabel, rulesText } from "./logic";
 import { CALCULATORS_KEY, ListSkeleton } from "./shared";
 import { CalculatorFormDialog } from "./calculator-form";
 import { LogsDialog } from "./logs-dialog";
@@ -78,7 +78,7 @@ export function CalculatorsTab({ canOperate }: { canOperate: boolean }) {
               <TableRow key={calculator.id}>
                 <TableCell className="font-medium">
                   {calculator.name}
-                  {calculator.last_run ? <span className="block text-xs font-normal text-muted-foreground">Última execução: {RUN_STATUS_LABELS[calculator.last_run.status]}, {formatDateTime(calculator.last_run.started_at)}</span> : null}
+                  {calculator.last_run ? <span className="block text-xs font-normal text-muted-foreground">Última execução: {runOriginLabel(calculator.last_run)} · {RUN_STATUS_LABELS[calculator.last_run.status]}, {formatDateTime(calculator.last_run.started_at)}</span> : null}
                 </TableCell>
                 <TableCell>{formatDateTime(calculator.updated_at)}</TableCell>
                 <TableCell>{calculator.run_time ?? "Só manual"}</TableCell>

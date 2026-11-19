@@ -563,6 +563,7 @@ type PhotoContentType =
   | "image/png"
   | "video/mp4"
   | "video/quicktime"
+  | "video/webm"
   | "application/pdf"
   | "text/plain"
   | "text/csv"
@@ -1213,6 +1214,7 @@ const PhotoContentType = z.enum([
   "image/png",
   "video/mp4",
   "video/quicktime",
+  "video/webm",
   "application/pdf",
   "text/plain",
   "text/csv",

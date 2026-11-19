@@ -58,6 +58,7 @@ type IntegrationView struct {
 	UpdatedAt       string   `json:"updated_at"`
 	LastDeliveryAt  string   `json:"last_delivery_at,omitempty"`
 	LastStatus      string   `json:"last_status,omitempty"`
+	LastIsTest      bool     `json:"last_is_test,omitempty"`
 }
 
 // IntegrationInput é o corpo de criar/editar. Headers nulo (na edição) mantém os cabeçalhos atuais;
@@ -73,17 +74,20 @@ type IntegrationInput struct {
 const integrationSelect = `
 	select i.id::text, i.name, i.url, i.event_types, i.header_names, i.enabled,
 	       i.secret_rotated_at, i.created_at, i.updated_at,
-	       ld.created_at, ld.status
+	       ld.last_at, ld.status, ld.is_test
 	  from webhook_integrations i
-	  left join lateral (select created_at, status from webhook_deliveries d
-	                      where d.integration_id = i.id order by created_at desc limit 1) ld on true`
+	  left join lateral (select coalesce(d.delivered_at, d.created_at) as last_at, d.status, d.is_test
+	                       from webhook_deliveries d
+	                      where d.integration_id = i.id
+	                      order by d.created_at desc, d.id desc limit 1) ld on true`
 
 func scanIntegration(row pgx.Row) (IntegrationView, error) {
 	var v IntegrationView
 	var rotated, created, updated time.Time
 	var last *time.Time
 	var lastStatus *string
-	if err := row.Scan(&v.ID, &v.Name, &v.URL, &v.Events, &v.HeaderNames, &v.Enabled, &rotated, &created, &updated, &last, &lastStatus); err != nil {
+	var lastIsTest *bool
+	if err := row.Scan(&v.ID, &v.Name, &v.URL, &v.Events, &v.HeaderNames, &v.Enabled, &rotated, &created, &updated, &last, &lastStatus, &lastIsTest); err != nil {
 		return v, err
 	}
 	v.SecretRotatedAt, v.CreatedAt, v.UpdatedAt = rotated.UTC().Format(time.RFC3339), created.UTC().Format(time.RFC3339), updated.UTC().Format(time.RFC3339)
@@ -92,6 +96,9 @@ func scanIntegration(row pgx.Row) (IntegrationView, error) {
 	}
 	if lastStatus != nil {
 		v.LastStatus = *lastStatus
+	}
+	if lastIsTest != nil {
+		v.LastIsTest = *lastIsTest
 	}
 	if v.Events == nil {
 		v.Events = []string{}
@@ -375,22 +382,23 @@ func (s *Service) RotateIntegrationSecret(ctx context.Context, scope kxdb.Scope,
 
 // DeliveryView é uma entrega no histórico.
 type DeliveryView struct {
-	ID           string `json:"id"`
-	EventID      string `json:"event_id"`
-	Event        string `json:"event"`
-	EventLabel   string `json:"event_label"`
-	Test         bool   `json:"test"`
-	Status       string `json:"status"` // pending | sent | failed
-	Attempts     int    `json:"attempts"`
-	MaxAttempts  int    `json:"max_attempts"`
-	StatusCode   *int   `json:"status_code"`
-	Error        string `json:"error,omitempty"`
-	Response     string `json:"response,omitempty"` // trecho curto
-	NextAttempt  string `json:"next_attempt_at,omitempty"`
-	CreatedAt    string `json:"created_at"`
-	DeliveredAt  string `json:"delivered_at,omitempty"`
-	ResendCount  int    `json:"resend_count"`
-	Body         string `json:"body,omitempty"` // só no detalhe
+	ID           string        `json:"id"`
+	EventID      string        `json:"event_id"`
+	Event        string        `json:"event"`
+	EventLabel   string        `json:"event_label"`
+	Test         bool          `json:"test"`
+	Status       string        `json:"status"` // pending | sent | failed
+	Queued       bool          `json:"queued,omitempty"`
+	Attempts     int           `json:"attempts"`
+	MaxAttempts  int           `json:"max_attempts"`
+	StatusCode   *int          `json:"status_code"`
+	Error        string        `json:"error,omitempty"`
+	Response     string        `json:"response,omitempty"` // trecho curto
+	NextAttempt  string        `json:"next_attempt_at,omitempty"`
+	CreatedAt    string        `json:"created_at"`
+	DeliveredAt  string        `json:"delivered_at,omitempty"`
+	ResendCount  int           `json:"resend_count"`
+	Body         string        `json:"body,omitempty"` // só no detalhe
 	AttemptsList []AttemptView `json:"attempt_list,omitempty"`
 }
 
@@ -418,19 +426,60 @@ func eventLabel(key string) string {
 	return key
 }
 
+// computeDeliveryCounts calcula o total real de tentativas já feitas (incluindo ciclos anteriores a um reenvio),
+// o teto exibido e se a entrega está na fila imediata de envio (sem tentativas no ciclo atual).
+func computeDeliveryCounts(status string, cycleAttempts, attemptRows, resendCount int) (attempts, maxAttempts int, queued bool) {
+	attempts = cycleAttempts
+	if attemptRows > attempts {
+		attempts = attemptRows
+	}
+	queued = status == "pending" && cycleAttempts == 0
+	maxAttempts = integrationMaxAttempts
+	if attempts > integrationMaxAttempts || (status == "pending" && attempts >= integrationMaxAttempts) {
+		maxAttempts = (resendCount + 1) * integrationMaxAttempts
+		if maxAttempts < attempts {
+			maxAttempts = attempts
+		}
+	}
+	return attempts, maxAttempts, queued
+}
+
+// deliveryStatusFilterClause traduz o filtro da tela em condição SQL segura.
+func deliveryStatusFilterClause(status string) (string, bool) {
+	switch status {
+	case "":
+		return "", true
+	case "sent":
+		return " and d.status = 'sent'", true
+	case "failed":
+		return " and d.status = 'failed'", true
+	case "pending":
+		return " and d.status = 'pending'", true
+	case "queued":
+		return " and d.status = 'pending' and d.attempts = 0", true
+	case "retrying":
+		return " and d.status = 'pending' and d.attempts > 0", true
+	default:
+		return "", false
+	}
+}
+
 const deliverySelect = `
-	select d.id::text, d.event_id::text, d.event_type, d.is_test, d.status, d.attempts, d.last_status_code,
-	       coalesce(d.last_error, ''), coalesce(d.last_response, ''), d.next_attempt_at, d.created_at, d.delivered_at, d.resend_count`
+	select d.id::text, d.event_id::text, d.event_type, d.is_test, d.status, d.attempts,
+	       (select count(*)::int from webhook_delivery_attempts a where a.delivery_id = d.id) as real_attempts,
+	       d.last_status_code, coalesce(d.last_error, ''), coalesce(d.last_response, ''),
+	       d.next_attempt_at, d.created_at, d.delivered_at, d.resend_count`
 
 func scanDelivery(row pgx.Row, withBody bool) (DeliveryView, error) {
 	var d DeliveryView
+	var cycleAttempts, realAttempts int
 	var next, created time.Time
 	var delivered *time.Time
-	if err := row.Scan(&d.ID, &d.EventID, &d.Event, &d.Test, &d.Status, &d.Attempts, &d.StatusCode, &d.Error, &d.Response, &next, &created, &delivered, &d.ResendCount); err != nil {
+	if err := row.Scan(&d.ID, &d.EventID, &d.Event, &d.Test, &d.Status, &cycleAttempts, &realAttempts, &d.StatusCode, &d.Error, &d.Response, &next, &created, &delivered, &d.ResendCount); err != nil {
 		return d, err
 	}
 	d.EventLabel = eventLabel(d.Event)
-	d.MaxAttempts = integrationMaxAttempts
+	d.Attempts, d.MaxAttempts, d.Queued = computeDeliveryCounts(d.Status, cycleAttempts, realAttempts, d.ResendCount)
 	d.CreatedAt = created.UTC().Format(time.RFC3339)
 	if d.Status == "pending" {
 		d.NextAttempt = next.UTC().Format(time.RFC3339)
@@ -447,7 +496,8 @@ func (s *Service) ListDeliveries(ctx context.Context, scope kxdb.Scope, integrat
 	if err != nil {
 		return DeliveryPage{}, integrationNotFound()
 	}
-	if status != "" && status != "pending" && status != "sent" && status != "failed" {
+	filterSQL, ok := deliveryStatusFilterClause(status)
+	if !ok {
 		return DeliveryPage{}, friendly("Situação inválida.")
 	}
 	if offset < 0 {
@@ -462,12 +512,12 @@ func (s *Service) ListDeliveries(ctx context.Context, scope kxdb.Scope, integrat
 			}
 			return err
 		}
-		if err := tx.QueryRow(ctx, `select count(*) from webhook_deliveries where integration_id = $1 and ($2 = '' or status = $2)`, uid, status).Scan(&page.Total); err != nil {
+		if err := tx.QueryRow(ctx, `select count(*) from webhook_deliveries d where d.integration_id = $1`+filterSQL, uid).Scan(&page.Total); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, deliverySelect+`
-			  from webhook_deliveries d where d.integration_id = $1 and ($2 = '' or d.status = $2)
-			 order by d.created_at desc, d.id desc limit $3 offset $4`, uid, status, integrationDeliveriesPage, offset)
+			  from webhook_deliveries d where d.integration_id = $1`+filterSQL+`
+			 order by d.created_at desc, d.id desc limit $2 offset $3`, uid, integrationDeliveriesPage, offset)
 		if err != nil {
 			return err
 		}
@@ -495,11 +545,12 @@ func (s *Service) GetDelivery(ctx context.Context, scope kxdb.Scope, integration
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
 		var e error
 		var body string
+		var cycleAttempts, realAttempts int
 		row := tx.QueryRow(ctx, `select d.body, `+strings.TrimPrefix(strings.TrimSpace(deliverySelect), "select ")+`
 			  from webhook_deliveries d where d.id = $1 and d.integration_id = $2`, did, iid)
 		var next, created time.Time
 		var delivered *time.Time
-		e = row.Scan(&body, &d.ID, &d.EventID, &d.Event, &d.Test, &d.Status, &d.Attempts, &d.StatusCode, &d.Error, &d.Response, &next, &created, &delivered, &d.ResendCount)
+		e = row.Scan(&body, &d.ID, &d.EventID, &d.Event, &d.Test, &d.Status, &cycleAttempts, &realAttempts, &d.StatusCode, &d.Error, &d.Response, &next, &created, &delivered, &d.ResendCount)
 		if errors.Is(e, pgx.ErrNoRows) {
 			return deliveryNotFound()
 		}
@@ -508,7 +559,7 @@ func (s *Service) GetDelivery(ctx context.Context, scope kxdb.Scope, integration
 		}
 		d.Body = body
 		d.EventLabel = eventLabel(d.Event)
-		d.MaxAttempts = integrationMaxAttempts
+		d.Attempts, d.MaxAttempts, d.Queued = computeDeliveryCounts(d.Status, cycleAttempts, realAttempts, d.ResendCount)
 		d.CreatedAt = created.UTC().Format(time.RFC3339)
 		if d.Status == "pending" {
 			d.NextAttempt = next.UTC().Format(time.RFC3339)

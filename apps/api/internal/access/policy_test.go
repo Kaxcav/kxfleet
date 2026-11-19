@@ -113,6 +113,20 @@ func TestDiff(t *testing.T) {
 		Document{Modules: map[string]bool{KeyIAInspecaoVisual: false}})
 	require.Len(t, ch, 1)
 	require.Equal(t, KeyIAAbrirNC, ch[0].ToggleID)
+
+	// desligar e religar "Inspeção visual das fotos" registra também a filha "IA abre não conformidade" no histórico
+	offIA := Document{Modules: map[string]bool{KeyIAInspecaoVisual: false}}
+	ch = Diff(Document{}, offIA)
+	require.Len(t, ch, 2)
+	require.Equal(t, []string{KeyIAInspecaoVisual, KeyIAAbrirNC}, []string{ch[0].ToggleID, ch[1].ToggleID})
+	require.False(t, ch[0].To)
+	require.False(t, ch[1].To)
+
+	chBack := Diff(offIA, Document{})
+	require.Len(t, chBack, 2)
+	require.Equal(t, []string{KeyIAInspecaoVisual, KeyIAAbrirNC}, []string{chBack[0].ToggleID, chBack[1].ToggleID})
+	require.True(t, chBack[0].To)
+	require.True(t, chBack[1].To)
 }
 
 func mustLookup(id string) Toggle {

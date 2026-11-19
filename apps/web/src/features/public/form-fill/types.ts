@@ -76,6 +76,8 @@ export interface PublicReadyForm {
   company: PublicCompany;
   form: { name: string; version_id: string; version: number; schema: FormSchema };
   asset: { plate: string; description?: string };
+  /** Placas sugeridas quando disponíveis na sessão pública (ausente por padrão para não expor a frota). */
+  fleet_plates?: string[];
   header_fields: HeaderField[];
   limits: PublicLimits;
 }

@@ -1,4 +1,6 @@
+import { OpsHttpError } from "../../../lib/ops-api";
 import type { PartCatalogItem, PartListInput, PartListKind, PartRequestRow, PartUsage } from "../../../lib/ops/parts-api";
+import { friendlyError } from "../../shared/errors";
 
 // ---------- Busca ----------
 
@@ -99,13 +101,32 @@ export interface PartForm {
 }
 
 export const emptyPartForm = (): PartForm => ({
-  sku: "", name: "", category: "", brand: "", unit_cost: "0", sla_hours: "0", supplier_name: "", abc_curve: "C", nc_category_code: "",
+  sku: "", name: "", category: "", brand: "", unit_cost: "0,00", sla_hours: "0", supplier_name: "", abc_curve: "C", nc_category_code: "",
 });
+
+/** Formata o custo unitário com duas casas e vírgula decimal (ex.: 45.9 -> "45,90"). */
+export function formatPartCost(value: number): string {
+  if (!Number.isFinite(value)) return "0,00";
+  return value.toFixed(2).replace(".", ",");
+}
+
+/** Lê custo em reais aceitando vírgula decimal ("45,90", "1.234,56") ou ponto ("45.9"). */
+export function parsePartCost(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 0;
+  if (trimmed.includes(",")) {
+    const normalized = trimmed.replace(/\./g, "").replace(",", ".");
+    if (!/^-?\d+(\.\d+)?$/.test(normalized)) return Number.NaN;
+    return Number(normalized);
+  }
+  if (!/^-?\d+(\.\d+)?$/.test(trimmed)) return Number.NaN;
+  return Number(trimmed);
+}
 
 export function partToForm(part: PartCatalogItem): PartForm {
   return {
     sku: part.sku, name: part.name, category: part.category, brand: part.brand,
-    unit_cost: String(part.unit_cost), sla_hours: String(part.sla_hours), supplier_name: part.supplier_name,
+    unit_cost: formatPartCost(part.unit_cost), sla_hours: String(part.sla_hours), supplier_name: part.supplier_name,
     abc_curve: part.abc_curve, nc_category_code: part.nc_category_code,
   };
 }
@@ -117,8 +138,8 @@ function parseNumber(text: string): number {
 export function validatePartForm(form: PartForm): string | undefined {
   if (!form.sku.trim()) return "Informe o código (SKU) da peça.";
   if (!form.name.trim()) return "Informe o nome da peça.";
-  const cost = parseNumber(form.unit_cost || "0");
-  if (!Number.isFinite(cost) || cost < 0) return "O custo unitário deve ser zero ou mais.";
+  const cost = parsePartCost(form.unit_cost);
+  if (!Number.isFinite(cost) || cost < 0) return "O custo unitário deve ser zero ou mais (ex.: 45,90).";
   const sla = parseNumber(form.sla_hours || "0");
   if (!Number.isFinite(sla) || sla < 0 || !Number.isInteger(sla)) return "O prazo deve ser um número inteiro de horas, zero ou mais.";
   return undefined;
@@ -130,12 +151,25 @@ export function buildPartBody(form: PartForm): Omit<PartCatalogItem, "id"> {
     name: form.name.trim(),
     category: form.category.trim() || "Geral",
     brand: form.brand.trim(),
-    unit_cost: parseNumber(form.unit_cost || "0"),
+    unit_cost: parsePartCost(form.unit_cost),
     sla_hours: parseNumber(form.sla_hours || "0"),
     supplier_name: form.supplier_name.trim(),
     abc_curve: form.abc_curve,
     nc_category_code: form.nc_category_code.trim(),
   };
+}
+
+const RAW_SERVER_LEAK = /^(ops:|http\s+\d+$|falha na api)|\b(pq:|pgx:|sql:|sqlstate|violates|constraint|foreign key|unique constraint|unmarshal|invalid character|syntax error|deadlock|nil pointer|panic:|goroutine|eof|internal server error)\b/i;
+
+/** Devolve o motivo enviado pelo servidor em erros de validação/conflito (mesmo com SKU contendo `_`), sem vazar falha técnica. */
+export function partErrorText(error: unknown, fallback: string): string {
+  if (error instanceof OpsHttpError && (error.status === 400 || error.status === 409 || error.status === 422)) {
+    const cleaned = error.message.trim().replace(/^ops:\s*requisi[çc][ãa]o inv[áa]lida:\s*/i, "").trim();
+    if (cleaned && !RAW_SERVER_LEAK.test(cleaned)) {
+      return cleaned;
+    }
+  }
+  return friendlyError(error, { fallback, keepDetail: true });
 }
 
 /** O que usa a peça, em frases curtas; vazio quando nada usa. */
@@ -242,6 +276,21 @@ export function validateRejectReason(reason: string): string | undefined {
 
 export function buildRejectBody(reason: string): { reason: string } {
   return { reason: reason.trim() };
+}
+
+/** Valida a quantidade digitada no pedido de peça: inteiro de 1 a 999, sem trocar silenciosamente. */
+export function validatePartRequestQuantity(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return "Informe a quantidade (mínimo 1).";
+  if (!/^-?\d+$/.test(trimmed)) return "A quantidade deve ser um número inteiro.";
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value) || value < 1) return "A quantidade mínima é 1.";
+  if (value > 999) return "A quantidade máxima por pedido é 999.";
+  return undefined;
+}
+
+export function parsePartRequestQuantity(raw: string): number {
+  return validatePartRequestQuantity(raw) ? Number.NaN : Number(raw.trim());
 }
 
 /** Linhas "quem e quando" do pedido, na ordem em que aconteceram; vazio quando nada foi decidido. */

@@ -1,8 +1,8 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useRef } from "react";
-import { ArrowDownToLine, ArrowUpToLine, Copy, GripVertical, MoreVertical, Trash2 } from "lucide-react";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Input, Label, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue, Switch } from "ui";
+import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpToLine, Copy, GripVertical, MoreVertical, Trash2 } from "lucide-react";
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Input, Label, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue, Switch } from "ui";
 import { AdvancedCode } from "./advanced-code";
 import { ItemConfigFields } from "./item-config-fields";
 import { ITEM_TYPE_GROUPS, canResultNokNow, isDisplayOnly, supportsConfidential, supportsCustomField, usesOptions } from "./item-type-meta";
@@ -25,25 +25,45 @@ interface ItemCardProps {
   jumpTargets: JumpTarget[];
   /** Itens anteriores a este item. */
   previousItems: JumpTarget[];
+  canMoveUp: boolean;
+  canMoveDown: boolean;
   disabled: boolean;
   callbacks: ItemCallbacks;
 }
 
-export function ItemCard({ item, sectionId, categories, customFields, jumpTargets, previousItems, disabled, callbacks }: ItemCardProps) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: item.id, disabled, data: { type: "item", sectionId } });
+export function ItemCard({ item, sectionId, categories, customFields, jumpTargets, previousItems, canMoveUp, canMoveDown, disabled, callbacks }: ItemCardProps) {
   const { def } = item;
   const id = item.id;
   // Nome interno do item ao entrar no campo: ao sair, saltos e referências que apontavam para ele são reescritos.
   const codeOnFocus = useRef("");
   const name = def.label || def.code || "sem nome";
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } = useSortable({
+    id: item.id,
+    disabled,
+    data: { type: "item", sectionId, label: name },
+  });
   const display = isDisplayOnly(def.type, def.config);
   const asBlock = def.type === "os_category" && def.config?.use_as_block === true;
   const showNok = canResultNokNow(def.type, def.options, def.config);
   const customKnown = !def.update_custom_field_code || def.update_custom_field_code === ODOMETER || (customFields ?? []).some((field) => field.code === def.update_custom_field_code);
   const helpLength = def.help_text?.length ?? 0;
+  const uniqueType = isUniqueKindItem(def);
   return <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={`rounded-lg border p-4 ${def.confidential ? "border-status-fail/30 bg-status-fail/5" : "bg-background"}`}>
     <div className="flex items-start gap-2">
-      <Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0 cursor-grab" aria-label={`Reordenar item ${name}`} disabled={disabled} {...attributes} {...listeners}><GripVertical aria-hidden="true" /></Button>
+      <Button
+        ref={setActivatorNodeRef}
+        type="button"
+        variant="ghost"
+        size="icon"
+        className="mt-1 shrink-0 cursor-grab"
+        aria-label={`Reordenar item ${name}`}
+        title="Arraste com o mouse ou aperte Espaço, use as setas e aperte Espaço para soltar"
+        disabled={disabled}
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical aria-hidden="true" />
+      </Button>
       <div className="flex-1">
         <div>
           <Label htmlFor={`${id}-label`}>Nome na tela</Label>
@@ -55,7 +75,28 @@ export function ItemCard({ item, sectionId, categories, customFields, jumpTarget
         <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="mt-1 shrink-0" aria-label={`Mais ações da questão ${name}`} disabled={disabled}><MoreVertical aria-hidden="true" /></Button></DropdownMenuTrigger>
         {/* O foco vai para a questão criada (ou fica onde estava): não devolve ao botão do menu. */}
         <DropdownMenuContent align="end" onCloseAutoFocus={(event) => event.preventDefault()}>
-          <DropdownMenuItem disabled={isUniqueKindItem(def)} onSelect={() => callbacks.duplicateItem(id)}><Copy aria-hidden="true" />Duplicar</DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!canMoveUp}
+            title={canMoveUp ? undefined : "Já é a primeira questão da seção"}
+            onSelect={() => callbacks.moveItem(id, "up")}
+          >
+            <ArrowUp aria-hidden="true" />Mover para cima
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={!canMoveDown}
+            title={canMoveDown ? undefined : "Já é a última questão da seção"}
+            onSelect={() => callbacks.moveItem(id, "down")}
+          >
+            <ArrowDown aria-hidden="true" />Mover para baixo
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            disabled={uniqueType}
+            title={uniqueType ? "O formulário só pode ter uma questão deste tipo" : undefined}
+            onSelect={() => callbacks.duplicateItem(id)}
+          >
+            <Copy aria-hidden="true" />Duplicar
+          </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => callbacks.addItemNextTo(id, "above")}><ArrowUpToLine aria-hidden="true" />Adicionar questão acima</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => callbacks.addItemNextTo(id, "below")}><ArrowDownToLine aria-hidden="true" />Adicionar questão abaixo</DropdownMenuItem>
         </DropdownMenuContent>

@@ -426,7 +426,7 @@ func describeMediaSummary(photos []genapi.ChecklistPhoto) string {
 		switch p.ContentType {
 		case genapi.PhotoContentTypeImagejpeg, genapi.PhotoContentTypeImagewebp:
 			add("photo", "photo", "")
-		case genapi.PhotoContentTypeVideomp4, genapi.PhotoContentTypeVideoquicktime:
+		case genapi.PhotoContentTypeVideomp4, genapi.PhotoContentTypeVideoquicktime, genapi.PhotoContentTypeVideowebm:
 			add("video", "video", "")
 		case genapi.PhotoContentTypeImagepng:
 			add("signature", "signature", "")

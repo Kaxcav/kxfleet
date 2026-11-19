@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   composeDateTime, currencyFieldText, fromInput, maskCurrency, maskDate, maskDateTime, maskTime, parseCurrency, parseDateInput, parseDecimalInput,
-  parseTimeInput, splitDateTime, toDisplay, validRfc3339,
+  parseIntegerInput, parseTimeInput, sanitizeIntegerInput, splitDateTime, toDisplay, validRfc3339,
 } from "./masks";
 import { applyEmailDomain, EMAIL_DOMAINS, numberAnswer, numberFieldText, plateText, showEmailDomains } from "./input-answers";
 
@@ -38,6 +38,16 @@ describe("número com vírgula", () => {
   it("mantém o texto digitado no campo", () => {
     const a = numberAnswer({ type: "decimal" }, "12,");
     expect(numberFieldText({ type: "decimal" }, a)).toBe("12,");
+  });
+
+  it("numérico inteiro não deixa entrar vírgula e recusa decimal, enquanto decimal continua aceitando vírgula", () => {
+    expect(sanitizeIntegerInput("2,")).toBe("2");
+    expect(sanitizeIntegerInput("2,5")).toBe("25");
+    expect(sanitizeIntegerInput("-14.8")).toBe("-148");
+    expect(parseIntegerInput("42")).toEqual({ value: 42, valid: true });
+    expect(parseIntegerInput("2,5")).toEqual({ value: null, valid: false });
+    expect(numberAnswer({ type: "number" }, "2,5").numberInvalid).toBe(true);
+    expect(numberAnswer({ type: "decimal" }, "2,5")).toMatchObject({ valueNumber: 2.5, numberInvalid: false });
   });
 });
 

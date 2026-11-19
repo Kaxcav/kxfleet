@@ -2,7 +2,8 @@
 import { requestOpsStrict } from "../ops-api";
 
 export type PreventiveStatus = "em_dia" | "prevista" | "perto_de_vencer" | "vencida" | "sem_historico";
-export type VehicleKind = "tractor" | "trailer" | "light";
+/** Mesmos tipos do cadastro de ativos; "light" (leve) só existe em planos antigos. */
+export type VehicleKind = "tractor" | "trailer" | "truck" | "van" | "utility" | "other" | "light";
 export type IntervalUnit = "km" | "days" | "months";
 export type AnalysisType = "km" | "time";
 export type FilterField = "family" | "model" | "brand" | "category";
@@ -132,6 +133,9 @@ export interface CalculatorLog {
   rule: RuleText;
   note: string;
   order_code: string | null;
+  /** Origem da execução: pelo horário agendado ou "Executar agora". */
+  run_trigger?: "schedule" | "manual";
+  triggered_by_name?: string;
 }
 export interface LastRecordBody { vehicle_id: string; plan_id: string; done_at: string; km: number | null }
 export interface OrderBody { vehicle_id: string; plan_id: string; link_order_id?: string }

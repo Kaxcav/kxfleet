@@ -7,8 +7,8 @@ import { ErrorState } from "../../shared/states";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { partsKey } from "./pecas-data";
 import {
-  buildPartBody, canOfferPartDelete, canSaveColumns, describeUsage, emptyPartForm, PART_COLUMNS, partToForm, selectAllColumns,
-  toggleColumn, validatePartForm, type ColumnId, type PartForm,
+  buildPartBody, canOfferPartDelete, canSaveColumns, describeUsage, emptyPartForm, PART_COLUMNS, partErrorText, partToForm,
+  selectAllColumns, toggleColumn, validatePartForm, type ColumnId, type PartForm,
 } from "./pecas-logic";
 
 /** Adicionar Peça (part indefinido) ou Editar Peça. */
@@ -30,9 +30,16 @@ function PartFormInner({ onOpenChange, part, tenantId }: { onOpenChange(open: bo
       onOpenChange(false);
       notify.success(part ? `Peça ${saved.name} atualizada.` : `Peça ${saved.name} cadastrada.`);
     },
-    onError: (err) => notify.error(err, "Não foi possível salvar a peça."),
+    onError: (err) => {
+      const msg = partErrorText(err, "Não foi possível salvar a peça.");
+      setError(msg);
+      notify.errorText(msg);
+    },
   });
-  const set = <K extends keyof PartForm>(key: K, value: PartForm[K]) => setForm((current) => ({ ...current, [key]: value }));
+  const set = <K extends keyof PartForm>(key: K, value: PartForm[K]) => {
+    setError(undefined);
+    setForm((current) => ({ ...current, [key]: value }));
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const problem = validatePartForm(form);

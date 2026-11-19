@@ -36,10 +36,12 @@ type PendingOrder struct {
 	Model           string  `json:"model"`
 	OpenedAt        string  `json:"opened_at"`
 	FinalizedAt     string  `json:"finalized_at,omitempty"`
-	WorkshopID      string  `json:"workshop_id"`
-	WorkshopName    string  `json:"workshop_name"`
-	ApprovedTotal   float64 `json:"approved_total"` // "Valor": aprovado na regulação
-	PartsTotal      float64 `json:"parts_total"`    // executado, em peças
+	WorkshopID       string  `json:"workshop_id"`
+	WorkshopName     string  `json:"workshop_name"`
+	ApprovedTotal    float64 `json:"approved_total"`    // "Valor": aprovado na regulação
+	ApprovedParts    float64 `json:"approved_parts"`    // aprovado na regulação, em peças
+	ApprovedServices float64 `json:"approved_services"` // aprovado na regulação, em serviços
+	PartsTotal       float64 `json:"parts_total"`       // executado, em peças
 	ServicesTotal   float64 `json:"services_total"` // executado, em serviços
 	WorkshopTotal   float64 `json:"workshop_total"` // "Valor oficina": executado (o que será cobrado)
 	NFStatus        string  `json:"nf_status"`      // attached | pending | none
@@ -128,8 +130,10 @@ func (s *Service) listPending(ctx context.Context, tx pgx.Tx, centerID, search s
 	wp, wsv := map[string]int64{}, map[string]int64{}
 	for _, r := range list {
 		a := amounts[r.row.ServiceOrderID]
-		r.row.ApprovedTotal, r.row.PartsTotal, r.row.ServicesTotal, r.row.WorkshopTotal =
-			money(a.approved()), money(a.ExecParts), money(a.ExecServices), money(a.exec())
+		r.row.ApprovedTotal, r.row.ApprovedParts, r.row.ApprovedServices =
+			money(a.approved()), money(a.ApprovedParts), money(a.ApprovedServices)
+		r.row.PartsTotal, r.row.ServicesTotal, r.row.WorkshopTotal =
+			money(a.ExecParts), money(a.ExecServices), money(a.exec())
 		np, ns := finFinalNF(r.final)
 		r.row.NFStatus, r.row.NFStatusLabel = nfStatus(a, np, ns)
 		i, ok := idx[r.row.WorkshopID]

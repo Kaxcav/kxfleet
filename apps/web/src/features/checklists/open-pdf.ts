@@ -1,4 +1,4 @@
-import { errorFrom, getActiveTenant } from "../../lib/api";
+import { errorFrom, notifyIfSessionEnded, withActiveTenantHeaders } from "../../lib/api";
 import { downloadFile } from "../shared/download";
 
 /**
@@ -9,13 +9,12 @@ export async function openPdfInNewTab(url: string, filename: string): Promise<vo
   const tab = window.open("", "_blank");
   if (!tab) return downloadFile(url, filename);
   try {
-    const headers = new Headers();
-    const tenantId = getActiveTenant();
-    if (tenantId) headers.set("X-Tenant-Id", tenantId);
+    const headers = withActiveTenantHeaders(undefined, url);
     const response = await fetch(url, { credentials: "include", headers });
+    await notifyIfSessionEnded(response);
     if (!response.ok) {
       const problem: unknown = await response.json().catch(() => undefined);
-      throw errorFrom(response.status, problem);
+      throw errorFrom(response.status, problem, response.headers.get("Retry-After"));
     }
     const blob = await response.blob();
     const objectUrl = URL.createObjectURL(new Blob([blob], { type: "application/pdf" }));

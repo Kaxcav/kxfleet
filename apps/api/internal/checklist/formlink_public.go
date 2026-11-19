@@ -919,6 +919,12 @@ func (f *FormLinkAPI) Submit(ctx context.Context, token, receipt string, body Su
 		if body.CompletedAt != nil {
 			meta["client_completed_at"] = body.CompletedAt.UTC().Format(time.RFC3339)
 		}
+		if rErr := ValidateFormLinkSubmission(lc.version.Schema, body.Items); rErr != nil {
+			if rErr.ItemCode != "" {
+				return &errItemRejected{errSubmitRejected: &errSubmitRejected{rErr.Code, rErr.Message}, item: rErr.ItemCode}
+			}
+			return &errSubmitRejected{rErr.Code, rErr.Message}
+		}
 		linkMeta := &ingestLink{Meta: meta, MediaKeys: keys}
 		accepted, rej, err := f.svc.ingestTx(ctx, tx, q, l.TenantID,
 			ingestWho{Link: linkMeta}, cl, auto)

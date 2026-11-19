@@ -10,7 +10,9 @@ import type { AppSearch } from "../shared/search";
 import { ErrorState, formatDateTime, FreshnessWarning, PageHeader, PageSkeleton } from "../shared/states";
 import { invalidateOrders } from "../modulos/os/os-data";
 import { isNcWorkOrderConflict, NC_WORK_ORDER_CONFLICT_MESSAGE, ncWorkOrderTitle } from "../nc/nc-logic";
+import { formatAlertInlineSummary } from "../alertas/alert-format";
 import { AttentionQueue } from "./attention-queue";
+import { checklistsTodaySuffix } from "./hoje-format";
 import { RecentChecklists } from "./recent-checklists";
 
 async function openNonconformityOf(item: AttentionListItem): Promise<Nonconformity> {
@@ -149,7 +151,7 @@ export function HojePage() {
       <FreshnessWarning seconds={data.freshness_s} />
 
       <section aria-label="Resumo de hoje" data-tour="inicio-resumo" className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border/80 bg-border/80 xl:grid-cols-5">
-        <SummaryCard to="/checklists" filter={{ period: "today" }} label="Checklists feitos hoje" value={summary.checklists_today} suffix={`de ${summary.expected} previstos`} hint="Ver checklists" />
+        <SummaryCard to="/checklists" filter={{ period: "today" }} label="Checklists feitos hoje" value={summary.checklists_today} suffix={checklistsTodaySuffix(summary.expected)} hint="Ver checklists" />
         <SummaryCard to="/checklists" filter={{ result: "rejected", period: "today" }} label="Checklists reprovados hoje" value={summary.rejected_today} hint="Ver reprovados" />
         <SummaryCard to="/nao-conformidades" filter={{ status: "open", severity: "critical" }} label="Não conformidades críticas abertas" value={summary.critical_nc_open} hint="Ver e abrir O.S." />
         <SummaryCard to="/veiculos" filter={{ status: "blocked" }} label="Ativos bloqueados" value={summary.vehicles_blocked} hint="Ativos que não podem sair" />
@@ -211,7 +213,7 @@ export function HojePage() {
                       <strong className="text-sm font-semibold">{alert.rule_name ?? "Alerta"}</strong>
                     </div>
                     <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-                      {alert.subject_label ?? "--"} · Hoje: {alert.explanation.observed ?? "0"} · Média normal: {alert.explanation.baseline ?? "0"}
+                      {formatAlertInlineSummary(alert)}
                     </p>
                     <time className="text-xs tabular-nums text-muted-foreground" dateTime={alert.triggered_at}>{formatDateTime(alert.triggered_at)}</time>
                   </div>

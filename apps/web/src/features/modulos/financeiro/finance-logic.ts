@@ -14,6 +14,14 @@ const ACCEPTED_TYPES = ["application/pdf", "image/jpeg", "image/png", "applicati
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+export function formatBrlCents(cents: number): string {
+  const negative = cents < 0;
+  const abs = Math.abs(Math.round(cents));
+  const whole = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const frac = String(abs % 100).padStart(2, "0");
+  return `${negative ? "-" : ""}R$ ${whole},${frac}`;
+}
+
 export interface LotSummary { orders: number; expected: number; parts: number; services: number; total: number }
 
 /** Valor esperado (aprovado) e total a conciliar (aprovado e executado) das O.S. escolhidas, só para mostrar antes de enviar. */
@@ -68,6 +76,11 @@ export const LOT_BLOCK_TEXT: Record<Exclude<LotBlock, undefined>, string> = {
   uploading: "Aguarde o envio das notas terminar.",
 };
 
+/** Motivo visível quando nenhuma O.S. está marcada para conciliar na aba Não conciliados. */
+export function conciliarButtonBlock(selectedCount: number): string | null {
+  return selectedCount <= 0 ? "Marque ao menos uma O.S. para conciliar." : null;
+}
+
 /** "1.234,56" ou "1234.56" → 1234.56. Vazio = não informado (undefined); texto inválido = NaN. */
 export function parseMoney(text: string): number | undefined {
   const raw = text.trim().replace(/^R\$\s*/, "");
@@ -75,6 +88,149 @@ export function parseMoney(text: string): number | undefined {
   const normalized = raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw;
   if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return Number.NaN;
   return Number(normalized);
+}
+
+/** Validação do campo opcional de valor da nota na conciliação: recusa zero, negativo ou texto não numérico. */
+export function nfAmountFieldError(text: string): string | null {
+  const raw = text.trim().replace(/^R\$\s*/, "");
+  if (raw === "") return null;
+  if (raw.startsWith("-")) return "Informe um valor maior que zero.";
+  const parsed = parseMoney(raw);
+  if (parsed === undefined) return null;
+  if (Number.isNaN(parsed)) return "Valor da nota inválido. Use números, por exemplo 1.234,56.";
+  if (parsed <= 0) return "Informe um valor maior que zero.";
+  return null;
+}
+
+/** Validação do campo obrigatório de valor em "Lançar nota fiscal". */
+export function invoiceAmountIssue(text: string): string | null {
+  const raw = text.trim().replace(/^R\$\s*/, "");
+  if (raw === "") return null;
+  if (raw.startsWith("-")) return "Informe um valor maior que zero.";
+  const parsed = parseMoney(raw);
+  if (parsed === undefined) return null;
+  if (Number.isNaN(parsed)) return "Informe um valor numérico válido, por exemplo 1.234,56.";
+  if (parsed <= 0) return "Informe um valor maior que zero.";
+  return null;
+}
+
+export function parsePositiveMoney(text: string): number | null {
+  if (invoiceAmountIssue(text) !== null) return null;
+  const parsed = parseMoney(text);
+  return parsed !== undefined && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+export type PendingOrderWithApproved = PendingOrder & {
+  approved_parts?: number;
+  approved_services?: number;
+};
+
+export interface NfDivergenceNotice {
+  kind: NfKind;
+  label: string;
+  approved: number;
+  nfAmount: number;
+  difference: number;
+  message: string;
+}
+
+/** Compara o valor digitado de cada NF com o valor aprovado na regulação das O.S. do lote antes de confirmar. */
+export function nfAmountDivergences(
+  rows: readonly PendingOrderWithApproved[],
+  amounts: Record<NfKind, number | undefined>,
+): NfDivergenceNotice[] {
+  if (rows.length === 0) return [];
+  let approvedParts = 0;
+  let approvedServices = 0;
+  for (const row of rows) {
+    approvedParts += Math.round((row.approved_parts ?? row.parts_total) * 100);
+    approvedServices += Math.round((row.approved_services ?? row.services_total) * 100);
+  }
+  const notices: NfDivergenceNotice[] = [];
+  for (const kind of ["parts", "services"] as const) {
+    const raw = amounts[kind];
+    if (raw === undefined || !Number.isFinite(raw) || raw <= 0) continue;
+    const nfCents = Math.round(raw * 100);
+    const approvedCents = kind === "parts" ? approvedParts : approvedServices;
+    const diffCents = nfCents - approvedCents;
+    if (diffCents === 0) continue;
+    const diffText = formatBrlCents(Math.abs(diffCents));
+    const message =
+      diffCents < 0
+        ? `A nota é ${diffText} menor que o aprovado`
+        : `A nota é ${diffText} maior que o aprovado`;
+    notices.push({
+      kind,
+      label: kind === "parts" ? "Peças" : "Serviços",
+      approved: round2(approvedCents / 100),
+      nfAmount: round2(nfCents / 100),
+      difference: round2(diffCents / 100),
+      message,
+    });
+  }
+  return notices;
+}
+
+export interface DownloadableFinanceFile {
+  purpose: "nf_parts" | "nf_services";
+  content_type: string;
+  original_name?: string;
+  download_name?: string;
+}
+
+export function nfFileExtension(contentType: string, originalName?: string): string {
+  const lower = (originalName ?? "").trim().toLowerCase();
+  for (const ext of ["pdf", "xml", "jpg", "jpeg", "png"] as const) {
+    if (lower.endsWith(`.${ext}`)) return ext === "jpeg" ? "jpg" : ext;
+  }
+  const ct = contentType.trim().toLowerCase();
+  if (ct === "image/jpeg") return "jpg";
+  if (ct === "image/png") return "png";
+  if (ct === "application/xml" || ct === "text/xml") return "xml";
+  return "pdf";
+}
+
+/** Nome amigável para salvar a NF da fatura (ex.: nf-001.pdf, nf-001-pecas.pdf). */
+export function nfDownloadFilename(
+  billNumber: number,
+  file: DownloadableFinanceFile,
+  indexInPurpose: number,
+  totalInPurpose: number,
+  totalFiles: number,
+): string {
+  if (file.download_name && file.download_name.trim() !== "") {
+    return file.download_name.trim();
+  }
+  const num = String(billNumber).padStart(3, "0");
+  const ext = nfFileExtension(file.content_type, file.original_name);
+  if (totalFiles <= 1) return `nf-${num}.${ext}`;
+  const slug = file.purpose === "nf_parts" ? "pecas" : "servicos";
+  if (totalInPurpose <= 1) return `nf-${num}-${slug}.${ext}`;
+  return `nf-${num}-${slug}-${indexInPurpose}.${ext}`;
+}
+
+/** Filtra O.S. canceladas para que não apareçam em "Lançar nota fiscal". */
+export function eligibleInvoiceOrders<T extends { step: string; cancelled_at?: string }>(orders: readonly T[]): T[] {
+  return orders.filter((order) => order.step !== "cancelled" && !order.cancelled_at);
+}
+
+/** Monta a frase "Contestada em <data> por <nome>: <motivo>" exibida na linha da conferência. */
+export function formatContestedStatus(
+  invoice: { contested_at?: string; contested_by?: string; contest_reason?: string },
+  formatDate: (iso: string) => string,
+): string {
+  const when = invoice.contested_at ? formatDate(invoice.contested_at) : "data não informada";
+  const who = invoice.contested_by?.trim() || "usuário da empresa";
+  const reason = invoice.contest_reason?.trim();
+  return reason ? `Contestada em ${when} por ${who}: ${reason}` : `Contestada em ${when} por ${who}`;
+}
+
+export function isManualInvoiceDecided(invoice: { reconcile_status?: string; match_status: string }): boolean {
+  return (
+    invoice.reconcile_status === "contested" ||
+    invoice.reconcile_status === "reconciled" ||
+    invoice.match_status === "reconciled"
+  );
 }
 
 export function fileProblem(file: { type: string; size: number }): string | undefined {

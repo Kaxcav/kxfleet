@@ -29,7 +29,7 @@ const DOCUMENT_TYPES: readonly string[] = [
   "application/zip",
 ];
 const IMAGE_TYPES: readonly string[] = ["image/jpeg", "image/webp"];
-const VIDEO_TYPES: readonly string[] = ["video/mp4", "video/quicktime"];
+const VIDEO_TYPES: readonly string[] = ["video/mp4", "video/quicktime", "video/webm"];
 const ALL_TYPES: readonly string[] = [...IMAGE_TYPES, "image/png", ...VIDEO_TYPES, ...DOCUMENT_TYPES];
 
 export function isDocumentType(contentType: string): boolean {
@@ -68,7 +68,7 @@ export function acceptedContentTypes(item: Pick<FormItem, "type">): readonly str
 export function acceptAttribute(item: Pick<FormItem, "type">): string {
   switch (item.type) {
     case "video":
-      return "video/mp4,video/quicktime,video/*";
+      return "video/mp4,video/quicktime,video/webm,video/*";
     case "attachment":
       return ".txt,.xls,.xlsx,.csv,.pdf,.doc,.docx,.xml,.json,.zip,image/jpeg,image/webp,image/*";
     default:
@@ -93,6 +93,7 @@ const EXTENSIONS: Record<string, string> = {
   mp4: "video/mp4",
   m4v: "video/mp4",
   mov: "video/quicktime",
+  webm: "video/webm",
   pdf: "application/pdf",
 };
 
@@ -135,7 +136,7 @@ export function checkMediaFile(
 ): string | undefined {
   if (!file.contentType || !acceptedContentTypes(item).includes(file.contentType)) {
     if (item.type === "attachment") return attachmentFormatMessage(file.name);
-    const accepted = item.type === "video" ? "vídeo MP4 ou MOV" : item.type === "signature" ? "assinatura em PNG" : "imagem JPEG ou WebP";
+    const accepted = item.type === "video" ? "vídeo MP4, MOV ou WebM" : item.type === "signature" ? "assinatura em PNG" : "imagem JPEG ou WebP";
     return `Esse arquivo não é aceito em “${item.label}”. Envie ${accepted}.`;
   }
   if (!(file.bytes > 0)) return "O arquivo está vazio. Escolha outro.";

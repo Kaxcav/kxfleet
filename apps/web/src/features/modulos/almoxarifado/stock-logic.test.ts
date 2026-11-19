@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { StockItemDetail, StockRequest, StockRequestItem } from "../../../lib/ops/stock-api";
 import {
-  availableSteps, clampQuantity, filterInventory, groupKanban, inventorySummary, itemStatusTone, KANBAN_COLUMNS, movementLabel,
-  parseQuantity, reconcileDefaults, reconcileSummary, replenishmentPayload, stockLevel, streetOptions,
+  availableSteps, BULK_NO_SELECTION_REASON, canBulkActOnInventory, clampQuantity, filterInventory, groupKanban,
+  inventorySummary, itemStatusTone, KANBAN_COLUMNS, movementLabel, parseQuantity, parseWholeNonNegative,
+  reconcileDefaults, reconcileSummary, replenishmentPayload, selectedInventoryItems, stockLevel, streetOptions,
+  validateEditStockItemNumbers, validateNewStockItemNumbers, validateStockWholeField,
 } from "./stock-logic";
 
 const item = (over: Partial<StockItemDetail>): StockItemDetail => ({
@@ -92,6 +94,22 @@ describe("inventário", () => {
     expect(stockLevel({ balance: 7, minimum: 5, reorder_point: 8 })).toBe("reorder");
     expect(stockLevel({ balance: 9, minimum: 5, reorder_point: 8 })).toBe("safe");
     expect(stockLevel({ balance: 0, minimum: 0, reorder_point: 0 })).toBe("safe");
+  });
+  it("recusa saldo inicial, estoque mínimo e ponto de reposição negativos com aviso", () => {
+    expect(validateStockWholeField("-4", "O saldo inicial")).toBe("O saldo inicial não pode ser negativo.");
+    expect(validateStockWholeField("0", "O saldo inicial")).toBeUndefined();
+    expect(validateStockWholeField("1,5", "O saldo inicial")).toMatch(/inteiro/);
+    expect(validateNewStockItemNumbers({ minimum: "0", reorder: "0", initial: "-4" })).toEqual(["O saldo inicial não pode ser negativo."]);
+    expect(validateEditStockItemNumbers({ minimum: "-1", reorder: "0" })).toEqual(["O estoque mínimo não pode ser negativo."]);
+    expect(parseWholeNonNegative("-4")).toBeNaN();
+    expect(parseWholeNonNegative("10")).toBe(10);
+  });
+  it("só habilita ações em lote quando há item visível marcado e informa o motivo", () => {
+    expect(BULK_NO_SELECTION_REASON).toBe("Marque pelo menos um item");
+    expect(canBulkActOnInventory(0)).toBe(false);
+    expect(canBulkActOnInventory(1)).toBe(true);
+    expect(selectedInventoryItems(items, ["fantasma"])).toEqual([]);
+    expect(selectedInventoryItems(items, ["2"]).map((i) => i.id)).toEqual(["2"]);
   });
 });
 

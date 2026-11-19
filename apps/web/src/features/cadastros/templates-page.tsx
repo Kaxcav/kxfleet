@@ -18,9 +18,14 @@ import { EMPTY_TABLE_TEXT } from "../shared/table-format";
 import { canGenerateLink } from "./form-links/form-link-logic";
 import { FormLinksDialog, type FormLinksView } from "./form-links/form-links-dialog";
 import { copyName, copySourceVersion } from "./template-editor/copy-template";
+import { RenameTemplateDialog } from "./template-editor/rename-template-dialog";
 import { clearSourceSettings } from "./template-editor/settings";
 import { releaseLock, tryAcquireLock } from "./template-editor/single-flight";
-import { buildExportFile, downloadTextFile, exportFileName, exportSourceVersion, MAX_FILE_BYTES, parseImportText, serializeExportFile, type TemplateKind } from "./template-editor/template-file";
+import {
+  buildExportFile, downloadTextFile, exportFileName, exportMenuChoices, exportSourceVersion, exportSuccessMessage,
+  importedTemplateName, importSuccessMessage, MAX_FILE_BYTES, parseImportText, serializeExportFile,
+  type ExportTarget, type TemplateKind,
+} from "./template-editor/template-file";
 import {
   ARCHIVE_WORD, canSubmitTemplateName, filterByTitle, KIND_LABELS, MAX_TEMPLATE_NAME_LENGTH, MIN_TEMPLATE_NAME_LENGTH,
   realizedText, situationText, templateNameError, templateNameLength, templateSituation,
@@ -55,6 +60,23 @@ async function createFormWithDraft(title: string, kind: Template["kind"], schema
   }
 }
 
+/** Busca todos os formulários ativos da empresa para evitar colisão de nomes na importação. */
+async function listActiveTemplates(fallback: readonly Template[]): Promise<Pick<Template, "name" | "status">[]> {
+  try {
+    const collected: Template[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 25; page += 1) {
+      const response = await unwrap(api.GET("/templates", { params: { query: { status: "active", cursor, limit: 200 } } }));
+      collected.push(...response.items);
+      if (!response.next_cursor) break;
+      cursor = response.next_cursor;
+    }
+    return collected;
+  } catch {
+    return [...fallback];
+  }
+}
+
 export function TemplatesPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -65,6 +87,7 @@ export function TemplatesPage() {
   const [name, setName] = useState("");
   const [term, setTerm] = useState("");
   const [archiving, setArchiving] = useState<Template>();
+  const [renaming, setRenaming] = useState<Template>();
   const [links, setLinks] = useState<{ template: Template; view: FormLinksView }>();
   const linksEnabled = useAccess().isEnabled(ACCESS_KEYS.portaisExternos);
   const query = useInfiniteQuery({
@@ -122,32 +145,51 @@ export function TemplatesPage() {
       if (error instanceof CopyPartialError) refresh();
     },
   });
-  // Exportar: baixa a última versão (rascunho, se houver; senão a publicada) como <nome>.formulario.json.
+  // Exportar: permite escolher entre publicada e rascunho quando ambos existem, e diz a versão no arquivo e no aviso.
   const exportForm = useMutation({
-    mutationFn: async (template: Template) => {
-      let schema: Schema["TemplateSchema"];
+    mutationFn: async ({ template, target }: { template: Template; target: ExportTarget }) => {
+      let version: Schema["TemplateVersion"];
       try {
         const list = await unwrap(api.GET("/templates/{id}/versions", { params: { path: { id: template.id } } }));
-        const version = exportSourceVersion(list.items);
-        if (!version) throw new UserError("O formulário ainda não tem nenhuma versão para exportar. Monte uma versão pelo editor e tente de novo.");
-        if (version.schema.sections.length === 0) throw new UserError("O formulário ainda não tem nenhuma seção para exportar. Adicione as questões pelo editor e tente de novo.");
-        schema = version.schema;
+        const found = exportSourceVersion(list.items, target);
+        if (!found) {
+          throw new UserError(
+            target === "published"
+              ? "O formulário ainda não tem versão publicada para exportar."
+              : target === "draft"
+                ? "O formulário não tem rascunho em aberto para exportar."
+                : "O formulário ainda não tem nenhuma versão para exportar. Monte uma versão pelo editor e tente de novo.",
+          );
+        }
+        if (found.schema.sections.length === 0) {
+          throw new UserError(
+            found.status === "draft"
+              ? "O rascunho ainda não tem nenhuma seção para exportar. Adicione as questões pelo editor e tente de novo."
+              : "O formulário ainda não tem nenhuma seção para exportar. Adicione as questões pelo editor e tente de novo.",
+          );
+        }
+        version = found;
       } catch (error) {
         if (error instanceof UserError) throw error;
-        throw new UserError(`Não foi possível ler a última versão de “${template.name}”. ${friendlyError(error)}`);
+        throw new UserError(`Não foi possível ler a versão de “${template.name}”. ${friendlyError(error)}`);
       }
-      const fileName = exportFileName(template.name);
-      downloadTextFile(fileName, serializeExportFile(buildExportFile({ name: template.name, kind: template.kind as TemplateKind }, schema)));
-      return fileName;
+      const fileName = exportFileName(template.name, version);
+      downloadTextFile(fileName, serializeExportFile(buildExportFile({ name: template.name, kind: template.kind as TemplateKind }, version.schema)));
+      return { fileName, version };
     },
-    onSuccess: (fileName, template) => notify.success(`Formulário “${template.name}” exportado no arquivo “${fileName}”.`),
+    onSuccess: ({ fileName, version }, { template }) => notify.success(exportSuccessMessage(template.name, version, fileName)),
     onError: (error) => notify.error(error),
   });
-  // Importar: cria o formulário e um rascunho (nunca publica) a partir do arquivo e abre o editor.
+  // Importar: cria o formulário com nome único entre os não arquivados e abre o rascunho no editor.
   const importForm = useMutation({
-    mutationFn: (file: { name: string; kind: TemplateKind; schema: Schema["TemplateSchema"] }) => createFormWithDraft(file.name, file.kind, file.schema, IMPORT_WORDS),
-    onSuccess: ({ created }) => {
-      notify.success(`Formulário “${created.name}” importado em rascunho. Revise as pendências antes de publicar.`);
+    mutationFn: async (file: { name: string; kind: TemplateKind; schema: Schema["TemplateSchema"] }) => {
+      const existing = await listActiveTemplates(all);
+      const targetName = importedTemplateName(file.name, existing);
+      const result = await createFormWithDraft(targetName, file.kind, file.schema, IMPORT_WORDS);
+      return { ...result, originalName: file.name };
+    },
+    onSuccess: ({ created, originalName }) => {
+      notify.success(importSuccessMessage(originalName, created.name));
       refresh();
       void navigate({ to: "/cadastros/templates/$id", params: { id: created.id } });
     },
@@ -238,6 +280,7 @@ export function TemplatesPage() {
               {templates.length === 0 ? <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">{EMPTY_TABLE_TEXT} Nenhum formulário tem esse título.</TableCell></TableRow> : null}
               {templates.map((template) => {
                 const situation = templateSituation(template);
+                const exportChoices = exportMenuChoices(template);
                 return <TableRow key={template.id}>
                   <TableCell className="max-w-72 truncate font-medium" title={template.name}><Link to="/cadastros/templates/$id" params={{ id: template.id }} title={template.name} className="block truncate hover:underline">{template.name}</Link></TableCell>
                   <TableCell>{KIND_LABELS[template.kind]}</TableCell>
@@ -250,9 +293,28 @@ export function TemplatesPage() {
                       <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Ações do formulário ${template.name}`}><MoreVertical aria-hidden="true" /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onSelect={() => void navigate({ to: "/cadastros/templates/$id", params: { id: template.id } })}><Pencil aria-hidden="true" />Editar</DropdownMenuItem>
+                        {situation !== "archived" ? <DropdownMenuItem onSelect={() => setRenaming(template)}><Pencil aria-hidden="true" />Renomear</DropdownMenuItem> : null}
                         {canGenerateLink(template, linksEnabled) ? <DropdownMenuItem onSelect={() => setLinks({ template, view: "generate" })}><Link2 aria-hidden="true" />Gerar link de preenchimento</DropdownMenuItem> : null}
                         {situation !== "draft" ? <DropdownMenuItem onSelect={() => setLinks({ template, view: "list" })}><Link2 aria-hidden="true" />Links de preenchimento</DropdownMenuItem> : null}
-                        <DropdownMenuItem disabled={exportForm.isPending} onSelect={() => exportForm.mutate(template)}><Download aria-hidden="true" />{exportForm.isPending && exportForm.variables?.id === template.id ? "Exportando…" : "Exportar"}</DropdownMenuItem>
+                        {exportChoices.length > 0
+                          ? exportChoices.map((choice) => (
+                              <DropdownMenuItem
+                                key={choice.target}
+                                disabled={exportForm.isPending}
+                                onSelect={() => exportForm.mutate({ template, target: choice.target })}
+                              >
+                                <Download aria-hidden="true" />
+                                {exportForm.isPending && exportForm.variables?.template.id === template.id && exportForm.variables?.target === choice.target
+                                  ? choice.pendingLabel
+                                  : choice.label}
+                              </DropdownMenuItem>
+                            ))
+                          : (
+                            <DropdownMenuItem disabled={exportForm.isPending} onSelect={() => exportForm.mutate({ template, target: "auto" })}>
+                              <Download aria-hidden="true" />
+                              {exportForm.isPending && exportForm.variables?.template.id === template.id ? "Exportando…" : "Exportar"}
+                            </DropdownMenuItem>
+                          )}
                         {situation !== "archived" ? <>
                           <DropdownMenuItem disabled={copy.isPending} onSelect={() => copy.mutate(template)}><Copy aria-hidden="true" />{copy.isPending && copy.variables?.id === template.id ? "Duplicando…" : "Duplicar"}</DropdownMenuItem>
                           <DropdownMenuItem onSelect={() => setArchiving(template)}><Archive aria-hidden="true" />Arquivar</DropdownMenuItem>
@@ -299,6 +361,7 @@ export function TemplatesPage() {
         </form>
       </DialogContent>
     </Dialog>
+    {renaming ? <RenameTemplateDialog key={renaming.id} templateId={renaming.id} currentName={renaming.name} onClose={() => setRenaming(undefined)} /> : null}
     {links ? <FormLinksDialog key={`${links.template.id}:${links.view}`} template={links.template} initialView={links.view} canGenerate={canGenerateLink(links.template, linksEnabled)} onClose={() => setLinks(undefined)} /> : null}
     <ConfirmDialog
       open={Boolean(archiving)}

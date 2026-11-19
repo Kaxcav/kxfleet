@@ -27,6 +27,9 @@ describe("rascunho local", () => {
     expect(loaded?.answers.a?.valueText).toBe("oi");
     expect(loaded?.step).toEqual({ kind: "item", code: "a" });
     expect(loadDraft(storage, "outro", "v1", NOW)).toBeUndefined();
+
+    expect(saveDraft(storage, "sec", draft({ step: { kind: "section", code: "cabine" } }))).toBe(true);
+    expect(loadDraft(storage, "sec", "v1", NOW)?.step).toEqual({ kind: "section", code: "cabine" });
   });
 
   it("só guarda arquivos já enviados e conta os que faltam", () => {

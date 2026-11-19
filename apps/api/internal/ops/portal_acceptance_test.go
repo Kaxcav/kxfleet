@@ -142,6 +142,7 @@ func TestPortalAcceptance(t *testing.T) {
 	require.Error(t, err)
 
 	_, err = env.svc.SubmitExternalPortal(ctx, "quote_supplier", acqToken, map[string]any{
+		"in_stock":   true,
 		"unit_price": float64(90),
 	})
 	require.Error(t, err)
@@ -151,6 +152,7 @@ func TestPortalAcceptance(t *testing.T) {
 	inviteB, err := env.svc.CreateAcquisitionInvite(ctx, scopeA, createdAcq.ID, ops.AcquisitionInvite{SupplierName: "Concorrente Y"})
 	require.NoError(t, err)
 	_, err = env.svc.SubmitExternalPortal(ctx, "quote_supplier", inviteB.Token, map[string]any{
+		"in_stock":      true,
 		"item_id":       itemID,
 		"supplier_name": "Fornecedor X",
 		"unit_price":    float64(1),
@@ -173,7 +175,8 @@ func TestPortalAcceptance(t *testing.T) {
 	_, err = env.svc.ResolveExternalPortal(ctx, "quote_supplier", inviteB.Token)
 	require.Error(t, err)
 	_, err = env.svc.SubmitExternalPortal(ctx, "quote_supplier", inviteB.Token, map[string]any{
-		"item_id": itemID, "unit_price": float64(5),
+		"in_stock": true,
+		"item_id":  itemID, "unit_price": float64(5),
 	})
 	require.Error(t, err)
 

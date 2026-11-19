@@ -156,6 +156,50 @@ export function stockLevel(item: Pick<StockItemDetail, "balance" | "minimum" | "
   return "safe";
 }
 
+export const BULK_NO_SELECTION_REASON = "Marque pelo menos um item";
+
+/** Mantém apenas itens marcados que estão visíveis no recorte atual da tabela. */
+export function selectedInventoryItems(visibleItems: readonly StockItemDetail[], selectedIds: readonly string[]): StockItemDetail[] {
+  if (selectedIds.length === 0 || visibleItems.length === 0) return [];
+  const marked = new Set(selectedIds);
+  return visibleItems.filter((item) => marked.has(item.id));
+}
+
+export function canBulkActOnInventory(markedCount: number): boolean {
+  return markedCount >= 1;
+}
+
+/** Valida campo inteiro não negativo do cadastro de estoque, sem transformar negativo em zero. */
+export function validateStockWholeField(raw: string, fieldLabel: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return `Informe ${fieldLabel.toLowerCase()} (zero ou mais).`;
+  if (!/^-?\d+$/.test(trimmed)) return `${fieldLabel} deve ser um número inteiro.`;
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value) || value < 0) return `${fieldLabel} não pode ser negativo.`;
+  return undefined;
+}
+
+export function validateNewStockItemNumbers(fields: { minimum: string; reorder: string; initial: string }): string[] {
+  return [
+    validateStockWholeField(fields.initial, "O saldo inicial"),
+    validateStockWholeField(fields.minimum, "O estoque mínimo"),
+    validateStockWholeField(fields.reorder, "O ponto de reposição"),
+  ].filter((msg): msg is string => msg !== undefined);
+}
+
+export function validateEditStockItemNumbers(fields: { minimum: string; reorder: string }): string[] {
+  return [
+    validateStockWholeField(fields.minimum, "O estoque mínimo"),
+    validateStockWholeField(fields.reorder, "O ponto de reposição"),
+  ].filter((msg): msg is string => msg !== undefined);
+}
+
+export function parseWholeNonNegative(raw: string): number {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return Number.NaN;
+  return Number(trimmed);
+}
+
 // ---- Reposição ------------------------------------------------------------------------
 
 /** Quantidade digitada vira inteiro maior ou igual a zero. */

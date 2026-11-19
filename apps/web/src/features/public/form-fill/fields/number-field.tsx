@@ -1,14 +1,14 @@
 import { Input } from "ui";
 import { ratingActive, ratingFormat, ratingGlyphs, ratingLabel } from "../choice-ui";
 import { numberAnswer, numberFieldText, ratingAnswer } from "../input-answers";
-import { CURRENCY_PLACEHOLDER } from "../masks";
+import { CURRENCY_PLACEHOLDER, sanitizeIntegerInput } from "../masks";
 import type { FieldProps } from "./field-types";
 
 const PLACEHOLDERS: Record<string, string> = {
   currency: CURRENCY_PLACEHOLDER,
   hour_meter: "Ex.: 1250,5",
   decimal: "Ex.: 12,5",
-  number: "Digite o número",
+  number: "Digite um número inteiro",
 };
 
 function Rating({ item, answer, onChange }: FieldProps) {
@@ -31,11 +31,26 @@ function Rating({ item, answer, onChange }: FieldProps) {
   </div>;
 }
 
-/** Número, decimal, moeda (R$ 1.234,56), horímetro e avaliação. */
+/** Número inteiro, decimal, moeda (R$ 1.234,56), horímetro e avaliação. */
 export function NumberField(props: FieldProps) {
   const { item, answer, onChange, invalid, errorId } = props;
   if (item.type === "rating") return <Rating {...props} />;
-  return <Input id={item.code} inputMode={item.type === "currency" ? "numeric" : "decimal"} autoComplete="off" placeholder={PLACEHOLDERS[item.type] ?? ""}
-    value={numberFieldText(item, answer)} aria-invalid={invalid || undefined} aria-describedby={errorId} className="h-14 text-lg"
-    onChange={(event) => onChange(numberAnswer(item, event.target.value))} />;
+  const integerOnly = item.type === "number";
+  return <Input
+    id={item.code}
+    inputMode={item.type === "currency" || integerOnly ? "numeric" : "decimal"}
+    autoComplete="off"
+    placeholder={PLACEHOLDERS[item.type] ?? ""}
+    value={numberFieldText(item, answer)}
+    aria-invalid={invalid || undefined}
+    aria-describedby={errorId}
+    className="h-14 text-lg"
+    onKeyDown={integerOnly ? (event) => {
+      if (event.key === "," || event.key === ".") event.preventDefault();
+    } : undefined}
+    onChange={(event) => {
+      const next = integerOnly ? sanitizeIntegerInput(event.target.value) : event.target.value;
+      onChange(numberAnswer(item, next));
+    }}
+  />;
 }

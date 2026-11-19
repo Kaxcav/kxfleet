@@ -64,6 +64,8 @@ export interface ItemCallbacks {
   duplicateItem(itemId: string): void;
   /** Cria uma questão nova e vazia logo acima ou logo abaixo da questão indicada. */
   addItemNextTo(itemId: string, where: "above" | "below"): void;
+  /** Move a questão uma posição para cima ou para baixo dentro da seção. */
+  moveItem(itemId: string, direction: "up" | "down"): void;
   /** Chamado ao terminar de editar o código: reescreve saltos/referências que apontavam para o código antigo. */
   renameItemCode(itemId: string, oldCode: string, newCode: string): void;
 }
@@ -72,6 +74,8 @@ export interface SectionCallbacks extends ItemCallbacks {
   updateSection(id: string, patch: Partial<Pick<EditorSection, "code" | "label">>): void;
   removeSection(id: string): void;
   duplicateSection(id: string): void;
+  /** Move a seção uma posição para cima ou para baixo no formulário. */
+  moveSection(id: string, direction: "up" | "down"): void;
   addItem(sectionId: string): void;
   /** Abre a caixa "Adicionar várias questões" da seção. */
   openBulkAdd(sectionId: string): void;

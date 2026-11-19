@@ -6,17 +6,33 @@ import { mediaCountLabel, filesOf } from "./media-rules";
 import { flattenItems, pathAnswersOf, reachableItems, type PathAnswers } from "./path";
 import type { DraftAnswer, DraftAnswers, FillFile, FormItem, FormSchema, FormSection } from "./types";
 
-// Fluxo "uma questão por tela": navegação PURA sobre o caminho alcançável. Nada aqui toca em tela ou rede.
+// Navegação PURA sobre o caminho alcançável nos modos "Por seções" e "Uma questão por tela". Nada aqui toca em tela ou rede.
 
-/** Uma tela do fluxo: um item do caminho, a assinatura final (quando exigida) ou a tela final (sempre a última). */
-export type FlowStep = { kind: "item"; code: string } | { kind: "signature" } | { kind: "final" };
+export type PresentationMode = "sections" | "one_per_screen";
+
+/** Modo de exibição configurado no formulário: por seções (padrão do editor) ou uma questão por tela. */
+export function presentationMode(schema: FormSchema): PresentationMode {
+  return schema.settings?.presentation === "one_per_screen" ? "one_per_screen" : "sections";
+}
+
+/** Uma tela do fluxo: uma questão, uma seção inteira, a assinatura final (quando exigida) ou a tela final (sempre a última). */
+export type FlowStep =
+  | { kind: "item"; code: string }
+  | { kind: "section"; code: string }
+  | { kind: "signature" }
+  | { kind: "final" };
 
 export interface FlowEntry {
   item: FormItem;
   section: FormSection;
 }
 
-/** Itens do caminho percorrido, na ordem, que viram tela. */
+export interface SectionFlow {
+  section: FormSection;
+  items: FormItem[];
+}
+
+/** Itens do caminho percorrido, na ordem, que viram questão na tela. */
 export function flowEntries(schema: FormSchema, answers: PathAnswers): FlowEntry[] {
   const reachable = new Set(reachableItems(schema, answers));
   const seen = new Set<string>();
@@ -29,9 +45,40 @@ export function flowEntries(schema: FormSchema, answers: PathAnswers): FlowEntry
   return entries;
 }
 
+/** Seções com ao menos uma questão alcançável no caminho atual, na ordem do formulário. */
+export function sectionFlows(schema: FormSchema, answers: PathAnswers): SectionFlow[] {
+  const entries = flowEntries(schema, answers);
+  const bySection = new Map<string, FormItem[]>();
+  for (const entry of entries) {
+    const list = bySection.get(entry.section.code);
+    if (list) list.push(entry.item);
+    else bySection.set(entry.section.code, [entry.item]);
+  }
+  const result: SectionFlow[] = [];
+  const seen = new Set<string>();
+  for (const section of schema.sections) {
+    if (seen.has(section.code)) continue;
+    seen.add(section.code);
+    const items = bySection.get(section.code);
+    if (items && items.length > 0) result.push({ section, items });
+  }
+  return result;
+}
+
+export function sectionCodeOfItem(schema: FormSchema, itemCode: string): string | undefined {
+  return flattenItems(schema).find((entry) => entry.item.code === itemCode)?.section.code;
+}
+
 /** Todas as telas do caminho, na ordem, terminando na assinatura final (se houver) e na tela final. */
-export function flowSteps(schema: FormSchema, answers: PathAnswers, withSignature: boolean): FlowStep[] {
-  const steps: FlowStep[] = flowEntries(schema, answers).map((entry) => ({ kind: "item", code: entry.item.code }));
+export function flowSteps(
+  schema: FormSchema,
+  answers: PathAnswers,
+  withSignature: boolean,
+  mode: PresentationMode = "one_per_screen",
+): FlowStep[] {
+  const steps: FlowStep[] = mode === "sections"
+    ? sectionFlows(schema, answers).map((entry) => ({ kind: "section", code: entry.section.code }))
+    : flowEntries(schema, answers).map((entry) => ({ kind: "item", code: entry.item.code }));
   if (withSignature) steps.push({ kind: "signature" });
   steps.push({ kind: "final" });
   return steps;
@@ -39,41 +86,95 @@ export function flowSteps(schema: FormSchema, answers: PathAnswers, withSignatur
 
 export function sameStep(a: FlowStep, b: FlowStep): boolean {
   if (a.kind !== b.kind) return false;
-  return a.kind === "item" && b.kind === "item" ? a.code === b.code : true;
+  if (a.kind === "item" && b.kind === "item") return a.code === b.code;
+  if (a.kind === "section" && b.kind === "section") return a.code === b.code;
+  return true;
 }
 
 function indexOfStep(steps: readonly FlowStep[], step: FlowStep): number {
   return steps.findIndex((candidate) => sameStep(candidate, step));
 }
 
-export function firstStep(schema: FormSchema, answers: PathAnswers, withSignature: boolean): FlowStep {
-  return flowSteps(schema, answers, withSignature)[0] ?? { kind: "final" };
+export function firstStep(
+  schema: FormSchema,
+  answers: PathAnswers,
+  withSignature: boolean,
+  mode: PresentationMode = "one_per_screen",
+): FlowStep {
+  return flowSteps(schema, answers, withSignature, mode)[0] ?? { kind: "final" };
 }
 
 /** Próxima tela depois de `current`; tela fora do caminho recomeça do primeiro. */
-export function nextStep(schema: FormSchema, answers: PathAnswers, withSignature: boolean, current: FlowStep): FlowStep {
-  const steps = flowSteps(schema, answers, withSignature);
+export function nextStep(
+  schema: FormSchema,
+  answers: PathAnswers,
+  withSignature: boolean,
+  current: FlowStep,
+  mode: PresentationMode = "one_per_screen",
+): FlowStep {
+  const steps = flowSteps(schema, answers, withSignature, mode);
   const index = indexOfStep(steps, current);
   if (index < 0) return steps[0] ?? { kind: "final" };
   return steps[index + 1] ?? { kind: "final" };
 }
 
 /** Tela anterior pelo caminho percorrido; `undefined` na primeira (o botão `Anterior` some). */
-export function previousStep(schema: FormSchema, answers: PathAnswers, withSignature: boolean, current: FlowStep): FlowStep | undefined {
-  const steps = flowSteps(schema, answers, withSignature);
+export function previousStep(
+  schema: FormSchema,
+  answers: PathAnswers,
+  withSignature: boolean,
+  current: FlowStep,
+  mode: PresentationMode = "one_per_screen",
+): FlowStep | undefined {
+  const steps = flowSteps(schema, answers, withSignature, mode);
   const index = indexOfStep(steps, current);
   if (index <= 0) return undefined;
   return steps[index - 1];
 }
 
+/** Ajusta um passo salvo ou apontado para o modo de exibição ativo do formulário. */
+export function normalizeStepForMode(
+  schema: FormSchema,
+  answers: PathAnswers,
+  withSignature: boolean,
+  step: FlowStep,
+  mode: PresentationMode,
+): FlowStep {
+  if (step.kind === "final") return { kind: "final" };
+  if (step.kind === "signature") return withSignature ? { kind: "signature" } : { kind: "final" };
+  const steps = flowSteps(schema, answers, withSignature, mode);
+  if (steps.some((candidate) => sameStep(candidate, step))) return step;
+  if (mode === "sections" && step.kind === "item") {
+    const sectionCode = sectionCodeOfItem(schema, step.code);
+    if (sectionCode && steps.some((candidate) => candidate.kind === "section" && candidate.code === sectionCode)) {
+      return { kind: "section", code: sectionCode };
+    }
+  }
+  if (mode === "one_per_screen" && step.kind === "section") {
+    const firstInSection = flowEntries(schema, answers).find((entry) => entry.section.code === step.code);
+    if (firstInSection) return { kind: "item", code: firstInSection.item.code };
+  }
+  return steps[0] ?? { kind: "final" };
+}
+
 /**
- * Progresso: round((posição do item na lista achatada + 1) × 100 / (total de itens + telas extras)); as telas
+ * Progresso: round((posição + 1) × 100 / (total + telas extras)); as telas
  * extras são a assinatura (se houver) e a tela final, que fecha em 100%.
  */
 export function progressPercent(schema: FormSchema, step: FlowStep, withSignature: boolean): number {
   if (step.kind === "final") return 100;
-  const flat = flattenItems(schema);
   const extras = withSignature ? 2 : 1;
+  if (step.kind === "section") {
+    const flowSections = schema.sections.filter(
+      (section, index, list) =>
+        list.findIndex((candidate) => candidate.code === section.code) === index
+        && section.items.some((item) => isFlowItem(item)),
+    );
+    const sectionIndex = flowSections.findIndex((section) => section.code === step.code);
+    if (sectionIndex < 0) return 0;
+    return Math.round(((sectionIndex + 1) * 100) / (flowSections.length + extras));
+  }
+  const flat = flattenItems(schema);
   if (step.kind === "signature") return Math.round(((flat.length + 1) * 100) / (flat.length + extras));
   const index = flat.findIndex((entry) => entry.item.code === step.code);
   if (index < 0) return 0;
