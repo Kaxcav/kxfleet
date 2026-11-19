@@ -37,7 +37,7 @@ import {
   type Dashboard,
   type WidgetId,
 } from "../shared/api";
-import { ErrorState, FreshnessWarning, PageHeader, WidgetSkeleton } from "../shared/states";
+import { ErrorState, formatNumber, FreshnessWarning, PageHeader, WidgetSkeleton } from "../shared/states";
 import { drillTarget, normalizeWidget, widgetsByTab, type DashboardTab } from "./widgets";
 import { BarChart3, Plus, ShieldAlert, Lightbulb, Trash2, Copy, RefreshCw } from "lucide-react";
 import { ConfirmDialog } from "../shared/confirm-dialog";
@@ -388,8 +388,9 @@ export function IndicadoresPage() {
     { key: "dimension", label: "Dimensão", getValue: (r) => r.dimension },
     { key: "label", label: "Grupo", getValue: (r) => r.label },
     { key: "metric", label: "Métrica", getValue: (r) => r.metric },
-    { key: "value", label: "Valor medido", getValue: (r) => r.value },
-    { key: "count", label: "Itens", getValue: (r) => r.count },
+    // número cru para ordenar; na tela e nos arquivos, com vírgula decimal e ponto de milhar
+    { key: "value", label: "Valor medido", getValue: (r) => r.value, renderCell: (r) => formatNumber(r.value) },
+    { key: "count", label: "Itens", getValue: (r) => r.count, renderCell: (r) => formatNumber(r.count) },
     { key: "anomaly", label: "Fora do normal", getValue: (r) => r.anomaly },
   ];
 

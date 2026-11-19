@@ -52,14 +52,19 @@ Os caminhos abaixo têm código e, na maioria, teste automático no servidor. Ni
 ponta a ponta. Podem estar perfeitos; não se sabe.
 
 - Financeiro: marcar fatura como paga e cancelar fatura. (Conciliar e ver a fatura foram percorridos.)
-- Aquisição de peças: pedido, aprovação por alçada, convite a fornecedor, recebimento no estoque.
+- Aquisição de peças: convite a fornecedor pelo link e aprovação em duas alçadas (com alçadas
+  cadastradas). Pedido de reposição, cotação digitada, escolha do fornecedor, aprovação única, nota
+  fiscal, recebimento e entrada no almoxarifado foram percorridos em 19/11/2026.
 - Kanban: arrastar o cartão com o mouse. (Mover pelo menu “Mover card” foi percorrido.)
 - Robôs: um robô criado pela tela disparar de verdade. (A criação pela tela foi percorrida; o disparo é coberto por teste do servidor.)
 - Integrações: cadastrar um endereço e receber o aviso em outro sistema.
 - Assistente de dados e inspeção por imagem: as telas abrem; as funções não foram clicadas.
 - Preventiva: abrir uma O.S. preventiva a partir de um plano.
-- No ambiente publicado só foram percorridos as telas (39 de 40 abrem sem erro; a que acusa é a de
-  login único, não configurado) e a vistoria por link com foto e assinatura. O restante foi
+- No ambiente publicado foram percorridos: todas as telas (42 endereços; só a de login único acusa
+  uma chamada recusada, porque não está configurado), a vistoria por link com foto e assinatura, a
+  tabela comum das seis telas que a usam (pesquisar, filtrar, agrupar, exportar), o checklist com
+  apontamento reprovado até a O.S. automática, o link da oficina e a compra de peças até a conclusão
+  do pedido. O detalhe está em `docs/demo/correcoes-relatorio-teste-2026-11-18.md`. O restante foi
   percorrido apenas na máquina local.
 - Os testes de navegador do site (`apps/web/e2e`) e os roteiros do aplicativo (`apps/mobile/maestro`)
   nunca foram executados nesta fase.

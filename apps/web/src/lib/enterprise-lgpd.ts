@@ -377,6 +377,10 @@ export function isValueMarkedConfidential(val: unknown): boolean {
   return SENSITIVE_VALUE_PATTERNS.some((re) => re.test(val));
 }
 
+export interface ExportSanitizedOptions {
+  generatedBy?: string;
+}
+
 /**
  * Barreira de proteção das exportações (LGPD, art. 46):
  * Garante matematicamente que NENHUM dado sigiloso saia em exportações PDF, Excel (.xlsx) ou CSV.
@@ -390,16 +394,19 @@ export function sanitizeDatasetForNonConfidentialExport<T>(
         data: readonly T[];
         columns: readonly ExportColumnSpec<T>[];
         excludeConfidentialColumnsCompletely?: boolean;
+        generatedBy?: string;
       }
     | readonly T[],
   maybeColumns?: readonly ExportColumnSpec<T>[],
-  maybeTitle?: string
+  maybeTitle?: string,
+  maybeOptions?: ExportSanitizedOptions,
 ): SanitizedExportDataset {
   const isParamsObj = !Array.isArray(paramsOrRows) && "data" in paramsOrRows;
   const title = isParamsObj ? paramsOrRows.title : (maybeTitle ?? "Exportação");
   const data = isParamsObj ? paramsOrRows.data : (paramsOrRows as readonly T[]);
   const columns = isParamsObj ? paramsOrRows.columns : (maybeColumns ?? []);
   const excludeCols = isParamsObj ? (paramsOrRows.excludeConfidentialColumnsCompletely ?? true) : true;
+  const explicitGeneratedBy = (isParamsObj ? paramsOrRows.generatedBy : maybeOptions?.generatedBy)?.trim();
 
   const state = loadEnterpriseState();
   let omittedColumnsCount = 0;
@@ -436,6 +443,10 @@ export function sanitizeDatasetForNonConfidentialExport<T>(
 
   const nowIso = new Date().toISOString();
   const dlpSealText = protectionNotice(omittedColumnsCount, redactedCellsCount);
+  const generatedBy =
+    explicitGeneratedBy && explicitGeneratedBy !== ""
+      ? explicitGeneratedBy
+      : exportedByText(state.o365Profile.displayName, state.o365Profile.email);
 
   return {
     title,
@@ -449,7 +460,7 @@ export function sanitizeDatasetForNonConfidentialExport<T>(
     redactedCellsCount,
     redactedCellCount: redactedCellsCount,
     generatedAtIso: nowIso,
-    generatedBy: exportedByText(state.o365Profile.displayName, state.o365Profile.email),
+    generatedBy,
     dlpSealText,
   };
 }
@@ -465,114 +476,532 @@ function triggerBrowserDownload(blob: Blob, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
+function isExportSanitizedOptions(val: unknown): val is ExportSanitizedOptions {
+  return typeof val === "object" && val !== null && !Array.isArray(val);
+}
+
 function resolveDatasetAndFilename<T>(
   datasetOrRows: SanitizedExportDataset | readonly T[],
   filenameOrCols: string | readonly ExportColumnSpec<T>[],
-  maybeTitleOrFilename?: string,
-  maybeFilename?: string
+  maybeTitleOrFilename?: string | ExportSanitizedOptions,
+  maybeFilename?: string | ExportSanitizedOptions,
+  maybeOptions?: ExportSanitizedOptions,
 ): { dataset: SanitizedExportDataset; filenameBase: string } {
+  const trailingOptions = isExportSanitizedOptions(maybeTitleOrFilename)
+    ? maybeTitleOrFilename
+    : isExportSanitizedOptions(maybeFilename)
+      ? maybeFilename
+      : maybeOptions;
+  const strArg3 = typeof maybeTitleOrFilename === "string" ? maybeTitleOrFilename : undefined;
+  const strArg4 = typeof maybeFilename === "string" ? maybeFilename : undefined;
+  const overrideGeneratedBy = trailingOptions?.generatedBy?.trim();
+
   if (!Array.isArray(datasetOrRows) && "headers" in datasetOrRows && "dlpSealText" in datasetOrRows) {
+    const dataset =
+      overrideGeneratedBy && overrideGeneratedBy !== ""
+        ? { ...datasetOrRows, generatedBy: overrideGeneratedBy }
+        : datasetOrRows;
     return {
-      dataset: datasetOrRows,
+      dataset,
       filenameBase: typeof filenameOrCols === "string" ? filenameOrCols : "exportacao-hyperfleet",
     };
   }
   const rows = datasetOrRows as readonly T[];
   const columns = Array.isArray(filenameOrCols) ? (filenameOrCols as readonly ExportColumnSpec<T>[]) : [];
-  const title = maybeFilename ? (maybeTitleOrFilename ?? "Relatório") : "Relatório";
-  const filenameBase = (maybeFilename ?? maybeTitleOrFilename ?? "exportacao-hyperfleet").replace(/\.(csv|xlsx|pdf)$/i, "");
+  const title = strArg4 ? (strArg3 ?? "Relatório") : "Relatório";
+  const filenameBase = (strArg4 ?? strArg3 ?? "exportacao-hyperfleet").replace(/\.(csv|xlsx|pdf)$/i, "");
   const dataset = sanitizeDatasetForNonConfidentialExport({
     title,
     data: rows,
     columns,
     excludeConfidentialColumnsCompletely: true,
+    ...(overrideGeneratedBy && overrideGeneratedBy !== "" ? { generatedBy: overrideGeneratedBy } : {}),
   });
   return { dataset, filenameBase };
+}
+
+export function buildSanitizedCsv(
+  dataset: SanitizedExportDataset,
+  options?: ExportSanitizedOptions,
+): string {
+  const overrideBy = options?.generatedBy?.trim();
+  const effectiveBy = overrideBy && overrideBy !== "" ? overrideBy : dataset.generatedBy;
+  const exportedAt = new Date(dataset.generatedAtIso).toLocaleString("pt-BR");
+  const bySuffix = effectiveBy && effectiveBy !== "--" ? ` por ${effectiveBy}` : "";
+  const escapeCsv = (val: string) => `"${val.replaceAll('"', '""').replace(/\r?\n/g, " ")}"`;
+  const lines: string[] = [
+    `# ${dataset.title} - Exportado em ${exportedAt}${bySuffix}`,
+    `# ${dataset.dlpSealText}`,
+    dataset.headers.map(escapeCsv).join(";"),
+    ...dataset.rows.map((r) => r.map(escapeCsv).join(";")),
+  ];
+  return "\uFEFF" + lines.join("\r\n");
 }
 
 export function exportSanitizedToCsv<T = unknown>(
   datasetOrRows: SanitizedExportDataset | readonly T[],
   filenameOrCols: string | readonly ExportColumnSpec<T>[],
-  maybeTitleOrFilename?: string,
-  maybeFilename?: string
+  maybeTitleOrFilename?: string | ExportSanitizedOptions,
+  maybeFilename?: string | ExportSanitizedOptions,
+  maybeOptions?: ExportSanitizedOptions,
 ): SanitizedExportDataset {
-  const { dataset, filenameBase } = resolveDatasetAndFilename(datasetOrRows, filenameOrCols, maybeTitleOrFilename, maybeFilename);
-  const escapeCsv = (val: string) => `"${val.replaceAll('"', '""').replace(/\r?\n/g, " ")}"`;
-  const lines: string[] = [
-    `# ${dataset.title} - Exportado em ${new Date(dataset.generatedAtIso).toLocaleString("pt-BR")}`,
-    `# ${dataset.dlpSealText}`,
-    dataset.headers.map(escapeCsv).join(";"),
-    ...dataset.rows.map((r) => r.map(escapeCsv).join(";")),
-  ];
-  const csvContent = "\uFEFF" + lines.join("\r\n");
+  const { dataset, filenameBase } = resolveDatasetAndFilename(
+    datasetOrRows,
+    filenameOrCols,
+    maybeTitleOrFilename,
+    maybeFilename,
+    maybeOptions,
+  );
+  const csvContent = buildSanitizedCsv(dataset);
   triggerBrowserDownload(new Blob([csvContent], { type: "text/csv;charset=utf-8;" }), `${filenameBase}-sem-dados-protegidos.csv`);
   return dataset;
 }
 
-function toAsciiPdfSafe(input: string): string {
-  return input
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\x20-\x7E]/g, " ")
-    .replaceAll("\\", "\\\\")
-    .replaceAll("(", "\\(")
-    .replaceAll(")", "\\)");
+// Mapa dos caracteres especiais de Windows-1252 (0x80–0x9F) definidos na WinAnsiEncoding do PDF.
+const WIN_ANSI_CP1252_EXTRAS = new Map<number, number>([
+  [0x20ac, 0x80], // €
+  [0x201a, 0x82], // ‚
+  [0x0192, 0x83], // ƒ
+  [0x201e, 0x84], // „
+  [0x2026, 0x85], // …
+  [0x2020, 0x86], // †
+  [0x2021, 0x87], // ‡
+  [0x02c6, 0x88], // ˆ
+  [0x2030, 0x89], // ‰
+  [0x0160, 0x8a], // Š
+  [0x2039, 0x8b], // ‹
+  [0x0152, 0x8c], // Œ
+  [0x017d, 0x8e], // Ž
+  [0x2018, 0x91], // ‘
+  [0x2019, 0x92], // ’
+  [0x201c, 0x93], // “
+  [0x201d, 0x94], // ”
+  [0x2022, 0x95], // •
+  [0x2013, 0x96], // –
+  [0x2014, 0x97], // —
+  [0x02dc, 0x98], // ˜
+  [0x2122, 0x99], // ™
+  [0x0161, 0x9a], // š
+  [0x203a, 0x9b], // ›
+  [0x0153, 0x9c], // œ
+  [0x017e, 0x9e], // ž
+  [0x0178, 0x9f], // Ÿ
+]);
+
+function winAnsiByteForCodePoint(code: number): number | undefined {
+  if (code >= 0x20 && code <= 0x7e) return code;
+  if (code >= 0xa0 && code <= 0xff) return code;
+  return WIN_ANSI_CP1252_EXTRAS.get(code);
 }
 
 /**
- * Gera um arquivo PDF válido (PDF 1.4, várias páginas) direto no navegador,
- * com o aviso de proteção e apenas dados não protegidos.
+ * Converte qualquer texto para caracteres representáveis na WinAnsiEncoding (1 code unit = 1 glifo no PDF):
+ * mantém ASCII imprimível e WinAnsi (0xA0–0xFF + cp1252 0x80–0x9F), remove acento via NFD nos demais
+ * e troca por `?` o que ainda não puder ser representado (como emojis).
  */
-export function exportSanitizedToPdf<T = unknown>(
-  datasetOrRows: SanitizedExportDataset | readonly T[],
-  filenameOrCols: string | readonly ExportColumnSpec<T>[],
-  maybeTitleOrFilename?: string,
-  maybeFilename?: string
-): SanitizedExportDataset {
-  const { dataset, filenameBase } = resolveDatasetAndFilename(datasetOrRows, filenameOrCols, maybeTitleOrFilename, maybeFilename);
+function normalizeToWinAnsiText(input: string): string {
+  const cleaned = input
+    .replace(/\r\n|\r|\n|\t/g, " ")
+    .normalize("NFC")
+    .replace(/\u200D[\u{0000}-\u{10FFFF}]/gu, "")
+    .replace(/[\uFE00-\uFE0F\u{1F3FB}-\u{1F3FF}]/gu, "");
+
+  let out = "";
+  for (const ch of cleaned) {
+    const code = ch.codePointAt(0);
+    if (code === undefined) continue;
+    if (code >= 0x0300 && code <= 0x036f) continue;
+    if (winAnsiByteForCodePoint(code) !== undefined) {
+      out += ch;
+      continue;
+    }
+    const stripped = ch.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (stripped.length > 0 && stripped !== ch) {
+      const strippedChars = Array.from(stripped);
+      if (
+        strippedChars.every((sc) => {
+          const scCode = sc.codePointAt(0);
+          return scCode !== undefined && winAnsiByteForCodePoint(scCode) !== undefined;
+        })
+      ) {
+        out += stripped;
+        continue;
+      }
+    }
+    out += "?";
+  }
+  return out;
+}
+
+/**
+ * Codifica texto para literal de string PDF sob `/WinAnsiEncoding`:
+ * ASCII imprimível sai literal (escapando `\`, `(` e `)`); bytes WinAnsi (0x80–0xFF) saem em octal `\ooo`;
+ * caracteres fora da WinAnsi perdem o acento (NFD) ou viram `?`. Assim o PDF permanece 100% ASCII.
+ */
+export function encodePdfWinAnsi(input: string): string {
+  const normalized = normalizeToWinAnsiText(input);
+  let out = "";
+  for (let i = 0; i < normalized.length; i += 1) {
+    const code = normalized.charCodeAt(i);
+    if (code === 0x5c) {
+      out += "\\\\";
+    } else if (code === 0x28) {
+      out += "\\(";
+    } else if (code === 0x29) {
+      out += "\\)";
+    } else if (code >= 0x20 && code <= 0x7e) {
+      out += normalized.charAt(i);
+    } else {
+      const winByte = winAnsiByteForCodePoint(code);
+      out += winByte !== undefined ? `\\${winByte.toString(8).padStart(3, "0")}` : "?";
+    }
+  }
+  return out;
+}
+
+const PDF_PAGE_WIDTH_PT = 842;
+const PDF_PAGE_HEIGHT_PT = 595;
+const PDF_MARGIN_PT = 36;
+const PDF_USABLE_WIDTH_PT = PDF_PAGE_WIDTH_PT - PDF_MARGIN_PT * 2;
+const PDF_USABLE_HEIGHT_PT = PDF_PAGE_HEIGHT_PT - PDF_MARGIN_PT * 2;
+const PDF_COL_SEPARATOR = " | ";
+const PDF_FONT_SIZES = [9, 8, 7, 6] as const;
+
+export interface PdfTableLayout {
+  fontSize: number;
+  lineHeight: number;
+  maxCharsPerLine: number;
+  linesPerPage: number;
+  colWidths: number[];
+}
+
+function maxCharsForFontSize(fontSize: number): number {
+  // Largura de cada glifo Courier = 0,6 * corpo; aritmética inteira evita imprecisão de 0.6 * 6 em JS.
+  return Math.floor((PDF_USABLE_WIDTH_PT * 10) / (6 * fontSize));
+}
+
+/** Quebra texto por palavra dentro de `width` letras; palavras maiores que `width` são partidas sem perder letras. */
+export function wrapPdfCellText(text: string, width: number): string[] {
+  const maxWidth = Math.max(1, Math.trunc(width));
+  if (text.length <= maxWidth) return [text];
+
+  const words = text.trim().split(/\s+/);
+  if (words.length === 0 || (words.length === 1 && words[0] === "")) {
+    return [""];
+  }
+
   const lines: string[] = [];
-  lines.push(`HyperFleet - relatorio (sem dados protegidos)`);
-  lines.push(`Titulo: ${dataset.title}`);
-  lines.push(`Gerado em: ${new Date(dataset.generatedAtIso).toLocaleString("pt-BR")} | Por: ${dataset.generatedBy}`);
-  lines.push(dataset.dlpSealText);
-  lines.push("-".repeat(105));
-  lines.push(dataset.headers.map((h) => h.slice(0, 22).padEnd(23, " ")).join(" | "));
-  lines.push("-".repeat(105));
+  let current = "";
 
-  for (const row of dataset.rows) {
-    lines.push(row.map((c) => c.slice(0, 22).padEnd(23, " ")).join(" | "));
+  for (const word of words) {
+    if (word.length > maxWidth) {
+      if (current.length > 0) {
+        lines.push(current);
+        current = "";
+      }
+      let offset = 0;
+      while (offset + maxWidth < word.length) {
+        lines.push(word.slice(offset, offset + maxWidth));
+        offset += maxWidth;
+      }
+      current = word.slice(offset);
+      continue;
+    }
+
+    if (current.length === 0) {
+      current = word;
+    } else if (current.length + 1 + word.length <= maxWidth) {
+      current += ` ${word}`;
+    } else {
+      lines.push(current);
+      current = word;
+    }
   }
-  lines.push("-".repeat(105));
-  lines.push(`Registros exportados: ${dataset.totalRows} | Colunas com dado protegido nao incluidas: ${dataset.omittedColumnsCount} | Celulas ocultadas: ${dataset.redactedCellsCount}`);
 
-  const linesPerPage = 44;
+  if (current.length > 0) {
+    lines.push(current);
+  }
+
+  return lines.length > 0 ? lines : [""];
+}
+
+export function computePdfTableLayout(
+  headers: readonly string[],
+  rows: readonly (readonly string[])[],
+): PdfTableLayout {
+  const colCount = headers.length;
+  if (colCount === 0) {
+    const fontSize = 9;
+    const lineHeight = Number((fontSize * 1.4).toFixed(2));
+    return {
+      fontSize,
+      lineHeight,
+      maxCharsPerLine: maxCharsForFontSize(fontSize),
+      linesPerPage: Math.floor(PDF_USABLE_HEIGHT_PT / lineHeight),
+      colWidths: [],
+    };
+  }
+
+  const naturalWidths = headers.map((header, colIdx) => {
+    let maxLen = Math.max(1, header.length);
+    for (const row of rows) {
+      const cellLen = (row[colIdx] ?? "").length;
+      if (cellLen > maxLen) maxLen = cellLen;
+    }
+    return maxLen;
+  });
+
+  const separatorChars = (colCount - 1) * PDF_COL_SEPARATOR.length;
+  const totalNaturalChars = naturalWidths.reduce((acc, w) => acc + w, 0) + separatorChars;
+
+  for (const candidateSize of PDF_FONT_SIZES) {
+    const maxChars = maxCharsForFontSize(candidateSize);
+    if (totalNaturalChars <= maxChars) {
+      const lineHeight = Number((candidateSize * 1.4).toFixed(2));
+      return {
+        fontSize: candidateSize,
+        lineHeight,
+        maxCharsPerLine: maxChars,
+        linesPerPage: Math.floor(PDF_USABLE_HEIGHT_PT / lineHeight),
+        colWidths: naturalWidths,
+      };
+    }
+  }
+
+  const fontSize = 6;
+  const lineHeight = Number((fontSize * 1.4).toFixed(2));
+  const maxCharsPerLine = maxCharsForFontSize(fontSize);
+  const budget = Math.max(colCount, maxCharsPerLine - separatorChars);
+
+  const minWidths = headers.map((header) => Math.max(1, Math.min(8, header.length)));
+  const minSum = minWidths.reduce((acc, w) => acc + w, 0);
+
+  let colWidths: number[];
+  if (minSum >= budget) {
+    colWidths = minWidths.map((mw) => Math.max(1, Math.floor((budget * mw) / minSum)));
+    let diff = budget - colWidths.reduce((acc, w) => acc + w, 0);
+    for (let i = 0; diff > 0 && i < colCount; i += 1) {
+      colWidths[i] = (colWidths[i] ?? 1) + 1;
+      diff -= 1;
+    }
+  } else {
+    const locked = Array.from({ length: colCount }, () => false);
+    colWidths = Array.from({ length: colCount }, () => 0);
+
+    while (true) {
+      let lockedSum = 0;
+      let freeNaturalSum = 0;
+      let freeCount = 0;
+      for (let i = 0; i < colCount; i += 1) {
+        if (locked[i]) {
+          lockedSum += colWidths[i] ?? 0;
+        } else {
+          freeNaturalSum += naturalWidths[i] ?? 1;
+          freeCount += 1;
+        }
+      }
+      if (freeCount === 0) break;
+
+      const remainingBudget = budget - lockedSum;
+      let changed = false;
+
+      for (let i = 0; i < colCount; i += 1) {
+        if (locked[i]) continue;
+        const nat = naturalWidths[i] ?? 1;
+        const minW = minWidths[i] ?? 1;
+        const share = (remainingBudget * nat) / freeNaturalSum;
+        if (share < minW) {
+          locked[i] = true;
+          colWidths[i] = minW;
+          changed = true;
+        }
+      }
+      if (changed) continue;
+
+      for (let i = 0; i < colCount; i += 1) {
+        if (locked[i]) continue;
+        const nat = naturalWidths[i] ?? 1;
+        const share = (remainingBudget * nat) / freeNaturalSum;
+        if (share > nat) {
+          locked[i] = true;
+          colWidths[i] = nat;
+          changed = true;
+        }
+      }
+      if (changed) continue;
+
+      const remainders: { idx: number; frac: number }[] = [];
+      for (let i = 0; i < colCount; i += 1) {
+        if (locked[i]) continue;
+        const nat = naturalWidths[i] ?? 1;
+        const minW = minWidths[i] ?? 1;
+        const exact = (remainingBudget * nat) / freeNaturalSum;
+        const floored = Math.max(minW, Math.min(nat, Math.floor(exact)));
+        colWidths[i] = floored;
+        remainders.push({ idx: i, frac: exact - floored });
+      }
+      remainders.sort((a, b) => b.frac - a.frac || a.idx - b.idx);
+      let leftover = budget - colWidths.reduce((acc, w) => acc + w, 0);
+      for (const item of remainders) {
+        if (leftover <= 0) break;
+        const cur = colWidths[item.idx] ?? 1;
+        const nat = naturalWidths[item.idx] ?? cur;
+        if (cur < nat) {
+          colWidths[item.idx] = cur + 1;
+          leftover -= 1;
+        }
+      }
+      break;
+    }
+  }
+
+  return {
+    fontSize,
+    lineHeight,
+    maxCharsPerLine,
+    linesPerPage: Math.floor(PDF_USABLE_HEIGHT_PT / lineHeight),
+    colWidths,
+  };
+}
+
+function formatPdfTableRow(cells: readonly string[], colWidths: readonly number[]): string[] {
+  if (colWidths.length === 0) return [""];
+  const wrappedCols = colWidths.map((width, idx) => wrapPdfCellText(cells[idx] ?? "", width));
+  let lineCount = 1;
+  for (const colLines of wrappedCols) {
+    if (colLines.length > lineCount) lineCount = colLines.length;
+  }
+
+  const out: string[] = [];
+  for (let lineIdx = 0; lineIdx < lineCount; lineIdx += 1) {
+    const formattedCells = colWidths.map((width, colIdx) =>
+      (wrappedCols[colIdx]?.[lineIdx] ?? "").padEnd(width, " "),
+    );
+    out.push(formattedCells.join(PDF_COL_SEPARATOR));
+  }
+  return out;
+}
+
+/**
+ * Monta o conteúdo completo do PDF (PDF 1.4 em A4 paisagem, WinAnsiEncoding, sem navegador)
+ * com larguras pelo conteúdo, quebra de texto dentro da célula, cabeçalho repetido e paginação.
+ */
+export function buildSanitizedPdf(
+  dataset: SanitizedExportDataset,
+  options?: ExportSanitizedOptions,
+): string {
+  const overrideBy = options?.generatedBy?.trim();
+  const effectiveGeneratedBy =
+    overrideBy && overrideBy !== "" ? overrideBy : dataset.generatedBy.trim() || "--";
+
+  const normHeaders = dataset.headers.map((h) => normalizeToWinAnsiText(h));
+  const normRows = dataset.rows.map((row) => row.map((c) => normalizeToWinAnsiText(c)));
+  const normTitle = normalizeToWinAnsiText(dataset.title);
+  const normGeneratedAt = normalizeToWinAnsiText(new Date(dataset.generatedAtIso).toLocaleString("pt-BR"));
+  const normGeneratedBy = normalizeToWinAnsiText(effectiveGeneratedBy);
+  const normDlpSeal = normalizeToWinAnsiText(dataset.dlpSealText);
+
+  const { fontSize, lineHeight, maxCharsPerLine, linesPerPage, colWidths } = computePdfTableLayout(
+    normHeaders,
+    normRows,
+  );
+
+  const tableWidthChars =
+    colWidths.length > 0
+      ? colWidths.reduce((acc, w) => acc + w, 0) + (colWidths.length - 1) * PDF_COL_SEPARATOR.length
+      : 0;
+  const ruleLength = Math.min(maxCharsPerLine, Math.max(tableWidthChars, 72));
+  const separatorRule = "-".repeat(ruleLength);
+
+  const docHeaderLines: string[] = [
+    ...wrapPdfCellText(normalizeToWinAnsiText("HyperFleet — relatório (sem dados protegidos)"), maxCharsPerLine),
+    ...wrapPdfCellText(normalizeToWinAnsiText(`Título: ${normTitle}`), maxCharsPerLine),
+    ...wrapPdfCellText(normalizeToWinAnsiText(`Gerado em: ${normGeneratedAt} | Por: ${normGeneratedBy}`), maxCharsPerLine),
+    ...wrapPdfCellText(normDlpSeal, maxCharsPerLine),
+  ];
+
+  const tableHeaderBlock: string[] =
+    normHeaders.length > 0
+      ? [separatorRule, ...formatPdfTableRow(normHeaders, colWidths), separatorRule]
+      : [separatorRule];
+
+  const rowBlocks: string[][] =
+    normRows.length > 0
+      ? normRows.map((row) => formatPdfTableRow(row, colWidths))
+      : [wrapPdfCellText("Nenhum registro encontrado.", maxCharsPerLine)];
+
+  const summaryRaw = normalizeToWinAnsiText(
+    `Registros exportados: ${dataset.totalRows} | Colunas com dado protegido não incluídas: ${dataset.omittedColumnsCount} | Células ocultadas: ${dataset.redactedCellsCount}`,
+  );
+  const summaryBlock: string[] = [separatorRule, ...wrapPdfCellText(summaryRaw, maxCharsPerLine)];
+
+  // Reserva 2 linhas na base da área útil para separar o corpo do rodapé "Página X de Y".
+  const maxBodyLines = Math.max(tableHeaderBlock.length + 2, linesPerPage - 2);
   const pages: string[][] = [];
-  for (let i = 0; i < lines.length; i += linesPerPage) {
-    pages.push(lines.slice(i, i + linesPerPage));
+  let currentBody: string[] = [...docHeaderLines, ...tableHeaderBlock];
+
+  const appendBlock = (block: readonly string[]) => {
+    if (currentBody.length + block.length <= maxBodyLines) {
+      currentBody.push(...block);
+      return;
+    }
+    if (currentBody.length > tableHeaderBlock.length) {
+      pages.push(currentBody);
+      currentBody = [...tableHeaderBlock];
+    }
+    if (currentBody.length + block.length <= maxBodyLines) {
+      currentBody.push(...block);
+      return;
+    }
+    // Salvaguarda caso uma única célula tenha dezenas de linhas maiores que uma página inteira.
+    const chunkCap = Math.max(1, maxBodyLines - tableHeaderBlock.length);
+    for (let offset = 0; offset < block.length; offset += chunkCap) {
+      if (offset > 0) {
+        pages.push(currentBody);
+        currentBody = [...tableHeaderBlock];
+      }
+      currentBody.push(...block.slice(offset, offset + chunkCap));
+    }
+  };
+
+  for (const rowBlock of rowBlocks) {
+    appendBlock(rowBlock);
   }
-  if (pages.length === 0) pages.push(["Nenhum registro encontrado."]);
+  appendBlock(summaryBlock);
+  pages.push(currentBody);
 
   const objects: string[] = [];
-  // Obj 1: Catalog, Obj 2: Pages, Obj 3: Font
   const pageObjIds: number[] = [];
   const contentObjIds: number[] = [];
   let nextId = 4;
-  for (let i = 0; i < pages.length; i++) {
+  for (let i = 0; i < pages.length; i += 1) {
     pageObjIds.push(nextId++);
     contentObjIds.push(nextId++);
   }
 
   objects.push(`1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n`);
   objects.push(`2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>\nendobj\n`);
-  objects.push(`3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n`);
+  objects.push(`3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>\nendobj\n`);
+
+  const startY = PDF_PAGE_HEIGHT_PT - PDF_MARGIN_PT - fontSize;
+  const footerY = PDF_MARGIN_PT + 4;
+  const totalPageCount = pages.length;
 
   pages.forEach((pageLines, idx) => {
+    const footerText = normalizeToWinAnsiText(`Página ${idx + 1} de ${totalPageCount}`);
     const streamLines = [
       "BT",
-      "/F1 8 Tf",
-      "36 800 Td",
-      "12 TL",
-      ...pageLines.map((l, lineIdx) => (lineIdx === 0 ? `(${toAsciiPdfSafe(l)}) Tj` : `T* (${toAsciiPdfSafe(l)}) Tj`)),
+      `/F1 ${fontSize} Tf`,
+      `${PDF_MARGIN_PT} ${startY} Td`,
+      `${lineHeight} TL`,
+      ...pageLines.map((l, lineIdx) =>
+        lineIdx === 0 ? `(${encodePdfWinAnsi(l)}) Tj` : `T* (${encodePdfWinAnsi(l)}) Tj`,
+      ),
+      "ET",
+      "BT",
+      `/F1 ${fontSize} Tf`,
+      `${PDF_MARGIN_PT} ${footerY} Td`,
+      `(${encodePdfWinAnsi(footerText)}) Tj`,
       "ET",
     ].join("\n");
 
@@ -580,7 +1009,7 @@ export function exportSanitizedToPdf<T = unknown>(
     const contentId = contentObjIds[idx];
     if (pageId === undefined || contentId === undefined) return;
     objects.push(
-      `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`
+      `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PDF_PAGE_WIDTH_PT} ${PDF_PAGE_HEIGHT_PT}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`,
     );
     objects.push(`${contentId} 0 obj\n<< /Length ${streamLines.length} >>\nstream\n${streamLines}\nendstream\nendobj\n`);
   });
@@ -593,11 +1022,32 @@ export function exportSanitizedToPdf<T = unknown>(
   }
   const xrefOffset = pdf.length;
   pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i < offsets.length; i++) {
+  for (let i = 1; i < offsets.length; i += 1) {
     pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
   }
   pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  return pdf;
+}
 
+/**
+ * Gera um arquivo PDF válido (PDF 1.4, várias páginas) direto no navegador,
+ * com o aviso de proteção e apenas dados não protegidos.
+ */
+export function exportSanitizedToPdf<T = unknown>(
+  datasetOrRows: SanitizedExportDataset | readonly T[],
+  filenameOrCols: string | readonly ExportColumnSpec<T>[],
+  maybeTitleOrFilename?: string | ExportSanitizedOptions,
+  maybeFilename?: string | ExportSanitizedOptions,
+  maybeOptions?: ExportSanitizedOptions,
+): SanitizedExportDataset {
+  const { dataset, filenameBase } = resolveDatasetAndFilename(
+    datasetOrRows,
+    filenameOrCols,
+    maybeTitleOrFilename,
+    maybeFilename,
+    maybeOptions,
+  );
+  const pdf = buildSanitizedPdf(dataset);
   triggerBrowserDownload(new Blob([pdf], { type: "application/pdf" }), `${filenameBase}-sem-dados-protegidos.pdf`);
   return dataset;
 }

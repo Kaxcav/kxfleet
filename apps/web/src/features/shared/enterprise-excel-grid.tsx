@@ -3,8 +3,11 @@
  * use VIEW_MODE_LABELS de ./table-format. Padrões desta tabela: "Exibindo X - Y de Z", linhas 20/50/100,
  * vazio "Nenhum registro.", valor ausente "--". Os botões de exportar obedecem à chave da Central de controle.
  */
+import { useQuery } from "@tanstack/react-query";
+import { useSearch } from "@tanstack/react-router";
 import { Fragment, isValidElement, type ReactNode, useMemo, useState } from "react";
 import { ACCESS_KEYS, useAccess } from "../../lib/access-projection";
+import { bootstrapQueryOptions } from "../../lib/auth";
 import {
   ArrowDownAZ,
   ArrowUpAZ,
@@ -49,6 +52,7 @@ import {
   type EnterpriseGridColumn,
   type ExportColumnSpec,
   type LayoutDensity,
+  exportedByText,
   exportSanitizedToCsv,
   exportSanitizedToPdf,
   isValueMarkedConfidential,
@@ -337,6 +341,12 @@ export function EnterpriseExcelGrid<Row>({
   // Central de controle: a exportação desta grade é feita no navegador, então a chave
   // "Exportar" precisa ser respeitada aqui — o servidor não tem como recusar.
   const exportEnabled = useAccess().isEnabled(ACCESS_KEYS.exportarPlanilha);
+  const search = useSearch({ strict: false });
+  const bootstrap = useQuery(bootstrapQueryOptions(search.tenant));
+  const loggedInGeneratedBy = bootstrap.data
+    ? exportedByText(bootstrap.data.user.name, bootstrap.data.user.email)
+    : "--";
+  const exportOptions = loggedInGeneratedBy !== "--" ? { generatedBy: loggedInGeneratedBy } : undefined;
 
   const handleExport = (format: "pdf" | "xlsx" | "csv") => {
     if (!exportEnabled) return;
@@ -357,7 +367,7 @@ export function EnterpriseExcelGrid<Row>({
     const protectedNote = (columnCount: number, cellCount: number) =>
       columnCount + cellCount === 0 ? "" : ` Ficaram de fora ${plural(columnCount, "coluna protegida", "colunas protegidas")} e ${plural(cellCount, "valor protegido", "valores protegidos")}.`;
     if (format === "csv") {
-      const res = exportSanitizedToCsv(sortedRows, exportColumns, title, baseFilename);
+      const res = exportSanitizedToCsv(sortedRows, exportColumns, title, baseFilename, exportOptions);
       setExportStatusBanner(
         `Arquivo CSV gerado com ${plural(res.totalRowsExported, "linha", "linhas")}.${protectedNote(res.redactedColumnCount, res.redactedCellCount)}`,
       );
@@ -369,6 +379,7 @@ export function EnterpriseExcelGrid<Row>({
         data: sortedRows,
         columns: exportColumns,
         excludeConfidentialColumnsCompletely: true,
+        ...(exportOptions ? { generatedBy: exportOptions.generatedBy } : {}),
       });
       const nonConfidentialCols = activeSourceCols.filter((col) => !col.confidential);
       const xlsxRows: (string | number)[][] = res.rows.map((sanitizedRow, rowIdx) => {
@@ -393,7 +404,7 @@ export function EnterpriseExcelGrid<Row>({
       );
       return;
     }
-    const res = exportSanitizedToPdf(sortedRows, exportColumns, title, baseFilename);
+    const res = exportSanitizedToPdf(sortedRows, exportColumns, title, baseFilename, exportOptions);
     setExportStatusBanner(
       `Arquivo PDF gerado com ${plural(res.totalRowsExported, "linha", "linhas")}.${protectedNote(res.redactedColumnCount, res.redactedCellCount)}`,
     );

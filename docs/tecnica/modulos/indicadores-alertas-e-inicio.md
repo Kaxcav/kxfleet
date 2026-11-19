@@ -167,7 +167,7 @@ Depois de receber os grupos do banco, `AggregateBi` calcula em Go a média e o d
 
 Há dois caminhos de exportação ligados a esses dados, ambos controlados pela chave `saida.exportar_planilha`:
 
-- **No navegador (`EnterpriseExcelGrid`)**: no rodapé da aba "Meus gráficos", a "Tabela dos gráficos" consolida os pontos retornados e permite exportar PDF, planilha `.xlsx` e CSV localmente por `exportSanitizedToPdf`, `exportSanitizedToExcelXlsx` e `exportSanitizedToCsv` (`apps/web/src/lib/enterprise-lgpd.ts`), que removem colunas e células marcadas como confidenciais (`apps/web/src/features/shared/enterprise-excel-grid.tsx`).
+- **No navegador (`EnterpriseExcelGrid`)**: no rodapé da aba "Meus gráficos", a "Tabela dos gráficos" consolida os pontos retornados e permite exportar localmente PDF (`exportSanitizedToPdf`, que monta o arquivo em `buildSanitizedPdf`), CSV (`exportSanitizedToCsv`) e planilha `.xlsx` (`buildXlsx`, em `apps/web/src/lib/xlsx-writer.ts`), sempre a partir de `sanitizeDatasetForNonConfidentialExport` (`apps/web/src/lib/enterprise-lgpd.ts`), que remove colunas e células marcadas como confidenciais (`apps/web/src/features/shared/enterprise-excel-grid.tsx`). Os arquivos dizem quem exportou (o usuário logado). "Valor medido" e "Itens" aparecem com vírgula decimal e ponto de milhar.
 - **No servidor**: na tela `/checklists` (`apps/web/src/features/checklists/checklists-page.tsx`), o botão "Exportar planilha" baixa `GET /v1/export/checklists.xlsx` (existindo também `GET /v1/export/checklists.csv`), que aplica os mesmos filtros de filial, ativo, resultado e período.
 
 ### 4. Visão histórica e Dados da operação

@@ -24,9 +24,9 @@ O relatório do testador está em [relatorio-teste-2026-11-18.md](relatorio-test
 | D-011 Nova O.S. troca valores em silêncio | Tela e servidor recusam odômetro e custo negativos e prazo menor que 1 hora; o detalhe mostra odômetro, prazo e custo | Navegador + chamada direta ao servidor |
 | D-012 lista de não conformidades não segue o ativo | Busca as abertas do ativo escolhido, sem as que já têm O.S. | Navegador |
 | D-013 duplo clique cria duas O.S. | Trava de envio | Navegador |
-| D-016 não conformidade com O.S. automática continua "Aberta" | A O.S. aberta pelo checklist liga a não conformidade e a deixa "Em andamento", na mesma transação; o botão "Criar O.S." atualiza a lista se a não conformidade já tiver O.S. | Revisão de código + testes de aceitação (não refeito no navegador: exige enviar um checklist com apontamento reprovado) |
+| D-016 não conformidade com O.S. automática continua "Aberta" | A O.S. aberta pelo checklist liga a não conformidade e a deixa "Em andamento", na mesma transação; o botão "Criar O.S." atualiza a lista se a não conformidade já tiver O.S. | Navegador, na nuvem (19/11): checklist enviado pelo link com um apontamento reprovado; a não conformidade sai "Em andamento", sem o botão "Criar O.S.", e o detalhe mostra a O.S. automática + testes de aceitação |
 | D-017 / D-025 CNPJ, UF e telefone sem validação | Conferência dos dígitos do CNPJ, UF em lista das 27 siglas, telefone com DDD; na tela e no servidor (oficina, filial, distribuidor) | Navegador + chamada direta ao servidor |
-| D-018 desconto acima de 100% | Tela limita a 0–100% e o total nunca fica negativo; servidor recusa | Testes de unidade (tela e servidor); não refeito no navegador |
+| D-018 desconto acima de 100% | Tela limita a 0–100% e o total nunca fica negativo; servidor recusa | Navegador, na nuvem (19/11): com 150 o campo avisa "Informe um desconto de 0 a 100%", o total fica em R$ 0,00 e o envio fica desligado + testes de unidade |
 | D-019 última preventiva acima do odômetro | Tela e servidor recusam KM acima do odômetro e data futura; botão "Corrigir última preventiva" | Navegador |
 | D-021 erro genérico com o motivo escondido | Erros de regra de negócio mostram o motivo enviado pelo servidor; `requestOpsStrict` lê os dois formatos de erro | Navegador |
 | D-023 convite repetido dá erro 500 | O segundo convite acrescenta os acessos; a mesma causa (senha nula de convite pendente) também derrubava o login com esse e-mail, corrigida na consulta `AuthLookup` | Navegador + chamada direta |
@@ -41,15 +41,35 @@ O relatório do testador está em [relatorio-teste-2026-11-18.md](relatorio-test
 |---|---|---|
 | D-002 bloqueio não diz o tempo | "Tente de novo em N minutos", lido do servidor | Navegador |
 | D-006 telefone aceita letras no link | Telefone com DDD, na tela e no servidor | Navegador + teste |
-| D-022 chave de NF com 43 dígitos | Exige 44 números; aceita a chave colada em grupos de 4, como sai impressa | Teste de unidade |
+| D-022 chave de NF com 43 dígitos | Exige 44 números; aceita a chave colada em grupos de 4, como sai impressa | Navegador, na nuvem (19/11): com 43 números "Salvar nota fiscal" fica desligado e a tela diz "43 de 44 dígitos."; colada em grupos de 4, a chave é limpa e salva + teste de unidade |
 | D-024 ".xlsx" que não é xlsx | Gerador de xlsx de verdade, sem dependência (`apps/web/src/lib/xlsx-writer.ts`); colunas com o texto da tela | Arquivo baixado e aberto como ZIP |
 
 ## Achado na revisão
 
 - **Link de aprovação de orçamento de oficina** (mesma causa do D-020): todo orçamento aparecia como "Link cancelado". A tela passa a guardar o link da criação, consulta a situação e oferece "Gerar novo link". Conferido no navegador.
 
+## Regressão pelos cliques de 19/11/2026
+
+Depois da publicação, um Chrome automatizado refez o que mais tinha mudado, na nuvem, entrando como LogSul:
+
+- **Todas as telas** (42 endereços): nenhuma mostra erro, nem no console. A única chamada recusada é a do login único (SSO), que a LogSul não configurou; a tela trata isso.
+- **Tabela comum** (Ativos, Não conformidades, Usuários, Filiais, Indicadores, Orquestrador): pesquisar, filtrar por valor e por texto, agrupar, linhas por página e próxima página funcionam nas seis. CSV e planilha trazem exatamente as linhas filtradas, com o texto da tela.
+- **D-016, D-018 e D-022** refeitos pelos cliques (resultados na tabela acima). Para o D-022 a compra foi percorrida inteira: pedido de reposição, duas cotações digitadas, escolha do fornecedor, aprovação, nota fiscal, recebimento e conclusão do pedido. Na máquina local, com uma peça do catálogo, o recebimento deu entrada no almoxarifado da filial da compra.
+
+Defeitos achados e corrigidos nessa rodada:
+
+| Defeito | Correção | Conferido |
+|---|---|---|
+| PDF da tabela comum perdia colunas: a partir da 7ª ou 8ª coluna o texto saía do papel (Orquestrador perdia "Exige dado protegido") | Página A4 deitada, largura de cada coluna pelo conteúdo, fonte de 9 a 6 pt e texto quebrado dentro da célula quando não cabe; títulos das colunas repetidos e "Página X de Y" em cada página (`buildSanitizedPdf` em `apps/web/src/lib/enterprise-lgpd.ts`) | PDF baixado das seis telas e aberto; amostra de 9 colunas e 60 linhas olhada página a página + testes |
+| PDF cortava cada valor em 22 letras e tirava os acentos ("Situacao", "N  da frota") | Nada é cortado; acentos mantidos (fonte com codificação WinAnsi) | Idem |
+| PDF dizia "Por: --" | Quem exportou vem do usuário logado, no PDF e na primeira linha do CSV | Idem |
+| Não conformidades exportava a coluna das caixinhas de marcar ("Selecionar": Sim/Não) | Coluna fora das exportações | CSV, planilha e PDF baixados |
+| Indicadores mostrava "4.39" e "754044" na tabela de Meus gráficos | Vírgula decimal e ponto de milhar, na tela e nos arquivos; a ordenação continua pelo número | Navegador |
+
+Observado e mantido: sem alçadas de aprovação cadastradas, uma aprovação basta e a compra passa direto para "Pedidos"; a fase "Aprovação Compras" aparece como passada, e o histórico registra só a aprovação técnica.
+
 ## O que ficou como estava
 
 - A exportação de checklists continua limitada a 1.000 por arquivo. Com 1.000 checklists, a planilha leva cerca de 8 segundos na base de demonstração, o mesmo tempo de antes.
 - Os itens marcados como `confuso` no relatório não foram tratados nesta rodada, a não ser os que caíram junto com um defeito (limpar o diálogo "Novo formulário" ao cancelar; título da tela final do link).
-- Os dados de teste deixados pelo testador na LogSul, na nuvem (rótulo "QA"), continuam lá.
+- Os dados de teste deixados pelo testador na LogSul, na nuvem (rótulo "QA"), continuam lá. A regressão de 19/11 acrescentou, também na LogSul: o formulário "Regressão D-016 …" com um checklist, a não conformidade e a O.S. automática dele (com um link de oficina gerado, sem orçamento enviado) e a compra "Regressão D-022 …", concluída.

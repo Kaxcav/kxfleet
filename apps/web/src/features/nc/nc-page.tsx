@@ -101,7 +101,8 @@ export function NcPage() {
   const toggle = (id: string) => setSelected((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   
   const selectColumn: EnterpriseExcelGridColumn<Nonconformity> =
-    { key: "select", label: "Selecionar", getValue: nc => selected.has(nc.id) ? "Sim" : "Não", renderCell: nc => <Checkbox checked={selected.has(nc.id)} onCheckedChange={() => toggle(nc.id)} aria-label={`Selecionar não conformidade ${ncItemLabel(nc)}`} /> };
+    // A caixinha de marcar serve à ação em lote na tela; no arquivo exportado viraria uma coluna "Sim/Não" sem sentido.
+    { key: "select", label: "Selecionar", exportable: false, getValue: nc => selected.has(nc.id) ? "Sim" : "Não", renderCell: nc => <Checkbox checked={selected.has(nc.id)} onCheckedChange={() => toggle(nc.id)} aria-label={`Selecionar não conformidade ${ncItemLabel(nc)}`} /> };
   const columns: EnterpriseExcelGridColumn<Nonconformity>[] = [
     ...(canOperate ? [selectColumn] : []),
     { key: "severity", label: "Severidade", getValue: nc => nc.severity, renderCell: nc => <StatusBadge status={nc.severity} /> },
