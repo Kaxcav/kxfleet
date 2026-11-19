@@ -756,6 +756,29 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
 
+  /vehicles/{id}/qr/rotate:
+    post:
+      operationId: rotateVehicleQR
+      tags: [catalog]
+      summary: Troca o código QR do ativo (manager/admin); o código antigo deixa de abrir o ativo
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      responses:
+        "200":
+          description: Ativo com o código QR novo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vehicle"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
+
   /vehicles/{id}/unblock:
     post:
       operationId: unblockVehicle
@@ -3048,6 +3071,9 @@ components:
         created_at:
           type: string
           format: date-time
+        invite_pending:
+          type: boolean
+          description: Convidado que ainda não criou a conta (sem senha e sem login Microsoft)
     Membership:
       type: object
       required: [id, scope_type, scope_id, role]
@@ -3130,6 +3156,9 @@ components:
           description: true = e-mail já existia; só memberships foram criadas
         user:
           $ref: "#/components/schemas/User"
+        invite_url:
+          type: string
+          description: Link do convite para copiar. Só vem quando o envio de e-mail não está ligado (demonstração ou sem serviço de envio); com e-mail ligado o link segue só por e-mail
     SetMembershipsRequest:
       type: object
       required: [memberships]

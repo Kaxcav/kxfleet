@@ -333,12 +333,26 @@ func (h *API) inviteExistingOrPendingUser(
 	if err != nil {
 		return nil, fmt.Errorf("handler invite: %w", err)
 	}
-	return genapi.InviteUser202JSONResponse{
+	out := genapi.InviteUser202JSONResponse{
 		Email:        openapi_types.Email(email),
 		Invited:      invited,
 		ExistingUser: existingUser,
 		User:         ptr(mapUser(user)),
-	}, nil
+	}
+	if invited {
+		out.InviteUrl = h.inviteURLWhenNoEmail(token)
+	}
+	return out, nil
+}
+
+// inviteURLWhenNoEmail devolve o link do convite só quando o e-mail não sai de verdade: com o envio
+// ligado, o link (que vale como credencial por 7 dias) segue apenas por e-mail.
+func (h *API) inviteURLWhenNoEmail(token string) *string {
+	if h.svc.cfg.EmailDelivery {
+		return nil
+	}
+	link := h.svc.cfg.WebOrigin + "/convite/" + token
+	return &link
 }
 
 // InviteUser — POST /users (admin): convida por e-mail (202 sempre que a
@@ -458,6 +472,7 @@ func (h *API) InviteUser(ctx context.Context, request genapi.InviteUserRequestOb
 		Invited:      true,
 		ExistingUser: false,
 		User:         ptr(mapUser(user)),
+		InviteUrl:    h.inviteURLWhenNoEmail(token),
 	}, nil
 }
 

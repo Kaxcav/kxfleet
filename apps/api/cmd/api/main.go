@@ -131,7 +131,8 @@ func run() error {
 	catSvc := catalog.NewService(catalog.Deps{
 		Pools: pools, MailQueue: notifSvc, Sessions: svc, S3: s3Client,
 		FieldKey: fieldKey, FieldKeyVersion: cfg.FieldKeyVersion,
-		Cfg: catalog.Config{WebOrigin: cfg.WebOrigin, DemoMode: cfg.DemoMode},
+		Cfg: catalog.Config{WebOrigin: cfg.WebOrigin, DemoMode: cfg.DemoMode,
+			EmailDelivery: notifications.EmailDeliveryEnabled(cfg.DemoMode, cfg.ResendAPIKey)},
 	})
 
 	// Etapa 5 — checklist: ingestão de sync batches, fotos e NCs (mesmo S3).

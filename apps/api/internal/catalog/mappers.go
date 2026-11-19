@@ -186,6 +186,8 @@ func mapUser(u dbgen.User) genapi.User {
 		out.Phone = &u.Phone.String
 	}
 	out.LastLoginAt = timePtr(u.LastLoginAt)
+	pending := !userHasCredentials(u.Auth)
+	out.InvitePending = &pending
 	return out
 }
 

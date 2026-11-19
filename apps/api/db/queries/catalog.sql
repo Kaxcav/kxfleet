@@ -144,6 +144,11 @@ update vehicles set status = $2
 where id = $1
 returning id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, status, odometer_km, qr_code, metadata, created_at, updated_at;
 
+-- name: RotateVehicleQR :one
+update vehicles set qr_code = encode(gen_random_bytes(8), 'hex'), updated_at = now()
+where id = $1
+returning id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, status, odometer_km, qr_code, metadata, created_at, updated_at;
+
 -- checklist_templates
 -- name: GetTemplate :one
 select id, tenant_id, name, kind, status, current_version, created_at, updated_at

@@ -425,6 +425,55 @@ func vehiclePatchFields(in *genapi.VehiclePatch) []string {
 // BlockVehicle — POST /vehicles/{id}/block (admin/manager): active→blocked;
 // já blocked → 200 idempotente sem novo evento/auditoria; demais → 409.
 // Emite vehicle.blocked e audita na mesma tx (Parte 3.4).
+// RotateVehicleQR — POST /vehicles/{id}/qr/rotate (manager/admin): gera um código QR novo para o
+// ativo. O código antigo deixa de abrir o ativo (adesivo perdido ou copiado); a etiqueta precisa ser
+// impressa de novo. O aplicativo recebe o código novo na próxima sincronização.
+func (h *API) RotateVehicleQR(ctx context.Context, request genapi.RotateVehicleQRRequestObject) (genapi.RotateVehicleQRResponseObject, error) {
+	p, ok := httpx.PrincipalFrom(ctx)
+	if !ok {
+		return genapi.RotateVehicleQR401ApplicationProblemPlusJSONResponse{
+			UnauthorizedApplicationProblemPlusJSONResponse: genapi.UnauthorizedApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	if !hasAnyRole(p, genapi.MembershipRoleTenantAdmin, genapi.MembershipRoleManager) {
+		return genapi.RotateVehicleQR403ApplicationProblemPlusJSONResponse{
+			ForbiddenApplicationProblemPlusJSONResponse: genapi.ForbiddenApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	var vehicle dbgen.Vehicle
+	err := h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+		cur, err := q.GetVehicle(ctx, request.Id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		} else if err != nil {
+			return fmt.Errorf("vehicle: ler: %w", err)
+		}
+		if !inUnitScope(p, cur.UnitID) {
+			return ErrForbidden
+		}
+		v, err := q.RotateVehicleQR(ctx, cur.ID)
+		if err != nil {
+			return fmt.Errorf("vehicle: trocar qr: %w", err)
+		}
+		vehicle = v
+		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "catalog.vehicle_qr_rotate", "vehicle", v.ID, nil, remoteIP(ctx))
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrNotFound):
+			return genapi.RotateVehicleQR404ApplicationProblemPlusJSONResponse{
+				NotFoundApplicationProblemPlusJSONResponse: genapi.NotFoundApplicationProblemPlusJSONResponse(
+					problemOf(ErrNotFound))}, nil
+		case errors.Is(err, ErrForbidden):
+			return genapi.RotateVehicleQR403ApplicationProblemPlusJSONResponse{
+				ForbiddenApplicationProblemPlusJSONResponse: genapi.ForbiddenApplicationProblemPlusJSONResponse(
+					problemOf(ErrForbidden))}, nil
+		}
+		return nil, fmt.Errorf("handler rotate vehicle qr: %w", err)
+	}
+	return genapi.RotateVehicleQR200JSONResponse(mapVehicle(vehicle)), nil
+}
+
 func (h *API) BlockVehicle(ctx context.Context, request genapi.BlockVehicleRequestObject) (genapi.BlockVehicleResponseObject, error) {
 	p, ok := httpx.PrincipalFrom(ctx)
 	if !ok {

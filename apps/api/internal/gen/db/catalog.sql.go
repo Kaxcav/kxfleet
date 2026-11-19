@@ -1513,6 +1513,35 @@ func (q *Queries) RenameTemplate(ctx context.Context, arg RenameTemplateParams) 
 	return i, err
 }
 
+const rotateVehicleQR = `-- name: RotateVehicleQR :one
+update vehicles set qr_code = encode(gen_random_bytes(8), 'hex'), updated_at = now()
+where id = $1
+returning id, tenant_id, unit_id, plate, kind, brand, model, year, fleet_number, status, odometer_km, qr_code, metadata, created_at, updated_at
+`
+
+func (q *Queries) RotateVehicleQR(ctx context.Context, id uuid.UUID) (Vehicle, error) {
+	row := q.db.QueryRow(ctx, rotateVehicleQR, id)
+	var i Vehicle
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.UnitID,
+		&i.Plate,
+		&i.Kind,
+		&i.Brand,
+		&i.Model,
+		&i.Year,
+		&i.FleetNumber,
+		&i.Status,
+		&i.OdometerKm,
+		&i.QrCode,
+		&i.Metadata,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const setTemplateCurrentVersion = `-- name: SetTemplateCurrentVersion :exec
 update checklist_templates set current_version = $2
 where id = $1

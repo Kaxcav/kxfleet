@@ -384,6 +384,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/vehicles/{id}/qr/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Troca o código QR do ativo (manager/admin); o código antigo deixa de abrir o ativo */
+        post: operations["rotateVehicleQR"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/vehicles/{id}/unblock": {
         parameters: {
             query?: never;
@@ -1529,6 +1546,8 @@ export interface components {
             last_login_at?: string | null;
             /** Format: date-time */
             created_at: string;
+            /** @description Convidado que ainda não criou a conta (sem senha e sem login Microsoft) */
+            invite_pending?: boolean;
         };
         Membership: {
             /** Format: uuid */
@@ -1570,6 +1589,8 @@ export interface components {
             /** @description true = e-mail já existia; só memberships foram criadas */
             existing_user: boolean;
             user?: components["schemas"]["User"];
+            /** @description Link do convite para copiar. Só vem quando o envio de e-mail não está ligado (demonstração ou sem serviço de envio); com e-mail ligado o link segue só por e-mail */
+            invite_url?: string;
         };
         SetMembershipsRequest: {
             memberships: components["schemas"]["MembershipInput"][];
@@ -3547,6 +3568,32 @@ export interface operations {
         };
         responses: {
             /** @description Veículo bloqueado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Vehicle"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    rotateVehicleQR: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ativo com o código QR novo */
             200: {
                 headers: {
                     [name: string]: unknown;

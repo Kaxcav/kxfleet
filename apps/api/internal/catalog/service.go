@@ -64,6 +64,9 @@ type SessionInvalidator interface {
 type Config struct {
 	WebOrigin string // base do link de convite (/convite/{token}, sitemap 3.1)
 	DemoMode  bool
+	// EmailDelivery: os e-mails saem de verdade. Desligado, o convite devolve o link
+	// (invite_url) para a tela mostrar, porque ninguém o receberia.
+	EmailDelivery bool
 }
 
 // Deps do construtor — montadas em cmd/api/main.go e nos testes.

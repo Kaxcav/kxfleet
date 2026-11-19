@@ -27,10 +27,17 @@ const resendEndpoint = "https://api.resend.com/emails"
 // NewEmailSender escolhe a implementação: Resend direto quando há chave
 // real; log estruturado em DEMO_MODE ou com chave dummy (Parte 9, Etapa 3).
 func NewEmailSender(demoMode bool, resendAPIKey string) EmailAdapter {
-	if demoMode || resendAPIKey == "" || strings.Contains(resendAPIKey, "dummy") {
+	if !EmailDeliveryEnabled(demoMode, resendAPIKey) {
 		return logSender{}
 	}
 	return &resendSender{apiKey: resendAPIKey, client: &http.Client{Timeout: 10 * time.Second}, endpoint: resendEndpoint}
+}
+
+// EmailDeliveryEnabled diz se os e-mails saem de verdade (chave Resend real e fora de DEMO_MODE).
+// Sem isso eles só vão para o registro, e as telas que dependem de link por e-mail (convite)
+// mostram o link para copiar.
+func EmailDeliveryEnabled(demoMode bool, resendAPIKey string) bool {
+	return !demoMode && resendAPIKey != "" && !strings.Contains(resendAPIKey, "dummy")
 }
 
 // logSender "envia" logando o e-mail (demo/dev sem chave Resend real).

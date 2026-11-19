@@ -63,6 +63,7 @@ type User = {
   status: "active" | "suspended";
   last_login_at?: (string | null) | undefined;
   created_at: string;
+  invite_pending?: boolean | undefined;
 };
 type InviteInfo = {
   email: string;
@@ -110,6 +111,7 @@ type InviteUserResult = {
   invited: boolean;
   existing_user: boolean;
   user?: User | undefined;
+  invite_url?: string | undefined;
 };
 type SetMembershipsRequest = {
   memberships: Array<MembershipInput>;
@@ -964,6 +966,7 @@ const User: z.ZodType<User> = z
     status: z.enum(["active", "suspended"]),
     last_login_at: z.string().datetime({ offset: true }).nullish(),
     created_at: z.string().datetime({ offset: true }),
+    invite_pending: z.boolean().optional(),
   })
   .passthrough();
 const LoginResponse: z.ZodType<LoginResponse> = z
@@ -1382,6 +1385,7 @@ const InviteUserResult: z.ZodType<InviteUserResult> = z
     invited: z.boolean(),
     existing_user: z.boolean(),
     user: User.optional(),
+    invite_url: z.string().optional(),
   })
   .passthrough();
 const SetMembershipsRequest: z.ZodType<SetMembershipsRequest> = z
@@ -5175,6 +5179,37 @@ const endpoints = makeApi([
       {
         status: 401,
         description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 404,
+        description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "post",
+    path: "/vehicles/:id/qr/rotate",
+    alias: "rotateVehicleQR",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "id",
+        type: "Path",
+        schema: z.string().uuid(),
+      },
+    ],
+    response: Vehicle,
+    errors: [
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
         schema: z.void(),
       },
       {
