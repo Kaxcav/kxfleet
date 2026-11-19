@@ -2485,6 +2485,11 @@ export interface components {
         };
         AttentionItem: {
             vehicle: components["schemas"]["Vehicle"];
+            /**
+             * Format: uuid
+             * @description Checklist mais recente do ativo que tem não conformidade aberta (destino de "Abrir checklist"); ausente quando não há
+             */
+            open_nc_checklist_id?: string | null;
             health_score: number;
             /** @description Texto do maior health_component */
             reason: string;
@@ -4614,6 +4619,19 @@ export interface operations {
                 tenant?: components["parameters"]["TenantSelector"];
                 unit_id?: string;
                 template_id?: string;
+                vehicle_id?: string;
+                inspector_user_id?: string;
+                result?: components["schemas"]["ChecklistResult"];
+                /** @description true = só checklists com algum problema apontado (resposta não conforme) */
+                attention?: boolean;
+                /** @description app = preenchidos no aplicativo; link = respondidos por link de preenchimento */
+                origin?: string;
+                /** @description Filtrar por questão — código do item do formulário (usar com answer_contains ou answer_not_contains) */
+                item_code?: string;
+                /** @description Filtrar por questão — a resposta do item contém este texto (sem diferenciar maiúsculas e acentos) */
+                answer_contains?: string;
+                /** @description Filtrar por questão — a resposta do item não contém este texto */
+                answer_not_contains?: string;
                 from: string;
                 to: string;
                 /** @description day | week | month; ausente = escolhido pela duração do período (até 31 dias = day, até 180 = week, acima = month) */

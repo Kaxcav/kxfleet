@@ -766,6 +766,7 @@ type WorkOrder = {
 type WorkOrderStatus = "open" | "in_progress" | "done" | "cancelled";
 type AttentionItem = {
   vehicle: Vehicle;
+  open_nc_checklist_id?: (string | null) | undefined;
   health_score: number;
   reason: string;
   actions: Array<TodayAction>;
@@ -1972,6 +1973,7 @@ const TodayAction = z.enum([
 const AttentionItem: z.ZodType<AttentionItem> = z
   .object({
     vehicle: Vehicle,
+    open_nc_checklist_id: z.string().uuid().nullish(),
     health_score: z.number().int().gte(0).lte(100),
     reason: z.string(),
     actions: z.array(TodayAction),
@@ -3369,6 +3371,48 @@ const endpoints = makeApi([
         name: "template_id",
         type: "Query",
         schema: z.string().uuid().optional(),
+      },
+      {
+        name: "vehicle_id",
+        type: "Query",
+        schema: z.string().uuid().optional(),
+      },
+      {
+        name: "inspector_user_id",
+        type: "Query",
+        schema: z.string().uuid().optional(),
+      },
+      {
+        name: "result",
+        type: "Query",
+        schema: z
+          .enum(["approved", "approved_with_restrictions", "rejected"])
+          .optional(),
+      },
+      {
+        name: "attention",
+        type: "Query",
+        schema: z.boolean().optional(),
+      },
+      {
+        name: "origin",
+        type: "Query",
+        schema: z.string().optional(),
+      },
+      {
+        name: "item_code",
+        type: "Query",
+        schema: z.string().optional(),
+      },
+      {
+        name: "answer_contains",
+        type: "Query",
+        schema: z.string().optional(),
+      },
+      {
+        name: "answer_not_contains",
+        type: "Query",
+        schema: z.string().optional(),
       },
       {
         name: "from",

@@ -1728,6 +1728,45 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: vehicle_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: inspector_user_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: result
+          in: query
+          schema:
+            $ref: "#/components/schemas/ChecklistResult"
+        - name: attention
+          in: query
+          description: true = só checklists com algum problema apontado (resposta não conforme)
+          schema:
+            type: boolean
+        - name: origin
+          in: query
+          description: "app = preenchidos no aplicativo; link = respondidos por link de preenchimento"
+          schema:
+            type: string
+        - name: item_code
+          in: query
+          description: Filtrar por questão — código do item do formulário (usar com answer_contains ou answer_not_contains)
+          schema:
+            type: string
+        - name: answer_contains
+          in: query
+          description: Filtrar por questão — a resposta do item contém este texto (sem diferenciar maiúsculas e acentos)
+          schema:
+            type: string
+        - name: answer_not_contains
+          in: query
+          description: Filtrar por questão — a resposta do item não contém este texto
+          schema:
+            type: string
         - name: from
           in: query
           required: true
@@ -4852,6 +4891,11 @@ components:
       properties:
         vehicle:
           $ref: "#/components/schemas/Vehicle"
+        open_nc_checklist_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Checklist mais recente do ativo que tem não conformidade aberta (destino de "Abrir checklist"); ausente quando não há
         health_score:
           type: integer
           minimum: 0
