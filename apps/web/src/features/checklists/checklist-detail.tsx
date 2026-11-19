@@ -24,7 +24,7 @@ import { describeItemValue, partItemRows } from "./item-value";
 import { openPdfInNewTab } from "./open-pdf";
 import { PartItemsTable } from "./part-items-table";
 import { PhotoCarousel } from "./photo-carousel";
-import { headerEntries, itemDefsFrom, mediaKind } from "./template-labels";
+import { headerEntries, itemDefsFrom, mediaKind, mediaOnlyGroups } from "./template-labels";
 import { ResponsibleCell } from "./responsible";
 import { ChecklistOrdersList } from "../modulos/os/os-links";
 
@@ -91,6 +91,7 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
   const data = query.data;
   const checklist = data.checklist;
   const imagePhotos = data.photos.filter((photo) => mediaKind(photo.content_type) === "image");
+  const mediaGroups = mediaOnlyGroups(data.photos, new Set(data.items.map((item) => item.item_code)), templateSchema);
   const serviceOrders = checklist.service_order_codes ?? [];
   const syncedAt = checklist.synced_at ?? checklist.submitted_at;
 
@@ -207,6 +208,22 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
           )}
         </CardContent>
       </Card>
+
+      {mediaGroups.length > 0 ? (
+        <Card>
+          <CardHeader><CardTitle>Vídeos, arquivos e assinaturas</CardTitle></CardHeader>
+          <CardContent>
+            <ul className="divide-y">
+              {mediaGroups.map((group) => (
+                <li key={group.code} className="py-3 first:pt-0 last:pb-0">
+                  <p className="font-medium">{group.label}</p>
+                  <div className="mt-2"><ItemMedia itemCode={group.label} photos={group.files} /></div>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {serviceOrders.length > 0 ? (
         <Card>

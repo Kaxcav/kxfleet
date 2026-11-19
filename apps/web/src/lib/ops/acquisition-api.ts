@@ -253,6 +253,8 @@ export const acquisitionApi = {
   movePhase: (id: string, phase: AcqPhase) => requestOpsStrict<unknown>(`${base(id)}/phase`, json("POST", { phase })),
   invites: (id: string) => requestOpsStrict<{ items: AcqInvite[] }>(`${base(id)}/invites`),
   createInvite: (id: string, supplierName: string) => requestOpsStrict<AcqInvite>(`${base(id)}/invites`, json("POST", { supplier_name: supplierName })),
+  /** Gera outro link para o convite; o anterior deixa de abrir. É a única resposta, além da criação, que traz o link inteiro. */
+  reissueInviteLink: (inviteId: string) => requestOpsStrict<{ token: string; path: string }>(`/ops/acquisition-invites/${encodeURIComponent(inviteId)}/reissue-link`, json("POST")),
   revokeInvite: (inviteId: string) => requestOpsStrict<unknown>(`/ops/acquisition-invites/${encodeURIComponent(inviteId)}/revoke`, json("POST")),
   submitQuote: (id: string, input: AcqQuoteInput) => requestOpsStrict<unknown>(`${base(id)}/quotes`, json("POST", input)),
   addItem: (id: string, input: { name: string; sku: string; quantity: number; reference_price: number }) => requestOpsStrict<unknown>(`${base(id)}/items`, json("POST", input)),

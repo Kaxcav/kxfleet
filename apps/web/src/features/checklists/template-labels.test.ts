@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Schema } from "../shared/api";
 import { describeItemValue } from "./item-value";
-import { documentLabel, headerEntries, itemDefsFrom, mediaKind } from "./template-labels";
+import { documentLabel, headerEntries, itemDefsFrom, mediaKind, mediaOnlyGroups } from "./template-labels";
 
 const schema = {
   sections: [{ code: "s", label: "S", items: [
@@ -70,5 +70,23 @@ describe("mídia por tipo de conteúdo", () => {
       expect(documentLabel(type)).toBe(label);
       expect(["pdf", "document"]).toContain(mediaKind(type));
     }
+  });
+});
+
+describe("mídia de questões sem linha em Respostas", () => {
+  const form = { sections: [{ code: "s", label: "S", items: [
+    { code: "video", label: "Vídeo da volta no veículo", type: "video" },
+    { code: "crlv", label: "Anexar CRLV", type: "attachment" },
+    { code: "freio", label: "Freio", type: "ok_nok" },
+  ] }] } as unknown as Schema["TemplateSchema"];
+  const file = (item_code: string | null, content_type: string) => ({ item_code, content_type });
+
+  it("agrupa vídeo, arquivo e assinatura pela questão, na ordem do formulário", () => {
+    const groups = mediaOnlyGroups([file("crlv", "application/pdf"), file("video", "video/mp4"), file("assinatura_x", "image/png")], new Set(["freio"]), form);
+    expect(groups.map((group) => group.label)).toEqual(["Vídeo da volta no veículo", "Anexar CRLV", "Assinatura x"]);
+    expect(groups[0]?.files).toHaveLength(1);
+  });
+  it("deixa de fora fotos, arquivo sem questão e mídia de questão que já aparece em Respostas", () => {
+    expect(mediaOnlyGroups([file("video", "image/jpeg"), file(null, "video/mp4"), file("freio", "video/mp4")], new Set(["freio"]), form)).toEqual([]);
   });
 });

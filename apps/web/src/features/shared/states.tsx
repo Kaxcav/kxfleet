@@ -40,7 +40,20 @@ export function FreshnessWarning({ seconds }: { seconds: number }) {
 
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return MISSING_VALUE;
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return MISSING_VALUE;
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(date);
 }
-export function formatDate(value: string): string { return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`)); }
+/**
+ * Só o dia. Aceita o dia sem hora ("2026-11-18", mostrado como está, sem mudar de fuso) e também uma
+ * data com hora (mostrada no dia local). Valor que não é data vira o traço de "sem dado": formatar uma
+ * data inválida lança erro e derrubava a ação inteira (era o que quebrava "Imprimir O.S.").
+ */
+export function formatDate(value: string | null | undefined): string {
+  if (!value) return MISSING_VALUE;
+  const dayOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(dayOnly ? `${value}T00:00:00Z` : value);
+  if (Number.isNaN(date.getTime())) return MISSING_VALUE;
+  return new Intl.DateTimeFormat("pt-BR", dayOnly ? { dateStyle: "short", timeZone: "UTC" } : { dateStyle: "short" }).format(date);
+}
 export function formatNumber(value: number): string { return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value); }

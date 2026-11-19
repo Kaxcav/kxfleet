@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy, ExternalLink, Plus } from "lucide-react";
+import { Copy, ExternalLink, Plus, RefreshCw } from "lucide-react";
 import {
   Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog, DialogContent, DialogDescription, DialogFooter,
   DialogHeader, DialogTitle, EmptyState, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -47,7 +47,13 @@ function InvitesCard({ detail, editable }: { detail: AcqDetail; editable: boolea
   const invites = useInvites(detail.id, true);
   const [name, setName] = useState("");
   const [revoking, setRevoking] = useState<{ id: string; supplier: string } | null>(null);
-  const create = useAcqAction(detail.id, (supplier: string) => acquisitionApi.createInvite(detail.id, supplier), { success: "Convite criado. Cada distribuidor recebe o seu próprio link.", error: "Não foi possível criar o convite." }, () => { setName(""); void invites.refetch(); });
+  const [reissuing, setReissuing] = useState<{ id: string; supplier: string } | null>(null);
+  // O servidor guarda só o resumo do código do link: o link inteiro vem uma única vez, na resposta de
+  // quem cria o convite ou gera outro link. A lista de convites nunca o traz, então ele fica guardado aqui.
+  const [tokens, setTokens] = useState<Record<string, string>>({});
+  const remember = (id: string, token: string) => { if (token) setTokens((previous) => ({ ...previous, [id]: token })); };
+  const create = useAcqAction(detail.id, async (supplier: string) => { const invite = await acquisitionApi.createInvite(detail.id, supplier); remember(invite.id, invite.token); return invite; }, { success: "Convite criado. Copie o link agora: ele só aparece inteiro enquanto esta tela estiver aberta.", error: "Não foi possível criar o convite." }, () => { setName(""); void invites.refetch(); });
+  const reissue = useAcqAction(detail.id, async (value: { id: string; supplier: string }) => { const issued = await acquisitionApi.reissueInviteLink(value.id); remember(value.id, issued.token); return issued; }, { success: "Link novo gerado. O anterior deixou de abrir.", error: "Não foi possível gerar outro link." }, () => { setReissuing(null); void invites.refetch(); });
   const revoke = useAcqAction(detail.id, (value: { id: string; supplier: string }) => acquisitionApi.revokeInvite(value.id), { success: "Convite cancelado. Aquele link deixou de abrir.", error: "Não foi possível cancelar o convite." }, () => { setRevoking(null); void invites.refetch(); });
   const copy = (token: string) => {
     const link = supplierQuoteLink(window.location.origin, token);
@@ -62,17 +68,25 @@ function InvitesCard({ detail, editable }: { detail: AcqDetail; editable: boolea
       </form> : null}
       {invites.isPending ? <p role="status" className="mt-4 text-sm text-muted-foreground">Carregando convites…</p> : invites.error ? <p role="alert" className="mt-4 text-sm text-destructive">Não foi possível carregar os convites. <Button size="xs" variant="outline" onClick={() => void invites.refetch()}>Tentar novamente</Button></p>
         : (invites.data?.items ?? []).length === 0 ? <p className="mt-4 text-sm text-muted-foreground">Nenhum distribuidor convidado ainda.</p>
-        : <ul className="mt-4 space-y-2">{(invites.data?.items ?? []).map((invite) => <li key={invite.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
-          <div className="min-w-0"><strong className="text-sm">{invite.supplier_name}</strong>{invite.revoked ? <Badge className="ml-2" variant="outline">Cancelado</Badge> : null}
-            {invite.revoked ? null : <code className="mt-1 block break-all font-mono text-xs text-muted-foreground">{supplierQuoteLink(window.location.origin, invite.token)}</code>}</div>
-          {invite.revoked ? null : <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={() => copy(invite.token)}><Copy aria-hidden="true" />Copiar link</Button>
-            <Button size="sm" variant="outline" asChild><a href={supplierQuoteLink(window.location.origin, invite.token)} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Abrir</a></Button>
-            {editable ? <Button size="sm" variant="ghost" onClick={() => setRevoking({ id: invite.id, supplier: invite.supplier_name })}>Cancelar convite</Button> : null}
-          </div>}
-        </li>)}</ul>}
+        : <ul className="mt-4 space-y-2">{(invites.data?.items ?? []).map((invite) => {
+          const token = tokens[invite.id] || invite.token;
+          return <li key={invite.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+            <div className="min-w-0"><strong className="text-sm">{invite.supplier_name}</strong>{invite.revoked ? <Badge className="ml-2" variant="outline">Cancelado</Badge> : null}
+              {invite.revoked ? null : token
+                ? <code className="mt-1 block break-all font-mono text-xs text-muted-foreground">{supplierQuoteLink(window.location.origin, token)}</code>
+                : <p className="mt-1 text-xs text-muted-foreground">O link inteiro só aparece na hora em que é gerado. Para enviar de novo a este distribuidor, gere outro link.</p>}</div>
+            {invite.revoked ? null : <div className="flex flex-wrap gap-2">
+              {token ? <>
+                <Button size="sm" variant="outline" onClick={() => copy(token)}><Copy aria-hidden="true" />Copiar link</Button>
+                <Button size="sm" variant="outline" asChild><a href={supplierQuoteLink(window.location.origin, token)} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Abrir</a></Button>
+              </> : editable ? <Button size="sm" variant="outline" onClick={() => setReissuing({ id: invite.id, supplier: invite.supplier_name })}><RefreshCw aria-hidden="true" />Gerar novo link</Button> : null}
+              {editable ? <Button size="sm" variant="ghost" onClick={() => setRevoking({ id: invite.id, supplier: invite.supplier_name })}>Cancelar convite</Button> : null}
+            </div>}
+          </li>;
+        })}</ul>}
     </CardContent>
     {revoking ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setRevoking(null); }} title={`Cancelar o convite de ${revoking.supplier}?`} description="O link enviado a esse distribuidor deixa de abrir. As propostas que ele já enviou continuam na comparação." confirmLabel="Cancelar convite" cancelLabel="Voltar" pending={revoke.isPending} onConfirm={() => revoke.mutate(revoking)} /> : null}
+    {reissuing ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setReissuing(null); }} tone="default" title={`Gerar outro link para ${reissuing.supplier}?`} description="O link que esse distribuidor já recebeu deixa de abrir. Envie o novo a ele. As propostas que ele já enviou continuam na comparação." confirmLabel="Gerar novo link" cancelLabel="Voltar" pending={reissue.isPending} onConfirm={() => reissue.mutate(reissuing)} /> : null}
   </Card>;
 }
 

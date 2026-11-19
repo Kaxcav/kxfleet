@@ -31,14 +31,34 @@ export function errorFrom(status: number, error: unknown): ApiError {
   return new ApiError(status);
 }
 
+/**
+ * Códigos de 401 que NÃO significam sessão encerrada: a pessoa continua logada, só errou (ou deixou em
+ * branco) a senha que confirma uma ação, como publicar na Central de controle. Tratar esses como
+ * sessão caída mandava a pessoa para a tela de entrada sem nenhuma explicação.
+ */
+const CONFIRMATION_CODES = new Set(["invalid_credentials", "reauth_required"]);
+
+/** Um 401 derruba a sessão na tela só quando o servidor não reconhece quem chama. */
+export async function sessionEnded(response: Response): Promise<boolean> {
+  if (response.status !== 401 || response.url.includes("/auth/login")) return false;
+  try {
+    // O servidor manda o código no fim de `type` ("urn:kxfleet:invalid_credentials"); não há campo `code`.
+    const problem = await response.clone().json() as { type?: unknown } | null;
+    const code = typeof problem?.type === "string" ? problem.type.slice(problem.type.lastIndexOf(":") + 1) : "";
+    return !CONFIRMATION_CODES.has(code);
+  } catch {
+    return true; // 401 sem corpo legível: trata como sessão encerrada, que é o caso comum
+  }
+}
+
 const middleware: Middleware = {
   onRequest({ request }) {
     if (activeTenantId && !request.url.includes("/auth/")) request.headers.set("X-Tenant-Id", activeTenantId);
     if (csrfToken && request.method !== "GET" && request.method !== "HEAD") request.headers.set("X-CSRF-Token", csrfToken);
     return request;
   },
-  onResponse({ response }) {
-    if (response.status === 401 && !response.url.includes("/auth/login")) unauthorizedListener?.();
+  async onResponse({ response }) {
+    if (await sessionEnded(response)) unauthorizedListener?.();
     return response;
   },
 };
