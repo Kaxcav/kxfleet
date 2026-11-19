@@ -725,6 +725,7 @@ type Nonconformity = {
   checklist_id: string;
   vehicle_id: string;
   item_code: string;
+  item_label?: string | undefined;
   nc_category_id?: (string | null) | undefined;
   nc_category_code?: string | undefined;
   severity: Severity;
@@ -1855,6 +1856,7 @@ const Nonconformity: z.ZodType<Nonconformity> = z
     checklist_id: z.string().uuid(),
     vehicle_id: z.string().uuid(),
     item_code: z.string(),
+    item_label: z.string().optional(),
     nc_category_id: z.string().uuid().nullish(),
     nc_category_code: z.string().optional(),
     severity: Severity,

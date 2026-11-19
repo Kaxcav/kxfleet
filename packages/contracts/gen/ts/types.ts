@@ -2392,6 +2392,8 @@ export interface components {
             /** Format: uuid */
             vehicle_id: string;
             item_code: string;
+            /** @description Enunciado da questão no formulário respondido (com acentos e pontuação). Ausente quando a versão do formulário não tem mais a questão; a tela usa então o código. */
+            item_label?: string;
             /** Format: uuid */
             nc_category_id?: string | null;
             nc_category_code?: string;

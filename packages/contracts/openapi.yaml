@@ -4650,6 +4650,9 @@ components:
           format: uuid
         item_code:
           type: string
+        item_label:
+          type: string
+          description: Enunciado da questão no formulário respondido (com acentos e pontuação). Ausente quando a versão do formulário não tem mais a questão; a tela usa então o código.
         nc_category_id:
           type: string
           format: uuid
