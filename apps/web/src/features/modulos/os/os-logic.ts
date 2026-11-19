@@ -228,6 +228,97 @@ export function validateNcResolutionNote(note: string): string | undefined {
   return note.trim().length > 0 ? undefined : "Informe como a não conformidade foi resolvida.";
 }
 
+export const NC_EMPTY_DRIVER_REPORT = "O motorista não descreveu o problema.";
+
+export interface NcChecklistItemLike {
+  item_code: string;
+  value_text?: string | null;
+  value_json?: Record<string, unknown> | null;
+  masked?: boolean;
+  confidential?: boolean;
+}
+
+export interface NcTemplateSchemaLike {
+  sections?: readonly {
+    items?: readonly {
+      code: string;
+      config?: {
+        appointments?: readonly { code: string; label: string }[];
+      } | null;
+    }[];
+  }[];
+}
+
+export interface NcOriginSummary {
+  driverReport?: string;
+  resolutionNote?: string;
+}
+
+/**
+ * Extrai da resposta da questão do checklist o relato que o motorista escreveu em "Descreva o problema"
+ * (tanto em `value_text` quanto nos apontamentos não conformes de `os_appointment`). Respostas sigilosas ficam de fora.
+ */
+export function extractNcDriverReport(
+  items: readonly NcChecklistItemLike[],
+  itemCode: string,
+  templateSchema?: NcTemplateSchemaLike,
+): string | undefined {
+  const item = items.find((entry) => entry.item_code === itemCode);
+  if (!item || item.masked || item.confidential) return undefined;
+
+  let configured: readonly { code: string; label: string }[] | undefined;
+  for (const section of templateSchema?.sections ?? []) {
+    const def = section.items?.find((candidate) => candidate.code === itemCode);
+    if (def?.config?.appointments) {
+      configured = def.config.appointments;
+      break;
+    }
+  }
+
+  const lines: string[] = [];
+  if (typeof item.value_text === "string" && item.value_text.trim() !== "") {
+    lines.push(item.value_text.trim());
+  }
+  if (item.value_json && typeof item.value_json === "object") {
+    const json = item.value_json;
+    if (typeof json.text === "string" && Object.keys(json).length === 1) {
+      if (json.text.trim() !== "") lines.push(json.text.trim());
+    } else {
+      if (Array.isArray(json.appointments)) {
+        for (const entry of json.appointments as unknown[]) {
+          if (typeof entry !== "object" || entry === null) continue;
+          const rec = entry as Record<string, unknown>;
+          if (rec.ok !== false) continue;
+          const note = typeof rec.note === "string" ? rec.note.trim() : "";
+          if (!note) continue;
+          const code = typeof rec.code === "string" ? rec.code : "";
+          const ownLabel = typeof rec.label === "string" ? rec.label.trim() : "";
+          const cfgLabel = configured?.find((ap) => ap.code === code)?.label.trim() ?? "";
+          const label = ownLabel || cfgLabel;
+          lines.push(label ? `${label}: ${note}` : note);
+        }
+      }
+      if (typeof json.description === "string" && json.description.trim() !== "") {
+        lines.push(json.description.trim());
+      }
+    }
+  }
+
+  return lines.length > 0 ? lines.join("\n") : undefined;
+}
+
+/** Monta o que a seção "NÃO CONFORMIDADE DE ORIGEM" exibe: relato do motorista e, só quando resolvida, "Como foi resolvida". */
+export function buildNcOriginSummary(
+  nc: Pick<Nonconformity, "item_code" | "status" | "note">,
+  items?: readonly NcChecklistItemLike[],
+  templateSchema?: NcTemplateSchemaLike,
+): NcOriginSummary {
+  const driverReport = items ? extractNcDriverReport(items, nc.item_code, templateSchema) : undefined;
+  const savedNote = nc.note?.trim();
+  const resolutionNote = nc.status === "resolved" && savedNote ? savedNote : undefined;
+  return { driverReport, resolutionNote };
+}
+
 /** Não conformidades abertas e sem O.S. do ativo escolhido. */
 export function filterAvailableNcs<T extends Pick<Nonconformity, "id" | "vehicle_id" | "status" | "work_order_id">>(
   ncs: readonly T[],

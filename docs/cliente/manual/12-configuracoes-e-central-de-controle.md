@@ -56,12 +56,12 @@ Nenhuma mudança afeta os usuários na hora do clique: cada alteração entra pr
 
 1. Abra **Configurações → Central de controle** e clique na aba **Módulos e funções** (ou **Aplicativo**).
 2. Se quiser filtrar a lista, digite no campo **Buscar** ou clique nos botões **Só desligadas** e **Só novas no HyperFleet** (use **Limpar filtros** para voltar a ver tudo).
-3. No cartão do item desejado, leia a linha **Ao desligar:** e clique no interruptor para mudar entre **Ligada** e **Desligada**. O cartão ganha o selo **Mudou neste rascunho**.
+3. No cartão do item desejado, leia a linha **Ao desligar:** e clique no interruptor para mudar entre **Ligada** e **Desligada**. O cartão ganha o selo **Mudou neste rascunho**. Funções que dependem de outra exibem no cartão `"Depende de <função>."` (e ficam bloqueadas com `"Depende de <função>, que está desligada."` quando a função principal está desligada); ao desligar a função principal, as dependentes acompanham e entram juntas no resumo e no **Histórico**.
 4. Confira a barra fixa de rascunho no rodapé da tela: se quiser desistir antes de aplicar, clique em **Descartar** e confirme em **Descartar rascunho**.
 5. Para aplicar as mudanças, clique em **Publicar** na barra de rascunho (ou em **Revisar e publicar** na aba **Visão geral**).
 6. Na janela **Publicar mudanças**, confira a lista de itens que serão desligados ou religados.
 7. Preencha o campo obrigatório **Por que você está fazendo esta mudança? *** com o motivo da alteração.
-8. Digite a senha da sua conta no campo **Sua senha** (se a sua conta entrar por login único, deixe em branco).
+8. Digite a senha da sua conta no campo **Sua senha** (se a sua conta entrar por login único, deixe em branco; se a senha for digitada errada, o aviso aparece dentro da própria janela sem encerrar a sessão nem perder o rascunho).
 9. Clique em **Publicar agora**.
 
 Depois de publicar, a nova versão entra em vigor na hora para toda a empresa. Os módulos desligados saem do menu lateral e da grade de **Configurações**; se alguém abrir o endereço de uma tela desligada, verá o aviso **Este módulo está desligado pela Central de controle** (com o botão **Abrir a Central de controle** para o administrador ou **Voltar para o Início** para os demais perfis). Para religar uma função, basta repetir os passos acima mudando o interruptor de volta para **Ligada** e publicar.
@@ -148,11 +148,11 @@ Você acessa esta tela em **Configurações → Histórico de ações** (exclusi
 
 Para consultar e filtrar o histórico:
 
-1. No quadro de filtros no topo, escolha uma opção em **Tipo de ação** (ou mantenha **Todas as ações**).
+1. No quadro de filtros no topo, escolha uma opção em **Tipo de ação** — todos os eventos aparecem em português claro, como **Formulário renomeado**, **Regra de alerta criada**, **Checklist respondido por link**, **Dado protegido visualizado com justificativa** e **Funções da empresa publicadas** — ou mantenha **Todas as ações**.
 2. Em **Usuário**, selecione uma pessoa específica (ou mantenha **Todos os usuários**).
 3. Se quiser recortar um período, preencha **Data inicial** e **Data final**.
 4. Clique em **Aplicar filtros** (ou clique em **Limpar filtros** para remover o recorte).
-5. Em cada registro listado, confira o nome da ação, a data e o horário, **Quem fez** e o endereço **IP**. Se precisar ver o detalhe do evento, clique em **Ver detalhes técnicos**; para carregar registros anteriores no fim da página, clique em **Ver ações mais antigas**.
+5. Em cada registro listado, confira o nome da ação e o tipo de registro em português (como **Formulário**, **Regra de alerta**, **Ativo** ou **Ordem de Serviço (O.S.)**), a data e o horário, **Quem fez** e o endereço **IP**. Se precisar ver o detalhe do evento, clique em **Ver detalhes técnicos**; para carregar registros anteriores no fim da página, clique em **Ver ações mais antigas**.
 
 ### Código de segurança de orçamentos
 

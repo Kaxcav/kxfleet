@@ -36,12 +36,12 @@ Para ajustar os limites da régua da sua empresa na aba **Frota** (exclusivo par
 
 Você acessa o cadastro de planos em **Preventiva**, clicando na aba **Planos**. Um plano de preventiva define qual revisão deve ser feita, a quais veículos ela se aplica, qual intervalo dispara o vencimento (por quilometragem, por dias ou por meses) e quais apontamentos e peças entram na ordem de serviço.
 
-Na aba **Planos**, você pode alternar a visualização entre **Lista** e **Modelos** (que agrupa os cartões por modelo de veículo) e filtrar pelo campo **Buscar plano ou modelo**. O plano vale para todos os ativos cujo tipo coincida com o **Tipo de ativo** escolhido (**Cavalo**, **Carreta** ou **Leve**, que abrange caminhões rígidos, vans e utilitários). Se o campo **Modelo de ativo (opcional)** estiver em branco, o plano vale para **Todos os modelos** daquele tipo; se estiver preenchido, vale apenas para os veículos cuja marca ou modelo contenha o texto informado.
+Na aba **Planos**, você pode alternar a visualização entre **Lista** e **Modelos** (que agrupa os cartões por modelo de veículo) e filtrar pelo campo **Buscar plano ou modelo**. O plano vale para todos os ativos cujo tipo coincida com o **Tipo de ativo** escolhido (**Cavalo**, **Carreta**, **Caminhão**, **Van**, **Utilitário** ou **Outro** — os mesmos tipos do cadastro de ativos; planos antigos gravados como **Leve** continuam abrindo e exibindo **Leve**). Se o campo **Modelo de ativo (opcional)** estiver em branco, o plano vale para **Todos os modelos** daquele tipo; se estiver preenchido, vale apenas para os veículos cuja marca ou modelo contenha o texto informado.
 
 Para criar um plano de preventiva (perfis gestor e administrador):
 
 1. Em **Preventiva**, abra a aba **Planos** e clique em **Novo plano**.
-2. Na janela **Novo Plano de Preventiva**, preencha o **Nome do plano** e escolha o **Tipo de ativo** (**Cavalo**, **Carreta** ou **Leve**).
+2. Na janela **Novo Plano de Preventiva**, preencha o **Nome do plano** e escolha o **Tipo de ativo** (**Cavalo**, **Carreta**, **Caminhão**, **Van**, **Utilitário** ou **Outro**).
 3. Se desejar, preencha a **Descrição** e o campo **Modelo de ativo (opcional)**.
 4. Na seção **Intervalo**, informe o **Valor** e escolha a **Unidade** (**KM**, **Dias** ou **Meses**).
 5. Caso a revisão vença por quilometragem e também por tempo (o que ocorrer primeiro), clique em **Adicionar outro intervalo** e preencha a segunda unidade.
@@ -64,14 +64,14 @@ Quando um ativo está como **Sem histórico de preventiva**, é preciso informar
 
 1. Na aba **Frota**, localize o ativo e clique em **Registrar última preventiva** na coluna **Ação**.
 2. Na janela **Registrar última preventiva**, preencha a **Data da última preventiva** (não pode ser uma data futura).
-3. Informe o **KM da última preventiva** (obrigatório quando o plano usa intervalo em **KM**, ou **KM da última preventiva (opcional)** nos planos somente por tempo).
-4. Clique em **Registrar**. O ativo passa a ser classificado na régua imediatamente.
+3. Informe o **KM da última preventiva** (obrigatório quando o plano usa intervalo em **KM**, ou **KM da última preventiva (opcional)** nos planos somente por tempo; o sistema recusa quilometragem maior que o **KM atual** do veículo).
+4. Clique em **Registrar**. O ativo passa a ser classificado na régua imediatamente (quando precisar retificar depois a data ou a quilometragem já lançada, clique em **Corrigir última preventiva** na coluna **Ação** e salve em **Salvar**).
 
 Para abrir uma O.S. preventiva a partir da aba **Frota** (perfis gestor e administrador):
 
 1. Na linha do ativo que já possui histórico, verifique a coluna **Ação**.
-2. Se o ativo ainda não tiver uma O.S. preventiva aberta, clique em **Criar nova O.S** e confirme na janela **Criar nova O.S de preventiva?** clicando em **Criar O.S.**.
-3. Se o ativo já tiver uma O.S. preventiva em aberto (o código aparece abaixo da **Situação**), clique em **Vincular a O.S existente** e confirme em **Vincular** para somar os apontamentos do plano à ordem já aberta.
+2. Se o plano daquela linha ainda não tiver uma O.S. preventiva aberta, clique em **Criar nova O.S** e confirme na janela **Criar nova O.S de preventiva?** clicando em **Criar O.S.**. O código da O.S. passa a aparecer abaixo da **Situação** só na linha desse plano.
+3. Se o mesmo ativo tiver outro plano com O.S. preventiva em aberto, a linha deste plano oferece, além de **Criar nova O.S**, o botão **Vincular a O.S existente**: confirme em **Vincular** para somar os apontamentos deste plano à ordem já aberta, em vez de abrir uma segunda.
 
 A nova ordem nasce na etapa **Aberta** nos módulos **Gestão diária** e **Serviços**, trazendo todos os apontamentos do plano, a indicação de item obrigatório e os nomes das peças vinculadas na descrição de cada apontamento.
 
@@ -83,7 +83,7 @@ Você também pode automatizar a varredura na aba **Calculador de Preventivas**:
 4. Em **Planos aplicados (na ordem)**, selecione os planos em **Adicionar plano** e ligue a chave **Abrir O.S. de preventiva para ativos vencidos** caso queira que o calculador abra as ordens automaticamente (até 50 ordens por execução).
 5. Escolha o **Tipo de análise** (**KM** ou **Tempo**).
 6. Clique em **Salvar alterações**.
-7. Na tabela de calculadores, clique em **Executar agora** para rodar a análise na hora ou em **Logs de Execução** para consultar o histórico por ativo.
+7. Na tabela de calculadores, clique em **Executar agora** para rodar a análise na hora (a execução fica identificada como manual, com o nome de quem disparou, tanto abaixo do nome do calculador quanto em **Logs de Execução**) ou clique em **Logs de Execução** para consultar o histórico por ativo e origem.
 
 Quando a O.S. preventiva é concluída — seja clicando em **Avançar para Concluída** em **Serviços**, movendo o cartão para a coluna de conclusão no **Kanban** em **Gestão diária**, ou quando a oficina externa finaliza o atendimento pelo link —, o HyperFleet grava automaticamente a data de conclusão e a quilometragem no histórico da preventiva daquele ativo. Com isso, o ciclo reinicia e o veículo volta para a situação **Em dia** na aba **Frota**.
 
@@ -121,8 +121,8 @@ Para escolher quais colunas ficam visíveis na tabela de **Peças**:
 Para cadastrar uma peça no catálogo (perfis gestor e administrador):
 
 1. Na aba **Peças**, clique em **Adicionar Peça**.
-2. Preencha os campos obrigatórios **Código (SKU) (obrigatório)** e **Nome (obrigatório)**.
-3. Informe **Categoria**, **Marca**, **Custo unitário (R$)**, **Prazo de entrega (horas)** e **Fornecedor**.
+2. Preencha os campos obrigatórios **Código (SKU) (obrigatório)** (se o código já estiver em uso, o sistema avisa qual SKU está repetido) e **Nome (obrigatório)**.
+3. Informe **Categoria**, **Marca**, **Custo unitário (R$)** (exibido e salvo com vírgula decimal, como `45,90`), **Prazo de entrega (horas)** e **Fornecedor**.
 4. Em **Curva da peça**, selecione **Curva A (pesa mais no custo)**, **Curva B** ou **Curva C**, e preencha se desejar o **Código da categoria de problema**.
 5. Clique em **Salvar peça**.
 
@@ -142,7 +142,7 @@ Para montar conjuntos padronizados na aba **Lista de peças** (perfis gestor e a
 Para solicitar e aprovar peças para um veículo na aba **Pedidos de peça** (perfis gestor e administrador):
 
 1. Clique em **Pedir peça** no topo da tela (ou em **Pedir esta peça** nos cartões de **Catálogo por categoria de problema**).
-2. Na janela **Pedir peça**, escolha a **Peça**, selecione o **Ativo** e informe a **Quantidade**.
+2. Na janela **Pedir peça**, escolha a **Peça**, pesquise o **Ativo** por placa ou número de frota em toda a frota e informe a **Quantidade** (valores menores que 1 são recusados com aviso no próprio campo).
 3. Clique em **Registrar pedido**.
 4. Abra a aba **Pedidos de peça**, onde você pode filtrar em **Filtrar pedidos por situação** (**Todas as situações**, **Pendente**, **Aprovada**, **Rejeitada** ou **Recebida**).
 5. Para um pedido **Pendente**, clique em **Aprovar** para autorizá-lo ou em **Rejeitar** (informando o **Motivo da rejeição** na janela **Rejeitar pedido**).

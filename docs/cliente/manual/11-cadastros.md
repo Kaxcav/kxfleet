@@ -10,7 +10,7 @@ Você acessa a frota pelo menu lateral, no grupo **Frota**, clicando em **Ativos
 
 A tela **Ativos** mostra o botão **Novo ativo**, o campo **Buscar ativo** (por placa ou número da frota) com o botão **Buscar**, o seletor **Filtrar por situação** (padrão **Todas as situações**, permitindo filtrar por **Ativo**, **Bloqueado**, **Em manutenção** ou **Inativo**) e os botões de visualização **Tabela** e **Cartões**:
 
-- Na visão **Tabela**, você conta com o campo **Pesquisar**, os seletores **Sem agrupamento**, **Linhas padrão** e **Configurar colunas (7/7)**, os botões **Exportar PDF**, **Exportar planilha (.xlsx)** e **Exportar CSV**, e as colunas **ID (Ex. Placa)**, **Nº da frota**, **Tipo de ativo**, **Modelo**, **Ano**, **Odômetro (km)** e **Situação**. Quando houver mais registros, clique em **Carregar mais ativos** no rodapé.
+- Na visão **Tabela**, você conta com o campo **Pesquisar**, os seletores **Sem agrupamento**, **Linhas padrão** e **Configurar colunas (7/7)**, os botões **Exportar PDF**, **Exportar planilha (.xlsx)** e **Exportar CSV**, e as colunas **ID (Ex. Placa)**, **Nº da frota**, **Tipo de ativo**, **Modelo**, **Ano**, **Odômetro (km)** e **Situação**. Quando há mais registros do que os já carregados, o rodapé avisa com "de mais de" (por exemplo, **Exibindo 1 - 20 de mais de 100**) e o botão **Próxima página** busca e mostra os seguintes. Enquanto houver mais a buscar, **Pesquisar**, os filtros de coluna e o agrupamento valem só para os registros já carregados, e a tabela avisa isso. Na visão **Cartões**, use **Carregar mais ativos** no fim da lista.
 - Na visão **Cartões**, cada veículo aparece em um quadro com placa, situação, **Modelo**, **Odômetro** e os atalhos **Editar** e **Imprimir QR**.
 
 Para cadastrar um veículo ou equipamento individualmente:
@@ -34,7 +34,7 @@ Para abrir a ficha completa de um veículo, clique sobre a linha dele na **Tabel
 
 ![Detalhe e saúde do ativo](imagens/ativos--detalhe.png)
 
-No topo da página aparecem a placa, a marca, o modelo, o ano, a situação atual e os botões **Editar**, **Imprimir QR** e **Bloquear** (ou **Liberar**). O conteúdo principal é dividido entre o quadro **Saúde do ativo**, três abas de histórico e o cartão lateral **Identificação**:
+No topo da página aparecem a placa, a marca, o modelo, o ano, a situação atual e os botões **Editar**, **Imprimir QR**, **Trocar código QR** e **Bloquear** (ou **Liberar**); **Trocar código QR**, **Bloquear** e **Liberar** aparecem para os perfis gestor e administrador. O conteúdo principal é dividido entre o quadro **Saúde do ativo**, três abas de histórico e o cartão lateral **Identificação**:
 
 - **Saúde do ativo**: exibe uma nota de 0 a 100 calculada a partir das pendências abertas do veículo, detalhando ao lado o que descontou pontos (como não conformidades altas, médias ou baixas abertas). Na parte inferior do quadro aparecem os contadores **Não conformidades abertas**, **Não conformidades críticas** e a data e hora do **Último checklist**.
 - Aba **Formulários**: apresenta o quadro **Checklists realizados** com todas as vistorias enviadas para este ativo, o resultado (**Aprovado**, **Aprovado com restrições** ou **Reprovado**), a contagem de problemas apontados e a data. Clique sobre o nome do checklist para abrir as respostas ou em **Ver mais** para carregar os anteriores.
@@ -56,7 +56,14 @@ Para imprimir o código QR do ativo:
 2. Clique no botão **Imprimir QR** no topo da ficha do ativo (ou no cartão do veículo na visão **Cartões** da tela **Ativos**).
 3. Na janela **Imprimir QR do ativo**, clique em **Imprimir QR** para enviar a etiqueta à impressora ou salvar em PDF pelo navegador, e depois clique em **Fechar**.
 
-> **Atenção.** O código QR impresso identifica o veículo na leitura por câmera e nos acessos rápidos de pátio. Embora o servidor possua operação para substituir e invalidar um código QR antigo, a tela do ativo ainda não traz o botão de troca do código QR no navegador; hoje a interface permite apenas consultar e reimprimir o código atual em **Imprimir QR**.
+Para trocar o código QR do ativo (por exemplo, quando a etiqueta foi perdida, danificada ou copiada; perfis gestor e administrador):
+
+1. Na ficha do ativo, clique em **Trocar código QR**, no topo da página.
+2. Leia a janela **Trocar o código QR de** (placa)**?**: o código atual deixa de funcionar na hora, a etiqueta colada no ativo precisará ser substituída e o aplicativo recebe o código novo na próxima sincronização.
+3. Clique em **Trocar código QR** para confirmar (ou em **Cancelar**).
+4. A janela **Imprimir QR do ativo** abre em seguida com o aviso **Etiqueta nova pronta para impressão**. Clique em **Imprimir QR**, cole a etiqueta nova no lugar da antiga e clique em **Fechar**.
+
+> **Atenção.** O código QR impresso identifica o veículo na leitura por câmera e nos acessos rápidos de pátio. Depois da troca, a etiqueta antiga não abre mais o ativo. A troca fica registrada na trilha de auditoria como **Código QR do ativo trocado**.
 
 ### Filiais, empresas, departamentos e setores
 
@@ -71,13 +78,13 @@ Para cadastrar ou editar uma filial na visão **Filiais**:
 1. Acesse **Configurações → Filiais** e mantenha selecionada a visão **Filiais (8)** (use o campo **Buscar filiais** para localizar por nome, código ou cidade, ou **Limpar busca** para remover o filtro).
 2. Clique no botão **Nova filial** (ou clique em **Editar** no cartão de uma filial existente).
 3. Na janela **Nova filial** (ou **Editar filial**), preencha o **Nome** e o **Código** da unidade (mínimo de 2 caracteres).
-4. Informe a **Cidade** e o **Estado (UF)** com duas letras.
+4. Informe a **Cidade** e escolha a sigla da unidade federativa no seletor **Estado (UF)** (ao editar uma filial, cidade e estado voltam separados cada um no seu campo; filiais antigas sem endereço trazem também **Não informado**).
 5. Selecione o **Fuso horário** da unidade (**Brasília (UTC-3)**, **Fernando de Noronha (UTC-2)**, **Manaus (UTC-4)**, **Cuiabá (UTC-4)**, **Campo Grande (UTC-4)**, **Porto Velho (UTC-4)** ou **Rio Branco (UTC-5)**).
 6. Clique em **Salvar filial** (ou em **Cancelar**).
 
 Para montar a hierarquia de **Empresas**, **Departamentos** e **Setores** na mesma tela:
 
-1. Clique em **Empresas (0)** no topo de **Filiais e setores**. No quadro **Nova empresa**, preencha **Nome da empresa** e **CNPJ** (clique em **Mais opções** se quiser informar **Nome fantasia (opcional)** e em **Menos opções** para recolher) e clique em **Adicionar empresa**.
+1. Clique em **Empresas (0)** no topo de **Filiais e setores**. No quadro **Nova empresa**, preencha **Nome da empresa** e **CNPJ** (com dígitos verificadores validados pelo sistema; clique em **Mais opções** se quiser informar **Nome fantasia (opcional)** e em **Menos opções** para recolher) e clique em **Adicionar empresa**.
 2. Clique em **Departamentos (0)**. No quadro **Novo departamento**, selecione a **Empresa**, preencha **Nome do departamento**, **Código do departamento**, **Grupo da Microsoft (opcional)** e **Gestor responsável**, marque ou desmarque **Permitir que este departamento veja dados protegidos (o acesso fica registrado)** e clique em **Criar departamento**. Os cartões criados indicam **Vê dados protegidos** ou **Só dados comuns**.
 3. Clique em **Setores (0)**. No quadro **Novo setor**, escolha o **Departamento**, preencha **Nome do setor** e **Código do setor**, selecione a **Filial** e a **Prioridade do setor** (**Alta**, com prazo de 15 minutos, ou **Média** e **Baixa**, com prazo de 30 minutos), marque se desejar **Exigir assinatura do motorista e do supervisor** e clique em **Criar setor**.
 4. Clique em **Resumo** para consultar a tabela **Resumo da estrutura**, que cruza **Empresa**, **CNPJ**, **Departamento**, **Setor**, **Filial**, **Grupo da Microsoft**, **Gestor responsável**, **Prioridade do setor** e **Pode ver dados protegidos**, permitindo filtrar e exportar em **Exportar PDF**, **Exportar planilha (.xlsx)** ou **Exportar CSV**.
@@ -88,7 +95,7 @@ O gerenciamento de contas fica em **Configurações → Usuários** (na seção 
 
 ![Tela de Usuários da empresa](imagens/usuarios.png)
 
-A tela **Usuários** exibe o botão **Convidar usuário**, o campo **Buscar usuários** com o botão **Buscar** e a alternância entre **Tabela** e **Cartões**. Na **Tabela** (que também oferece **Exportar PDF**, **Exportar planilha (.xlsx)**, **Exportar CSV** e **Configurar colunas (6/6)**), cada pessoa aparece com as colunas **Nome**, **E-mail**, **Situação** (**Ativo** ou **Suspenso**), **Perfil**, **Formulários do app** e **Ações** (com os botões **Acessos**, **Dados do motorista**, **Formulários do app** e **Suspender**).
+A tela **Usuários** exibe o botão **Convidar usuário**, o campo **Buscar usuários** com o botão **Buscar** e a alternância entre **Tabela** e **Cartões**. Na **Tabela** (que também oferece **Exportar PDF**, **Exportar planilha (.xlsx)**, **Exportar CSV** e **Configurar colunas (6/6)**), cada pessoa aparece com as colunas **Nome**, **E-mail**, **Situação** (**Ativo**, **Suspenso** ou **Convite pendente**), **Perfil**, **Formulários do app** e **Ações** (com os botões **Acessos**, **Dados do motorista**, **Formulários do app** e **Suspender**). Quem foi convidado e ainda não criou a conta aparece no topo da lista com a situação **Convite pendente** e o botão **Gerar novo link do convite**; os demais botões dessa linha ficam desligados até a pessoa criar a conta.
 
 Para convidar uma pessoa para a empresa:
 
@@ -99,7 +106,20 @@ Para convidar uma pessoa para a empresa:
 5. Caso a pessoa precise atuar em mais de uma filial específica ou acumular outro perfil, clique em **Adicionar acesso** e preencha a nova linha.
 6. Clique em **Enviar convite** (ou em **Cancelar**). Se o e-mail informado já tiver conta no HyperFleet, os novos acessos passam a valer na hora.
 
-> **Atenção.** O envio de e-mail não está ativo neste ambiente e a janela **Convidar usuário** não exibe o link do convite na tela. Quando você convida um e-mail que ainda não tem conta, o endereço de ativação (que abre a tela **Aceitar convite** para a pessoa preencher **Nome completo**, **Senha** de no mínimo 12 caracteres e **Confirmar senha** e clicar em **Criar conta e entrar**) fica registrado apenas no servidor. Neste ambiente, solicite o link de convite à equipe técnica ou adicione acessos a contas já existentes.
+Quando o envio de e-mail está ligado, a pessoa recebe o convite por e-mail e a tela mostra o aviso **Convite enviado para** (e-mail). Neste ambiente o envio de e-mail não está ligado, então, ao convidar um e-mail que ainda não tem conta, abre a janela **Link do convite**:
+
+1. Leia o quadro **Link pessoal — válido por 7 dias**: o link serve apenas para aquela pessoa criar a conta e definir a senha.
+2. Clique em **Copiar link** ao lado do campo **Endereço do convite** e envie o link para a pessoa pelo canal que preferir.
+3. Clique em **Concluir**. A pessoa aparece no topo da tabela com a situação **Convite pendente**.
+
+Ao abrir o link, a pessoa vê a tela **Aceitar convite**, preenche **Nome completo**, **Senha** (mínimo de 12 caracteres) e **Confirmar senha** e clica em **Criar conta e entrar**. A partir daí a situação passa a **Ativo**.
+
+Para gerar um link novo para um convite pendente (por exemplo, se o anterior se perdeu ou venceu):
+
+1. Na linha da pessoa com **Convite pendente**, clique em **Gerar novo link do convite**.
+2. Na janela **Link do convite**, clique em **Copiar link** e envie o link novo. O link anterior deixa de valer.
+
+> **Atenção.** O link do convite vale como senha provisória por 7 dias: envie apenas para a própria pessoa convidada.
 
 Para alterar o perfil ou as filiais de um usuário já cadastrado:
 
@@ -112,7 +132,7 @@ Para escolher quais formulários cada pessoa pode responder (**Formulários do a
 1. Na linha do usuário em **Configurações → Usuários**, clique no botão **Formulários do app**.
 2. Na janela **Formulários do app**, dentro de **Acesso**, marque uma das três opções:
    - **Todos os formulários**: libera todos os formulários ativos da empresa (opção padrão).
-   - **Somente os selecionados**: abre o campo **Buscar formulário por nome** e a lista de formulários ativos para você marcar quais aquele usuário receberá.
+   - **Somente os selecionados**: abre o campo **Buscar formulário por nome** e a lista de formulários publicados da empresa (rascunhos nunca publicados não entram, e formulários com o mesmo título exibem data ou versão para diferenciá-los) para você marcar quais aquele usuário receberá.
    - **Nenhum**: bloqueia a listagem de formulários no aplicativo para aquele usuário.
 3. Clique em **Salvar**. A coluna **Formulários do app** na tabela passa a exibir o resumo (**Todos**, **Nenhum** ou o número de formulários liberados). Usuários com perfil administrador ou gestor sempre enxergam todos os formulários.
 

@@ -24,7 +24,7 @@ Cada formulário pode ter no máximo uma versão publicada e um rascunho aberto 
 
 Quanto às permissões de acesso por perfil:
 
-- Somente o perfil **administrador** pode criar formulários, editar o rascunho, publicar versões, duplicar, importar de arquivo e arquivar formulários.
+- Somente o perfil **administrador** pode criar formulários, renomear, editar o rascunho, publicar versões, duplicar, importar de arquivo e arquivar formulários.
 - Os perfis **gestor** e **administrador** podem gerar, consultar e cancelar links de preenchimento (o **gestor** vinculado a filiais gera links apenas para os ativos das suas filiais).
 - Os perfis **condutor**, **vistoriador** e **consulta** apenas visualizam os modelos autorizados e não alteram configurações de formulários.
 
@@ -41,10 +41,10 @@ A tela **Formulários** apresenta os botões **Importar formulário** e **Novo f
 - **Título**: nome do formulário. Clique sobre o título para abrir o editor.
 - **Tipo**: categoria do modelo (Pré-viagem, Pós-viagem, Periódico ou Personalizado).
 - **Descrição**: resumo opcional da finalidade do formulário, configurado na aba **Detalhes** do editor.
-- **Última edição**: data e hora da alteração mais recente.
+- **Última edição**: data e hora da alteração mais recente (atualizada ao salvar rascunho, renomear ou publicar).
 - **Realizados (últimos 30 dias)**: quantidade de checklists respondidos com este formulário nos últimos 30 dias.
 - **Situação**: estado atual do modelo (**Rascunho**, **Publicado · versão 1** — acompanhado de **Com rascunho novo** quando há edição aberta — ou **Arquivado**).
-- **Ações**: botão de três pontos no final da linha com os comandos disponíveis para aquele formulário (**Editar**, **Gerar link de preenchimento**, **Links de preenchimento**, **Exportar**, **Duplicar** e **Arquivar**).
+- **Ações**: botão de três pontos no final da linha com os comandos disponíveis para aquele formulário (**Editar**, **Renomear**, **Gerar link de preenchimento**, **Links de preenchimento**, **Exportar** — dividido em "Exportar versão publicada" e "Exportar rascunho" quando há versão publicada e rascunho aberto ao mesmo tempo —, **Duplicar** e **Arquivar**).
 
 Para localizar rapidamente um modelo quando a lista é grande:
 
@@ -61,9 +61,17 @@ Somente um **administrador** pode criar um formulário novo. O cadastro começa 
 Siga estes passos para criar o formulário e abrir a área de montagem:
 
 1. Acesse **Configurações → Formulários** e clique no botão **Novo formulário**, no canto superior direito.
-2. Na janela **Novo formulário**, digite o título desejado no campo **Nome do formulário** (mínimo de 3 caracteres).
+2. Na janela **Novo formulário**, digite o título desejado no campo **Nome do formulário** (de 3 a 120 caracteres).
 3. Clique em **Próximo** (ou em **Cancelar** ou **Fechar** se quiser desistir).
 4. O HyperFleet cria o formulário com o tipo Personalizado, gera automaticamente o rascunho da versão 1 e abre o editor na aba **Questões**.
+
+### Renomear um formulário
+
+O **administrador** pode trocar o nome de qualquer formulário ativo (em rascunho ou publicado) sem perder o vínculo com as versões, os links de preenchimento ou os checklists já realizados:
+
+1. Em **Configurações → Formulários**, clique no botão de três pontos na coluna **Ações** do formulário desejado e escolha **Renomear** (ou, dentro do editor do formulário, clique no botão **Renomear** ao lado do título no topo da página).
+2. Na janela **Renomear formulário**, digite o novo título no campo **Nome do formulário** (de 3 a 120 caracteres).
+3. Clique em **Salvar** (ou em **Cancelar** para manter o nome atual).
 
 ### Adicionar seções e questões no editor
 
@@ -114,7 +122,7 @@ Usada para registrar medições, leituras de painel, valores monetários ou nota
 
 | Tipo de resposta | Como funciona na vistoria |
 |---|---|
-| **Numérico** | Aceita números inteiros. Permite configurar **Mínimo de caracteres** e **Máximo de caracteres**. |
+| **Numérico** | Aceita apenas números inteiros. Permite configurar **Mínimo de caracteres** e **Máximo de caracteres**. |
 | **Valores decimais** | Aceita números com casas decimais (como pressão ou espessura de sulco). |
 | **Moeda** | Registra um valor financeiro. |
 | **Horímetro** | Registra a leitura de horas trabalhadas do motor ou equipamento. |
@@ -131,7 +139,7 @@ No seletor **Tipo de resposta**, esses formatos aparecem divididos nos grupos **
 | **E-mail** | Pede um endereço de e-mail válido. |
 | **Ler etiqueta** | Registra o código de uma etiqueta ou código de barras (com **Mínimo de caracteres** e **Máximo de caracteres**). |
 | **Ler placa/chassi** | Identifica placa ou chassi, permitindo configurar **Mínimo de caracteres**, **Máximo de caracteres**, **Limite de arquivos**, **Quantidade mínima**, **Guia de enquadramento** e **Endereço (link) da imagem de exemplo**. |
-| **Selecionar placa** | Permite escolher uma placa cadastrada na frota. |
+| **Selecionar placa** | Pede uma placa brasileira válida (padrão antigo `ABC1234` ou Mercosul `ABC1D23`, convertendo para maiúsculas e sem hífen; no aplicativo, permite escolher da frota). |
 | **Data** | Pede apenas dia, mês e ano. Oferece a chave **Bloquear data anterior a hoje** e o campo **Janela máxima (dias a partir de hoje)**. |
 | **Data e hora** | Pede data completa e horário, também com **Bloquear data anterior a hoje** e **Janela máxima (dias a partir de hoje)**. |
 | **Hora** | Pede apenas o horário (horas e minutos). |
@@ -198,9 +206,9 @@ Quando você já tem uma relação de itens em uma planilha ou documento de text
 Você pode aproveitar perguntas ou seções inteiras e reorganizar a ordem do formulário a qualquer momento durante a edição do rascunho:
 
 1. **Duplicar uma questão**: clique no botão de três pontos (**Mais ações da questão**) no canto superior direito da questão e selecione **Duplicar**. Uma cópia idêntica é criada logo abaixo com a palavra `Cópia` acrescentada ao final do **Nome na tela**. (Itens dos tipos **Introdução** e **Conclusão** ficam com a opção **Duplicar** desabilitada, pois só pode existir um de cada por formulário.)
-2. **Duplicar uma seção inteira**: no canto superior direito do cartão da seção, clique no botão de duplicar seção (ícone de duas folhas ao lado da lixeira). A seção e todas as suas questões são copiadas logo abaixo com o sufixo `Cópia`. Os saltos internos entre perguntas da própria seção passam a apontar para as novas questões copiadas, enquanto saltos que apontavam para fora da seção são limpos com aviso na tela.
-3. **Reordenar questões ou seções**: clique e segure o botão de arrastar (ícone de seis pontos à esquerda do campo **Nome da seção na tela** ou **Nome na tela** da questão), arraste para a posição desejada — inclusive movendo uma questão de uma seção para outra — e solte.
-4. **Remover questão ou seção**: clique no botão da lixeira no canto superior direito da questão ou da seção. Se a questão ou seção já tiver dados preenchidos, confirme na janela clicando em **Remover**.
+2. **Duplicar uma seção inteira**: no canto superior direito do cartão da seção, clique no botão de duplicar seção (ícone de duas folhas ao lado da lixeira) ou abra o menu de três pontos da seção e escolha **Duplicar seção**. A seção e todas as suas questões são copiadas logo abaixo com o sufixo `Cópia`, exceto itens de **Introdução** e **Conclusão** (pois o formulário só pode ter um de cada — o cartão copiado exibe o aviso **Atenção na seção duplicada**, com o botão **Entendi**). Os saltos internos entre perguntas da própria seção passam a apontar para as novas questões copiadas, enquanto saltos que apontavam para fora da seção são limpos com aviso na tela.
+3. **Reordenar questões ou seções**: clique e segure o botão de arrastar (ícone de seis pontos à esquerda do campo **Nome da seção na tela** ou **Nome na tela** da questão), arraste para a posição desejada — inclusive movendo uma questão de uma seção para outra — e solte. Pelo teclado, navegue com Tab até o botão de seis pontos, pressione Espaço, use as setas para cima e para baixo até a posição desejada e pressione Espaço novamente para soltar (Esc cancela). Você também pode abrir o menu de três pontos da questão (**Mais ações da questão**) ou da seção e clicar em **Mover para cima** ou **Mover para baixo**.
+4. **Remover questão ou seção**: clique no botão da lixeira no canto superior direito da questão ou da seção (ou escolha **Remover seção** no menu de três pontos da seção). Se a questão ou seção já tiver dados preenchidos, confirme na janela clicando em **Remover**.
 
 ### Salvar rascunho, publicar e criar o próximo rascunho
 
@@ -248,15 +256,15 @@ Para duplicar um formulário dentro da mesma empresa:
 Para exportar um formulário para um arquivo no seu computador:
 
 1. Acesse **Configurações → Formulários**.
-2. Clique no botão de três pontos na coluna **Ações** do formulário desejado e selecione **Exportar**.
-3. O navegador baixa o arquivo contendo todas as seções, questões e configurações da versão mais recente do formulário (o rascunho atual, se houver, ou a versão publicada), removendo automaticamente qualquer identificação interna da empresa de origem.
+2. Clique no botão de três pontos na coluna **Ações** do formulário desejado: se ele tiver apenas uma versão (só rascunho ou só publicada), clique em **Exportar**; se tiver ao mesmo tempo versão publicada e rascunho aberto, escolha entre "Exportar versão publicada (v1)" e "Exportar rascunho (v2)".
+3. O navegador baixa o arquivo com o número da versão e a indicação de rascunho no nome (por exemplo, `Checklist diário - v1.formulario.json` ou `Checklist diário - v2 (rascunho).formulario.json`), removendo qualquer identificação interna da empresa de origem, e o aviso na tela confirma qual versão foi exportada.
 
 Para importar um formulário a partir de um arquivo:
 
 1. Na empresa onde o formulário será cadastrado, acesse **Configurações → Formulários**.
 2. Clique no botão **Importar formulário**, no canto superior direito.
 3. Selecione no seu computador o arquivo exportado pelo HyperFleet (limite de 2 MB).
-4. O sistema valida a estrutura do arquivo, cria o novo formulário sempre em situação de **Rascunho** (nunca publica direto) e abre o editor para você conferir categorias de não conformidade e eventuais pendências antes de clicar em **Salvar e publicar**.
+4. O sistema valida a estrutura do arquivo, cria o novo formulário sempre em situação de **Rascunho** (nunca publica direto) e abre o editor para você conferir categorias de não conformidade e eventuais pendências antes de clicar em **Salvar e publicar**. Se já existir um formulário ativo com o mesmo título na empresa, o novo recebe `(importado)` ao final do nome — ou `(importado 2)`, `(importado 3)` e assim por diante, respeitando o limite de 120 caracteres — e o aviso na tela informa o nome atribuído.
 
 > **Atenção.** A duplicação e a importação criam o registro do formulário e em seguida gravam as questões do rascunho. Se a conexão cair exatamente entre essas etapas, o formulário pode aparecer na lista sem questões; nesse caso, o próprio aviso na tela orienta você a abrir o formulário no editor ou arquivá-lo e repetir a operação.
 
@@ -292,7 +300,7 @@ Para gerar um novo link de preenchimento:
 
 > **Atenção.** O envio de e-mail não funciona neste ambiente: o sistema não dispara o link nem códigos de verificação por e-mail. Por isso, copie sempre o link direto da tela **Link criado** e deixe a chave **Exigir código por e-mail** desligada ao gerar o link.
 
-Cada link gerado vale para uma única resposta do ativo selecionado. Quando o destinatário abre o link no navegador, informa seu nome, responde uma questão por tela ao longo do caminho do formulário, assina na tela (quando **Exigir assinatura ao finalizar** está ligada) e finaliza o envio, o link muda para a situação **Respondido** e o checklist passa a aparecer imediatamente em **Dados da operação**.
+Cada link gerado vale para uma única resposta do ativo selecionado. Quando o destinatário abre o link no navegador, informa seu nome, responde às questões conforme a **Apresentação** definida na aba **Detalhes** (**Por seções**, com todas as perguntas da seção na mesma tela, ou **Uma questão por tela**), assina na tela (quando **Exigir assinatura ao finalizar** está ligada) e finaliza o envio, o link muda para a situação **Respondido** e o checklist passa a aparecer imediatamente em **Dados da operação**.
 
 Para consultar os links já criados ou cancelar um link ainda aberto:
 

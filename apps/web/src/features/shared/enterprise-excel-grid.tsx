@@ -63,10 +63,20 @@ import {
 } from "../../lib/enterprise-lgpd";
 import { buildXlsx, XLSX_MIME_TYPE } from "../../lib/xlsx-writer";
 import { MISSING_VALUE, plural } from "./labels";
-import { clampPage, DEFAULT_PAGE_SIZE, EMPTY_TABLE_TEXT, pageSlice, PAGE_SIZES, rangeLabel, totalPages } from "./table-format";
-
-/** Valor interno (não aparece na tela) usado para filtrar colunas protegidas. */
-const PROTECTED_KEY = "[protegido]";
+import {
+  countActiveRowFilters,
+  decideGridAdvance,
+  gridFooterRangeLabel,
+  gridPageIndicator,
+  isColumnExportable,
+  isColumnFilterable,
+  isColumnGroupable,
+  isColumnSortable,
+  loadedRowsScopeNotice,
+  nextPageButtonTitle,
+  prevPageButtonTitle,
+} from "./enterprise-grid-logic";
+import { clampPage, DEFAULT_PAGE_SIZE, EMPTY_TABLE_TEXT, pageSlice, PAGE_SIZES } from "./table-format";
 
 export interface EnterpriseExcelGridColumn<Row> extends EnterpriseGridColumn<Row> {
   renderCell?: (row: Row) => ReactNode;
@@ -74,6 +84,12 @@ export interface EnterpriseExcelGridColumn<Row> extends EnterpriseGridColumn<Row
   getExportValue?: (row: Row) => string | number | boolean | null | undefined;
   /** Define se a coluna entra nas exportações (padrão: true, exceto coluna de ações). */
   exportable?: boolean;
+  /** Define se a coluna pode ser ordenada (padrão: true, exceto coluna de ações e colunas protegidas). */
+  sortable?: boolean;
+  /** Define se a coluna pode ser filtrada (padrão: true, exceto coluna de ações e colunas protegidas). */
+  filterable?: boolean;
+  /** Define se a coluna entra em "Agrupar por" (padrão: segue colunas ordenáveis e filtráveis, exceto ações e protegidas). */
+  groupable?: boolean;
   numericSummary?: "sum" | "avg" | "count";
 }
 
@@ -133,10 +149,6 @@ function resolveColumnDisplayText<Row>(col: EnterpriseExcelGridColumn<Row>, row:
   return val === null || val === undefined || val === "" ? MISSING_VALUE : String(val);
 }
 
-function isColumnExportable<Row>(col: EnterpriseExcelGridColumn<Row>): boolean {
-  return col.exportable !== false && col.key !== "actions";
-}
-
 function normalizeExportFilename(name: string): string {
   return (
     name
@@ -172,6 +184,12 @@ export interface EnterpriseExcelGridProps<Row> {
   defaultGroupByKey?: string;
   emptyMessage?: string;
   extraToolbarActions?: ReactNode;
+  /** Indica que ainda existem mais registros no servidor além dos já carregados em `rows`. */
+  hasMore?: boolean;
+  /** Indica que uma busca por mais registros está em andamento. */
+  loadingMore?: boolean;
+  /** Pede mais registros ao servidor ao avançar na última página carregada. */
+  onLoadMore?: () => unknown;
 }
 
 interface SortRule {
@@ -190,6 +208,9 @@ export function EnterpriseExcelGrid<Row>({
   defaultGroupByKey = "none",
   emptyMessage = EMPTY_TABLE_TEXT,
   extraToolbarActions,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
 }: EnterpriseExcelGridProps<Row>) {
   const { state, setDensity } = useEnterpriseStore();
   const [globalSearch, setGlobalSearch] = useState("");
@@ -213,12 +234,12 @@ export function EnterpriseExcelGrid<Row>({
   const uniqueValuesByColumn = useMemo(() => {
     const map: Record<string, string[]> = {};
     for (const col of columns) {
+      if (!isColumnFilterable(col)) {
+        map[col.key] = [];
+        continue;
+      }
       const set = new Set<string>();
       for (const row of rows) {
-        if (col.confidential) {
-          set.add(PROTECTED_KEY);
-          continue;
-        }
         set.add(resolveColumnDisplayText(col, row));
       }
       map[col.key] = Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
@@ -232,22 +253,23 @@ export function EnterpriseExcelGrid<Row>({
     return rows.filter((row) => {
       if (q) {
         const matchesGlobal = visibleColumns.some((col) => {
-          if (col.confidential) return false; // Never leak confidential values via search inference
+          if (!isColumnFilterable(col)) return false; // Colunas protegidas, de seleção ou de ações não entram na busca
           return resolveColumnDisplayText(col, row).toLowerCase().includes(q);
         });
         if (!matchesGlobal) return false;
       }
 
       for (const col of columns) {
+        if (!isColumnFilterable(col)) continue;
         const excluded = columnExcludedValues[col.key];
-        const colValue = col.confidential ? PROTECTED_KEY : resolveColumnDisplayText(col, row);
+        const colValue = resolveColumnDisplayText(col, row);
 
         if (excluded && excluded.includes(colValue)) {
           return false;
         }
 
         const subSearch = (columnSearchText[col.key] ?? "").trim().toLowerCase();
-        if (subSearch && !col.confidential) {
+        if (subSearch) {
           if (!colValue.toLowerCase().includes(subSearch)) {
             return false;
           }
@@ -264,7 +286,7 @@ export function EnterpriseExcelGrid<Row>({
     copy.sort((a, b) => {
       for (const rule of sortRules) {
         const col = columns.find((c) => c.key === rule.key);
-        if (!col || col.confidential) continue;
+        if (!col || !isColumnSortable(col)) continue;
         const va = col.getValue(a);
         const vb = col.getValue(b);
         if (va === vb) continue;
@@ -291,7 +313,7 @@ export function EnterpriseExcelGrid<Row>({
   const groupedRows = useMemo(() => {
     if (!groupByKey || groupByKey === "none") return null;
     const groupCol = columns.find((c) => c.key === groupByKey);
-    if (!groupCol || groupCol.confidential) return null;
+    if (!groupCol || !isColumnGroupable(groupCol)) return null;
     const groups = new Map<string, Row[]>();
     for (const row of pageRows) {
       const raw = resolveColumnExportValue(groupCol, row);
@@ -304,6 +326,8 @@ export function EnterpriseExcelGrid<Row>({
   }, [groupByKey, pageRows, columns]);
 
   const toggleSort = (colKey: string, multi: boolean) => {
+    const col = columns.find((c) => c.key === colKey);
+    if (!col || !isColumnSortable(col)) return;
     setPage(1);
     setSortRules((prev) => {
       const existing = prev.find((r) => r.key === colKey);
@@ -417,11 +441,85 @@ export function EnterpriseExcelGrid<Row>({
         ? "px-4 py-3.5 text-sm"
         : "px-3 py-2.5 text-xs sm:text-sm";
 
-  const activeFilterCol = columns.find((c) => c.key === activeFilterColKey) ?? null;
-  const activeFilterCount =
-    Object.values(columnExcludedValues).reduce((acc, arr) => acc + (arr.length > 0 ? 1 : 0), 0) +
-    Object.values(columnSearchText).reduce((acc, txt) => acc + (txt.trim() ? 1 : 0), 0) +
-    (globalSearch.trim() ? 1 : 0);
+  const activeFilterCol = useMemo(() => {
+    if (!activeFilterColKey) return null;
+    const found = columns.find((c) => c.key === activeFilterColKey) ?? null;
+    if (!found) return null;
+    if (!isColumnFilterable(found) && !found.confidential) return null;
+    return found;
+  }, [activeFilterColKey, columns]);
+
+  const activeFilterCount = countActiveRowFilters({
+    globalSearch,
+    columnSearchText,
+    columnExcludedValues,
+  });
+
+  const scopeNotice = loadedRowsScopeNotice({
+    hasMore,
+    loadedCount: rows.length,
+    state: {
+      globalSearch,
+      columnSearchText,
+      columnExcludedValues,
+      groupByKey,
+      sortRulesCount: sortRules.length,
+    },
+  });
+
+  const advanceDecision = decideGridAdvance({
+    currentPage,
+    pageSize,
+    filteredCount: sortedRows.length,
+    hasMore,
+    loadingMore,
+    canLoadMore: Boolean(onLoadMore),
+  });
+
+  const handleNextPage = async () => {
+    if (!advanceDecision.canAdvance) return;
+    if (!advanceDecision.shouldLoadMore || !onLoadMore) {
+      setPage(advanceDecision.targetPage);
+      return;
+    }
+    const prevPage = currentPage;
+    setPage(advanceDecision.targetPage);
+    try {
+      const result = await onLoadMore();
+      if (
+        result &&
+        typeof result === "object" &&
+        "isError" in result &&
+        (result as { isError?: unknown }).isError === true
+      ) {
+        setPage(prevPage);
+      }
+    } catch {
+      setPage(prevPage);
+    }
+  };
+
+  const footerRangeText = gridFooterRangeLabel({
+    currentPage,
+    pageSize,
+    filteredCount: sortedRows.length,
+    hasMore,
+    hasRowFilter: activeFilterCount > 0,
+  });
+
+  const pageIndicatorText = gridPageIndicator({
+    currentPage,
+    pageSize,
+    filteredCount: sortedRows.length,
+    hasMore,
+  });
+
+  const prevTitle = prevPageButtonTitle(currentPage);
+  const nextTitle = nextPageButtonTitle({
+    canAdvance: advanceDecision.canAdvance,
+    shouldLoadMore: advanceDecision.shouldLoadMore,
+    loadingMore,
+  });
 
   const renderDataRow = (row: Row, rowIndex: number) => {
     const rowId = getRowId(row, rowIndex);
@@ -562,7 +660,7 @@ export function EnterpriseExcelGrid<Row>({
               <SelectContent>
                 <SelectItem value="none">Sem agrupamento</SelectItem>
                 {columns
-                  .filter((c) => !c.confidential)
+                  .filter((c) => isColumnGroupable(c))
                   .map((col) => (
                     <SelectItem key={col.key} value={col.key}>
                       Agrupar: {col.label}
@@ -613,6 +711,30 @@ export function EnterpriseExcelGrid<Row>({
             </Button>
           )}
         </div>
+
+        {scopeNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground"
+          >
+            <span>{scopeNotice}</span>
+            {onLoadMore && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-6 px-2 text-xs"
+                disabled={loadingMore}
+                onClick={() => {
+                  void onLoadMore();
+                }}
+              >
+                {loadingMore ? "Carregando mais…" : "Carregar mais"}
+              </Button>
+            )}
+          </div>
+        )}
 
         {/* Column Visibility Chooser Drawer */}
         {showColumnChooser && (
@@ -687,7 +809,7 @@ export function EnterpriseExcelGrid<Row>({
                 )}
               </div>
               <div className="flex items-center gap-1.5">
-                {!activeFilterCol.confidential && (
+                {isColumnSortable(activeFilterCol) && (
                   <>
                     <Button
                       type="button"
@@ -802,53 +924,66 @@ export function EnterpriseExcelGrid<Row>({
             <TableHeader>
               <TableRow className="bg-muted border-b border-border hover:bg-muted">
                 {visibleColumns.map((col) => {
+                  const sortable = isColumnSortable(col);
+                  const filterable = isColumnFilterable(col);
+                  const showFilterTrigger = filterable || Boolean(col.confidential);
                   const sortIndex = sortRules.findIndex((r) => r.key === col.key);
                   const sortRule = sortIndex >= 0 ? sortRules[sortIndex] : undefined;
                   const hasColFilter =
-                    (columnExcludedValues[col.key]?.length ?? 0) > 0 ||
-                    Boolean(columnSearchText[col.key]?.trim());
+                    filterable &&
+                    ((columnExcludedValues[col.key]?.length ?? 0) > 0 ||
+                      Boolean(columnSearchText[col.key]?.trim()));
 
                   return (
                     <TableHead key={col.key} className="whitespace-nowrap font-medium text-foreground">
                       <div className="flex items-center justify-between gap-1">
-                        <button
-                          type="button"
-                          onClick={(e) => toggleSort(col.key, e.shiftKey)}
-                          className="inline-flex items-center gap-1 font-semibold hover:text-primary"
-                          title="Clique para ordenar. Shift + clique ordena por mais de uma coluna."
-                        >
-                          <span>{col.label}</span>
-                          {col.confidential ? (
-                            <Lock className="size-3 text-status-fail" aria-label="Campo protegido (fica fora das exportações)" />
-                          ) : sortRule ? (
-                            <span className="inline-flex items-center text-[10px] text-status-ok">
-                              {sortRule.direction === "asc" ? (
-                                <ArrowDownAZ className="size-3.5" aria-hidden="true" />
-                              ) : (
-                                <ArrowUpAZ className="size-3.5" aria-hidden="true" />
-                              )}
-                              {sortRules.length > 1 && <sup>{sortIndex + 1}</sup>}
-                            </span>
-                          ) : (
-                            <ArrowUpDown className="size-3 opacity-40" aria-hidden="true" />
-                          )}
-                        </button>
+                        {sortable ? (
+                          <button
+                            type="button"
+                            onClick={(e) => toggleSort(col.key, e.shiftKey)}
+                            className="inline-flex items-center gap-1 font-semibold hover:text-primary"
+                            title="Clique para ordenar. Shift + clique ordena por mais de uma coluna."
+                          >
+                            <span>{col.label}</span>
+                            {sortRule ? (
+                              <span className="inline-flex items-center text-[10px] text-status-ok">
+                                {sortRule.direction === "asc" ? (
+                                  <ArrowDownAZ className="size-3.5" aria-hidden="true" />
+                                ) : (
+                                  <ArrowUpAZ className="size-3.5" aria-hidden="true" />
+                                )}
+                                {sortRules.length > 1 && <sup>{sortIndex + 1}</sup>}
+                              </span>
+                            ) : (
+                              <ArrowUpDown className="size-3 opacity-40" aria-hidden="true" />
+                            )}
+                          </button>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 font-semibold">
+                            <span>{col.label}</span>
+                            {col.confidential && (
+                              <Lock className="size-3 text-status-fail" aria-label="Campo protegido (fica fora das exportações)" />
+                            )}
+                          </span>
+                        )}
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setActiveFilterColKey((prev) => (prev === col.key ? null : col.key))
-                          }
-                          className={`rounded p-1 transition hover:bg-muted ${
-                            hasColFilter || activeFilterColKey === col.key
-                              ? "bg-primary/10 text-primary"
-                              : "text-muted-foreground"
-                          }`}
-                          title={`Filtrar valores da coluna ${col.label}`}
-                          aria-label={`Filtrar valores da coluna ${col.label}`}
-                        >
-                          <Filter className="size-3" aria-hidden="true" />
-                        </button>
+                        {showFilterTrigger && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveFilterColKey((prev) => (prev === col.key ? null : col.key))
+                            }
+                            className={`rounded p-1 transition hover:bg-muted ${
+                              hasColFilter || activeFilterColKey === col.key
+                                ? "bg-primary/10 text-primary"
+                                : "text-muted-foreground"
+                            }`}
+                            title={`Filtrar valores da coluna ${col.label}`}
+                            aria-label={`Filtrar valores da coluna ${col.label}`}
+                          >
+                            <Filter className="size-3" aria-hidden="true" />
+                          </button>
+                        )}
                       </div>
                     </TableHead>
                   );
@@ -888,7 +1023,10 @@ export function EnterpriseExcelGrid<Row>({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-          <span role="status" aria-live="polite">{rangeLabel(currentPage, pageSize, sortedRows.length)}</span>
+          <span role="status" aria-live="polite">
+            {footerRangeText}
+            {loadingMore ? " · Carregando mais…" : ""}
+          </span>
           <div className="flex flex-wrap items-center gap-2">
             <span aria-hidden="true">Linhas</span>
             <Select value={String(pageSize)} onValueChange={(value) => { setPageSize(Number(value)); setPage(1); }}>
@@ -899,13 +1037,35 @@ export function EnterpriseExcelGrid<Row>({
                 {PAGE_SIZES.map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}
               </SelectContent>
             </Select>
-            <Button type="button" size="icon" variant="outline" className="size-8 rounded-sm pointer-coarse:size-10" aria-label="Página anterior" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
-              <ChevronLeft className="size-4" aria-hidden="true" />
-            </Button>
-            <span className="tabular-nums">{currentPage} de {totalPages(pageSize, sortedRows.length)}</span>
-            <Button type="button" size="icon" variant="outline" className="size-8 rounded-sm pointer-coarse:size-10" aria-label="Próxima página" disabled={currentPage >= totalPages(pageSize, sortedRows.length)} onClick={() => setPage(currentPage + 1)}>
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </Button>
+            <span className="inline-flex" title={currentPage <= 1 ? prevTitle : undefined}>
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                className="size-8 rounded-sm pointer-coarse:size-10"
+                aria-label="Página anterior"
+                title={currentPage > 1 ? prevTitle : undefined}
+                disabled={currentPage <= 1}
+                onClick={() => setPage(currentPage - 1)}
+              >
+                <ChevronLeft className="size-4" aria-hidden="true" />
+              </Button>
+            </span>
+            <span className="tabular-nums">{pageIndicatorText}</span>
+            <span className="inline-flex" title={!advanceDecision.canAdvance ? nextTitle : undefined}>
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                className="size-8 rounded-sm pointer-coarse:size-10"
+                aria-label="Próxima página"
+                title={advanceDecision.canAdvance ? nextTitle : undefined}
+                disabled={!advanceDecision.canAdvance}
+                onClick={() => void handleNextPage()}
+              >
+                <ChevronRight className="size-4" aria-hidden="true" />
+              </Button>
+            </span>
           </div>
         </div>
       </CardContent>

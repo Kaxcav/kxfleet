@@ -15,7 +15,7 @@ export function FinanceiroPage() {
   return <div>
     <ModuleHeader slug="financeiro" title="Financeiro" description="Concilie as O.S. feitas por oficina externa, acompanhe as faturas e confira notas fiscais." />
     <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-      <TabsList className="mb-6">
+      <TabsList className="mb-6 h-auto max-w-full flex-wrap justify-start">
         <TabsTrigger value="pending">Não conciliados</TabsTrigger>
         <TabsTrigger value="conciliated">Conciliados</TabsTrigger>
         <TabsTrigger value="bills">Faturas</TabsTrigger>

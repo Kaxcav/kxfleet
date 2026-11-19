@@ -101,8 +101,8 @@ export function NcPage() {
   const toggle = (id: string) => setSelected((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   
   const selectColumn: EnterpriseExcelGridColumn<Nonconformity> =
-    // A caixinha de marcar serve à ação em lote na tela; no arquivo exportado viraria uma coluna "Sim/Não" sem sentido.
-    { key: "select", label: "Selecionar", exportable: false, getValue: nc => selected.has(nc.id) ? "Sim" : "Não", renderCell: nc => <Checkbox checked={selected.has(nc.id)} onCheckedChange={() => toggle(nc.id)} aria-label={`Selecionar não conformidade ${ncItemLabel(nc)}`} /> };
+    // A caixinha de marcar serve à ação em lote na tela; não faz sentido ordenar, filtrar, agrupar nem exportar.
+    { key: "select", label: "Selecionar", exportable: false, sortable: false, filterable: false, groupable: false, getValue: nc => selected.has(nc.id) ? "Sim" : "Não", renderCell: nc => <Checkbox checked={selected.has(nc.id)} onCheckedChange={() => toggle(nc.id)} aria-label={`Selecionar não conformidade ${ncItemLabel(nc)}`} /> };
   const columns: EnterpriseExcelGridColumn<Nonconformity>[] = [
     ...(canOperate ? [selectColumn] : []),
     { key: "severity", label: "Severidade", getValue: nc => nc.severity, renderCell: nc => <StatusBadge status={nc.severity} /> },
@@ -128,10 +128,12 @@ export function NcPage() {
         columns={columns}
         getRowId={nc => nc.id}
         emptyMessage="Nenhuma não conformidade encontrada."
+        hasMore={query.hasNextPage}
+        loadingMore={query.isFetchingNextPage}
+        onLoadMore={() => query.fetchNextPage()}
         extraToolbarActions={canOperate ? <Button size="sm" variant="outline" onClick={() => setSelected(selectedItems.length === items.length ? new Set() : new Set(items.map((item) => item.id)))}>{selectedItems.length === items.length ? "Desmarcar todas" : "Marcar todas"}</Button> : undefined}
       />
-      </div>
-      {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais não conformidades"}</Button></div> : null}</>}
+      </div></>}
     <ConfirmDialog open={dismissOpen} onOpenChange={setDismissOpen} variant="reason" title={`Descartar ${plural(selectedItems.length, NC_ONE, NC_MANY)}?`} description="O motivo é obrigatório e fica registrado no histórico de ações." reasonLabel="Motivo do descarte" reasonPlaceholder="Explique por que não é preciso tratar estas não conformidades" confirmLabel="Descartar" pending={mutation.isPending} onConfirm={(reason) => mutation.mutate({ action: "dismissed", targets: selectedItems, reason })} />
     <ConfirmDialog open={confirming !== undefined} onOpenChange={(next) => { if (!next) setConfirming(undefined); }} tone="default" variant={confirming?.action === "resolved" ? "reason" : "simple"} reasonLabel="Como foi resolvida?" reasonPlaceholder="Ex.: lâmpada de freio trocada e testada" title={confirming?.action === "work_order" ? `Criar ${plural(confirming.targets.length, "ordem de serviço", "ordens de serviço")}?` : `Marcar ${plural(confirming?.targets.length ?? 0, NC_ONE, NC_MANY)} como ${confirming?.targets.length === 1 ? "resolvida" : "resolvidas"}?`} description={confirming?.action === "work_order" ? "Será criada uma Ordem de Serviço (O.S.) para cada não conformidade aberta. As que não estão abertas são ignoradas, e uma não conformidade que já tem O.S. não ganha outra." : "Diga como foi resolvida: o texto fica gravado em cada não conformidade e no histórico. As que já estão resolvidas ou descartadas são ignoradas."} confirmLabel={confirming?.action === "work_order" ? "Criar O.S." : "Marcar como resolvida"} pending={mutation.isPending} onConfirm={(reason) => { if (confirming) mutation.mutate({ action: confirming.action, targets: confirming.targets, reason: confirming.action === "resolved" ? reason : undefined }); }} />
   </div>;

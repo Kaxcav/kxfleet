@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../../../lib/api";
 import { OpsHttpError, serviceOrderQueryString, type KanbanCard, type ServiceOrderAppointment, type ServiceOrderItem } from "../../../lib/ops-api";
 import {
-  appointmentCountLabel, averageOpenAgeHours, canOperateOrders, centerDistanceLabel, centerHasRating, cardCanMove, cardMarks, cardOrderId, createSubmitLock, criticalityLabel, DEFAULT_SERVICE_FILTERS,
-  draftsFromSettings, fieldToMinutes, filterAvailableNcs, findOpenCorrective, firstAppointmentDraftProblem, formatElapsed, formatMinutes, groupAppointments, hasActiveServiceFilters,
-  historyKindLabel, historyValueLabel, minutesToField, ncDisplayLabel, ncNoteHeading, newAppointmentLabel, orderDetailMetrics, orderMarks, osErrorMessage, osIdFromTab, osTabValue,
-  parseOrderNumbers, settingsFromDrafts, toServiceOrderFilters, validateAppointmentDraft, validateNcResolutionNote, workOrderFromNcErrorMessage,
+  appointmentCountLabel, averageOpenAgeHours, buildNcOriginSummary, canOperateOrders, cardCanMove, cardMarks, cardOrderId, centerDistanceLabel, centerHasRating, createSubmitLock, criticalityLabel,
+  DEFAULT_SERVICE_FILTERS, draftsFromSettings, extractNcDriverReport, fieldToMinutes, filterAvailableNcs, findOpenCorrective, firstAppointmentDraftProblem, formatElapsed, formatMinutes,
+  groupAppointments, hasActiveServiceFilters, historyKindLabel, historyValueLabel, minutesToField, NC_EMPTY_DRIVER_REPORT, ncDisplayLabel, ncNoteHeading, newAppointmentLabel, orderDetailMetrics,
+  orderMarks, osErrorMessage, osIdFromTab, osTabValue, parseOrderNumbers, settingsFromDrafts, toServiceOrderFilters, validateAppointmentDraft, validateNcResolutionNote,
+  workOrderFromNcErrorMessage,
 } from "./os-logic";
 import { centerToForm, emptyCenterForm, toCenterPayload, validateCenterForm } from "./os-center-logic";
 import { buildPrintSheet, escapeHtml, renderPrintHtml } from "./os-print";
@@ -421,5 +422,48 @@ describe("resolução e exibição da nota de não conformidade (Item 23)", () =
     expect(ncNoteHeading("resolved")).toBe("Como foi resolvida");
     expect(ncNoteHeading("dismissed")).toBe("Motivo do descarte");
     expect(ncNoteHeading("open")).toBe("Observação");
+  });
+
+  it("extrai o relato do motorista da resposta da questão no checklist e só exibe Como foi resolvida quando resolvida (DEF-NC-OS-001)", () => {
+    const items = [
+      { item_code: "freio_estacionamento", value_text: "  Cabo frouxo na descida  " },
+      { item_code: "farol_dianteiro", value_text: "   " },
+      { item_code: "item_sigiloso", value_text: "Segredo", confidential: true, masked: true },
+      {
+        item_code: "apontamentos_freio",
+        value_json: {
+          appointments: [
+            { code: "lona", ok: false, note: "Lona gasta até o rebite" },
+            { code: "tambor", ok: true, note: "Ignorar" },
+          ],
+          description: "Roda traseira esquerda esquentando",
+        },
+      },
+    ];
+    const schema = {
+      sections: [{ items: [{ code: "apontamentos_freio", config: { appointments: [{ code: "lona", label: "Lona de freio" }] } }] }],
+    };
+
+    expect(extractNcDriverReport(items, "freio_estacionamento")).toBe("Cabo frouxo na descida");
+    expect(extractNcDriverReport(items, "farol_dianteiro")).toBeUndefined();
+    expect(extractNcDriverReport(items, "item_sigiloso")).toBeUndefined();
+    expect(extractNcDriverReport(items, "apontamentos_freio", schema)).toBe(
+      "Lona de freio: Lona gasta até o rebite\nRoda traseira esquerda esquentando",
+    );
+
+    expect(buildNcOriginSummary({ item_code: "freio_estacionamento", status: "in_progress", note: "Em avaliação" }, items)).toEqual({
+      driverReport: "Cabo frouxo na descida",
+      resolutionNote: undefined,
+    });
+    expect(buildNcOriginSummary({ item_code: "freio_estacionamento", status: "resolved", note: "  Cabo regulado na oficina  " }, items)).toEqual({
+      driverReport: "Cabo frouxo na descida",
+      resolutionNote: "Cabo regulado na oficina",
+    });
+    expect(buildNcOriginSummary({ item_code: "farol_dianteiro", status: "open", note: null }, items)).toEqual({
+      driverReport: undefined,
+      resolutionNote: undefined,
+    });
+    expect(NC_EMPTY_DRIVER_REPORT).toBe("O motorista não descreveu o problema.");
+    expect(NC_EMPTY_DRIVER_REPORT).not.toContain("nota");
   });
 });

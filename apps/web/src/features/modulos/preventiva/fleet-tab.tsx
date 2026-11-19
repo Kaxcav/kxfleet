@@ -8,7 +8,7 @@ import { notify } from "../../shared/notify";
 import { ErrorState } from "../../shared/states";
 import {
   buildRecordBody, errorText, filterRows, formatKm, formatLast, formatNext, formatRemaining, hasLastRecord,
-  liveRecordErrors, localToday, recordToForm, STATUS_COLORS, STATUS_LABELS, STATUS_ORDER, validateRecord, type StatusFilter,
+  liveRecordErrors, localToday, recordToForm, resolveRowOrderActions, STATUS_COLORS, STATUS_LABELS, STATUS_ORDER, validateRecord, type StatusFilter,
 } from "./logic";
 import { Field, FormErrors, ListSkeleton, PLANS_KEY, StatusPill } from "./shared";
 import { OVERVIEW_KEY, RulerPanel } from "./ruler-panel";
@@ -70,16 +70,16 @@ export function FleetTab({ canOperate }: { canOperate: boolean }) {
   const [filter, setFilter] = useState<StatusFilter>("todos");
   const [search, setSearch] = useState("");
   const [recordFor, setRecordFor] = useState<PreventiveRow | null>(null);
-  const [orderFor, setOrderFor] = useState<{ key: string; mode: "create" | "link" } | null>(null);
+  const [orderFor, setOrderFor] = useState<{ key: string; mode: "create" | "link"; linkOrderId?: string; linkOrderCode?: string } | null>(null);
   const [orderError, setOrderError] = useState("");
 
   const target = overview.data?.ruler.find((row) => orderFor && rowKey(row) === orderFor.key) ?? null;
   const order = useMutation({
-    mutationFn: (input: { row: PreventiveRow; link: boolean }) =>
+    mutationFn: (input: { row: PreventiveRow; linkOrderId?: string }) =>
       preventiveApi.createOrder({
         vehicle_id: input.row.vehicle_id,
         plan_id: input.row.plan_id,
-        ...(input.link && input.row.open_order_id ? { link_order_id: input.row.open_order_id } : {}),
+        ...(input.linkOrderId ? { link_order_id: input.linkOrderId } : {}),
       }),
     onSuccess: (result) => {
       setOrderFor(null);
@@ -98,7 +98,7 @@ export function FleetTab({ canOperate }: { canOperate: boolean }) {
 
   if (overview.isPending) return <ListSkeleton label="Carregando a frota" />;
   if (overview.isError) return <ErrorState error={overview.error} onRetry={() => void overview.refetch()} />;
-  const { ruler, counts, settings } = overview.data;
+  const { ruler, counts, settings, vehicle_open_orders: vehicleOpenOrders } = overview.data;
   const rows = filterRows(ruler, filter, search);
 
   return (
@@ -146,38 +146,54 @@ export function FleetTab({ canOperate }: { canOperate: boolean }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((row) => (
-                <TableRow key={rowKey(row)}>
-                  <TableCell className="font-medium">{row.vehicle_plate}</TableCell>
-                  <TableCell>{row.fleet_number || "—"}</TableCell>
-                  <TableCell>{row.unit_name || "—"}</TableCell>
-                  <TableCell>{row.plan_name}</TableCell>
-                  <TableCell>{formatKm(row.current_km)}</TableCell>
-                  <TableCell>{formatLast(row.last_done_date, row.last_done_km)}</TableCell>
-                  <TableCell>{formatNext(row.next_km, row.next_date)}</TableCell>
-                  <TableCell>{formatRemaining(row)}</TableCell>
-                  <TableCell>
-                    <StatusPill status={row.status} />
-                    {row.open_order_code ? <span className="block text-xs text-muted-foreground">O.S. {row.open_order_code}</span> : null}
-                  </TableCell>
-                  {canOperate ? (
+              {rows.map((row) => {
+                const actions = resolveRowOrderActions(row, ruler, vehicleOpenOrders);
+                return (
+                  <TableRow key={rowKey(row)}>
+                    <TableCell className="font-medium">{row.vehicle_plate}</TableCell>
+                    <TableCell>{row.fleet_number || "—"}</TableCell>
+                    <TableCell>{row.unit_name || "—"}</TableCell>
+                    <TableCell>{row.plan_name}</TableCell>
+                    <TableCell>{formatKm(row.current_km)}</TableCell>
+                    <TableCell>{formatLast(row.last_done_date, row.last_done_km)}</TableCell>
+                    <TableCell>{formatNext(row.next_km, row.next_date)}</TableCell>
+                    <TableCell>{formatRemaining(row)}</TableCell>
                     <TableCell>
-                      {row.status === "sem_historico" && !hasLastRecord(row) ? (
-                        <Button type="button" size="sm" variant="outline" onClick={() => setRecordFor(row)}>Registrar última preventiva</Button>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          {row.open_order_id ? (
-                            <Button type="button" size="sm" variant="outline" onClick={() => setOrderFor({ key: rowKey(row), mode: "link" })}>Vincular a O.S existente</Button>
-                          ) : row.status !== "sem_historico" ? (
-                            <Button type="button" size="sm" variant="outline" onClick={() => setOrderFor({ key: rowKey(row), mode: "create" })}>Criar nova O.S</Button>
-                          ) : null}
-                          <Button type="button" size="sm" variant="outline" onClick={() => setRecordFor(row)}>Corrigir última preventiva</Button>
-                        </div>
-                      )}
+                      <StatusPill status={row.status} />
+                      {actions.ownOrderCode ? <span className="block text-xs text-muted-foreground">O.S. {actions.ownOrderCode}</span> : null}
                     </TableCell>
-                  ) : null}
-                </TableRow>
-              ))}
+                    {canOperate ? (
+                      <TableCell>
+                        {row.status === "sem_historico" && !hasLastRecord(row) ? (
+                          <Button type="button" size="sm" variant="outline" onClick={() => setRecordFor(row)}>Registrar última preventiva</Button>
+                        ) : (
+                          <div className="flex flex-wrap gap-1">
+                            {actions.canCreateNewOrder ? (
+                              <Button type="button" size="sm" variant="outline" onClick={() => setOrderFor({ key: rowKey(row), mode: "create" })}>Criar nova O.S</Button>
+                            ) : null}
+                            {actions.linkableOrder ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setOrderFor({
+                                  key: rowKey(row),
+                                  mode: "link",
+                                  linkOrderId: actions.linkableOrder?.id,
+                                  linkOrderCode: actions.linkableOrder?.code,
+                                })}
+                              >
+                                Vincular a O.S existente
+                              </Button>
+                            ) : null}
+                            <Button type="button" size="sm" variant="outline" onClick={() => setRecordFor(row)}>Corrigir última preventiva</Button>
+                          </div>
+                        )}
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
@@ -191,10 +207,15 @@ export function FleetTab({ canOperate }: { canOperate: boolean }) {
         pending={order.isPending}
         title={orderFor?.mode === "link" ? "Vincular a O.S existente?" : "Criar nova O.S de preventiva?"}
         description={target ? (orderFor?.mode === "link"
-          ? `Os apontamentos do plano ${target.plan_name} serão acrescentados à O.S. ${target.open_order_code ?? ""} do ativo ${target.vehicle_plate}.`
+          ? `Os apontamentos do plano ${target.plan_name} serão acrescentados à O.S. ${orderFor.linkOrderCode ?? ""} do ativo ${target.vehicle_plate}.`
           : `Será aberta uma O.S. de preventiva para o ativo ${target.vehicle_plate} com os apontamentos do plano ${target.plan_name}.`) : ""}
         confirmLabel={orderFor?.mode === "link" ? "Vincular" : "Criar O.S."}
-        onConfirm={() => { if (target && orderFor) { setOrderError(""); order.mutate({ row: target, link: orderFor.mode === "link" }); } }}
+        onConfirm={() => {
+          if (target && orderFor) {
+            setOrderError("");
+            order.mutate({ row: target, linkOrderId: orderFor.mode === "link" ? orderFor.linkOrderId : undefined });
+          }
+        }}
       />
     </div>
   );

@@ -410,7 +410,7 @@ func (a *API) createServiceCenter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in ServiceCenter
-	if !decodeJSON(w, r, &in) {
+	if !decodeServiceCenterBody(w, r, &in) {
 		return
 	}
 	out, err := a.svc.CreateServiceCenter(r.Context(), p.Scope, in)

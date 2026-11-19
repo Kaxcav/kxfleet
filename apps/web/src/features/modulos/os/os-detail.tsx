@@ -18,10 +18,10 @@ import { notify } from "../../shared/notify";
 import { ErrorState, formatDate, formatDateTime } from "../../shared/states";
 import { useActiveTenantName, useActiveUsers, useInvalidateOrders, useOsAccess, useOsCategories, useOsLevels } from "./os-data";
 import {
-  APPOINTMENT_ACTIVE_STATUSES, APPOINTMENT_BADGE_LABELS, appointmentDates, orderDetailMetrics, orderMarks, COMPLEXITY_LABELS, COMPLEXITY_OPTIONS,
+  APPOINTMENT_ACTIVE_STATUSES, APPOINTMENT_BADGE_LABELS, appointmentDates, buildNcOriginSummary, COMPLEXITY_LABELS, COMPLEXITY_OPTIONS,
   criticalityLabel, CRITICALITY_OPTIONS, formatElapsed, groupAppointments, historyKindLabel, historyValueLabel, KIND_LABELS, LINK_QUESTION,
-  ncDisplayLabel, ncNoteHeading, newAppointmentLabel, NO_COMPLEXITY_LABEL, NO_CRITICALITY_LABEL, orderIsClosed, ORIGIN_LABELS, osErrorMessage,
-  SOS_HELP, STEP_LABELS, validateAppointmentDraft,
+  NC_EMPTY_DRIVER_REPORT, ncDisplayLabel, newAppointmentLabel, NO_COMPLEXITY_LABEL, NO_CRITICALITY_LABEL, orderDetailMetrics, orderIsClosed,
+  orderMarks, ORIGIN_LABELS, osErrorMessage, SOS_HELP, STEP_LABELS, validateAppointmentDraft,
 } from "./os-logic";
 import { buildPrintSheet, renderPrintHtml } from "./os-print";
 import { appointmentStatusStyle } from "./os-status-colors";
@@ -340,10 +340,17 @@ function SourceNcSection({ ncId }: { ncId: string }) {
     queryFn: () => unwrap(api.GET("/nonconformities/{id}", { params: { path: { id: ncId } } })),
     staleTime: 30_000,
   });
+  const checklistId = ncQuery.data?.checklist_id;
+  const checklistQuery = useQuery({
+    queryKey: ["checklist", tenantId, checklistId],
+    enabled: Boolean(checklistId),
+    queryFn: () => unwrap(api.GET("/checklists/{id}", { params: { path: { id: checklistId ?? "" } } })),
+    staleTime: 30_000,
+  });
   if (ncQuery.isPending) return <Skeleton className="h-16 w-full" />;
   if (!ncQuery.data) return null;
   const nc = ncQuery.data;
-  const savedNote = nc.note?.trim();
+  const summary = buildNcOriginSummary(nc, checklistQuery.data?.items, checklistQuery.data?.template_schema);
   return <section aria-label="Não conformidade de origem" className="rounded-lg border p-4">
     <h3 className="text-sm font-semibold tracking-wide">NÃO CONFORMIDADE DE ORIGEM</h3>
     <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -351,7 +358,14 @@ function SourceNcSection({ ncId }: { ncId: string }) {
       <StatusBadge status={nc.severity} />
       <StatusBadge status={nc.status} />
     </div>
-    {savedNote ? <p className="mt-2 whitespace-pre-wrap text-sm"><strong>{ncNoteHeading(nc.status)}:</strong> {savedNote}</p> : <p className="mt-2 text-xs text-muted-foreground">Sem nota registrada na não conformidade.</p>}
+    {checklistQuery.isPending ? (
+      <Skeleton className="mt-2 h-5 w-48" />
+    ) : summary.driverReport ? (
+      <p className="mt-2 whitespace-pre-wrap text-sm"><strong>Relato do motorista:</strong> {summary.driverReport}</p>
+    ) : (
+      <p className="mt-2 text-xs text-muted-foreground">{NC_EMPTY_DRIVER_REPORT}</p>
+    )}
+    {summary.resolutionNote ? <p className="mt-2 whitespace-pre-wrap text-sm"><strong>Como foi resolvida:</strong> {summary.resolutionNote}</p> : null}
     {nc.resolved_at ? <p className="mt-1 text-xs text-muted-foreground">Atualizada em {formatDateTime(nc.resolved_at)}</p> : null}
     <Button variant="link" className="mt-1 h-auto px-0" asChild><Link to="/checklists/$id" params={{ id: nc.checklist_id }}>Abrir checklist da não conformidade</Link></Button>
   </section>;

@@ -6,8 +6,8 @@ import {
   buildCalculatorBody, buildPlanBody, buildRecordBody, buildRulerBody, emptyCalculatorForm, emptyPlanForm, errorText,
   filterPlans, filterRows, formatInterval, formatRemaining, freeUnits, groupByModel, hasLastRecord, liveRecordErrors,
   logOriginLabel, logRuleText, movePlan, PLAN_NEEDS_ITEM_MESSAGE, planVehicleKindLabel, planVehicleKindOptions, recordToForm,
-  rulesText, rulerToForm, runLabel, runOriginLabel, statusColor, statusLabel, validateCalculatorForm, validatePlanForm,
-  validateRecord, validateRuler,
+  resolveRowOrderActions, rulesText, rulerToForm, runLabel, runOriginLabel, statusColor, statusLabel, validateCalculatorForm,
+  validatePlanForm, validateRecord, validateRuler,
 } from "./logic";
 
 const plan = (over: Partial<Plan>): Plan => ({
@@ -214,5 +214,46 @@ describe("mensagens de erro", () => {
     expect(errorText(new OpsHttpError("Já existe uma O.S. aberta.", 400), "x")).toBe("Já existe uma O.S. aberta.");
     expect(errorText(new OpsHttpError("HTTP 502", 502), "Falhou.")).toBe("Falhou.");
     expect(errorText(new Error("boom"), "Falhou.")).toBe("Falhou.");
+  });
+});
+
+describe("ações de O.S. por plano da preventiva (DEF-PRV-001)", () => {
+  it("mostra a O.S. aberta apenas no plano que a abriu e mantém Criar nova O.S + Vincular nos demais planos do ativo", () => {
+    const p1 = row({ vehicle_id: "v1", plan_id: "p1", plan_name: "Plano 1", status: "vencida", open_order_id: "so-1", open_order_code: "OS-2026-0009" });
+    const p2 = row({ vehicle_id: "v1", plan_id: "p2", plan_name: "Plano 2", status: "perto_de_vencer" });
+    const p3 = row({ vehicle_id: "v1", plan_id: "p3", plan_name: "Plano 3", status: "prevista" });
+    const p4 = row({ vehicle_id: "v1", plan_id: "p4", plan_name: "Plano 4", status: "sem_historico" });
+    const all = [p1, p2, p3, p4];
+    const vehicleOpen = { v1: { id: "so-1", code: "OS-2026-0009" } };
+
+    expect(resolveRowOrderActions(p1, all, vehicleOpen)).toEqual({
+      ownOrderCode: "OS-2026-0009",
+      canCreateNewOrder: false,
+      linkableOrder: null,
+    });
+    expect(resolveRowOrderActions(p2, all, vehicleOpen)).toEqual({
+      ownOrderCode: null,
+      canCreateNewOrder: true,
+      linkableOrder: { id: "so-1", code: "OS-2026-0009" },
+    });
+    expect(resolveRowOrderActions(p3, all)).toEqual({
+      ownOrderCode: null,
+      canCreateNewOrder: true,
+      linkableOrder: { id: "so-1", code: "OS-2026-0009" },
+    });
+    expect(resolveRowOrderActions(p4, all, vehicleOpen)).toEqual({
+      ownOrderCode: null,
+      canCreateNewOrder: false,
+      linkableOrder: null,
+    });
+  });
+
+  it("sem O.S. preventiva aberta no ativo, oferece apenas Criar nova O.S", () => {
+    const p1 = row({ vehicle_id: "v2", plan_id: "p1", status: "vencida" });
+    expect(resolveRowOrderActions(p1, [p1])).toEqual({
+      ownOrderCode: null,
+      canCreateNewOrder: true,
+      linkableOrder: null,
+    });
   });
 });

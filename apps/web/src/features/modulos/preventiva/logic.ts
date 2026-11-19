@@ -39,6 +39,54 @@ export function filterRows(rows: readonly PreventiveRow[], filter: StatusFilter,
   });
 }
 
+export interface RowOrderActions {
+  ownOrderCode: string | null;
+  canCreateNewOrder: boolean;
+  linkableOrder: { id: string; code: string } | null;
+}
+
+/**
+ * Define o que cada linha da régua mostra de O.S.:
+ * - Se este próprio plano já tem O.S. preventiva aberta (`open_order_id`), exibe o código dela e não oferece criar nem vincular de novo.
+ * - Nos demais planos do mesmo ativo (com histórico), mantém "Criar nova O.S" e, se o ativo tiver O.S. preventiva aberta,
+ *   também oferece "Vincular a O.S existente".
+ */
+export function resolveRowOrderActions(
+  row: PreventiveRow,
+  allRows: readonly PreventiveRow[],
+  vehicleOpenOrders?: Readonly<Record<string, { id: string; code: string }>>,
+): RowOrderActions {
+  if (row.open_order_id) {
+    return {
+      ownOrderCode: row.open_order_code,
+      canCreateNewOrder: false,
+      linkableOrder: null,
+    };
+  }
+  if (row.status === "sem_historico") {
+    return { ownOrderCode: null, canCreateNewOrder: false, linkableOrder: null };
+  }
+  const fromVehicleMap = vehicleOpenOrders?.[row.vehicle_id];
+  if (fromVehicleMap?.id && fromVehicleMap.code) {
+    return {
+      ownOrderCode: null,
+      canCreateNewOrder: true,
+      linkableOrder: { id: fromVehicleMap.id, code: fromVehicleMap.code },
+    };
+  }
+  const sibling = allRows.find(
+    (candidate) => candidate.vehicle_id === row.vehicle_id && Boolean(candidate.open_order_id && candidate.open_order_code),
+  );
+  return {
+    ownOrderCode: null,
+    canCreateNewOrder: true,
+    linkableOrder:
+      sibling?.open_order_id && sibling.open_order_code
+        ? { id: sibling.open_order_id, code: sibling.open_order_code }
+        : null,
+  };
+}
+
 export function normalize(value: string): string {
   return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }

@@ -17,6 +17,11 @@ describe("rótulos do Histórico de ações", () => {
     expect(auditActionLabel("metrics.alert_rule_delete")).toBe("Regra de alerta excluída");
     expect(auditActionLabel("form_link.answer")).toBe("Checklist respondido por link");
     expect(auditActionLabel("lgpd.reveal_confidential")).toBe("Dado protegido visualizado com justificativa");
+    expect(auditActionLabel("catalog.vehicle_qr_rotate")).toBe("Código QR do ativo trocado");
+    expect(AUDIT_ACTION_OPTIONS).toContainEqual({
+      value: "catalog.vehicle_qr_rotate",
+      label: "Código QR do ativo trocado",
+    });
     expect(auditTargetLabel("alert_rule")).toBe("Regra de alerta");
     expect(auditTargetLabel("checklist_item")).toBe("Questão do checklist");
     expect(auditTargetLabel("form_link")).toBe("Link de preenchimento");

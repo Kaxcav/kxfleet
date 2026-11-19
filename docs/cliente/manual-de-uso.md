@@ -96,7 +96,7 @@ Na barra superior você controla o contexto da tela aberta:
 2. Nas telas com filtro de tempo, clique no seletor de período para alternar entre **Hoje**, **Últimos 7 dias**, **Últimos 30 dias** e **Este mês**.
 3. Clique em **Buscar placa ou tela** (ou pressione Ctrl+K no teclado) para saltar para qualquer item do menu ou pesquisar uma placa.
 4. Acompanhe o indicador **ao vivo** (que mostra há quantos segundos os dados foram atualizados ou avisa **reconectando** se a conexão oscilar).
-5. Clique no sino de **Notificações** para ver até cinco alertas abertos e use **Ver todos os alertas** para abrir a lista completa.
+5. Clique no sino de **Notificações** (o número no sino soma as mensagens internas não lidas dos robôs e os alertas abertos): na seção **Mensagens dos robôs**, veja os avisos internos enviados por robôs e clique em **Marcar como lida** para arquivar cada um; na seção **Alertas abertos**, veja até cinco alertas em aberto e use **Ver todos os alertas** para abrir a lista completa.
 6. Clique no botão de tema (**Ativar tema claro** ou **Ativar tema escuro**) para alternar as cores da tela.
 
 Para gerenciar sua sessão ou trocar de empresa:
@@ -114,7 +114,7 @@ Você acessa esta tela clicando em **Início** no topo do menu lateral. Ela resu
 
 No topo da tela **Início**, cinco quadros numéricos funcionam como atalhos diretos:
 
-1. **Checklists feitos hoje** (com a comparação diante dos previstos): clique em **Ver checklists** para abrir **Dados da operação** filtrado nas vistorias de hoje.
+1. **Checklists feitos hoje** (mostra a contagem do dia, como "14 feitos hoje", ou a comparação diante dos previstos, como "14 de 20 previstos", quando há previsão configurada): clique em **Ver checklists** para abrir **Dados da operação** filtrado nas vistorias de hoje.
 2. **Checklists reprovados hoje**: clique em **Ver reprovados** para listar apenas os checklists reprovados no dia.
 3. **Não conformidades críticas abertas**: clique em **Ver e abrir O.S.** para ir a **Não conformidades** já filtrado nos problemas críticos pendentes.
 4. **Ativos bloqueados**: clique em **Ativos que não podem sair** para abrir a tela **Ativos** filtrada nos veículos bloqueados.
@@ -219,7 +219,7 @@ Cada formulário pode ter no máximo uma versão publicada e um rascunho aberto 
 
 Quanto às permissões de acesso por perfil:
 
-- Somente o perfil **administrador** pode criar formulários, editar o rascunho, publicar versões, duplicar, importar de arquivo e arquivar formulários.
+- Somente o perfil **administrador** pode criar formulários, renomear, editar o rascunho, publicar versões, duplicar, importar de arquivo e arquivar formulários.
 - Os perfis **gestor** e **administrador** podem gerar, consultar e cancelar links de preenchimento (o **gestor** vinculado a filiais gera links apenas para os ativos das suas filiais).
 - Os perfis **condutor**, **vistoriador** e **consulta** apenas visualizam os modelos autorizados e não alteram configurações de formulários.
 
@@ -236,10 +236,10 @@ A tela **Formulários** apresenta os botões **Importar formulário** e **Novo f
 - **Título**: nome do formulário. Clique sobre o título para abrir o editor.
 - **Tipo**: categoria do modelo (Pré-viagem, Pós-viagem, Periódico ou Personalizado).
 - **Descrição**: resumo opcional da finalidade do formulário, configurado na aba **Detalhes** do editor.
-- **Última edição**: data e hora da alteração mais recente.
+- **Última edição**: data e hora da alteração mais recente (atualizada ao salvar rascunho, renomear ou publicar).
 - **Realizados (últimos 30 dias)**: quantidade de checklists respondidos com este formulário nos últimos 30 dias.
 - **Situação**: estado atual do modelo (**Rascunho**, **Publicado · versão 1** — acompanhado de **Com rascunho novo** quando há edição aberta — ou **Arquivado**).
-- **Ações**: botão de três pontos no final da linha com os comandos disponíveis para aquele formulário (**Editar**, **Gerar link de preenchimento**, **Links de preenchimento**, **Exportar**, **Duplicar** e **Arquivar**).
+- **Ações**: botão de três pontos no final da linha com os comandos disponíveis para aquele formulário (**Editar**, **Renomear**, **Gerar link de preenchimento**, **Links de preenchimento**, **Exportar** — dividido em "Exportar versão publicada" e "Exportar rascunho" quando há versão publicada e rascunho aberto ao mesmo tempo —, **Duplicar** e **Arquivar**).
 
 Para localizar rapidamente um modelo quando a lista é grande:
 
@@ -256,9 +256,17 @@ Somente um **administrador** pode criar um formulário novo. O cadastro começa 
 Siga estes passos para criar o formulário e abrir a área de montagem:
 
 1. Acesse **Configurações → Formulários** e clique no botão **Novo formulário**, no canto superior direito.
-2. Na janela **Novo formulário**, digite o título desejado no campo **Nome do formulário** (mínimo de 3 caracteres).
+2. Na janela **Novo formulário**, digite o título desejado no campo **Nome do formulário** (de 3 a 120 caracteres).
 3. Clique em **Próximo** (ou em **Cancelar** ou **Fechar** se quiser desistir).
 4. O HyperFleet cria o formulário com o tipo Personalizado, gera automaticamente o rascunho da versão 1 e abre o editor na aba **Questões**.
+
+### Renomear um formulário
+
+O **administrador** pode trocar o nome de qualquer formulário ativo (em rascunho ou publicado) sem perder o vínculo com as versões, os links de preenchimento ou os checklists já realizados:
+
+1. Em **Configurações → Formulários**, clique no botão de três pontos na coluna **Ações** do formulário desejado e escolha **Renomear** (ou, dentro do editor do formulário, clique no botão **Renomear** ao lado do título no topo da página).
+2. Na janela **Renomear formulário**, digite o novo título no campo **Nome do formulário** (de 3 a 120 caracteres).
+3. Clique em **Salvar** (ou em **Cancelar** para manter o nome atual).
 
 ### Adicionar seções e questões no editor
 
@@ -309,7 +317,7 @@ Usada para registrar medições, leituras de painel, valores monetários ou nota
 
 | Tipo de resposta | Como funciona na vistoria |
 |---|---|
-| **Numérico** | Aceita números inteiros. Permite configurar **Mínimo de caracteres** e **Máximo de caracteres**. |
+| **Numérico** | Aceita apenas números inteiros. Permite configurar **Mínimo de caracteres** e **Máximo de caracteres**. |
 | **Valores decimais** | Aceita números com casas decimais (como pressão ou espessura de sulco). |
 | **Moeda** | Registra um valor financeiro. |
 | **Horímetro** | Registra a leitura de horas trabalhadas do motor ou equipamento. |
@@ -326,7 +334,7 @@ No seletor **Tipo de resposta**, esses formatos aparecem divididos nos grupos **
 | **E-mail** | Pede um endereço de e-mail válido. |
 | **Ler etiqueta** | Registra o código de uma etiqueta ou código de barras (com **Mínimo de caracteres** e **Máximo de caracteres**). |
 | **Ler placa/chassi** | Identifica placa ou chassi, permitindo configurar **Mínimo de caracteres**, **Máximo de caracteres**, **Limite de arquivos**, **Quantidade mínima**, **Guia de enquadramento** e **Endereço (link) da imagem de exemplo**. |
-| **Selecionar placa** | Permite escolher uma placa cadastrada na frota. |
+| **Selecionar placa** | Pede uma placa brasileira válida (padrão antigo `ABC1234` ou Mercosul `ABC1D23`, convertendo para maiúsculas e sem hífen; no aplicativo, permite escolher da frota). |
 | **Data** | Pede apenas dia, mês e ano. Oferece a chave **Bloquear data anterior a hoje** e o campo **Janela máxima (dias a partir de hoje)**. |
 | **Data e hora** | Pede data completa e horário, também com **Bloquear data anterior a hoje** e **Janela máxima (dias a partir de hoje)**. |
 | **Hora** | Pede apenas o horário (horas e minutos). |
@@ -393,9 +401,9 @@ Quando você já tem uma relação de itens em uma planilha ou documento de text
 Você pode aproveitar perguntas ou seções inteiras e reorganizar a ordem do formulário a qualquer momento durante a edição do rascunho:
 
 1. **Duplicar uma questão**: clique no botão de três pontos (**Mais ações da questão**) no canto superior direito da questão e selecione **Duplicar**. Uma cópia idêntica é criada logo abaixo com a palavra `Cópia` acrescentada ao final do **Nome na tela**. (Itens dos tipos **Introdução** e **Conclusão** ficam com a opção **Duplicar** desabilitada, pois só pode existir um de cada por formulário.)
-2. **Duplicar uma seção inteira**: no canto superior direito do cartão da seção, clique no botão de duplicar seção (ícone de duas folhas ao lado da lixeira). A seção e todas as suas questões são copiadas logo abaixo com o sufixo `Cópia`. Os saltos internos entre perguntas da própria seção passam a apontar para as novas questões copiadas, enquanto saltos que apontavam para fora da seção são limpos com aviso na tela.
-3. **Reordenar questões ou seções**: clique e segure o botão de arrastar (ícone de seis pontos à esquerda do campo **Nome da seção na tela** ou **Nome na tela** da questão), arraste para a posição desejada — inclusive movendo uma questão de uma seção para outra — e solte.
-4. **Remover questão ou seção**: clique no botão da lixeira no canto superior direito da questão ou da seção. Se a questão ou seção já tiver dados preenchidos, confirme na janela clicando em **Remover**.
+2. **Duplicar uma seção inteira**: no canto superior direito do cartão da seção, clique no botão de duplicar seção (ícone de duas folhas ao lado da lixeira) ou abra o menu de três pontos da seção e escolha **Duplicar seção**. A seção e todas as suas questões são copiadas logo abaixo com o sufixo `Cópia`, exceto itens de **Introdução** e **Conclusão** (pois o formulário só pode ter um de cada — o cartão copiado exibe o aviso **Atenção na seção duplicada**, com o botão **Entendi**). Os saltos internos entre perguntas da própria seção passam a apontar para as novas questões copiadas, enquanto saltos que apontavam para fora da seção são limpos com aviso na tela.
+3. **Reordenar questões ou seções**: clique e segure o botão de arrastar (ícone de seis pontos à esquerda do campo **Nome da seção na tela** ou **Nome na tela** da questão), arraste para a posição desejada — inclusive movendo uma questão de uma seção para outra — e solte. Pelo teclado, navegue com Tab até o botão de seis pontos, pressione Espaço, use as setas para cima e para baixo até a posição desejada e pressione Espaço novamente para soltar (Esc cancela). Você também pode abrir o menu de três pontos da questão (**Mais ações da questão**) ou da seção e clicar em **Mover para cima** ou **Mover para baixo**.
+4. **Remover questão ou seção**: clique no botão da lixeira no canto superior direito da questão ou da seção (ou escolha **Remover seção** no menu de três pontos da seção). Se a questão ou seção já tiver dados preenchidos, confirme na janela clicando em **Remover**.
 
 ### Salvar rascunho, publicar e criar o próximo rascunho
 
@@ -443,15 +451,15 @@ Para duplicar um formulário dentro da mesma empresa:
 Para exportar um formulário para um arquivo no seu computador:
 
 1. Acesse **Configurações → Formulários**.
-2. Clique no botão de três pontos na coluna **Ações** do formulário desejado e selecione **Exportar**.
-3. O navegador baixa o arquivo contendo todas as seções, questões e configurações da versão mais recente do formulário (o rascunho atual, se houver, ou a versão publicada), removendo automaticamente qualquer identificação interna da empresa de origem.
+2. Clique no botão de três pontos na coluna **Ações** do formulário desejado: se ele tiver apenas uma versão (só rascunho ou só publicada), clique em **Exportar**; se tiver ao mesmo tempo versão publicada e rascunho aberto, escolha entre "Exportar versão publicada (v1)" e "Exportar rascunho (v2)".
+3. O navegador baixa o arquivo com o número da versão e a indicação de rascunho no nome (por exemplo, `Checklist diário - v1.formulario.json` ou `Checklist diário - v2 (rascunho).formulario.json`), removendo qualquer identificação interna da empresa de origem, e o aviso na tela confirma qual versão foi exportada.
 
 Para importar um formulário a partir de um arquivo:
 
 1. Na empresa onde o formulário será cadastrado, acesse **Configurações → Formulários**.
 2. Clique no botão **Importar formulário**, no canto superior direito.
 3. Selecione no seu computador o arquivo exportado pelo HyperFleet (limite de 2 MB).
-4. O sistema valida a estrutura do arquivo, cria o novo formulário sempre em situação de **Rascunho** (nunca publica direto) e abre o editor para você conferir categorias de não conformidade e eventuais pendências antes de clicar em **Salvar e publicar**.
+4. O sistema valida a estrutura do arquivo, cria o novo formulário sempre em situação de **Rascunho** (nunca publica direto) e abre o editor para você conferir categorias de não conformidade e eventuais pendências antes de clicar em **Salvar e publicar**. Se já existir um formulário ativo com o mesmo título na empresa, o novo recebe `(importado)` ao final do nome — ou `(importado 2)`, `(importado 3)` e assim por diante, respeitando o limite de 120 caracteres — e o aviso na tela informa o nome atribuído.
 
 > **Atenção.** A duplicação e a importação criam o registro do formulário e em seguida gravam as questões do rascunho. Se a conexão cair exatamente entre essas etapas, o formulário pode aparecer na lista sem questões; nesse caso, o próprio aviso na tela orienta você a abrir o formulário no editor ou arquivá-lo e repetir a operação.
 
@@ -487,7 +495,7 @@ Para gerar um novo link de preenchimento:
 
 > **Atenção.** O envio de e-mail não funciona neste ambiente: o sistema não dispara o link nem códigos de verificação por e-mail. Por isso, copie sempre o link direto da tela **Link criado** e deixe a chave **Exigir código por e-mail** desligada ao gerar o link.
 
-Cada link gerado vale para uma única resposta do ativo selecionado. Quando o destinatário abre o link no navegador, informa seu nome, responde uma questão por tela ao longo do caminho do formulário, assina na tela (quando **Exigir assinatura ao finalizar** está ligada) e finaliza o envio, o link muda para a situação **Respondido** e o checklist passa a aparecer imediatamente em **Dados da operação**.
+Cada link gerado vale para uma única resposta do ativo selecionado. Quando o destinatário abre o link no navegador, informa seu nome, responde às questões conforme a **Apresentação** definida na aba **Detalhes** (**Por seções**, com todas as perguntas da seção na mesma tela, ou **Uma questão por tela**), assina na tela (quando **Exigir assinatura ao finalizar** está ligada) e finaliza o envio, o link muda para a situação **Respondido** e o checklist passa a aparecer imediatamente em **Dados da operação**.
 
 Para consultar os links já criados ou cancelar um link ainda aberto:
 
@@ -525,27 +533,32 @@ A tela inicial mostra o nome e a marca da empresa no topo, o título do formulá
 3. Nos campos de cabeçalho em formato de lista, toque em **Escolha uma opção** e selecione o item correspondente.
 4. Na seção **Quem está respondendo**, toque no campo obrigatório **Seu nome** e digite seu nome completo (até 120 caracteres).
 5. Se quiser informar contato, preencha o campo **E-mail** **(opcional)**.
-6. Se quiser informar telefone, preencha o campo **Telefone** **(opcional)** (até 30 caracteres).
+6. Se quiser informar telefone, preencha o campo **Telefone** **(opcional)** com DDD e número (por exemplo, `(11) 91234-5678`).
 7. Toque no botão **Começar** na parte inferior do cartão para iniciar a vistoria.
 
-### Responder uma questão por tela
+### Responder às questões (por seções ou uma questão por tela)
 
-Depois de tocar em **Começar**, a tela passa a exibir a barra **Progresso do formulário** no topo (de `0%` a `100%`) e apresenta uma questão por vez. Questões obrigatórias trazem um asterisco (`*`) ao lado do título. Quando o formulário inclui telas de apresentação (introdução ou conclusão), basta ler as instruções e avançar.
+Depois de tocar em **Começar**, a tela passa a exibir a barra **Progresso do formulário** no topo (de `0%` a `100%`) e apresenta o formulário conforme o modo escolhido pela empresa:
+
+- No modo por seções (padrão): cada tela exibe o título da seção, a contagem de questões e todas as perguntas daquela seção juntas, com um único botão **Próximo** no rodapé (e **Anterior** a partir da segunda tela). Se faltar responder ou corrigir alguma questão ao tocar em **Próximo**, um aviso aparece logo abaixo de cada pergunta pendente e no resumo da seção, rolando até a primeira pendência.
+- No modo de uma questão por tela: cada tela exibe uma única pergunta por vez, avançando em **Confirmar resposta** (em telas largas) ou **Confirmar** (no celular).
+
+Questões obrigatórias trazem um asterisco (`*`) ao lado do título. Quando o formulário inclui telas de apresentação (introdução ou conclusão), basta ler as instruções e avançar.
 
 1. Nas questões de conformidade, toque em **OK**, **Não OK** ou, quando a questão permitir três opções, **N/A**.
 2. Sempre que você marcar **Não OK**, digite a explicação da falha no campo obrigatório **Descreva o problema** (caixa **Digite a resposta aqui**).
 3. Se a questão exigir foto em caso de problema, o bloco **Envie a foto** se abre com o botão **Tirar ou escolher foto do problema**; toque nele para abrir a câmera ou a galeria do aparelho.
-4. Nas questões de escolha única com apenas duas opções lado a lado (como **Não** e **Sim**), toque sobre a opção desejada; a resposta é gravada e a tela avança sozinha para a próxima questão.
+4. Nas questões de escolha única com apenas duas opções lado a lado (como **Não** e **Sim**), toque sobre a opção desejada para gravar a resposta (no modo de uma questão por tela, ela já avança sozinha para a próxima questão; no modo por seções, siga pelas demais perguntas da seção até tocar em **Próximo**).
 5. Nas questões de lista de opções ou de múltipla escolha, toque nas opções desejadas para marcá-las; quando a lista tiver muitas opções, digite no campo **Pesquisar** para filtrar.
 6. Se a opção escolhida na lista estiver configurada como item de atenção, preencha o campo **Observação** **(opcional)** se desejar detalhar e, quando solicitado, toque em **Tirar ou escolher foto do problema**.
-7. Nas questões numéricas (número inteiro, decimal, moeda ou horímetro), digite o valor no campo principal; nas questões de avaliação, toque em uma nota de `1` a `5`.
-8. Nas questões de texto, placa, chassi ou etiqueta, digite a resposta respeitando a quantidade mínima de caracteres indicada abaixo do campo (quando houver).
+7. Nas questões numéricas, digite apenas números inteiros quando o campo pedir inteiro (sem vírgula nem ponto) ou números com vírgula decimal quando aceitar casas decimais (como `12,5`), além de valores de moeda ou horímetro; nas questões de avaliação, toque em uma nota de `1` a `5`.
+8. Nas questões de texto, placa, chassi ou etiqueta, digite a resposta respeitando a regra exibida abaixo do campo: questões de leitura de placa ou chassi aceitam placa brasileira (`ABC1234` ou Mercosul `ABC1D23`) ou chassi de 17 caracteres sem as letras `I`, `O` e `Q` (convertendo automaticamente para maiúsculas e sem espaços ou hífen); questões de seleção de placa aceitam apenas placa brasileira (`ABC1234` ou `ABC1D23`), também convertida para maiúsculas e sem hífen; questões de etiqueta orientam digitar o código impresso na etiqueta, lacre ou código de barras e, quando o navegador e o aparelho oferecem leitura por câmera, exibem também o botão **Ler código pela câmera** (e **Fechar câmera** para encerrar a câmera), disponível igualmente na leitura de placa ou chassi.
 9. Nas questões de e-mail, digite o endereço e, após digitar `@`, toque em um dos botões de domínio sugeridos na tela se quiser completar mais rápido.
 10. Nas questões de data e hora, digite em **Data** (`dd/mm/aaaa`) ou toque no botão **Abrir o calendário**, e preencha o campo **Hora** (`hh:mm`).
 11. Nas questões de apontamentos de O.S., marque **OK** ou **Não OK** em cada item da lista e preencha **Descreva o problema** nos itens marcados como **Não OK**.
 12. Se a questão de apontamentos exibir o bloco **Outro problema que não está na lista**, digite no campo **Nome do problema** e toque em **Adicionar** (use **Remover** caso precise apagar o item criado) e, se houver, preencha **Descrição geral** **(opcional)**.
-13. Nas questões de peças, toque em **Adicionar item**, preencha a descrição na linha criada, ajuste a **Quantidade** nos botões de diminuir ou aumentar (ou toque em **Remover** para excluir a linha); nas questões de mudança de operação, preencha **Operação** e **Checklist**.
-14. Para gravar a resposta da questão atual e seguir adiante, toque em **Confirmar resposta** (em telas largas) ou **Confirmar** (no celular).
+13. Nas questões de peças, toque em **Adicionar item**, preencha a descrição na linha criada e ajuste a **Quantidade** nos botões de diminuir ou aumentar — a quantidade mínima é `1` (o botão de diminuir fica desativado em `1`; para retirar a linha, toque em **Remover**). Nas questões de mudança de operação, informe a **Nova operação do veículo** (atividade, rota ou contrato para onde o veículo segue) e o **Checklist que passa a valer** (qual formulário de vistoria deve ser usado ou observações sobre a troca).
+14. Para gravar as respostas e seguir adiante, toque em **Próximo** (no modo por seções) ou em **Confirmar resposta** em telas largas / **Confirmar** no celular (no modo de uma questão por tela).
 
 ### Anexar fotos, vídeos e documentos
 
@@ -554,7 +567,7 @@ Quando a questão pede o envio de mídia ou quando uma resposta **Não OK** exig
 | Bloco na tela | Botão para anexar | Formatos e limite por arquivo |
 |---|---|---|
 | **Envie a foto** | **Tirar ou escolher foto** ou **Tirar ou escolher foto do problema** | Imagem JPEG ou WebP (fotos maiores são reduzidas automaticamente para caber em 2 MB). |
-| **Envie o vídeo** | **Gravar ou escolher vídeo** | Vídeo MP4 ou MOV de até 50 MB. |
+| **Envie o vídeo** | **Gravar ou escolher vídeo** | Vídeo MP4, MOV ou WebM (formato nativo gravado pelo navegador) de até 50 MB. |
 | **Selecione um arquivo** | **Escolher arquivo** | PDF, TXT, CSV, XLS, XLSX, DOC, DOCX, XML, JSON, ZIP ou imagem, com **Tamanho máximo: 15MB**. |
 
 1. Toque no botão tracejado do bloco de mídia para tirar uma foto na hora, gravar um vídeo ou escolher um arquivo salvo no aparelho.
@@ -585,8 +598,8 @@ Ao concluir a última questão do caminho do formulário, o HyperFleet exibe a a
 1. Na tela **Assinatura de quem respondeu**, leia a instrução **Assine para confirmar as respostas.** e desenhe sua assinatura com o dedo ou com o mouse dentro do quadro **Assine com o dedo (ou com o mouse) dentro do quadro.**
 2. Se quiser apagar o traço antes de confirmar, toque em **Limpar assinatura**.
 3. Caso a assinatura já apareça como **Assinatura registrada.** e você queira refazê-la, toque em **Assinar novamente**.
-4. Toque em **Confirmar resposta** (no computador) ou **Confirmar** (no celular) para avançar até a tela **Formulário Finalizado**.
-5. Na tela **Formulário Finalizado**, toque em **Voltar** se ainda quiser revisar alguma resposta anterior.
+4. Toque em **Confirmar resposta** (no computador) ou **Confirmar** (no celular) para avançar até a tela **Confira e finalize o formulário**.
+5. Na tela **Confira e finalize o formulário**, toque em **Voltar** se ainda quiser revisar alguma resposta anterior.
 6. Para concluir e transmitir a vistoria, toque em **Finalizar formulário** (no computador) ou **Finalizar** (no celular) e aguarde a indicação **O formulário está sendo enviado...**
 7. Se o sistema apontar que uma pergunta precisa de correção, toque no botão **Corrigir a questão** para ir direto até ela; se houver falha de conexão no envio, toque em **Tentar enviar de novo** (ou **Tentar de novo**).
 8. Assim que o envio é concluído, a tela **Formulário enviado com sucesso!** exibe a mensagem **Obrigado por responder. Pode fechar esta página.** e o número de **Protocolo:** com 8 caracteres.
@@ -607,7 +620,7 @@ Durante a abertura do link, o preenchimento das questões ou o envio final, a te
 | **Informe seu nome para continuar.** | O campo obrigatório **Seu nome** na tela inicial ficou em branco. Digite seu nome e toque em **Começar**. |
 | **Questão obrigatória, responda para continuar.** | A questão atual (ou a assinatura final) é obrigatória e ainda não foi preenchida. Responda antes de confirmar. |
 | **Esse mesmo arquivo já foi anexado. Escolha outro.** | O sistema impede anexar o mesmo arquivo duas vezes no mesmo formulário. Escolha uma foto ou documento diferente. |
-| **Ainda há arquivo sendo enviado. Espere terminar para finalizar.** | Aparece na tela **Formulário Finalizado** enquanto uma foto, vídeo ou anexo ainda está subindo. Aguarde o término do envio para que o botão **Finalizar formulário** / **Finalizar** seja liberado. |
+| **Ainda há arquivo sendo enviado. Espere terminar para finalizar.** | Aparece na tela **Confira e finalize o formulário** enquanto uma foto, vídeo ou anexo ainda está subindo. Aguarde o término do envio para que o botão **Finalizar formulário** / **Finalizar** seja liberado. |
 | **Um arquivo não foi enviado. Toque em “Tentar de novo” ou remova o arquivo.** | O envio de uma foto, vídeo ou documento falhou. Toque em **Tentar de novo** no cartão do arquivo ou remova-o na lixeira. |
 | **O formulário foi atualizado enquanto você respondia. Abra o link de novo para responder a versão nova.** | O formulário recebeu atualização incompatível durante o preenchimento. Recarregue o link no navegador para preencher a versão atual. |
 
@@ -654,12 +667,12 @@ O sistema calcula a coluna **Resultado** automaticamente a partir das respostas:
 #### Filtrar a lista de checklists
 
 1. Na barra do topo do sistema, escolha a filial (padrão **Todas as filiais**) e o período de consulta (padrão **Últimos 30 dias**).
-2. No filtro **Formulário** (padrão **Todos os formulários**), escolha um modelo específico se quiser ver apenas as vistorias daquele formulário.
-3. Em **Filtrar por responsável** (padrão **Todos os responsáveis**), selecione um vistoriador cadastrado.
+2. No filtro **Formulário** (padrão **Todos os formulários**), escolha um modelo específico se quiser ver apenas as vistorias daquele formulário (rascunhos que nunca foram publicados não aparecem; formulários arquivados trazem "(arquivado)" após o nome, e modelos com o mesmo título mostram a data de criação ou a versão para diferenciá-los).
+3. Em **Filtrar por responsável** (padrão **Todos os responsáveis**), selecione um vistoriador cadastrado ou uma pessoa que respondeu por link externo — listada como `"<Nome> (pelo link)"`.
 4. Em **Filtrar por resultado** (padrão **Todos os resultados**), escolha **Aprovado**, **Aprovado com restrições** ou **Reprovado**.
 5. Ao lado de **Origem**, no seletor **Filtrar por origem** (padrão **Todos**), escolha **Aplicativo** ou **Por link** para separar a forma de envio.
 6. Marque a caixa **Só com problemas apontados** para listar apenas checklists que tiveram ao menos uma resposta **Não OK**.
-7. Para voltar à listagem completa do período, clique em **Limpar filtros**.
+7. Para voltar à listagem completa do período, clique em **Limpar filtros** (os filtros escolhidos e a quantidade de linhas por página ficam gravados no endereço da página, mantendo a mesma listagem ao recarregar ou compartilhar o endereço).
 
 #### Filtrar por resposta de uma questão
 
@@ -675,7 +688,7 @@ O sistema calcula a coluna **Resultado** automaticamente a partir das respostas:
 #### Controlar o gráfico, a paginação e exportar planilha
 
 1. No rodapé da tabela, clique em **Ocultar gráfico** se quiser ganhar espaço para as linhas (clique em **Mostrar gráfico** para exibi-lo novamente).
-2. No seletor **Linhas**, escolha quantos registros aparecem por página (**20**, **50** ou **100**) e use as setas **Página anterior** e **Próxima página** para avançar pela lista.
+2. No seletor **Linhas**, escolha quantos registros aparecem por página (**20**, **50** ou **100**), acompanhe no rodapé o intervalo exibido, o total de checklists encontrados (por exemplo, "Exibindo 1 - 20 de 303") e a posição atual ("Página 1 de 16"), e use as setas **Página anterior** e **Próxima página** para avançar pela lista.
 3. Para baixar os checklists do recorte atual em planilha, clique em **Exportar planilha** no canto superior direito da tela.
 
 > **Atenção.** Cada arquivo gerado pelo botão **Exportar planilha** traz no máximo 1.000 checklists e omite qualquer resposta protegida por sigilo. Se houver mais de 1.000 vistorias no período, filtre por filial ou reduza o intervalo de datas antes de exportar. A planilha tem duas abas: **Checklists**, com uma linha por checklist, e **Respostas**, com uma linha para cada resposta, na ordem do formulário, com o texto da questão como aparece na tela.
@@ -695,7 +708,7 @@ O painel lateral organiza a vistoria nos seguintes blocos:
 - **Dados do cabeçalho**, exibido quando o formulário contém campos iniciais de identificação.
 - **Fotos**, com o carrossel das imagens registradas na vistoria (ou o aviso "Nenhuma foto neste checklist.").
 - **Local**, com o endereço coletado e o mapa marcando os pontos de **Início** e **Fim** do preenchimento.
-- **Respostas**, listando todas as perguntas na ordem do formulário, com a marcação **OK**, **Não OK** ou **N/A**, a severidade do problema (**Baixa**, **Média**, **Alta** ou **Crítica**), as miniaturas das fotos da questão e a caixa **Filtrar problemas apontados**.
+- **Respostas**, listando todas as perguntas na ordem do formulário, com a marcação **OK**, **Não OK** ou **N/A**, a severidade do problema (**Baixa**, **Média**, **Alta** ou **Crítica**), as miniaturas das fotos, vídeos, documentos (com o atalho **Abrir arquivo**) e assinaturas de cada questão, além da caixa **Filtrar problemas apontados**. Quando o formulário possui questões exclusivas de mídia (sem resposta de texto ou conformidade), esses anexos aparecem também no cartão **Vídeos, arquivos e assinaturas**.
 - **Ordens de serviço criadas por este checklist** (quando já houver O.S. gerada) e **Não conformidades**, listando as falhas abertas naquela vistoria.
 - **Assinatura** de quem respondeu o checklist e **Selo de autenticidade**, que comprova que o registro não foi alterado após o envio.
 
@@ -740,7 +753,7 @@ Cada não conformidade passa por quatro situações possíveis:
 | **Resolvida** | A falha foi solucionada e encerrada. |
 | **Descartada** | O apontamento foi encerrado sem necessidade de reparo, com justificativa registrada. |
 
-A grade **Controle de não conformidades** exibe as colunas **Selecionar**, **Severidade**, **Situação**, **Item / Categoria**, **Ativo**, **Abertura** e **Ações**. Na barra da tabela, você pode buscar termos no campo **Pesquisar**, agrupar linhas no seletor **Sem agrupamento**, ajustar a altura em **Linhas padrão**, escolher colunas visíveis em **Configurar colunas (7/7)** e baixar o recorte exibido pelos botões **Exportar PDF**, **Exportar planilha (.xlsx)** e **Exportar CSV**. Quando houver mais registros além dos primeiros carregados, clique em **Carregar mais não conformidades** no fim da página.
+A grade **Controle de não conformidades** exibe as colunas **Selecionar**, **Severidade**, **Situação**, **Item / Categoria**, **Ativo**, **Abertura** e **Ações**. Na barra da tabela, você pode buscar termos no campo **Pesquisar**, agrupar linhas no seletor **Sem agrupamento**, ajustar a altura em **Linhas padrão**, escolher colunas visíveis em **Configurar colunas (7/7)** e baixar o recorte exibido pelos botões **Exportar PDF**, **Exportar planilha (.xlsx)** e **Exportar CSV** (nos três formatos a coluna **Selecionar** fica de fora; o **Exportar PDF** gera folha A4 na horizontal acomodando todas as colunas com quebra de linha nas células, acentuação preservada, cabeçalho e paginação em todas as páginas e identificação do usuário logado que exportou — identificação que também sai na primeira linha do CSV). Quando há mais registros do que os já carregados, o rodapé avisa com "de mais de" (por exemplo, **Exibindo 1 - 20 de mais de 100**) e o botão **Próxima página** busca e mostra os seguintes. Enquanto houver mais a buscar, **Pesquisar**, os filtros de coluna e o agrupamento valem só para os registros já carregados, e a tabela avisa isso. As colunas **Selecionar** e **Ações** não oferecem ordenar, filtrar nem agrupar.
 
 > **Atenção.** Usuários com perfil **consulta** podem filtrar a lista, exportar relatórios e clicar em **Abrir checklist**, mas não veem a coluna **Selecionar** nem os botões **Criar O.S.**, **Resolver** e **Descartar com motivo**, que são restritos aos perfis **gestor** e **administrador**.
 
@@ -767,7 +780,7 @@ A grade **Controle de não conformidades** exibe as colunas **Selecionar**, **Se
 #### Mudar a situação: resolver ou descartar não conformidades
 
 1. Para concluir uma não conformidade que está **Aberta** ou **Em andamento**, clique em **Resolver** na coluna **Ações** da linha (ou marque várias linhas na coluna **Selecionar** e clique em **Resolver** na barra em lote).
-2. Na janela de confirmação, clique em **Marcar como resolvida**.
+2. Na janela de confirmação, preencha o campo obrigatório **Como foi resolvida?** e clique em **Marcar como resolvida** (o texto informado fica gravado na não conformidade e no histórico).
 3. Para descartar uma ou mais não conformidades que foram apontadas por engano ou não exigem manutenção, marque os itens desejados (que devem estar na situação **Aberta**) na coluna **Selecionar** ou clique em **Marcar todas**.
 4. Na barra de ações em lote que surge acima da tabela, clique em **Descartar com motivo**.
 5. Digite a justificativa no campo **Motivo do descarte** e clique em **Descartar**.
@@ -857,13 +870,13 @@ Para buscar e filtrar ordens de serviço na tela**Serviços**:
 
 >**Dica.** Quando você aplica qualquer filtro na tela**Serviços**, os três primeiros indicadores do topo passam a refletir apenas as O.S. que atendem aos filtros selecionados.
 
-Na parte inferior da tela**Serviços**, o bloco**Oficinas credenciadas** apresenta os parceiros cadastrados com selo**Aprovada** ou**Não aprovada**, CNPJ, cidade/UF, avaliação média em estrelas, especialidades e barra de**Boxes ocupados**. Para cadastrar uma oficina:
+Na parte inferior da tela **Serviços**, o bloco **Oficinas credenciadas** apresenta os parceiros cadastrados com selo **Aprovada** ou **Não aprovada**, CNPJ, cidade/UF, avaliação média em estrelas, especialidades e barra de **Boxes ocupados**. Para **gestor** e **administrador**, cada cartão traz os botões **Aprovar** (quando a oficina está como **Não aprovada**), **Editar** (para atualizar os dados e confirmar em **Salvar alterações**) e **Excluir** (confirma em **Excluir oficina**; a exclusão é recusada se a oficina já tiver O.S., orçamento ou link vinculado). Para cadastrar uma oficina:
 
-1. No topo da tela**Serviços**, clique em**Nova oficina**.
-2. Preencha o campo**Nome (obrigatório)**.
-3. Se desejar, informe**CNPJ**,**Telefone**,**Cidade**,**UF**,**Serviços que atende (separe por vírgula)**,**WhatsApp** e o número de**Boxes**.
-4. No campo**Emails de contato**, digite o e-mail da oficina e clique em**Adicionar email** caso precise cadastrar mais de um endereço.
-5. Clique em**Salvar oficina**.
+1. No topo da tela **Serviços**, clique em **Nova oficina**.
+2. Preencha o campo **Nome (obrigatório)**.
+3. Se desejar, informe **CNPJ** e **Telefone** (validados pelo sistema), **Cidade**, selecione a **UF** (ou mantenha **Não informado**), preencha **Serviços que atende (separe por vírgula)**, **WhatsApp** e o número de **Boxes** (mínimo de 1; com 0 ou número negativo a tela mostra **Informe ao menos 1 box de atendimento.** e não salva).
+4. No campo **Emails de contato**, digite o e-mail da oficina e clique em **Adicionar email** caso precise cadastrar mais de um endereço.
+5. Clique em **Salvar oficina**.
 
 ### Criar uma Ordem de Serviço (Nova O.S.)
 
@@ -876,16 +889,16 @@ Para abrir uma O.S. manualmente:
 1. No canto superior direito da tela**Serviços**, clique em**Nova O.S.** (ou clique em**Criar O.S. filha** dentro de um cartão aberto para iniciar a janela**Nova O.S. filha** já ligada à ordem pai).
 2. No campo**Serviço**, digite a descrição do trabalho a executar.
 3. No campo**Tipo**, selecione**Corretiva** ou**Preventiva**.
-4. No campo**Ativo**, escolha o veículo pela placa e número de frota.
-5. No campo**Oficina (opcional)**, escolha uma oficina credenciada ou mantenha**Sem oficina (O.S. interna)** quando o reparo for feito internamente pela empresa.
-6. No campo**O.S. pai**, mantenha**Sem O.S. pai** ou selecione uma O.S. aberta para vincular a nova ordem como filha.
-7. No campo**Não conformidade**, mantenha**Sem não conformidade ligada** ou escolha uma ocorrência em andamento do veículo.
-8. Nos campos**Criticidade** e**Complexidade**, escolha o nível desejado (**Baixa**,**Média**,**Alta** ou**Urgente**;**Baixo Esforço**,**Médio Esforço** ou**Alto Esforço**) ou mantenha**Sem criticidade** e**Sem complexidade**.
-9. Nos campos**Responsável** e**Executor**, escolha os membros da equipe responsáveis por detalhar e por executar o serviço, ou mantenha**Não definido**.
-10. Confira o**Odômetro (km)** preenchido automaticamente pelo cadastro do ativo e, se necessário, informe o**Prazo (horas)** (em branco, vale o padrão do sistema de 8 horas) e o**Custo estimado (R$)**.
-11. Marque**Marcar como SOS** se o motorista estiver parado na estrada aguardando socorro, e preencha o campo**Observações** se houver orientações gerais.
-12. Na seção**Apontamentos**, clique em**Novo apontamento** para incluir um problema específico na ordem.
-13. Para cada apontamento adicionado, preencha**Nome do Apontamento**, escolha a**Categoria** em**Selecione a categoria**, digite a**Descrição** e marque**Apontamento crítico** quando a falha comprometer a segurança.
+4. No campo **Ativo**, pesquise e escolha o veículo pela placa ou pelo número de frota em toda a frota da empresa.
+5. No campo **Oficina (opcional)**, escolha uma oficina credenciada ou mantenha **Sem oficina (O.S. interna)** quando o reparo for feito internamente pela empresa.
+6. No campo **O.S. pai**, mantenha **Sem O.S. pai** ou selecione uma O.S. aberta para vincular a nova ordem como filha.
+7. No campo **Não conformidade**, mantenha **Sem não conformidade ligada** ou escolha uma não conformidade aberta (ainda sem O.S.) do veículo selecionado.
+8. Nos campos **Criticidade** e **Complexidade**, escolha o nível desejado (**Baixa**, **Média**, **Alta** ou **Urgente**; **Baixo Esforço**, **Médio Esforço** ou **Alto Esforço**) ou mantenha **Sem criticidade** e **Sem complexidade**.
+9. Nos campos **Responsável** e **Executor**, escolha os membros da equipe responsáveis por detalhar e por executar o serviço, ou mantenha **Não definido**.
+10. Confira o **Odômetro (km)** preenchido automaticamente pelo cadastro do ativo e, se necessário, informe o **Prazo (horas)** (mínimo de 1 hora; em branco, vale o padrão do sistema de 8 horas) e o **Custo estimado (R$)** — valores negativos ou prazo menor que 1 hora são recusados com aviso no próprio campo.
+11. Marque **Marcar como SOS** se o motorista estiver parado na estrada aguardando socorro, e preencha o campo **Observações** se houver orientações gerais (elas ficam salvas e aparecem na seção **OBSERVAÇÕES** de **Detalhar O.S**).
+12. Na seção **Apontamentos**, clique em **Novo apontamento** para incluir um problema específico na ordem.
+13. Para cada apontamento adicionado, preencha **Nome do Apontamento ***, escolha a **Categoria *** em **Selecione a categoria**, digite a **Descrição** e marque **Apontamento crítico** quando a falha comprometer a segurança.
 14. Clique em**Criar O.S.** para gravar a ordem na etapa**Aberta**.
 
 >**Dica.** Você pode criar a O.S. sem apontamentos e adicioná-los depois, dentro da janela**Detalhar O.S**.
@@ -914,13 +927,13 @@ Na seção**APONTAMENTOS**, os itens da O.S. são divididos em cinco grupos fixo
 Para atualizar a classificação e os apontamentos de uma O.S.:
 
 1. No cartão da O.S. (em**Serviços** ou no**Kanban** da**Gestão diária**), clique em**Detalhar O.S** (na visão**Lista** do quadro, clique sobre a linha da O.S.).
-2. Confira no bloco superior os campos**CÓDIGO**,**ATIVO**,**TIPO**,**CRITICIDADE**,**COMPLEXIDADE**,**STATUS**,**ABERTA EM**,**RESPONSÁVEIS** e**CATEGORIAS**.
+2. Confira no bloco superior os campos **CÓDIGO**, **ATIVO**, **TIPO**, **CRITICIDADE**, **COMPLEXIDADE**, **STATUS**, **ABERTA EM**, **RESPONSÁVEIS** e **CATEGORIAS** — além de **ODÔMETRO**, **PRAZO** e **CUSTO ESTIMADO** quando preenchidos acima de zero — e, quando a O.S. nasceu de uma não conformidade, consulte a seção **NÃO CONFORMIDADE DE ORIGEM**, que mostra o **Relato do motorista:** escrito na questão reprovada (ou **O motorista não descreveu o problema.**), o texto **Como foi resolvida:** quando a não conformidade já foi resolvida e o link **Abrir checklist da não conformidade**. Na O.S. criada pelo botão **Criar O.S.** da não conformidade, o relato do motorista também vai para a descrição do apontamento.
 3. Se a O.S. foi gerada por checklist ou por não conformidade para um veículo que já possuía outra O.S. corretiva aberta, escolha no aviso do topo entre**Vincular a O.S existente** (transfere os apontamentos para a ordem anterior e cancela a nova) ou**Criar nova O.S**.
 4. Na seção**CLASSIFICAÇÃO E RESPONSÁVEIS**, altere**Criticidade**,**Complexidade**,**Responsável**,**Executor** ou marque**Marcar como SOS**; cada escolha é salva imediatamente.
 5. Na seção**APONTAMENTOS**, abra o seletor**Mudar situação** do apontamento que deseja atualizar e escolha entre**Não resolvido**,**Em progresso**,**Aguardando validação**,**Resolvido** ou**Conforme**.
 6. No campo**Resolução** do apontamento, descreva o serviço executado e clique em**Salvar resolução**.
 7. Para retirar um apontamento da contagem da O.S. sem apagá-lo do histórico, clique em**Arquivar apontamento**, movendo-o para o grupo**Arquivado** (para voltar a editá-lo, clique primeiro em**Desarquivar**).
-8. Para adicionar um novo problema, preencha no quadro**Novo apontamento** os campos**Nome do Apontamento**,**Categoria** e**Descrição**, marque**Apontamento crítico** se aplicável e clique em**Adicionar** (se a O.S. estiver**Aberta**) ou em**+ Apontamento complementar** (se a O.S. já estiver em etapa seguinte, marcando o item com o selo**Complementar**).
+8. Para adicionar um novo problema, preencha no quadro **Novo apontamento** os campos obrigatórios **Nome do Apontamento *** e **Categoria ***, além da **Descrição**, marque **Apontamento crítico** se aplicável e clique em **Adicionar** (se a O.S. estiver **Aberta**) ou em **+ Apontamento complementar** (se a O.S. já estiver em etapa seguinte, marcando o item com o selo **Complementar**) — o botão permanece desativado até que nome e categoria estejam preenchidos, exibindo o motivo ao lado.
 9. Role até a seção**TEMPO EM CADA ETAPA E HISTÓRICO** para consultar todas as movimentações, trocas de etapa, alterações de apontamentos e responsáveis com data, hora e autor.
 
 >**Atenção.** Se o administrador personalizou nomes e cores de criticidade e complexidade em**Configurações → Ordem de Serviço**, os nomes personalizados aparecem dentro da janela**Detalhar O.S**, enquanto a lista de**Serviços**, a janela**Nova O.S.** e os filtros do**Kanban** mantêm os rótulos padrão (**Baixa**,**Média**,**Alta**,**Urgente** e**Baixo Esforço**,**Médio Esforço**,**Alto Esforço**).
@@ -933,10 +946,10 @@ Para executar essas ações:
 
 1. No bloco**DIRECIONAMENTO DA OFICINA** (ou clicando em**Link da oficina** no cartão de**Serviços**), escolha a**Oficina**, confira**Emails de contato** e**WhatsApp**, e gere o link de acesso da oficina.
 2. Quando o link já estiver ativo, use os botões**Reenviar link** ou**Cancelar link** e acompanhe a tabela com as colunas**OFICINA**,**STATUS**,**ENVIADO EM** e**RESPONDIDO EM**.
-3. No bloco**CONVERSA COM A OFICINA** (também acessível para leitura pelo botão**Conversa (0)** do cartão em**Serviços**), digite no campo**Mensagem** e clique em**Enviar mensagem interna** para recados restritos à equipe, ou marque**Mostrar para a oficina** quando quiser enviar a mensagem à oficina externa.
-4. Na seção**OBSERVAÇÕES**, edite o campo**Observações da O.S.** e clique em**Salvar observações**.
-5. No rodapé da janela, clique em**Imprimir O.S. para preenchimento** para abrir em nova aba a folha de prancheta em preto e branco com cabeçalho (**Cliente**,**Categoria**,**Modelo**,**Placa**,**Recebido em**), apontamentos ativos numerados com linhas em branco para**Peça a trocar (se necessário)** e**Serviço a realizar**, caixas de marcação (**Realizado**,**Não realizado**,**Conforme**,**Não conforme**,**Item complementar**) e campos de**Assinatura do mecânico** e**Data**.
-6. Para cancelar uma O.S. ainda não encerrada, clique em**Cancelar O.S.** no rodapé, preencha o campo obrigatório**Motivo do cancelamento** e confirme em**Cancelar O.S.**.
+3. No bloco **CONVERSA DA O.S.** (também aberto diretamente pelo botão **Conversa (0)** do cartão em **Serviços**), digite no campo **Nova mensagem** e clique em **Enviar mensagem interna** para recados restritos à equipe. Para enviar uma mensagem à oficina externa, marque **Mostrar para a oficina** e clique em **Enviar para a oficina** — opção liberada quando a O.S. possui link ativo da oficina (se ainda não houver link, a janela pelo cartão oferece o botão **Gerar link da oficina no detalhe da O.S.**).
+4. Na seção **OBSERVAÇÕES**, confira as anotações gravadas desde a abertura ou edite o campo **Observações da O.S.** e clique em **Salvar observações**.
+5. No rodapé da janela, clique em **Imprimir O.S. para preenchimento** para abrir em nova aba a folha de prancheta em preto e branco com cabeçalho (**Cliente**, **Categoria**, **Modelo**, **Placa**, **Recebido em**), apontamentos ativos numerados com linhas em branco para **Peça a trocar (se necessário)** e **Serviço a realizar**, caixas de marcação (**Realizado**, **Não realizado**, **Conforme**, **Não conforme**, **Item complementar**) e campos de **Assinatura do mecânico** e **Data**.
+6. Para cancelar uma O.S. ainda não encerrada, clique em **Cancelar O.S.** no rodapé, preencha o campo obrigatório **Motivo do cancelamento *** e confirme em **Cancelar O.S.**.
 7. Clique em**Fechar** para sair da janela de detalhe.
 
 >**Atenção.** O envio de e-mail não está ativo neste ambiente; ao gerar o link para a oficina externa, desmarque**Enviar o link por e-mail** e copie o link diretamente da tela. O cancelamento de uma O.S. é definitivo e impede novas mudanças de etapa ou de apontamentos.
@@ -948,7 +961,7 @@ No menu lateral, acesse**Serviços**. Cada cartão de O.S. interna em andamento 
 1. Quando o cartão estiver na coluna**Aberta**, clique em**Avançar para Em Progresso**.
 2. Quando estiver na coluna**Em Progresso**, clique em**Avançar para Aguardando peças**.
 3. Quando estiver nas colunas**Aguardando peças** ou**Aguardando aprovação**, clique em**Avançar para Concluída**.
-4. Quando a O.S. chegar à coluna**Concluída** e estiver vinculada a uma não conformidade em andamento, clique em**Resolver e liberar ativo** e confirme em**Resolver e liberar** para resolver a não conformidade e liberar o veículo bloqueado ou em manutenção.
+4. Quando a O.S. chegar à coluna **Concluída** e estiver vinculada a uma não conformidade em andamento, clique em **Resolver e liberar ativo**, preencha o campo obrigatório **Como foi resolvida? *** e confirme em **Resolver e liberar** para resolver a não conformidade e liberar o veículo bloqueado ou em manutenção.
 
 >**Atenção.** Uma O.S. que está com a oficina externa não muda de etapa pelos botões do cartão; quem a move é o andamento da oficina (envio do diagnóstico, regulação do orçamento e finalização dos serviços). Por isso, o botão de avanço manual não aparece enquanto a O.S. estiver no fluxo da oficina.
 
@@ -999,7 +1012,7 @@ Para configurar as etapas, usar a visão em lista, filtrar o quadro e ajustar o 
 1. No cabeçalho de uma coluna, clique no botão de três pontos e escolha**Adicionar etapa à esquerda**,**Adicionar etapa à direita**,**Mover etapa para direita**,**Mover etapa para esquerda** ou**Excluir etapa** (só é permitido excluir etapa sem cartões e que não seja a última de abertura nem a última de conclusão).
 2. No mesmo menu da coluna, clique em**Renomear e cor** para alterar**Nome da etapa** e**Cor da etapa**, e clique em**Salvar**.
 3. Clique em**Meta, vagas e situação** no menu da coluna para definir**SLA - Tempo médio na coluna** (em**Dias**,**Horas** ou**Minutos**),**Limite de vagas** e**Situação da etapa** (**Aberta**,**Em andamento**,**Aguardando peças**,**Aguardando aprovação** ou**Concluída**), e clique em**Salvar**.
-4. Para alternar das colunas para uma tabela, clique no botão**Lista** (ao lado de**Quadro**) no topo do bloco**Kanban**.
+4. Para alternar entre as duas visões do bloco **Kanban** (que oferece apenas **Quadro** e **Lista**), clique em **Lista** ou em **Quadro** no topo do bloco.
 5. Na visão**Lista**, clique em**Configurar colunas** para marcar ou desmarcar as colunas**ID**,**Descrição**,**Etapas**,**Etiqueta**,**Data de entrega**,**Membros**,**Tarefas**,**Tempo na etapa**,**Tempo no processo**,**Comentários** e**Última movimentação**, e clique em qualquer linha de O.S. para abrir**Detalhar O.S**.
 6. Na barra de filtros do quadro, selecione**Etapa** (**Todas etapas**),**Ordenar por** (**Ordem padrão**,**Por data de entrega**,**Mais recente na etapa**,**Mais antigo na etapa**),**Prazo** (**Todos os prazos**,**Atrasadas**,**Sem data de entrega**,**Tarefas atrasadas**),**SLA** (**Todos os SLA**,**SLA no prazo**,**SLA no limite do prazo**,**SLA fora do prazo**),**Etiqueta** (**Todas as etiquetas**,**Sem etiquetas**),**Responsável** (**Todos**),**Executor** (**Todos**),**Filial** (**Todas**),**Criticidade** (**Todas**,**Baixa**,**Média**,**Alta**,**Urgente**) ou**Tipo** (**Todas**,**Corretiva**,**Preventiva**), e use**Limpar filtros** para restaurar a visão completa.
 7. No canto superior direito do quadro, clique em**Alterar intervalo** para escolher a atualização automática entre**5 min**,**10 min**,**20 min**,**30 min** ou**Desativar** (o intervalo e as colunas visíveis da**Lista** ficam salvos no seu navegador).
@@ -1013,7 +1026,7 @@ Na parte de baixo da tela**Gestão diária**, logo após o quadro**Kanban**, cin
 -**Ativos com mais não conformidades**: tabela por veículo com as colunas**Ativo**,**Filial**,**Categoria**,**Não conformidades do ativo**,**Atraso médio**,**Tempo médio de reparo** e**Problemas repetidos**.
 -**Resumo do turno por filial**: tabela com as colunas**Filial**,**Checklists recentes**,**Não conformidades abertas**,**O.S. em andamento** e**Alertas**.
 -**Metas do turno**: barra de progresso de**Checklists realizados** no dia e indicadores de**Restantes no turno**,**Ativos sem checklist no prazo** e**Não conformidades críticas abertas**.
--**Não conformidades e O.S.**: lista das ocorrências abertas hoje com os botões**Criar O.S.** e**Resolver não conformidade**.
+- **Não conformidades e O.S.**: alterna entre as ocorrências pendentes e as resolvidas hoje ("Pendentes" e "Resolvidas hoje"), exibindo em cada item o texto de **Como foi resolvida** quando concluído e os botões **Ver detalhe** (que abre a ficha com a nota registrada, **Ver respostas do checklist** e **Abrir O.S. vinculada**), **Criar O.S.** e **Resolver não conformidade** (que solicita o campo obrigatório **Como foi resolvida? *** antes de confirmar em **Resolver**).
 -**Bloqueados no pátio** e**Alertas que afetam o turno**: mostra os veículos retidos com o botão**Liberar ativo** ou, quando não há veículos bloqueados, o estado**Pátio sem bloqueios** com o botão**Ver ativos**; abaixo, lista os alertas disparados com o botão**Tratar alerta** (ou**Abrir alertas**).
 
 ---
@@ -1039,7 +1052,7 @@ O fluxo completo entre a sua empresa e a oficina credenciada segue quatro fases 
 
 ### Cadastrar oficina credenciada na tela Serviços
 
-O cadastro das oficinas que atendem a frota fica no menu**Serviços**. Nessa tela você acompanha o**Quadro de Ordens de Serviço (O.S.)** e, logo abaixo dele, o bloco**Oficinas credenciadas**, que mostra cada oficina com a marca**Aprovada** ou**Não aprovada**, o CNPJ, a cidade e a UF, a nota média em estrelas calculada a partir das avaliações das O.S. finalizadas, os serviços que ela atende e a barra de**Boxes ocupados**.
+O cadastro das oficinas que atendem a frota fica no menu **Serviços**. Nessa tela você acompanha o **Quadro de Ordens de Serviço (O.S.)** e, logo abaixo dele, o bloco **Oficinas credenciadas**, que mostra cada oficina com a marca **Aprovada** ou **Não aprovada**, o CNPJ, a cidade e a UF, a nota média em estrelas calculada a partir das avaliações das O.S. finalizadas, os serviços que ela atende, a barra de **Boxes ocupados** e, para gestor e administrador, os botões **Aprovar** (quando está como **Não aprovada**), **Editar** (salva em **Salvar alterações**) e **Excluir** (confirma em **Excluir oficina**; recusado se a oficina já tiver O.S., orçamento ou link vinculado).
 
 ![Tela Serviços com o botão Nova oficina e o quadro de O.S.](imagens/servicos.png)
 
@@ -1048,11 +1061,11 @@ Para cadastrar uma nova oficina credenciada (perfis gestor e administrador):
 1. No menu lateral, clique em**Serviços**.
 2. No canto superior direito, clique no botão**Nova oficina**.
 3. No diálogo**Nova oficina**, preencha o campo obrigatório**Nome (obrigatório)**.
-4. Informe os dados cadastrais nos campos**CNPJ**,**Telefone**,**Cidade** e**UF**.
+4. Informe os dados cadastrais nos campos **CNPJ** e **Telefone** (validados pelo sistema), **Cidade** e no seletor **UF** (**Não informado** ou a sigla do estado).
 5. No campo**Serviços que atende (separe por vírgula)**, digite as especialidades da oficina separadas por vírgula (por exemplo, freios, suspensão, elétrica).
 6. Preencha o número de**WhatsApp** da oficina.
 7. Em**Emails de contato**, digite o endereço de e-mail da oficina. Para incluir mais endereços (até cinco por oficina), clique em**Adicionar email**.
-8. No campo**Boxes**, informe a quantidade de vagas simultâneas de atendimento daquela oficina.
+8. No campo**Boxes**, informe a quantidade de vagas simultâneas de atendimento daquela oficina (mínimo de 1; com 0 ou número negativo aparece **Informe ao menos 1 box de atendimento.** e o cadastro não é salvo).
 9. Clique em**Salvar oficina**.
 
 ### Configurar níveis de aprovação em Manutenção Externa
@@ -1167,18 +1180,18 @@ Depois que o gestor confirma a regulação, a oficina reabre o mesmo link e enco
 
 O que a oficina faz no link durante a execução e a entrega do serviço:
 
-1. Conforme realiza o reparo, a oficina marca a caixa de cada item aprovado ou clica no botão**Marcar todos como executados**.
-2. Se quiser registrar foto comprovando a execução de um item, ela clica em**Adicionar foto** (ou**Trocar a foto**) dentro de**Registre o serviço com foto** naquele item; ao concluir o envio da foto, o item é marcado como executado automaticamente.
-3. Se descobrir um defeito novo com o veículo desmontado, ela clica em**+ Apontamento complementar**, preenche na janela**Apontamento complementar** os campos**Qual é o problema?**,**Detalhes (opcional)**, fotos (**Adicionar foto**), peças e serviços (**+ Peça** e**+ Serviço**),**Desconto (%)** e**Prazo de pagamento em dias**, e clica em**Enviar complementar para aprovação**. A execução fica pausada até o gestor decidir os novos itens no bloco**REGULAÇÃO DO ORÇAMENTO** e clicar em**Confirmar regulação**.
-4. Ao concluir os reparos, a oficina clica no botão**Finalizar serviços**.
-5. No cartão**NOTAS FISCAIS DA OFICINA**, ela anexa os documentos fiscais em PDF, imagem (JPG ou PNG) ou XML de até 15 MB clicando em**Anexar NF de Peças da oficina** (obrigatória quando há valor líquido aprovado em peças),**Anexar NF de Serviços** (obrigatória quando há valor líquido aprovado em serviços) e, se desejar,**Anexar boleto (opcional)**.
-6. No cartão**Assinatura do responsável**, ela preenche o campo**Nome de quem assina**, desenha a assinatura com o dedo ou o mouse no quadro pontilhado e clica em**Confirmar assinatura** (usando**Limpar** se precisar refazer). Se preferir não desenhar na tela, ela pode clicar em**Anexar imagem da assinatura** para enviar um arquivo PNG de até 2 MB.
-7. Caso queira indicar que a conciliação financeira ficará para outro momento, ela marca a caixa**Conciliar depois** (a O.S. ainda assim entra na aba**Não conciliados** do**Financeiro**, trazendo essa observação).
-8. Para encerrar, ela clica em**Finalizar serviços**. Se algum item aprovado ficou desmarcado, aparece o diálogo**Finalizar sem marcar tudo?**, onde ela pode escolher**Voltar e marcar** ou**Finalizar assim mesmo**. Ao concluir, a tela mostra**Serviços finalizados com sucesso**.
+1. Conforme realiza o reparo, a oficina marca a caixa de cada item aprovado (ou clica em **Marcar todos como executados**). Quando algum item aprovado não puder ser realizado, ela clica em **Não executado**, preenche o campo **Motivo de não ter executado** (de 3 a 200 caracteres) e clica em **Confirmar motivo** (podendo depois usar **Alterar motivo** ou **Desmarcar**, ou **Cancelar** antes de salvar).
+2. Se quiser registrar foto comprovando a execução de um item, ela clica em **Adicionar foto** (ou **Trocar a foto**) dentro de **Registre o serviço com foto** naquele item; ao concluir o envio da foto, o item é marcado como executado automaticamente.
+3. Se descobrir um defeito novo com o veículo desmontado, ela clica em **+ Apontamento complementar**, preenche na janela **Apontamento complementar** os campos **Qual é o problema?**, **Detalhes (opcional)**, fotos (**Adicionar foto**), peças e serviços (**+ Peça** e **+ Serviço**), **Desconto (%)** e **Prazo de pagamento em dias**, e clica em **Enviar complementar para aprovação**. A execução fica pausada até o gestor decidir os novos itens no bloco **REGULAÇÃO DO ORÇAMENTO** e clicar em **Confirmar regulação**.
+4. Ao concluir a marcação dos itens, a oficina clica em **Finalizar serviços** para abrir a etapa final de notas e assinatura.
+5. No cartão **NOTAS FISCAIS DA OFICINA**, ela anexa os documentos fiscais em PDF, imagem (JPG ou PNG) ou XML de até 15 MB clicando em **Anexar NF de Peças da oficina** (obrigatória quando há valor líquido aprovado em peças), **Anexar NF de Serviços** (obrigatória quando há valor líquido aprovado em serviços) e, se desejar, **Anexar boleto (opcional)**. Se o envio de algum arquivo falhar na rede, o cartão do arquivo exibe **Tentar de novo** e **Remover**.
+6. No cartão **Assinatura do responsável**, ela preenche o campo **Nome de quem assina**, desenha a assinatura com o dedo ou o mouse no quadro pontilhado e clica em **Confirmar assinatura** (usando **Limpar** se precisar refazer). Se preferir não desenhar na tela, ela pode clicar em **Anexar imagem da assinatura** para enviar um arquivo PNG de até 2 MB.
+7. Caso queira indicar que a conciliação financeira ficará para outro momento, ela marca a caixa **Conciliar depois** (a O.S. ainda assim entra na aba **Não conciliados** do **Financeiro**, trazendo essa observação).
+8. Para encerrar, ela clica em **Finalizar serviços** — o botão permanece desativado enquanto restar qualquer item aprovado sem estar marcado como executado ou sem motivo em **Não executado**, informando quantos itens faltam. Ao concluir, a tela mostra **Serviços finalizados com sucesso**.
 
->**Atenção.** A nota fiscal de peças e a nota fiscal de serviços têm de ser arquivos diferentes. O sistema confere a identidade digital de cada arquivo enviado na O.S. e recusa o envio se a oficina tentar anexar o mesmo arquivo em**Anexar NF de Peças da oficina** e em**Anexar NF de Serviços**.
+> **Dica.** Quando uma única nota fiscal cobrir peças e serviços ao mesmo tempo, a oficina pode anexar o mesmo arquivo em **Anexar NF de Peças da oficina** e em **Anexar NF de Serviços**. O sistema apenas recusa reaproveitar como nota fiscal um arquivo já usado para outra finalidade na O.S. (como orçamento ou boleto).
 
-Do lado da empresa, você acompanha tudo em tempo real no bloco**EXECUÇÃO E FINALIZAÇÃO** do detalhe da O.S.: cada item aprovado mostra a marca**Executado** ou**Não executado**, a data e o botão**Baixar foto** (quando houver foto da execução). Quando a oficina finaliza, o bloco passa a exibir também a data de encerramento, a marca**Ag. conciliação**, o nome do responsável pela assinatura, os botões**Baixar** para**NF de Peças**,**NF de Serviços** e**Boleto**, e a imagem da**Assinatura do responsável**.
+Do lado da empresa, você acompanha tudo em tempo real no bloco **EXECUÇÃO E FINALIZAÇÃO** do detalhe da O.S.: cada item aprovado mostra a marca **Executado** ou **Não executado** (com o motivo informado pela oficina, quando houver), a data e o botão **Baixar foto** (quando houver foto da execução). Quando a oficina finaliza, o bloco passa a exibir também a data de encerramento, a marca **Ag. conciliação**, o nome do responsável pela assinatura, os botões **Baixar** para **NF de Peças**, **NF de Serviços** e **Boleto**, e a imagem da **Assinatura do responsável**.
 
 Assim que a O.S. chega à fase**Finalizada**, o bloco**COMO FOI O SERVIÇO?** aparece no detalhe da O.S. para você avaliar o atendimento (perfis gestor e administrador):
 
@@ -1188,16 +1201,16 @@ Assim que a O.S. chega à fase**Finalizada**, o bloco**COMO FOI O SERVIÇO?** ap
 
 ### Conversa com a oficina e mensagem interna
 
-Durante qualquer fase da O.S., a equipe da empresa e a oficina podem trocar mensagens registradas no histórico da ordem de serviço pelo bloco**CONVERSA COM A OFICINA**, dentro do detalhe da O.S. (também visível para leitura ao clicar no botão**Conversa (0)** do cartão da O.S. na tela**Serviços**).
+Durante qualquer fase da O.S., a equipe da empresa e a oficina podem trocar mensagens registradas no histórico da ordem de serviço pelo bloco **CONVERSA DA O.S.**, dentro do detalhe da O.S. ou clicando diretamente no botão **Conversa (0)** do cartão da O.S. na tela **Serviços**.
 
-Por padrão, toda mensagem escrita pela equipe no detalhe da O.S. nasce como interna: a caixa**Mostrar para a oficina** vem desmarcada e a tela exibe o aviso**Mensagem interna: só a equipe da empresa lê.**.
+Por padrão, toda mensagem escrita pela equipe nasce como interna: a caixa **Mostrar para a oficina** vem desmarcada e a tela exibe o aviso **Mensagem interna: só a equipe da empresa lê.**.
 
 Para registrar uma mensagem interna ou enviar uma mensagem para a oficina (perfis gestor e administrador):
 
-1. No detalhe da O.S., role até o bloco**CONVERSA COM A OFICINA**.
-2. Digite o texto no campo**Mensagem** (até 2.000 caracteres).
-3. Se a anotação for apenas para a equipe da empresa, mantenha a caixa**Mostrar para a oficina** desmarcada e clique em**Enviar mensagem interna**. A mensagem fica identificada com a etiqueta**Interna** e nunca é exibida no link da oficina.
-4. Se quiser que a oficina leia o texto, marque a caixa**Mostrar para a oficina** (o aviso muda para**A oficina vai ler esta mensagem pelo link.**) e clique em**Enviar para a oficina**. A mensagem recebe a etiqueta**A oficina vê**.
+1. Abra o detalhe da O.S. e role até o bloco **CONVERSA DA O.S.** (ou clique em **Conversa (0)** no cartão da O.S. em **Serviços**).
+2. Digite o texto no campo **Nova mensagem** (até 2.000 caracteres).
+3. Se a anotação for apenas para a equipe da empresa, mantenha a caixa **Mostrar para a oficina** desmarcada e clique em **Enviar mensagem interna**. A mensagem fica identificada com a etiqueta **Interna** e nunca é exibida no link da oficina.
+4. Se quiser que a oficina leia o texto, marque a caixa **Mostrar para a oficina** (disponível quando a O.S. já possui link ativo da oficina; se ainda não houver link ao abrir pelo cartão, clique em **Gerar link da oficina no detalhe da O.S.**) — o aviso muda para **A oficina vai ler esta mensagem pelo link.** — e clique em **Enviar para a oficina**. A mensagem recebe a etiqueta **A oficina vê**.
 
 No link público, a oficina clica no botão**Conversas** no topo da página para abrir o painel**Conversa com a empresa**, digita no campo**Sua mensagem** e clica em**Enviar mensagem**. Para preservar a privacidade da sua equipe, todas as mensagens enviadas por usuários internos com a opção**Mostrar para a oficina** aparecem para a oficina identificadas apenas como**Empresa**, sem mostrar o nome do colaborador que escreveu.
 
@@ -1214,31 +1227,31 @@ Na aba**Não conciliados**, as O.S. finalizadas pelas oficinas externas aparecem
 Para conciliar ordens de serviço de uma oficina e gerar uma fatura (perfis gestor e administrador):
 
 1. No menu lateral, clique em**Financeiro** e permaneça na aba**Não conciliados**.
-2. No cartão da oficina desejada, marque a caixa da coluna**Selecionar** nas O.S. que entrarão no mesmo lote (até 50 O.S. da mesma oficina por lote).
-3. Clique no botão**Conciliar** no topo do cartão da oficina.
-4. No diálogo**Conciliar**, se quiser acrescentar outra O.S. pendente daquela mesma oficina ao lote, escolha-a no campo**Adicionar OS**. Para tirar uma O.S. da lista do lote, clique no botão de remover no fim da linha.
-5. Se quiser vincular um código de pedido interno da sua empresa, preencha o campo**Nº de pedido (opcional)**.
-6. Confira os quadros**NF de Peças** e**NF de Serviços**: quando a oficina já anexou as notas ao finalizar cada O.S. do lote, a exigência já aparece atendida (**A oficina já anexou esta nota em cada O.S. do lote. Você pode anexar outra, se quiser.**). Se precisar anexar uma nota fiscal do lote inteiro, clique em**Anexar NF**.
-7. Se quiser que o sistema compare o valor aprovado e executado com o valor impresso na nota, preencha o campo**Valor da nota (R$), opcional** em**NF de Peças** e em**NF de Serviços**.
-8. Confira na faixa de resumo o**Valor esperado:**, os subtotais de**Serviços:** e**Peças:** e o**Total a conciliar:**, e clique em**Conciliar selecionadas**.
+2. No cartão da oficina desejada, marque a caixa da coluna **Selecionar** nas O.S. que entrarão no mesmo lote (até 50 O.S. da mesma oficina por lote; enquanto nenhuma O.S. estiver marcada, o botão **Conciliar** permanece desativado com o aviso `Marque ao menos uma O.S. para conciliar.`).
+3. Clique no botão **Conciliar** no topo do cartão da oficina.
+4. No diálogo **Conciliar**, se quiser acrescentar outra O.S. pendente daquela mesma oficina ao lote, escolha-a no campo **Adicionar OS**. Para tirar uma O.S. da lista do lote, clique no botão de remover no fim da linha.
+5. Se quiser vincular um código de pedido interno da sua empresa, preencha o campo **Nº de pedido (opcional)**.
+6. Confira os quadros **NF de Peças** e **NF de Serviços**: quando a oficina já anexou as notas ao finalizar cada O.S. do lote, a exigência já aparece atendida (**A oficina já anexou esta nota em cada O.S. do lote. Você pode anexar outra, se quiser.**). Se precisar anexar uma nota fiscal do lote inteiro, clique em **Anexar NF**.
+7. Se quiser que o sistema compare o valor aprovado com o valor impresso na nota, preencha o campo **Valor da nota (R$), opcional** em **NF de Peças** e em **NF de Serviços** (valores iguais ou menores que zero são recusados; quando o valor digitado difere do aprovado, o diálogo destaca a diferença na hora).
+8. Confira na faixa de resumo o **Valor esperado:**, os subtotais de **Serviços:** e **Peças:** e o **Total a conciliar:**, e clique em **Conciliar selecionadas** — se houver diferença entre o valor da nota e o valor aprovado, confirme na janela **Confirmar conciliação com diferença de valor?** clicando em **Confirmar e conciliar** (ou em **Voltar e revisar**).
 
 Para consultar as O.S. já faturadas e inspecionar as faturas emitidas:
 
-1. Clique na aba**Conciliados** para ver a relação individual de todas as O.S. que já fazem parte de uma fatura, com as colunas**O.S.**,**ID/Placa**,**Oficina**,**Fatura**,**Situação**,**Valor oficina** e**Conciliada em**.
-2. Clique na aba**Faturas** para ver as faturas geradas, usando os botões de filtro**Todos**,**Pagas** e**Canceladas**. A tabela exibe as colunas**Nº de pedido**,**Fatura**,**Oficina**,**OS vinculadas**,**Valor oficina**,**Status** e**Última atualização**.
-3. Na linha da fatura desejada, clique no botão**Ver fatura** (exibido com o número da fatura, como**Ver fatura 1**).
-4. No diálogo da fatura, confira a situação (por exemplo,**Aguardando pagamento**), a tabela de O.S. incluídas (**O.S.**,**ID/Placa**,**Valor**,**Peças**,**Serviços** e**Valor oficina**), o**Total da fatura:**, o quadro**Valor aprovado × valor da nota** (quando informado) e a seção**Notas fiscais**, onde você pode clicar em**Baixar** para abrir cada arquivo fiscal.
+1. Clique na aba **Conciliados** para ver a relação individual de todas as O.S. que já fazem parte de uma fatura, com as colunas **O.S.**, **ID/Placa**, **Oficina**, **Fatura**, **Situação**, **Valor oficina** e **Conciliada em**.
+2. Clique na aba **Faturas** para ver as faturas geradas, usando os botões de filtro **Todos**, **Pagas** e **Canceladas**. A tabela exibe as colunas **Nº de pedido**, **Fatura**, **Oficina**, **OS vinculadas**, **Valor oficina**, **Status** e **Última atualização**.
+3. Na linha da fatura desejada, clique no botão **Ver fatura** (exibido com o número da fatura, como **Ver fatura 1**).
+4. No diálogo da fatura, confira a situação (por exemplo, **Aguardando pagamento**), a tabela de O.S. incluídas (**O.S.**, **ID/Placa**, **Valor**, **Peças**, **Serviços** e **Valor oficina**), o **Total da fatura:**, o quadro **Valor aprovado × valor da nota** (quando informado) e a seção **Notas fiscais**, onde você pode clicar em **Baixar** para baixar cada arquivo fiscal com nome legível (como `nf-001.pdf`, `nf-001-pecas.pdf` ou `nf-001-servicos.pdf`).
 
->**Atenção.** Dentro do diálogo de detalhe da fatura existem os botões**Marcar como pago** e**Cancelar fatura** (que solicita o motivo em**Informe o motivo (obrigatório):** e devolve as O.S. da fatura para a aba**Não conciliados**). Essas duas ações existem na tela, mas não fizeram parte do roteiro de validação deste ambiente.
+> **Atenção.** Dentro do diálogo de detalhe da fatura existem os botões **Marcar como pago** e **Cancelar fatura** (que solicita o motivo em **Informe o motivo (obrigatório):** e devolve as O.S. da fatura para a aba **Não conciliados**). Essas duas ações existem na tela, mas não fizeram parte do roteiro de validação deste ambiente.
 
 Para lançar e conferir manualmente uma nota fiscal de O.S. que não passou pelo link de oficina externa (perfis gestor e administrador):
 
-1. Na tela**Financeiro**, clique na aba**Nota fiscal lançada à mão**.
-2. Confira os cartões de resumo (**Total em notas fiscais**,**Notas conferidas com a O.S.**,**Diferenças encontradas** e**Soma das diferenças**) e clique no botão**Lançar nota fiscal** no canto superior direito.
-3. No diálogo**Lançar nota fiscal**, selecione a**Ordem de Serviço (O.S.)** correspondente (ou mantenha**Sem O.S. ligada (pendente)**).
-4. Preencha os campos**Número da nota fiscal**,**Série**,**Chave de acesso (44 dígitos)**,**Fornecedor**,**Valor da nota (R$)** e**Vencimento**.
-5. Confira o quadro**Conferência prévia:** (que mostra**Confere com a O.S.** ou a diferença calculada) e clique em**Lançar nota fiscal**.
-6. Na tabela**Conferência: O.S., orçamento e nota fiscal** (colunas**Nota fiscal / fornecedor**,**Chave de acesso (44 dígitos)**,**O.S. ligada**,**Valor da O.S.**,**Orçamento**,**Valor da nota**,**Diferença**,**Situação** e**Ações**), clique em**Aprovar conferência** para validar a nota ou em**Contestar diferença** para registrar o**Motivo da contestação**.
+1. Na tela **Financeiro**, clique na aba **Nota fiscal lançada à mão**.
+2. Confira os cartões de resumo (**Total em notas fiscais**, **Notas conferidas com a O.S.**, **Diferenças encontradas** e **Soma das diferenças**) e clique no botão **Lançar nota fiscal** no canto superior direito.
+3. No diálogo **Lançar nota fiscal**, selecione a **Ordem de Serviço (O.S.)** correspondente (ordens canceladas não são listadas; se preferir, mantenha **Sem O.S. ligada (pendente)**).
+4. Preencha os campos **Número da nota fiscal**, **Série**, **Chave de acesso (44 dígitos)**, **Fornecedor**, **Valor da nota (R$)** (deve ser maior que zero) e **Vencimento**.
+5. Confira o quadro **Conferência prévia:** (que mostra **Confere com a O.S.** ou a diferença calculada) e clique em **Lançar nota fiscal**.
+6. Na tabela **Conferência: O.S., orçamento e nota fiscal** (colunas **Nota fiscal / fornecedor**, **Chave de acesso (44 dígitos)**, **O.S. ligada**, **Valor da O.S.**, **Orçamento**, **Valor da nota**, **Diferença**, **Situação** e **Ações**), clique em **Aprovar conferência** para validar a nota ou em **Contestar diferença** para registrar o **Motivo da contestação** (a coluna **Situação** passa a mostrar **Contestada** com a data, quem contestou e o motivo, e a linha oferece o botão **Reabrir** — que confirma em **Reabrir conferência** — caso precise reavaliar uma nota aprovada ou contestada).
 
 ---
 
@@ -1280,12 +1293,12 @@ Para ajustar os limites da régua da sua empresa na aba **Frota** (exclusivo par
 
 Você acessa o cadastro de planos em **Preventiva**, clicando na aba **Planos**. Um plano de preventiva define qual revisão deve ser feita, a quais veículos ela se aplica, qual intervalo dispara o vencimento (por quilometragem, por dias ou por meses) e quais apontamentos e peças entram na ordem de serviço.
 
-Na aba **Planos**, você pode alternar a visualização entre **Lista** e **Modelos** (que agrupa os cartões por modelo de veículo) e filtrar pelo campo **Buscar plano ou modelo**. O plano vale para todos os ativos cujo tipo coincida com o **Tipo de ativo** escolhido (**Cavalo**, **Carreta** ou **Leve**, que abrange caminhões rígidos, vans e utilitários). Se o campo **Modelo de ativo (opcional)** estiver em branco, o plano vale para **Todos os modelos** daquele tipo; se estiver preenchido, vale apenas para os veículos cuja marca ou modelo contenha o texto informado.
+Na aba **Planos**, você pode alternar a visualização entre **Lista** e **Modelos** (que agrupa os cartões por modelo de veículo) e filtrar pelo campo **Buscar plano ou modelo**. O plano vale para todos os ativos cujo tipo coincida com o **Tipo de ativo** escolhido (**Cavalo**, **Carreta**, **Caminhão**, **Van**, **Utilitário** ou **Outro** — os mesmos tipos do cadastro de ativos; planos antigos gravados como **Leve** continuam abrindo e exibindo **Leve**). Se o campo **Modelo de ativo (opcional)** estiver em branco, o plano vale para **Todos os modelos** daquele tipo; se estiver preenchido, vale apenas para os veículos cuja marca ou modelo contenha o texto informado.
 
 Para criar um plano de preventiva (perfis gestor e administrador):
 
 1. Em **Preventiva**, abra a aba **Planos** e clique em **Novo plano**.
-2. Na janela **Novo Plano de Preventiva**, preencha o **Nome do plano** e escolha o **Tipo de ativo** (**Cavalo**, **Carreta** ou **Leve**).
+2. Na janela **Novo Plano de Preventiva**, preencha o **Nome do plano** e escolha o **Tipo de ativo** (**Cavalo**, **Carreta**, **Caminhão**, **Van**, **Utilitário** ou **Outro**).
 3. Se desejar, preencha a **Descrição** e o campo **Modelo de ativo (opcional)**.
 4. Na seção **Intervalo**, informe o **Valor** e escolha a **Unidade** (**KM**, **Dias** ou **Meses**).
 5. Caso a revisão vença por quilometragem e também por tempo (o que ocorrer primeiro), clique em **Adicionar outro intervalo** e preencha a segunda unidade.
@@ -1308,14 +1321,14 @@ Quando um ativo está como **Sem histórico de preventiva**, é preciso informar
 
 1. Na aba **Frota**, localize o ativo e clique em **Registrar última preventiva** na coluna **Ação**.
 2. Na janela **Registrar última preventiva**, preencha a **Data da última preventiva** (não pode ser uma data futura).
-3. Informe o **KM da última preventiva** (obrigatório quando o plano usa intervalo em **KM**, ou **KM da última preventiva (opcional)** nos planos somente por tempo).
-4. Clique em **Registrar**. O ativo passa a ser classificado na régua imediatamente.
+3. Informe o **KM da última preventiva** (obrigatório quando o plano usa intervalo em **KM**, ou **KM da última preventiva (opcional)** nos planos somente por tempo; o sistema recusa quilometragem maior que o **KM atual** do veículo).
+4. Clique em **Registrar**. O ativo passa a ser classificado na régua imediatamente (quando precisar retificar depois a data ou a quilometragem já lançada, clique em **Corrigir última preventiva** na coluna **Ação** e salve em **Salvar**).
 
 Para abrir uma O.S. preventiva a partir da aba **Frota** (perfis gestor e administrador):
 
 1. Na linha do ativo que já possui histórico, verifique a coluna **Ação**.
-2. Se o ativo ainda não tiver uma O.S. preventiva aberta, clique em **Criar nova O.S** e confirme na janela **Criar nova O.S de preventiva?** clicando em **Criar O.S.**.
-3. Se o ativo já tiver uma O.S. preventiva em aberto (o código aparece abaixo da **Situação**), clique em **Vincular a O.S existente** e confirme em **Vincular** para somar os apontamentos do plano à ordem já aberta.
+2. Se o plano daquela linha ainda não tiver uma O.S. preventiva aberta, clique em **Criar nova O.S** e confirme na janela **Criar nova O.S de preventiva?** clicando em **Criar O.S.**. O código da O.S. passa a aparecer abaixo da **Situação** só na linha desse plano.
+3. Se o mesmo ativo tiver outro plano com O.S. preventiva em aberto, a linha deste plano oferece, além de **Criar nova O.S**, o botão **Vincular a O.S existente**: confirme em **Vincular** para somar os apontamentos deste plano à ordem já aberta, em vez de abrir uma segunda.
 
 A nova ordem nasce na etapa **Aberta** nos módulos **Gestão diária** e **Serviços**, trazendo todos os apontamentos do plano, a indicação de item obrigatório e os nomes das peças vinculadas na descrição de cada apontamento.
 
@@ -1327,7 +1340,7 @@ Você também pode automatizar a varredura na aba **Calculador de Preventivas**:
 4. Em **Planos aplicados (na ordem)**, selecione os planos em **Adicionar plano** e ligue a chave **Abrir O.S. de preventiva para ativos vencidos** caso queira que o calculador abra as ordens automaticamente (até 50 ordens por execução).
 5. Escolha o **Tipo de análise** (**KM** ou **Tempo**).
 6. Clique em **Salvar alterações**.
-7. Na tabela de calculadores, clique em **Executar agora** para rodar a análise na hora ou em **Logs de Execução** para consultar o histórico por ativo.
+7. Na tabela de calculadores, clique em **Executar agora** para rodar a análise na hora (a execução fica identificada como manual, com o nome de quem disparou, tanto abaixo do nome do calculador quanto em **Logs de Execução**) ou clique em **Logs de Execução** para consultar o histórico por ativo e origem.
 
 Quando a O.S. preventiva é concluída — seja clicando em **Avançar para Concluída** em **Serviços**, movendo o cartão para a coluna de conclusão no **Kanban** em **Gestão diária**, ou quando a oficina externa finaliza o atendimento pelo link —, o HyperFleet grava automaticamente a data de conclusão e a quilometragem no histórico da preventiva daquele ativo. Com isso, o ciclo reinicia e o veículo volta para a situação **Em dia** na aba **Frota**.
 
@@ -1365,8 +1378,8 @@ Para escolher quais colunas ficam visíveis na tabela de **Peças**:
 Para cadastrar uma peça no catálogo (perfis gestor e administrador):
 
 1. Na aba **Peças**, clique em **Adicionar Peça**.
-2. Preencha os campos obrigatórios **Código (SKU) (obrigatório)** e **Nome (obrigatório)**.
-3. Informe **Categoria**, **Marca**, **Custo unitário (R$)**, **Prazo de entrega (horas)** e **Fornecedor**.
+2. Preencha os campos obrigatórios **Código (SKU) (obrigatório)** (se o código já estiver em uso, o sistema avisa qual SKU está repetido) e **Nome (obrigatório)**.
+3. Informe **Categoria**, **Marca**, **Custo unitário (R$)** (exibido e salvo com vírgula decimal, como `45,90`), **Prazo de entrega (horas)** e **Fornecedor**.
 4. Em **Curva da peça**, selecione **Curva A (pesa mais no custo)**, **Curva B** ou **Curva C**, e preencha se desejar o **Código da categoria de problema**.
 5. Clique em **Salvar peça**.
 
@@ -1386,7 +1399,7 @@ Para montar conjuntos padronizados na aba **Lista de peças** (perfis gestor e a
 Para solicitar e aprovar peças para um veículo na aba **Pedidos de peça** (perfis gestor e administrador):
 
 1. Clique em **Pedir peça** no topo da tela (ou em **Pedir esta peça** nos cartões de **Catálogo por categoria de problema**).
-2. Na janela **Pedir peça**, escolha a **Peça**, selecione o **Ativo** e informe a **Quantidade**.
+2. Na janela **Pedir peça**, escolha a **Peça**, pesquise o **Ativo** por placa ou número de frota em toda a frota e informe a **Quantidade** (valores menores que 1 são recusados com aviso no próprio campo).
 3. Clique em **Registrar pedido**.
 4. Abra a aba **Pedidos de peça**, onde você pode filtrar em **Filtrar pedidos por situação** (**Todas as situações**, **Pendente**, **Aprovada**, **Rejeitada** ou **Recebida**).
 5. Para um pedido **Pendente**, clique em **Aprovar** para autorizá-lo ou em **Rejeitar** (informando o **Motivo da rejeição** na janela **Rejeitar pedido**).
@@ -1420,7 +1433,7 @@ Para cadastrar um novo item de estoque em uma filial:
 2. Na janela **Novo item de estoque**, selecione a peça do catálogo em **Peça (obrigatório)** e a filial em **Unidade (obrigatório)**.
 3. Preencha o endereço físico nos campos **Rua (corredor)**, **Prateleira** e **Posição**, e informe o **Cód. cliente** se a empresa usar código interno próprio.
 4. Escolha o **Tipo** (**Nova**, **Recondicionada**, **Obsoleta** ou **Sucata**) e a **Aplicação** (**Frota**, **Operacional** ou **Ambos**).
-5. Informe as quantidades de alerta em **Estoque Mín.** e **Ponto de reposição**, além da quantidade física atual em **Saldo inicial**.
+5. Informe as quantidades de alerta em **Estoque Mín.** e **Ponto de reposição**, além da quantidade física atual em **Saldo inicial** (números inteiros iguais ou maiores que zero; valores negativos são recusados com aviso abaixo do campo).
 6. Clique em **Salvar item de estoque**.
 
 > **Dica.** A peça precisa existir primeiro no catálogo da tela **Peças**. Se você informar um **Saldo inicial** maior que zero, essa quantidade já entra no histórico como **Ajuste de inventário**.
@@ -1435,7 +1448,7 @@ Para corrigir os dados cadastrais ou excluir um item:
 
 Para aplicar endereço, categoria ou imprimir etiquetas em vários itens de uma vez:
 
-1. Marque as caixas de seleção à esquerda das linhas desejadas na tabela da aba **Inventário**.
+1. Marque as caixas de seleção à esquerda das linhas desejadas na tabela da aba **Inventário** (enquanto nenhum item estiver marcado, os botões **Definir locação** e **Definir categoria** permanecem desativados indicando `Marque pelo menos um item`).
 2. Para gravar o mesmo endereço físico em todos os itens marcados, clique em **Definir locação**, preencha **Rua (corredor)**, **Prateleira** e **Posição** e confirme em **Definir locação**.
 3. Para classificar todos os itens marcados sob a mesma categoria do catálogo, clique em **Definir categoria**, digite o nome no campo **Categoria** e confirme em **Definir categoria**.
 4. Para gerar a folha A4 com código QR das peças, clique em **Imprimir etiquetas** (ou em **Imprimir etiquetas (todo o recorte)** quando nenhum item estiver marcado).
@@ -1502,7 +1515,7 @@ Para transferir peças de uma filial para outra:
 
 ### Aquisição de Peças — Cotações e Pedidos de Compra
 
-No menu lateral, clique em **Aquisição de Peças**. A aba **Cotações** organiza todo o ciclo de compra em seis fases: **Regulação**, **Cotação**, **Aprovação Técnica**, **Aprovação Compras**, **Pedidos** e **Concluído**.
+No menu lateral, clique em **Aquisição de Peças**. A aba **Cotações** organiza todo o ciclo de compra em seis fases: **Regulação**, **Cotação**, **Aprovação Técnica**, **Aprovação Compras**, **Pedidos** e **Concluído** (ao abrir uma cotação, o endereço da página guarda o registro aberto para que ela reabra no mesmo ponto se você recarregar o navegador).
 
 ![Tela de Aquisição de Peças](imagens/aquisicao-de-pecas.png)
 
@@ -1513,23 +1526,23 @@ Para criar uma nova cotação:
 1. No topo de **Aquisição de Peças**, clique em **Solicitar orçamento** (ou clique em **Gerar reposição do almoxarifado** para criar automaticamente uma cotação urgente com os itens cujo saldo está no **Ponto de reposição** ou abaixo dele).
 2. Na janela **Solicitar orçamento**, escolha a finalidade: **Para uma O.S.** (selecione o veículo em **Selecionar ativo** e a ordem em **O.S. em andamento**), **Reposição** (escolha a **Filial** que receberá o material) ou **Vincular depois** (permite cotar agora e usar o botão **Vincular O.S.** mais tarde no detalhe da cotação).
 3. Preencha **Título (opcional)** e escolha a **Criticidade (opcional)**.
-4. No quadro **Adicionar peça ao orçamento**, selecione um item do catálogo em **Peça** (ou mantenha **Outra peça (escrever o nome)** e digite o **Nome da peça**), informe **Qtd** e **Preço de referência (opcional)** e clique em **Adicionar peça ao orçamento**.
+4. No quadro **Adicionar peça ao orçamento**, selecione um item do catálogo em **Peça** (ou mantenha **Outra peça (escrever o nome)** e digite o **Nome da peça**), informe **Qtd** (número inteiro de pelo menos 1; quantidades menores que 1 exibem o aviso `A quantidade deve ser pelo menos 1.`) e **Preço de referência (opcional)** e clique em **Adicionar peça ao orçamento**.
 5. Repita a inclusão para todos os itens necessários e clique em **Criar Orçamento**.
 
 Para conduzir a cotação, colher preços dos fornecedores e registrar condições comerciais:
 
 1. No detalhe da cotação aberta na fase **Regulação**, clique em **Assumir cotação** ou escolha um comprador em **Definir responsável** (se precisar incluir mais itens antes de avançar, clique em **Adicionar peça** no cartão **Peças da cotação**, preencha **Nome da peça**, **Código (opcional)**, **Qtd** e **Preço de referência (opcional)** e clique em **Incluir peça**).
 2. Clique em **Enviar para cotação** para avançar à fase **Cotação**.
-3. No cartão **Convites de cotação**, digite o nome da empresa convidada em **Nome do distribuidor** e clique em **Gerar convite** para criar um link exclusivo com validade de 30 dias.
-4. Para lançar você mesmo um preço recebido por telefone ou mensagem, clique em **Digitar cotação de fornecedor**, escolha a **Peça**, preencha **Fornecedor**, **Preço unitário (R$)**, **Prazo de entrega (dias)**, **Marca oferecida** e **Disponibilidade** (**Em estoque** ou **Sob encomenda**) e clique em **Salvar cotação**.
+3. No cartão **Convites de cotação**, digite o nome da empresa convidada em **Nome do distribuidor** e clique em **Gerar convite** para criar um link exclusivo com validade de 30 dias. Se você fechar e reabrir a cotação depois e precisar reenviar o convite, clique em **Gerar novo link** no convite do distribuidor (o link anterior deixa de abrir, mas as propostas já enviadas por ele continuam na comparação).
+4. Para lançar você mesmo um preço recebido por telefone ou mensagem, clique em **Digitar cotação de fornecedor**, escolha a **Peça**, preencha **Fornecedor**, **Preço unitário (R$)**, **Prazo de entrega (dias)**, **Marca oferecida** e **Disponibilidade** (**Em estoque** ou **Sob encomenda**) e clique em **Salvar cotação**. À medida que os fornecedores respondem, o cartão **Propostas recebidas** já mostra na própria fase **Cotação** a tabela de consulta (**Fornecedor**, **Peça**, **Preço unitário**, **Prazo** e **Marca**).
 5. No cartão **Condições por fornecedor**, informe para cada participante **Frete (R$)**, **Desconto (R$)** e **Prazo de pagamento** (escolhendo uma opção cadastrada ou digitando **Prazo de pagamento (dias)**) e clique em **Salvar condições**.
-6. Quando houver ao menos uma proposta com preço maior que zero e disponibilidade **Em estoque**, clique em **Enviar para aprovação** para avançar à fase **Aprovação Técnica**.
+6. Quando houver ao menos uma proposta com preço maior que zero (esteja **Em estoque** ou **Sob encomenda**), clique em **Enviar para aprovação** para avançar à fase **Aprovação Técnica**.
 
-> **Atenção.** O envio de e-mail não está ativo neste ambiente: o link do fornecedor deve ser copiado da tela com o botão **Copiar link**. Como o sistema apaga o código secreto do link após a criação por segurança, a lista de **Convites de cotação** recarrega o endereço sem o código final; se o fornecedor não puder preencher pelo link (onde ele informaria **Item cotado**, **Preço unitário (R$)**, **Prazo de entrega (dias)**, **Marca ofertada** e **Item em estoque, pronto para enviar** antes de clicar em **Enviar cotação**), lance a proposta pelo botão **Digitar cotação de fornecedor**.
+> **Atenção.** O envio de e-mail não está ativo neste ambiente: copie o endereço do convite com o botão **Copiar link** (ou emita outro em **Gerar novo link** se reabrir a cotação mais tarde). Na página pública aberta pelo fornecedor, o endereço aceita respostas enquanto a cotação estiver na fase **Cotação** (depois que avança para aprovação ou é cancelada, exibe **Cotação encerrada** / **Esta cotação já foi encerrada**); para enviar uma oferta, o fornecedor escolhe o **Item cotado**, marca obrigatoriamente uma opção em **Disponibilidade** (**Tenho em estoque** ou **Sob encomenda — prazo em dias**, sem nenhuma pré-marcada), preenche **Preço unitário (R$)**, **Prazo de entrega (dias)** e **Marca ofertada** e clica em **Enviar cotação**.
 
 Para escolher os fornecedores vencedores e aprovar por alçada:
 
-1. Na fase **Aprovação Técnica**, consulte o **Mapa de cotação**, que cruza cada **ITEM**, **MARCA**, **QTD** e **MINHA SELEÇÃO** com as propostas dos fornecedores (destacadas com os selos **Melhor preço**, **Mais rápido** e **Escolhida**).
+1. Na fase **Aprovação Técnica**, consulte o **Mapa de cotação**, que cruza cada **ITEM**, **MARCA**, **QTD** e **MINHA SELEÇÃO** com as propostas dos fornecedores — tanto **Em estoque** quanto **Sob encomenda** — destacadas com os selos **Melhor preço**, **Mais rápido** e **Escolhida**.
 2. Clique sobre a célula do fornecedor desejado em cada linha para escolhê-lo (ou use **Limpar seleções** para recomeçar) e confira no quadro **Resumo da compra** o **Valor Total**, o valor **Economizado** e os totais com frete e desconto por fornecedor.
 3. No cartão **Aprovação Técnica**, o responsável pela etapa clica em **Confirmar** para aprovar (ou em **Recusar cotação**, informando o **Motivo da recusa**, para devolver a cotação à fase anterior).
 4. Se a empresa tiver níveis de alçada configurados em **Configurações → Aquisição de Peças**, a cotação avança para **Aprovação Compras** e exige que um aprovador do nível correspondente ao **Valor Total** clique em **Confirmar** (se não houver níveis cadastrados, a aprovação única de um gestor ou administrador em **Aprovação Técnica** já emite os pedidos e leva a cotação direto para **Pedidos**).
@@ -1540,7 +1553,7 @@ Para registrar o recebimento dos pedidos de compra e dar entrada no estoque:
 
 1. Na fase **Pedidos**, localize o cartão do pedido gerado para cada fornecedor vencedor (`PC-NNNN`).
 2. Na coluna **RECEBIMENTO** de cada peça, mude a situação de **Pendente** para **Recebido** (ajustando a quantidade se a entrega foi parcial) ou **Não recebido** e clique em **Salvar recebimento** — ou clique em **Marcar pendentes como recebidos** para confirmar todos os itens pendentes de uma só vez.
-3. Preencha opcionalmente **Número da nota fiscal** e **Chave da nota fiscal** (44 dígitos numéricos) e clique em **Salvar nota fiscal**.
+3. Preencha opcionalmente **Número da nota fiscal** e **Chave da nota fiscal** (aceita apenas números e exige exatamente 44 dígitos para liberar **Salvar nota fiscal**, quando preenchida) e clique em **Salvar nota fiscal**.
 4. Quando nenhum item do cartão estiver como **Pendente**, clique em **Concluir pedido** e confirme; assim que todos os pedidos da cotação forem concluídos, ela passa automaticamente para a fase **Concluído**.
 
 > **Dica.** Sempre que a peça pertencer ao catálogo e a cotação tiver uma **Filial** definida, a quantidade marcada como **Recebido** entra automaticamente no saldo daquela filial em **Almoxarifado** (não é possível reduzir depois uma quantidade que já deu entrada no estoque). Durante toda a compra, você pode registrar mensagens separadas no cartão **Conversas da compra**, dividido nas abas **Distribuidores · externo**, **Equipe · interno** e **Grupo de aprovadores**, ou cancelar a compra antes do recebimento pelo botão **Cancelar cotação**.
@@ -1554,7 +1567,7 @@ Na segunda aba de **Aquisição de Peças**, chamada **Orçamentos de oficina**,
 3. Mantenha ligada a opção **Exige código de segurança na aprovação** se o aprovador precisar digitar o código de 6 dígitos do aplicativo autenticador configurado em **Configurações → Código de segurança de orçamentos** (botão **Ligar código de segurança**).
 4. Clique em **Criar orçamento** e acompanhe a decisão no cartão **Orçamentos para aprovação**, onde também é possível clicar em **Contestar** ou **Reprovar** enquanto a situação for **Aguardando aprovação**.
 
-> **Atenção.** Assim como ocorre nos convites de cotação, o código secreto do link externo é limpo após a criação por segurança, fazendo com que os orçamentos listados em **Orçamentos para aprovação** exibam o selo **Link cancelado** após o recarregamento da tela.
+> **Dica.** Enquanto você mantiver a tela aberta após criar ou reemitir o orçamento, o endereço completo permanece visível com os botões **Copiar link** e **Abrir aprovação**. Se recarregar a página mais tarde, o cartão em **Orçamentos para aprovação** consulta a situação real do link (**Link ativo**, **Link vencido** ou **Link cancelado**, com os 4 últimos caracteres) e permite clicar em **Gerar novo link** ou **Cancelar link** enquanto o orçamento aguarda decisão.
 
 ### Portal Distribuidor
 
@@ -1567,11 +1580,12 @@ O topo exibe quatro indicadores: **Fornecedores aprovados**, **Categorias atendi
 Para cadastrar um fornecedor homologado:
 
 1. Clique em **Novo distribuidor**.
-2. Na janela **Novo distribuidor aprovado**, preencha **Nome** (obrigatório), **CNPJ**, **Aprovado desde**, **Cidade**, **UF** e **Categorias atendidas** (separadas por vírgula).
+2. Na janela **Novo distribuidor aprovado**, preencha **Nome** (obrigatório), **CNPJ** (validado pelo sistema), **Aprovado desde**, **Cidade**, escolha a **UF** (ou mantenha **Não informado**) e informe **Categorias atendidas** (separadas por vírgula).
 3. Informe os números de acompanhamento em **Prazo de entrega informado (dias)**, **Entregas no prazo informadas (%)**, **Avaliação informada (0 a 5)** e **Casos de garantia abertos** (deixe `0` no que não quiser informar para que a tela exiba `Não informado` sem puxar a média para baixo).
 4. Clique em **Cadastrar distribuidor**.
+5. Nos cartões cadastrados, use **Editar** (janela **Editar distribuidor aprovado**, botão **Salvar alterações**) para atualizar os dados ou **Excluir** para remover o fornecedor (a exclusão é recusada se ele já tiver convite, cotação ou pedido de compra vinculado).
 
-> **Atenção.** O **Portal Distribuidor** é apenas um cadastro interno: ele não oferece login para fornecedores externos, não calcula prazos nem garantias automaticamente a partir dos pedidos de compra e não possui função para editar ou excluir um distribuidor depois de salvo.
+> **Atenção.** O **Portal Distribuidor** é um cadastro interno da empresa: ele não oferece login próprio para fornecedores externos (que respondem às cotações por convite de link único) e não calcula prazos nem garantias automaticamente a partir dos pedidos de compra.
 
 ### Setup do Almoxarifado
 
@@ -1579,7 +1593,7 @@ Na seção **MANUTENÇÃO** de **Configurações**, acesse **Configurações →
 
 ![Tela de Setup do Almoxarifado](imagens/config-almoxarifado.png)
 
-1. No cartão **Identificação do ativo no Almoxarifado**, marque até 2 informações entre **Placa**, **Frota**, **Marca**, **Modelo**, **Ano**, **Tipo** e **Hodômetro (km)** (use **Limpar seleção** se quiser desmarcar tudo).
+1. No cartão **Identificação do ativo no Almoxarifado**, marque até 2 informações entre **Placa**, **Frota**, **Marca**, **Modelo**, **Ano**, **Tipo** e **Odômetro (km)** (use **Limpar seleção** se quiser desmarcar tudo).
 2. Clique em **Salvar**.
 
 > **Atenção.** Embora essa escolha fique gravada nas solicitações de peças para O.S., os cartões da aba **Movimentações** em **Almoxarifado** exibem hoje apenas o código da O.S. e a placa do ativo.
@@ -1649,8 +1663,8 @@ Você encontra esta função em**Orquestrador**, na aba**Robôs**. O assistente 
 ![Escolha de modelo ao criar um novo robô](imagens/orquestrador--novo.png)
 
 3. Na etapa**1. Nome e gatilho**, preencha o campo**Nome do robô** e, se quiser, o campo**Descrição (opcional)**.
-4. No bloco**Gatilho: quando o robô começa**, o campo**Gatilho** já vem como**Checklist finalizado**. Em**Formulários (nenhum marcado = qualquer formulário)**, marque o formulário desejado ou deixe todos desmarcados para valer em qualquer checklist, e clique em**Próximo**.
-5. Na etapa**2. Condições**, dentro de**Condição 1**, o campo**Tipo da condição** já traz**Resposta de checklist**. Escolha o**Formulário** e depois selecione a**Questão**.
+4. No bloco **Gatilho: quando o robô começa**, o campo **Gatilho** já vem como **Checklist finalizado**. Em **Formulários (nenhum marcado = qualquer formulário)**, marque o formulário desejado ou deixe todos desmarcados para valer em qualquer checklist (rascunhos nunca publicados não são exibidos, arquivados trazem "(arquivado)" e nomes repetidos mostram data ou versão para diferenciá-los), e clique em **Próximo**.
+5. Na etapa **2. Condições**, dentro de **Condição 1**, o campo **Tipo da condição** já traz **Resposta de checklist**. Escolha o **Formulário** e depois selecione a **Questão**.
 6. Ainda na**Condição 1**, mantenha o campo**Comparação** em**Igual a**, selecione**Não OK** (ou**OK**) no campo**Valor** e clique em**Próximo**.
 7. Na etapa**3. Ações**, dentro de**Ação 1**, o campo**Tipo da ação** já traz**Adicionar card**. Escolha a**Etapa do card** (como**Aberta**) e, se desejar, a**Categoria (opcional)**.
 8. Preencha o campo**Título do card**. Clique nos botões da barra**Inserir:** logo abaixo do campo para incluir marcadores entre chaves que o robô troca pelos dados reais na hora em que rodar: `{placa}` (Placa do ativo), `{os}` (Número da O.S.), `{formulario}` (Nome do formulário), `{filial}` (Filial), `{data}` (Data e hora do evento), `{robo}` (Nome do robô), `{etapa}` (Etapa da O.S.), `{item}` (Questão ou item), `{plano}` (Plano de preventiva) e `{os_fora_prazo}` (Quantidade de O.S. fora do prazo).
@@ -1704,7 +1718,7 @@ As ações que o robô pode executar em ordem são:
 -**Atualizar campo**: preenche o**Campo a atualizar** do ativo com uma das opções de**De onde vem o valor** (**Valor fixo**,**Placa do veículo**,**Data e hora do checklist** ou**Resposta do checklist**).
 -**E-mail**: gera um aviso por e-mail com**Assunto** e**Mensagem** para os**Usuários** e**Papéis (todos que têm o papel)** marcados.
 -**Push no app**: gera um alerta de celular com**Título** e**Mensagem** para os**Usuários** e**Papéis (todos que têm o papel)** escolhidos.
--**Notificação interna**: envia um alerta no sino do HyperFleet com**Título** e**Mensagem** para os**Usuários** e**Papéis (todos que têm o papel)** selecionados.
+- **Notificação interna**: envia um aviso direto para o sino de **Notificações** no topo do HyperFleet com **Título** e **Mensagem** para os **Usuários** e **Papéis (todos que têm o papel)** selecionados (quem recebe vê a mensagem na seção **Mensagens dos robôs** do sino, somada ao contador, até clicar em **Marcar como lida**).
 -**Gerar pedido de reposição**: cria automaticamente o pedido de reposição para as peças da filial que chegaram ao ponto de reposição.
 
 >**Atenção.** O envio de e-mail não funciona neste ambiente (a ação**E-mail** apenas registra o aviso internamente) e o aplicativo de celular não foi validado em aparelho. Para avisos imediatos na operação, prefira a ação**Notificação interna**.
@@ -1716,7 +1730,7 @@ Na metade inferior da tela**Orquestrador** fica a seção**Planejamento de ordem
 >**Atenção.** Este quadro é separado dos robôs: ele serve apenas como um desenho de planejamento salvo no navegador do computador em que você está trabalhando. Ele não é compartilhado com outros computadores e não executa nenhuma ação automática sobre os checklists reais.
 
 1. No cartão**Ordem dos checklists por setor**, clique em**Nova etapa** (ou em**Adicionar a primeira etapa** se o quadro estiver vazio).
-2. Na janela**Adicionar etapa ao fluxo**, preencha**Nome da etapa**,**Formulário do checklist (opcional)**,**Empresa**,**Departamento**,**Setor** e**Prazo da etapa (minutos)**, marque**Exige validação de dado protegido** se necessário e clique em**Adicionar etapa**.
+2. Na janela**Adicionar etapa ao fluxo**, preencha**Nome da etapa**,**Formulário do checklist (opcional)**,**Empresa**,**Departamento**,**Setor** e**Prazo da etapa (minutos)** (número inteiro de pelo menos 1; com valor menor a janela mostra **O prazo da etapa deve ser de pelo menos 1 minuto.** e não adiciona a etapa), marque**Exige validação de dado protegido** se necessário e clique em**Adicionar etapa**.
 3. Depois de criar ao menos duas etapas, clique em**Ligar etapas**.
 4. Escolha a**Etapa de origem**, selecione a condição em**Quando o resultado for** (**Aprovado**,**Aprovado com restrições**,**Reprovado ou não conformidade crítica** ou**Tem dado protegido**), escolha a**Etapa de destino**, preencha**Texto na seta (opcional)** e clique em**Ligar etapas**.
 5. No cartão**Simular o caminho**, escolha a**Etapa inicial** e o**Resultado do checklist**, e clique em**Simular o caminho** para ver o percurso destacado (clique em**Limpar** para encerrar a simulação).
@@ -1741,11 +1755,11 @@ A tela permite que o HyperFleet envie avisos automáticos para o endereço de ou
 
 Para testar a comunicação e acompanhar as entregas:
 
-1. Na tabela de**Integrações** — que exibe as colunas**Nome**,**URL da integração**,**Eventos**,**Última entrega** e**Ligada** — clique no botão**Histórico** na linha da integração.
-2. Na janela**Histórico de entregas**, com a integração ligada, clique em**Enviar teste** para mandar um aviso de verificação imediato ao outro sistema.
-3. Use o seletor**Todas as situações** (podendo filtrar por**Enviado**,**Aguardando nova tentativa** ou**Falhou**) e o botão**Atualizar** para acompanhar a tabela com as colunas**Data**,**Evento**,**Situação**,**Código de resposta** e**Tentativas**.
-4. Clique em**Ver detalhes** em qualquer linha para abrir a janela**Detalhes da entrega**, que mostra o**Identificador da entrega**, a**Resposta do seu sistema (só um trecho)**, o**Conteúdo enviado** e a lista de**Tentativas**.
-5. Se uma entrega estiver como**Falhou** (ou mesmo**Enviado**) e você quiser mandá-la novamente, clique em**Reenviar** na linha dela e confirme em**Reenviar**.
+1. Na tabela de **Integrações** — que exibe as colunas **Nome**, **URL da integração**, **Eventos**, **Última entrega** (diferenciando entregas reais — **Enviado**, **Falhou** ou **Na fila de envio** — de disparos de verificação — **Teste enviado**, **Teste falhou** ou **Teste na fila**) e **Ligada** — clique no botão **Histórico** na linha da integração.
+2. Na janela **Histórico de entregas**, com a integração ligada, clique em **Enviar teste** para mandar um aviso de verificação imediato ao outro sistema.
+3. Use o seletor **Todas as situações** (podendo filtrar por **Enviado**, **Na fila de envio**, **Aguardando nova tentativa** ou **Falhou**) e o botão **Atualizar** para acompanhar a tabela com as colunas **Data**, **Evento**, **Situação**, **Código de resposta** e **Tentativas**. Enquanto um aviso está aguardando disparo, **Situação** informa `"Na fila — próxima tentativa às <hora>"` (ou `"Aguardando nova tentativa — próxima às <hora>"` nas repetições automáticas) e **Código de resposta** indica **Ainda não enviado** ou marca o retorno anterior como `"(tentativa anterior)"`.
+4. Clique em **Ver detalhes** em qualquer linha para abrir a janela **Detalhes da entrega**, que mostra o **Identificador da entrega**, **Reenvios à mão** (quando houver), a **Resposta do seu sistema (só um trecho)**, o **Conteúdo enviado** e a lista de **Tentativas**.
+5. Se uma entrega estiver como **Falhou** (ou mesmo **Enviado**) e você quiser mandá-la novamente, clique em **Reenviar** na linha dela e confirme em **Reenviar** — a coluna **Tentativas** exibe sempre a contagem real realizada sobre o limite atual, e esse teto aumenta a cada reenvio manual (por exemplo, de `6 de 6` para `7 de 12`).
 6. Para remover uma integração de vez, feche o histórico, clique no ícone de lixeira na linha da integração, digite `EXCLUIR` na janela**Excluir integração** e clique em**Excluir**.
 
 Quando o sistema de destino não responde em até 10 segundos ou devolve erro temporário, o HyperFleet faz até 6 tentativas automáticas com intervalos crescentes (30 segundos, 2 minutos, 10 minutos, 1 hora e 6 horas). O limite é de 60 envios por minuto por empresa e o histórico de entregas é mantido por 30 dias.
@@ -1812,9 +1826,9 @@ Se você escolher uma questão marcada como sigilosa no formulário, o sistema a
 
 Para filtrar e exportar os dados na **Tabela dos gráficos** (no rodapé da aba **Meus gráficos**):
 
-1. Confira as linhas consolidadas nas colunas **Gráfico**, **Dimensão**, **Grupo**, **Métrica**, **Valor medido**, **Itens** e **Fora do normal**.
+1. Confira as linhas consolidadas nas colunas **Gráfico**, **Dimensão**, **Grupo**, **Métrica**, **Valor medido**, **Itens** e **Fora do normal** — **Valor medido** e **Itens** são exibidos e exportados no padrão brasileiro, com vírgula decimal e ponto de milhar, mantendo a ordenação numérica.
 2. Se quiser refinar a tabela antes de baixar, digite no campo **Pesquisar**, agrupe os dados em **Sem agrupamento**, ajuste a altura em **Linhas padrão** (**Linhas compactas**, **Linhas padrão** ou **Linhas confortáveis**) ou oculte colunas em **Configurar colunas (7/7)**.
-3. Clique em **Exportar PDF**, **Exportar planilha (.xlsx)** ou **Exportar CSV** para baixar o arquivo no seu computador.
+3. Clique em **Exportar PDF** (folha A4 na horizontal com todas as colunas sem corte e identificação de quem exportou), **Exportar planilha (.xlsx)** ou **Exportar CSV** para baixar o arquivo no seu computador.
 
 > **Dica.** Para baixar a planilha bruta de checklists realizados no período, acesse **Dados da operação** no menu lateral e clique em **Exportar planilha**. Os botões de exportação ficam visíveis quando a função de exportar planilhas está ligada na **Central de controle**.
 
@@ -1850,9 +1864,9 @@ A tela **Alertas** fica no menu lateral **Alertas** e reúne os avisos gerados a
 
 ![Tela de Alertas](imagens/alertas.png)
 
-Cada cartão de alerta mostra a severidade (**Baixa**, **Média**, **Alta** ou **Crítica**), a situação (**Aberto**, **Visto** ou **Resolvido**), o nome da regra que disparou o aviso, o ativo, filial ou categoria afetada e quatro dados da apuração: **Hoje**, **Média normal**, **Limite** e **Período**, além da data e hora de abertura.
+Cada cartão de alerta mostra a severidade (**Baixa**, **Média**, **Alta** ou **Crítica**), a situação (**Aberto**, **Visto** ou **Resolvido**), o nome da regra que disparou o aviso, o ativo, filial ou categoria afetada e quatro dados da apuração em português: **Hoje**, **Média normal** e **Limite** formatados com vírgula, no máximo duas casas decimais e a unidade correspondente (`/dia`, `%`, `dias` ou `ocorrências`), e **Período** em texto legível (como "Últimos 7 dias", "Últimas 24 horas", "No momento do registro" ou a data `dd/mm/aaaa`), além da data e hora de abertura.
 
-> **Dica.** Em qualquer tela do sistema, clique no ícone de sino na barra superior para abrir o resumo **Notificações** com os alertas em aberto e use **Ver todos os alertas** para ir direto à lista filtrada.
+> **Dica.** Em qualquer tela do sistema, clique no ícone de sino na barra superior para abrir **Notificações** — que reúne **Mensagens dos robôs** e até cinco **Alertas abertos** — e use **Ver todos os alertas** para ir direto à lista filtrada.
 
 Para acompanhar, reconhecer ou encerrar um alerta:
 
@@ -1912,7 +1926,7 @@ Para consultar um indicador no **Assistente de dados**:
 3. Clique em **Perguntar**.
 4. Leia a confirmação em **Interpretado como** e confira o resumo e a lista de grupos logo abaixo (grupos com desvio acentuado recebem o selo **fora do normal**).
 
-Na parte inferior da tela fica a seção **Modelos cadastrados** (ou o aviso **Nenhum modelo cadastrado**), acompanhada dos quatro cartões do topo: **Checklists com não conformidade na categoria**, **Não conformidades na área dos modelos**, **Precisão média informada** e **Modelos com bloqueio automático**. Para cadastrar um modelo e ver o resumo da categoria (gestor ou administrador):
+Na parte inferior da tela fica a seção **Modelos cadastrados** (ou o aviso **Nenhum modelo cadastrado** — ou ainda **Modelos de IA desligados** quando a inspeção visual das fotos está desativada na **Central de controle**, mantendo o quadro **Pergunte aos seus dados** funcionando normalmente), acompanhada dos quatro cartões do topo: **Checklists com não conformidade na categoria**, **Não conformidades na área dos modelos**, **Precisão média informada** e **Modelos com bloqueio automático**. Para cadastrar um modelo e ver o resumo da categoria (gestor ou administrador):
 
 1. Clique em **Cadastrar modelo** no canto superior direito.
 2. Na janela **Cadastrar modelo de inteligência artificial**, preencha **Nome do modelo**, **Categoria funcional**, **Versão**, **Fornecedor do modelo**, **Precisão informada (%)** e **Cobertura informada (%)**.
@@ -1935,7 +1949,7 @@ Você acessa a frota pelo menu lateral, no grupo **Frota**, clicando em **Ativos
 
 A tela **Ativos** mostra o botão **Novo ativo**, o campo **Buscar ativo** (por placa ou número da frota) com o botão **Buscar**, o seletor **Filtrar por situação** (padrão **Todas as situações**, permitindo filtrar por **Ativo**, **Bloqueado**, **Em manutenção** ou **Inativo**) e os botões de visualização **Tabela** e **Cartões**:
 
-- Na visão **Tabela**, você conta com o campo **Pesquisar**, os seletores **Sem agrupamento**, **Linhas padrão** e **Configurar colunas (7/7)**, os botões **Exportar PDF**, **Exportar planilha (.xlsx)** e **Exportar CSV**, e as colunas **ID (Ex. Placa)**, **Nº da frota**, **Tipo de ativo**, **Modelo**, **Ano**, **Odômetro (km)** e **Situação**. Quando houver mais registros, clique em **Carregar mais ativos** no rodapé.
+- Na visão **Tabela**, você conta com o campo **Pesquisar**, os seletores **Sem agrupamento**, **Linhas padrão** e **Configurar colunas (7/7)**, os botões **Exportar PDF**, **Exportar planilha (.xlsx)** e **Exportar CSV**, e as colunas **ID (Ex. Placa)**, **Nº da frota**, **Tipo de ativo**, **Modelo**, **Ano**, **Odômetro (km)** e **Situação**. Quando há mais registros do que os já carregados, o rodapé avisa com "de mais de" (por exemplo, **Exibindo 1 - 20 de mais de 100**) e o botão **Próxima página** busca e mostra os seguintes. Enquanto houver mais a buscar, **Pesquisar**, os filtros de coluna e o agrupamento valem só para os registros já carregados, e a tabela avisa isso. Na visão **Cartões**, use **Carregar mais ativos** no fim da lista.
 - Na visão **Cartões**, cada veículo aparece em um quadro com placa, situação, **Modelo**, **Odômetro** e os atalhos **Editar** e **Imprimir QR**.
 
 Para cadastrar um veículo ou equipamento individualmente:
@@ -1959,7 +1973,7 @@ Para abrir a ficha completa de um veículo, clique sobre a linha dele na **Tabel
 
 ![Detalhe e saúde do ativo](imagens/ativos--detalhe.png)
 
-No topo da página aparecem a placa, a marca, o modelo, o ano, a situação atual e os botões **Editar**, **Imprimir QR** e **Bloquear** (ou **Liberar**). O conteúdo principal é dividido entre o quadro **Saúde do ativo**, três abas de histórico e o cartão lateral **Identificação**:
+No topo da página aparecem a placa, a marca, o modelo, o ano, a situação atual e os botões **Editar**, **Imprimir QR**, **Trocar código QR** e **Bloquear** (ou **Liberar**); **Trocar código QR**, **Bloquear** e **Liberar** aparecem para os perfis gestor e administrador. O conteúdo principal é dividido entre o quadro **Saúde do ativo**, três abas de histórico e o cartão lateral **Identificação**:
 
 - **Saúde do ativo**: exibe uma nota de 0 a 100 calculada a partir das pendências abertas do veículo, detalhando ao lado o que descontou pontos (como não conformidades altas, médias ou baixas abertas). Na parte inferior do quadro aparecem os contadores **Não conformidades abertas**, **Não conformidades críticas** e a data e hora do **Último checklist**.
 - Aba **Formulários**: apresenta o quadro **Checklists realizados** com todas as vistorias enviadas para este ativo, o resultado (**Aprovado**, **Aprovado com restrições** ou **Reprovado**), a contagem de problemas apontados e a data. Clique sobre o nome do checklist para abrir as respostas ou em **Ver mais** para carregar os anteriores.
@@ -1981,7 +1995,14 @@ Para imprimir o código QR do ativo:
 2. Clique no botão **Imprimir QR** no topo da ficha do ativo (ou no cartão do veículo na visão **Cartões** da tela **Ativos**).
 3. Na janela **Imprimir QR do ativo**, clique em **Imprimir QR** para enviar a etiqueta à impressora ou salvar em PDF pelo navegador, e depois clique em **Fechar**.
 
-> **Atenção.** O código QR impresso identifica o veículo na leitura por câmera e nos acessos rápidos de pátio. Embora o servidor possua operação para substituir e invalidar um código QR antigo, a tela do ativo ainda não traz o botão de troca do código QR no navegador; hoje a interface permite apenas consultar e reimprimir o código atual em **Imprimir QR**.
+Para trocar o código QR do ativo (por exemplo, quando a etiqueta foi perdida, danificada ou copiada; perfis gestor e administrador):
+
+1. Na ficha do ativo, clique em **Trocar código QR**, no topo da página.
+2. Leia a janela **Trocar o código QR de** (placa)**?**: o código atual deixa de funcionar na hora, a etiqueta colada no ativo precisará ser substituída e o aplicativo recebe o código novo na próxima sincronização.
+3. Clique em **Trocar código QR** para confirmar (ou em **Cancelar**).
+4. A janela **Imprimir QR do ativo** abre em seguida com o aviso **Etiqueta nova pronta para impressão**. Clique em **Imprimir QR**, cole a etiqueta nova no lugar da antiga e clique em **Fechar**.
+
+> **Atenção.** O código QR impresso identifica o veículo na leitura por câmera e nos acessos rápidos de pátio. Depois da troca, a etiqueta antiga não abre mais o ativo. A troca fica registrada na trilha de auditoria como **Código QR do ativo trocado**.
 
 ### Filiais, empresas, departamentos e setores
 
@@ -1996,13 +2017,13 @@ Para cadastrar ou editar uma filial na visão **Filiais**:
 1. Acesse **Configurações → Filiais** e mantenha selecionada a visão **Filiais (8)** (use o campo **Buscar filiais** para localizar por nome, código ou cidade, ou **Limpar busca** para remover o filtro).
 2. Clique no botão **Nova filial** (ou clique em **Editar** no cartão de uma filial existente).
 3. Na janela **Nova filial** (ou **Editar filial**), preencha o **Nome** e o **Código** da unidade (mínimo de 2 caracteres).
-4. Informe a **Cidade** e o **Estado (UF)** com duas letras.
+4. Informe a **Cidade** e escolha a sigla da unidade federativa no seletor **Estado (UF)** (ao editar uma filial, cidade e estado voltam separados cada um no seu campo; filiais antigas sem endereço trazem também **Não informado**).
 5. Selecione o **Fuso horário** da unidade (**Brasília (UTC-3)**, **Fernando de Noronha (UTC-2)**, **Manaus (UTC-4)**, **Cuiabá (UTC-4)**, **Campo Grande (UTC-4)**, **Porto Velho (UTC-4)** ou **Rio Branco (UTC-5)**).
 6. Clique em **Salvar filial** (ou em **Cancelar**).
 
 Para montar a hierarquia de **Empresas**, **Departamentos** e **Setores** na mesma tela:
 
-1. Clique em **Empresas (0)** no topo de **Filiais e setores**. No quadro **Nova empresa**, preencha **Nome da empresa** e **CNPJ** (clique em **Mais opções** se quiser informar **Nome fantasia (opcional)** e em **Menos opções** para recolher) e clique em **Adicionar empresa**.
+1. Clique em **Empresas (0)** no topo de **Filiais e setores**. No quadro **Nova empresa**, preencha **Nome da empresa** e **CNPJ** (com dígitos verificadores validados pelo sistema; clique em **Mais opções** se quiser informar **Nome fantasia (opcional)** e em **Menos opções** para recolher) e clique em **Adicionar empresa**.
 2. Clique em **Departamentos (0)**. No quadro **Novo departamento**, selecione a **Empresa**, preencha **Nome do departamento**, **Código do departamento**, **Grupo da Microsoft (opcional)** e **Gestor responsável**, marque ou desmarque **Permitir que este departamento veja dados protegidos (o acesso fica registrado)** e clique em **Criar departamento**. Os cartões criados indicam **Vê dados protegidos** ou **Só dados comuns**.
 3. Clique em **Setores (0)**. No quadro **Novo setor**, escolha o **Departamento**, preencha **Nome do setor** e **Código do setor**, selecione a **Filial** e a **Prioridade do setor** (**Alta**, com prazo de 15 minutos, ou **Média** e **Baixa**, com prazo de 30 minutos), marque se desejar **Exigir assinatura do motorista e do supervisor** e clique em **Criar setor**.
 4. Clique em **Resumo** para consultar a tabela **Resumo da estrutura**, que cruza **Empresa**, **CNPJ**, **Departamento**, **Setor**, **Filial**, **Grupo da Microsoft**, **Gestor responsável**, **Prioridade do setor** e **Pode ver dados protegidos**, permitindo filtrar e exportar em **Exportar PDF**, **Exportar planilha (.xlsx)** ou **Exportar CSV**.
@@ -2013,7 +2034,7 @@ O gerenciamento de contas fica em **Configurações → Usuários** (na seção 
 
 ![Tela de Usuários da empresa](imagens/usuarios.png)
 
-A tela **Usuários** exibe o botão **Convidar usuário**, o campo **Buscar usuários** com o botão **Buscar** e a alternância entre **Tabela** e **Cartões**. Na **Tabela** (que também oferece **Exportar PDF**, **Exportar planilha (.xlsx)**, **Exportar CSV** e **Configurar colunas (6/6)**), cada pessoa aparece com as colunas **Nome**, **E-mail**, **Situação** (**Ativo** ou **Suspenso**), **Perfil**, **Formulários do app** e **Ações** (com os botões **Acessos**, **Dados do motorista**, **Formulários do app** e **Suspender**).
+A tela **Usuários** exibe o botão **Convidar usuário**, o campo **Buscar usuários** com o botão **Buscar** e a alternância entre **Tabela** e **Cartões**. Na **Tabela** (que também oferece **Exportar PDF**, **Exportar planilha (.xlsx)**, **Exportar CSV** e **Configurar colunas (6/6)**), cada pessoa aparece com as colunas **Nome**, **E-mail**, **Situação** (**Ativo**, **Suspenso** ou **Convite pendente**), **Perfil**, **Formulários do app** e **Ações** (com os botões **Acessos**, **Dados do motorista**, **Formulários do app** e **Suspender**). Quem foi convidado e ainda não criou a conta aparece no topo da lista com a situação **Convite pendente** e o botão **Gerar novo link do convite**; os demais botões dessa linha ficam desligados até a pessoa criar a conta.
 
 Para convidar uma pessoa para a empresa:
 
@@ -2024,7 +2045,20 @@ Para convidar uma pessoa para a empresa:
 5. Caso a pessoa precise atuar em mais de uma filial específica ou acumular outro perfil, clique em **Adicionar acesso** e preencha a nova linha.
 6. Clique em **Enviar convite** (ou em **Cancelar**). Se o e-mail informado já tiver conta no HyperFleet, os novos acessos passam a valer na hora.
 
-> **Atenção.** O envio de e-mail não está ativo neste ambiente e a janela **Convidar usuário** não exibe o link do convite na tela. Quando você convida um e-mail que ainda não tem conta, o endereço de ativação (que abre a tela **Aceitar convite** para a pessoa preencher **Nome completo**, **Senha** de no mínimo 12 caracteres e **Confirmar senha** e clicar em **Criar conta e entrar**) fica registrado apenas no servidor. Neste ambiente, solicite o link de convite à equipe técnica ou adicione acessos a contas já existentes.
+Quando o envio de e-mail está ligado, a pessoa recebe o convite por e-mail e a tela mostra o aviso **Convite enviado para** (e-mail). Neste ambiente o envio de e-mail não está ligado, então, ao convidar um e-mail que ainda não tem conta, abre a janela **Link do convite**:
+
+1. Leia o quadro **Link pessoal — válido por 7 dias**: o link serve apenas para aquela pessoa criar a conta e definir a senha.
+2. Clique em **Copiar link** ao lado do campo **Endereço do convite** e envie o link para a pessoa pelo canal que preferir.
+3. Clique em **Concluir**. A pessoa aparece no topo da tabela com a situação **Convite pendente**.
+
+Ao abrir o link, a pessoa vê a tela **Aceitar convite**, preenche **Nome completo**, **Senha** (mínimo de 12 caracteres) e **Confirmar senha** e clica em **Criar conta e entrar**. A partir daí a situação passa a **Ativo**.
+
+Para gerar um link novo para um convite pendente (por exemplo, se o anterior se perdeu ou venceu):
+
+1. Na linha da pessoa com **Convite pendente**, clique em **Gerar novo link do convite**.
+2. Na janela **Link do convite**, clique em **Copiar link** e envie o link novo. O link anterior deixa de valer.
+
+> **Atenção.** O link do convite vale como senha provisória por 7 dias: envie apenas para a própria pessoa convidada.
 
 Para alterar o perfil ou as filiais de um usuário já cadastrado:
 
@@ -2037,7 +2071,7 @@ Para escolher quais formulários cada pessoa pode responder (**Formulários do a
 1. Na linha do usuário em **Configurações → Usuários**, clique no botão **Formulários do app**.
 2. Na janela **Formulários do app**, dentro de **Acesso**, marque uma das três opções:
    - **Todos os formulários**: libera todos os formulários ativos da empresa (opção padrão).
-   - **Somente os selecionados**: abre o campo **Buscar formulário por nome** e a lista de formulários ativos para você marcar quais aquele usuário receberá.
+   - **Somente os selecionados**: abre o campo **Buscar formulário por nome** e a lista de formulários publicados da empresa (rascunhos nunca publicados não entram, e formulários com o mesmo título exibem data ou versão para diferenciá-los) para você marcar quais aquele usuário receberá.
    - **Nenhum**: bloqueia a listagem de formulários no aplicativo para aquele usuário.
 3. Clique em **Salvar**. A coluna **Formulários do app** na tabela passa a exibir o resumo (**Todos**, **Nenhum** ou o número de formulários liberados). Usuários com perfil administrador ou gestor sempre enxergam todos os formulários.
 
@@ -2143,12 +2177,12 @@ Nenhuma mudança afeta os usuários na hora do clique: cada alteração entra pr
 
 1. Abra **Configurações → Central de controle** e clique na aba **Módulos e funções** (ou **Aplicativo**).
 2. Se quiser filtrar a lista, digite no campo **Buscar** ou clique nos botões **Só desligadas** e **Só novas no HyperFleet** (use **Limpar filtros** para voltar a ver tudo).
-3. No cartão do item desejado, leia a linha **Ao desligar:** e clique no interruptor para mudar entre **Ligada** e **Desligada**. O cartão ganha o selo **Mudou neste rascunho**.
+3. No cartão do item desejado, leia a linha **Ao desligar:** e clique no interruptor para mudar entre **Ligada** e **Desligada**. O cartão ganha o selo **Mudou neste rascunho**. Funções que dependem de outra exibem no cartão `"Depende de <função>."` (e ficam bloqueadas com `"Depende de <função>, que está desligada."` quando a função principal está desligada); ao desligar a função principal, as dependentes acompanham e entram juntas no resumo e no **Histórico**.
 4. Confira a barra fixa de rascunho no rodapé da tela: se quiser desistir antes de aplicar, clique em **Descartar** e confirme em **Descartar rascunho**.
 5. Para aplicar as mudanças, clique em **Publicar** na barra de rascunho (ou em **Revisar e publicar** na aba **Visão geral**).
 6. Na janela **Publicar mudanças**, confira a lista de itens que serão desligados ou religados.
 7. Preencha o campo obrigatório **Por que você está fazendo esta mudança? *** com o motivo da alteração.
-8. Digite a senha da sua conta no campo **Sua senha** (se a sua conta entrar por login único, deixe em branco).
+8. Digite a senha da sua conta no campo **Sua senha** (se a sua conta entrar por login único, deixe em branco; se a senha for digitada errada, o aviso aparece dentro da própria janela sem encerrar a sessão nem perder o rascunho).
 9. Clique em **Publicar agora**.
 
 Depois de publicar, a nova versão entra em vigor na hora para toda a empresa. Os módulos desligados saem do menu lateral e da grade de **Configurações**; se alguém abrir o endereço de uma tela desligada, verá o aviso **Este módulo está desligado pela Central de controle** (com o botão **Abrir a Central de controle** para o administrador ou **Voltar para o Início** para os demais perfis). Para religar uma função, basta repetir os passos acima mudando o interruptor de volta para **Ligada** e publicar.
@@ -2235,11 +2269,11 @@ Você acessa esta tela em **Configurações → Histórico de ações** (exclusi
 
 Para consultar e filtrar o histórico:
 
-1. No quadro de filtros no topo, escolha uma opção em **Tipo de ação** (ou mantenha **Todas as ações**).
+1. No quadro de filtros no topo, escolha uma opção em **Tipo de ação** — todos os eventos aparecem em português claro, como **Formulário renomeado**, **Regra de alerta criada**, **Checklist respondido por link**, **Dado protegido visualizado com justificativa** e **Funções da empresa publicadas** — ou mantenha **Todas as ações**.
 2. Em **Usuário**, selecione uma pessoa específica (ou mantenha **Todos os usuários**).
 3. Se quiser recortar um período, preencha **Data inicial** e **Data final**.
 4. Clique em **Aplicar filtros** (ou clique em **Limpar filtros** para remover o recorte).
-5. Em cada registro listado, confira o nome da ação, a data e o horário, **Quem fez** e o endereço **IP**. Se precisar ver o detalhe do evento, clique em **Ver detalhes técnicos**; para carregar registros anteriores no fim da página, clique em **Ver ações mais antigas**.
+5. Em cada registro listado, confira o nome da ação e o tipo de registro em português (como **Formulário**, **Regra de alerta**, **Ativo** ou **Ordem de Serviço (O.S.)**), a data e o horário, **Quem fez** e o endereço **IP**. Se precisar ver o detalhe do evento, clique em **Ver detalhes técnicos**; para carregar registros anteriores no fim da página, clique em **Ver ações mais antigas**.
 
 ### Código de segurança de orçamentos
 

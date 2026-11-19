@@ -27,7 +27,9 @@ import { formatCurrency, formatDecimal, formatHours } from "./module-utils";
 import { TOUR } from "../treinamento/tour-ids";
 import { invalidateOrders, useActiveUsers, useDebouncedValue, useOsAccess, useOsDetailRoute } from "./os/os-data";
 import { AdvanceButton } from "./os/os-advance-button";
-import { centerToForm, emptyCenterForm, toCenterPayload, validateCenterForm, type CenterFormState } from "./os/os-center-logic";
+import {
+  applyCenterBoxesInput, centerToForm, emptyCenterForm, toCenterPayload, validateCenterBoxes, validateCenterForm, type CenterFormState,
+} from "./os/os-center-logic";
 import { serviceCentersApi } from "./os/os-centers-api";
 import { OsChatDialog } from "./os/os-chat-dialog";
 import { OsDetailDialog } from "./os/os-detail";
@@ -264,6 +266,7 @@ export function ServicosPage() {
   const personOptions = (users.data ?? []).map((person) => ({ value: person.id, label: person.name }));
   const canCreate = canOperate && vehicles.length > 0;
   const centerFormProblem = validateCenterForm(centerForm);
+  const centerBoxesProblem = validateCenterBoxes(centerForm);
 
   return <div>
     <ModuleHeader
@@ -465,7 +468,18 @@ export function ServicosPage() {
           </div>
           <div>
             <Label htmlFor="center-boxes">Boxes</Label>
-            <Input id="center-boxes" type="number" min={1} value={centerForm.capacityBoxes} onChange={(event) => patchCenterForm({ capacityBoxes: Number.isFinite(event.target.valueAsNumber) ? Math.max(1, Math.trunc(event.target.valueAsNumber)) : 1 })} className="mt-2" />
+            <Input
+              id="center-boxes"
+              type="number"
+              min={1}
+              step={1}
+              value={centerForm.boxesInput ?? String(centerForm.capacityBoxes)}
+              aria-invalid={Boolean(centerBoxesProblem)}
+              aria-describedby={centerBoxesProblem ? "center-boxes-error" : undefined}
+              onChange={(event) => patchCenterForm(applyCenterBoxesInput(event.target.value, Boolean(event.currentTarget.validity?.badInput)))}
+              className="mt-2"
+            />
+            {centerBoxesProblem ? <p id="center-boxes-error" className="mt-1 text-xs text-status-fail" role="alert">{centerBoxesProblem}</p> : null}
           </div>
         </div>
         <DialogFooter className="flex-wrap items-center gap-2">

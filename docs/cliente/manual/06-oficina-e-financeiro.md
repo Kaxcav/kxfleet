@@ -19,7 +19,7 @@ O fluxo completo entre a sua empresa e a oficina credenciada segue quatro fases 
 
 ### Cadastrar oficina credenciada na tela Serviços
 
-O cadastro das oficinas que atendem a frota fica no menu**Serviços**. Nessa tela você acompanha o**Quadro de Ordens de Serviço (O.S.)** e, logo abaixo dele, o bloco**Oficinas credenciadas**, que mostra cada oficina com a marca**Aprovada** ou**Não aprovada**, o CNPJ, a cidade e a UF, a nota média em estrelas calculada a partir das avaliações das O.S. finalizadas, os serviços que ela atende e a barra de**Boxes ocupados**.
+O cadastro das oficinas que atendem a frota fica no menu **Serviços**. Nessa tela você acompanha o **Quadro de Ordens de Serviço (O.S.)** e, logo abaixo dele, o bloco **Oficinas credenciadas**, que mostra cada oficina com a marca **Aprovada** ou **Não aprovada**, o CNPJ, a cidade e a UF, a nota média em estrelas calculada a partir das avaliações das O.S. finalizadas, os serviços que ela atende, a barra de **Boxes ocupados** e, para gestor e administrador, os botões **Aprovar** (quando está como **Não aprovada**), **Editar** (salva em **Salvar alterações**) e **Excluir** (confirma em **Excluir oficina**; recusado se a oficina já tiver O.S., orçamento ou link vinculado).
 
 ![Tela Serviços com o botão Nova oficina e o quadro de O.S.](imagens/servicos.png)
 
@@ -28,11 +28,11 @@ Para cadastrar uma nova oficina credenciada (perfis gestor e administrador):
 1. No menu lateral, clique em**Serviços**.
 2. No canto superior direito, clique no botão**Nova oficina**.
 3. No diálogo**Nova oficina**, preencha o campo obrigatório**Nome (obrigatório)**.
-4. Informe os dados cadastrais nos campos**CNPJ**,**Telefone**,**Cidade** e**UF**.
+4. Informe os dados cadastrais nos campos **CNPJ** e **Telefone** (validados pelo sistema), **Cidade** e no seletor **UF** (**Não informado** ou a sigla do estado).
 5. No campo**Serviços que atende (separe por vírgula)**, digite as especialidades da oficina separadas por vírgula (por exemplo, freios, suspensão, elétrica).
 6. Preencha o número de**WhatsApp** da oficina.
 7. Em**Emails de contato**, digite o endereço de e-mail da oficina. Para incluir mais endereços (até cinco por oficina), clique em**Adicionar email**.
-8. No campo**Boxes**, informe a quantidade de vagas simultâneas de atendimento daquela oficina.
+8. No campo**Boxes**, informe a quantidade de vagas simultâneas de atendimento daquela oficina (mínimo de 1; com 0 ou número negativo aparece **Informe ao menos 1 box de atendimento.** e o cadastro não é salvo).
 9. Clique em**Salvar oficina**.
 
 ### Configurar níveis de aprovação em Manutenção Externa
@@ -147,18 +147,18 @@ Depois que o gestor confirma a regulação, a oficina reabre o mesmo link e enco
 
 O que a oficina faz no link durante a execução e a entrega do serviço:
 
-1. Conforme realiza o reparo, a oficina marca a caixa de cada item aprovado ou clica no botão**Marcar todos como executados**.
-2. Se quiser registrar foto comprovando a execução de um item, ela clica em**Adicionar foto** (ou**Trocar a foto**) dentro de**Registre o serviço com foto** naquele item; ao concluir o envio da foto, o item é marcado como executado automaticamente.
-3. Se descobrir um defeito novo com o veículo desmontado, ela clica em**+ Apontamento complementar**, preenche na janela**Apontamento complementar** os campos**Qual é o problema?**,**Detalhes (opcional)**, fotos (**Adicionar foto**), peças e serviços (**+ Peça** e**+ Serviço**),**Desconto (%)** e**Prazo de pagamento em dias**, e clica em**Enviar complementar para aprovação**. A execução fica pausada até o gestor decidir os novos itens no bloco**REGULAÇÃO DO ORÇAMENTO** e clicar em**Confirmar regulação**.
-4. Ao concluir os reparos, a oficina clica no botão**Finalizar serviços**.
-5. No cartão**NOTAS FISCAIS DA OFICINA**, ela anexa os documentos fiscais em PDF, imagem (JPG ou PNG) ou XML de até 15 MB clicando em**Anexar NF de Peças da oficina** (obrigatória quando há valor líquido aprovado em peças),**Anexar NF de Serviços** (obrigatória quando há valor líquido aprovado em serviços) e, se desejar,**Anexar boleto (opcional)**.
-6. No cartão**Assinatura do responsável**, ela preenche o campo**Nome de quem assina**, desenha a assinatura com o dedo ou o mouse no quadro pontilhado e clica em**Confirmar assinatura** (usando**Limpar** se precisar refazer). Se preferir não desenhar na tela, ela pode clicar em**Anexar imagem da assinatura** para enviar um arquivo PNG de até 2 MB.
-7. Caso queira indicar que a conciliação financeira ficará para outro momento, ela marca a caixa**Conciliar depois** (a O.S. ainda assim entra na aba**Não conciliados** do**Financeiro**, trazendo essa observação).
-8. Para encerrar, ela clica em**Finalizar serviços**. Se algum item aprovado ficou desmarcado, aparece o diálogo**Finalizar sem marcar tudo?**, onde ela pode escolher**Voltar e marcar** ou**Finalizar assim mesmo**. Ao concluir, a tela mostra**Serviços finalizados com sucesso**.
+1. Conforme realiza o reparo, a oficina marca a caixa de cada item aprovado (ou clica em **Marcar todos como executados**). Quando algum item aprovado não puder ser realizado, ela clica em **Não executado**, preenche o campo **Motivo de não ter executado** (de 3 a 200 caracteres) e clica em **Confirmar motivo** (podendo depois usar **Alterar motivo** ou **Desmarcar**, ou **Cancelar** antes de salvar).
+2. Se quiser registrar foto comprovando a execução de um item, ela clica em **Adicionar foto** (ou **Trocar a foto**) dentro de **Registre o serviço com foto** naquele item; ao concluir o envio da foto, o item é marcado como executado automaticamente.
+3. Se descobrir um defeito novo com o veículo desmontado, ela clica em **+ Apontamento complementar**, preenche na janela **Apontamento complementar** os campos **Qual é o problema?**, **Detalhes (opcional)**, fotos (**Adicionar foto**), peças e serviços (**+ Peça** e **+ Serviço**), **Desconto (%)** e **Prazo de pagamento em dias**, e clica em **Enviar complementar para aprovação**. A execução fica pausada até o gestor decidir os novos itens no bloco **REGULAÇÃO DO ORÇAMENTO** e clicar em **Confirmar regulação**.
+4. Ao concluir a marcação dos itens, a oficina clica em **Finalizar serviços** para abrir a etapa final de notas e assinatura.
+5. No cartão **NOTAS FISCAIS DA OFICINA**, ela anexa os documentos fiscais em PDF, imagem (JPG ou PNG) ou XML de até 15 MB clicando em **Anexar NF de Peças da oficina** (obrigatória quando há valor líquido aprovado em peças), **Anexar NF de Serviços** (obrigatória quando há valor líquido aprovado em serviços) e, se desejar, **Anexar boleto (opcional)**. Se o envio de algum arquivo falhar na rede, o cartão do arquivo exibe **Tentar de novo** e **Remover**.
+6. No cartão **Assinatura do responsável**, ela preenche o campo **Nome de quem assina**, desenha a assinatura com o dedo ou o mouse no quadro pontilhado e clica em **Confirmar assinatura** (usando **Limpar** se precisar refazer). Se preferir não desenhar na tela, ela pode clicar em **Anexar imagem da assinatura** para enviar um arquivo PNG de até 2 MB.
+7. Caso queira indicar que a conciliação financeira ficará para outro momento, ela marca a caixa **Conciliar depois** (a O.S. ainda assim entra na aba **Não conciliados** do **Financeiro**, trazendo essa observação).
+8. Para encerrar, ela clica em **Finalizar serviços** — o botão permanece desativado enquanto restar qualquer item aprovado sem estar marcado como executado ou sem motivo em **Não executado**, informando quantos itens faltam. Ao concluir, a tela mostra **Serviços finalizados com sucesso**.
 
->**Atenção.** A nota fiscal de peças e a nota fiscal de serviços têm de ser arquivos diferentes. O sistema confere a identidade digital de cada arquivo enviado na O.S. e recusa o envio se a oficina tentar anexar o mesmo arquivo em**Anexar NF de Peças da oficina** e em**Anexar NF de Serviços**.
+> **Dica.** Quando uma única nota fiscal cobrir peças e serviços ao mesmo tempo, a oficina pode anexar o mesmo arquivo em **Anexar NF de Peças da oficina** e em **Anexar NF de Serviços**. O sistema apenas recusa reaproveitar como nota fiscal um arquivo já usado para outra finalidade na O.S. (como orçamento ou boleto).
 
-Do lado da empresa, você acompanha tudo em tempo real no bloco**EXECUÇÃO E FINALIZAÇÃO** do detalhe da O.S.: cada item aprovado mostra a marca**Executado** ou**Não executado**, a data e o botão**Baixar foto** (quando houver foto da execução). Quando a oficina finaliza, o bloco passa a exibir também a data de encerramento, a marca**Ag. conciliação**, o nome do responsável pela assinatura, os botões**Baixar** para**NF de Peças**,**NF de Serviços** e**Boleto**, e a imagem da**Assinatura do responsável**.
+Do lado da empresa, você acompanha tudo em tempo real no bloco **EXECUÇÃO E FINALIZAÇÃO** do detalhe da O.S.: cada item aprovado mostra a marca **Executado** ou **Não executado** (com o motivo informado pela oficina, quando houver), a data e o botão **Baixar foto** (quando houver foto da execução). Quando a oficina finaliza, o bloco passa a exibir também a data de encerramento, a marca **Ag. conciliação**, o nome do responsável pela assinatura, os botões **Baixar** para **NF de Peças**, **NF de Serviços** e **Boleto**, e a imagem da **Assinatura do responsável**.
 
 Assim que a O.S. chega à fase**Finalizada**, o bloco**COMO FOI O SERVIÇO?** aparece no detalhe da O.S. para você avaliar o atendimento (perfis gestor e administrador):
 
@@ -168,16 +168,16 @@ Assim que a O.S. chega à fase**Finalizada**, o bloco**COMO FOI O SERVIÇO?** ap
 
 ### Conversa com a oficina e mensagem interna
 
-Durante qualquer fase da O.S., a equipe da empresa e a oficina podem trocar mensagens registradas no histórico da ordem de serviço pelo bloco**CONVERSA COM A OFICINA**, dentro do detalhe da O.S. (também visível para leitura ao clicar no botão**Conversa (0)** do cartão da O.S. na tela**Serviços**).
+Durante qualquer fase da O.S., a equipe da empresa e a oficina podem trocar mensagens registradas no histórico da ordem de serviço pelo bloco **CONVERSA DA O.S.**, dentro do detalhe da O.S. ou clicando diretamente no botão **Conversa (0)** do cartão da O.S. na tela **Serviços**.
 
-Por padrão, toda mensagem escrita pela equipe no detalhe da O.S. nasce como interna: a caixa**Mostrar para a oficina** vem desmarcada e a tela exibe o aviso**Mensagem interna: só a equipe da empresa lê.**.
+Por padrão, toda mensagem escrita pela equipe nasce como interna: a caixa **Mostrar para a oficina** vem desmarcada e a tela exibe o aviso **Mensagem interna: só a equipe da empresa lê.**.
 
 Para registrar uma mensagem interna ou enviar uma mensagem para a oficina (perfis gestor e administrador):
 
-1. No detalhe da O.S., role até o bloco**CONVERSA COM A OFICINA**.
-2. Digite o texto no campo**Mensagem** (até 2.000 caracteres).
-3. Se a anotação for apenas para a equipe da empresa, mantenha a caixa**Mostrar para a oficina** desmarcada e clique em**Enviar mensagem interna**. A mensagem fica identificada com a etiqueta**Interna** e nunca é exibida no link da oficina.
-4. Se quiser que a oficina leia o texto, marque a caixa**Mostrar para a oficina** (o aviso muda para**A oficina vai ler esta mensagem pelo link.**) e clique em**Enviar para a oficina**. A mensagem recebe a etiqueta**A oficina vê**.
+1. Abra o detalhe da O.S. e role até o bloco **CONVERSA DA O.S.** (ou clique em **Conversa (0)** no cartão da O.S. em **Serviços**).
+2. Digite o texto no campo **Nova mensagem** (até 2.000 caracteres).
+3. Se a anotação for apenas para a equipe da empresa, mantenha a caixa **Mostrar para a oficina** desmarcada e clique em **Enviar mensagem interna**. A mensagem fica identificada com a etiqueta **Interna** e nunca é exibida no link da oficina.
+4. Se quiser que a oficina leia o texto, marque a caixa **Mostrar para a oficina** (disponível quando a O.S. já possui link ativo da oficina; se ainda não houver link ao abrir pelo cartão, clique em **Gerar link da oficina no detalhe da O.S.**) — o aviso muda para **A oficina vai ler esta mensagem pelo link.** — e clique em **Enviar para a oficina**. A mensagem recebe a etiqueta **A oficina vê**.
 
 No link público, a oficina clica no botão**Conversas** no topo da página para abrir o painel**Conversa com a empresa**, digita no campo**Sua mensagem** e clica em**Enviar mensagem**. Para preservar a privacidade da sua equipe, todas as mensagens enviadas por usuários internos com a opção**Mostrar para a oficina** aparecem para a oficina identificadas apenas como**Empresa**, sem mostrar o nome do colaborador que escreveu.
 
@@ -194,28 +194,28 @@ Na aba**Não conciliados**, as O.S. finalizadas pelas oficinas externas aparecem
 Para conciliar ordens de serviço de uma oficina e gerar uma fatura (perfis gestor e administrador):
 
 1. No menu lateral, clique em**Financeiro** e permaneça na aba**Não conciliados**.
-2. No cartão da oficina desejada, marque a caixa da coluna**Selecionar** nas O.S. que entrarão no mesmo lote (até 50 O.S. da mesma oficina por lote).
-3. Clique no botão**Conciliar** no topo do cartão da oficina.
-4. No diálogo**Conciliar**, se quiser acrescentar outra O.S. pendente daquela mesma oficina ao lote, escolha-a no campo**Adicionar OS**. Para tirar uma O.S. da lista do lote, clique no botão de remover no fim da linha.
-5. Se quiser vincular um código de pedido interno da sua empresa, preencha o campo**Nº de pedido (opcional)**.
-6. Confira os quadros**NF de Peças** e**NF de Serviços**: quando a oficina já anexou as notas ao finalizar cada O.S. do lote, a exigência já aparece atendida (**A oficina já anexou esta nota em cada O.S. do lote. Você pode anexar outra, se quiser.**). Se precisar anexar uma nota fiscal do lote inteiro, clique em**Anexar NF**.
-7. Se quiser que o sistema compare o valor aprovado e executado com o valor impresso na nota, preencha o campo**Valor da nota (R$), opcional** em**NF de Peças** e em**NF de Serviços**.
-8. Confira na faixa de resumo o**Valor esperado:**, os subtotais de**Serviços:** e**Peças:** e o**Total a conciliar:**, e clique em**Conciliar selecionadas**.
+2. No cartão da oficina desejada, marque a caixa da coluna **Selecionar** nas O.S. que entrarão no mesmo lote (até 50 O.S. da mesma oficina por lote; enquanto nenhuma O.S. estiver marcada, o botão **Conciliar** permanece desativado com o aviso `Marque ao menos uma O.S. para conciliar.`).
+3. Clique no botão **Conciliar** no topo do cartão da oficina.
+4. No diálogo **Conciliar**, se quiser acrescentar outra O.S. pendente daquela mesma oficina ao lote, escolha-a no campo **Adicionar OS**. Para tirar uma O.S. da lista do lote, clique no botão de remover no fim da linha.
+5. Se quiser vincular um código de pedido interno da sua empresa, preencha o campo **Nº de pedido (opcional)**.
+6. Confira os quadros **NF de Peças** e **NF de Serviços**: quando a oficina já anexou as notas ao finalizar cada O.S. do lote, a exigência já aparece atendida (**A oficina já anexou esta nota em cada O.S. do lote. Você pode anexar outra, se quiser.**). Se precisar anexar uma nota fiscal do lote inteiro, clique em **Anexar NF**.
+7. Se quiser que o sistema compare o valor aprovado com o valor impresso na nota, preencha o campo **Valor da nota (R$), opcional** em **NF de Peças** e em **NF de Serviços** (valores iguais ou menores que zero são recusados; quando o valor digitado difere do aprovado, o diálogo destaca a diferença na hora).
+8. Confira na faixa de resumo o **Valor esperado:**, os subtotais de **Serviços:** e **Peças:** e o **Total a conciliar:**, e clique em **Conciliar selecionadas** — se houver diferença entre o valor da nota e o valor aprovado, confirme na janela **Confirmar conciliação com diferença de valor?** clicando em **Confirmar e conciliar** (ou em **Voltar e revisar**).
 
 Para consultar as O.S. já faturadas e inspecionar as faturas emitidas:
 
-1. Clique na aba**Conciliados** para ver a relação individual de todas as O.S. que já fazem parte de uma fatura, com as colunas**O.S.**,**ID/Placa**,**Oficina**,**Fatura**,**Situação**,**Valor oficina** e**Conciliada em**.
-2. Clique na aba**Faturas** para ver as faturas geradas, usando os botões de filtro**Todos**,**Pagas** e**Canceladas**. A tabela exibe as colunas**Nº de pedido**,**Fatura**,**Oficina**,**OS vinculadas**,**Valor oficina**,**Status** e**Última atualização**.
-3. Na linha da fatura desejada, clique no botão**Ver fatura** (exibido com o número da fatura, como**Ver fatura 1**).
-4. No diálogo da fatura, confira a situação (por exemplo,**Aguardando pagamento**), a tabela de O.S. incluídas (**O.S.**,**ID/Placa**,**Valor**,**Peças**,**Serviços** e**Valor oficina**), o**Total da fatura:**, o quadro**Valor aprovado × valor da nota** (quando informado) e a seção**Notas fiscais**, onde você pode clicar em**Baixar** para abrir cada arquivo fiscal.
+1. Clique na aba **Conciliados** para ver a relação individual de todas as O.S. que já fazem parte de uma fatura, com as colunas **O.S.**, **ID/Placa**, **Oficina**, **Fatura**, **Situação**, **Valor oficina** e **Conciliada em**.
+2. Clique na aba **Faturas** para ver as faturas geradas, usando os botões de filtro **Todos**, **Pagas** e **Canceladas**. A tabela exibe as colunas **Nº de pedido**, **Fatura**, **Oficina**, **OS vinculadas**, **Valor oficina**, **Status** e **Última atualização**.
+3. Na linha da fatura desejada, clique no botão **Ver fatura** (exibido com o número da fatura, como **Ver fatura 1**).
+4. No diálogo da fatura, confira a situação (por exemplo, **Aguardando pagamento**), a tabela de O.S. incluídas (**O.S.**, **ID/Placa**, **Valor**, **Peças**, **Serviços** e **Valor oficina**), o **Total da fatura:**, o quadro **Valor aprovado × valor da nota** (quando informado) e a seção **Notas fiscais**, onde você pode clicar em **Baixar** para baixar cada arquivo fiscal com nome legível (como `nf-001.pdf`, `nf-001-pecas.pdf` ou `nf-001-servicos.pdf`).
 
->**Atenção.** Dentro do diálogo de detalhe da fatura existem os botões**Marcar como pago** e**Cancelar fatura** (que solicita o motivo em**Informe o motivo (obrigatório):** e devolve as O.S. da fatura para a aba**Não conciliados**). Essas duas ações existem na tela, mas não fizeram parte do roteiro de validação deste ambiente.
+> **Atenção.** Dentro do diálogo de detalhe da fatura existem os botões **Marcar como pago** e **Cancelar fatura** (que solicita o motivo em **Informe o motivo (obrigatório):** e devolve as O.S. da fatura para a aba **Não conciliados**). Essas duas ações existem na tela, mas não fizeram parte do roteiro de validação deste ambiente.
 
 Para lançar e conferir manualmente uma nota fiscal de O.S. que não passou pelo link de oficina externa (perfis gestor e administrador):
 
-1. Na tela**Financeiro**, clique na aba**Nota fiscal lançada à mão**.
-2. Confira os cartões de resumo (**Total em notas fiscais**,**Notas conferidas com a O.S.**,**Diferenças encontradas** e**Soma das diferenças**) e clique no botão**Lançar nota fiscal** no canto superior direito.
-3. No diálogo**Lançar nota fiscal**, selecione a**Ordem de Serviço (O.S.)** correspondente (ou mantenha**Sem O.S. ligada (pendente)**).
-4. Preencha os campos**Número da nota fiscal**,**Série**,**Chave de acesso (44 dígitos)**,**Fornecedor**,**Valor da nota (R$)** e**Vencimento**.
-5. Confira o quadro**Conferência prévia:** (que mostra**Confere com a O.S.** ou a diferença calculada) e clique em**Lançar nota fiscal**.
-6. Na tabela**Conferência: O.S., orçamento e nota fiscal** (colunas**Nota fiscal / fornecedor**,**Chave de acesso (44 dígitos)**,**O.S. ligada**,**Valor da O.S.**,**Orçamento**,**Valor da nota**,**Diferença**,**Situação** e**Ações**), clique em**Aprovar conferência** para validar a nota ou em**Contestar diferença** para registrar o**Motivo da contestação**.
+1. Na tela **Financeiro**, clique na aba **Nota fiscal lançada à mão**.
+2. Confira os cartões de resumo (**Total em notas fiscais**, **Notas conferidas com a O.S.**, **Diferenças encontradas** e **Soma das diferenças**) e clique no botão **Lançar nota fiscal** no canto superior direito.
+3. No diálogo **Lançar nota fiscal**, selecione a **Ordem de Serviço (O.S.)** correspondente (ordens canceladas não são listadas; se preferir, mantenha **Sem O.S. ligada (pendente)**).
+4. Preencha os campos **Número da nota fiscal**, **Série**, **Chave de acesso (44 dígitos)**, **Fornecedor**, **Valor da nota (R$)** (deve ser maior que zero) e **Vencimento**.
+5. Confira o quadro **Conferência prévia:** (que mostra **Confere com a O.S.** ou a diferença calculada) e clique em **Lançar nota fiscal**.
+6. Na tabela **Conferência: O.S., orçamento e nota fiscal** (colunas **Nota fiscal / fornecedor**, **Chave de acesso (44 dígitos)**, **O.S. ligada**, **Valor da O.S.**, **Orçamento**, **Valor da nota**, **Diferença**, **Situação** e **Ações**), clique em **Aprovar conferência** para validar a nota ou em **Contestar diferença** para registrar o **Motivo da contestação** (a coluna **Situação** passa a mostrar **Contestada** com a data, quem contestou e o motivo, e a linha oferece o botão **Reabrir** — que confirma em **Reabrir conferência** — caso precise reavaliar uma nota aprovada ou contestada).

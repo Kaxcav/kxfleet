@@ -1,8 +1,11 @@
 package ops
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -202,12 +205,58 @@ func (s *Service) ListServiceOrders(ctx context.Context, scope kxdb.Scope, f Ser
 	return orders, centers, err
 }
 
+const msgMinCenterBoxes = "Informe ao menos 1 box de atendimento."
+
+// validateServiceCenterForWrite valida a oficina para gravar. CapacityBoxes 0 quer dizer "não
+// informado": na criação vale 1 box e na edição fica o número atual. O 0 digitado na tela chega
+// pelo handler, que vê o campo no corpo e recusa (boxesBelowOne): o struct não distingue os dois.
+func validateServiceCenterForWrite(in ServiceCenter) (ServiceCenter, error) {
+	if in.CapacityBoxes < 0 {
+		return ServiceCenter{}, friendly(msgMinCenterBoxes)
+	}
+	return validateServiceCenterInput(in)
+}
+
+// decodeServiceCenterBody decodifica o corpo da oficina e recusa capacity_boxes informado abaixo
+// de 1, com a mesma mensagem da tela.
+func decodeServiceCenterBody(w http.ResponseWriter, r *http.Request, target any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "ops: JSON inválido")
+		return false
+	}
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+	if !decodeJSON(w, r, target) {
+		return false
+	}
+	if boxesBelowOne(raw) {
+		writeServiceError(w, friendly(msgMinCenterBoxes))
+		return false
+	}
+	return true
+}
+
+// boxesBelowOne: o corpo trouxe capacity_boxes com número menor que 1.
+func boxesBelowOne(raw []byte) bool {
+	var probe struct {
+		CapacityBoxes *float64 `json:"capacity_boxes"`
+	}
+	if json.Unmarshal(raw, &probe) != nil || probe.CapacityBoxes == nil {
+		return false
+	}
+	return *probe.CapacityBoxes < 1
+}
+
 // CreateServiceCenter cadastra uma nova oficina credenciada para o tenant e
 // devolve a linha completa com active_orders = 0.
 func (s *Service) CreateServiceCenter(ctx context.Context, scope kxdb.Scope, in ServiceCenter) (ServiceCenter, error) {
-	clean, err := validateServiceCenterInput(in)
+	clean, err := validateServiceCenterForWrite(in)
 	if err != nil {
 		return ServiceCenter{}, err
+	}
+	if clean.CapacityBoxes == 0 {
+		clean.CapacityBoxes = 1
 	}
 	var out ServiceCenter
 	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
@@ -280,7 +329,7 @@ func (s *Service) UpdateServiceCenter(ctx context.Context, scope kxdb.Scope, id 
 	if err != nil {
 		return ServiceCenter{}, err
 	}
-	clean, err := validateServiceCenterInput(in.ServiceCenter)
+	clean, err := validateServiceCenterForWrite(in.ServiceCenter)
 	if err != nil {
 		return ServiceCenter{}, err
 	}
@@ -419,7 +468,7 @@ func (a *API) updateServiceCenter(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in ServiceCenterUpdateInput
-	if !decodeJSON(w, r, &in) {
+	if !decodeServiceCenterBody(w, r, &in) {
 		return
 	}
 	out, err := a.svc.UpdateServiceCenter(r.Context(), p.Scope, chi.URLParam(r, "id"), in)

@@ -45,7 +45,13 @@ export interface PreventiveRow {
   open_order_code: string | null;
 }
 export type PreventiveCounts = Record<PreventiveStatus, number>;
-export interface PreventiveOverview { ruler: PreventiveRow[]; counts: PreventiveCounts; settings: RulerSettings }
+export interface PreventiveOpenOrder { id: string; code: string }
+export interface PreventiveOverview {
+  ruler: PreventiveRow[];
+  counts: PreventiveCounts;
+  settings: RulerSettings;
+  vehicle_open_orders?: Record<string, PreventiveOpenOrder>;
+}
 
 export interface PlanPart { part_id: string; name?: string; sku?: string }
 export interface PlanItem {

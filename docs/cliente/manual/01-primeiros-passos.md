@@ -47,7 +47,7 @@ Na barra superior você controla o contexto da tela aberta:
 2. Nas telas com filtro de tempo, clique no seletor de período para alternar entre **Hoje**, **Últimos 7 dias**, **Últimos 30 dias** e **Este mês**.
 3. Clique em **Buscar placa ou tela** (ou pressione Ctrl+K no teclado) para saltar para qualquer item do menu ou pesquisar uma placa.
 4. Acompanhe o indicador **ao vivo** (que mostra há quantos segundos os dados foram atualizados ou avisa **reconectando** se a conexão oscilar).
-5. Clique no sino de **Notificações** para ver até cinco alertas abertos e use **Ver todos os alertas** para abrir a lista completa.
+5. Clique no sino de **Notificações** (o número no sino soma as mensagens internas não lidas dos robôs e os alertas abertos): na seção **Mensagens dos robôs**, veja os avisos internos enviados por robôs e clique em **Marcar como lida** para arquivar cada um; na seção **Alertas abertos**, veja até cinco alertas em aberto e use **Ver todos os alertas** para abrir a lista completa.
 6. Clique no botão de tema (**Ativar tema claro** ou **Ativar tema escuro**) para alternar as cores da tela.
 
 Para gerenciar sua sessão ou trocar de empresa:
@@ -65,7 +65,7 @@ Você acessa esta tela clicando em **Início** no topo do menu lateral. Ela resu
 
 No topo da tela **Início**, cinco quadros numéricos funcionam como atalhos diretos:
 
-1. **Checklists feitos hoje** (com a comparação diante dos previstos): clique em **Ver checklists** para abrir **Dados da operação** filtrado nas vistorias de hoje.
+1. **Checklists feitos hoje** (mostra a contagem do dia, como "14 feitos hoje", ou a comparação diante dos previstos, como "14 de 20 previstos", quando há previsão configurada): clique em **Ver checklists** para abrir **Dados da operação** filtrado nas vistorias de hoje.
 2. **Checklists reprovados hoje**: clique em **Ver reprovados** para listar apenas os checklists reprovados no dia.
 3. **Não conformidades críticas abertas**: clique em **Ver e abrir O.S.** para ir a **Não conformidades** já filtrado nos problemas críticos pendentes.
 4. **Ativos bloqueados**: clique em **Ativos que não podem sair** para abrir a tela **Ativos** filtrada nos veículos bloqueados.

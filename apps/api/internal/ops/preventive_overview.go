@@ -85,11 +85,41 @@ func loadOpenPreventiveOrders(ctx context.Context, tx pgx.Tx) (map[string][2]str
 	return out, rows.Err()
 }
 
+// loadOpenPreventiveOrdersByPlan devolve, por ativo e plano (recordKey), a O.S. de preventiva aberta mais recente.
+func loadOpenPreventiveOrdersByPlan(ctx context.Context, tx pgx.Tx) (map[string][2]string, error) {
+	rows, err := tx.Query(ctx, `
+		select distinct on (po.vehicle_id, po.plan_id) po.vehicle_id::text, po.plan_id::text, so.id::text, so.code
+		  from preventive_orders po
+		  join service_orders so on so.id = po.service_order_id
+		 where so.kind = 'preventive' and so.step not in ('completed', 'cancelled')
+		 order by po.vehicle_id, po.plan_id, so.created_at desc, so.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][2]string{}
+	for rows.Next() {
+		var vid, pid, id, code string
+		if err := rows.Scan(&vid, &pid, &id, &code); err != nil {
+			return nil, err
+		}
+		out[recordKey(vid, pid)] = [2]string{id, code}
+	}
+	return out, rows.Err()
+}
+
+// PreventiveOpenOrder identifica uma O.S. de preventiva aberta do ativo (para vincular outros planos).
+type PreventiveOpenOrder struct {
+	ID   string `json:"id"`
+	Code string `json:"code"`
+}
+
 // PreventiveOverview é a resposta de GET /preventive/overview.
 type PreventiveOverview struct {
-	Ruler    []PreventiveRulerRow `json:"ruler"`
-	Counts   map[string]int       `json:"counts"`
-	Settings RulerSettingsView    `json:"settings"`
+	Ruler             []PreventiveRulerRow           `json:"ruler"`
+	Counts            map[string]int                 `json:"counts"`
+	Settings          RulerSettingsView              `json:"settings"`
+	VehicleOpenOrders map[string]PreventiveOpenOrder `json:"vehicle_open_orders,omitempty"`
 }
 
 func rowFromResult(v evalVehicle, plan PlanDetail, last *preventiveHistory, res preventiveResult) PreventiveRulerRow {
@@ -112,6 +142,89 @@ func rowFromResult(v evalVehicle, plan PlanDetail, last *preventiveHistory, res 
 	return row
 }
 
+// buildPreventiveOverview monta as linhas da régua ligando cada O.S. aberta apenas ao plano que a abriu
+// (ou ao qual foi vinculada em preventive_orders), expondo à parte a O.S. preventiva aberta do ativo
+// para permitir "Vincular a O.S existente" nos demais planos do mesmo ativo.
+func buildPreventiveOverview(
+	vehicles []evalVehicle,
+	plans []PlanDetail,
+	records map[string]preventiveHistory,
+	openByPlan map[string][2]string,
+	openByVehicle map[string][2]string,
+	ruler RulerSettings,
+	settingsView RulerSettingsView,
+	now time.Time,
+) PreventiveOverview {
+	out := PreventiveOverview{
+		Ruler: []PreventiveRulerRow{},
+		Counts: map[string]int{
+			preventiveEmDia: 0, preventivePrevista: 0, preventivePerto: 0, preventiveVencida: 0, preventiveSemHistorico: 0,
+		},
+		Settings: settingsView,
+	}
+	var active []PlanDetail
+	for _, p := range plans {
+		if p.Enabled {
+			active = append(active, p)
+		}
+	}
+	if len(active) == 0 {
+		return out
+	}
+	for _, v := range vehicles {
+		matchedVehicle := false
+		for _, p := range active {
+			if !vehicleMatchesPlan(v.Kind, v.Brand, v.Model, p.VehicleKind, p.BrandModel) {
+				continue
+			}
+			matchedVehicle = true
+			var last *preventiveHistory
+			if h, ok := records[recordKey(v.ID, p.ID)]; ok {
+				hh := h
+				last = &hh
+			}
+			res := classifyPreventive(preventiveInput{
+				Intervals: p.intervals(), CurrentKM: v.KM, Last: last, Today: now, Ruler: ruler,
+			})
+			row := rowFromResult(v, p, last, res)
+			if o, ok := openByPlan[recordKey(v.ID, p.ID)]; ok {
+				id, code := o[0], o[1]
+				row.OpenOrderID, row.OpenOrderCode = &id, &code
+			}
+			out.Counts[row.Status]++
+			out.Ruler = append(out.Ruler, row)
+		}
+		if matchedVehicle {
+			if vo, ok := openByVehicle[v.ID]; ok {
+				if out.VehicleOpenOrders == nil {
+					out.VehicleOpenOrders = map[string]PreventiveOpenOrder{}
+				}
+				out.VehicleOpenOrders[v.ID] = PreventiveOpenOrder{ID: vo[0], Code: vo[1]}
+			}
+		}
+	}
+	sort.SliceStable(out.Ruler, func(i, j int) bool {
+		a, b := out.Ruler[i], out.Ruler[j]
+		if ra, rb := severityRank(a.Status), severityRank(b.Status); ra != rb {
+			return ra > rb
+		}
+		if (a.RemainingKM == nil) != (b.RemainingKM == nil) {
+			return a.RemainingKM != nil
+		}
+		if a.RemainingKM != nil && *a.RemainingKM != *b.RemainingKM {
+			return *a.RemainingKM < *b.RemainingKM
+		}
+		if (a.RemainingDays == nil) != (b.RemainingDays == nil) {
+			return a.RemainingDays != nil
+		}
+		if a.RemainingDays != nil && *a.RemainingDays != *b.RemainingDays {
+			return *a.RemainingDays < *b.RemainingDays
+		}
+		return a.VehiclePlate < b.VehiclePlate
+	})
+	return out
+}
+
 // PreventiveOverview calcula a régua para todos os ativos e planos ativos aplicáveis.
 func (s *Service) PreventiveOverview(ctx context.Context, scope kxdb.Scope) (PreventiveOverview, error) {
 	out := PreventiveOverview{Ruler: []PreventiveRulerRow{}, Counts: map[string]int{
@@ -123,18 +236,20 @@ func (s *Service) PreventiveOverview(ctx context.Context, scope kxdb.Scope) (Pre
 		if err != nil {
 			return err
 		}
-		out.Settings = rulerView(ruler, isDf, by, at)
+		settingsView := rulerView(ruler, isDf, by, at)
 		plans, err := loadPlans(ctx, tx, "")
 		if err != nil {
 			return err
 		}
-		var active []PlanDetail
+		hasActive := false
 		for _, p := range plans {
 			if p.Enabled {
-				active = append(active, p)
+				hasActive = true
+				break
 			}
 		}
-		if len(active) == 0 {
+		if !hasActive {
+			out.Settings = settingsView
 			return nil
 		}
 		vehicles, err := loadEvalVehicles(ctx, tx)
@@ -145,51 +260,15 @@ func (s *Service) PreventiveOverview(ctx context.Context, scope kxdb.Scope) (Pre
 		if err != nil {
 			return err
 		}
-		open, err := loadOpenPreventiveOrders(ctx, tx)
+		openByPlan, err := loadOpenPreventiveOrdersByPlan(ctx, tx)
 		if err != nil {
 			return err
 		}
-		for _, v := range vehicles {
-			for _, p := range active {
-				if !vehicleMatchesPlan(v.Kind, v.Brand, v.Model, p.VehicleKind, p.BrandModel) {
-					continue
-				}
-				var last *preventiveHistory
-				if h, ok := records[recordKey(v.ID, p.ID)]; ok {
-					hh := h
-					last = &hh
-				}
-				res := classifyPreventive(preventiveInput{
-					Intervals: p.intervals(), CurrentKM: v.KM, Last: last, Today: now, Ruler: ruler,
-				})
-				row := rowFromResult(v, p, last, res)
-				if o, ok := open[v.ID]; ok {
-					id, code := o[0], o[1]
-					row.OpenOrderID, row.OpenOrderCode = &id, &code
-				}
-				out.Counts[row.Status]++
-				out.Ruler = append(out.Ruler, row)
-			}
+		openByVehicle, err := loadOpenPreventiveOrders(ctx, tx)
+		if err != nil {
+			return err
 		}
-		sort.SliceStable(out.Ruler, func(i, j int) bool {
-			a, b := out.Ruler[i], out.Ruler[j]
-			if ra, rb := severityRank(a.Status), severityRank(b.Status); ra != rb {
-				return ra > rb
-			}
-			if (a.RemainingKM == nil) != (b.RemainingKM == nil) {
-				return a.RemainingKM != nil
-			}
-			if a.RemainingKM != nil && *a.RemainingKM != *b.RemainingKM {
-				return *a.RemainingKM < *b.RemainingKM
-			}
-			if (a.RemainingDays == nil) != (b.RemainingDays == nil) {
-				return a.RemainingDays != nil
-			}
-			if a.RemainingDays != nil && *a.RemainingDays != *b.RemainingDays {
-				return *a.RemainingDays < *b.RemainingDays
-			}
-			return a.VehiclePlate < b.VehiclePlate
-		})
+		out = buildPreventiveOverview(vehicles, plans, records, openByPlan, openByVehicle, ruler, settingsView, now)
 		return nil
 	})
 	return out, err

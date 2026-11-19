@@ -135,6 +135,15 @@ func TestWorkshopFlowAcceptance(t *testing.T) {
 		require.Equal(t, http.StatusBadRequest, f.internal(admA, http.MethodPatch, "/service-centers/"+centerA, map[string]any{"contact_emails": []string{"não é e-mail"}}).Code)
 		require.Equal(t, http.StatusBadRequest, f.internal(admA, http.MethodPatch, "/service-centers/"+centerA, map[string]any{"whatsapp": "abc"}).Code)
 		require.Equal(t, http.StatusBadRequest, f.internal(admA, http.MethodPatch, "/service-centers/"+centerA, map[string]any{"rating": 5}).Code)
+		// box: 0 digitado é recusado com o motivo; sem o campo, a criação usa 1 e a edição mantém
+		zero := f.internal(admA, http.MethodPut, "/service-centers/"+centerA, map[string]any{"name": "Oficina Alfa", "capacity_boxes": 0})
+		require.Equal(t, http.StatusBadRequest, zero.Code, string(zero.Body))
+		require.Contains(t, string(zero.Body), "Informe ao menos 1 box de atendimento.")
+		zero = f.internal(admA, http.MethodPost, "/service-centers", map[string]any{"name": "Oficina sem box", "capacity_boxes": 0})
+		require.Equal(t, http.StatusBadRequest, zero.Code, string(zero.Body))
+		dflt := f.internal(admA, http.MethodPost, "/service-centers", map[string]any{"name": "Oficina sem o campo"})
+		require.Equal(t, http.StatusCreated, dflt.Code, string(dflt.Body))
+		require.EqualValues(t, 1, dflt.at(t, "capacity_boxes"))
 		// outra empresa não lê nem altera
 		require.Equal(t, http.StatusNotFound, f.internal(admB, http.MethodGet, "/service-centers/"+centerA, nil).Code)
 		require.Equal(t, http.StatusNotFound, f.internal(admB, http.MethodPatch, "/service-centers/"+centerA, map[string]any{"whatsapp": "123456789"}).Code)

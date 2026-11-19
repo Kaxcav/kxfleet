@@ -22,7 +22,7 @@ Para cadastrar um novo item de estoque em uma filial:
 2. Na janela **Novo item de estoque**, selecione a peça do catálogo em **Peça (obrigatório)** e a filial em **Unidade (obrigatório)**.
 3. Preencha o endereço físico nos campos **Rua (corredor)**, **Prateleira** e **Posição**, e informe o **Cód. cliente** se a empresa usar código interno próprio.
 4. Escolha o **Tipo** (**Nova**, **Recondicionada**, **Obsoleta** ou **Sucata**) e a **Aplicação** (**Frota**, **Operacional** ou **Ambos**).
-5. Informe as quantidades de alerta em **Estoque Mín.** e **Ponto de reposição**, além da quantidade física atual em **Saldo inicial**.
+5. Informe as quantidades de alerta em **Estoque Mín.** e **Ponto de reposição**, além da quantidade física atual em **Saldo inicial** (números inteiros iguais ou maiores que zero; valores negativos são recusados com aviso abaixo do campo).
 6. Clique em **Salvar item de estoque**.
 
 > **Dica.** A peça precisa existir primeiro no catálogo da tela **Peças**. Se você informar um **Saldo inicial** maior que zero, essa quantidade já entra no histórico como **Ajuste de inventário**.
@@ -37,7 +37,7 @@ Para corrigir os dados cadastrais ou excluir um item:
 
 Para aplicar endereço, categoria ou imprimir etiquetas em vários itens de uma vez:
 
-1. Marque as caixas de seleção à esquerda das linhas desejadas na tabela da aba **Inventário**.
+1. Marque as caixas de seleção à esquerda das linhas desejadas na tabela da aba **Inventário** (enquanto nenhum item estiver marcado, os botões **Definir locação** e **Definir categoria** permanecem desativados indicando `Marque pelo menos um item`).
 2. Para gravar o mesmo endereço físico em todos os itens marcados, clique em **Definir locação**, preencha **Rua (corredor)**, **Prateleira** e **Posição** e confirme em **Definir locação**.
 3. Para classificar todos os itens marcados sob a mesma categoria do catálogo, clique em **Definir categoria**, digite o nome no campo **Categoria** e confirme em **Definir categoria**.
 4. Para gerar a folha A4 com código QR das peças, clique em **Imprimir etiquetas** (ou em **Imprimir etiquetas (todo o recorte)** quando nenhum item estiver marcado).
@@ -104,7 +104,7 @@ Para transferir peças de uma filial para outra:
 
 ### Aquisição de Peças — Cotações e Pedidos de Compra
 
-No menu lateral, clique em **Aquisição de Peças**. A aba **Cotações** organiza todo o ciclo de compra em seis fases: **Regulação**, **Cotação**, **Aprovação Técnica**, **Aprovação Compras**, **Pedidos** e **Concluído**.
+No menu lateral, clique em **Aquisição de Peças**. A aba **Cotações** organiza todo o ciclo de compra em seis fases: **Regulação**, **Cotação**, **Aprovação Técnica**, **Aprovação Compras**, **Pedidos** e **Concluído** (ao abrir uma cotação, o endereço da página guarda o registro aberto para que ela reabra no mesmo ponto se você recarregar o navegador).
 
 ![Tela de Aquisição de Peças](imagens/aquisicao-de-pecas.png)
 
@@ -115,23 +115,23 @@ Para criar uma nova cotação:
 1. No topo de **Aquisição de Peças**, clique em **Solicitar orçamento** (ou clique em **Gerar reposição do almoxarifado** para criar automaticamente uma cotação urgente com os itens cujo saldo está no **Ponto de reposição** ou abaixo dele).
 2. Na janela **Solicitar orçamento**, escolha a finalidade: **Para uma O.S.** (selecione o veículo em **Selecionar ativo** e a ordem em **O.S. em andamento**), **Reposição** (escolha a **Filial** que receberá o material) ou **Vincular depois** (permite cotar agora e usar o botão **Vincular O.S.** mais tarde no detalhe da cotação).
 3. Preencha **Título (opcional)** e escolha a **Criticidade (opcional)**.
-4. No quadro **Adicionar peça ao orçamento**, selecione um item do catálogo em **Peça** (ou mantenha **Outra peça (escrever o nome)** e digite o **Nome da peça**), informe **Qtd** e **Preço de referência (opcional)** e clique em **Adicionar peça ao orçamento**.
+4. No quadro **Adicionar peça ao orçamento**, selecione um item do catálogo em **Peça** (ou mantenha **Outra peça (escrever o nome)** e digite o **Nome da peça**), informe **Qtd** (número inteiro de pelo menos 1; quantidades menores que 1 exibem o aviso `A quantidade deve ser pelo menos 1.`) e **Preço de referência (opcional)** e clique em **Adicionar peça ao orçamento**.
 5. Repita a inclusão para todos os itens necessários e clique em **Criar Orçamento**.
 
 Para conduzir a cotação, colher preços dos fornecedores e registrar condições comerciais:
 
 1. No detalhe da cotação aberta na fase **Regulação**, clique em **Assumir cotação** ou escolha um comprador em **Definir responsável** (se precisar incluir mais itens antes de avançar, clique em **Adicionar peça** no cartão **Peças da cotação**, preencha **Nome da peça**, **Código (opcional)**, **Qtd** e **Preço de referência (opcional)** e clique em **Incluir peça**).
 2. Clique em **Enviar para cotação** para avançar à fase **Cotação**.
-3. No cartão **Convites de cotação**, digite o nome da empresa convidada em **Nome do distribuidor** e clique em **Gerar convite** para criar um link exclusivo com validade de 30 dias.
-4. Para lançar você mesmo um preço recebido por telefone ou mensagem, clique em **Digitar cotação de fornecedor**, escolha a **Peça**, preencha **Fornecedor**, **Preço unitário (R$)**, **Prazo de entrega (dias)**, **Marca oferecida** e **Disponibilidade** (**Em estoque** ou **Sob encomenda**) e clique em **Salvar cotação**.
+3. No cartão **Convites de cotação**, digite o nome da empresa convidada em **Nome do distribuidor** e clique em **Gerar convite** para criar um link exclusivo com validade de 30 dias. Se você fechar e reabrir a cotação depois e precisar reenviar o convite, clique em **Gerar novo link** no convite do distribuidor (o link anterior deixa de abrir, mas as propostas já enviadas por ele continuam na comparação).
+4. Para lançar você mesmo um preço recebido por telefone ou mensagem, clique em **Digitar cotação de fornecedor**, escolha a **Peça**, preencha **Fornecedor**, **Preço unitário (R$)**, **Prazo de entrega (dias)**, **Marca oferecida** e **Disponibilidade** (**Em estoque** ou **Sob encomenda**) e clique em **Salvar cotação**. À medida que os fornecedores respondem, o cartão **Propostas recebidas** já mostra na própria fase **Cotação** a tabela de consulta (**Fornecedor**, **Peça**, **Preço unitário**, **Prazo** e **Marca**).
 5. No cartão **Condições por fornecedor**, informe para cada participante **Frete (R$)**, **Desconto (R$)** e **Prazo de pagamento** (escolhendo uma opção cadastrada ou digitando **Prazo de pagamento (dias)**) e clique em **Salvar condições**.
-6. Quando houver ao menos uma proposta com preço maior que zero e disponibilidade **Em estoque**, clique em **Enviar para aprovação** para avançar à fase **Aprovação Técnica**.
+6. Quando houver ao menos uma proposta com preço maior que zero (esteja **Em estoque** ou **Sob encomenda**), clique em **Enviar para aprovação** para avançar à fase **Aprovação Técnica**.
 
-> **Atenção.** O envio de e-mail não está ativo neste ambiente: o link do fornecedor deve ser copiado da tela com o botão **Copiar link**. Como o sistema apaga o código secreto do link após a criação por segurança, a lista de **Convites de cotação** recarrega o endereço sem o código final; se o fornecedor não puder preencher pelo link (onde ele informaria **Item cotado**, **Preço unitário (R$)**, **Prazo de entrega (dias)**, **Marca ofertada** e **Item em estoque, pronto para enviar** antes de clicar em **Enviar cotação**), lance a proposta pelo botão **Digitar cotação de fornecedor**.
+> **Atenção.** O envio de e-mail não está ativo neste ambiente: copie o endereço do convite com o botão **Copiar link** (ou emita outro em **Gerar novo link** se reabrir a cotação mais tarde). Na página pública aberta pelo fornecedor, o endereço aceita respostas enquanto a cotação estiver na fase **Cotação** (depois que avança para aprovação ou é cancelada, exibe **Cotação encerrada** / **Esta cotação já foi encerrada**); para enviar uma oferta, o fornecedor escolhe o **Item cotado**, marca obrigatoriamente uma opção em **Disponibilidade** (**Tenho em estoque** ou **Sob encomenda — prazo em dias**, sem nenhuma pré-marcada), preenche **Preço unitário (R$)**, **Prazo de entrega (dias)** e **Marca ofertada** e clica em **Enviar cotação**.
 
 Para escolher os fornecedores vencedores e aprovar por alçada:
 
-1. Na fase **Aprovação Técnica**, consulte o **Mapa de cotação**, que cruza cada **ITEM**, **MARCA**, **QTD** e **MINHA SELEÇÃO** com as propostas dos fornecedores (destacadas com os selos **Melhor preço**, **Mais rápido** e **Escolhida**).
+1. Na fase **Aprovação Técnica**, consulte o **Mapa de cotação**, que cruza cada **ITEM**, **MARCA**, **QTD** e **MINHA SELEÇÃO** com as propostas dos fornecedores — tanto **Em estoque** quanto **Sob encomenda** — destacadas com os selos **Melhor preço**, **Mais rápido** e **Escolhida**.
 2. Clique sobre a célula do fornecedor desejado em cada linha para escolhê-lo (ou use **Limpar seleções** para recomeçar) e confira no quadro **Resumo da compra** o **Valor Total**, o valor **Economizado** e os totais com frete e desconto por fornecedor.
 3. No cartão **Aprovação Técnica**, o responsável pela etapa clica em **Confirmar** para aprovar (ou em **Recusar cotação**, informando o **Motivo da recusa**, para devolver a cotação à fase anterior).
 4. Se a empresa tiver níveis de alçada configurados em **Configurações → Aquisição de Peças**, a cotação avança para **Aprovação Compras** e exige que um aprovador do nível correspondente ao **Valor Total** clique em **Confirmar** (se não houver níveis cadastrados, a aprovação única de um gestor ou administrador em **Aprovação Técnica** já emite os pedidos e leva a cotação direto para **Pedidos**).
@@ -142,7 +142,7 @@ Para registrar o recebimento dos pedidos de compra e dar entrada no estoque:
 
 1. Na fase **Pedidos**, localize o cartão do pedido gerado para cada fornecedor vencedor (`PC-NNNN`).
 2. Na coluna **RECEBIMENTO** de cada peça, mude a situação de **Pendente** para **Recebido** (ajustando a quantidade se a entrega foi parcial) ou **Não recebido** e clique em **Salvar recebimento** — ou clique em **Marcar pendentes como recebidos** para confirmar todos os itens pendentes de uma só vez.
-3. Preencha opcionalmente **Número da nota fiscal** e **Chave da nota fiscal** (44 dígitos numéricos) e clique em **Salvar nota fiscal**.
+3. Preencha opcionalmente **Número da nota fiscal** e **Chave da nota fiscal** (aceita apenas números e exige exatamente 44 dígitos para liberar **Salvar nota fiscal**, quando preenchida) e clique em **Salvar nota fiscal**.
 4. Quando nenhum item do cartão estiver como **Pendente**, clique em **Concluir pedido** e confirme; assim que todos os pedidos da cotação forem concluídos, ela passa automaticamente para a fase **Concluído**.
 
 > **Dica.** Sempre que a peça pertencer ao catálogo e a cotação tiver uma **Filial** definida, a quantidade marcada como **Recebido** entra automaticamente no saldo daquela filial em **Almoxarifado** (não é possível reduzir depois uma quantidade que já deu entrada no estoque). Durante toda a compra, você pode registrar mensagens separadas no cartão **Conversas da compra**, dividido nas abas **Distribuidores · externo**, **Equipe · interno** e **Grupo de aprovadores**, ou cancelar a compra antes do recebimento pelo botão **Cancelar cotação**.
@@ -156,7 +156,7 @@ Na segunda aba de **Aquisição de Peças**, chamada **Orçamentos de oficina**,
 3. Mantenha ligada a opção **Exige código de segurança na aprovação** se o aprovador precisar digitar o código de 6 dígitos do aplicativo autenticador configurado em **Configurações → Código de segurança de orçamentos** (botão **Ligar código de segurança**).
 4. Clique em **Criar orçamento** e acompanhe a decisão no cartão **Orçamentos para aprovação**, onde também é possível clicar em **Contestar** ou **Reprovar** enquanto a situação for **Aguardando aprovação**.
 
-> **Atenção.** Assim como ocorre nos convites de cotação, o código secreto do link externo é limpo após a criação por segurança, fazendo com que os orçamentos listados em **Orçamentos para aprovação** exibam o selo **Link cancelado** após o recarregamento da tela.
+> **Dica.** Enquanto você mantiver a tela aberta após criar ou reemitir o orçamento, o endereço completo permanece visível com os botões **Copiar link** e **Abrir aprovação**. Se recarregar a página mais tarde, o cartão em **Orçamentos para aprovação** consulta a situação real do link (**Link ativo**, **Link vencido** ou **Link cancelado**, com os 4 últimos caracteres) e permite clicar em **Gerar novo link** ou **Cancelar link** enquanto o orçamento aguarda decisão.
 
 ### Portal Distribuidor
 
@@ -169,11 +169,12 @@ O topo exibe quatro indicadores: **Fornecedores aprovados**, **Categorias atendi
 Para cadastrar um fornecedor homologado:
 
 1. Clique em **Novo distribuidor**.
-2. Na janela **Novo distribuidor aprovado**, preencha **Nome** (obrigatório), **CNPJ**, **Aprovado desde**, **Cidade**, **UF** e **Categorias atendidas** (separadas por vírgula).
+2. Na janela **Novo distribuidor aprovado**, preencha **Nome** (obrigatório), **CNPJ** (validado pelo sistema), **Aprovado desde**, **Cidade**, escolha a **UF** (ou mantenha **Não informado**) e informe **Categorias atendidas** (separadas por vírgula).
 3. Informe os números de acompanhamento em **Prazo de entrega informado (dias)**, **Entregas no prazo informadas (%)**, **Avaliação informada (0 a 5)** e **Casos de garantia abertos** (deixe `0` no que não quiser informar para que a tela exiba `Não informado` sem puxar a média para baixo).
 4. Clique em **Cadastrar distribuidor**.
+5. Nos cartões cadastrados, use **Editar** (janela **Editar distribuidor aprovado**, botão **Salvar alterações**) para atualizar os dados ou **Excluir** para remover o fornecedor (a exclusão é recusada se ele já tiver convite, cotação ou pedido de compra vinculado).
 
-> **Atenção.** O **Portal Distribuidor** é apenas um cadastro interno: ele não oferece login para fornecedores externos, não calcula prazos nem garantias automaticamente a partir dos pedidos de compra e não possui função para editar ou excluir um distribuidor depois de salvo.
+> **Atenção.** O **Portal Distribuidor** é um cadastro interno da empresa: ele não oferece login próprio para fornecedores externos (que respondem às cotações por convite de link único) e não calcula prazos nem garantias automaticamente a partir dos pedidos de compra.
 
 ### Setup do Almoxarifado
 
@@ -181,7 +182,7 @@ Na seção **MANUTENÇÃO** de **Configurações**, acesse **Configurações →
 
 ![Tela de Setup do Almoxarifado](imagens/config-almoxarifado.png)
 
-1. No cartão **Identificação do ativo no Almoxarifado**, marque até 2 informações entre **Placa**, **Frota**, **Marca**, **Modelo**, **Ano**, **Tipo** e **Hodômetro (km)** (use **Limpar seleção** se quiser desmarcar tudo).
+1. No cartão **Identificação do ativo no Almoxarifado**, marque até 2 informações entre **Placa**, **Frota**, **Marca**, **Modelo**, **Ano**, **Tipo** e **Odômetro (km)** (use **Limpar seleção** se quiser desmarcar tudo).
 2. Clique em **Salvar**.
 
 > **Atenção.** Embora essa escolha fique gravada nas solicitações de peças para O.S., os cartões da aba **Movimentações** em **Almoxarifado** exibem hoje apenas o código da O.S. e a placa do ativo.

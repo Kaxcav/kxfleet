@@ -24,6 +24,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   "catalog.vehicle_update": "Ativo atualizado",
   "catalog.vehicle_block": "Ativo bloqueado",
   "catalog.vehicle_unblock": "Ativo liberado",
+  "catalog.vehicle_qr_rotate": "Código QR do ativo trocado",
   "vehicle.created": "Ativo cadastrado",
   "vehicle.blocked": "Ativo bloqueado",
   "vehicle.unblocked": "Ativo liberado",

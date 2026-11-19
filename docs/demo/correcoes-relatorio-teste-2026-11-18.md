@@ -91,6 +91,24 @@ Mudanças de comportamento a conhecer:
 - Proposta de fornecedor "sob encomenda", com preço, pode ser escolhida no mapa de cotação. Antes ela virava "Indisponível".
 - Na integração, as tentativas mostradas são as reais e o teto cresce a cada reenvio ("7 de 12").
 
+## Segunda rodada do testador (19/11/2026)
+
+O testador rodou de novo sobre a versão com os 54 itens "confuso" corrigidos. Nenhum defeito da primeira rodada voltou. Os pontos novos foram corrigidos e conferidos pelos cliques no site local (LogSul e TransNorte locais):
+
+| Itens | O que mudou | Conferido pelos cliques |
+|---|---|---|
+| DEF-PAG-001, 002, 003 (Não conformidades, Ativos, Usuários) | Uma paginação só: o rodapé diz "de mais de N" enquanto há mais no servidor e "Próxima página" busca e mostra as linhas seguintes. Sai o botão separado "Carregar mais" da visão de tabela. Aviso de que pesquisa, filtro e agrupamento valem só para o que já foi carregado | As três telas, seis páginas adiante |
+| DEF-TBL-001 | Colunas de caixinha e de botões sem ordenar, filtrar nem agrupar | Não conformidades e Usuários |
+| DEF-PRV-001 | A O.S. preventiva fica na linha do plano que a abriu; os outros planos do mesmo ativo seguem com "Criar nova O.S" e ganham "Vincular a O.S existente" | Ativo com dois planos, O.S. aberta em um |
+| DEF-NC-OS-001 | A O.S. mostra o relato do motorista (ou "O motorista não descreveu o problema.") e "Como foi resolvida" só quando resolvida; "Criar O.S." leva o relato ao apontamento | O.S. criada de não conformidade |
+| DEF-SRV-001 | Boxes menor que 1 recusado na tela e no servidor ("Informe ao menos 1 box de atendimento."). Sem o campo, a criação usa 1 e a edição mantém o número atual | Tela e servidor, com -3 e 0 |
+| DEF-ORQ-001 | Prazo da etapa menor que 1 minuto recusado com o motivo | -15 e 0 |
+| DEF-FIN-001 | Abas quebram linha no celular, sem cortar texto (componente comum de abas) | Financeiro a 375 px |
+| QR do ativo (decisão: criar agora) | Botão "Trocar código QR" na ficha do ativo, para gestor e administrador: o código antigo para de abrir o ativo na hora, a janela de impressão abre com a etiqueta nova e a troca entra na auditoria (`POST /vehicles/{id}/qr/rotate`) | Troca, código antigo recusado |
+| DEF-USR-001 convite (decisão: listar e mostrar link) | Sem e-mail ligado, o convite devolve o link e a tela mostra "Link do convite" com "Copiar link". Convidados pendentes aparecem no topo da lista com "Convite pendente" e "Gerar novo link do convite", inclusive depois de recarregar (migração `0108`); os outros botões da linha ficam desligados até a pessoa criar a conta. Com e-mail ligado, o link segue só por e-mail | Convite, recarga, novo link |
+
+O manual do cliente (capítulos 4, 5, 6, 7, 9 e 11) e o Word foram atualizados com essas mudanças.
+
 ## O que ficou como estava
 
 - A exportação de checklists continua limitada a 1.000 por arquivo. Com 1.000 checklists, a planilha leva cerca de 8 segundos na base de demonstração, o mesmo tempo de antes.

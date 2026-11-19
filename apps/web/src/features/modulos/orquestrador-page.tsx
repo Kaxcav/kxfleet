@@ -31,6 +31,34 @@ function generateId() {
   return Math.random().toString(36).substring(2, 9);
 }
 
+const MAX_STAGE_SLA_MINUTES = 525_600;
+
+export type NodeSlaCheck =
+  | { ok: true; minutes: number }
+  | { ok: false; message: string };
+
+/** Valida "Prazo da etapa (minutos)": exige número inteiro >= 1 sem trocar valores inválidos por 1 em silêncio. */
+export function parseNodeSlaMinutes(raw: string, badInput = false): NodeSlaCheck {
+  if (badInput) {
+    return { ok: false, message: "Informe um prazo inteiro de pelo menos 1 minuto." };
+  }
+  const trimmed = raw.trim();
+  if (trimmed === "") {
+    return { ok: false, message: "Informe o prazo da etapa (mínimo de 1 minuto)." };
+  }
+  const num = Number(trimmed.replace(",", "."));
+  if (!Number.isFinite(num) || !Number.isInteger(num)) {
+    return { ok: false, message: "Informe um prazo inteiro de pelo menos 1 minuto." };
+  }
+  if (num < 1 || trimmed.startsWith("-")) {
+    return { ok: false, message: "O prazo da etapa deve ser de pelo menos 1 minuto." };
+  }
+  if (num > MAX_STAGE_SLA_MINUTES) {
+    return { ok: false, message: "Informe um prazo válido em minutos." };
+  }
+  return { ok: true, minutes: num };
+}
+
 export function OrquestradorPage() {
   const queryClient = useQueryClient();
   const { tenantId, timeZone } = useBusinessContext();
@@ -178,7 +206,10 @@ export function OrquestradorPage() {
   const [typedDeptName, setTypedDeptName] = useState("");
   const [typedSectorName, setTypedSectorName] = useState("");
   const [newNodeSla, setNewNodeSla] = useState("15");
+  const [badNodeSla, setBadNodeSla] = useState(false);
   const [newRequiresConfidential, setNewRequiresConfidential] = useState(false);
+  const nodeSlaCheck = parseNodeSlaMinutes(newNodeSla, badNodeSla);
+  const nodeSlaProblem = nodeSlaCheck.ok ? undefined : nodeSlaCheck.message;
 
   const availableDepartments = useMemo(() => {
     if (!selectedCompanyId) return departments;
@@ -200,6 +231,7 @@ export function OrquestradorPage() {
     setTypedDeptName("");
     setTypedSectorName("");
     setNewNodeSla("15");
+    setBadNodeSla(false);
     setNewRequiresConfidential(false);
   };
 
@@ -246,10 +278,15 @@ export function OrquestradorPage() {
     }
     if (sec && sec.sla_minutes > 0) {
       setNewNodeSla(String(sec.sla_minutes));
+      setBadNodeSla(false);
     }
   };
 
   const handleAddNode = () => {
+    if (!nodeSlaCheck.ok) {
+      notify.errorText(nodeSlaCheck.message);
+      return;
+    }
     const chosenCompany = companies.find((c) => c.id === selectedCompanyId);
     const chosenDept =
       availableDepartments.find((d) => d.id === selectedDeptId) ??
@@ -275,7 +312,7 @@ export function OrquestradorPage() {
       sectorName,
       x: 48 + col * 310,
       y: 48 + row * 180,
-      slaMinutes: Math.max(1, parseInt(newNodeSla, 10) || 15),
+      slaMinutes: nodeSlaCheck.minutes,
       blocksVehicleOnNok: true,
       requiresConfidentialCheck: newRequiresConfidential,
       status: "idle",
@@ -902,10 +939,21 @@ export function OrquestradorPage() {
                 id="node-sla"
                 type="number"
                 min={1}
+                step={1}
                 value={newNodeSla}
-                onChange={(e) => setNewNodeSla(e.target.value)}
+                aria-invalid={Boolean(nodeSlaProblem)}
+                aria-describedby={nodeSlaProblem ? "node-sla-error" : undefined}
+                onChange={(e) => {
+                  setNewNodeSla(e.target.value);
+                  setBadNodeSla(Boolean(e.currentTarget.validity?.badInput));
+                }}
                 className="focus-visible:ring-ring"
               />
+              {nodeSlaProblem ? (
+                <p id="node-sla-error" className="text-xs text-status-fail" role="alert">
+                  {nodeSlaProblem}
+                </p>
+              ) : null}
             </div>
             <div className="flex items-center pt-6 space-x-2">
               <input
@@ -919,11 +967,16 @@ export function OrquestradorPage() {
             </div>
           </div>
         </div>
-        <DialogFooter>
+        <DialogFooter className="flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => setIsNodeDialogOpen(false)}>
             Cancelar
           </Button>
-          <Button onClick={handleAddNode} className="bg-primary hover:bg-primary/90 text-primary-foreground">
+          <Button
+            onClick={handleAddNode}
+            disabled={Boolean(nodeSlaProblem)}
+            title={nodeSlaProblem}
+            className="bg-primary hover:bg-primary/90 text-primary-foreground"
+          >
             Adicionar etapa
           </Button>
         </DialogFooter>

@@ -65,12 +65,15 @@ export function VeiculosPage() {
           columns={columns}
           getRowId={v => v.id}
           onRowClick={v => void navigate({ to: "/veiculos/$id", params: { id: v.id } })}
+          hasMore={query.hasNextPage}
+          loadingMore={query.isFetchingNextPage}
+          onLoadMore={() => query.fetchNextPage()}
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{vehicles.map((vehicle) => <Card key={vehicle.id} className="flex flex-col"><Link to="/veiculos/$id" params={{ id: vehicle.id }} className="block flex-1 p-4 hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-ring"><div className="flex flex-wrap items-start justify-between gap-2"><VehicleChip plate={vehicle.plate} fleetNumber={vehicle.fleet_number} kind={vehicle.kind} /><StatusBadge status={vehicle.status} /></div><dl className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted-foreground">Modelo</dt><dd className="mt-1">{[vehicle.brand, vehicle.model].filter(Boolean).join(" ") || MISSING_VALUE}</dd></div><div><dt className="text-xs text-muted-foreground">Odômetro</dt><dd className="mt-1 font-mono tabular-nums">{vehicle.odometer_km !== undefined && vehicle.odometer_km !== null ? `${kmFormat.format(vehicle.odometer_km)} km` : MISSING_VALUE}</dd></div></dl></Link><div className="flex flex-wrap gap-2 border-t p-3"><Button size="sm" variant="outline" onClick={() => setEditing(vehicle)}><Pencil aria-hidden="true" />Editar</Button><Button size="sm" variant="ghost" onClick={() => setQrVehicle(vehicle)}><Printer aria-hidden="true" />Imprimir QR</Button></div></Card>)}</div>
       )}
       </div>
-      {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais ativos"}</Button></div> : null}
+      {viewMode === "cards" && query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais ativos"}</Button></div> : null}
     </>}
     <VehicleFormDialog open={createOpen} onOpenChange={setCreateOpen} />
     <VehicleFormDialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(undefined); }} vehicle={editing} />

@@ -38,8 +38,8 @@ Você encontra esta função em**Orquestrador**, na aba**Robôs**. O assistente 
 ![Escolha de modelo ao criar um novo robô](imagens/orquestrador--novo.png)
 
 3. Na etapa**1. Nome e gatilho**, preencha o campo**Nome do robô** e, se quiser, o campo**Descrição (opcional)**.
-4. No bloco**Gatilho: quando o robô começa**, o campo**Gatilho** já vem como**Checklist finalizado**. Em**Formulários (nenhum marcado = qualquer formulário)**, marque o formulário desejado ou deixe todos desmarcados para valer em qualquer checklist, e clique em**Próximo**.
-5. Na etapa**2. Condições**, dentro de**Condição 1**, o campo**Tipo da condição** já traz**Resposta de checklist**. Escolha o**Formulário** e depois selecione a**Questão**.
+4. No bloco **Gatilho: quando o robô começa**, o campo **Gatilho** já vem como **Checklist finalizado**. Em **Formulários (nenhum marcado = qualquer formulário)**, marque o formulário desejado ou deixe todos desmarcados para valer em qualquer checklist (rascunhos nunca publicados não são exibidos, arquivados trazem "(arquivado)" e nomes repetidos mostram data ou versão para diferenciá-los), e clique em **Próximo**.
+5. Na etapa **2. Condições**, dentro de **Condição 1**, o campo **Tipo da condição** já traz **Resposta de checklist**. Escolha o **Formulário** e depois selecione a **Questão**.
 6. Ainda na**Condição 1**, mantenha o campo**Comparação** em**Igual a**, selecione**Não OK** (ou**OK**) no campo**Valor** e clique em**Próximo**.
 7. Na etapa**3. Ações**, dentro de**Ação 1**, o campo**Tipo da ação** já traz**Adicionar card**. Escolha a**Etapa do card** (como**Aberta**) e, se desejar, a**Categoria (opcional)**.
 8. Preencha o campo**Título do card**. Clique nos botões da barra**Inserir:** logo abaixo do campo para incluir marcadores entre chaves que o robô troca pelos dados reais na hora em que rodar: `{placa}` (Placa do ativo), `{os}` (Número da O.S.), `{formulario}` (Nome do formulário), `{filial}` (Filial), `{data}` (Data e hora do evento), `{robo}` (Nome do robô), `{etapa}` (Etapa da O.S.), `{item}` (Questão ou item), `{plano}` (Plano de preventiva) e `{os_fora_prazo}` (Quantidade de O.S. fora do prazo).
@@ -93,7 +93,7 @@ As ações que o robô pode executar em ordem são:
 -**Atualizar campo**: preenche o**Campo a atualizar** do ativo com uma das opções de**De onde vem o valor** (**Valor fixo**,**Placa do veículo**,**Data e hora do checklist** ou**Resposta do checklist**).
 -**E-mail**: gera um aviso por e-mail com**Assunto** e**Mensagem** para os**Usuários** e**Papéis (todos que têm o papel)** marcados.
 -**Push no app**: gera um alerta de celular com**Título** e**Mensagem** para os**Usuários** e**Papéis (todos que têm o papel)** escolhidos.
--**Notificação interna**: envia um alerta no sino do HyperFleet com**Título** e**Mensagem** para os**Usuários** e**Papéis (todos que têm o papel)** selecionados.
+- **Notificação interna**: envia um aviso direto para o sino de **Notificações** no topo do HyperFleet com **Título** e **Mensagem** para os **Usuários** e **Papéis (todos que têm o papel)** selecionados (quem recebe vê a mensagem na seção **Mensagens dos robôs** do sino, somada ao contador, até clicar em **Marcar como lida**).
 -**Gerar pedido de reposição**: cria automaticamente o pedido de reposição para as peças da filial que chegaram ao ponto de reposição.
 
 >**Atenção.** O envio de e-mail não funciona neste ambiente (a ação**E-mail** apenas registra o aviso internamente) e o aplicativo de celular não foi validado em aparelho. Para avisos imediatos na operação, prefira a ação**Notificação interna**.
@@ -105,7 +105,7 @@ Na metade inferior da tela**Orquestrador** fica a seção**Planejamento de ordem
 >**Atenção.** Este quadro é separado dos robôs: ele serve apenas como um desenho de planejamento salvo no navegador do computador em que você está trabalhando. Ele não é compartilhado com outros computadores e não executa nenhuma ação automática sobre os checklists reais.
 
 1. No cartão**Ordem dos checklists por setor**, clique em**Nova etapa** (ou em**Adicionar a primeira etapa** se o quadro estiver vazio).
-2. Na janela**Adicionar etapa ao fluxo**, preencha**Nome da etapa**,**Formulário do checklist (opcional)**,**Empresa**,**Departamento**,**Setor** e**Prazo da etapa (minutos)**, marque**Exige validação de dado protegido** se necessário e clique em**Adicionar etapa**.
+2. Na janela**Adicionar etapa ao fluxo**, preencha**Nome da etapa**,**Formulário do checklist (opcional)**,**Empresa**,**Departamento**,**Setor** e**Prazo da etapa (minutos)** (número inteiro de pelo menos 1; com valor menor a janela mostra **O prazo da etapa deve ser de pelo menos 1 minuto.** e não adiciona a etapa), marque**Exige validação de dado protegido** se necessário e clique em**Adicionar etapa**.
 3. Depois de criar ao menos duas etapas, clique em**Ligar etapas**.
 4. Escolha a**Etapa de origem**, selecione a condição em**Quando o resultado for** (**Aprovado**,**Aprovado com restrições**,**Reprovado ou não conformidade crítica** ou**Tem dado protegido**), escolha a**Etapa de destino**, preencha**Texto na seta (opcional)** e clique em**Ligar etapas**.
 5. No cartão**Simular o caminho**, escolha a**Etapa inicial** e o**Resultado do checklist**, e clique em**Simular o caminho** para ver o percurso destacado (clique em**Limpar** para encerrar a simulação).
@@ -130,11 +130,11 @@ A tela permite que o HyperFleet envie avisos automáticos para o endereço de ou
 
 Para testar a comunicação e acompanhar as entregas:
 
-1. Na tabela de**Integrações** — que exibe as colunas**Nome**,**URL da integração**,**Eventos**,**Última entrega** e**Ligada** — clique no botão**Histórico** na linha da integração.
-2. Na janela**Histórico de entregas**, com a integração ligada, clique em**Enviar teste** para mandar um aviso de verificação imediato ao outro sistema.
-3. Use o seletor**Todas as situações** (podendo filtrar por**Enviado**,**Aguardando nova tentativa** ou**Falhou**) e o botão**Atualizar** para acompanhar a tabela com as colunas**Data**,**Evento**,**Situação**,**Código de resposta** e**Tentativas**.
-4. Clique em**Ver detalhes** em qualquer linha para abrir a janela**Detalhes da entrega**, que mostra o**Identificador da entrega**, a**Resposta do seu sistema (só um trecho)**, o**Conteúdo enviado** e a lista de**Tentativas**.
-5. Se uma entrega estiver como**Falhou** (ou mesmo**Enviado**) e você quiser mandá-la novamente, clique em**Reenviar** na linha dela e confirme em**Reenviar**.
+1. Na tabela de **Integrações** — que exibe as colunas **Nome**, **URL da integração**, **Eventos**, **Última entrega** (diferenciando entregas reais — **Enviado**, **Falhou** ou **Na fila de envio** — de disparos de verificação — **Teste enviado**, **Teste falhou** ou **Teste na fila**) e **Ligada** — clique no botão **Histórico** na linha da integração.
+2. Na janela **Histórico de entregas**, com a integração ligada, clique em **Enviar teste** para mandar um aviso de verificação imediato ao outro sistema.
+3. Use o seletor **Todas as situações** (podendo filtrar por **Enviado**, **Na fila de envio**, **Aguardando nova tentativa** ou **Falhou**) e o botão **Atualizar** para acompanhar a tabela com as colunas **Data**, **Evento**, **Situação**, **Código de resposta** e **Tentativas**. Enquanto um aviso está aguardando disparo, **Situação** informa `"Na fila — próxima tentativa às <hora>"` (ou `"Aguardando nova tentativa — próxima às <hora>"` nas repetições automáticas) e **Código de resposta** indica **Ainda não enviado** ou marca o retorno anterior como `"(tentativa anterior)"`.
+4. Clique em **Ver detalhes** em qualquer linha para abrir a janela **Detalhes da entrega**, que mostra o **Identificador da entrega**, **Reenvios à mão** (quando houver), a **Resposta do seu sistema (só um trecho)**, o **Conteúdo enviado** e a lista de **Tentativas**.
+5. Se uma entrega estiver como **Falhou** (ou mesmo **Enviado**) e você quiser mandá-la novamente, clique em **Reenviar** na linha dela e confirme em **Reenviar** — a coluna **Tentativas** exibe sempre a contagem real realizada sobre o limite atual, e esse teto aumenta a cada reenvio manual (por exemplo, de `6 de 6` para `7 de 12`).
 6. Para remover uma integração de vez, feche o histórico, clique no ícone de lixeira na linha da integração, digite `EXCLUIR` na janela**Excluir integração** e clique em**Excluir**.
 
 Quando o sistema de destino não responde em até 10 segundos ou devolve erro temporário, o HyperFleet faz até 6 tentativas automáticas com intervalos crescentes (30 segundos, 2 minutos, 10 minutos, 1 hora e 6 horas). O limite é de 60 envios por minuto por empresa e o histórico de entregas é mantido por 30 dias.

@@ -39,12 +39,12 @@ O sistema calcula a coluna **Resultado** automaticamente a partir das respostas:
 #### Filtrar a lista de checklists
 
 1. Na barra do topo do sistema, escolha a filial (padrão **Todas as filiais**) e o período de consulta (padrão **Últimos 30 dias**).
-2. No filtro **Formulário** (padrão **Todos os formulários**), escolha um modelo específico se quiser ver apenas as vistorias daquele formulário.
-3. Em **Filtrar por responsável** (padrão **Todos os responsáveis**), selecione um vistoriador cadastrado.
+2. No filtro **Formulário** (padrão **Todos os formulários**), escolha um modelo específico se quiser ver apenas as vistorias daquele formulário (rascunhos que nunca foram publicados não aparecem; formulários arquivados trazem "(arquivado)" após o nome, e modelos com o mesmo título mostram a data de criação ou a versão para diferenciá-los).
+3. Em **Filtrar por responsável** (padrão **Todos os responsáveis**), selecione um vistoriador cadastrado ou uma pessoa que respondeu por link externo — listada como `"<Nome> (pelo link)"`.
 4. Em **Filtrar por resultado** (padrão **Todos os resultados**), escolha **Aprovado**, **Aprovado com restrições** ou **Reprovado**.
 5. Ao lado de **Origem**, no seletor **Filtrar por origem** (padrão **Todos**), escolha **Aplicativo** ou **Por link** para separar a forma de envio.
 6. Marque a caixa **Só com problemas apontados** para listar apenas checklists que tiveram ao menos uma resposta **Não OK**.
-7. Para voltar à listagem completa do período, clique em **Limpar filtros**.
+7. Para voltar à listagem completa do período, clique em **Limpar filtros** (os filtros escolhidos e a quantidade de linhas por página ficam gravados no endereço da página, mantendo a mesma listagem ao recarregar ou compartilhar o endereço).
 
 #### Filtrar por resposta de uma questão
 
@@ -60,7 +60,7 @@ O sistema calcula a coluna **Resultado** automaticamente a partir das respostas:
 #### Controlar o gráfico, a paginação e exportar planilha
 
 1. No rodapé da tabela, clique em **Ocultar gráfico** se quiser ganhar espaço para as linhas (clique em **Mostrar gráfico** para exibi-lo novamente).
-2. No seletor **Linhas**, escolha quantos registros aparecem por página (**20**, **50** ou **100**) e use as setas **Página anterior** e **Próxima página** para avançar pela lista.
+2. No seletor **Linhas**, escolha quantos registros aparecem por página (**20**, **50** ou **100**), acompanhe no rodapé o intervalo exibido, o total de checklists encontrados (por exemplo, "Exibindo 1 - 20 de 303") e a posição atual ("Página 1 de 16"), e use as setas **Página anterior** e **Próxima página** para avançar pela lista.
 3. Para baixar os checklists do recorte atual em planilha, clique em **Exportar planilha** no canto superior direito da tela.
 
 > **Atenção.** Cada arquivo gerado pelo botão **Exportar planilha** traz no máximo 1.000 checklists e omite qualquer resposta protegida por sigilo. Se houver mais de 1.000 vistorias no período, filtre por filial ou reduza o intervalo de datas antes de exportar. A planilha tem duas abas: **Checklists**, com uma linha por checklist, e **Respostas**, com uma linha para cada resposta, na ordem do formulário, com o texto da questão como aparece na tela.
@@ -80,7 +80,7 @@ O painel lateral organiza a vistoria nos seguintes blocos:
 - **Dados do cabeçalho**, exibido quando o formulário contém campos iniciais de identificação.
 - **Fotos**, com o carrossel das imagens registradas na vistoria (ou o aviso "Nenhuma foto neste checklist.").
 - **Local**, com o endereço coletado e o mapa marcando os pontos de **Início** e **Fim** do preenchimento.
-- **Respostas**, listando todas as perguntas na ordem do formulário, com a marcação **OK**, **Não OK** ou **N/A**, a severidade do problema (**Baixa**, **Média**, **Alta** ou **Crítica**), as miniaturas das fotos da questão e a caixa **Filtrar problemas apontados**.
+- **Respostas**, listando todas as perguntas na ordem do formulário, com a marcação **OK**, **Não OK** ou **N/A**, a severidade do problema (**Baixa**, **Média**, **Alta** ou **Crítica**), as miniaturas das fotos, vídeos, documentos (com o atalho **Abrir arquivo**) e assinaturas de cada questão, além da caixa **Filtrar problemas apontados**. Quando o formulário possui questões exclusivas de mídia (sem resposta de texto ou conformidade), esses anexos aparecem também no cartão **Vídeos, arquivos e assinaturas**.
 - **Ordens de serviço criadas por este checklist** (quando já houver O.S. gerada) e **Não conformidades**, listando as falhas abertas naquela vistoria.
 - **Assinatura** de quem respondeu o checklist e **Selo de autenticidade**, que comprova que o registro não foi alterado após o envio.
 
@@ -125,7 +125,7 @@ Cada não conformidade passa por quatro situações possíveis:
 | **Resolvida** | A falha foi solucionada e encerrada. |
 | **Descartada** | O apontamento foi encerrado sem necessidade de reparo, com justificativa registrada. |
 
-A grade **Controle de não conformidades** exibe as colunas **Selecionar**, **Severidade**, **Situação**, **Item / Categoria**, **Ativo**, **Abertura** e **Ações**. Na barra da tabela, você pode buscar termos no campo **Pesquisar**, agrupar linhas no seletor **Sem agrupamento**, ajustar a altura em **Linhas padrão**, escolher colunas visíveis em **Configurar colunas (7/7)** e baixar o recorte exibido pelos botões **Exportar PDF**, **Exportar planilha (.xlsx)** e **Exportar CSV**. Quando houver mais registros além dos primeiros carregados, clique em **Carregar mais não conformidades** no fim da página.
+A grade **Controle de não conformidades** exibe as colunas **Selecionar**, **Severidade**, **Situação**, **Item / Categoria**, **Ativo**, **Abertura** e **Ações**. Na barra da tabela, você pode buscar termos no campo **Pesquisar**, agrupar linhas no seletor **Sem agrupamento**, ajustar a altura em **Linhas padrão**, escolher colunas visíveis em **Configurar colunas (7/7)** e baixar o recorte exibido pelos botões **Exportar PDF**, **Exportar planilha (.xlsx)** e **Exportar CSV** (nos três formatos a coluna **Selecionar** fica de fora; o **Exportar PDF** gera folha A4 na horizontal acomodando todas as colunas com quebra de linha nas células, acentuação preservada, cabeçalho e paginação em todas as páginas e identificação do usuário logado que exportou — identificação que também sai na primeira linha do CSV). Quando há mais registros do que os já carregados, o rodapé avisa com "de mais de" (por exemplo, **Exibindo 1 - 20 de mais de 100**) e o botão **Próxima página** busca e mostra os seguintes. Enquanto houver mais a buscar, **Pesquisar**, os filtros de coluna e o agrupamento valem só para os registros já carregados, e a tabela avisa isso. As colunas **Selecionar** e **Ações** não oferecem ordenar, filtrar nem agrupar.
 
 > **Atenção.** Usuários com perfil **consulta** podem filtrar a lista, exportar relatórios e clicar em **Abrir checklist**, mas não veem a coluna **Selecionar** nem os botões **Criar O.S.**, **Resolver** e **Descartar com motivo**, que são restritos aos perfis **gestor** e **administrador**.
 
@@ -152,7 +152,7 @@ A grade **Controle de não conformidades** exibe as colunas **Selecionar**, **Se
 #### Mudar a situação: resolver ou descartar não conformidades
 
 1. Para concluir uma não conformidade que está **Aberta** ou **Em andamento**, clique em **Resolver** na coluna **Ações** da linha (ou marque várias linhas na coluna **Selecionar** e clique em **Resolver** na barra em lote).
-2. Na janela de confirmação, clique em **Marcar como resolvida**.
+2. Na janela de confirmação, preencha o campo obrigatório **Como foi resolvida?** e clique em **Marcar como resolvida** (o texto informado fica gravado na não conformidade e no histórico).
 3. Para descartar uma ou mais não conformidades que foram apontadas por engano ou não exigem manutenção, marque os itens desejados (que devem estar na situação **Aberta**) na coluna **Selecionar** ou clique em **Marcar todas**.
 4. Na barra de ações em lote que surge acima da tabela, clique em **Descartar com motivo**.
 5. Digite a justificativa no campo **Motivo do descarte** e clique em **Descartar**.

@@ -10,6 +10,7 @@ package checklist
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -363,6 +364,14 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 		if err := enrichNCItemLabels(ctx, tx, ncItems); err != nil {
 			return err
 		}
+		driverReport, err := loadNCDriverReport(ctx, tx, nc.ChecklistID, nc.CompletedAt, nc.ItemCode)
+		if err != nil {
+			return err
+		}
+		apptDesc := driverReport
+		if apptDesc == "" {
+			apptDesc = strings.TrimSpace(nc.Note.String)
+		}
 		// A não conformidade vira o primeiro apontamento da O.S.: sem isso a O.S. nasce vazia
 		// (nada para o mecânico tratar, nada para a oficina orçar). Categoria = a da O.S.
 		if _, err := tx.Exec(ctx, `
@@ -370,7 +379,7 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 			  (tenant_id, service_order_id, name, description, category, critical, nc_id, checklist_id, checklist_item_code, created_by)
 			select o.tenant_id, o.id, $2, nullif($3, ''), o.category, $4, $5, $6, $7, $8
 			  from service_orders o where o.id = $1`,
-			created.ID, ncAppointmentLabel(ncItems[0].ItemLabel, nc.ItemCode), nc.Note.String, nc.Severity == "critical",
+			created.ID, ncAppointmentLabel(ncItems[0].ItemLabel, nc.ItemCode), apptDesc, nc.Severity == "critical",
 			nc.ID, nc.ChecklistID, nc.ItemCode, p.UserID); err != nil {
 			return fmt.Errorf("work-order: apontamento da NC: %w", err)
 		}
@@ -420,4 +429,71 @@ func ncAppointmentName(itemCode string) string {
 	}
 	r := []rune(name)
 	return strings.ToUpper(string(r[0])) + string(r[1:])
+}
+
+// loadNCDriverReport lê na resposta da questão do checklist o relato preenchido em "Descreva o problema"
+// (itens sigilosos nunca entram na descrição da O.S.).
+func loadNCDriverReport(ctx context.Context, tx pgx.Tx, checklistID uuid.UUID, completedAt pgtype.Timestamptz, itemCode string) (string, error) {
+	var (
+		valueText pgtype.Text
+		valueJSON []byte
+	)
+	err := tx.QueryRow(ctx, `
+		select value_text, value_json
+		  from checklist_items
+		 where checklist_id = $1
+		   and ($2::timestamptz is null or completed_at = $2)
+		   and item_code = $3
+		   and not confidential
+		 order by completed_at desc
+		 limit 1`, checklistID, completedAt, itemCode).Scan(&valueText, &valueJSON)
+	if isNoRows(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("work-order: relato do checklist: %w", err)
+	}
+	return extractChecklistItemReport(valueText.String, valueJSON), nil
+}
+
+// extractChecklistItemReport extrai o relato do motorista de value_text e/ou de value_json (os_appointment).
+func extractChecklistItemReport(valueText string, valueJSON []byte) string {
+	var parts []string
+	if txt := strings.TrimSpace(valueText); txt != "" {
+		parts = append(parts, txt)
+	}
+	if len(valueJSON) > 0 {
+		var payload struct {
+			Text         *string `json:"text"`
+			Description  string  `json:"description"`
+			Appointments []struct {
+				Label string `json:"label"`
+				Ok    *bool  `json:"ok"`
+				Note  string `json:"note"`
+			} `json:"appointments"`
+		}
+		if err := json.Unmarshal(valueJSON, &payload); err == nil {
+			if payload.Text != nil && len(payload.Appointments) == 0 && strings.TrimSpace(payload.Description) == "" {
+				if t := strings.TrimSpace(*payload.Text); t != "" {
+					parts = append(parts, t)
+				}
+			} else {
+				for _, ap := range payload.Appointments {
+					if ap.Ok != nil && !*ap.Ok {
+						if note := strings.TrimSpace(ap.Note); note != "" {
+							if lbl := strings.TrimSpace(ap.Label); lbl != "" {
+								parts = append(parts, lbl+": "+note)
+							} else {
+								parts = append(parts, note)
+							}
+						}
+					}
+				}
+				if desc := strings.TrimSpace(payload.Description); desc != "" {
+					parts = append(parts, desc)
+				}
+			}
+		}
+	}
+	return strings.Join(parts, "\n")
 }

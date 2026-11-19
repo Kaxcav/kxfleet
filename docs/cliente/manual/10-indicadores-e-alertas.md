@@ -46,9 +46,9 @@ Se você escolher uma questão marcada como sigilosa no formulário, o sistema a
 
 Para filtrar e exportar os dados na **Tabela dos gráficos** (no rodapé da aba **Meus gráficos**):
 
-1. Confira as linhas consolidadas nas colunas **Gráfico**, **Dimensão**, **Grupo**, **Métrica**, **Valor medido**, **Itens** e **Fora do normal**.
+1. Confira as linhas consolidadas nas colunas **Gráfico**, **Dimensão**, **Grupo**, **Métrica**, **Valor medido**, **Itens** e **Fora do normal** — **Valor medido** e **Itens** são exibidos e exportados no padrão brasileiro, com vírgula decimal e ponto de milhar, mantendo a ordenação numérica.
 2. Se quiser refinar a tabela antes de baixar, digite no campo **Pesquisar**, agrupe os dados em **Sem agrupamento**, ajuste a altura em **Linhas padrão** (**Linhas compactas**, **Linhas padrão** ou **Linhas confortáveis**) ou oculte colunas em **Configurar colunas (7/7)**.
-3. Clique em **Exportar PDF**, **Exportar planilha (.xlsx)** ou **Exportar CSV** para baixar o arquivo no seu computador.
+3. Clique em **Exportar PDF** (folha A4 na horizontal com todas as colunas sem corte e identificação de quem exportou), **Exportar planilha (.xlsx)** ou **Exportar CSV** para baixar o arquivo no seu computador.
 
 > **Dica.** Para baixar a planilha bruta de checklists realizados no período, acesse **Dados da operação** no menu lateral e clique em **Exportar planilha**. Os botões de exportação ficam visíveis quando a função de exportar planilhas está ligada na **Central de controle**.
 
@@ -84,9 +84,9 @@ A tela **Alertas** fica no menu lateral **Alertas** e reúne os avisos gerados a
 
 ![Tela de Alertas](imagens/alertas.png)
 
-Cada cartão de alerta mostra a severidade (**Baixa**, **Média**, **Alta** ou **Crítica**), a situação (**Aberto**, **Visto** ou **Resolvido**), o nome da regra que disparou o aviso, o ativo, filial ou categoria afetada e quatro dados da apuração: **Hoje**, **Média normal**, **Limite** e **Período**, além da data e hora de abertura.
+Cada cartão de alerta mostra a severidade (**Baixa**, **Média**, **Alta** ou **Crítica**), a situação (**Aberto**, **Visto** ou **Resolvido**), o nome da regra que disparou o aviso, o ativo, filial ou categoria afetada e quatro dados da apuração em português: **Hoje**, **Média normal** e **Limite** formatados com vírgula, no máximo duas casas decimais e a unidade correspondente (`/dia`, `%`, `dias` ou `ocorrências`), e **Período** em texto legível (como "Últimos 7 dias", "Últimas 24 horas", "No momento do registro" ou a data `dd/mm/aaaa`), além da data e hora de abertura.
 
-> **Dica.** Em qualquer tela do sistema, clique no ícone de sino na barra superior para abrir o resumo **Notificações** com os alertas em aberto e use **Ver todos os alertas** para ir direto à lista filtrada.
+> **Dica.** Em qualquer tela do sistema, clique no ícone de sino na barra superior para abrir **Notificações** — que reúne **Mensagens dos robôs** e até cinco **Alertas abertos** — e use **Ver todos os alertas** para ir direto à lista filtrada.
 
 Para acompanhar, reconhecer ou encerrar um alerta:
 
@@ -146,7 +146,7 @@ Para consultar um indicador no **Assistente de dados**:
 3. Clique em **Perguntar**.
 4. Leia a confirmação em **Interpretado como** e confira o resumo e a lista de grupos logo abaixo (grupos com desvio acentuado recebem o selo **fora do normal**).
 
-Na parte inferior da tela fica a seção **Modelos cadastrados** (ou o aviso **Nenhum modelo cadastrado**), acompanhada dos quatro cartões do topo: **Checklists com não conformidade na categoria**, **Não conformidades na área dos modelos**, **Precisão média informada** e **Modelos com bloqueio automático**. Para cadastrar um modelo e ver o resumo da categoria (gestor ou administrador):
+Na parte inferior da tela fica a seção **Modelos cadastrados** (ou o aviso **Nenhum modelo cadastrado** — ou ainda **Modelos de IA desligados** quando a inspeção visual das fotos está desativada na **Central de controle**, mantendo o quadro **Pergunte aos seus dados** funcionando normalmente), acompanhada dos quatro cartões do topo: **Checklists com não conformidade na categoria**, **Não conformidades na área dos modelos**, **Precisão média informada** e **Modelos com bloqueio automático**. Para cadastrar um modelo e ver o resumo da categoria (gestor ou administrador):
 
 1. Clique em **Cadastrar modelo** no canto superior direito.
 2. Na janela **Cadastrar modelo de inteligência artificial**, preencha **Nome do modelo**, **Categoria funcional**, **Versão**, **Fornecedor do modelo**, **Precisão informada (%)** e **Cobertura informada (%)**.

@@ -86,6 +86,51 @@ func TestInviteReturnsLinkAndPending(t *testing.T) {
 	require.NotEmpty(t, again.InviteURL)
 	require.NotEqual(t, inv.InviteURL, again.InviteURL)
 
+	// o convidado aparece na lista depois de recarregar (ainda sem vínculo), com os acessos do convite
+	r = doReq(t, env, http.MethodGet, "/v1/users", nil, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	var listed struct {
+		Items []struct {
+			User struct {
+				Email         string `json:"email"`
+				InvitePending bool   `json:"invite_pending"`
+			} `json:"user"`
+			Memberships []struct {
+				ID        string `json:"id"`
+				ScopeType string `json:"scope_type"`
+				Role      string `json:"role"`
+			} `json:"memberships"`
+		} `json:"items"`
+	}
+	require.NoError(t, json.Unmarshal(r.body, &listed))
+	require.NotEmpty(t, listed.Items)
+	require.Equal(t, "pendente@tenant-a.com", listed.Items[0].User.Email, "o convite pendente vem no topo")
+	require.True(t, listed.Items[0].User.InvitePending)
+	require.Len(t, listed.Items[0].Memberships, 1)
+	require.Equal(t, "driver", listed.Items[0].Memberships[0].Role)
+	require.NotEmpty(t, listed.Items[0].Memberships[0].ID)
+	seen := 0
+	for _, it := range listed.Items {
+		if it.User.Email == "pendente@tenant-a.com" {
+			seen++
+		}
+	}
+	require.Equal(t, 1, seen, "o convite reenviado não duplica a linha")
+
+	// a busca filtra os pendentes também
+	r = doReq(t, env, http.MethodGet, "/v1/users?q=Convidado", nil, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	require.Contains(t, string(r.body), "pendente@tenant-a.com")
+	r = doReq(t, env, http.MethodGet, "/v1/users?q=ninguem-assim", nil, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	require.NotContains(t, string(r.body), "pendente@tenant-a.com")
+
+	// outra empresa não vê o convite
+	otherCookie, otherCSRF := loginWeb(t, env, fx.outsider.email)
+	r = doReq(t, env, http.MethodGet, "/v1/users", nil, webHdrs(otherCookie, otherCSRF))
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	require.NotContains(t, string(r.body), "pendente@tenant-a.com")
+
 	// quem já tem conta não aparece como pendente
 	r = doReq(t, env, http.MethodGet, "/v1/users?q="+fx.viewer.email, nil, webHdrs(cookie, csrf))
 	require.Equal(t, http.StatusOK, r.status, string(r.body))

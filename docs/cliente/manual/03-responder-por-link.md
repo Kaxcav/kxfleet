@@ -24,27 +24,32 @@ A tela inicial mostra o nome e a marca da empresa no topo, o título do formulá
 3. Nos campos de cabeçalho em formato de lista, toque em **Escolha uma opção** e selecione o item correspondente.
 4. Na seção **Quem está respondendo**, toque no campo obrigatório **Seu nome** e digite seu nome completo (até 120 caracteres).
 5. Se quiser informar contato, preencha o campo **E-mail** **(opcional)**.
-6. Se quiser informar telefone, preencha o campo **Telefone** **(opcional)** (até 30 caracteres).
+6. Se quiser informar telefone, preencha o campo **Telefone** **(opcional)** com DDD e número (por exemplo, `(11) 91234-5678`).
 7. Toque no botão **Começar** na parte inferior do cartão para iniciar a vistoria.
 
-### Responder uma questão por tela
+### Responder às questões (por seções ou uma questão por tela)
 
-Depois de tocar em **Começar**, a tela passa a exibir a barra **Progresso do formulário** no topo (de `0%` a `100%`) e apresenta uma questão por vez. Questões obrigatórias trazem um asterisco (`*`) ao lado do título. Quando o formulário inclui telas de apresentação (introdução ou conclusão), basta ler as instruções e avançar.
+Depois de tocar em **Começar**, a tela passa a exibir a barra **Progresso do formulário** no topo (de `0%` a `100%`) e apresenta o formulário conforme o modo escolhido pela empresa:
+
+- No modo por seções (padrão): cada tela exibe o título da seção, a contagem de questões e todas as perguntas daquela seção juntas, com um único botão **Próximo** no rodapé (e **Anterior** a partir da segunda tela). Se faltar responder ou corrigir alguma questão ao tocar em **Próximo**, um aviso aparece logo abaixo de cada pergunta pendente e no resumo da seção, rolando até a primeira pendência.
+- No modo de uma questão por tela: cada tela exibe uma única pergunta por vez, avançando em **Confirmar resposta** (em telas largas) ou **Confirmar** (no celular).
+
+Questões obrigatórias trazem um asterisco (`*`) ao lado do título. Quando o formulário inclui telas de apresentação (introdução ou conclusão), basta ler as instruções e avançar.
 
 1. Nas questões de conformidade, toque em **OK**, **Não OK** ou, quando a questão permitir três opções, **N/A**.
 2. Sempre que você marcar **Não OK**, digite a explicação da falha no campo obrigatório **Descreva o problema** (caixa **Digite a resposta aqui**).
 3. Se a questão exigir foto em caso de problema, o bloco **Envie a foto** se abre com o botão **Tirar ou escolher foto do problema**; toque nele para abrir a câmera ou a galeria do aparelho.
-4. Nas questões de escolha única com apenas duas opções lado a lado (como **Não** e **Sim**), toque sobre a opção desejada; a resposta é gravada e a tela avança sozinha para a próxima questão.
+4. Nas questões de escolha única com apenas duas opções lado a lado (como **Não** e **Sim**), toque sobre a opção desejada para gravar a resposta (no modo de uma questão por tela, ela já avança sozinha para a próxima questão; no modo por seções, siga pelas demais perguntas da seção até tocar em **Próximo**).
 5. Nas questões de lista de opções ou de múltipla escolha, toque nas opções desejadas para marcá-las; quando a lista tiver muitas opções, digite no campo **Pesquisar** para filtrar.
 6. Se a opção escolhida na lista estiver configurada como item de atenção, preencha o campo **Observação** **(opcional)** se desejar detalhar e, quando solicitado, toque em **Tirar ou escolher foto do problema**.
-7. Nas questões numéricas (número inteiro, decimal, moeda ou horímetro), digite o valor no campo principal; nas questões de avaliação, toque em uma nota de `1` a `5`.
-8. Nas questões de texto, placa, chassi ou etiqueta, digite a resposta respeitando a quantidade mínima de caracteres indicada abaixo do campo (quando houver).
+7. Nas questões numéricas, digite apenas números inteiros quando o campo pedir inteiro (sem vírgula nem ponto) ou números com vírgula decimal quando aceitar casas decimais (como `12,5`), além de valores de moeda ou horímetro; nas questões de avaliação, toque em uma nota de `1` a `5`.
+8. Nas questões de texto, placa, chassi ou etiqueta, digite a resposta respeitando a regra exibida abaixo do campo: questões de leitura de placa ou chassi aceitam placa brasileira (`ABC1234` ou Mercosul `ABC1D23`) ou chassi de 17 caracteres sem as letras `I`, `O` e `Q` (convertendo automaticamente para maiúsculas e sem espaços ou hífen); questões de seleção de placa aceitam apenas placa brasileira (`ABC1234` ou `ABC1D23`), também convertida para maiúsculas e sem hífen; questões de etiqueta orientam digitar o código impresso na etiqueta, lacre ou código de barras e, quando o navegador e o aparelho oferecem leitura por câmera, exibem também o botão **Ler código pela câmera** (e **Fechar câmera** para encerrar a câmera), disponível igualmente na leitura de placa ou chassi.
 9. Nas questões de e-mail, digite o endereço e, após digitar `@`, toque em um dos botões de domínio sugeridos na tela se quiser completar mais rápido.
 10. Nas questões de data e hora, digite em **Data** (`dd/mm/aaaa`) ou toque no botão **Abrir o calendário**, e preencha o campo **Hora** (`hh:mm`).
 11. Nas questões de apontamentos de O.S., marque **OK** ou **Não OK** em cada item da lista e preencha **Descreva o problema** nos itens marcados como **Não OK**.
 12. Se a questão de apontamentos exibir o bloco **Outro problema que não está na lista**, digite no campo **Nome do problema** e toque em **Adicionar** (use **Remover** caso precise apagar o item criado) e, se houver, preencha **Descrição geral** **(opcional)**.
-13. Nas questões de peças, toque em **Adicionar item**, preencha a descrição na linha criada, ajuste a **Quantidade** nos botões de diminuir ou aumentar (ou toque em **Remover** para excluir a linha); nas questões de mudança de operação, preencha **Operação** e **Checklist**.
-14. Para gravar a resposta da questão atual e seguir adiante, toque em **Confirmar resposta** (em telas largas) ou **Confirmar** (no celular).
+13. Nas questões de peças, toque em **Adicionar item**, preencha a descrição na linha criada e ajuste a **Quantidade** nos botões de diminuir ou aumentar — a quantidade mínima é `1` (o botão de diminuir fica desativado em `1`; para retirar a linha, toque em **Remover**). Nas questões de mudança de operação, informe a **Nova operação do veículo** (atividade, rota ou contrato para onde o veículo segue) e o **Checklist que passa a valer** (qual formulário de vistoria deve ser usado ou observações sobre a troca).
+14. Para gravar as respostas e seguir adiante, toque em **Próximo** (no modo por seções) ou em **Confirmar resposta** em telas largas / **Confirmar** no celular (no modo de uma questão por tela).
 
 ### Anexar fotos, vídeos e documentos
 
@@ -53,7 +58,7 @@ Quando a questão pede o envio de mídia ou quando uma resposta **Não OK** exig
 | Bloco na tela | Botão para anexar | Formatos e limite por arquivo |
 |---|---|---|
 | **Envie a foto** | **Tirar ou escolher foto** ou **Tirar ou escolher foto do problema** | Imagem JPEG ou WebP (fotos maiores são reduzidas automaticamente para caber em 2 MB). |
-| **Envie o vídeo** | **Gravar ou escolher vídeo** | Vídeo MP4 ou MOV de até 50 MB. |
+| **Envie o vídeo** | **Gravar ou escolher vídeo** | Vídeo MP4, MOV ou WebM (formato nativo gravado pelo navegador) de até 50 MB. |
 | **Selecione um arquivo** | **Escolher arquivo** | PDF, TXT, CSV, XLS, XLSX, DOC, DOCX, XML, JSON, ZIP ou imagem, com **Tamanho máximo: 15MB**. |
 
 1. Toque no botão tracejado do bloco de mídia para tirar uma foto na hora, gravar um vídeo ou escolher um arquivo salvo no aparelho.
@@ -84,8 +89,8 @@ Ao concluir a última questão do caminho do formulário, o HyperFleet exibe a a
 1. Na tela **Assinatura de quem respondeu**, leia a instrução **Assine para confirmar as respostas.** e desenhe sua assinatura com o dedo ou com o mouse dentro do quadro **Assine com o dedo (ou com o mouse) dentro do quadro.**
 2. Se quiser apagar o traço antes de confirmar, toque em **Limpar assinatura**.
 3. Caso a assinatura já apareça como **Assinatura registrada.** e você queira refazê-la, toque em **Assinar novamente**.
-4. Toque em **Confirmar resposta** (no computador) ou **Confirmar** (no celular) para avançar até a tela **Formulário Finalizado**.
-5. Na tela **Formulário Finalizado**, toque em **Voltar** se ainda quiser revisar alguma resposta anterior.
+4. Toque em **Confirmar resposta** (no computador) ou **Confirmar** (no celular) para avançar até a tela **Confira e finalize o formulário**.
+5. Na tela **Confira e finalize o formulário**, toque em **Voltar** se ainda quiser revisar alguma resposta anterior.
 6. Para concluir e transmitir a vistoria, toque em **Finalizar formulário** (no computador) ou **Finalizar** (no celular) e aguarde a indicação **O formulário está sendo enviado...**
 7. Se o sistema apontar que uma pergunta precisa de correção, toque no botão **Corrigir a questão** para ir direto até ela; se houver falha de conexão no envio, toque em **Tentar enviar de novo** (ou **Tentar de novo**).
 8. Assim que o envio é concluído, a tela **Formulário enviado com sucesso!** exibe a mensagem **Obrigado por responder. Pode fechar esta página.** e o número de **Protocolo:** com 8 caracteres.
@@ -106,6 +111,6 @@ Durante a abertura do link, o preenchimento das questões ou o envio final, a te
 | **Informe seu nome para continuar.** | O campo obrigatório **Seu nome** na tela inicial ficou em branco. Digite seu nome e toque em **Começar**. |
 | **Questão obrigatória, responda para continuar.** | A questão atual (ou a assinatura final) é obrigatória e ainda não foi preenchida. Responda antes de confirmar. |
 | **Esse mesmo arquivo já foi anexado. Escolha outro.** | O sistema impede anexar o mesmo arquivo duas vezes no mesmo formulário. Escolha uma foto ou documento diferente. |
-| **Ainda há arquivo sendo enviado. Espere terminar para finalizar.** | Aparece na tela **Formulário Finalizado** enquanto uma foto, vídeo ou anexo ainda está subindo. Aguarde o término do envio para que o botão **Finalizar formulário** / **Finalizar** seja liberado. |
+| **Ainda há arquivo sendo enviado. Espere terminar para finalizar.** | Aparece na tela **Confira e finalize o formulário** enquanto uma foto, vídeo ou anexo ainda está subindo. Aguarde o término do envio para que o botão **Finalizar formulário** / **Finalizar** seja liberado. |
 | **Um arquivo não foi enviado. Toque em “Tentar de novo” ou remova o arquivo.** | O envio de uma foto, vídeo ou documento falhou. Toque em **Tentar de novo** no cartão do arquivo ou remova-o na lixeira. |
 | **O formulário foi atualizado enquanto você respondia. Abra o link de novo para responder a versão nova.** | O formulário recebeu atualização incompatível durante o preenchimento. Recarregue o link no navegador para preencher a versão atual. |

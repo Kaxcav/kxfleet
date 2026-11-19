@@ -2,8 +2,8 @@
  * Textos e regras de tabela compartilhados (SPEC: "Exibindo X - Y de Z", 20/50/100, vazio, "--", Tabela/Cartões).
  *
  * Como usar:
- *   rangeLabel(page, pageSize, total)  -> "Exibindo 1 - 20 de 134" (ou "Exibindo 0 de 0")
- *   cursorRangeLabel(antes, mostradas)  -> "Exibindo 21 - 40" (lista por cursor, total desconhecido)
+ *   rangeLabel(page, pageSize, total, hasMore) -> "Exibindo 1 - 20 de 134" ou "Exibindo 1 - 20 de mais de 30"
+ *   cursorRangeLabel(antes, mostradas)         -> "Exibindo 21 - 40" (lista por cursor, total desconhecido)
  *   pageSlice(rows, page, pageSize)    -> linhas da página (página começa em 1)
  *   clampPage(page, pageSize, total)   -> página válida depois de filtrar
  *   cellText(value)                    -> "--" para valor ausente
@@ -26,13 +26,14 @@ export function clampPage(page: number, pageSize: number, total: number): number
   return Math.min(Math.max(1, page), totalPages(pageSize, total));
 }
 
-export function rangeLabel(page: number, pageSize: number, total: number): string {
+export function rangeLabel(page: number, pageSize: number, total: number, hasMore = false): string {
   if (total === 0) return "Exibindo 0 de 0";
   const safePage = clampPage(page, pageSize, total);
   const first = (safePage - 1) * pageSize + 1;
   const last = Math.min(safePage * pageSize, total);
   const format = new Intl.NumberFormat("pt-BR");
-  return `Exibindo ${format.format(first)} - ${format.format(last)} de ${format.format(total)}`;
+  const totalText = hasMore ? `mais de ${format.format(total)}` : format.format(total);
+  return `Exibindo ${format.format(first)} - ${format.format(last)} de ${totalText}`;
 }
 
 /**

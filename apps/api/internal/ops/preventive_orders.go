@@ -140,6 +140,19 @@ func loadOnePlan(ctx context.Context, tx pgx.Tx, id string) (PlanDetail, error) 
 	return plans[0], nil
 }
 
+// checkPlanOpenPreventiveOrder impede abrir ou vincular outra O.S. quando o mesmo plano já possui
+// uma O.S. de preventiva aberta para este ativo, sem bloquear os demais planos do mesmo ativo.
+func checkPlanOpenPreventiveOrder(openByPlan map[string][2]string, vehicleID, planID, linkOrderID string) error {
+	o, ok := openByPlan[recordKey(vehicleID, planID)]
+	if !ok {
+		return nil
+	}
+	if linkOrderID != "" && o[0] == linkOrderID {
+		return friendly("A O.S. " + o[1] + " já está vinculada a este plano.")
+	}
+	return friendly("Já existe a O.S. " + o[1] + " de preventiva aberta para este plano.")
+}
+
 // CreatePreventiveOrder abre a O.S. de preventiva do ativo com os apontamentos do plano, ou vincula o
 // plano a uma O.S. de preventiva já aberta do mesmo ativo (linkOrderID).
 func (s *Service) CreatePreventiveOrder(ctx context.Context, scope kxdb.Scope, vehicleID, planID, linkOrderID string) (PreventiveOrderResult, error) {
@@ -162,14 +175,14 @@ func (s *Service) CreatePreventiveOrder(ctx context.Context, scope kxdb.Scope, v
 		if !vehicleMatchesPlan(v.Kind, v.Brand, v.Model, plan.VehicleKind, plan.BrandModel) {
 			return friendly("Este plano não se aplica a este ativo.")
 		}
-		open, err := loadOpenPreventiveOrders(ctx, tx)
+		openByPlan, err := loadOpenPreventiveOrdersByPlan(ctx, tx)
 		if err != nil {
 			return err
 		}
+		if err := checkPlanOpenPreventiveOrder(openByPlan, v.ID, plan.ID, linkOrderID); err != nil {
+			return err
+		}
 		if linkOrderID == "" {
-			if o, ok := open[v.ID]; ok {
-				return friendly("Já existe a O.S. " + o[1] + " de preventiva aberta para este ativo. Use Vincular a O.S existente.")
-			}
 			id, code, n, err := openPreventiveOrderTx(ctx, tx, scope, v, plan, "", "Aberta pela preventiva")
 			if err != nil {
 				return err

@@ -50,7 +50,7 @@ func (h *API) ListUsers(ctx context.Context, request genapi.ListUsersRequestObje
 	}
 	limit := pageLimit(request.Params.Limit)
 	page := genapi.UserPage{Items: []genapi.UserWithMemberships{}}
-	err = h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+	err = h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		params := dbgen.ListUsersByTenantParams{TenantID: &p.ActiveTenantID, Cursor: cursor, Lim: int32(limit)}
 		if request.Params.Q != nil && *request.Params.Q != "" {
 			params.Q = pgtype.Text{String: *request.Params.Q, Valid: true}
@@ -73,6 +73,23 @@ func (h *API) ListUsers(ctx context.Context, request genapi.ListUsersRequestObje
 				byUser[m.UserID] = append(byUser[m.UserID], mapMembership(m))
 			}
 		}
+		// convites em aberto vêm no topo da primeira página: o convidado ainda não tem vínculo com a
+		// empresa e, sem isto, não apareceria na lista (0108_pending_invites.sql)
+		if cursor == nil {
+			listed := make(map[uuid.UUID]bool, len(users))
+			for _, u := range users {
+				listed[u.ID] = true
+			}
+			pending, err := pendingInvites(ctx, tx, request.Params.Q)
+			if err != nil {
+				return err
+			}
+			for _, item := range pending {
+				if !listed[item.User.Id] {
+					page.Items = append(page.Items, item)
+				}
+			}
+		}
 		for _, u := range users {
 			ms := byUser[u.ID]
 			if ms == nil {
@@ -90,6 +107,53 @@ func (h *API) ListUsers(ctx context.Context, request genapi.ListUsersRequestObje
 		return nil, fmt.Errorf("handler list users: %w", err)
 	}
 	return genapi.ListUsers200JSONResponse(page), nil
+}
+
+// pendingInvites lista os convites em aberto da empresa da requisição, com os acessos previstos no
+// convite. O id de cada acesso é derivado (o vínculo só nasce no aceite), estável entre chamadas.
+func pendingInvites(ctx context.Context, tx pgx.Tx, q *string) ([]genapi.UserWithMemberships, error) {
+	term := ""
+	if q != nil {
+		term = strings.TrimSpace(*q)
+	}
+	rows, err := tx.Query(ctx, `
+		select user_id, email::text, name, invited_at, payload
+		  from pending_invites_for_tenant()
+		 where $1 = '' or name ilike '%' || $1 || '%' or email::text ilike '%' || $1 || '%'
+		 order by invited_at desc, user_id`, term)
+	if err != nil {
+		return nil, fmt.Errorf("users: convites pendentes: %w", err)
+	}
+	defer rows.Close()
+	out := []genapi.UserWithMemberships{}
+	for rows.Next() {
+		var id uuid.UUID
+		var email, name string
+		var invitedAt time.Time
+		var raw []byte
+		if err := rows.Scan(&id, &email, &name, &invitedAt, &raw); err != nil {
+			return nil, fmt.Errorf("users: ler convite pendente: %w", err)
+		}
+		pending := true
+		user := genapi.User{Id: id, Email: openapi_types.Email(email), Name: name, Status: genapi.UserStatusActive,
+			CreatedAt: invitedAt, InvitePending: &pending}
+		var payload invitePayload
+		_ = json.Unmarshal(raw, &payload)
+		ms := []genapi.Membership{}
+		for _, m := range payload.Memberships {
+			uid, tid := id, m.TenantID
+			ms = append(ms, genapi.Membership{
+				Id:        uuid.NewSHA1(id, []byte(m.ScopeType+"|"+m.ScopeID.String()+"|"+m.Role)),
+				UserId:    &uid,
+				ScopeType: genapi.ScopeType(m.ScopeType),
+				ScopeId:   m.ScopeID,
+				TenantId:  &tid,
+				Role:      genapi.MembershipRole(m.Role),
+			})
+		}
+		out = append(out, genapi.UserWithMemberships{User: user, Memberships: ms})
+	}
+	return out, rows.Err()
 }
 
 // validateMembershipInputs aplica as regras de escopo do convite/PUT:
