@@ -43,7 +43,7 @@ export function StartScreen({ form, session }: Props) {
 
   return <FillCard className="my-auto">
     <p className="text-sm font-medium text-muted-foreground">{form.company.name}</p>
-    <h1 className="mt-1 text-2xl font-semibold leading-tight">{form.form.name}</h1>
+    <h1 className="mt-1 break-words text-2xl font-semibold leading-tight">{form.form.name}</h1>
     <div className="mt-4 flex items-start gap-3 rounded-lg bg-muted p-3">
       <Truck className="mt-0.5 size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div><p className="text-sm text-muted-foreground">Este formulário é sobre o ativo</p>
@@ -58,13 +58,13 @@ export function StartScreen({ form, session }: Props) {
       <fieldset className="space-y-4">
         <legend className="mb-1 text-base font-semibold">Quem está respondendo</legend>
         <Field id={nameId} label="Seu nome">
-          <Input id={nameId} value={session.responder.name} autoComplete="name" required maxLength={120} aria-invalid={fieldError("name") || undefined} aria-describedby={error ? "start-error" : undefined} className="h-14 text-base" onChange={(event) => setResponder({ name: event.target.value })} />
+          <Input id={nameId} value={session.responder.name} autoComplete="name" required maxLength={120} aria-invalid={fieldError("name") || undefined} aria-describedby={fieldError("name") ? "start-error" : undefined} className="h-14 text-base" onChange={(event) => setResponder({ name: event.target.value })} />
         </Field>
         <Field id={emailId} label="E-mail" optional>
-          <Input id={emailId} type="email" inputMode="email" autoComplete="email" value={session.responder.email} aria-invalid={fieldError("email") || undefined} className="h-14 text-base" onChange={(event) => setResponder({ email: event.target.value })} />
+          <Input id={emailId} type="email" inputMode="email" autoComplete="email" value={session.responder.email} aria-invalid={fieldError("email") || undefined} aria-describedby={fieldError("email") ? "start-error" : undefined} className="h-14 text-base" onChange={(event) => setResponder({ email: event.target.value })} />
         </Field>
         <Field id={phoneId} label="Telefone" optional>
-          <Input id={phoneId} type="tel" inputMode="tel" autoComplete="tel" maxLength={30} value={session.responder.phone} aria-invalid={fieldError("phone") || undefined} className="h-14 text-base" onChange={(event) => setResponder({ phone: event.target.value })} />
+          <Input id={phoneId} type="tel" inputMode="tel" autoComplete="tel" maxLength={30} placeholder="(11) 91234-5678" value={session.responder.phone} aria-invalid={fieldError("phone") || undefined} aria-describedby={fieldError("phone") ? "start-error" : undefined} className="h-14 text-base" onChange={(event) => setResponder({ phone: event.target.value })} />
         </Field>
       </fieldset>
       {error ? <ErrorNote id="start-error">{error.message}</ErrorNote> : null}

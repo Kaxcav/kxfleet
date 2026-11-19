@@ -6,8 +6,8 @@ import { ErrorNote, FillCard } from "../form-fill/layout";
 import { friendlyMessage, isWrongPhase, workshopPublicApi } from "./api";
 import { FilePicker } from "./file-picker";
 import {
-  appointmentDraft, bannerTitle, buildDiagnosticBody, chooseOutcome, draftTotals, evidenceScope, markCompliant, patchAppointment, QUOTE_SCOPE,
-  submitSummary, validateDiagnostic, type Issue,
+  appointmentDraft, bannerTitle, buildDiagnosticBody, chooseOutcome, discountIssue, draftTotals, evidenceScope, markCompliant,
+  patchAppointment, paymentTermIssue, QUOTE_SCOPE, submitSummary, validateDiagnostic, type Issue,
 } from "./logic";
 import { formatCents } from "./money";
 import { RowsEditor } from "./rows-editor";
@@ -170,6 +170,8 @@ export function DiagnosticScreen({ token, state, session, onRefresh, onAppointme
 
   const summary = submitSummary(session.diagnostic, ids);
   const blocked = submit.isPending;
+  const discountError = discountIssue(session.diagnostic.discount);
+  const termError = paymentTermIssue(session.diagnostic.paymentTerm);
   return <div>
     {requote ? <div role="status" className="mb-3 rounded-xl border border-status-warn bg-card p-4"><p className="text-lg font-semibold">{bannerTitle(requote)}</p>{requote.message ? <p className="mt-1 whitespace-pre-line text-base">{requote.message}</p> : null}</div> : null}
     {session.restored ? <p role="status" className="mb-3 rounded-xl border bg-card p-3 text-base">Recuperamos o que você já tinha preenchido.</p> : null}
@@ -188,8 +190,36 @@ export function DiagnosticScreen({ token, state, session, onRefresh, onAppointme
     <FillCard className="mb-3">
       <h3 className="text-lg font-semibold">Condições do orçamento</h3>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <div><Label htmlFor="cond-discount" className="text-base">Desconto (%)</Label><Input id="cond-discount" className="mt-1 h-12 text-base" inputMode="decimal" placeholder="0" disabled={blocked} value={session.diagnostic.discount} onChange={(event) => session.setDiagnostic((current) => ({ ...current, discount: event.target.value.replace(/[^\d.,]/g, "") }))} /></div>
-        <div><Label htmlFor="cond-term" className="text-base">Prazo de pagamento em dias</Label><Input id="cond-term" className="mt-1 h-12 text-base" inputMode="numeric" placeholder="0" disabled={blocked} value={session.diagnostic.paymentTerm} onChange={(event) => session.setDiagnostic((current) => ({ ...current, paymentTerm: event.target.value.replace(/\D/g, "").slice(0, 3) }))} /></div>
+        <div>
+          <Label htmlFor="cond-discount" className="text-base">Desconto (%)</Label>
+          <Input
+            id="cond-discount"
+            className="mt-1 h-12 text-base"
+            inputMode="decimal"
+            placeholder="0"
+            disabled={blocked}
+            aria-invalid={discountError !== null}
+            aria-describedby={discountError ? "cond-discount-err" : undefined}
+            value={session.diagnostic.discount}
+            onChange={(event) => session.setDiagnostic((current) => ({ ...current, discount: event.target.value }))}
+          />
+          {discountError ? <p id="cond-discount-err" role="alert" className="mt-1 text-sm text-destructive">{discountError}</p> : null}
+        </div>
+        <div>
+          <Label htmlFor="cond-term" className="text-base">Prazo de pagamento em dias</Label>
+          <Input
+            id="cond-term"
+            className="mt-1 h-12 text-base"
+            inputMode="numeric"
+            placeholder="0"
+            disabled={blocked}
+            aria-invalid={termError !== null}
+            aria-describedby={termError ? "cond-term-err" : undefined}
+            value={session.diagnostic.paymentTerm}
+            onChange={(event) => session.setDiagnostic((current) => ({ ...current, paymentTerm: event.target.value.replace(/\D/g, "").slice(0, 3) }))}
+          />
+          {termError ? <p id="cond-term-err" role="alert" className="mt-1 text-sm text-destructive">{termError}</p> : null}
+        </div>
       </div>
     </FillCard>
 
@@ -203,7 +233,7 @@ export function DiagnosticScreen({ token, state, session, onRefresh, onAppointme
         <ul className="mt-1 list-disc space-y-1 pl-5">{issues.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul>
       </div> : null}
       {message ? <ErrorNote>{message}</ErrorNote> : null}
-      <Button type="button" className="mt-4 h-14 w-full text-base font-semibold" disabled={blocked} onClick={start}>Salvar e enviar diagnóstico</Button>
+      <Button type="button" className="mt-4 h-14 w-full text-base font-semibold" disabled={blocked || discountError !== null || termError !== null} onClick={start}>Salvar e enviar diagnóstico</Button>
     </FillCard>
 
     <Dialog open={confirming} onOpenChange={(open) => { if (!open && !submit.isPending) setConfirming(false); }}>

@@ -5,10 +5,11 @@ import { Button, Card, CardContent, CardHeader, CardTitle, StatusBadge, type Att
 import { api } from "../../lib/api";
 import { invalidateBusiness, unwrap, useBusinessContext, type AlertItem, type Nonconformity, type Today } from "../shared/api";
 import { UserError } from "../shared/errors";
-import { humanizeCode } from "../shared/labels";
 import { notify } from "../shared/notify";
 import type { AppSearch } from "../shared/search";
 import { ErrorState, formatDateTime, FreshnessWarning, PageHeader, PageSkeleton } from "../shared/states";
+import { invalidateOrders } from "../modulos/os/os-data";
+import { isNcWorkOrderConflict, NC_WORK_ORDER_CONFLICT_MESSAGE, ncWorkOrderTitle } from "../nc/nc-logic";
 import { AttentionQueue } from "./attention-queue";
 import { RecentChecklists } from "./recent-checklists";
 
@@ -31,7 +32,7 @@ async function createWorkOrder(item: AttentionListItem): Promise<void> {
   await unwrap(
     api.POST("/nonconformities/{id}/work-order", {
       params: { path: { id: nc.id } },
-      body: { title: `Correção de ${humanizeCode(nc.item_code).toLowerCase()} · ${item.vehicle.plate}`, note: item.reason },
+      body: { title: ncWorkOrderTitle(nc, item.vehicle.plate), note: item.reason },
     }),
   );
 }
@@ -82,8 +83,17 @@ export function HojePage() {
         type === "create_work_order" ? `O.S. criada para ${plate}.` : type === "block" ? `Ativo ${plate} bloqueado.` : `Ativo ${plate} liberado.`,
       );
       invalidateBusiness(queryClient);
+      if (type === "create_work_order") invalidateOrders(queryClient);
     },
-    onError: (error) => notify.error(error, "Não foi possível concluir a ação. Tente de novo."),
+    onError: (error, { type }) => {
+      if (type === "create_work_order" && isNcWorkOrderConflict(error)) {
+        invalidateBusiness(queryClient);
+        invalidateOrders(queryClient);
+        notify.warning(NC_WORK_ORDER_CONFLICT_MESSAGE);
+        return;
+      }
+      notify.error(error, "Não foi possível concluir a ação. Tente de novo.");
+    },
   });
   const acknowledge = useMutation({
     mutationFn: (alert: AlertItem) => unwrap(api.POST("/alerts/{id}/ack", { params: { path: { id: alert.id } } })),

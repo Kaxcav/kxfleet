@@ -128,3 +128,32 @@ export function playableStepIds(steps: readonly { id: string; anchored: boolean 
   if (anyAnchored && !anyAnchoredVisible) return [];
   return steps.filter((step) => !step.anchored || visible(step.id)).map((step) => step.id);
 }
+
+/** Sinais extraídos de uma camada sobreposta do DOM (diálogo, gaveta, menu) para decidir se pausa o balão. */
+export interface OverlayDescriptor {
+  insideBalloon: boolean;
+  dataState: string | null;
+  hidden: boolean;
+  ariaHidden: boolean;
+  isDialogTagOpen: boolean;
+  displayNone: boolean;
+  visibilityHidden: boolean;
+  hasBox: boolean;
+}
+
+/**
+ * Verdadeiro quando o elemento representa um diálogo, gaveta ou menu aberto que deve esconder o balão.
+ * Ignora o próprio balão e elementos já em animação de fechamento (`data-state="closed"`).
+ */
+export function isBlockingOverlay(overlay: OverlayDescriptor): boolean {
+  if (overlay.insideBalloon || overlay.hidden || overlay.ariaHidden) return false;
+  if (overlay.dataState === "closed") return false;
+  if (overlay.displayNone || overlay.visibilityHidden) return false;
+  if (overlay.dataState === "open" || overlay.isDialogTagOpen) return true;
+  return overlay.hasBox;
+}
+
+/** O balão só aparece enquanto há treinamento ativo com passo válido e nenhum diálogo aberto o pausou. */
+export function isBalloonVisible(state: { active: boolean; hasStep: boolean; paused: boolean }): boolean {
+  return state.active && state.hasStep && !state.paused;
+}

@@ -10,6 +10,7 @@ import { opsApi } from "../../../lib/ops-api";
 import { acquisitionApi, type AcqOrigin, type AcqPriority } from "../../../lib/ops/acquisition-api";
 import { VehiclePicker } from "../../cadastros/form-links/vehicle-picker";
 import { unwrap, useBusinessContext, type Vehicle } from "../../shared/api";
+import { UserError } from "../../shared/errors";
 import { notify } from "../../shared/notify";
 import { formatCurrency } from "../module-utils";
 import { buildRequestInput, parseDecimal, PRIORITY_LABELS, type DraftItem, type RequestDraft } from "./acquisition-logic";
@@ -45,7 +46,7 @@ export function RequestDialog({ open, onOpenChange, onCreated }: { open: boolean
   const create = useMutation({
     mutationFn: () => {
       const built = buildRequestInput({ ...draft, vehicleId: vehicle?.id ?? "" });
-      if (!built.ok) throw new Error(built.error);
+      if (!built.ok) throw new UserError(built.error);
       return acquisitionApi.create(built.input);
     },
     onSuccess: (created) => {

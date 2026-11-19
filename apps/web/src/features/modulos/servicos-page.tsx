@@ -10,6 +10,7 @@ import {
 } from "ui";
 import { api } from "../../lib/api";
 import { bootstrapQueryOptions } from "../../lib/auth";
+import { BR_STATES, validateBrPhone, validateCnpj, validateUf } from "../../lib/br-validators";
 import { workshopApi } from "../../lib/ops/workshop-api";
 import { opsApi, type ServiceCenter, type ServiceOrderItem, type ServiceOrderSort } from "../../lib/ops-api";
 import { invalidateBusiness, unwrap, useBusinessContext, type Nonconformity, type Vehicle } from "../shared/api";
@@ -37,6 +38,8 @@ type ServiceStep = ServiceOrderItem["step"];
 interface BaseData { ncs: Nonconformity[]; vehicles: Vehicle[] }
 
 type PendingConfirm = { type: "release"; order: ServiceOrderItem };
+
+const NO_UF = "none";
 
 const stages: { id: "open" | "in_progress" | "waiting_parts" | "waiting_approval" | "completed"; label: string }[] = [
   { id: "open", label: "Aberta" },
@@ -119,6 +122,26 @@ export function ServicosPage() {
   const submitCenter = () => {
     if (!centerName.trim()) {
       notify.errorText("Informe o nome da oficina.");
+      return;
+    }
+    const cnpjProblem = validateCnpj(centerCnpj);
+    if (cnpjProblem) {
+      notify.errorText(cnpjProblem);
+      return;
+    }
+    const phoneProblem = validateBrPhone(centerPhone);
+    if (phoneProblem) {
+      notify.errorText(phoneProblem);
+      return;
+    }
+    const ufProblem = validateUf(centerState);
+    if (ufProblem) {
+      notify.errorText(ufProblem);
+      return;
+    }
+    const whatsappProblem = validateBrPhone(centerWhatsapp);
+    if (whatsappProblem) {
+      notify.errorText(whatsappProblem);
       return;
     }
     const segments = centerSegments
@@ -303,7 +326,15 @@ export function ServicosPage() {
           </div>
           <div>
             <Label htmlFor="center-state">UF</Label>
-            <Input id="center-state" maxLength={2} value={centerState} onChange={(event) => setCenterState(event.target.value.toUpperCase())} placeholder="SP" className="mt-2" />
+            <Select value={centerState || NO_UF} onValueChange={(value) => setCenterState(value === NO_UF ? "" : value)}>
+              <SelectTrigger id="center-state" className="mt-2">
+                <SelectValue placeholder="Não informado" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_UF}>Não informado</SelectItem>
+                {BR_STATES.map((uf) => <SelectItem key={uf} value={uf}>{uf}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="center-segments">Serviços que atende (separe por vírgula)</Label>

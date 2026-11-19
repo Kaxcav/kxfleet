@@ -12,6 +12,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -102,6 +104,21 @@ func applyTemplateExtras(t *genapi.Template, e dbgen.ListTemplateExtrasRow) {
 	t.HasDraft = &draft
 }
 
+const maxTemplateNameLen = 120
+
+// validateTemplateName apara o nome do formulário e valida presença e limite de caracteres,
+// devolvendo o nome aparado e, quando inválido, a mensagem em português para a pessoa.
+func validateTemplateName(raw string) (string, string) {
+	name := strings.TrimSpace(raw)
+	if name == "" {
+		return "", "Informe o nome do formulário."
+	}
+	if utf8.RuneCountInString(name) > maxTemplateNameLen {
+		return "", fmt.Sprintf("O nome do formulário pode ter no máximo %d caracteres.", maxTemplateNameLen)
+	}
+	return name, ""
+}
+
 // CreateTemplate — POST /templates (admin): nasce active, current_version 0.
 func (h *API) CreateTemplate(ctx context.Context, request genapi.CreateTemplateRequestObject) (genapi.CreateTemplateResponseObject, error) {
 	p, ok := httpx.PrincipalFrom(ctx)
@@ -120,11 +137,18 @@ func (h *API) CreateTemplate(ctx context.Context, request genapi.CreateTemplateR
 			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
 				problemOf(fieldErr("body", "corpo ausente")))}, nil
 	}
+	name, nameErr := validateTemplateName(request.Body.Name)
+	if nameErr != "" {
+		prob := problemOf(fieldErr("name", nameErr))
+		prob.Detail = &nameErr
+		return genapi.CreateTemplate400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(prob)}, nil
+	}
 	var tmpl dbgen.ChecklistTemplate
 	err := h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
 		t, err := q.CreateTemplate(ctx, dbgen.CreateTemplateParams{
 			TenantID: p.ActiveTenantID,
-			Name:     request.Body.Name,
+			Name:     name,
 			Kind:     string(request.Body.Kind),
 		})
 		if err != nil {

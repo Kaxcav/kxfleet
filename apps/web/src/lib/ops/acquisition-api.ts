@@ -174,6 +174,9 @@ export interface AcqDetail extends Omit<AcqCard, "suppliers"> {
 }
 
 export interface AcqInvite { id: string; supplier_name: string; distributor_id: string; token: string; revoked: boolean; created_at: string }
+export type PortalLinkStatus = "active" | "expired" | "revoked";
+export interface PortalLinkView { status: PortalLinkStatus; token_last4: string; expires_at?: string; revoked_at?: string }
+export interface IssuedPortalLink { link: PortalLinkView; token: string; path: string; url?: string }
 export interface AcqResponsible { user_id: string; name: string; email: string }
 export interface AcqOpenOrder { id: string; code: string; title: string; vehicle_id: string; vehicle_plate: string; step: string }
 export interface AcqPaymentTerm { id: string; code: string; description: string }
@@ -256,6 +259,10 @@ export const acquisitionApi = {
   /** Gera outro link para o convite; o anterior deixa de abrir. É a única resposta, além da criação, que traz o link inteiro. */
   reissueInviteLink: (inviteId: string) => requestOpsStrict<{ token: string; path: string }>(`/ops/acquisition-invites/${encodeURIComponent(inviteId)}/reissue-link`, json("POST")),
   revokeInvite: (inviteId: string) => requestOpsStrict<unknown>(`/ops/acquisition-invites/${encodeURIComponent(inviteId)}/revoke`, json("POST")),
+  /** Situação do link de aprovação de orçamento (ativo, vencido ou cancelado, com o final do código). */
+  budgetLink: (budgetId: string) => requestOpsStrict<PortalLinkView>(`/ops/budgets/${encodeURIComponent(budgetId)}/link`),
+  /** Gera outro link de aprovação para o orçamento; o anterior deixa de abrir. */
+  reissueBudgetLink: (budgetId: string) => requestOpsStrict<IssuedPortalLink>(`/ops/budgets/${encodeURIComponent(budgetId)}/reissue-link`, json("POST")),
   submitQuote: (id: string, input: AcqQuoteInput) => requestOpsStrict<unknown>(`${base(id)}/quotes`, json("POST", input)),
   addItem: (id: string, input: { name: string; sku: string; quantity: number; reference_price: number }) => requestOpsStrict<unknown>(`${base(id)}/items`, json("POST", input)),
   addChat: (id: string, channel: AcqChannel, author: string, message: string) => requestOpsStrict<unknown>(`${base(id)}/chats`, json("POST", { channel, author, message })),

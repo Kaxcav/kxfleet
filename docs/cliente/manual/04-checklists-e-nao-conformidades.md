@@ -63,7 +63,7 @@ O sistema calcula a coluna **Resultado** automaticamente a partir das respostas:
 2. No seletor **Linhas**, escolha quantos registros aparecem por página (**20**, **50** ou **100**) e use as setas **Página anterior** e **Próxima página** para avançar pela lista.
 3. Para baixar os checklists do recorte atual em planilha, clique em **Exportar planilha** no canto superior direito da tela.
 
-> **Atenção.** Cada arquivo gerado pelo botão **Exportar planilha** traz no máximo 1.000 checklists e omite qualquer resposta protegida por sigilo. Se houver mais de 1.000 vistorias no período, filtre por filial ou reduza o intervalo de datas antes de exportar. Quando os checklists exportados possuem respostas de múltipla escolha ou apontamentos, a planilha inclui uma segunda aba chamada **Respostas**.
+> **Atenção.** Cada arquivo gerado pelo botão **Exportar planilha** traz no máximo 1.000 checklists e omite qualquer resposta protegida por sigilo. Se houver mais de 1.000 vistorias no período, filtre por filial ou reduza o intervalo de datas antes de exportar. A planilha tem duas abas: **Checklists**, com uma linha por checklist, e **Respostas**, com uma linha para cada resposta, na ordem do formulário, com o texto da questão como aparece na tela.
 
 ---
 

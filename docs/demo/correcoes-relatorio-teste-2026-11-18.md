@@ -1,0 +1,55 @@
+# Correções do teste completo de 18/11/2026
+
+O relatório do testador está em [relatorio-teste-2026-11-18.md](relatorio-teste-2026-11-18.md): 28 defeitos (D-001 a D-029, sem D-014). Esta página diz o que foi feito em cada um e como foi conferido. "Navegador" quer dizer: refeito no site local, num Chrome de verdade, com os mesmos passos do relatório, depois da correção. Os roteiros usados ficam fora do repositório; os passos estão no próprio relatório.
+
+## Impedem o uso
+
+| Defeito | Causa | Correção | Conferido |
+|---|---|---|---|
+| D-008 vídeo, arquivo e assinatura não aparecem | Questões só de mídia não têm linha em "Respostas" | Bloco "Vídeos, arquivos e assinaturas" no detalhe do checklist; o laudo em PDF diz o que foi enviado | Navegador (local e nuvem) |
+| D-015 "Imprimir O.S." quebra | `formatDate` só aceitava dia sem hora | Aceita data com hora e nunca lança erro | Navegador (local e nuvem) |
+| D-020 link de cotação sem código | O código do link só existe na resposta de quem o gera; a tela lia da listagem | A tela guarda o link gerado e oferece "Gerar novo link" | Navegador |
+
+## Atrapalham
+
+| Defeito | Correção | Conferido |
+|---|---|---|
+| D-001 login Microsoft mostra JSON | A tela consulta antes de sair e mostra o aviso na própria tela de entrada | Navegador |
+| D-003 balão do treinamento cobre o diálogo | O balão some enquanto houver diálogo aberto (vale para todas as telas) | Navegador |
+| D-004 nome de 300 caracteres quebra a tela | Limite de 120 caracteres na tela, no servidor, na cópia e na importação; nome longo quebra linha | Navegador + teste |
+| D-005 duplo clique em "Publicar" dá erro falso | Envio único por trava | Navegador |
+| D-007 laudo com códigos, inglês, UTC e JSON | Enunciado das questões, ordem do formulário, textos em português, fuso da filial; traduções em `apps/api/internal/checklist/laudo_format.go` | PDF baixado e lido + teste |
+| D-009 planilha incompleta | Aba "Respostas" com todas as respostas dos checklists exportados, código curto da tela, coluna Formulário, português | Planilha baixada e lida + teste |
+| D-010 nome da não conformidade sem acento | Campo novo `item_label` no contrato, preenchido no servidor com o enunciado da versão respondida; também nos cartões do quadro (`ops/kanban.go`) e no título da O.S. | Navegador + teste |
+| D-011 Nova O.S. troca valores em silêncio | Tela e servidor recusam odômetro e custo negativos e prazo menor que 1 hora; o detalhe mostra odômetro, prazo e custo | Navegador + chamada direta ao servidor |
+| D-012 lista de não conformidades não segue o ativo | Busca as abertas do ativo escolhido, sem as que já têm O.S. | Navegador |
+| D-013 duplo clique cria duas O.S. | Trava de envio | Navegador |
+| D-016 não conformidade com O.S. automática continua "Aberta" | A O.S. aberta pelo checklist liga a não conformidade e a deixa "Em andamento", na mesma transação; o botão "Criar O.S." atualiza a lista se a não conformidade já tiver O.S. | Revisão de código + testes de aceitação (não refeito no navegador: exige enviar um checklist com apontamento reprovado) |
+| D-017 / D-025 CNPJ, UF e telefone sem validação | Conferência dos dígitos do CNPJ, UF em lista das 27 siglas, telefone com DDD; na tela e no servidor (oficina, filial, distribuidor) | Navegador + chamada direta ao servidor |
+| D-018 desconto acima de 100% | Tela limita a 0–100% e o total nunca fica negativo; servidor recusa | Testes de unidade (tela e servidor); não refeito no navegador |
+| D-019 última preventiva acima do odômetro | Tela e servidor recusam KM acima do odômetro e data futura; botão "Corrigir última preventiva" | Navegador |
+| D-021 erro genérico com o motivo escondido | Erros de regra de negócio mostram o motivo enviado pelo servidor; `requestOpsStrict` lê os dois formatos de erro | Navegador |
+| D-023 convite repetido dá erro 500 | O segundo convite acrescenta os acessos; a mesma causa (senha nula de convite pendente) também derrubava o login com esse e-mail, corrigida na consulta `AuthLookup` | Navegador + chamada direta |
+| D-026 editar filial mistura cidade e UF | Cidade e UF voltam cada uma no seu campo | Navegador |
+| D-027 senha errada na Central de controle derruba a sessão | O 401 de confirmação de senha não encerra a sessão; o aviso fica no diálogo | Navegador (local) |
+| D-028 desligar inspeção visual quebra o Assistente de dados | A parte de modelos de IA mostra "desligados na Central de controle"; o resto da tela continua | Navegador |
+| D-029 distribuidor sem editar e excluir | Editar e Excluir (rotas `PUT` e `DELETE /v1/ops/distributors/{id}`) | Navegador |
+
+## Acabamento
+
+| Defeito | Correção | Conferido |
+|---|---|---|
+| D-002 bloqueio não diz o tempo | "Tente de novo em N minutos", lido do servidor | Navegador |
+| D-006 telefone aceita letras no link | Telefone com DDD, na tela e no servidor | Navegador + teste |
+| D-022 chave de NF com 43 dígitos | Exige 44 números; aceita a chave colada em grupos de 4, como sai impressa | Teste de unidade |
+| D-024 ".xlsx" que não é xlsx | Gerador de xlsx de verdade, sem dependência (`apps/web/src/lib/xlsx-writer.ts`); colunas com o texto da tela | Arquivo baixado e aberto como ZIP |
+
+## Achado na revisão
+
+- **Link de aprovação de orçamento de oficina** (mesma causa do D-020): todo orçamento aparecia como "Link cancelado". A tela passa a guardar o link da criação, consulta a situação e oferece "Gerar novo link". Conferido no navegador.
+
+## O que ficou como estava
+
+- A exportação de checklists continua limitada a 1.000 por arquivo. Com 1.000 checklists, a planilha leva cerca de 8 segundos na base de demonstração, o mesmo tempo de antes.
+- Os itens marcados como `confuso` no relatório não foram tratados nesta rodada, a não ser os que caíram junto com um defeito (limpar o diálogo "Novo formulário" ao cancelar; título da tela final do link).
+- Os dados de teste deixados pelo testador na LogSul, na nuvem (rótulo "QA"), continuam lá.

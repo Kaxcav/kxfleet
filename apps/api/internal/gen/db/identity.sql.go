@@ -14,7 +14,7 @@ import (
 )
 
 const authLookup = `-- name: AuthLookup :one
-select t.user_id::uuid as user_id, t.password_hash::text as password_hash, t.status::text as status
+select t.user_id::uuid as user_id, coalesce(t.password_hash, '')::text as password_hash, t.status::text as status
 from auth_lookup($1::citext) as t(user_id, password_hash, status)
 `
 
@@ -27,6 +27,8 @@ type AuthLookupRow struct {
 // funções security definer (login/refresh; Parte 6.2)
 // (o sqlc não expande RETURNS TABLE de funções: alias de colunas + casts
 // explícitos; estados nullable viram booleanos calculados)
+// password_hash vem nulo para quem só tem convite pendente ou só entra pelo SSO; sem o coalesce o Scan
+// em string estourava e o login com esse e-mail respondia 500 (achado ao corrigir o D-023).
 func (q *Queries) AuthLookup(ctx context.Context, dollar_1 string) (AuthLookupRow, error) {
 	row := q.db.QueryRow(ctx, authLookup, dollar_1)
 	var i AuthLookupRow

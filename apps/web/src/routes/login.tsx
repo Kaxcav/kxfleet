@@ -5,7 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Input, Label } from "ui";
-import { apiBaseUrl, authErrorMessage, login as apiLogin } from "../lib/api";
+import { authErrorMessage, checkEntraStart, login as apiLogin } from "../lib/api";
 import { PasswordInput } from "../features/shared/password-input";
 import { AuthLayout } from "./auth-layout";
 
@@ -21,6 +21,8 @@ export function LoginPage() {
   const search = useSearch({ strict: false });
   const [orgSlug, setOrgSlug] = useState(typeof search.tenant === "string" ? search.tenant : "");
   const [error, setError] = useState<string | null>(null);
+  const [ssoError, setSsoError] = useState<string | null>(null);
+  const [ssoChecking, setSsoChecking] = useState(false);
 
   const form = useForm<LoginForm>({
     resolver: zodResolver(schema),
@@ -29,6 +31,7 @@ export function LoginPage() {
 
   const submit = form.handleSubmit(async (values) => {
     setError(null);
+    setSsoError(null);
     try {
       await apiLogin(values.email, values.password);
       queryClient.clear();
@@ -44,9 +47,19 @@ export function LoginPage() {
     }
   });
 
-  const startMicrosoft = () => {
-    if (orgSlug.trim() === "") return;
-    window.location.href = `${apiBaseUrl()}/auth/entra/start?tenant=${encodeURIComponent(orgSlug.trim())}`;
+  const startMicrosoft = async () => {
+    const slug = orgSlug.trim();
+    if (slug === "" || ssoChecking) return;
+    setError(null);
+    setSsoError(null);
+    setSsoChecking(true);
+    const result = await checkEntraStart(slug);
+    if (result.ok) {
+      window.location.assign(result.redirectUrl);
+      return;
+    }
+    setSsoError(result.message);
+    setSsoChecking(false);
   };
 
   return (
@@ -111,14 +124,23 @@ export function LoginPage() {
               autoCorrect="off"
               placeholder="Ex.: minha-transportadora"
               value={orgSlug}
-              onChange={(e) => setOrgSlug(e.target.value)}
+              aria-invalid={Boolean(ssoError)}
+              onChange={(e) => {
+                setOrgSlug(e.target.value);
+                if (ssoError) setSsoError(null);
+              }}
               onKeyDown={(e) => {
-                if (e.key === "Enter") { e.preventDefault(); startMicrosoft(); }
+                if (e.key === "Enter") { e.preventDefault(); void startMicrosoft(); }
               }}
             />
           </div>
-          <Button type="button" variant="outline" className="w-full" disabled={orgSlug.trim() === ""} onClick={startMicrosoft}>
-            Entrar com a conta Microsoft
+          {ssoError && (
+            <div role="alert" className="rounded border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {ssoError}
+            </div>
+          )}
+          <Button type="button" variant="outline" className="w-full" disabled={orgSlug.trim() === "" || ssoChecking} onClick={() => void startMicrosoft()}>
+            {ssoChecking ? "Verificando..." : "Entrar com a conta Microsoft"}
           </Button>
         </div>
       </details>

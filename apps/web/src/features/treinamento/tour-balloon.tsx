@@ -129,7 +129,7 @@ export function TourBalloon({ step, position, total, onBack, onNext, onSkip, onA
       {showRing && anchorRect ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed z-[59] rounded-lg ring-2 ring-primary ring-offset-2 ring-offset-background"
+          className="pointer-events-none fixed z-[39] rounded-lg ring-2 ring-primary ring-offset-2 ring-offset-background"
           style={{
             top: anchorRect.top - RING_PADDING,
             left: anchorRect.left - RING_PADDING,
@@ -146,7 +146,7 @@ export function TourBalloon({ step, position, total, onBack, onNext, onSkip, onA
         aria-labelledby={titleId}
         aria-describedby={textId}
         className={cn(
-          "fixed z-[60] w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-lg",
+          "fixed z-40 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-lg",
           (!place || !anchorElementVisible) && "invisible",
         )}
         style={place ? { top: place.top, left: place.left } : { top: 0, left: 0 }}

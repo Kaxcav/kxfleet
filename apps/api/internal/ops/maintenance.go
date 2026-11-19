@@ -202,23 +202,20 @@ func (s *Service) ListServiceOrders(ctx context.Context, scope kxdb.Scope, f Ser
 // CreateServiceCenter cadastra uma nova oficina credenciada para o tenant e
 // devolve a linha completa com active_orders = 0.
 func (s *Service) CreateServiceCenter(ctx context.Context, scope kxdb.Scope, in ServiceCenter) (ServiceCenter, error) {
-	if in.Name == "" {
-		return ServiceCenter{}, validationError("name é obrigatório")
-	}
-	segments := in.Segments
-	if segments == nil {
-		segments = []string{}
+	clean, err := validateServiceCenterInput(in)
+	if err != nil {
+		return ServiceCenter{}, err
 	}
 	var out ServiceCenter
-	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
 		var id string
 		err := tx.QueryRow(ctx, `
 		  insert into service_centers
 		    (tenant_id, name, cnpj, city, state, lat, lng, distance_km, segments, capacity_boxes, phone, homologated)
 		  values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 		  returning id::text`,
-			scope.TenantID.String(), in.Name, in.CNPJ, in.City, in.State, in.Lat, in.Lng,
-			in.DistanceKM, segments, in.CapacityBoxes, in.Phone, in.Homologated,
+			scope.TenantID.String(), clean.Name, clean.CNPJ, clean.City, clean.State, clean.Lat, clean.Lng,
+			clean.DistanceKM, clean.Segments, clean.CapacityBoxes, clean.Phone, clean.Homologated,
 		).Scan(&id)
 		if err != nil {
 			return mapWriteError(err)
@@ -274,12 +271,12 @@ func (s *Service) CreateServiceOrderWithAppointments(ctx context.Context, scope 
 	if category == "" {
 		category = "Geral"
 	}
-	slaHours := in.SLAHours
-	if slaHours <= 0 {
-		slaHours = 8
+	slaHours, err := validateServiceOrderNumbers(in.OdometerKM, in.EstimatedCost, in.SLAHours)
+	if err != nil {
+		return ServiceOrderItem{}, err
 	}
 	var out ServiceOrderItem
-	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
 		// a chave estrangeira não passa pela RLS: confere sob a RLS que o veículo e os demais
 		// vínculos são da empresa antes de gravar
 		for _, ref := range []struct{ table, id, msg string }{

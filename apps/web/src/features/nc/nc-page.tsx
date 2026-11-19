@@ -7,27 +7,28 @@ import { api } from "../../lib/api";
 import { dateTimeEnd, dateTimeStart, invalidateBusiness, periodDates, unwrap, useBusinessContext, type Nonconformity } from "../shared/api";
 import { FilterSelect } from "../shared/filters";
 import { ConfirmDialog } from "../shared/confirm-dialog";
+import { friendlyError } from "../shared/errors";
 import { humanizeCode, plural, SEVERITY_LABELS } from "../shared/labels";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageHeader, PageSkeleton } from "../shared/states";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 import { TOUR } from "../treinamento/tour-ids";
 import { invalidateOrders, useOsAccess } from "../modulos/os/os-data";
-import { osTabValue, workOrderFromNcErrorMessage } from "../modulos/os/os-logic";
+import { osTabValue } from "../modulos/os/os-logic";
 import { notifyOrderCreated } from "../modulos/os/os-notify";
+import { isNcWorkOrderConflict, ncCanCreateWorkOrder, ncItemLabel, ncWorkOrderErrorMessage, ncWorkOrderTitle } from "./nc-logic";
 
 const severityOptions = (["low", "medium", "high", "critical"] as const).map((value) => ({ value, label: SEVERITY_LABELS[value] }));
 const statusOptions = [{ value: "open", label: "Aberta" }, { value: "in_progress", label: "Em andamento" }, { value: "resolved", label: "Resolvida" }, { value: "dismissed", label: "Descartada" }];
 type BatchAction = "work_order" | "resolved" | "dismissed";
-interface BatchFailure { id: string; message: string }
+interface BatchFailure { id: string; message: string; conflict?: boolean }
 interface BatchResult { action: BatchAction; successes: string[]; orderIds: string[]; failures: BatchFailure[]; skipped: number }
 const NC_ONE = "não conformidade";
 const NC_MANY = "não conformidades";
-/** Texto do item: o código vira frase legível (a API não envia o texto do formulário). */
-const itemText = (nc: Nonconformity) => humanizeCode(nc.item_code);
 const categoryText = (nc: Nonconformity) => (nc.nc_category_code ? humanizeCode(nc.nc_category_code) : "Sem categoria");
 function eligibleForBatch(nc: Nonconformity, action: BatchAction): boolean {
   if (action === "resolved") return ["open", "in_progress"].includes(nc.status);
+  if (action === "work_order") return ncCanCreateWorkOrder(nc);
   return nc.status === "open";
 }
 
@@ -57,12 +58,17 @@ export function NcPage() {
       for (const nc of eligible) {
         try {
           if (action === "work_order") {
-            const order = await unwrap(api.POST("/nonconformities/{id}/work-order", { params: { path: { id: nc.id } }, body: { title: `Correção de ${itemText(nc).toLowerCase()} — ${nc.vehicle_plate ?? nc.vehicle_id}`, note: reason } }));
+            const order = await unwrap(api.POST("/nonconformities/{id}/work-order", { params: { path: { id: nc.id } }, body: { title: ncWorkOrderTitle(nc), note: reason } }));
             result.orderIds.push(order.id);
           } else await unwrap(api.PATCH("/nonconformities/{id}", { params: { path: { id: nc.id } }, body: { status: action, note: reason } }));
           result.successes.push(nc.id);
         } catch (error) {
-          result.failures.push({ id: nc.id, message: action === "work_order" ? workOrderFromNcErrorMessage(error) : error instanceof Error ? error.message : "Falha desconhecida" });
+          const conflict = action === "work_order" && isNcWorkOrderConflict(error);
+          result.failures.push({
+            id: nc.id,
+            message: action === "work_order" ? ncWorkOrderErrorMessage(error) : friendlyError(error, { fallback: "Não foi possível concluir a ação." }),
+            conflict,
+          });
         }
       }
       return result;
@@ -84,7 +90,7 @@ export function NcPage() {
         }
         notify.warning(`${messages.join(" · ")}.`);
       }
-      setSelected(new Set(result.failures.map((failure) => failure.id)));
+      setSelected(new Set(result.failures.filter((failure) => !failure.conflict).map((failure) => failure.id)));
       setConfirming(undefined);
       if (result.failures.length === 0) setDismissOpen(false);
     },
@@ -95,15 +101,15 @@ export function NcPage() {
   const toggle = (id: string) => setSelected((previous) => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   
   const selectColumn: EnterpriseExcelGridColumn<Nonconformity> =
-    { key: "select", label: "Selecionar", getValue: nc => selected.has(nc.id) ? "Sim" : "Não", renderCell: nc => <Checkbox checked={selected.has(nc.id)} onCheckedChange={() => toggle(nc.id)} aria-label={`Selecionar não conformidade ${itemText(nc)}`} /> };
+    { key: "select", label: "Selecionar", getValue: nc => selected.has(nc.id) ? "Sim" : "Não", renderCell: nc => <Checkbox checked={selected.has(nc.id)} onCheckedChange={() => toggle(nc.id)} aria-label={`Selecionar não conformidade ${ncItemLabel(nc)}`} /> };
   const columns: EnterpriseExcelGridColumn<Nonconformity>[] = [
     ...(canOperate ? [selectColumn] : []),
     { key: "severity", label: "Severidade", getValue: nc => nc.severity, renderCell: nc => <StatusBadge status={nc.severity} /> },
     { key: "status", label: "Situação", getValue: nc => nc.status, renderCell: nc => <StatusBadge status={nc.status} /> },
-    { key: "item", label: "Item / Categoria", getValue: nc => itemText(nc), renderCell: nc => <div><Link to="/checklists/$id" params={{ id: nc.checklist_id }} className="font-medium hover:underline">{itemText(nc)}</Link><p className="text-xs text-muted-foreground">{categoryText(nc)}</p></div> },
+    { key: "item", label: "Item / Categoria", getValue: nc => ncItemLabel(nc), renderCell: nc => <div><Link to="/checklists/$id" params={{ id: nc.checklist_id }} className="font-medium hover:underline">{ncItemLabel(nc)}</Link><p className="text-xs text-muted-foreground">{categoryText(nc)}</p></div> },
     { key: "vehicle", label: "Ativo", getValue: nc => nc.vehicle_plate ?? nc.vehicle_id, renderCell: nc => <span className="font-mono font-semibold tabular-nums">{nc.vehicle_plate ?? nc.vehicle_id}</span> },
     { key: "created", label: "Abertura", getValue: nc => nc.created_at, renderCell: nc => <time dateTime={nc.created_at}>{formatDateTime(nc.created_at)}</time> },
-    { key: "actions", label: "Ações", getValue: () => "", renderCell: nc => <div className="flex gap-1">{canOperate && nc.status === "open" ? <Button size="sm" variant="outline" onClick={() => ask("work_order", [nc])}>Criar O.S.</Button> : null}{canOperate && ["open", "in_progress"].includes(nc.status) ? <Button size="sm" variant="ghost" onClick={() => ask("resolved", [nc])}>Resolver</Button> : null}<Button size="sm" variant="ghost" asChild><Link to="/checklists/$id" params={{ id: nc.checklist_id }}>Abrir checklist</Link></Button></div> }
+    { key: "actions", label: "Ações", getValue: () => "", renderCell: nc => <div className="flex gap-1">{canOperate && ncCanCreateWorkOrder(nc) ? <Button size="sm" variant="outline" onClick={() => ask("work_order", [nc])}>Criar O.S.</Button> : null}{canOperate && ["open", "in_progress"].includes(nc.status) ? <Button size="sm" variant="ghost" onClick={() => ask("resolved", [nc])}>Resolver</Button> : null}<Button size="sm" variant="ghost" asChild><Link to="/checklists/$id" params={{ id: nc.checklist_id }}>Abrir checklist</Link></Button></div> }
   ];
 
   const clearFilters = () => void navigate({ to: "/nao-conformidades", search: (previous) => ({ tenant: previous.tenant, unit: previous.unit, period: previous.period }) });
@@ -111,7 +117,7 @@ export function NcPage() {
   return <div>
     <PageHeader title="Não conformidades" description="Trate cada não conformidade ou várias de uma vez, sem perder o vínculo com a evidência do checklist." />
     <div className="mb-4 flex flex-wrap items-center gap-2" data-tour={TOUR.ncFiltros}><FilterSelect id="nc-status" label="Filtrar não conformidade por situação" value={search.status} allLabel="Todas as situações" options={statusOptions} onChange={(status) => void navigate({ to: "/nao-conformidades", search: (previous) => ({ ...previous, status: status as typeof previous.status }) })} /><FilterSelect id="nc-severity" label="Filtrar não conformidade por severidade" value={search.severity} allLabel="Todas as severidades" options={severityOptions} onChange={(severity) => void navigate({ to: "/nao-conformidades", search: (previous) => ({ ...previous, severity: severity as typeof previous.severity }) })} />{search.unit_id ? <Badge variant="secondary">Filial filtrada</Badge> : null}{search.vehicle_id ? <Badge variant="secondary">Ativo filtrado</Badge> : null}{search.nc_category_id ? <Badge variant="secondary">Categoria filtrada</Badge> : null}<Button variant="ghost" size="sm" onClick={clearFilters}><FilterX aria-hidden="true" />Limpar filtros</Button></div>
-    {canOperate && selectedItems.length > 0 ? <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3" role="region" aria-label="Ações em lote"><strong className="mr-2 text-sm">{selectedItems.length} {selectedItems.length === 1 ? "selecionada" : "selecionadas"}</strong><Button size="sm" disabled={mutation.isPending || selectedItems.some((item) => item.status !== "open")} onClick={() => ask("work_order", selectedItems)}>Criar O.S.</Button><Button size="sm" variant="outline" disabled={mutation.isPending || selectedItems.every((item) => !["open", "in_progress"].includes(item.status))} onClick={() => ask("resolved", selectedItems)}>Resolver</Button><Button size="sm" variant="outline" disabled={mutation.isPending || selectedItems.some((item) => item.status !== "open")} onClick={() => setDismissOpen(true)}>Descartar com motivo</Button></div> : null}
+    {canOperate && selectedItems.length > 0 ? <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3" role="region" aria-label="Ações em lote"><strong className="mr-2 text-sm">{selectedItems.length} {selectedItems.length === 1 ? "selecionada" : "selecionadas"}</strong><Button size="sm" disabled={mutation.isPending || selectedItems.some((item) => !ncCanCreateWorkOrder(item))} onClick={() => ask("work_order", selectedItems)}>Criar O.S.</Button><Button size="sm" variant="outline" disabled={mutation.isPending || selectedItems.every((item) => !["open", "in_progress"].includes(item.status))} onClick={() => ask("resolved", selectedItems)}>Resolver</Button><Button size="sm" variant="outline" disabled={mutation.isPending || selectedItems.some((item) => item.status !== "open")} onClick={() => setDismissOpen(true)}>Descartar com motivo</Button></div> : null}
     {query.isPending ? <PageSkeleton cards={2} /> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : items.length === 0 ? <EmptyState icon={TriangleAlert} title="Nenhuma não conformidade com esses filtros" description="Tente outros filtros ou limpe-os para ver todas as não conformidades." action={<Button onClick={clearFilters}>Limpar filtros</Button>} /> : <>
       <div data-tour={TOUR.ncLista}>
       <EnterpriseExcelGrid

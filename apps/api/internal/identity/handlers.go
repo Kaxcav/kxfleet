@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 
 	genapi "kxfleet/api/internal/gen/api"
@@ -77,6 +78,15 @@ func remoteIP(ctx context.Context) string {
 	return ""
 }
 
+// ceilSeconds arredonda segundos positivos para cima sem somar 1 a valores já inteiros
+// (como o bloqueio exato de 60s = 1 minuto).
+func ceilSeconds(sec float64) int {
+	if !(sec > 1) {
+		return 1
+	}
+	return int(math.Ceil(sec))
+}
+
 // Login — web: cookie kx_session + csrf_token no corpo; mobile: tokens +
 // devices (Parte 6.1).
 func (h *Handlers) Login(ctx context.Context, request genapi.LoginRequestObject) (genapi.LoginResponseObject, error) {
@@ -91,7 +101,7 @@ func (h *Handlers) Login(ctx context.Context, request genapi.LoginRequestObject)
 		var lockErr *lockedError
 		switch {
 		case errors.As(err, &rlErr):
-			retry := int(rlErr.decision.RetryAfter.Seconds()) + 1
+			retry := ceilSeconds(rlErr.decision.RetryAfter.Seconds())
 			reset := int(rlErr.decision.ResetAt.Unix())
 			zero := 0
 			p := problemOf(ErrRateLimited)
@@ -110,7 +120,7 @@ func (h *Handlers) Login(ctx context.Context, request genapi.LoginRequestObject)
 				},
 			}, nil
 		case errors.As(err, &lockErr):
-			retry := int(lockErr.retryAfter.Seconds()) + 1
+			retry := ceilSeconds(lockErr.retryAfter.Seconds())
 			p := problemOf(ErrInvalidRequest)
 			p.Status = 429
 			p.Type = "urn:kxfleet:" + httpx.CodeLocked

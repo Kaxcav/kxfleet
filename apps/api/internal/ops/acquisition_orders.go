@@ -215,30 +215,42 @@ func applyReceipt(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, o orderCtx, 
 	return mapWriteError(err)
 }
 
+// validateOrderNFKey valida a chave de acesso da nota fiscal: vazia continua aceita (opcional). Preenchida,
+// aceita espaços (a chave vem impressa na nota em grupos de 4) e exige exatamente 44 números; letras e
+// outros sinais são recusados. Devolve só os números.
+func validateOrderNFKey(raw string) (string, error) {
+	key := strings.Join(strings.Fields(raw), "")
+	if key == "" {
+		return "", nil
+	}
+	if len(key) != 44 {
+		return "", friendly("A chave da nota fiscal deve ter 44 dígitos.")
+	}
+	for i := 0; i < len(key); i++ {
+		if key[i] < '0' || key[i] > '9' {
+			return "", friendly("A chave da nota fiscal deve conter apenas números (44 dígitos).")
+		}
+	}
+	return key, nil
+}
+
 // SetOrderInvoice grava o número e a chave (44 dígitos) da nota fiscal do pedido. O arquivo da nota
 // não é anexado: o projeto ainda não tem URL assinada para arquivos desta área.
 func (s *Service) SetOrderInvoice(ctx context.Context, scope kxdb.Scope, acqID, orderID, number, key string) (AcquisitionDetail, error) {
 	number = strings.TrimSpace(number)
-	key = strings.Map(func(r rune) rune {
-		if r == ' ' || r == '.' || r == '-' {
-			return -1
-		}
-		return r
-	}, key)
 	if len([]rune(number)) > 30 {
 		return AcquisitionDetail{}, friendly("O número da nota pode ter no máximo 30 caracteres.")
 	}
-	if key != "" {
-		if len(key) != 44 || strings.Trim(key, "0123456789") != "" {
-			return AcquisitionDetail{}, friendly("A chave da nota tem 44 números.")
-		}
+	cleanKey, err := validateOrderNFKey(key)
+	if err != nil {
+		return AcquisitionDetail{}, err
 	}
 	var out AcquisitionDetail
-	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
 		if _, err := lockAcquisitionOrder(ctx, tx, acqID, orderID, false); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `update acquisition_orders set nf_number = $2, nf_key = $3, updated_at = now() where id = $1::uuid`, orderID, number, key); err != nil {
+		if _, err := tx.Exec(ctx, `update acquisition_orders set nf_number = $2, nf_key = $3, updated_at = now() where id = $1::uuid`, orderID, number, cleanKey); err != nil {
 			return mapWriteError(err)
 		}
 		var err error

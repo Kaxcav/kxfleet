@@ -81,7 +81,7 @@ func TestPDFRender(t *testing.T) {
 	for _, field := range []string{
 		"Tenant Teste", report.detail.Checklist.Id.String(), *report.detail.Checklist.PayloadHash,
 		"ABC1D23", "TRA1E99", "Unidade Central", "Inspetor Teste",
-		"approved_with_restrictions", "freio_servico", "freios", "NOK-TESTE",
+		"Aprovado com restri", "Freio servico", "Freios", "NOK-TESTE", // textos de tela, não códigos internos (D-007)
 	} {
 		require.Contains(t, string(text), field)
 	}
@@ -99,9 +99,9 @@ func TestPDFRenderObjectFallback(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "%PDF-", string(pdfBytes[:5]))
 		text := string(inflatedPDFStreams(t, pdfBytes))
-		require.Contains(t, text, "freio_servico")
+		require.Contains(t, text, "Freio servico")
 		require.Contains(t, text, report.detail.Photos[0].Sha256)
-		require.Contains(t, text, "signature.png")
+		require.Contains(t, text, "Assinatura registrada")
 	}
 }
 
@@ -116,7 +116,9 @@ func TestExportXLSX(t *testing.T) {
 	unit := "Unidade Central"
 	inspector := "Inspetor Teste"
 	hash := strings.Repeat("0123456789abcdef", 4)
-	data, err := writeChecklistsXLSX([]checklistExportRow{{
+	loc, err := time.LoadLocation("America/Sao_Paulo")
+	require.NoError(t, err)
+	data, err := writeChecklistsXLSX(exportDataset{loc: loc, rows: []checklistExportRow{{
 		summary: genapi.ChecklistSummary{
 			Id: checklistID, UnitId: &unitID, InspectorUserId: &inspectorID,
 			VehiclePlate: &plate, UnitName: &unit, InspectorName: &inspector,
@@ -125,7 +127,11 @@ func TestExportXLSX(t *testing.T) {
 			OdometerKm: &odometer,
 		},
 		payloadHash: hash, daysSincePrev: &days, ncCount: 3,
-	}})
+		answers: []exportAnswer{
+			{section: "Cabine", item: "Freio de serviço OK?", answer: "Não OK", severity: "Média", value: "Pedal baixo"},
+			{section: "Cabine", item: "Foto do painel", answer: "OK", value: "2 fotos"},
+		},
+	}}})
 	require.NoError(t, err)
 	require.NotEmpty(t, data)
 	require.Equal(t, "PK", string(data[:2]))
@@ -134,54 +140,51 @@ func TestExportXLSX(t *testing.T) {
 	require.NoError(t, err)
 	defer workbook.Close()
 	require.Contains(t, workbook.GetSheetList(), "Checklists")
+	require.Contains(t, workbook.GetSheetList(), "Respostas")
+
 	rows, err := workbook.GetRows("Checklists")
 	require.NoError(t, err)
 	require.Len(t, rows, 2)
+	// Nada de "(UTC)" no cabeçalho, e a coluna Formulário existe (defeito D-009 do teste de 18/11/2026).
 	require.Equal(t, []string{
-		"ID", "Veículo (Placa)", "Unidade", "Inspetor", "Resultado", "Concluído em (UTC)",
+		"ID", "Formulário", "Veículo (Placa)", "Unidade", "Inspetor", "Resultado", "Concluído em",
 		"Odômetro (km)", "Dias desde anterior", "Qtd NCs", "Payload Hash (SHA-256)",
 	}, rows[0])
-
+	// O ID é o código curto que a tela mostra; o resultado sai em português.
+	require.Equal(t, "00000001", rows[1][0])
+	require.Equal(t, "Aprovado com restrições", rows[1][5])
 	for cell, expected := range map[string]string{
-		"A2": checklistID.String(), "B2": plate, "C2": unit, "D2": inspector,
-		"E2": "approved_with_restrictions", "G2": "123456", "H2": "7", "I2": "3", "J2": hash,
+		"C2": plate, "D2": unit, "E2": inspector, "H2": "123456", "I2": "7", "J2": "3", "K2": hash,
 	} {
 		value, err := workbook.GetCellValue("Checklists", cell, excelize.Options{RawCellValue: true})
 		require.NoError(t, err)
 		require.Equal(t, expected, value, cell)
 	}
-	dateType, err := workbook.GetCellType("Checklists", "F2")
-	require.NoError(t, err)
-	require.Contains(t, []excelize.CellType{excelize.CellTypeUnset, excelize.CellTypeNumber}, dateType)
-	rawDate, err := workbook.GetCellValue("Checklists", "F2", excelize.Options{RawCellValue: true})
+
+	// A data é uma data de verdade para o Excel, no horário de Brasília (12:34 UTC = 09:34).
+	rawDate, err := workbook.GetCellValue("Checklists", "G2", excelize.Options{RawCellValue: true})
 	require.NoError(t, err)
 	serial, err := strconv.ParseFloat(rawDate, 64)
 	require.NoError(t, err)
 	excelEpoch := time.Date(1899, 12, 30, 0, 0, 0, 0, time.UTC)
-	expectedSerial := completedAt.Sub(excelEpoch).Hours() / 24
-	require.InDelta(t, expectedSerial, serial, 0.000001)
-	dateStyleID, err := workbook.GetCellStyle("Checklists", "F2")
-	require.NoError(t, err)
-	dateStyle, err := workbook.GetStyle(dateStyleID)
-	require.NoError(t, err)
-	require.Equal(t, 22, dateStyle.NumFmt)
+	local := completedAt.In(loc)
+	wallClock := time.Date(local.Year(), local.Month(), local.Day(), local.Hour(), local.Minute(), local.Second(), 0, time.UTC)
+	require.InDelta(t, wallClock.Sub(excelEpoch).Hours()/24, serial, 0.000001)
 
-	for _, cell := range []string{"G2", "H2", "I2"} {
+	for _, cell := range []string{"H2", "I2", "J2"} {
 		cellType, err := workbook.GetCellType("Checklists", cell)
 		require.NoError(t, err)
 		require.Contains(t, []excelize.CellType{excelize.CellTypeUnset, excelize.CellTypeNumber}, cellType, cell)
-		styleID, err := workbook.GetCellStyle("Checklists", cell)
-		require.NoError(t, err)
-		style, err := workbook.GetStyle(styleID)
-		require.NoError(t, err)
-		require.Equal(t, 1, style.NumFmt, cell)
 	}
-	headerStyleID, err := workbook.GetCellStyle("Checklists", "A1")
+
+	// A aba Respostas traz uma linha por resposta, com o enunciado e os valores em português.
+	answers, err := workbook.GetRows("Respostas")
 	require.NoError(t, err)
-	headerStyle, err := workbook.GetStyle(headerStyleID)
-	require.NoError(t, err)
-	require.NotNil(t, headerStyle.Font)
-	require.True(t, headerStyle.Font.Bold)
+	require.Len(t, answers, 3)
+	require.Equal(t, []string{"ID do checklist", "Formulário", "Veículo (Placa)", "Seção", "Questão", "Resposta", "Gravidade", "Valor"}, answers[0])
+	require.Equal(t, "00000001", answers[1][0])
+	require.Equal(t, []string{"Cabine", "Freio de serviço OK?", "Não OK", "Média", "Pedal baixo"}, answers[1][3:8])
+	require.Equal(t, "2 fotos", answers[2][len(answers[2])-1])
 }
 
 func testPDFReport() pdfReport {

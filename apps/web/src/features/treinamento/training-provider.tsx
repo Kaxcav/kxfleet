@@ -14,7 +14,7 @@ import { isDialogOpen, isUserTyping, readPageState, resolveAnchor } from "./dom"
 import { onReplayRequest, requestReplay } from "./replay";
 import { TRAININGS, trainingById } from "./registry";
 import {
-  decideAutoStart, normalizePath, playableStepIds, screenMatches, trainingStatus, withOptOut, withRecord,
+  decideAutoStart, isBalloonVisible, normalizePath, playableStepIds, screenMatches, trainingStatus, withOptOut, withRecord,
 } from "./rules";
 import { browserStorage, loadProgress, saveProgress, storageKey } from "./storage";
 import { TourBalloon } from "./tour-balloon";
@@ -100,7 +100,7 @@ export function TrainingProvider({ userId, tenantId, children }: { userId: strin
   const setActive = useCallback((next: ActiveTour | null) => {
     activeRef.current = next;
     setActiveState(next);
-    if (!next) setPaused(false);
+    setPaused(next ? isDialogOpen() : false);
   }, [setActiveState, setPaused]);
 
   const restoreFocus = useCallback(() => {
@@ -137,12 +137,33 @@ export function TrainingProvider({ userId, tenantId, children }: { userId: strin
     return true;
   }, [commit, setActive]);
 
+  // Reage na hora quando um diálogo abre ou fecha, sem esperar o próximo ciclo de 500 ms.
+  useEffect(() => {
+    if (!active || typeof MutationObserver !== "function" || !document.body) return;
+    const syncDialog = () => {
+      if (!activeRef.current) return;
+      const dialog = isDialogOpen();
+      setPaused((previous) => (previous === dialog ? previous : dialog));
+    };
+    const frame = window.requestAnimationFrame(syncDialog);
+    const observer = new MutationObserver(syncDialog);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["open", "data-state", "role", "aria-modal", "hidden", "aria-hidden", "style", "class"],
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [active]);
+
   // Olha a tela a cada meio segundo: abre o treinamento da primeira visita, atende "Ver de novo" e pausa por diálogo.
   useEffect(() => {
     if (autoStartedPathRef.current !== pathname) autoStartedPathRef.current = null;
     let stable = 0;
     const tick = () => {
-      if (document.visibilityState === "hidden") return;
       const open = activeRef.current;
       if (open) {
         // Saiu da tela do treinamento: fecha sem mexer no registro (quem abriu sozinho fica como "Visto em parte").
@@ -154,6 +175,7 @@ export function TrainingProvider({ userId, tenantId, children }: { userId: strin
         setPaused((previous) => (previous === dialog ? previous : dialog));
         return;
       }
+      if (document.visibilityState === "hidden") return;
       const state = readPageState();
       stable = state === "pronta" ? stable + 1 : 0;
       const settled = state === "pronta" && stable < STABLE_TICKS ? "carregando" : state;
@@ -205,20 +227,20 @@ export function TrainingProvider({ userId, tenantId, children }: { userId: strin
     }
   }), [closeSilently, navigate]);
 
+  const currentStepId = active?.stepIds[active.index];
+  const currentStep = active && currentStepId ? active.training.steps.find((step) => step.id === currentStepId) : undefined;
+
   // Esc fecha (conta como pular), a não ser que um diálogo esteja aberto e use o Esc para si.
-  const visible = active !== null && !paused;
+  const visible = isBalloonVisible({ active: active !== null, hasStep: currentStep !== undefined, paused });
   useEffect(() => {
     if (!visible) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented || isDialogOpen()) return;
       finish("pulado");
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [visible, finish]);
-
-  const currentStepId = active?.stepIds[active.index];
-  const currentStep = active && currentStepId ? active.training.steps.find((step) => step.id === currentStepId) : undefined;
 
   const onNext = useCallback(() => {
     const current = activeRef.current;
@@ -256,7 +278,7 @@ export function TrainingProvider({ userId, tenantId, children }: { userId: strin
   return (
     <TrainingContext.Provider value={value}>
       {children}
-      {active && currentStep && !paused ? (
+      {visible && active && currentStep ? (
         <TourBalloon
           key={`${active.training.id}:${currentStep.id}`}
           step={currentStep}

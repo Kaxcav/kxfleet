@@ -100,6 +100,8 @@ func (a *API) Routes() http.Handler {
 	r.Post("/vision/detections/{id}/review", a.reviewVisionDetection)
 	r.Get("/distributors", a.listDistributors)
 	r.Post("/distributors", a.createDistributor)
+	r.Put("/distributors/{id}", a.updateDistributor)
+	r.Delete("/distributors/{id}", a.deleteDistributor)
 	r.Post("/bi/aggregate", a.aggregateBi)
 	// cada área registra as suas rotas no próprio arquivo routes_<área>.go
 	a.registerWorkshopRoutes(r)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -350,3 +351,121 @@ func dateStr(t time.Time) *string {
 }
 
 func trimLower(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+
+// formatKM formata quilometragem no padrão brasileiro (ex.: 312000 -> "312.000 km").
+func formatKM(km int) string {
+	neg := km < 0
+	if neg {
+		km = -km
+	}
+	raw := strconv.Itoa(km)
+	var b strings.Builder
+	if neg {
+		b.WriteByte('-')
+	}
+	for i := 0; i < len(raw); i++ {
+		if i > 0 && (len(raw)-i)%3 == 0 {
+			b.WriteByte('.')
+		}
+		b.WriteByte(raw[i])
+	}
+	b.WriteString(" km")
+	return b.String()
+}
+
+// validatePreventiveRecordInput confere data (não futura) e KM (não negativa, obrigatória se o plano
+// exige KM, e nunca acima do odômetro atual do ativo).
+func validatePreventiveRecordInput(in PreventiveRecordInput, currentKM int, kmRequired bool, today time.Time) (time.Time, *int, error) {
+	if strings.TrimSpace(in.VehicleID) == "" || strings.TrimSpace(in.PlanID) == "" {
+		return time.Time{}, nil, friendly("Escolha o ativo e o plano.")
+	}
+	done, err := time.Parse("2006-01-02", strings.TrimSpace(in.DoneAt))
+	if err != nil {
+		return time.Time{}, nil, friendly("Informe a data da última preventiva.")
+	}
+	if done.After(startOfDayUTC(today)) {
+		return time.Time{}, nil, friendly("A data da última preventiva não pode ser no futuro.")
+	}
+	if in.KM != nil && *in.KM < 0 {
+		return time.Time{}, nil, friendly("A KM não pode ser negativa.")
+	}
+	if kmRequired && (in.KM == nil || *in.KM <= 0) {
+		return time.Time{}, nil, friendly("Informe a KM da última preventiva: o plano tem intervalo em KM.")
+	}
+	if in.KM != nil && *in.KM > currentKM {
+		return time.Time{}, nil, friendly("O KM da última preventiva não pode passar do odômetro atual do ativo (" + formatKM(currentKM) + ").")
+	}
+	return done, in.KM, nil
+}
+
+// SavePreventiveRecord registra ou corrige a última preventiva de um ativo em um plano, atualizando o
+// registro existente sem criar duplicata quando já houver histórico naquele plano.
+func (s *Service) SavePreventiveRecord(ctx context.Context, scope kxdb.Scope, in PreventiveRecordInput) (PreventiveRecord, bool, error) {
+	var out PreventiveRecord
+	if strings.TrimSpace(in.VehicleID) == "" || strings.TrimSpace(in.PlanID) == "" {
+		return out, false, friendly("Escolha o ativo e o plano.")
+	}
+	if _, err := time.Parse("2006-01-02", strings.TrimSpace(in.DoneAt)); err != nil {
+		return out, false, friendly("Informe a data da última preventiva.")
+	}
+	if in.KM != nil && *in.KM < 0 {
+		return out, false, friendly("A KM não pode ser negativa.")
+	}
+	created := false
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		v, err := loadEvalVehicle(ctx, tx, in.VehicleID)
+		if err != nil {
+			return err
+		}
+		plan, err := loadOnePlan(ctx, tx, in.PlanID)
+		if err != nil {
+			return err
+		}
+		if !vehicleMatchesPlan(v.Kind, v.Brand, v.Model, plan.VehicleKind, plan.BrandModel) {
+			return friendly("Este plano não se aplica a este ativo.")
+		}
+		today := tenantToday(ctx, tx, scope, time.Now())
+		done, km, err := validatePreventiveRecordInput(in, v.KM, plan.intervals().KM > 0, today)
+		if err != nil {
+			return err
+		}
+		var id string
+		err = tx.QueryRow(ctx, `
+			select id::text from preventive_records
+			 where vehicle_id = $1::uuid and plan_id = $2::uuid
+			 order by done_at desc, created_at desc, id desc limit 1 for update`,
+			v.ID, plan.ID).Scan(&id)
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			created = true
+			if err := tx.QueryRow(ctx, `
+				insert into preventive_records (tenant_id, vehicle_id, plan_id, done_at, km, source, recorded_by)
+				values ($1::uuid, $2::uuid, $3::uuid, $4, $5, 'manual', (select x.id from users x where x.id = $6::uuid))
+				returning id::text`,
+				scope.TenantID.String(), v.ID, plan.ID, done, km, scope.UserID.String()).Scan(&id); err != nil {
+				return mapWriteError(err)
+			}
+		case err != nil:
+			return err
+		default:
+			if _, err := tx.Exec(ctx, `
+				update preventive_records
+				   set done_at = $2, km = $3,
+				       recorded_by = (select x.id from users x where x.id = $4::uuid),
+				       created_at = now()
+				 where id = $1::uuid`,
+				id, done, km, scope.UserID.String()); err != nil {
+				return mapWriteError(err)
+			}
+			if _, err := tx.Exec(ctx, `
+				delete from preventive_records
+				 where vehicle_id = $1::uuid and plan_id = $2::uuid and id <> $3::uuid and done_at > $4`,
+				v.ID, plan.ID, id, done); err != nil {
+				return mapWriteError(err)
+			}
+		}
+		out, err = scanRecord(tx.QueryRow(ctx, recordSelect+` where r.id = $1::uuid`, id))
+		return err
+	})
+	return out, created, err
+}

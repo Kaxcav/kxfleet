@@ -146,14 +146,52 @@ export function rulerStatusNote(settings: RulerSettings): string {
 /* ---------- registrar última preventiva ---------- */
 
 export interface RecordForm { doneAt: string; km: string }
-export function validateRecord(form: RecordForm, today: string, kmRequired: boolean): string[] {
+
+/** Indica se a linha já possui última preventiva registrada (data ou KM). */
+export function hasLastRecord(row: Pick<PreventiveRow, "last_done_date" | "last_done_km">): boolean {
+  return row.last_done_date !== null || row.last_done_km !== null;
+}
+
+/** Preenche o formulário do diálogo com os valores atuais da última preventiva. */
+export function recordToForm(row: Pick<PreventiveRow, "last_done_date" | "last_done_km">): RecordForm {
+  return {
+    doneAt: row.last_done_date ?? "",
+    km: row.last_done_km !== null && row.last_done_km !== undefined ? String(row.last_done_km) : "",
+  };
+}
+
+/** Avisos imediatos para valores fora do limite enquanto a pessoa preenche. */
+export function liveRecordErrors(form: RecordForm, today: string, currentKm?: number): string[] {
+  const errors: string[] = [];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(form.doneAt) && form.doneAt > today) {
+    errors.push("A data não pode ser no futuro.");
+  }
+  const km = form.km.trim();
+  if (km !== "") {
+    const value = wholeNumber(km);
+    if (value === null) errors.push("O KM deve ser um número inteiro, sem negativos.");
+    else if (currentKm !== undefined && value > currentKm) {
+      errors.push(`O KM da última preventiva não pode passar do odômetro atual do ativo (${formatKm(currentKm)}).`);
+    }
+  }
+  return errors;
+}
+
+export function validateRecord(form: RecordForm, today: string, kmRequired: boolean, currentKm?: number): string[] {
   const errors: string[] = [];
   if (!/^\d{4}-\d{2}-\d{2}$/.test(form.doneAt)) errors.push("Informe a data da última preventiva.");
   else if (form.doneAt > today) errors.push("A data não pode ser no futuro.");
   const km = form.km.trim();
   if (km === "") {
     if (kmRequired) errors.push("Informe o KM da última preventiva.");
-  } else if (wholeNumber(km) === null) errors.push("O KM deve ser um número inteiro, sem negativos.");
+  } else {
+    const value = wholeNumber(km);
+    if (value === null) errors.push("O KM deve ser um número inteiro, sem negativos.");
+    else if (kmRequired && value <= 0) errors.push("Informe o KM da última preventiva.");
+    else if (currentKm !== undefined && value > currentKm) {
+      errors.push(`O KM da última preventiva não pode passar do odômetro atual do ativo (${formatKm(currentKm)}).`);
+    }
+  }
   return errors;
 }
 export function buildRecordBody(vehicleId: string, planId: string, form: RecordForm): LastRecordBody {

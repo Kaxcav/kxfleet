@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  decideAutoStart, emptyProgress, normalizePath, pageStateFromSignals, playableStepIds, screenMatches, trainingsForScreen, trainingStatus,
-  withOptOut, withRecord, type AutoStartContext,
+  decideAutoStart, emptyProgress, isBalloonVisible, isBlockingOverlay, normalizePath, pageStateFromSignals, playableStepIds,
+  screenMatches, trainingsForScreen, trainingStatus, withOptOut, withRecord, type AutoStartContext, type OverlayDescriptor,
 } from "./rules";
 import type { Training, TrainingProgress } from "./types";
 
@@ -191,5 +191,45 @@ describe("playableStepIds", () => {
   });
   it("treinamento sem nenhuma âncora sempre pode começar", () => {
     expect(playableStepIds([{ id: "x", anchored: false }], () => false)).toEqual(["x"]);
+  });
+});
+
+describe("isBlockingOverlay e isBalloonVisible", () => {
+  const overlay = (overrides: Partial<OverlayDescriptor> = {}): OverlayDescriptor => ({
+    insideBalloon: false,
+    dataState: null,
+    hidden: false,
+    ariaHidden: false,
+    isDialogTagOpen: false,
+    displayNone: false,
+    visibilityHidden: false,
+    hasBox: true,
+    ...overrides,
+  });
+
+  it("detecta diálogo Radix aberto já na inserção e para de bloquear assim que fecha", () => {
+    expect(isBlockingOverlay(overlay({ dataState: "open", hasBox: false }))).toBe(true);
+    expect(isBlockingOverlay(overlay({ dataState: "closed", hasBox: true }))).toBe(false);
+  });
+
+  it("detecta elemento <dialog open> nativo e diálogo comum visível", () => {
+    expect(isBlockingOverlay(overlay({ isDialogTagOpen: true, hasBox: false }))).toBe(true);
+    expect(isBlockingOverlay(overlay({ hasBox: true }))).toBe(true);
+    expect(isBlockingOverlay(overlay({ hasBox: false }))).toBe(false);
+  });
+
+  it("ignora o próprio balão e elementos escondidos", () => {
+    expect(isBlockingOverlay(overlay({ insideBalloon: true, dataState: "open" }))).toBe(false);
+    expect(isBlockingOverlay(overlay({ hidden: true, dataState: "open" }))).toBe(false);
+    expect(isBlockingOverlay(overlay({ ariaHidden: true, dataState: "open" }))).toBe(false);
+    expect(isBlockingOverlay(overlay({ displayNone: true, dataState: "open" }))).toBe(false);
+    expect(isBlockingOverlay(overlay({ visibilityHidden: true, dataState: "open" }))).toBe(false);
+  });
+
+  it("esconde o balão enquanto pausado por diálogo e volta quando o diálogo fecha", () => {
+    expect(isBalloonVisible({ active: true, hasStep: true, paused: false })).toBe(true);
+    expect(isBalloonVisible({ active: true, hasStep: true, paused: true })).toBe(false);
+    expect(isBalloonVisible({ active: false, hasStep: true, paused: false })).toBe(false);
+    expect(isBalloonVisible({ active: true, hasStep: false, paused: false })).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 /** "Nova O.S.": dados, classificação, responsáveis e apontamentos; pergunta antes de criar se o ativo já tem O.S. corretiva aberta. */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Plus, Trash2 } from "lucide-react";
 import {
@@ -10,13 +10,13 @@ import {
   opsApi, type AppointmentInput, type Complexity, type Criticality, type ServiceCenter, type ServiceOrderCreateInput, type ServiceOrderItem,
 } from "../../../lib/ops-api";
 import { useBusinessContext, type Nonconformity, type Vehicle } from "../../shared/api";
-import { humanizeCode } from "../../shared/labels";
 import { notify } from "../../shared/notify";
 import { formatDecimal } from "../module-utils";
-import { invalidateOrders, useActiveUsers, useOsCategories } from "./os-data";
+import { invalidateOrders, useActiveUsers, useOpenVehicleNcs, useOsCategories } from "./os-data";
 import {
-  centerDistanceLabel, COMPLEXITY_OPTIONS, CRITICALITY_OPTIONS, findOpenCorrective, formatElapsed, KIND_OPTIONS, LINK_QUESTION,
-  NO_COMPLEXITY_LABEL, NO_CRITICALITY_LABEL, osErrorMessage, SOS_HELP, validateAppointmentDraft,
+  centerDistanceLabel, COMPLEXITY_OPTIONS, createSubmitLock, CRITICALITY_OPTIONS, filterAvailableNcs, findOpenCorrective,
+  formatElapsed, KIND_OPTIONS, LINK_QUESTION, ncDisplayLabel, NO_COMPLEXITY_LABEL, NO_CRITICALITY_LABEL, osErrorMessage,
+  parseOrderNumbers, SOS_HELP, validateAppointmentDraft, type SubmitLock,
 } from "./os-logic";
 import { notifyOrderCreated } from "./os-notify";
 
@@ -36,7 +36,7 @@ export interface NewOrderDialogProps {
   parent?: ServiceOrderItem;
   vehicles: Vehicle[];
   centers: ServiceCenter[];
-  ncs: Nonconformity[];
+  ncs?: Nonconformity[];
   onOpenOrder(id: string): void;
 }
 
@@ -47,10 +47,10 @@ export function NewOrderDialog(props: NewOrderDialogProps) {
   </Dialog>;
 }
 
-function NewOrderForm({ onOpenChange, parent, vehicles, centers, ncs, onOpenOrder }: NewOrderDialogProps) {
+function NewOrderForm({ onOpenChange, parent, vehicles, centers, onOpenOrder }: NewOrderDialogProps) {
   const queryClient = useQueryClient();
   const { tenantId } = useBusinessContext();
-  // Todas as O.S. da empresa, sem os filtros da tela, para escolher a O.S. pai.
+  // Todas as O.S. da empresa, sem os filtros da tela, para escolher a O.S. pai e ocultar NCs já ligadas.
   const allOrders = useQuery({ queryKey: ["servicos", tenantId, "candidatas-pai"], staleTime: 30_000, queryFn: () => opsApi.listServiceOrders({}) });
   const parentCandidates = [...(parent ? [parent] : []), ...(allOrders.data?.items ?? []).filter((order) => order.id !== parent?.id)];
   const categories = useOsCategories();
@@ -62,10 +62,13 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, ncs, onOpenOrde
   const [vehicleId, setVehicleId] = useState(firstVehicle?.id ?? "");
   const [workshopId, setWorkshopId] = useState(parent?.workshop_id ?? "");
   const [parentId, setParentId] = useState(parent?.id ?? NONE);
-  const [ncId, setNcId] = useState(parent?.nc_id ?? NONE);
-  const [odometer, setOdometer] = useState(parent?.odometer_km ?? firstVehicle?.odometer_km ?? 0);
-  const [estimatedCost, setEstimatedCost] = useState(0);
+  const [ncId, setNcId] = useState(NONE);
+  const [odometer, setOdometer] = useState(String(parent?.odometer_km ?? firstVehicle?.odometer_km ?? 0));
+  const [estimatedCost, setEstimatedCost] = useState("0");
   const [slaHours, setSlaHours] = useState("");
+  const [badOdometer, setBadOdometer] = useState(false);
+  const [badSlaHours, setBadSlaHours] = useState(false);
+  const [badEstimatedCost, setBadEstimatedCost] = useState(false);
   const [criticality, setCriticality] = useState<Criticality | typeof NONE>(NONE);
   const [complexity, setComplexity] = useState<Complexity | typeof NONE>(NONE);
   const [responsibleId, setResponsibleId] = useState(NONE);
@@ -75,6 +78,13 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, ncs, onOpenOrde
   const [drafts, setDrafts] = useState<AppointmentDraft[]>([]);
   const [nextKey, setNextKey] = useState(1);
   const [pendingLink, setPendingLink] = useState<PendingLink | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef<SubmitLock | null>(null);
+
+  const vehicleNcs = useOpenVehicleNcs(vehicleId);
+  const availableNcs = filterAvailableNcs(vehicleNcs.data ?? [], vehicleId, allOrders.data?.items ?? []);
+  const selectedNcId = ncId !== NONE && availableNcs.some((nc) => nc.id === ncId) ? ncId : NONE;
+  const numberCheck = parseOrderNumbers({ odometer, slaHours, estimatedCost, badOdometer, badSlaHours, badEstimatedCost });
 
   const addDraft = () => { setDrafts((current) => [...current, { key: nextKey, name: "", description: "", category: "", critical: false }]); setNextKey((value) => value + 1); };
   const updateDraft = (key: number, changes: Partial<AppointmentDraft>) => setDrafts((current) => current.map((draft) => draft.key === key ? { ...draft, ...changes } : draft));
@@ -117,46 +127,82 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, ncs, onOpenOrde
     onError: (error) => { invalidateOrders(queryClient); notify.errorText(error instanceof Error ? error.message : "Não foi possível vincular os apontamentos."); },
   });
 
-  const [checking, setChecking] = useState(false);
+  const busy = create.isPending || link.isPending || submitting;
+
+  const runLocked = <T,>(fn: () => Promise<T>): Promise<T | undefined> => {
+    submitLockRef.current ??= createSubmitLock();
+    return submitLockRef.current.run(fn);
+  };
 
   const submit = async () => {
+    if (submitLockRef.current?.locked || busy) return;
     const vehicle = vehicles.find((item) => item.id === vehicleId);
     const workshop = centers.find((center) => center.id === workshopId);
     const parentOrder = parentCandidates.find((order) => order.id === parentId);
-    const nc = ncs.find((item) => item.id === ncId);
+    const nc = availableNcs.find((item) => item.id === selectedNcId);
     if (!title.trim() || !vehicle) { notify.errorText("Informe o serviço e o ativo."); return; }
+    if (!numberCheck.ok) {
+      const message = numberCheck.errors.odometer ?? numberCheck.errors.slaHours ?? numberCheck.errors.estimatedCost;
+      if (message) notify.errorText(message);
+      return;
+    }
     for (const draft of drafts) {
       const problem = validateAppointmentDraft(draft);
       if (problem) { notify.errorText(`${problem} (apontamento ${drafts.indexOf(draft) + 1})`); return; }
     }
+    const targetVehicleId = vehicle.id;
     const appointments: AppointmentInput[] = drafts.map((draft) => ({ name: draft.name.trim(), description: draft.description.trim() || undefined, category: draft.category, critical: draft.critical }));
-    const hours = Number(slaHours);
     const payload: ServiceOrderCreateInput = {
-      title: title.trim(), kind, vehicle_id: vehicle.id, vehicle_plate: vehicle.plate,
+      title: title.trim(), kind, vehicle_id: targetVehicleId, vehicle_plate: vehicle.plate,
       unit_id: vehicle.unit_id ?? parentOrder?.unit_id ?? nc?.unit_id ?? "", parent_id: parentOrder?.id, nc_id: nc?.id,
-      workshop_id: workshop?.id ?? "", workshop_name: workshop?.name ?? "", odometer_km: odometer, estimated_cost: estimatedCost,
-      sla_hours: Number.isInteger(hours) && hours > 0 ? hours : undefined,
+      workshop_id: workshop?.id ?? "", workshop_name: workshop?.name ?? "",
+      odometer_km: numberCheck.value.odometerKm, estimated_cost: numberCheck.value.estimatedCost,
+      sla_hours: numberCheck.value.slaHours,
       criticality: criticality === NONE ? null : criticality, complexity: complexity === NONE ? null : complexity,
       responsible_id: responsibleId === NONE ? undefined : responsibleId, executor_id: executorId === NONE ? undefined : executorId,
       sos, note: note.trim() || undefined, appointments,
     };
-    if (kind === "corrective" && !parentOrder) {
-      setChecking(true);
+    await runLocked(async () => {
+      setSubmitting(true);
       try {
-        const fresh = await opsApi.listServiceOrders({ vehicle_id: vehicle.id });
-        const existing = findOpenCorrective(fresh.items, vehicle.id);
-        if (existing) { setPendingLink({ existing, payload, appointments }); return; }
-      } catch (error) {
-        notify.errorText(osErrorMessage(error, "Não foi possível conferir se o ativo já tem O.S. aberta."));
-        return;
+        if (kind === "corrective" && !parentOrder) {
+          try {
+            const fresh = await opsApi.listServiceOrders({ vehicle_id: targetVehicleId });
+            const existing = findOpenCorrective(fresh.items, targetVehicleId);
+            if (existing) { setPendingLink({ existing, payload, appointments }); return; }
+          } catch (error) {
+            notify.errorText(osErrorMessage(error, "Não foi possível conferir se o ativo já tem O.S. aberta."));
+            return;
+          }
+        }
+        await create.mutateAsync({ payload, resolved: false }).catch(() => undefined);
       } finally {
-        setChecking(false);
+        setSubmitting(false);
       }
-    }
-    create.mutate({ payload, resolved: false });
+    });
   };
 
-  const busy = create.isPending || link.isPending || checking;
+  const confirmCreateNew = (payload: ServiceOrderCreateInput) => runLocked(async () => {
+    setSubmitting(true);
+    try {
+      await create.mutateAsync({ payload, resolved: true }).catch(() => undefined);
+    } finally {
+      setSubmitting(false);
+    }
+  });
+
+  const confirmLinkExisting = (pending: PendingLink) => {
+    if (pending.appointments.length === 0) return Promise.resolve(undefined);
+    return runLocked(async () => {
+      setSubmitting(true);
+      try {
+        await link.mutateAsync(pending).catch(() => undefined);
+      } finally {
+        setSubmitting(false);
+      }
+    });
+  };
+
   if (pendingLink) {
     const { existing } = pendingLink;
     return <>
@@ -164,9 +210,9 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, ncs, onOpenOrde
       <div className="overflow-x-auto rounded-lg border p-3"><table className="w-full text-left text-sm"><thead><tr className="text-xs text-muted-foreground"><th className="pr-4 font-medium">O.S #</th><th className="pr-4 font-medium">Tipo</th><th className="pr-4 font-medium">Categorias</th><th className="pr-4 font-medium">Aberta em</th><th className="pr-4 font-medium">Tempo decorrido</th><th className="font-medium">Apontamentos</th></tr></thead><tbody><tr><td className="pr-4 font-mono">{existing.code}</td><td className="pr-4">Corretiva</td><td className="pr-4">{existing.categories.length > 0 ? existing.categories.join(", ") : existing.category}</td><td className="pr-4">{new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(existing.started_at))}</td><td className="pr-4">{formatElapsed(existing.started_at, new Date())}</td><td>{existing.appointments_total}</td></tr></tbody></table></div>
       {pendingLink.appointments.length === 0 ? <p className="text-xs text-muted-foreground">Para vincular, adicione ao menos um apontamento; sem apontamentos só dá para criar uma nova O.S.</p> : null}
       <DialogFooter>
-        <Button variant="outline" disabled={busy} onClick={() => setPendingLink(null)}>Voltar</Button>
-        <Button variant="outline" disabled={busy} onClick={() => create.mutate({ payload: pendingLink.payload, resolved: true })}>Criar nova O.S</Button>
-        <Button disabled={busy || pendingLink.appointments.length === 0} onClick={() => link.mutate(pendingLink)}>{link.isPending ? "Vinculando..." : "Vincular a O.S existente"}</Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => setPendingLink(null)}>Voltar</Button>
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void confirmCreateNew(pendingLink.payload)}>Criar nova O.S</Button>
+        <Button type="button" disabled={busy || pendingLink.appointments.length === 0} onClick={() => void confirmLinkExisting(pendingLink)}>{link.isPending ? "Vinculando..." : "Vincular a O.S existente"}</Button>
       </DialogFooter>
     </>;
   }
@@ -176,18 +222,30 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, ncs, onOpenOrde
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2"><Label htmlFor="service-title">Serviço</Label><Input id="service-title" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Descreva o serviço a executar" className="mt-2" /></div>
       <div><Label htmlFor="service-type">Tipo</Label><Select value={kind} onValueChange={(value) => setKind(value as ServiceOrderItem["kind"])}><SelectTrigger id="service-type" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{KIND_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label htmlFor="service-vehicle">Ativo</Label><Select value={vehicleId} onValueChange={(value) => { setVehicleId(value); setOdometer(vehicles.find((vehicle) => vehicle.id === value)?.odometer_km ?? 0); }}><SelectTrigger id="service-vehicle" className="mt-2 w-full"><SelectValue placeholder="Selecione o ativo" /></SelectTrigger><SelectContent>{vehicles.map((vehicle) => <SelectItem key={vehicle.id} value={vehicle.id}>{vehicle.plate}{vehicle.fleet_number ? ` · ${vehicle.fleet_number}` : ""}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label htmlFor="service-vehicle">Ativo</Label><Select value={vehicleId} onValueChange={(value) => { setVehicleId(value); setNcId(NONE); setOdometer(String(vehicles.find((vehicle) => vehicle.id === value)?.odometer_km ?? 0)); setBadOdometer(false); }}><SelectTrigger id="service-vehicle" className="mt-2 w-full"><SelectValue placeholder="Selecione o ativo" /></SelectTrigger><SelectContent>{vehicles.map((vehicle) => <SelectItem key={vehicle.id} value={vehicle.id}>{vehicle.plate}{vehicle.fleet_number ? ` · ${vehicle.fleet_number}` : ""}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="service-workshop">Oficina (opcional)</Label><Select value={workshopId || NO_WORKSHOP} onValueChange={(value) => setWorkshopId(value === NO_WORKSHOP ? "" : value)}><SelectTrigger id="service-workshop" className="mt-2 w-full"><SelectValue placeholder="Selecione a oficina" /></SelectTrigger><SelectContent><SelectItem value={NO_WORKSHOP}>Sem oficina (O.S. interna)</SelectItem>{centers.map((center) => { const distance = centerDistanceLabel(center, formatDecimal); return <SelectItem key={center.id} value={center.id}>{center.name}{distance ? ` · ${distance}` : ""}</SelectItem>; })}</SelectContent></Select></div>
       <div><Label htmlFor="service-parent">O.S. pai</Label><Select value={parentId} onValueChange={setParentId}><SelectTrigger id="service-parent" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>Sem O.S. pai</SelectItem>{parentCandidates.filter((order) => !order.parent_id && order.step !== "completed" && order.step !== "cancelled").map((order) => <SelectItem key={order.id} value={order.id}>{order.code} · {order.vehicle_plate}</SelectItem>)}</SelectContent></Select></div>
-      <div><Label htmlFor="service-nc">Não conformidade</Label><Select value={ncId} onValueChange={setNcId}><SelectTrigger id="service-nc" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>Sem não conformidade ligada</SelectItem>{ncs.map((nc) => <SelectItem key={nc.id} value={nc.id}>{nc.vehicle_plate ?? nc.vehicle_id} · {humanizeCode(nc.item_code)}</SelectItem>)}</SelectContent></Select></div>
+      <div><Label htmlFor="service-nc">Não conformidade</Label><Select value={selectedNcId} onValueChange={setNcId} disabled={!vehicleId || vehicleNcs.isPending || allOrders.isPending}><SelectTrigger id="service-nc" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>Sem não conformidade ligada</SelectItem>{availableNcs.map((nc) => <SelectItem key={nc.id} value={nc.id}>{nc.vehicle_plate ?? nc.vehicle_id} · {ncDisplayLabel(nc)}</SelectItem>)}</SelectContent></Select>{vehicleNcs.error ? <p className="mt-1 text-xs text-status-fail" role="alert">Não foi possível carregar as não conformidades deste ativo. <Button type="button" variant="link" size="xs" onClick={() => void vehicleNcs.refetch()}>Tentar novamente</Button></p> : null}</div>
       <div><Label htmlFor="service-criticality">Criticidade</Label><Select value={criticality} onValueChange={(value) => setCriticality(value as Criticality | typeof NONE)}><SelectTrigger id="service-criticality" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>{NO_CRITICALITY_LABEL}</SelectItem>{CRITICALITY_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="service-complexity">Complexidade</Label><Select value={complexity} onValueChange={(value) => setComplexity(value as Complexity | typeof NONE)}><SelectTrigger id="service-complexity" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>{NO_COMPLEXITY_LABEL}</SelectItem>{COMPLEXITY_OPTIONS.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="service-responsible">Responsável</Label><Select value={responsibleId} onValueChange={setResponsibleId} disabled={users.isPending}><SelectTrigger id="service-responsible" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>Não definido</SelectItem>{people.map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent></Select></div>
       <div><Label htmlFor="service-executor">Executor</Label><Select value={executorId} onValueChange={setExecutorId} disabled={users.isPending}><SelectTrigger id="service-executor" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>Não definido</SelectItem>{people.map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent></Select></div>
       {users.error ? <p className="text-xs text-status-fail sm:col-span-2" role="alert">Não foi possível carregar a lista de pessoas para Responsável e Executor. A O.S. pode ser criada sem eles. <Button type="button" variant="link" size="xs" onClick={() => void users.refetch()}>Tentar novamente</Button></p> : null}
-      <div><Label htmlFor="service-odometer">Odômetro (km)</Label><Input id="service-odometer" type="number" min={0} value={odometer} onChange={(event) => setOdometer(Number.isFinite(event.target.valueAsNumber) ? Math.max(0, Math.trunc(event.target.valueAsNumber)) : 0)} className="mt-2" /></div>
-      <div><Label htmlFor="service-sla">Prazo (horas)</Label><Input id="service-sla" type="number" min={1} value={slaHours} placeholder="Padrão do sistema" onChange={(event) => setSlaHours(event.target.value)} className="mt-2" /></div>
-      <div><Label htmlFor="service-cost">Custo estimado (R$)</Label><Input id="service-cost" type="number" min={0} step="0.01" value={estimatedCost} onChange={(event) => setEstimatedCost(Number.isFinite(event.target.valueAsNumber) ? Math.max(0, event.target.valueAsNumber) : 0)} className="mt-2" /></div>
+      <div>
+        <Label htmlFor="service-odometer">Odômetro (km)</Label>
+        <Input id="service-odometer" type="number" min={0} value={odometer} aria-invalid={Boolean(numberCheck.errors.odometer)} aria-describedby={numberCheck.errors.odometer ? "service-odometer-error" : undefined} onChange={(event) => { setOdometer(event.target.value); setBadOdometer(Boolean(event.currentTarget.validity?.badInput)); }} className="mt-2" />
+        {numberCheck.errors.odometer ? <p id="service-odometer-error" className="mt-1 text-xs text-status-fail" role="alert">{numberCheck.errors.odometer}</p> : null}
+      </div>
+      <div>
+        <Label htmlFor="service-sla">Prazo (horas)</Label>
+        <Input id="service-sla" type="number" min={1} value={slaHours} placeholder="Padrão do sistema" aria-invalid={Boolean(numberCheck.errors.slaHours)} aria-describedby={numberCheck.errors.slaHours ? "service-sla-error" : undefined} onChange={(event) => { setSlaHours(event.target.value); setBadSlaHours(Boolean(event.currentTarget.validity?.badInput)); }} className="mt-2" />
+        {numberCheck.errors.slaHours ? <p id="service-sla-error" className="mt-1 text-xs text-status-fail" role="alert">{numberCheck.errors.slaHours}</p> : null}
+      </div>
+      <div>
+        <Label htmlFor="service-cost">Custo estimado (R$)</Label>
+        <Input id="service-cost" type="number" min={0} step="0.01" value={estimatedCost} aria-invalid={Boolean(numberCheck.errors.estimatedCost)} aria-describedby={numberCheck.errors.estimatedCost ? "service-cost-error" : undefined} onChange={(event) => { setEstimatedCost(event.target.value); setBadEstimatedCost(Boolean(event.currentTarget.validity?.badInput)); }} className="mt-2" />
+        {numberCheck.errors.estimatedCost ? <p id="service-cost-error" className="mt-1 text-xs text-status-fail" role="alert">{numberCheck.errors.estimatedCost}</p> : null}
+      </div>
       <div className="flex items-start gap-2 self-end"><Checkbox id="service-sos" checked={sos} onCheckedChange={(checked) => setSos(checked === true)} aria-describedby="service-sos-help" /><div><Label htmlFor="service-sos">Marcar como SOS</Label><p id="service-sos-help" className="text-xs text-muted-foreground">{SOS_HELP}</p></div></div>
       <div className="sm:col-span-2"><Label htmlFor="service-note">Observações</Label><textarea id="service-note" rows={2} className={`${textareaClass} mt-2`} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Escrever observação…" /></div>
     </div>
@@ -210,6 +268,6 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, ncs, onOpenOrde
       {!categories.isPending && !categories.error && categoryOptions.length === 0 && drafts.length > 0 ? <p className="mt-2 text-xs text-muted-foreground">A empresa ainda não tem categorias de não conformidade cadastradas.</p> : null}
     </section>
 
-    <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button><Button disabled={!title.trim() || !vehicleId || busy} onClick={() => void submit()}><CheckCircle2 aria-hidden="true" />{busy ? "Criando..." : "Criar O.S."}</Button></DialogFooter>
+    <DialogFooter><Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>Cancelar</Button><Button type="button" disabled={!title.trim() || !vehicleId || !numberCheck.ok || busy} onClick={() => void submit()}><CheckCircle2 aria-hidden="true" />{busy ? "Criando..." : "Criar O.S."}</Button></DialogFooter>
   </>;
 }

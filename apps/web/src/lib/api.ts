@@ -1,6 +1,12 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import type { components, paths } from "contracts/gen/ts/types";
 import { applyBranding, cacheBranding } from "./branding";
+import {
+  entraStartErrorMessage,
+  isEntraRedirect,
+  parseRetryAfter,
+  rateLimitMessage,
+} from "./login-messages";
 import { isModuleDisabledProblem, MODULE_DISABLED_MESSAGE } from "./module-disabled";
 
 export type Bootstrap = components["schemas"]["Bootstrap"];
@@ -17,18 +23,21 @@ let activeTenantId: string | undefined;
 let unauthorizedListener: (() => void) | undefined;
 
 export class ApiError extends Error {
-  constructor(public readonly status: number, public readonly problem?: Problem) {
+  public readonly retryAfterSeconds?: number;
+
+  constructor(public readonly status: number, public readonly problem?: Problem, retryAfter?: number | string | null) {
     super(isModuleDisabledProblem(problem) ? MODULE_DISABLED_MESSAGE : problem?.detail ?? problem?.title ?? `Falha na API (${status})`);
     this.name = "ApiError";
+    this.retryAfterSeconds = parseRetryAfter(retryAfter);
   }
 
   /** Função desligada pela Central de controle (403 com code `module_disabled`). */
   get moduleDisabled(): boolean { return isModuleDisabledProblem(this.problem); }
 }
 
-export function errorFrom(status: number, error: unknown): ApiError {
-  if (typeof error === "object" && error !== null) return new ApiError(status, error as Problem);
-  return new ApiError(status);
+export function errorFrom(status: number, error: unknown, retryAfter?: string | number | null): ApiError {
+  if (typeof error === "object" && error !== null) return new ApiError(status, error as Problem, retryAfter);
+  return new ApiError(status, undefined, retryAfter);
 }
 
 /**
@@ -74,7 +83,7 @@ export function setUnauthorizedListener(listener: (() => void) | undefined): voi
 
 export async function getBootstrap(tenant?: string): Promise<Bootstrap> {
   const { data, error, response } = await api.GET("/bootstrap", { params: { query: { tenant } } });
-  if (error) throw errorFrom(response.status, error);
+  if (error) throw errorFrom(response.status, error, response.headers.get("Retry-After"));
   if (!data) throw new ApiError(500);
   setCsrfToken(data.csrf_token);
   setActiveTenant(data.active_tenant.id);
@@ -85,7 +94,7 @@ export async function getBootstrap(tenant?: string): Promise<Bootstrap> {
 
 export async function login(email: string, password: string): Promise<LoginResponse> {
   const { data, error, response } = await api.POST("/auth/login", { params: { query: { client: "web" } }, body: { email, password } });
-  if (error) throw errorFrom(response.status, error);
+  if (error) throw errorFrom(response.status, error, response.headers.get("Retry-After"));
   if (!data) throw new ApiError(500);
   setCsrfToken(data.csrf_token);
   return data;
@@ -93,7 +102,7 @@ export async function login(email: string, password: string): Promise<LoginRespo
 
 export async function acceptInvite(token: string, name: string, password: string): Promise<LoginResponse> {
   const { data, error, response } = await api.POST("/auth/invite/{token}", { params: { path: { token } }, body: { name, password } });
-  if (error) throw errorFrom(response.status, error);
+  if (error) throw errorFrom(response.status, error, response.headers.get("Retry-After"));
   if (!data) throw new ApiError(500);
   setCsrfToken(data.csrf_token);
   return data;
@@ -101,23 +110,23 @@ export async function acceptInvite(token: string, name: string, password: string
 
 export async function getInvite(token: string) {
   const { data, error, response } = await api.GET("/auth/invite/{token}", { params: { path: { token } } });
-  if (error) throw errorFrom(response.status, error);
+  if (error) throw errorFrom(response.status, error, response.headers.get("Retry-After"));
   return data;
 }
 
 export async function forgotPassword(email: string): Promise<void> {
   const { error, response } = await api.POST("/auth/forgot", { body: { email }, parseAs: "text" });
-  if (error) throw errorFrom(response.status, error);
+  if (error) throw errorFrom(response.status, error, response.headers.get("Retry-After"));
 }
 
 export async function resetPassword(token: string, password: string): Promise<void> {
   const { error, response } = await api.POST("/auth/reset", { body: { token, password } });
-  if (error) throw errorFrom(response.status, error);
+  if (error) throw errorFrom(response.status, error, response.headers.get("Retry-After"));
 }
 
 export async function logout(): Promise<void> {
   const { error, response } = await api.POST("/auth/logout");
-  if (error && response.status !== 401) throw errorFrom(response.status, error);
+  if (error && response.status !== 401) throw errorFrom(response.status, error, response.headers.get("Retry-After"));
   setCsrfToken(undefined);
   setActiveTenant(undefined);
 }
@@ -127,11 +136,44 @@ export async function postRum(sample: RUMSample, keepalive = false): Promise<voi
   if (error) throw new ApiError(400, error as Problem);
 }
 
+export type EntraStartCheck =
+  | { ok: true; redirectUrl: string }
+  | { ok: false; message: string };
+
+/**
+ * Consulta `/auth/entra/start` sem tirar a pessoa da tela de entrada (`redirect: "manual"`):
+ * só libera a navegação quando o servidor responde com redirecionamento para a Microsoft.
+ */
+export async function checkEntraStart(tenant: string): Promise<EntraStartCheck> {
+  const url = `${API_URL}/auth/entra/start?tenant=${encodeURIComponent(tenant.trim())}`;
+  try {
+    const response = await fetch(url, { credentials: "include", redirect: "manual" });
+    if (isEntraRedirect(response)) {
+      return { ok: true, redirectUrl: url };
+    }
+    let problem: unknown;
+    try {
+      problem = await response.json();
+    } catch {
+      problem = undefined;
+    }
+    return {
+      ok: false,
+      message: entraStartErrorMessage(response.status, response.headers.get("Retry-After"), problem),
+    };
+  } catch {
+    return {
+      ok: false,
+      message: "Não foi possível falar com o servidor. Verifique sua conexão e tente de novo.",
+    };
+  }
+}
+
 export function authErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401) return "E-mail ou senha incorretos. Confira e tente de novo, ou clique em \"Esqueci minha senha\".";
     if (error.status === 410) return "Este link expirou ou já foi utilizado. Solicite um novo link.";
-    if (error.status === 429) return "Muitas tentativas. Aguarde alguns minutos antes de tentar novamente.";
+    if (error.status === 429) return rateLimitMessage(error.retryAfterSeconds, error.problem?.detail);
     if (error.status === 403) return "Você não tem permissão para concluir esta ação.";
     return "Algo deu errado. Tente de novo; se continuar, avise o suporte.";
   }

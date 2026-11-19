@@ -7,7 +7,7 @@ import { bootstrapQueryOptions } from "../../../lib/auth";
 import { isCompanyAdmin } from "../../../lib/access-projection";
 import { ignore } from "../../../lib/ignore";
 import { setupApi } from "../../../lib/ops/setup-api";
-import { unwrap, useBusinessContext } from "../../shared/api";
+import { unwrap, useBusinessContext, type Nonconformity } from "../../shared/api";
 import { canOperateOrders, osIdFromTab, osTabValue } from "./os-logic";
 import { configuredCategoryOptions } from "./os-workshop-logic";
 
@@ -87,9 +87,38 @@ export function useOsLevels() {
   });
 }
 
+const NC_PAGE_LIMIT = 200;
+const NC_MAX_PAGES = 5;
+
+/** Não conformidades abertas do ativo escolhido, filtradas direto na rota `/nonconformities`. */
+export function useOpenVehicleNcs(vehicleId: string | undefined) {
+  const { tenantId } = useBusinessContext();
+  return useQuery({
+    queryKey: ["os-vehicle-ncs", tenantId, vehicleId],
+    enabled: Boolean(vehicleId),
+    staleTime: 30_000,
+    queryFn: async (): Promise<Nonconformity[]> => {
+      if (!vehicleId) return [];
+      const items: Nonconformity[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < NC_MAX_PAGES; page += 1) {
+        const result = await unwrap(
+          api.GET("/nonconformities", {
+            params: { query: { vehicle_id: vehicleId, status: "open", limit: NC_PAGE_LIMIT, cursor } },
+          }),
+        );
+        items.push(...result.items);
+        if (!result.next_cursor) break;
+        cursor = result.next_cursor;
+      }
+      return items;
+    },
+  });
+}
+
 /** Qualquer mudança em uma O.S. atualiza detalhe, quadro, lista de Serviços e ficha do ativo. */
 export function invalidateOrders(queryClient: QueryClient): void {
-  for (const key of ["os-detail", "os-workshop", "ops-boards", "servicos", "os-by-vehicle", "os-by-checklist"]) {
+  for (const key of ["os-detail", "os-workshop", "ops-boards", "servicos", "os-by-vehicle", "os-by-checklist", "os-vehicle-ncs"]) {
     void queryClient.invalidateQueries({ queryKey: [key] });
   }
 }

@@ -18,7 +18,7 @@ import { notify } from "../../shared/notify";
 import { ErrorState, formatDate, formatDateTime } from "../../shared/states";
 import { useActiveTenantName, useActiveUsers, useInvalidateOrders, useOsAccess, useOsCategories, useOsLevels } from "./os-data";
 import {
-  APPOINTMENT_ACTIVE_STATUSES, APPOINTMENT_BADGE_LABELS, appointmentDates, orderMarks, COMPLEXITY_LABELS, COMPLEXITY_OPTIONS,
+  APPOINTMENT_ACTIVE_STATUSES, APPOINTMENT_BADGE_LABELS, appointmentDates, orderDetailMetrics, orderMarks, COMPLEXITY_LABELS, COMPLEXITY_OPTIONS,
   criticalityLabel, CRITICALITY_OPTIONS, formatElapsed, groupAppointments, historyKindLabel, historyValueLabel, KIND_LABELS, LINK_QUESTION,
   newAppointmentLabel, NO_COMPLEXITY_LABEL, NO_CRITICALITY_LABEL, orderIsClosed, ORIGIN_LABELS, osErrorMessage, SOS_HELP, STEP_LABELS,
   validateAppointmentDraft,
@@ -173,6 +173,7 @@ function LevelText({ label, color }: { label: string; color?: string }) {
 
 function OrderHeader({ order }: { order: ServiceOrderItem }) {
   const marks = orderMarks(order);
+  const metrics = orderDetailMetrics(order);
   const levels = useOsLevels().data;
   const criticality = levelDisplay(levels?.criticalities, order.criticality, criticalityLabel(order.criticality));
   const complexity = levelDisplay(levels?.complexities, order.complexity, order.complexity ? COMPLEXITY_LABELS[order.complexity] : NO_COMPLEXITY_LABEL);
@@ -186,6 +187,7 @@ function OrderHeader({ order }: { order: ServiceOrderItem }) {
     <HeaderCell label="ABERTA EM"><time dateTime={order.started_at}>{formatDateTime(order.started_at)}</time></HeaderCell>
     <HeaderCell label="RESPONSÁVEIS"><span className="block">Responsável: {order.responsible_name || "Não definido"}</span><span className="block">Executor: {order.executor_name || "Não definido"}</span></HeaderCell>
     <HeaderCell label="CATEGORIAS">{order.categories.length > 0 ? <span className="flex flex-wrap gap-1">{order.categories.map((category) => <Badge key={category} variant="outline">{category}</Badge>)}</span> : "Sem categoria"}</HeaderCell>
+    {metrics.map((metric) => <HeaderCell key={metric.key} label={metric.label}><span className="font-mono tabular-nums">{metric.value}</span></HeaderCell>)}
   </dl>;
 }
 

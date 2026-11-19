@@ -190,7 +190,9 @@ limit sqlc.arg(lim);
 -- (o sqlc não expande RETURNS TABLE de funções: alias de colunas + casts
 -- explícitos; estados nullable viram booleanos calculados)
 -- name: AuthLookup :one
-select t.user_id::uuid as user_id, t.password_hash::text as password_hash, t.status::text as status
+-- password_hash vem nulo para quem só tem convite pendente ou só entra pelo SSO; sem o coalesce o Scan
+-- em string estourava e o login com esse e-mail respondia 500 (achado ao corrigir o D-023).
+select t.user_id::uuid as user_id, coalesce(t.password_hash, '')::text as password_hash, t.status::text as status
 from auth_lookup($1::citext) as t(user_id, password_hash, status);
 
 -- name: AuthLookupRefresh :one

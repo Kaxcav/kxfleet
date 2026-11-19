@@ -22,13 +22,21 @@ import {
   SelectValue,
   Skeleton,
 } from "ui";
-import { api } from "../../lib/api";
-import { opsApi, type Department as OrgDepartment, type Sector as OrgSector } from "../../lib/ops-api";
+import { ApiError, api } from "../../lib/api";
+import {
+  BR_STATES,
+  formatUnitAddress,
+  parseUnitAddress,
+  validateCnpj,
+  validateUnitAddressParts,
+} from "../../lib/br-validators";
+import { OpsHttpError, opsApi, type Department as OrgDepartment, type Sector as OrgSector } from "../../lib/ops-api";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import {
   EnterpriseExcelGrid,
   type EnterpriseExcelGridColumn,
 } from "../shared/enterprise-excel-grid";
+import { friendlyError } from "../shared/errors";
 import { MISSING_VALUE } from "../shared/labels";
 import { notify } from "../shared/notify";
 import { ErrorState, PageHeader } from "../shared/states";
@@ -71,6 +79,24 @@ const TIMEZONE_OPTIONS: { value: string; label: string }[] = [
 ];
 function timezoneLabel(value: string): string {
   return TIMEZONE_OPTIONS.find((option) => option.value === value)?.label ?? value;
+}
+
+const NO_UF = "none";
+
+function cadastroErrorMessage(error: unknown, fallback: string): string {
+  if (
+    error instanceof OpsHttpError &&
+    [400, 403, 404, 409, 422].includes(error.status) &&
+    error.message.trim() !== "" &&
+    !/^HTTP \d+$/.test(error.message) &&
+    !error.message.startsWith("ops:")
+  ) {
+    return error.message;
+  }
+  if (error instanceof OpsHttpError) {
+    return friendlyError(new ApiError(error.status), { fallback });
+  }
+  return friendlyError(error, { fallback, keepDetail: true });
 }
 
 const initialUnitForm: UnitForm = {
@@ -133,10 +159,11 @@ export function UnidadesPage() {
 
   const saveUnit = useMutation({
     mutationFn: (input: UnitForm) => {
+      const address = formatUnitAddress(input.city, input.state);
       const body = {
         name: input.name.trim(),
         code: input.code.trim().toUpperCase(),
-        address: `${input.city.trim()} - ${input.state.trim().toUpperCase()}`,
+        ...(address ? { address } : {}),
         timezone: input.timezone.trim(),
       };
       if (editingUnit) {
@@ -154,7 +181,7 @@ export function UnidadesPage() {
       void queryClient.invalidateQueries({ queryKey: ["units"] });
       void queryClient.invalidateQueries({ queryKey: ["bootstrap"] });
     },
-    onError: (error) => notify.error(error, "Não foi possível salvar a filial."),
+    onError: (error) => notify.errorText(cadastroErrorMessage(error, "Não foi possível salvar a filial.")),
   });
 
   const openCreateUnit = () => {
@@ -164,14 +191,13 @@ export function UnidadesPage() {
   };
 
   const openEditUnit = (unit: Unit) => {
-    const address = unit.address ?? "";
-    const stateMatch = address.match(/\s+-\s+([A-Za-z]{2})$/);
+    const { city, state } = parseUnitAddress(unit.address);
     setEditingUnit(unit);
     setUnitForm({
       name: unit.name,
       code: unit.code,
-      city: stateMatch?.index !== undefined ? address.slice(0, stateMatch.index) : address,
-      state: stateMatch?.[1]?.toUpperCase() ?? "",
+      city,
+      state,
       timezone: unit.timezone,
     });
     setOpenUnitModal(true);
@@ -179,6 +205,22 @@ export function UnidadesPage() {
 
   const submitUnit = (event: FormEvent) => {
     event.preventDefault();
+    if (unitForm.name.trim().length < 2) {
+      notify.errorText("Informe o nome da filial (pelo menos 2 caracteres).");
+      return;
+    }
+    if (unitForm.code.trim().length < 2) {
+      notify.errorText("Informe o código da filial (pelo menos 2 caracteres).");
+      return;
+    }
+    const addressRequired = !editingUnit || Boolean((editingUnit.address ?? "").trim());
+    const addressProblem = validateUnitAddressParts(unitForm.city, unitForm.state, {
+      required: addressRequired,
+    });
+    if (addressProblem) {
+      notify.errorText(addressProblem);
+      return;
+    }
     saveUnit.mutate(unitForm);
   };
 
@@ -200,22 +242,30 @@ export function UnidadesPage() {
   const createCompany = useMutation({
     mutationFn: (payload: Parameters<typeof opsApi.createCompany>[0]) => opsApi.createCompany(payload),
     onSuccess: (company) => { void invalidateOrg(); setCompanyForm((prev) => ({ ...prev, name: "", cnpj: "" })); notify.success(`Empresa ${company.name} cadastrada.`); },
-    onError: (error) => notify.error(error, "Não foi possível cadastrar a empresa."),
+    onError: (error) => notify.errorText(cadastroErrorMessage(error, "Não foi possível cadastrar a empresa.")),
   });
   const createDepartment = useMutation({
     mutationFn: (payload: Parameters<typeof opsApi.createDepartment>[0]) => opsApi.createDepartment(payload),
     onSuccess: (dept) => { void invalidateOrg(); setDeptForm((prev) => ({ ...prev, name: "", code: "", managerName: "" })); notify.success(`Departamento ${dept.name} cadastrado.`); },
-    onError: (error) => notify.error(error, "Não foi possível cadastrar o departamento."),
+    onError: (error) => notify.errorText(cadastroErrorMessage(error, "Não foi possível cadastrar o departamento.")),
   });
   const createSector = useMutation({
     mutationFn: (payload: Parameters<typeof opsApi.createSector>[0]) => opsApi.createSector(payload),
     onSuccess: (sector) => { void invalidateOrg(); setSectorForm((prev) => ({ ...prev, name: "", code: "" })); notify.success(`Setor ${sector.name} cadastrado.`); },
-    onError: (error) => notify.error(error, "Não foi possível cadastrar o setor."),
+    onError: (error) => notify.errorText(cadastroErrorMessage(error, "Não foi possível cadastrar o setor.")),
   });
 
   const handleCreateCompany = (e: FormEvent) => {
     e.preventDefault();
-    if (!companyForm.name.trim()) return;
+    if (!companyForm.name.trim()) {
+      notify.errorText("Informe o nome da empresa.");
+      return;
+    }
+    const cnpjProblem = validateCnpj(companyForm.cnpj, { required: true });
+    if (cnpjProblem) {
+      notify.errorText(cnpjProblem);
+      return;
+    }
     createCompany.mutate({
       name: companyForm.name.trim(),
       trade_name: companyForm.tradeName.trim(),
@@ -831,13 +881,13 @@ export function UnidadesPage() {
                 }
               />
             </div>
-            <div className="grid gap-4 sm:grid-cols-[1fr_100px]">
+            <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
               <div>
                 <Label htmlFor="unit-city">Cidade</Label>
                 <Input
                   id="unit-city"
                   className="mt-2"
-                  required
+                  required={!editingUnit || Boolean((editingUnit.address ?? "").trim()) || Boolean(unitForm.state)}
                   value={unitForm.city}
                   onChange={(event) =>
                     setUnitForm((current) => ({ ...current, city: event.target.value }))
@@ -846,20 +896,32 @@ export function UnidadesPage() {
               </div>
               <div>
                 <Label htmlFor="unit-state">Estado (UF)</Label>
-                <Input
-                  id="unit-state"
-                  className="mt-2 uppercase"
-                  required
-                  minLength={2}
-                  maxLength={2}
-                  value={unitForm.state}
-                  onChange={(event) =>
+                <Select
+                  value={
+                    unitForm.state ||
+                    (editingUnit && !(editingUnit.address ?? "").trim() && !unitForm.city.trim() ? NO_UF : "")
+                  }
+                  onValueChange={(value) =>
                     setUnitForm((current) => ({
                       ...current,
-                      state: event.target.value.toUpperCase(),
+                      state: value === NO_UF ? "" : value,
                     }))
                   }
-                />
+                >
+                  <SelectTrigger id="unit-state" className="mt-2">
+                    <SelectValue placeholder="UF" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {editingUnit && !(editingUnit.address ?? "").trim() && !unitForm.city.trim() ? (
+                      <SelectItem value={NO_UF}>Não informado</SelectItem>
+                    ) : null}
+                    {BR_STATES.map((uf) => (
+                      <SelectItem key={uf} value={uf}>
+                        {uf}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
             <div>

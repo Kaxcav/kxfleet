@@ -40,10 +40,13 @@ describe("formatação e desconto", () => {
     expect(reaisToField(100)).toBe("100,00");
     expect(reaisToField(0)).toBe("");
   });
-  it("desconto por item arredonda ao centavo", () => {
+  it("desconto por item arredonda ao centavo e nunca devolve negativo", () => {
     expect(netCents(20000, 10)).toBe(18000);
     expect(netCents(10001, 10)).toBe(9001);
     expect(netCents(5000, 0)).toBe(5000);
     expect(netCents(5000, 100)).toBe(0);
+    expect(netCents(327700, 150)).toBe(0);
+    expect(netCents(5000, -20)).toBe(5000);
+    expect(netCents(-500, 10)).toBe(0);
   });
 });

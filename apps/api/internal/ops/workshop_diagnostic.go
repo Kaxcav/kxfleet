@@ -87,6 +87,8 @@ func normalizeItems(list []DiagnosticItemInput, kind, label string, strict bool)
 				return nil, friendly(label + ": " + err.Error())
 			}
 			switch {
+			case in.Quantity < 0:
+				return nil, friendly(fmt.Sprintf("%s: a quantidade de «%s» não pode ser negativa.", label, desc))
 			case in.Quantity < 1 && strict:
 				return nil, friendly(fmt.Sprintf("%s: informe a quantidade de «%s».", label, desc))
 			case in.Quantity > wsMaxQuantity:
@@ -130,10 +132,36 @@ func normalizeConditions(discount float64, payDays *int) (int, *int, error) {
 	if err != nil {
 		return 0, nil, err
 	}
+	if bp < 0 || bp > 10000 {
+		return 0, nil, friendly("O desconto deve ficar entre 0 e 100%.")
+	}
 	if payDays != nil && (*payDays < 0 || *payDays > 365) {
 		return 0, nil, friendly("O prazo de pagamento deve ficar entre 0 e 365 dias.")
 	}
 	return bp, payDays, nil
+}
+
+// validateQuoteTotals confere o bruto e o líquido da proposta e garante que nenhum total saia negativo.
+func validateQuoteTotals(items []normItem, bp int) (gross, net int64, err error) {
+	if bp < 0 || bp > 10000 {
+		return 0, 0, friendly("O desconto deve ficar entre 0 e 100%.")
+	}
+	for _, it := range items {
+		if it.Qty < 0 || it.PriceCents < 0 {
+			return 0, 0, friendly("O valor total do orçamento não pode ser negativo.")
+		}
+		itemGross := int64(it.Qty) * it.PriceCents
+		itemNet := netCents(itemGross, bp)
+		if itemGross < 0 || itemNet < 0 {
+			return 0, 0, friendly("O valor total do orçamento não pode ser negativo.")
+		}
+		gross += itemGross
+		net += itemNet
+	}
+	if gross < 0 || net < 0 {
+		return 0, 0, friendly("O valor total do orçamento não pode ser negativo.")
+	}
+	return gross, net, nil
 }
 
 func normalizeDiagnostic(in *DiagnosticInput, strict bool) (*normDiag, error) {
@@ -145,6 +173,7 @@ func normalizeDiagnostic(in *DiagnosticInput, strict bool) (*normDiag, error) {
 	if nd.BP, nd.PayDays, err = normalizeConditions(in.DiscountPercent, in.PaymentTermDays); err != nil {
 		return nil, err
 	}
+	var allItems []normItem
 	seen := map[string]bool{}
 	for i, a := range in.Appointments {
 		label := fmt.Sprintf("Apontamento %d", i+1)
@@ -187,8 +216,12 @@ func normalizeDiagnostic(in *DiagnosticInput, strict bool) (*normDiag, error) {
 				}
 			}
 		}
+		allItems = append(allItems, na.Items...)
 		na.Evidence = a.EvidenceUploadIDs
 		nd.Appts = append(nd.Appts, na)
+	}
+	if _, _, err := validateQuoteTotals(allItems, nd.BP); err != nil {
+		return nil, err
 	}
 	nd.QuoteFileID = strings.TrimSpace(in.ExternalQuoteUploadID)
 	return nd, nil

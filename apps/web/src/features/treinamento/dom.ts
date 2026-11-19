@@ -2,7 +2,7 @@
  * Leitura da página (DOM) para o treinamento: achar o elemento do passo, saber se a tela está pronta,
  * se há diálogo aberto e se a pessoa está digitando. Nada aqui lança erro: seletor inválido = sem elemento.
  */
-import { pageStateFromSignals } from "./rules";
+import { isBlockingOverlay, pageStateFromSignals } from "./rules";
 import type { PageState, TourAnchor } from "./types";
 
 /** Marca do próprio balão: ele nunca conta como "diálogo aberto". */
@@ -51,11 +51,34 @@ export function readPageState(): PageState {
   });
 }
 
+const DIALOG_SELECTOR = [
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[role="menu"]',
+  "dialog[open]",
+  '[aria-modal="true"]',
+  '[data-slot="dialog-content"]',
+  '[data-slot="sheet-content"]',
+  '[data-slot="drawer-content"]',
+].join(", ");
+
 /** Diálogo, gaveta ou menu aberto (fora o balão do treinamento). */
 export function isDialogOpen(): boolean {
-  return queryAll('[role="dialog"], [role="alertdialog"], [role="menu"]').some(
-    (element) => !element.closest(`[${BALLOON_ATTRIBUTE}]`) && isElementVisible(element),
-  );
+  return queryAll(DIALOG_SELECTOR).some((element) => {
+    if (!(element instanceof HTMLElement) || !element.isConnected) return false;
+    const style = window.getComputedStyle(element);
+    const rect = element.getBoundingClientRect();
+    return isBlockingOverlay({
+      insideBalloon: element.closest(`[${BALLOON_ATTRIBUTE}]`) !== null,
+      dataState: element.getAttribute("data-state"),
+      hidden: element.hasAttribute("hidden"),
+      ariaHidden: element.getAttribute("aria-hidden") === "true",
+      isDialogTagOpen: element.tagName === "DIALOG" && element.hasAttribute("open"),
+      displayNone: style.display === "none",
+      visibilityHidden: style.visibility === "hidden",
+      hasBox: element.getClientRects().length > 0 && rect.width > 0 && rect.height > 0,
+    });
+  });
 }
 
 /** Foco em campo de digitação: não interrompa quem está escrevendo. */

@@ -668,6 +668,63 @@ type errItemRejected struct {
 
 func (e *errItemRejected) Unwrap() error { return e.errSubmitRejected }
 
+// ValidResponderPhone valida um telefone brasileiro não vazio: 10 ou 11 dígitos com DDD,
+// aceitando parênteses no DDD, espaço, hífen e o prefixo +55.
+func ValidResponderPhone(raw string) bool {
+	s := strings.TrimSpace(raw)
+	if s == "" || len([]rune(s)) > formLinkMaxPhoneLen {
+		return false
+	}
+	if strings.HasPrefix(s, "+") {
+		if !strings.HasPrefix(s, "+55") {
+			return false
+		}
+		s = strings.TrimPrefix(s[3:], "-")
+		s = strings.TrimSpace(s)
+	}
+	if s == "" || strings.HasPrefix(s, "-") || strings.HasSuffix(s, "-") || strings.Contains(s, "--") {
+		return false
+	}
+	openCount, closeCount := 0, 0
+	digits := make([]byte, 0, 11)
+	for _, r := range s {
+		switch {
+		case r >= '0' && r <= '9':
+			digits = append(digits, byte(r))
+		case r == ' ' || r == '-':
+		case r == '(':
+			openCount++
+		case r == ')':
+			closeCount++
+		default:
+			return false
+		}
+	}
+	if openCount != closeCount || openCount > 1 {
+		return false
+	}
+	if openCount == 1 {
+		if !strings.HasPrefix(s, "(") {
+			return false
+		}
+		closeIdx := strings.IndexByte(s, ')')
+		inside := strings.TrimSpace(s[1:closeIdx])
+		if len(inside) != 2 || inside[0] < '1' || inside[0] > '9' || inside[1] < '1' || inside[1] > '9' {
+			return false
+		}
+	}
+	if len(digits) != 10 && len(digits) != 11 {
+		return false
+	}
+	if digits[0] < '1' || digits[0] > '9' || digits[1] < '1' || digits[1] > '9' {
+		return false
+	}
+	if len(digits) == 11 {
+		return digits[2] == '9'
+	}
+	return digits[2] >= '1' && digits[2] <= '9'
+}
+
 // ValidateSubmitBody confere o que não depende do banco (pura): tamanhos e quem respondeu.
 func ValidateSubmitBody(b *SubmitBody) error {
 	var errs []genapi.FieldError
@@ -688,8 +745,8 @@ func ValidateSubmitBody(b *SubmitBody) error {
 			b.Responder.Email = e
 		}
 	}
-	if len(b.Responder.Phone) > formLinkMaxPhoneLen {
-		add("responder.phone", fmt.Sprintf("telefone aceita até %d caracteres", formLinkMaxPhoneLen))
+	if b.Responder.Phone != "" && !ValidResponderPhone(b.Responder.Phone) {
+		add("responder.phone", "Informe um telefone com DDD, por exemplo (11) 91234-5678.")
 	}
 	if len(b.Items) > formLinkMaxItems {
 		add("items", fmt.Sprintf("informe no máximo %d itens", formLinkMaxItems))

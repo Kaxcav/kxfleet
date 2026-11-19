@@ -9,14 +9,17 @@ import { api } from "../../../lib/api";
 import { bootstrapQueryOptions } from "../../../lib/auth";
 import { unwrap, type Schema } from "../../shared/api";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
+import { friendlyError } from "../../shared/errors";
 import { plural } from "../../shared/labels";
 import { notify } from "../../shared/notify";
-import { formatDateTime, PageHeader } from "../../shared/states";
+import { formatDateTime } from "../../shared/states";
 import { TOUR } from "../../treinamento/tour-ids";
 import { autoCodeFor } from "./codes";
 import { BulkAddDialog } from "./bulk-add-dialog";
 import { addBulkItems } from "./bulk-add";
+import { EditorHeader } from "./editor-header";
 import { SectionCard } from "./section-card";
+import { releaseLock, tryAcquireLock } from "./single-flight";
 import { useLocalDraft } from "./use-local-draft";
 import { changeItemType, draftSaveMessage, flatItems, fromSchema, itemsBefore, jumpTargetsAfter, listProblems, newItem, newSection, patchConfig, patchItem, rewriteCodeReferences, sanitizeJumps, toSchema } from "./schema";
 import { SettingsPanel } from "./settings-panel";
@@ -203,6 +206,8 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
     addItem: (sectionId) => commit(sections.map((section) => (section.id === sectionId ? { ...section, items: [...section.items, newItem()] } : section))),
   };
 
+  const [saving, setSaving] = useState(false);
+  const saveLockRef = useRef(false);
   const save = useMutation({
     mutationFn: async (publishAfterSaving: boolean) => {
       const saved = await unwrap(api.PATCH("/templates/{id}/versions/{v}", { params: { path: { id: templateId, v: draft.version } }, body: toSchema({ extras, sections }) }));
@@ -221,9 +226,24 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
     },
     onError: (error, publishAfterSaving) => {
       setPublishOpen(false);
-      notify.error(error, publishAfterSaving ? "Não foi possível publicar o formulário. Nada foi publicado; tente de novo." : "Não foi possível salvar o rascunho. Tente de novo.");
+      const fallback = publishAfterSaving ? "Não foi possível publicar o formulário. Nada foi publicado; tente de novo." : "Não foi possível salvar o rascunho. Tente de novo.";
+      notify.errorText(friendlyError(error, { fallback, keepDetail: true }));
     },
   });
+  const isSaving = saving || save.isPending;
+  const triggerSave = (publishAfterSaving: boolean) => {
+    if (!editable) return;
+    if (publishAfterSaving && pendingCount > 0) return;
+    if (!publishAfterSaving && (Boolean(saveBlocker) || !dirty)) return;
+    if (!tryAcquireLock(saveLockRef)) return;
+    setSaving(true);
+    save.mutate(publishAfterSaving, {
+      onSettled: () => {
+        releaseLock(saveLockRef);
+        setSaving(false);
+      },
+    });
+  };
 
   const dragEnd = ({ active, over }: DragEndEvent) => {
     if (!editable || !over || active.id === over.id) return;
@@ -264,7 +284,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
 
   return <div>
     <Button variant="ghost" size="sm" className="mb-3" asChild><Link to="/cadastros/templates"><ArrowLeft aria-hidden="true" />Voltar para formulários</Link></Button>
-    <PageHeader title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<div className="flex flex-wrap gap-2" data-tour={TOUR.editorAcoes}>{extraActions}{editable ? <><Button variant="outline" disabled={save.isPending || Boolean(saveBlocker) || !dirty} onClick={() => save.mutate(false)}><Save aria-hidden="true" />{save.isPending ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={save.isPending || pendingCount > 0} onClick={() => setPublishOpen(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</div>} />
+    <EditorHeader title={templateName} description={editable ? `Rascunho da versão ${draft.version} · arraste os controles para reordenar seções e itens.` : `Versão ${draft.version} (${versionStatus === "published" ? "publicada" : versionStatus === "draft" ? "rascunho" : "substituída"}) · somente leitura.`} actions={<div className="flex flex-wrap gap-2" data-tour={TOUR.editorAcoes}>{extraActions}{editable ? <><Button variant="outline" disabled={isSaving || Boolean(saveBlocker) || !dirty} onClick={() => triggerSave(false)}><Save aria-hidden="true" />{isSaving ? "Salvando…" : "Salvar rascunho"}</Button><Button disabled={isSaving || pendingCount > 0} onClick={() => setPublishOpen(true)}><Send aria-hidden="true" />Salvar e publicar</Button></> : canCreateDraft ? <Button onClick={onNewDraft} disabled={creatingNext}><Plus aria-hidden="true" />{creatingNext ? "Criando…" : "Criar próximo rascunho"}</Button> : null}</div>} />
 
     <div className="mb-6 max-w-sm">
       <Card className="border-status-ok/30 bg-status-ok/10" data-tour={TOUR.editorProtegidas}><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs font-semibold">Questões protegidas</p><p className="mt-1 font-mono text-2xl font-bold">{confidentialCount} de {totalItems}</p></div><ShieldCheck className="size-8 text-status-ok opacity-80" aria-hidden="true" /></CardContent></Card>
@@ -287,7 +307,7 @@ export function EditorWorkspace({ templateId, templateName, draft, categories, c
       </TabsContent>
     </Tabs>
 
-    <ConfirmDialog open={publishOpen} onOpenChange={(open) => { if (!save.isPending) setPublishOpen(open); }} title={`Publicar a versão ${draft.version} para todos os motoristas?`} description="Passa a valer no aplicativo na próxima vez que ele sincronizar; quem já estiver preenchendo continua na versão anterior." confirmLabel="Publicar" tone="default" pending={save.isPending} onConfirm={() => save.mutate(true)} />
+    <ConfirmDialog open={publishOpen} onOpenChange={(open) => { if (!isSaving) setPublishOpen(open); }} title={`Publicar a versão ${draft.version} para todos os motoristas?`} description="Passa a valer no aplicativo na próxima vez que ele sincronizar; quem já estiver preenchendo continua na versão anterior." confirmLabel="Publicar" tone="default" pending={isSaving} onConfirm={() => triggerSave(true)} />
     <BulkAddDialog
       open={Boolean(bulkSection)}
       sectionName={bulkSection?.label.trim() || bulkSection?.code || "sem nome"}

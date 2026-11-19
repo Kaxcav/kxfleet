@@ -40,3 +40,28 @@ export function realizedText(count: number | undefined): string {
 
 /** Palavra digitada para confirmar o arquivamento. */
 export const ARCHIVE_WORD = "ARQUIVAR";
+
+export const MIN_TEMPLATE_NAME_LENGTH = 3;
+export const MAX_TEMPLATE_NAME_LENGTH = 120;
+
+/** Contagem de caracteres em pontos de código Unicode (igual a `[]rune` no servidor). */
+export function templateNameLength(value: string): number {
+  return [...value].length;
+}
+
+/** Erro de validação do nome do formulário na criação (`undefined` quando válido). */
+export function templateNameError(raw: string): string | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return "Informe o nome do formulário.";
+  if (templateNameLength(trimmed) < MIN_TEMPLATE_NAME_LENGTH) {
+    return `O nome do formulário precisa ter pelo menos ${MIN_TEMPLATE_NAME_LENGTH} caracteres.`;
+  }
+  if (templateNameLength(trimmed) > MAX_TEMPLATE_NAME_LENGTH || templateNameLength(raw) > MAX_TEMPLATE_NAME_LENGTH) {
+    return `O nome do formulário pode ter no máximo ${MAX_TEMPLATE_NAME_LENGTH} caracteres.`;
+  }
+  return undefined;
+}
+
+export function canSubmitTemplateName(raw: string): boolean {
+  return templateNameError(raw) === undefined;
+}

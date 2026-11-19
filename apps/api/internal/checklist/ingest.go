@@ -812,6 +812,17 @@ func (s *Service) insertChecklistServiceOrder(ctx context.Context, tx pgx.Tx, q 
 			return "", fmt.Errorf("ingest: gravar apontamento da O.S.: %w", err)
 		}
 	}
+	// deixa cada NC de apontamento reprovado ligada à O.S. e "in_progress" na mesma tx,
+	// igual ao caminho manual (POST /nonconformities/{id}/work-order)
+	for _, ncID := range autoServiceOrderNCIDs(plan.Appointments, ncByItem) {
+		if _, err := q.LinkNonconformityWorkOrder(ctx, dbgen.LinkNonconformityWorkOrderParams{
+			ID: ncID, WorkOrderID: &so.ID,
+		}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			// sem linha = a NC já foi ligada a outra O.S. (ou já não está aberta): nada a fazer, e o
+			// envio do checklist não pode falhar por isso
+			return "", fmt.Errorf("ingest: vincular NC à O.S. automática: %w", err)
+		}
+	}
 	if err := q.InsertServiceOrderHistory(ctx, dbgen.InsertServiceOrderHistoryParams{
 		TenantID: tenantID, ServiceOrderID: so.ID, Kind: "created", ToValue: pgTxt("open"),
 		Detail: pgTxt("Aberta a partir de um checklist"), ActorUserID: who.inspector(),

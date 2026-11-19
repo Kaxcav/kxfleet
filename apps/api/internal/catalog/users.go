@@ -101,33 +101,244 @@ func validateMembershipInputs(ctx context.Context, q *dbgen.Queries, tenantID uu
 		switch m.ScopeType {
 		case genapi.ScopeTypeTenant:
 			if m.ScopeId != tenantID {
-				return fieldErr(field+".scope_id", "scope tenant deve ser o tenant ativo")
+				return fieldErr(field+".scope_id", "O acesso da empresa deve apontar para a empresa atual.")
 			}
 		case genapi.ScopeTypeUnit:
 			if _, err := q.GetUnit(ctx, m.ScopeId); errors.Is(err, pgx.ErrNoRows) {
-				return fieldErr(field+".scope_id", "unidade não encontrada no tenant")
+				return fieldErr(field+".scope_id", "A filial escolhida não foi encontrada nesta empresa.")
 			} else if err != nil {
 				return fmt.Errorf("memberships: validar unidade: %w", err)
 			}
 		default:
-			return fieldErr(field+".scope_type", "scope_type deve ser tenant ou unit")
+			return fieldErr(field+".scope_type", "Escolha se o acesso vale para toda a empresa ou para uma filial específica.")
 		}
 		if m.Role == genapi.MembershipRolePartnerAdmin {
-			return fieldErr(field+".role", "partner_admin não é atribuído por esta rota")
+			return fieldErr(field+".role", "O perfil Administrador do parceiro não pode ser atribuído por esta tela.")
 		}
 	}
 	return nil
 }
 
+type invitePayloadMembership struct {
+	ScopeType string    `json:"scope_type"`
+	ScopeID   uuid.UUID `json:"scope_id"`
+	TenantID  uuid.UUID `json:"tenant_id"`
+	Role      string    `json:"role"`
+}
+
 // invitePayload — jsonb de auth_tokens.payload dos convites (Parte 8.3);
 // o AcceptInvite da Etapa 3 materializa essas memberships.
 type invitePayload struct {
-	Memberships []struct {
-		ScopeType string    `json:"scope_type"`
-		ScopeID   uuid.UUID `json:"scope_id"`
-		TenantID  uuid.UUID `json:"tenant_id"`
-		Role      string    `json:"role"`
-	} `json:"memberships"`
+	Memberships []invitePayloadMembership `json:"memberships"`
+}
+
+// userHasCredentials informa se o usuário já possui credencial ativa (senha ou
+// vínculo SSO). Contas criadas por convite ficam com auth = '{}' até o aceite.
+func userHasCredentials(authJSON []byte) bool {
+	if len(authJSON) == 0 {
+		return false
+	}
+	var creds struct {
+		PasswordHash string `json:"password_hash"`
+		EntraOID     string `json:"entra_oid"`
+	}
+	if err := json.Unmarshal(authJSON, &creds); err != nil {
+		return false
+	}
+	return strings.TrimSpace(creds.PasswordHash) != "" || strings.TrimSpace(creds.EntraOID) != ""
+}
+
+// mergeInviteMemberships preserva os acessos de convites pendentes anteriores
+// na mesma empresa e acrescenta apenas os novos acessos, sem repetição.
+func mergeInviteMemberships(existingPayloads [][]byte, tenantID uuid.UUID, incoming []genapi.MembershipInput) invitePayload {
+	type membershipKey struct {
+		scopeType string
+		scopeID   uuid.UUID
+		tenantID  uuid.UUID
+		role      string
+	}
+	seen := make(map[membershipKey]struct{})
+	out := invitePayload{Memberships: make([]invitePayloadMembership, 0, len(incoming))}
+	add := func(m invitePayloadMembership) {
+		if m.ScopeType == "" || m.Role == "" || m.ScopeID == uuid.Nil {
+			return
+		}
+		k := membershipKey{scopeType: m.ScopeType, scopeID: m.ScopeID, tenantID: m.TenantID, role: m.Role}
+		if _, exists := seen[k]; exists {
+			return
+		}
+		seen[k] = struct{}{}
+		out.Memberships = append(out.Memberships, m)
+	}
+	for _, raw := range existingPayloads {
+		var prev invitePayload
+		if err := json.Unmarshal(raw, &prev); err != nil {
+			continue
+		}
+		for _, m := range prev.Memberships {
+			if m.TenantID == uuid.Nil {
+				m.TenantID = tenantID
+			}
+			add(m)
+		}
+	}
+	for _, m := range incoming {
+		add(invitePayloadMembership{
+			ScopeType: string(m.ScopeType),
+			ScopeID:   m.ScopeId,
+			TenantID:  tenantID,
+			Role:      string(m.Role),
+		})
+	}
+	return out
+}
+
+// lookupUserIDByEmail resolve o usuário globalmente via auth_lookup(citext).
+// Não usa dbgen.Queries.AuthLookup porque o código gerado faz Scan de
+// password_hash em string não anulável e falha quando auth->>'password_hash'
+// é NULL (usuário com convite pendente ou conta exclusivamente SSO).
+func lookupUserIDByEmail(ctx context.Context, db dbgen.DBTX, email string) (uuid.UUID, bool, error) {
+	var userID uuid.UUID
+	var passwordHash pgtype.Text
+	var status string
+	err := db.QueryRow(ctx,
+		`select t.user_id::uuid, t.password_hash::text, t.status::text
+		 from auth_lookup($1::citext) as t(user_id, password_hash, status)`,
+		email,
+	).Scan(&userID, &passwordHash, &status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, false, nil
+	}
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	return userID, true, nil
+}
+
+// inviteExistingOrPendingUser trata o reenvio quando o e-mail já consta em users:
+// se a conta já tem credencial, apenas acrescenta os novos acessos na empresa;
+// se o convite ainda está pendente, acumula os acessos novos e renova/reenvia o convite.
+func (h *API) inviteExistingOrPendingUser(
+	ctx context.Context,
+	p httpx.Principal,
+	userID uuid.UUID,
+	email string,
+	in *genapi.InviteUserRequest,
+) (genapi.InviteUserResponseObject, error) {
+	token, err := auth.OpaqueToken()
+	if err != nil {
+		return nil, fmt.Errorf("handler invite: token: %w", err)
+	}
+	sum := sha256.Sum256([]byte(token))
+
+	var user dbgen.User
+	var invited bool
+	var existingUser bool
+
+	err = h.svc.pools.WithRequestTx(ctx, kxdb.Scope{UserID: userID, TenantID: p.ActiveTenantID}, func(tx pgx.Tx) error {
+		q := dbgen.New(tx)
+		u, err := q.GetUser(ctx, userID)
+		if err != nil {
+			return fmt.Errorf("invite: usuário: %w", err)
+		}
+
+		if userHasCredentials(u.Auth) {
+			for _, m := range in.Memberships {
+				if err := q.EnsureMembership(ctx, ensureParams(userID, p.ActiveTenantID, m)); err != nil {
+					return fmt.Errorf("invite: membership: %w", err)
+				}
+			}
+			user = u
+			invited = false
+			existingUser = true
+			return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "catalog.user_invite", "user", u.ID,
+				map[string]any{"email": email, "existing_user": true}, remoteIP(ctx))
+		}
+
+		if in.Name != nil {
+			trimmedName := strings.TrimSpace(*in.Name)
+			if trimmedName != "" && trimmedName != u.Name {
+				if err := q.SetUserName(ctx, dbgen.SetUserNameParams{ID: userID, Name: trimmedName}); err != nil {
+					return fmt.Errorf("invite: atualizar nome: %w", err)
+				}
+				u.Name = trimmedName
+			}
+		}
+
+		rows, err := tx.Query(ctx,
+			`select payload from auth_tokens
+			 where user_id = $1 and kind = 'invite' and tenant_id = $2 and used_at is null
+			 order by created_at asc, id asc`,
+			userID, p.ActiveTenantID,
+		)
+		if err != nil {
+			return fmt.Errorf("invite: ler convites pendentes: %w", err)
+		}
+		var prevPayloads [][]byte
+		for rows.Next() {
+			var raw []byte
+			if err := rows.Scan(&raw); err != nil {
+				rows.Close()
+				return fmt.Errorf("invite: ler payload pendente: %w", err)
+			}
+			cp := make([]byte, len(raw))
+			copy(cp, raw)
+			prevPayloads = append(prevPayloads, cp)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return fmt.Errorf("invite: iterar convites pendentes: %w", err)
+		}
+
+		if _, err := tx.Exec(ctx,
+			`update auth_tokens set used_at = now()
+			 where user_id = $1 and kind = 'invite' and tenant_id = $2 and used_at is null`,
+			userID, p.ActiveTenantID,
+		); err != nil {
+			return fmt.Errorf("invite: invalidar convites anteriores: %w", err)
+		}
+
+		merged := mergeInviteMemberships(prevPayloads, p.ActiveTenantID, in.Memberships)
+		payloadJSON, err := json.Marshal(merged)
+		if err != nil {
+			return fmt.Errorf("invite: serializar payload: %w", err)
+		}
+
+		if _, err := q.CreateAuthToken(ctx, dbgen.CreateAuthTokenParams{
+			UserID:    userID,
+			Kind:      "invite",
+			TokenHash: sum[:],
+			TenantID:  &p.ActiveTenantID,
+			Payload:   payloadJSON,
+			ExpiresAt: pgtype.Timestamptz{Time: time.Now().Add(auth.InviteTokenTTL).UTC(), Valid: true},
+		}); err != nil {
+			return fmt.Errorf("invite: auth_token: %w", err)
+		}
+
+		if h.svc.mailQueue != nil {
+			link := h.svc.cfg.WebOrigin + "/convite/" + token
+			if err := h.svc.mailQueue.EnqueueEmail(ctx, tx, p.ActiveTenantID, userID,
+				"Convite para o HyperFleet",
+				fmt.Sprintf(`<p>Você foi convidado para o HyperFleet.</p><p><a href="%s">Criar sua conta</a> (válido por 7 dias).</p>`, link)); err != nil {
+				return fmt.Errorf("invite: enfileirar e-mail: %w", err)
+			}
+		}
+
+		user = u
+		invited = true
+		existingUser = false
+		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "catalog.user_invite", "user", u.ID,
+			map[string]any{"email": email, "existing_user": false, "resent": true}, remoteIP(ctx))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("handler invite: %w", err)
+	}
+	return genapi.InviteUser202JSONResponse{
+		Email:        openapi_types.Email(email),
+		Invited:      invited,
+		ExistingUser: existingUser,
+		User:         ptr(mapUser(user)),
+	}, nil
 }
 
 // InviteUser — POST /users (admin): convida por e-mail (202 sempre que a
@@ -148,10 +359,15 @@ func (h *API) InviteUser(ctx context.Context, request genapi.InviteUserRequestOb
 	if request.Body == nil || len(request.Body.Memberships) == 0 {
 		return genapi.InviteUser400ApplicationProblemPlusJSONResponse{
 			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
-				problemOf(fieldErr("memberships", "ao menos uma membership é obrigatória")))}, nil
+				problemOf(fieldErr("memberships", "Adicione pelo menos um perfil de acesso.")))}, nil
 	}
 	in := request.Body
 	email := strings.ToLower(strings.TrimSpace(string(in.Email)))
+	if email == "" {
+		return genapi.InviteUser400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
+				problemOf(fieldErr("email", "Informe um e-mail válido.")))}, nil
+	}
 
 	// valida escopos dentro de uma tx de leitura do tenant ativo
 	err := h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
@@ -168,38 +384,12 @@ func (h *API) InviteUser(ctx context.Context, request genapi.InviteUserRequestOb
 	}
 
 	// o e-mail é resolvido globalmente pela função security definer (6.2)
-	lookup, err := dbgen.New(h.svc.pools.API).AuthLookup(ctx, email)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	existingID, found, err := lookupUserIDByEmail(ctx, h.svc.pools.API, email)
+	if err != nil {
 		return nil, fmt.Errorf("handler invite: auth_lookup: %w", err)
 	}
-
-	if err == nil {
-		// e-mail já existe: só garante as memberships (idempotente), sem e-mail
-		var user dbgen.User
-		err := h.svc.pools.WithRequestTx(ctx, kxdb.Scope{UserID: lookup.UserID, TenantID: p.ActiveTenantID}, func(tx pgx.Tx) error {
-			q := dbgen.New(tx)
-			for _, m := range in.Memberships {
-				if err := q.EnsureMembership(ctx, ensureParams(lookup.UserID, p.ActiveTenantID, m)); err != nil {
-					return fmt.Errorf("invite: membership: %w", err)
-				}
-			}
-			u, err := q.GetUser(ctx, lookup.UserID)
-			if err != nil {
-				return fmt.Errorf("invite: usuário: %w", err)
-			}
-			user = u
-			return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "catalog.user_invite", "user", u.ID,
-				map[string]any{"email": email, "existing_user": true}, remoteIP(ctx))
-		})
-		if err != nil {
-			return nil, fmt.Errorf("handler invite: %w", err)
-		}
-		return genapi.InviteUser202JSONResponse{
-			Email:        openapi_types.Email(email),
-			Invited:      false,
-			ExistingUser: true,
-			User:         ptr(mapUser(user)),
-		}, nil
+	if found {
+		return h.inviteExistingOrPendingUser(ctx, p, existingID, email, in)
 	}
 
 	// e-mail novo: cria o usuário pendente + token de convite e envia o link
@@ -217,15 +407,7 @@ func (h *API) InviteUser(ctx context.Context, request genapi.InviteUserRequestOb
 	if err != nil {
 		return nil, fmt.Errorf("handler invite: token: %w", err)
 	}
-	var payload invitePayload
-	for _, m := range in.Memberships {
-		payload.Memberships = append(payload.Memberships, struct {
-			ScopeType string    `json:"scope_type"`
-			ScopeID   uuid.UUID `json:"scope_id"`
-			TenantID  uuid.UUID `json:"tenant_id"`
-			Role      string    `json:"role"`
-		}{ScopeType: string(m.ScopeType), ScopeID: m.ScopeId, TenantID: p.ActiveTenantID, Role: string(m.Role)})
-	}
+	payload := mergeInviteMemberships(nil, p.ActiveTenantID, in.Memberships)
 	payloadJSON, err := json.Marshal(payload)
 	if err != nil {
 		return nil, fmt.Errorf("handler invite: payload: %w", err)
@@ -263,6 +445,12 @@ func (h *API) InviteUser(ctx context.Context, request genapi.InviteUserRequestOb
 			map[string]any{"email": email, "existing_user": false}, remoteIP(ctx))
 	})
 	if err != nil {
+		if isUniqueViolation(err) {
+			racedID, racedFound, lerr := lookupUserIDByEmail(ctx, h.svc.pools.API, email)
+			if lerr == nil && racedFound {
+				return h.inviteExistingOrPendingUser(ctx, p, racedID, email, in)
+			}
+		}
 		return nil, fmt.Errorf("handler invite: %w", err)
 	}
 	return genapi.InviteUser202JSONResponse{

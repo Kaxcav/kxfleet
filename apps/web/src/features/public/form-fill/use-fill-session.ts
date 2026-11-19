@@ -226,7 +226,8 @@ export function useFillSession({ token, form, getReceipt, onReceiptLost }: FillS
     started, step, progress, canGoBack, withSignature, responder, headerValues, answers, uploads, stepError, startError, submit,
     lostFiles: initial?.pendingFiles ?? 0,
     restored: initial !== undefined && initial.started,
-    setResponder, setHeaderValue: (code, value) => setHeaderValues((previous) => ({ ...previous, [code]: value })),
+    setResponder: (next) => { if (startError) setStartError(undefined); setResponder(next); },
+    setHeaderValue: (code, value) => { if (startError) setStartError(undefined); setHeaderValues((previous) => ({ ...previous, [code]: value })); },
     start, setAnswer, chooseAndAdvance, confirm, confirmSignature, back, openFromPreview, goTo, send, dismissFailure,
   };
 }

@@ -1,7 +1,7 @@
 package checklist
 
-// values.go — valor legível de itens de escolha/apontamento para PDF e
-// export (XLSX/CSV): rótulos resolvidos pelo schema da versão do checklist.
+// values.go — metadados de rótulos, seções, tipos e posições do schema da versão
+// do checklist para PDF, exportação (XLSX/CSV) e filtro por questão.
 // A redação DLP continua na borda (dlpItemValue/dlpRedactRow): itens
 // confidenciais/mascarados nunca passam por aqui com valor.
 
@@ -12,12 +12,21 @@ import (
 	genapi "kxfleet/api/internal/gen/api"
 )
 
-// schemaLabels guarda, por código de item, os rótulos de opções e apontamentos.
-// O zero value (e nil) resolve tudo para o próprio código.
+// schemaLabels guarda os enunciados, tipos, opções, apontamentos e a ordem do
+// formulário da versão respondida. O zero value (e nil) cai nos códigos legíveis.
 type schemaLabels struct {
-	options      map[string]map[string]string // item → opção → rótulo
-	appointments map[string]map[string]string // item → apontamento → rótulo
-	types        map[string]genapi.ItemType   // item → tipo (filtro por questão: itens de conformidade)
+	sectionLabels   map[string]string            // seção → enunciado da seção
+	itemLabelsByKey map[string]string            // seção\x00item → enunciado da questão
+	itemLabels      map[string]string            // item → enunciado da questão (primeira ocorrência)
+	itemSections    map[string]string            // item → seção (primeira ocorrência)
+	positionsByKey  map[string]int               // seção\x00item → posição 0..N-1 no formulário
+	positionsByCode map[string]int               // item → posição 0..N-1 (primeira ocorrência)
+	options         map[string]map[string]string // item → opção → rótulo
+	appointments    map[string]map[string]string // item → apontamento → rótulo
+	typesByKey      map[string]genapi.ItemType   // seção\x00item → tipo
+	types           map[string]genapi.ItemType   // item → tipo (filtro por questão: itens de conformidade)
+	confidentialKey map[string]bool              // seção\x00item → confidencial no formulário
+	confidential    map[string]bool              // item → confidencial no formulário
 }
 
 func newSchemaLabels(schemaJSON []byte) *schemaLabels {
@@ -25,14 +34,54 @@ func newSchemaLabels(schemaJSON []byte) *schemaLabels {
 	if err := json.Unmarshal(schemaJSON, &schema); err != nil {
 		return nil
 	}
-	l := &schemaLabels{
-		options:      map[string]map[string]string{},
-		appointments: map[string]map[string]string{},
-		types:        map[string]genapi.ItemType{},
+	return newSchemaLabelsFromSchema(&schema)
+}
+
+func newSchemaLabelsFromSchema(schema *genapi.TemplateSchema) *schemaLabels {
+	if schema == nil {
+		return nil
 	}
+	l := &schemaLabels{
+		sectionLabels:   map[string]string{},
+		itemLabelsByKey: map[string]string{},
+		itemLabels:      map[string]string{},
+		itemSections:    map[string]string{},
+		positionsByKey:  map[string]int{},
+		positionsByCode: map[string]int{},
+		options:         map[string]map[string]string{},
+		appointments:    map[string]map[string]string{},
+		typesByKey:      map[string]genapi.ItemType{},
+		types:           map[string]genapi.ItemType{},
+		confidentialKey: map[string]bool{},
+		confidential:    map[string]bool{},
+	}
+	pos := 0
 	for _, sec := range schema.Sections {
+		if lbl := strings.TrimSpace(sec.Label); lbl != "" {
+			l.sectionLabels[sec.Code] = lbl
+		}
 		for _, item := range sec.Items {
+			key := schemaKey(sec.Code, item.Code)
+			if _, dup := l.positionsByKey[key]; !dup {
+				l.positionsByKey[key] = pos
+			}
+			if _, dup := l.positionsByCode[item.Code]; !dup {
+				l.positionsByCode[item.Code] = pos
+				l.itemSections[item.Code] = sec.Code
+			}
+			pos++
+			if lbl := strings.TrimSpace(item.Label); lbl != "" {
+				l.itemLabelsByKey[key] = lbl
+				if _, dup := l.itemLabels[item.Code]; !dup {
+					l.itemLabels[item.Code] = lbl
+				}
+			}
+			l.typesByKey[key] = item.Type
 			l.types[item.Code] = item.Type
+			if item.Confidential != nil && *item.Confidential {
+				l.confidentialKey[key] = true
+				l.confidential[item.Code] = true
+			}
 			if item.Options != nil {
 				m := make(map[string]string, len(*item.Options))
 				for _, o := range *item.Options {
@@ -50,6 +99,75 @@ func newSchemaLabels(schemaJSON []byte) *schemaLabels {
 		}
 	}
 	return l
+}
+
+func (l *schemaLabels) sectionLabel(sectionCode string) string {
+	if l != nil {
+		if label := l.sectionLabels[sectionCode]; label != "" {
+			return label
+		}
+	}
+	return humanizeCode(sectionCode)
+}
+
+func (l *schemaLabels) itemLabel(sectionCode, itemCode string) string {
+	if l != nil {
+		if sectionCode != "" {
+			if label := l.itemLabelsByKey[schemaKey(sectionCode, itemCode)]; label != "" {
+				return label
+			}
+		}
+		if label := l.itemLabels[itemCode]; label != "" {
+			return label
+		}
+	}
+	return humanizeCode(itemCode)
+}
+
+func (l *schemaLabels) itemType(sectionCode, itemCode string) (genapi.ItemType, bool) {
+	if l != nil {
+		if sectionCode != "" {
+			if t, ok := l.typesByKey[schemaKey(sectionCode, itemCode)]; ok {
+				return t, true
+			}
+		}
+		if t, ok := l.types[itemCode]; ok {
+			return t, true
+		}
+	}
+	return "", false
+}
+
+func (l *schemaLabels) sectionOfItem(itemCode string) string {
+	if l != nil {
+		return l.itemSections[itemCode]
+	}
+	return ""
+}
+
+func (l *schemaLabels) isConfidential(sectionCode, itemCode string) bool {
+	if l == nil {
+		return false
+	}
+	if sectionCode != "" && l.confidentialKey[schemaKey(sectionCode, itemCode)] {
+		return true
+	}
+	return l.confidential[itemCode]
+}
+
+func (l *schemaLabels) itemRank(sectionCode, itemCode string) (int, bool) {
+	if l == nil {
+		return 0, false
+	}
+	if sectionCode != "" {
+		if pos, ok := l.positionsByKey[schemaKey(sectionCode, itemCode)]; ok {
+			return pos, true
+		}
+	}
+	if pos, ok := l.positionsByCode[itemCode]; ok {
+		return pos, true
+	}
+	return 0, false
 }
 
 func (l *schemaLabels) optionLabel(itemCode, code string) string {
@@ -72,8 +190,8 @@ func (l *schemaLabels) appointmentLabel(itemCode, code string) string {
 
 // structuredValueText devolve o texto legível de value_options/value_json ("" se
 // o item não tem resposta estruturada): rótulos das opções escolhidas separados
-// por ", "; para os_appointment, "rótulo: OK" / "rótulo: Não OK (nota)" por
-// apontamento separados por "; " e, se houver, a descrição geral.
+// por ", " e objetos estruturados (os_appointment, part_items, change_operation)
+// formatados em português, nunca JSON cru.
 func (l *schemaLabels) structuredValueText(itemCode string, options []string, valueJSON map[string]interface{}) string {
 	var parts []string
 	if len(options) > 0 {
@@ -84,53 +202,14 @@ func (l *schemaLabels) structuredValueText(itemCode string, options []string, va
 		parts = append(parts, strings.Join(labels, ", "))
 	}
 	if len(valueJSON) > 0 {
-		if text, ok := l.jsonValueText(itemCode, valueJSON); ok {
+		if text, ok := describeLaudoJSON(l, itemCode, valueJSON); ok && text != "" {
 			parts = append(parts, text)
 		}
 	}
 	return strings.Join(parts, " | ")
 }
 
-func (l *schemaLabels) jsonValueText(itemCode string, valueJSON map[string]interface{}) (string, bool) {
-	rawAppts, isAppt := valueJSON["appointments"].([]interface{})
-	if !isAppt {
-		// part_items/change_operation: objeto livre, JSON compacto
-		raw, err := json.Marshal(valueJSON)
-		if err != nil {
-			return "", false
-		}
-		return string(raw), true
-	}
-	lines := make([]string, 0, len(rawAppts)+1)
-	for _, raw := range rawAppts {
-		ap, ok := raw.(map[string]interface{})
-		if !ok {
-			continue
-		}
-		code, _ := ap["code"].(string)
-		label, _ := ap["label"].(string)
-		if label == "" {
-			label = l.appointmentLabel(itemCode, code)
-		}
-		if okVal, _ := ap["ok"].(bool); okVal {
-			lines = append(lines, label+": OK")
-			continue
-		}
-		line := label + ": Não OK"
-		if note, _ := ap["note"].(string); strings.TrimSpace(note) != "" {
-			line += " (" + note + ")"
-		}
-		lines = append(lines, line)
-	}
-	if desc, _ := valueJSON["description"].(string); strings.TrimSpace(desc) != "" {
-		lines = append(lines, "Descrição: "+desc)
-	}
-	return strings.Join(lines, "; "), true
-}
-
 // checklistItemValueText aplica structuredValueText a um ChecklistItem da API.
-// Itens sigilosos nunca carregam resposta estruturada (a leitura a zera), então
-// devolvem "" e o DLP existente (dlpItemValue) segue cobrindo o valor claro.
 func (l *schemaLabels) checklistItemValueText(item genapi.ChecklistItem) string {
 	var opts []string
 	if item.ValueOptions != nil {

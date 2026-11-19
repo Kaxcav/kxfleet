@@ -133,7 +133,8 @@ describe("importar: mensagens de recusa", () => {
   it("nome e tipo inválidos", () => {
     expect(message(file({ name: "ab" }))).toContain("curto demais");
     expect(message(file({ name: 7 }))).toContain("curto demais");
-    expect(message(file({ name: "x".repeat(201) }))).toContain("grande demais");
+    expect(parseImportText(file({ name: "x".repeat(120) })).ok).toBe(true);
+    expect(message(file({ name: "x".repeat(121) }))).toContain("grande demais");
     expect(message(file({ kind: "inventado" }))).toContain("tipo do formulário");
   });
 

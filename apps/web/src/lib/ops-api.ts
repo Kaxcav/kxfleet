@@ -1,5 +1,6 @@
 import { API_URL, getActiveTenant, getCsrfToken } from "./api";
 import { ignore } from "./ignore";
+import { isModuleDisabledProblem, MODULE_DISABLED_MESSAGE } from "./module-disabled";
 
 /** Erro de uma chamada de operação: `message` é o texto que o servidor mandou (em português). */
 export class OpsHttpError extends Error {
@@ -7,6 +8,23 @@ export class OpsHttpError extends Error {
     super(message);
     this.name = "OpsHttpError";
   }
+}
+
+/**
+ * Motivo do erro de uma rota /ops. As rotas do pacote ops respondem `{ "error": "..." }`; as que passam
+ * pelo middleware comum (função desligada na Central de controle, falta de permissão) respondem no
+ * formato padrão `{ type, title, detail }`. Antes só o primeiro formato era lido e o segundo virava
+ * "HTTP 403", escondendo o motivo.
+ */
+export function opsErrorMessage(status: number, body: unknown): string {
+  if (isModuleDisabledProblem(body)) return MODULE_DISABLED_MESSAGE;
+  if (typeof body === "object" && body !== null) {
+    const record = body as { error?: unknown; detail?: unknown; title?: unknown };
+    for (const candidate of [record.error, record.detail, record.title]) {
+      if (typeof candidate === "string" && candidate.trim() !== "") return candidate;
+    }
+  }
+  return `HTTP ${status}`;
 }
 
 export type Criticality = "low" | "medium" | "high" | "urgent";
@@ -808,8 +826,7 @@ export async function requestOpsStrict<T>(path: string, init?: RequestInit): Pro
   if (!response.ok) {
     let detail = `HTTP ${response.status}`;
     try {
-      const body = (await response.json()) as { error?: string };
-      if (body?.error) detail = body.error;
+      detail = opsErrorMessage(response.status, await response.json());
     } catch (error) {
       ignore(error); // resposta sem corpo JSON: mantém detail = HTTP status
     }
@@ -828,8 +845,7 @@ async function postMultipart<T>(path: string, form: FormData): Promise<T> {
   if (!response.ok) {
     let detail = `HTTP ${response.status}`;
     try {
-      const body = (await response.json()) as { error?: string };
-      if (body?.error) detail = body.error;
+      detail = opsErrorMessage(response.status, await response.json());
     } catch (error) {
       ignore(error); // resposta sem corpo JSON: mantém detail = HTTP status
     }

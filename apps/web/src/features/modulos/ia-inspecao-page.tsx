@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, BrainCircuit, Cpu, Play, Plus, ScanSearch, ShieldAlert } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { AlertTriangle, BrainCircuit, Cpu, Play, Plus, PowerOff, ScanSearch, ShieldAlert } from "lucide-react";
 import {
   Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Dialog,
   DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState,
   Input, KpiTile, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger,
   SelectValue, Switch, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "ui";
+import { useAccess } from "../../lib/access-projection";
 import { opsApi, type ModelAnalysisReport, type NCCategoryOption, type NlqResponse, type VisualAiModel } from "../../lib/ops-api";
 import { useBusinessContext } from "../shared/api";
+import { isModuleDisabledError } from "../shared/errors";
 import { humanizeCode } from "../shared/labels";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, formatNumber, PageSkeleton } from "../shared/states";
@@ -17,19 +20,32 @@ import { formatPercent } from "./module-utils";
 
 interface ModelsData { items: VisualAiModel[]; categories: NCCategoryOption[] }
 
+const VISUAL_MODELS_DISABLED_TEXT =
+  "Os modelos de IA estão desligados na Central de controle. Os dados ficam guardados e voltam quando a função for religada.";
+
 const emptyForm = { name: "", category: "", version: "", provider: "", precisionPct: "", recallPct: "", ncCategoryId: "none", autoBlock: false, status: "active" as VisualAiModel["status"] };
 const statusLabels: Record<VisualAiModel["status"], string> = { active: "Ativo", training: "Em treinamento", disabled: "Desativado" };
 
 export function IaInspecaoPage() {
   const queryClient = useQueryClient();
   const { tenantId } = useBusinessContext();
+  const { isEnabled, isAdmin } = useAccess();
+  const nlqEnabled = isEnabled("ia.consulta");
+  const visualEnabled = isEnabled("ia.inspecao_visual");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [report, setReport] = useState<ModelAnalysisReport | undefined>();
   const [nlqQuestion, setNlqQuestion] = useState("");
   const [nlqResult, setNlqResult] = useState<NlqResponse | undefined>();
 
-  const query = useQuery<ModelsData>({ queryKey: ["ia-inspecao", tenantId], queryFn: () => opsApi.listMLModels() });
+  const query = useQuery<ModelsData>({
+    queryKey: ["ia-inspecao", tenantId],
+    queryFn: () => opsApi.listMLModels(),
+    enabled: visualEnabled,
+    retry: (attempt, error) => !isModuleDisabledError(error) && attempt < 1,
+  });
+
+  const modelsDisabled = !visualEnabled || isModuleDisabledError(query.error);
 
   const create = useMutation({
     mutationFn: (payload: Partial<VisualAiModel>) => opsApi.createMLModel(payload),
@@ -57,12 +73,18 @@ export function IaInspecaoPage() {
     onError: (error) => notify.error(error, "Não foi possível responder a pergunta."),
   });
 
-  const header = <ModuleHeader slug="ia-inspecao" title="Assistente de dados" description="Pergunte em português sobre os seus checklists e acompanhe os modelos de inteligência artificial que sua operação usa." actions={<Button size="sm" onClick={() => { setForm(emptyForm); setDialogOpen(true); }}><Plus aria-hidden="true" />Cadastrar modelo</Button>} />;
-  if (query.isPending) return <>{header}<PageSkeleton cards={4} /></>;
-  if (query.error) return <>{header}<ErrorState error={query.error} onRetry={() => void query.refetch()} /></>;
+  const hasModelsData = !modelsDisabled && Boolean(query.data);
+  const header = (
+    <ModuleHeader
+      slug="ia-inspecao"
+      title="Assistente de dados"
+      description="Pergunte em português sobre os seus checklists e acompanhe os modelos de inteligência artificial que sua operação usa."
+      actions={hasModelsData ? <Button size="sm" onClick={() => { setForm(emptyForm); setDialogOpen(true); }}><Plus aria-hidden="true" />Cadastrar modelo</Button> : undefined}
+    />
+  );
 
-  const models = query.data.items;
-  const categories = query.data.categories;
+  const models = query.data?.items ?? [];
+  const categories = query.data?.categories ?? [];
   const inspections = models.reduce((total, model) => total + model.inspections_analyzed, 0);
   const anomalies = models.reduce((total, model) => total + model.anomalies_detected, 0);
   const averagePrecision = models.length > 0 ? models.reduce((total, model) => total + model.precision_pct, 0) / models.length : 0;
@@ -91,14 +113,17 @@ export function IaInspecaoPage() {
 
   return <div>
     {header}
-    <section aria-label="Resumo do assistente de dados" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <KpiTile label="Checklists com não conformidade na categoria" value={formatNumber(inspections)} intent="neutral" />
-      <KpiTile label="Não conformidades na área dos modelos" value={formatNumber(anomalies)} intent={anomalies > 0 ? "warn" : "ok"} />
-      <KpiTile label="Precisão média informada" value={models.length > 0 ? formatPercent(averagePrecision) : "--"} intent={averagePrecision >= 95 ? "ok" : "warn"} />
-      <KpiTile label="Modelos com bloqueio automático" value={autoBlockModels} intent={autoBlockModels > 0 ? "neutral" : "ok"} />
-    </section>
-    <p className="mt-3 text-xs leading-5 text-muted-foreground">Os números de checklists e não conformidades vêm dos registros reais da categoria ligada a cada modelo. Precisão e cobertura são os valores informados no cadastro do modelo.</p>
-    <Card className="mt-4">
+    {hasModelsData ? <>
+      <section aria-label="Resumo do assistente de dados" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <KpiTile label="Checklists com não conformidade na categoria" value={formatNumber(inspections)} intent="neutral" />
+        <KpiTile label="Não conformidades na área dos modelos" value={formatNumber(anomalies)} intent={anomalies > 0 ? "warn" : "ok"} />
+        <KpiTile label="Precisão média informada" value={models.length > 0 ? formatPercent(averagePrecision) : "--"} intent={averagePrecision >= 95 ? "ok" : "warn"} />
+        <KpiTile label="Modelos com bloqueio automático" value={autoBlockModels} intent={autoBlockModels > 0 ? "neutral" : "ok"} />
+      </section>
+      <p className="mt-3 text-xs leading-5 text-muted-foreground">Os números de checklists e não conformidades vêm dos registros reais da categoria ligada a cada modelo. Precisão e cobertura são os valores informados no cadastro do modelo.</p>
+    </> : null}
+
+    {nlqEnabled ? <Card className={hasModelsData ? "mt-4" : ""}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base"><ScanSearch aria-hidden="true" className="size-4" />Pergunte aos seus dados</CardTitle>
         <CardDescription className="leading-6">Pergunte em português, por exemplo: "quantas reprovações tivemos esta semana?". O assistente só responde com os dados do seu sistema.</CardDescription>
@@ -114,9 +139,24 @@ export function IaInspecaoPage() {
           {nlqResult.dataPoints.length > 0 ? <ul className="divide-y rounded-md border text-sm">{nlqResult.dataPoints.slice(0, 8).map((point) => <li key={point.label} className="flex items-center justify-between gap-3 px-3 py-2"><span className="truncate">{point.label}</span><span className="flex items-center gap-2 font-medium tabular-nums">{nlqResult.interpretation.metric === "rejection_rate" ? formatPercent(point.value) : formatNumber(point.value)}{point.anomaly ? <span className="rounded bg-warning/15 px-1.5 py-0.5 text-xs text-warning">fora do normal</span> : null}</span></li>)}</ul> : null}
         </div> : null}
       </CardContent>
-    </Card>
+    </Card> : null}
 
-    {models.length === 0 ? <div className="mt-6"><EmptyState icon={BrainCircuit} title="Nenhum modelo cadastrado" description="Cadastre um modelo de inteligência artificial e ligue-o a uma categoria de não conformidade para acompanhar os números da frota." action={<Button onClick={() => { setForm(emptyForm); setDialogOpen(true); }}><Plus aria-hidden="true" />Cadastrar modelo</Button>} /></div> : <section className="mt-6" aria-labelledby="models-title">
+    {modelsDisabled ? (
+      <div className="mt-6">
+        <EmptyState
+          icon={PowerOff}
+          title="Modelos de IA desligados"
+          description={VISUAL_MODELS_DISABLED_TEXT}
+          action={isAdmin ? <Button asChild variant="outline"><Link to="/configuracoes/controle">Abrir a Central de controle</Link></Button> : undefined}
+        />
+      </div>
+    ) : query.isPending ? (
+      <div className="mt-6"><PageSkeleton cards={4} /></div>
+    ) : query.error ? (
+      <div className="mt-6"><ErrorState error={query.error} onRetry={() => void query.refetch()} /></div>
+    ) : models.length === 0 ? (
+      <div className="mt-6"><EmptyState icon={BrainCircuit} title="Nenhum modelo cadastrado" description="Cadastre um modelo de inteligência artificial e ligue-o a uma categoria de não conformidade para acompanhar os números da frota." action={<Button onClick={() => { setForm(emptyForm); setDialogOpen(true); }}><Plus aria-hidden="true" />Cadastrar modelo</Button>} /></div>
+    ) : <section className="mt-6" aria-labelledby="models-title">
       <div className="mb-4"><h2 id="models-title" className="flex items-center gap-2 text-lg font-semibold"><Cpu className="size-5" aria-hidden="true" />Modelos cadastrados</h2><p className="mt-1 text-sm text-muted-foreground">Desempenho informado, categoria de não conformidade ligada e regra de bloqueio de cada modelo.</p></div>
       <div className="grid gap-4 lg:grid-cols-3">{models.map((model) => <Card key={model.id}>
         <CardHeader>

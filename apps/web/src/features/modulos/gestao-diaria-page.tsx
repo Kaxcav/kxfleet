@@ -26,8 +26,11 @@ import { TOUR } from "../treinamento/tour-ids";
 import { invalidateOrders, useOsAccess, useOsDetailRoute } from "./os/os-data";
 import { QuadroKanban } from "./quadro/quadro-kanban";
 import { OsDetailDialog } from "./os/os-detail";
-import { workOrderFromNcErrorMessage } from "./os/os-logic";
 import { notifyOrderCreated } from "./os/os-notify";
+import {
+  isNcWorkOrderConflict, NC_WORK_ORDER_CONFLICT_MESSAGE, ncCanCreateWorkOrder,
+  ncItemLabel, ncWorkOrderErrorMessage, ncWorkOrderTitle,
+} from "../nc/nc-logic";
 
 type NcAction = "work_order" | "resolved";
 type PendingConfirm =
@@ -63,20 +66,28 @@ export function GestaoDiariaPage() {
   const ncAction = useMutation({
     mutationFn: async ({ nc, action }: { nc: Nonconformity; action: NcAction }) => {
       if (action === "work_order") {
-        const order = await unwrap(api.POST("/nonconformities/{id}/work-order", { params: { path: { id: nc.id } }, body: { title: `Correção de ${humanizeCode(nc.item_code).toLowerCase()} — ${nc.vehicle_plate ?? nc.vehicle_id}`, note: "O.S. aberta pelo quadro da Gestão diária." } }));
+        const order = await unwrap(api.POST("/nonconformities/{id}/work-order", { params: { path: { id: nc.id } }, body: { title: ncWorkOrderTitle(nc), note: "O.S. aberta pelo quadro da Gestão diária." } }));
         return order.id;
       }
       await unwrap(api.PATCH("/nonconformities/{id}", { params: { path: { id: nc.id } }, body: { status: "resolved", note: "Não conformidade resolvida pelo quadro da Gestão diária." } }));
       return undefined;
     },
     onSuccess: (orderId, variables) => {
-      const label = `${humanizeCode(variables.nc.item_code)} (${variables.nc.vehicle_plate ?? "sem placa"})`;
+      const label = `${ncItemLabel(variables.nc)} (${variables.nc.vehicle_plate ?? "sem placa"})`;
       if (variables.action === "work_order") notifyOrderCreated(`Ordem de Serviço (O.S.) criada para ${label}. Ela já aparece no quadro.`, orderId ? () => detail.open(orderId) : undefined);
       else notify.success(`Não conformidade resolvida: ${label}.`);
       invalidateBusiness(queryClient);
       invalidateOrders(queryClient);
     },
-    onError: (error, variables) => notify.errorText(variables.action === "work_order" ? workOrderFromNcErrorMessage(error) : friendlyError(error, { fallback: "Não foi possível concluir a ação." })),
+    onError: (error, variables) => {
+      if (variables.action === "work_order" && isNcWorkOrderConflict(error)) {
+        invalidateBusiness(queryClient);
+        invalidateOrders(queryClient);
+        notify.warning(NC_WORK_ORDER_CONFLICT_MESSAGE);
+        return;
+      }
+      notify.errorText(variables.action === "work_order" ? ncWorkOrderErrorMessage(error) : friendlyError(error, { fallback: "Não foi possível concluir a ação." }));
+    },
   });
   const unblock = useMutation({
     mutationFn: ({ vehicleId }: { vehicleId: string; plate: string }) => unwrap(api.POST("/vehicles/{id}/unblock", { params: { path: { id: vehicleId } } })),
@@ -88,7 +99,7 @@ export function GestaoDiariaPage() {
     if (pendingConfirm?.type === "resolve") {
       const nc = pendingConfirm.nc;
       const plate = nc.vehicle_plate ?? "o ativo";
-      return <ConfirmDialog open onOpenChange={close} title={`Resolver a não conformidade de ${plate}?`} description={`${humanizeCode(nc.item_code)} será marcada como resolvida. Se o ativo estiver bloqueado por causa dela, ele pode ser liberado.`} confirmLabel="Resolver" tone="default" pending={ncAction.isPending} onConfirm={() => ncAction.mutate({ nc, action: "resolved" }, { onSettled: () => setPendingConfirm(null) })} />;
+      return <ConfirmDialog open onOpenChange={close} title={`Resolver a não conformidade de ${plate}?`} description={`${ncItemLabel(nc)} será marcada como resolvida. Se o ativo estiver bloqueado por causa dela, ele pode ser liberado.`} confirmLabel="Resolver" tone="default" pending={ncAction.isPending} onConfirm={() => ncAction.mutate({ nc, action: "resolved" }, { onSettled: () => setPendingConfirm(null) })} />;
     }
     if (pendingConfirm?.type === "unblock") {
       const { vehicleId, plate } = pendingConfirm;
@@ -150,7 +161,7 @@ export function GestaoDiariaPage() {
     <div className="mt-6 grid items-start gap-6 xl:grid-cols-[1.5fr_1fr]">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><Wrench className="size-5" aria-hidden="true" />Não conformidades e O.S.</CardTitle><CardDescription>Ocorrências abertas no dia, com criação de O.S. e resolução sem sair desta tela.</CardDescription></CardHeader>
-        <CardContent>{ncs.length === 0 ? <EmptyState icon={CheckCircle2} title="Nenhuma não conformidade aberta hoje" description="Nada pendente neste recorte. Veja os checklists de hoje para conferir o andamento do turno." action={<Button variant="outline" asChild><Link to="/checklists" search={{ period: "today" }}>Ver checklists de hoje</Link></Button>} /> : <ul className="divide-y">{ncs.map((nc) => <li key={nc.id} className="py-4 first:pt-0 last:pb-0"><div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="font-mono tabular-nums">{nc.vehicle_plate ?? nc.vehicle_id}</strong><StatusBadge status={nc.severity} /><StatusBadge status={nc.status} /></div><Link to="/checklists/$id" params={{ id: nc.checklist_id }} className="mt-2 inline-block font-medium hover:underline">{humanizeCode(nc.item_code)}</Link><p className="mt-1 text-sm text-muted-foreground">{nc.unit_name ?? "Filial não identificada"} · {nc.nc_category_code ? humanizeCode(nc.nc_category_code) : "Sem categoria"} · {formatDateTime(nc.created_at)}</p></div><div className="flex shrink-0 flex-wrap gap-2">{canOperate && nc.status === "open" ? <Button size="sm" disabled={ncAction.isPending} onClick={() => ncAction.mutate({ nc, action: "work_order" })}><Wrench aria-hidden="true" />Criar O.S.</Button> : null}{canOperate ? <Button size="sm" variant="outline" disabled={ncAction.isPending} onClick={() => setPendingConfirm({ type: "resolve", nc })}><CheckCircle2 aria-hidden="true" />Resolver não conformidade</Button> : null}</div></div></li>)}</ul>}</CardContent>
+        <CardContent>{ncs.length === 0 ? <EmptyState icon={CheckCircle2} title="Nenhuma não conformidade aberta hoje" description="Nada pendente neste recorte. Veja os checklists de hoje para conferir o andamento do turno." action={<Button variant="outline" asChild><Link to="/checklists" search={{ period: "today" }}>Ver checklists de hoje</Link></Button>} /> : <ul className="divide-y">{ncs.map((nc) => <li key={nc.id} className="py-4 first:pt-0 last:pb-0"><div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><strong className="font-mono tabular-nums">{nc.vehicle_plate ?? nc.vehicle_id}</strong><StatusBadge status={nc.severity} /><StatusBadge status={nc.status} /></div><Link to="/checklists/$id" params={{ id: nc.checklist_id }} className="mt-2 inline-block font-medium hover:underline">{ncItemLabel(nc)}</Link><p className="mt-1 text-sm text-muted-foreground">{nc.unit_name ?? "Filial não identificada"} · {nc.nc_category_code ? humanizeCode(nc.nc_category_code) : "Sem categoria"} · {formatDateTime(nc.created_at)}</p></div><div className="flex shrink-0 flex-wrap gap-2">{canOperate && ncCanCreateWorkOrder(nc) ? <Button size="sm" disabled={ncAction.isPending} onClick={() => ncAction.mutate({ nc, action: "work_order" })}><Wrench aria-hidden="true" />Criar O.S.</Button> : null}{canOperate ? <Button size="sm" variant="outline" disabled={ncAction.isPending} onClick={() => setPendingConfirm({ type: "resolve", nc })}><CheckCircle2 aria-hidden="true" />Resolver não conformidade</Button> : null}</div></div></li>)}</ul>}</CardContent>
       </Card>
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><AlertOctagon className="size-5 text-status-critical" aria-hidden="true" />Bloqueados no pátio</CardTitle><CardDescription>{plural(data.summary.vehicles_blocked, "ativo bloqueado", "ativos bloqueados")} no recorte.</CardDescription></CardHeader>
@@ -164,6 +175,6 @@ export function GestaoDiariaPage() {
     </Card>
     {renderConfirm()}
     <OsDetailDialog osId={detail.osId} onClose={detail.close} onOpenOrder={detail.open} />
-    {ncAction.error || unblock.error ? <Alert variant="destructive" className="mt-4"><AlertTitle>Ação não concluída</AlertTitle><AlertDescription>{friendlyError(ncAction.error ?? unblock.error)}</AlertDescription></Alert> : null}
+    {(ncAction.error && !isNcWorkOrderConflict(ncAction.error)) || unblock.error ? <Alert variant="destructive" className="mt-4"><AlertTitle>Ação não concluída</AlertTitle><AlertDescription>{friendlyError((ncAction.error && !isNcWorkOrderConflict(ncAction.error) ? ncAction.error : undefined) ?? unblock.error)}</AlertDescription></Alert> : null}
   </div>;
 }

@@ -78,7 +78,8 @@ func TestKanbanAcceptance(t *testing.T) {
 	require.Nil(t, ncCard.Criticality)
 	require.Empty(t, ncCard.SLADueAt, "cartão de NC sem O.S. não tem prazo")
 	require.False(t, ncCard.SLABreached)
-	require.Equal(t, "freio vazamento", ncCard.Title)
+	// sem checklist real por trás, não há enunciado: o título é o código legível, com maiúscula
+	require.Equal(t, "Freio vazamento", ncCard.Title)
 	require.Equal(t, "KBN1A23", ncCard.VehiclePlate)
 
 	// 2. MoveCard do card de OS avança a etapa da OS.

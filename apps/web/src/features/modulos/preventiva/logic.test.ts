@@ -3,9 +3,9 @@ import type { Calculator, Plan, PreventiveRow } from "../../../lib/ops/preventiv
 import { OpsHttpError } from "../../../lib/ops-api";
 import {
   buildCalculatorBody, buildPlanBody, buildRecordBody, buildRulerBody, emptyCalculatorForm, emptyPlanForm, errorText,
-  filterPlans, filterRows, formatInterval, formatRemaining, freeUnits, groupByModel, logRuleText, movePlan,
-  PLAN_NEEDS_ITEM_MESSAGE, rulesText, rulerToForm, statusColor, statusLabel, validateCalculatorForm, validatePlanForm,
-  validateRecord, validateRuler,
+  filterPlans, filterRows, formatInterval, formatRemaining, freeUnits, groupByModel, hasLastRecord, liveRecordErrors,
+  logRuleText, movePlan, PLAN_NEEDS_ITEM_MESSAGE, recordToForm, rulesText, rulerToForm, statusColor, statusLabel,
+  validateCalculatorForm, validatePlanForm, validateRecord, validateRuler,
 } from "./logic";
 
 const plan = (over: Partial<Plan>): Plan => ({
@@ -66,7 +66,27 @@ describe("última preventiva", () => {
     expect(validateRecord({ doneAt: "", km: "" }, "2026-05-10", false)).toHaveLength(1);
     expect(validateRecord({ doneAt: "2026-06-01", km: "" }, "2026-05-10", false)).toEqual(["A data não pode ser no futuro."]);
     expect(validateRecord({ doneAt: "2026-05-01", km: "" }, "2026-05-10", true)).toHaveLength(1);
+    expect(validateRecord({ doneAt: "2026-05-01", km: "0" }, "2026-05-10", true)).toEqual(["Informe o KM da última preventiva."]);
     expect(validateRecord({ doneAt: "2026-05-01", km: "" }, "2026-05-10", false)).toEqual([]);
+  });
+  it("recusa KM acima do odômetro atual do ativo com a mensagem exata", () => {
+    expect(validateRecord({ doneAt: "2026-10-01", km: "999999" }, "2026-11-18", true, 312000)).toEqual([
+      "O KM da última preventiva não pode passar do odômetro atual do ativo (312.000 km).",
+    ]);
+    expect(validateRecord({ doneAt: "2026-10-01", km: "312000" }, "2026-11-18", true, 312000)).toEqual([]);
+    expect(liveRecordErrors({ doneAt: "2026-10-01", km: "999999" }, "2026-11-18", 312000)).toEqual([
+      "O KM da última preventiva não pode passar do odômetro atual do ativo (312.000 km).",
+    ]);
+    expect(liveRecordErrors({ doneAt: "2026-11-19", km: "" }, "2026-11-18", 312000)).toEqual([
+      "A data não pode ser no futuro.",
+    ]);
+    expect(liveRecordErrors({ doneAt: "", km: "" }, "2026-11-18", 312000)).toEqual([]);
+  });
+  it("preenche o formulário para corrigir quando já há última preventiva", () => {
+    expect(hasLastRecord(row({ last_done_date: null, last_done_km: null }))).toBe(false);
+    expect(hasLastRecord(row({ last_done_date: "2026-10-01", last_done_km: 312000 }))).toBe(true);
+    expect(recordToForm(row({ last_done_date: "2026-10-01", last_done_km: 312000 }))).toEqual({ doneAt: "2026-10-01", km: "312000" });
+    expect(recordToForm(row({ last_done_date: null, last_done_km: null }))).toEqual({ doneAt: "", km: "" });
   });
   it("monta o corpo", () => {
     expect(buildRecordBody("v", "p", { doneAt: "2026-05-01", km: "45000" })).toEqual({ vehicle_id: "v", plan_id: "p", done_at: "2026-05-01", km: 45000 });

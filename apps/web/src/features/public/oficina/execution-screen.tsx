@@ -6,7 +6,8 @@ import { friendlyMessage, isWrongPhase, workshopPublicApi } from "./api";
 import { FilePicker } from "./file-picker";
 import { FinalizeSection } from "./finalize-section";
 import {
-  applyExecuted, approvedGroups, bannerTitle, buildComplementaryBody, complementaryTotal, emptyComplementary, executionProgress, validateComplementary, type Issue,
+  applyExecuted, approvedGroups, bannerTitle, buildComplementaryBody, complementaryTotal, discountIssue, emptyComplementary,
+  executionProgress, paymentTermIssue, validateComplementary, type Issue,
 } from "./logic";
 import { formatCents, reaisToCents } from "./money";
 import { RowsEditor } from "./rows-editor";
@@ -69,6 +70,8 @@ function ComplementaryDialog({ token, state, session, open, onOpenChange, onSent
     onError: (error) => { if (isWrongPhase(error)) { onOpenChange(false); onWrongPhase(); } },
   });
   const patch = (change: Partial<typeof draft>) => session.setComplementary({ ...draft, ...change });
+  const discountError = discountIssue(draft.discount);
+  const termError = paymentTermIssue(draft.paymentTerm);
   const submit = () => {
     const found = validateComplementary(draft, state.limits, session.uploads.busy);
     setIssues(found);
@@ -83,15 +86,41 @@ function ComplementaryDialog({ token, state, session, open, onOpenChange, onSent
         <div><p className="mb-2 text-base font-medium">Registre fotos de evidência</p><FilePicker uploads={session.uploads} scope="comp-evidence" purpose="evidence" label="Adicionar foto" maxCount={state.limits.evidence_per_appointment} /></div>
         <RowsEditor idPrefix="comp" parts={draft.parts} services={draft.services} limits={state.limits} onChange={(next) => patch(next)} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <div><Label htmlFor="comp-discount" className="text-base">Desconto (%)</Label><Input id="comp-discount" className="mt-1 h-12 text-base" inputMode="decimal" value={draft.discount} onChange={(event) => patch({ discount: event.target.value.replace(/[^\d.,]/g, "") })} /></div>
-          <div><Label htmlFor="comp-term" className="text-base">Prazo de pagamento em dias</Label><Input id="comp-term" className="mt-1 h-12 text-base" inputMode="numeric" value={draft.paymentTerm} onChange={(event) => patch({ paymentTerm: event.target.value.replace(/\D/g, "").slice(0, 3) })} /></div>
+          <div>
+            <Label htmlFor="comp-discount" className="text-base">Desconto (%)</Label>
+            <Input
+              id="comp-discount"
+              className="mt-1 h-12 text-base"
+              inputMode="decimal"
+              placeholder="0"
+              aria-invalid={discountError !== null}
+              aria-describedby={discountError ? "comp-discount-err" : undefined}
+              value={draft.discount}
+              onChange={(event) => patch({ discount: event.target.value })}
+            />
+            {discountError ? <p id="comp-discount-err" role="alert" className="mt-1 text-sm text-destructive">{discountError}</p> : null}
+          </div>
+          <div>
+            <Label htmlFor="comp-term" className="text-base">Prazo de pagamento em dias</Label>
+            <Input
+              id="comp-term"
+              className="mt-1 h-12 text-base"
+              inputMode="numeric"
+              placeholder="0"
+              aria-invalid={termError !== null}
+              aria-describedby={termError ? "comp-term-err" : undefined}
+              value={draft.paymentTerm}
+              onChange={(event) => patch({ paymentTerm: event.target.value.replace(/\D/g, "").slice(0, 3) })}
+            />
+            {termError ? <p id="comp-term-err" role="alert" className="mt-1 text-sm text-destructive">{termError}</p> : null}
+          </div>
         </div>
         <p className="text-base">Total: <strong className="font-mono">{formatCents(complementaryTotal(draft))}</strong> <span className="text-sm text-muted-foreground">(prévia)</span></p>
         {issues.length > 0 ? <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-base text-destructive"><ul className="list-disc space-y-1 pl-5">{issues.map((issue, index) => <li key={index}>{issue.message}</li>)}</ul></div> : null}
         {send.error && !isWrongPhase(send.error) ? <ErrorNote>{friendlyMessage(send.error)}</ErrorNote> : null}
         <div className="flex gap-3">
           <Button type="button" variant="outline" className="h-12 flex-1 text-base" disabled={send.isPending} onClick={() => onOpenChange(false)}>Fechar</Button>
-          <Button type="button" className="h-12 flex-[2] text-base" disabled={send.isPending} onClick={submit}>{send.isPending ? "Enviando…" : "Enviar complementar para aprovação"}</Button>
+          <Button type="button" className="h-12 flex-[2] text-base" disabled={send.isPending || discountError !== null || termError !== null} onClick={submit}>{send.isPending ? "Enviando…" : "Enviar complementar para aprovação"}</Button>
         </div>
       </div>
     </DialogContent>

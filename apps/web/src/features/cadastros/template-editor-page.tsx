@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 import { ClipboardList, Plus } from "lucide-react";
@@ -9,8 +9,10 @@ import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { notify } from "../shared/notify";
 import { ErrorState, PageHeader, PageSkeleton } from "../shared/states";
 import { FormLinksButtons } from "./form-links/form-links-button";
+import { EditorHeader } from "./template-editor/editor-header";
 import { EditorWorkspace } from "./template-editor/editor-workspace";
 import { decideOpen } from "./template-editor/open-version";
+import { releaseLock, tryAcquireLock } from "./template-editor/single-flight";
 import type { CustomFieldOption } from "./template-editor/types";
 
 /** Busca o formulário por id; 404 vira undefined (estado "Formulário não encontrado"). */
@@ -34,11 +36,24 @@ export function TemplateEditorPage() {
   const registries = useQuery({ queryKey: ["ops-registries", tenantId], queryFn: () => opsApi.listRegistries(), retry: false, staleTime: 60_000 });
   const versions = useQuery({ queryKey: ["template-versions", id], queryFn: () => unwrap(api.GET("/templates/{id}/versions", { params: { path: { id } } })), retry: false, refetchOnWindowFocus: false });
   // Criar rascunho só por ação explícita do usuário (nunca ao abrir o editor).
+  const [creatingDraft, setCreatingDraft] = useState(false);
+  const draftLockRef = useRef(false);
   const createNext = useMutation({
     mutationFn: () => unwrap(api.POST("/templates/{id}/versions", { params: { path: { id } } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["template-versions", id] }),
     onError: (error) => notify.error(error, "Não foi possível criar o rascunho. Tente de novo."),
   });
+  const triggerCreateDraft = () => {
+    if (!tryAcquireLock(draftLockRef)) return;
+    setCreatingDraft(true);
+    createNext.mutate(undefined, {
+      onSettled: () => {
+        releaseLock(draftLockRef);
+        setCreatingDraft(false);
+      },
+    });
+  };
+  const isCreatingDraft = creatingDraft || createNext.isPending;
   const customFields = useMemo<CustomFieldOption[] | undefined>(
     () => registries.data?.custom_fields.filter((field) => field.entity === "vehicle").map((field) => ({ code: field.code, label: field.label })),
     [registries.data],
@@ -51,8 +66,8 @@ export function TemplateEditorPage() {
   if (decision.kind === "not_found") return <><PageHeader title="Editor de formulário" /><EmptyState icon={ClipboardList} title="Formulário não encontrado" description="O formulário pode ter sido removido do seu acesso ou o endereço está incorreto." action={<Button asChild><Link to="/cadastros/templates">Voltar para formulários</Link></Button>} /></>;
   const name = template.data?.name ?? "Formulário";
   if (decision.kind === "empty") {
-    return <><PageHeader title={name} description="Este formulário ainda não tem nenhuma versão." /><EmptyState icon={ClipboardList} title="Nenhuma versão criada" description={decision.canCreateDraft ? "Crie o primeiro rascunho para começar a montar as seções e as questões." : "Formulário arquivado: não é possível criar versões."} action={decision.canCreateDraft ? <Button disabled={createNext.isPending} onClick={() => createNext.mutate()}><Plus aria-hidden="true" />{createNext.isPending ? "Criando…" : "Criar primeiro rascunho"}</Button> : undefined} /></>;
+    return <><EditorHeader title={name} description="Este formulário ainda não tem nenhuma versão." /><EmptyState icon={ClipboardList} title="Nenhuma versão criada" description={decision.canCreateDraft ? "Crie o primeiro rascunho para começar a montar as seções e as questões." : "Formulário arquivado: não é possível criar versões."} action={decision.canCreateDraft ? <Button disabled={isCreatingDraft} onClick={triggerCreateDraft}><Plus aria-hidden="true" />{isCreatingDraft ? "Criando…" : "Criar primeiro rascunho"}</Button> : undefined} /></>;
   }
   const readOnly = decision.kind === "readonly";
-  return <EditorWorkspace key={`${decision.version.id}:${decision.version.status}:${readOnly ? "r" : "w"}`} templateId={id} templateName={name} draft={decision.version} readOnly={readOnly} categories={categories.data.items} customFields={customFields} canCreateDraft={readOnly && decision.canCreateDraft} extraActions={template.data ? <FormLinksButtons template={template.data} /> : undefined} creatingNext={createNext.isPending} onNewDraft={() => createNext.mutate()} />;
+  return <EditorWorkspace key={`${decision.version.id}:${decision.version.status}:${readOnly ? "r" : "w"}`} templateId={id} templateName={name} draft={decision.version} readOnly={readOnly} categories={categories.data.items} customFields={customFields} canCreateDraft={readOnly && decision.canCreateDraft} extraActions={template.data ? <FormLinksButtons template={template.data} /> : undefined} creatingNext={isCreatingDraft} onNewDraft={triggerCreateDraft} />;
 }

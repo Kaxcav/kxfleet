@@ -76,18 +76,25 @@ function rowCents(row: RowDraft): number | null {
   return row.noCharge ? 0 : parseMoney(row.unitPrice);
 }
 
-/** Prévia do valor de uma linha (serviço conta sempre 1 unidade). */
+/** Desconto efetivo para prévia de valores: limitado a 0–100% (texto inválido ou negativo vale 0%). */
+export function clampDiscount(discount: string): number {
+  const value = parsePercent(discount);
+  if (value === null || value < 0) return 0;
+  return Math.min(100, value);
+}
+
+/** Prévia do valor de uma linha (serviço conta sempre 1 unidade). Nunca devolve negativo. */
 export function rowGross(row: RowDraft, kind: "part" | "service"): number {
   const price = rowCents(row) ?? 0;
   const quantity = kind === "service" ? 1 : parseQuantity(row.quantity) ?? 0;
-  return price * quantity;
+  return Math.max(0, price * quantity);
 }
 
 export interface DraftTotals { gross: number; net: number; parts: number; services: number; items: number }
 
-/** Prévia do total proposto (só apontamentos "Não conforme"). O que vale é o do servidor. */
+/** Prévia do total proposto (só apontamentos "Não conforme"). Nunca devolve negativo; o que vale é o do servidor. */
 export function draftTotals(draft: DiagnosticDraft, appointmentIds: readonly string[]): DraftTotals {
-  const discount = parsePercent(draft.discount) ?? 0;
+  const discount = clampDiscount(draft.discount);
   const totals: DraftTotals = { gross: 0, net: 0, parts: 0, services: 0, items: 0 };
   for (const id of appointmentIds) {
     const appointment = draft.appointments[id];
@@ -101,6 +108,10 @@ export function draftTotals(draft: DiagnosticDraft, appointmentIds: readonly str
       totals.gross += gross; totals.net += net; totals.services += net; totals.items += 1;
     }
   }
+  totals.gross = Math.max(0, totals.gross);
+  totals.net = Math.max(0, totals.net);
+  totals.parts = Math.max(0, totals.parts);
+  totals.services = Math.max(0, totals.services);
   return totals;
 }
 
@@ -125,13 +136,31 @@ function rowIssues(row: RowDraft, kind: "part" | "service", limits: Limits, labe
   return out;
 }
 
+/** Aviso imediato para o campo "Desconto (%)": aceita vazio ou de 0 a 100. */
+export function discountIssue(discount: string): string | null {
+  if (discount.trim() === "") return null;
+  const value = parsePercent(discount);
+  if (value === null || value < 0 || value > 100) {
+    return "Informe um desconto de 0 a 100%.";
+  }
+  return null;
+}
+
+/** Aviso imediato para o campo "Prazo de pagamento em dias": aceita vazio ou inteiro de 0 a 365. */
+export function paymentTermIssue(paymentTerm: string): string | null {
+  if (paymentTerm.trim() === "") return null;
+  if (!/^\d+$/.test(paymentTerm.trim()) || Number(paymentTerm) > 365) {
+    return "Informe um prazo de 0 a 365 dias.";
+  }
+  return null;
+}
+
 export function conditionIssues(discount: string, paymentTerm: string): Issue[] {
   const out: Issue[] = [];
-  if (discount.trim() !== "") {
-    const value = parsePercent(discount);
-    if (value === null || value > 100) out.push({ message: "Desconto (%): informe um número de 0 a 100." });
+  if (discountIssue(discount) !== null) {
+    out.push({ message: "Desconto (%): informe um número de 0 a 100." });
   }
-  if (paymentTerm.trim() !== "" && (!/^\d+$/.test(paymentTerm.trim()) || Number(paymentTerm) > 365)) {
+  if (paymentTermIssue(paymentTerm) !== null) {
     out.push({ message: "Prazo de pagamento em dias: informe de 0 a 365." });
   }
   return out;
@@ -172,10 +201,12 @@ function started(row: RowDraft): boolean {
 export function buildDiagnosticBody(draft: DiagnosticDraft, appointments: readonly PublicAppointment[], files: FileIds, clientId?: string): DiagnosticBody {
   const forDraft = clientId === undefined;
   const keep = (rows: readonly RowDraft[]) => (forDraft ? rows.filter(started) : rows);
+  const rawDiscount = parsePercent(draft.discount) ?? 0;
+  const rawTerm = /^\d+$/.test(draft.paymentTerm.trim()) ? Number(draft.paymentTerm) : 0;
   return {
     ...(clientId ? { client_id: clientId } : {}),
-    discount_percent: parsePercent(draft.discount) ?? 0,
-    payment_term_days: /^\d+$/.test(draft.paymentTerm.trim()) ? Number(draft.paymentTerm) : 0,
+    discount_percent: forDraft && discountIssue(draft.discount) !== null ? 0 : rawDiscount,
+    payment_term_days: forDraft && paymentTermIssue(draft.paymentTerm) !== null ? 0 : rawTerm,
     external_quote_upload_id: files.quote,
     appointments: appointments.map((appointment) => {
       const entry = draft.appointments[appointment.id] ?? emptyAppointment();
@@ -265,9 +296,9 @@ export function buildComplementaryBody(draft: ComplementaryDraft, evidenceIds: s
 }
 
 export function complementaryTotal(draft: ComplementaryDraft): number {
-  const discount = parsePercent(draft.discount) ?? 0;
+  const discount = clampDiscount(draft.discount);
   const gross = [...draft.parts.map((row) => rowGross(row, "part")), ...draft.services.map((row) => rowGross(row, "service"))];
-  return gross.reduce((sum, value) => sum + netCents(value, discount), 0);
+  return Math.max(0, gross.reduce((sum, value) => sum + netCents(value, discount), 0));
 }
 
 // ---------- Execução e finalização ----------

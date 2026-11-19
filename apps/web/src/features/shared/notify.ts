@@ -18,7 +18,7 @@ export const notify = {
     toast.success(NOTIFY_TITLES.success, { description: message, duration: DURATION_MS });
   },
   error(error: unknown, fallback?: string): void {
-    toast.error(NOTIFY_TITLES.error, { description: friendlyError(error, { fallback }), duration: DURATION_MS * 2 });
+    toast.error(NOTIFY_TITLES.error, { description: friendlyError(error, { fallback, keepDetail: true }), duration: DURATION_MS * 2 });
   },
   /** Para mensagens de erro de regra já escritas em português (sem objeto de erro). */
   errorText(message: string): void {

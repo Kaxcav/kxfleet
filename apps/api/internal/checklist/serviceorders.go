@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	genapi "kxfleet/api/internal/gen/api"
@@ -255,4 +256,26 @@ func truncateRunes(s string, max int) string {
 		return s
 	}
 	return string([]rune(s)[:max])
+}
+
+// autoServiceOrderNCIDs devolve os IDs distintos (na ordem dos apontamentos)
+// das não conformidades correspondentes aos apontamentos da O.S. automática.
+// Evita tentar vincular a mesma NC duas vezes quando um mesmo item
+// os_appointment tem vários apontamentos reprovados, e não toca NCs de outros
+// itens (ok_nok/escolha) do mesmo checklist.
+func autoServiceOrderNCIDs(appointments []AppointmentPlan, ncByItem map[string]uuid.UUID) []uuid.UUID {
+	if len(appointments) == 0 || len(ncByItem) == 0 {
+		return nil
+	}
+	seen := make(map[uuid.UUID]bool, len(appointments))
+	var out []uuid.UUID
+	for _, ap := range appointments {
+		id, ok := ncByItem[ap.ItemCode]
+		if !ok || id == uuid.Nil || seen[id] {
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	return out
 }

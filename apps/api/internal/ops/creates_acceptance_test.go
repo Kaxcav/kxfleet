@@ -31,7 +31,7 @@ func TestCreatesAcceptance(t *testing.T) {
 	// 1. CreateServiceCenter
 	scIn := ops.ServiceCenter{
 		Name:          "Oficina Central Campinas",
-		CNPJ:          "12345678000199",
+		CNPJ:          "11222333000181", // CNPJ com dígitos verificadores válidos (o cadastro agora confere)
 		City:          "Campinas",
 		State:         "SP",
 		Lat:           -22.9056,
@@ -47,7 +47,7 @@ func TestCreatesAcceptance(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, scOut.ID)
 	require.Equal(t, "Oficina Central Campinas", scOut.Name)
-	require.Equal(t, "12345678000199", scOut.CNPJ)
+	require.Equal(t, "11222333000181", scOut.CNPJ)
 	require.Equal(t, "Campinas", scOut.City)
 	require.Equal(t, "SP", scOut.State)
 	require.Equal(t, -22.9056, scOut.Lat)

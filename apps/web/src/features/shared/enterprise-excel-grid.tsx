@@ -3,7 +3,7 @@
  * use VIEW_MODE_LABELS de ./table-format. Padrões desta tabela: "Exibindo X - Y de Z", linhas 20/50/100,
  * vazio "Nenhum registro.", valor ausente "--". Os botões de exportar obedecem à chave da Central de controle.
  */
-import { Fragment, type ReactNode, useMemo, useState } from "react";
+import { Fragment, isValidElement, type ReactNode, useMemo, useState } from "react";
 import { ACCESS_KEYS, useAccess } from "../../lib/access-projection";
 import {
   ArrowDownAZ,
@@ -28,12 +28,16 @@ import {
   Button,
   Card,
   CardContent,
+  Checkbox,
+  type DomainStatus,
   Input,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  STATUS_LABELS,
+  StatusBadge,
   Table,
   TableBody,
   TableCell,
@@ -43,14 +47,17 @@ import {
 } from "ui";
 import {
   type EnterpriseGridColumn,
+  type ExportColumnSpec,
   type LayoutDensity,
   exportSanitizedToCsv,
-  exportSanitizedToExcelXlsx,
   exportSanitizedToPdf,
+  isValueMarkedConfidential,
   maskConfidentialString,
-  useEnterpriseStore,
   PROTECTED_MARK,
+  sanitizeDatasetForNonConfidentialExport,
+  useEnterpriseStore,
 } from "../../lib/enterprise-lgpd";
+import { buildXlsx, XLSX_MIME_TYPE } from "../../lib/xlsx-writer";
 import { MISSING_VALUE, plural } from "./labels";
 import { clampPage, DEFAULT_PAGE_SIZE, EMPTY_TABLE_TEXT, pageSlice, PAGE_SIZES, rangeLabel, totalPages } from "./table-format";
 
@@ -59,7 +66,95 @@ const PROTECTED_KEY = "[protegido]";
 
 export interface EnterpriseExcelGridColumn<Row> extends EnterpriseGridColumn<Row> {
   renderCell?: (row: Row) => ReactNode;
+  /** Valor formatado para busca, filtro, agrupamento e exportação quando difere do valor cru de ordenação. */
+  getExportValue?: (row: Row) => string | number | boolean | null | undefined;
+  /** Define se a coluna entra nas exportações (padrão: true, exceto coluna de ações). */
+  exportable?: boolean;
   numericSummary?: "sum" | "avg" | "count";
+}
+
+function extractRenderedTextRaw(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) {
+    return node.map((child) => extractRenderedTextRaw(child)).join("");
+  }
+  if (isValidElement(node)) {
+    if (node.type === Button || node.type === Checkbox || node.type === "button" || node.type === "input") {
+      return "";
+    }
+    if (node.type === StatusBadge) {
+      const props = node.props as { status?: DomainStatus; label?: string };
+      if (typeof props.label === "string" && props.label.trim() !== "") return props.label;
+      if (props.status && props.status in STATUS_LABELS) return STATUS_LABELS[props.status];
+      return "";
+    }
+    const props = node.props as { children?: ReactNode };
+    const inner = extractRenderedTextRaw(props.children);
+    if (node.type === "p" || node.type === "div" || node.type === "li") {
+      return inner ? `\n${inner}\n` : "";
+    }
+    return inner;
+  }
+  return "";
+}
+
+/** Extrai o texto visível produzido por `renderCell` sem acionar botões de ação. */
+export function extractRenderedCellText(node: ReactNode): string {
+  return extractRenderedTextRaw(node)
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n+ */g, " · ")
+    .replace(/^( · )+|( · )+$/g, "")
+    .trim();
+}
+
+function resolveColumnExportValue<Row>(
+  col: EnterpriseExcelGridColumn<Row>,
+  row: Row,
+): string | number | boolean | null | undefined {
+  if (col.getExportValue) {
+    return col.getExportValue(row);
+  }
+  if (col.renderCell && !col.confidential) {
+    const rendered = extractRenderedCellText(col.renderCell(row));
+    if (rendered !== "") {
+      return rendered;
+    }
+  }
+  return col.getValue(row);
+}
+
+function resolveColumnDisplayText<Row>(col: EnterpriseExcelGridColumn<Row>, row: Row): string {
+  const val = resolveColumnExportValue(col, row);
+  return val === null || val === undefined || val === "" ? MISSING_VALUE : String(val);
+}
+
+function isColumnExportable<Row>(col: EnterpriseExcelGridColumn<Row>): boolean {
+  return col.exportable !== false && col.key !== "actions";
+}
+
+function normalizeExportFilename(name: string): string {
+  return (
+    name
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "planilha"
+  );
+}
+
+function downloadXlsxFile(bytes: Uint8Array, filename: string): void {
+  const copy = new Uint8Array(bytes);
+  const blob = new Blob([copy], { type: XLSX_MIME_TYPE });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
 export interface EnterpriseExcelGridProps<Row> {
@@ -120,9 +215,7 @@ export function EnterpriseExcelGrid<Row>({
           set.add(PROTECTED_KEY);
           continue;
         }
-        const raw = col.getValue(row);
-        const formatted = raw === null || raw === undefined || raw === "" ? MISSING_VALUE : String(raw);
-        set.add(formatted);
+        set.add(resolveColumnDisplayText(col, row));
       }
       map[col.key] = Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
     }
@@ -136,20 +229,14 @@ export function EnterpriseExcelGrid<Row>({
       if (q) {
         const matchesGlobal = visibleColumns.some((col) => {
           if (col.confidential) return false; // Never leak confidential values via search inference
-          const raw = col.getValue(row);
-          return raw !== null && raw !== undefined && String(raw).toLowerCase().includes(q);
+          return resolveColumnDisplayText(col, row).toLowerCase().includes(q);
         });
         if (!matchesGlobal) return false;
       }
 
       for (const col of columns) {
         const excluded = columnExcludedValues[col.key];
-        const colValue = col.confidential
-          ? PROTECTED_KEY
-          : (() => {
-              const raw = col.getValue(row);
-              return raw === null || raw === undefined || raw === "" ? MISSING_VALUE : String(raw);
-            })();
+        const colValue = col.confidential ? PROTECTED_KEY : resolveColumnDisplayText(col, row);
 
         if (excluded && excluded.includes(colValue)) {
           return false;
@@ -203,8 +290,8 @@ export function EnterpriseExcelGrid<Row>({
     if (!groupCol || groupCol.confidential) return null;
     const groups = new Map<string, Row[]>();
     for (const row of pageRows) {
-      const raw = groupCol.getValue(row);
-      const label = raw === null || raw === undefined || raw === "" ? "Sem valor" : String(raw);
+      const raw = resolveColumnExportValue(groupCol, row);
+      const label = raw === null || raw === undefined || raw === "" || raw === MISSING_VALUE ? "Sem valor" : String(raw);
       const list = groups.get(label) ?? [];
       list.push(row);
       groups.set(label, list);
@@ -253,24 +340,60 @@ export function EnterpriseExcelGrid<Row>({
 
   const handleExport = (format: "pdf" | "xlsx" | "csv") => {
     if (!exportEnabled) return;
-    const baseFilename = moduleName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    const baseFilename = normalizeExportFilename(moduleName);
+    const filteredExportCols = visibleColumns.filter(isColumnExportable);
+    const activeSourceCols = filteredExportCols.length > 0 ? filteredExportCols : visibleColumns;
+    const exportColumns: ExportColumnSpec<Row>[] = activeSourceCols.map((col) => ({
+      key: col.key,
+      label: col.label,
+      header: col.header,
+      confidential: col.confidential,
+      lgpdClassification: col.lgpdClassification,
+      isRowCellConfidential: (row: Row) =>
+        Boolean(col.isRowCellConfidential?.(row)) || isValueMarkedConfidential(col.getValue(row)),
+      getValue: (row: Row) => resolveColumnExportValue(col, row),
+    }));
+
     const protectedNote = (columnCount: number, cellCount: number) =>
       columnCount + cellCount === 0 ? "" : ` Ficaram de fora ${plural(columnCount, "coluna protegida", "colunas protegidas")} e ${plural(cellCount, "valor protegido", "valores protegidos")}.`;
     if (format === "csv") {
-      const res = exportSanitizedToCsv(sortedRows, visibleColumns, baseFilename);
+      const res = exportSanitizedToCsv(sortedRows, exportColumns, title, baseFilename);
       setExportStatusBanner(
         `Arquivo CSV gerado com ${plural(res.totalRowsExported, "linha", "linhas")}.${protectedNote(res.redactedColumnCount, res.redactedCellCount)}`,
       );
       return;
     }
     if (format === "xlsx") {
-      const res = exportSanitizedToExcelXlsx(sortedRows, visibleColumns, title, baseFilename);
+      const res = sanitizeDatasetForNonConfidentialExport({
+        title,
+        data: sortedRows,
+        columns: exportColumns,
+        excludeConfidentialColumnsCompletely: true,
+      });
+      const nonConfidentialCols = activeSourceCols.filter((col) => !col.confidential);
+      const xlsxRows: (string | number)[][] = res.rows.map((sanitizedRow, rowIdx) => {
+        const sourceRow = sortedRows[rowIdx];
+        return sanitizedRow.map((cellText, colIdx) => {
+          if (cellText === PROTECTED_MARK || sourceRow === undefined) {
+            return cellText;
+          }
+          const col = nonConfidentialCols[colIdx];
+          if (!col) return cellText;
+          const raw = resolveColumnExportValue(col, sourceRow);
+          if (typeof raw === "number" && Number.isFinite(raw)) {
+            return raw;
+          }
+          return cellText;
+        });
+      });
+      const xlsxBytes = buildXlsx(title, res.headers, xlsxRows);
+      downloadXlsxFile(xlsxBytes, `${baseFilename}-sem-dados-protegidos.xlsx`);
       setExportStatusBanner(
         `Planilha gerada com ${plural(res.totalRowsExported, "linha", "linhas")}.${protectedNote(res.redactedColumnCount, res.redactedCellCount)}`,
       );
       return;
     }
-    const res = exportSanitizedToPdf(sortedRows, visibleColumns, title, baseFilename);
+    const res = exportSanitizedToPdf(sortedRows, exportColumns, title, baseFilename);
     setExportStatusBanner(
       `Arquivo PDF gerado com ${plural(res.totalRowsExported, "linha", "linhas")}.${protectedNote(res.redactedColumnCount, res.redactedCellCount)}`,
     );

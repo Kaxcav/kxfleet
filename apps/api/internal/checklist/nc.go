@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -83,13 +84,16 @@ func (s *Service) ListNonconformities(ctx context.Context, p httpx.Principal, pa
 	}
 
 	page := &genapi.NonconformityPage{Items: []genapi.Nonconformity{}}
-	err = s.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+	err = s.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		rows, err := q.ListNonconformities(ctx, args)
 		if err != nil {
 			return fmt.Errorf("nonconformities: listar: %w", err)
 		}
 		for _, r := range rows {
 			page.Items = append(page.Items, mapNC(ncFromList(r)))
+		}
+		if err := enrichNCItemLabels(ctx, tx, page.Items); err != nil {
+			return err
 		}
 		if len(rows) == limit {
 			next := encodeCursor(rows[len(rows)-1].CreatedAt.Time, rows[len(rows)-1].ID)
@@ -116,7 +120,7 @@ func (h *API) GetNonconformity(ctx context.Context, request genapi.GetNonconform
 			StatusCode: 403, Body: problemOf(ErrForbidden)}, nil
 	}
 	var out *genapi.Nonconformity
-	err := h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+	err := h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		row, err := q.GetNonconformity(ctx, request.Id)
 		if isNoRows(err) {
 			return ErrNotFound
@@ -127,8 +131,11 @@ func (h *API) GetNonconformity(ctx context.Context, request genapi.GetNonconform
 		if !inUnitScope(p, row.UnitID) {
 			return ErrNotFound
 		}
-		mapped := mapNC(ncFromGet(row))
-		out = &mapped
+		items := []genapi.Nonconformity{mapNC(ncFromGet(row))}
+		if err := enrichNCItemLabels(ctx, tx, items); err != nil {
+			return err
+		}
+		out = &items[0]
 		return nil
 	})
 	if err != nil {
@@ -224,15 +231,18 @@ func (h *API) UpdateNonconformity(ctx context.Context, request genapi.UpdateNonc
 		return nil, fmt.Errorf("handler update nonconformity: %w", err)
 	}
 
-	// resposta enriquecida (placa/unidade/categoria) numa nova leitura
+	// resposta enriquecida (placa/unidade/categoria/enunciado) numa nova leitura
 	var out *genapi.Nonconformity
-	err = h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+	err = h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		row, err := q.GetNonconformity(ctx, updated.ID)
 		if err != nil {
 			return err
 		}
-		mapped := mapNC(ncFromGet(row))
-		out = &mapped
+		items := []genapi.Nonconformity{mapNC(ncFromGet(row))}
+		if err := enrichNCItemLabels(ctx, tx, items); err != nil {
+			return err
+		}
+		out = &items[0]
 		return nil
 	})
 	if err != nil {
@@ -264,6 +274,7 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 	}
 
 	var wo dbgen.CreateWorkOrderRow
+	alreadyLinked := false
 	err := h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		nc, err := q.GetNonconformity(ctx, request.Id)
 		if isNoRows(err) {
@@ -275,10 +286,30 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 		if !inUnitScope(p, nc.UnitID) {
 			return ErrForbidden
 		}
-		// a NC que já virou O.S. (direta ou por apontamento de checklist) não abre outra
+		// a NC que já virou O.S. (direta ou por apontamento de checklist) não abre outra;
+		// linhas antigas que ficaram "open" sem work_order_id são reconciliadas aqui antes do 409
 		if has, err := q.ExistsServiceOrderForNonconformity(ctx, nc.ID); err != nil {
 			return fmt.Errorf("work-order: conferir O.S. da NC: %w", err)
 		} else if has {
+			if nc.Status == "open" && nc.WorkOrderID == nil {
+				var existingOrderID uuid.UUID
+				lerr := tx.QueryRow(ctx, `
+					select coalesce(
+						(select so.id from service_orders so where so.nc_id = $1 limit 1),
+						(select a.service_order_id from service_order_appointments a where a.nc_id = $1 order by a.created_at, a.id limit 1)
+					)`, nc.ID).Scan(&existingOrderID)
+				if lerr == nil && existingOrderID != uuid.Nil {
+					if _, lerr := q.LinkNonconformityWorkOrder(ctx, dbgen.LinkNonconformityWorkOrderParams{
+						ID: nc.ID, WorkOrderID: &existingOrderID,
+					}); lerr != nil && !isNoRows(lerr) {
+						return fmt.Errorf("work-order: reconciliar NC: %w", lerr)
+					}
+				}
+			}
+			alreadyLinked = true
+			return nil
+		}
+		if nc.Status != "open" || nc.WorkOrderID != nil {
 			return ErrConflict
 		}
 		created, err := q.CreateWorkOrder(ctx, dbgen.CreateWorkOrderParams{
@@ -303,6 +334,10 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 			ActorUserID: &p.UserID}); err != nil {
 			return fmt.Errorf("work-order: histórico: %w", err)
 		}
+		ncItems := []genapi.Nonconformity{{ChecklistId: nc.ChecklistID, ItemCode: nc.ItemCode}}
+		if err := enrichNCItemLabels(ctx, tx, ncItems); err != nil {
+			return err
+		}
 		// A não conformidade vira o primeiro apontamento da O.S.: sem isso a O.S. nasce vazia
 		// (nada para o mecânico tratar, nada para a oficina orçar). Categoria = a da O.S.
 		if _, err := tx.Exec(ctx, `
@@ -310,7 +345,7 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 			  (tenant_id, service_order_id, name, description, category, critical, nc_id, checklist_id, checklist_item_code, created_by)
 			select o.tenant_id, o.id, $2, nullif($3, ''), o.category, $4, $5, $6, $7, $8
 			  from service_orders o where o.id = $1`,
-			created.ID, ncAppointmentName(nc.ItemCode), nc.Note.String, nc.Severity == "critical",
+			created.ID, ncAppointmentLabel(ncItems[0].ItemLabel, nc.ItemCode), nc.Note.String, nc.Severity == "critical",
 			nc.ID, nc.ChecklistID, nc.ItemCode, p.UserID); err != nil {
 			return fmt.Errorf("work-order: apontamento da NC: %w", err)
 		}
@@ -329,6 +364,9 @@ func (h *API) CreateWorkOrderFromNC(ctx context.Context, request genapi.CreateWo
 			"work_order", created.ID,
 			map[string]any{"source_nc_id": nc.ID.String(), "title": created.Title}, remoteIP(ctx))
 	})
+	if err == nil && alreadyLinked {
+		err = ErrConflict
+	}
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrNotFound):

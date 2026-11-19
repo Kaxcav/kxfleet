@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { boardQueryString } from "../../../lib/ops/acquisition-api";
 import {
-  actionRules, approvalLine, approverText, cancelBanner, clampReceivedQty, digitsOnly, EMPTY_FILTERS, filtersToQuery,
-  hasActiveFilters, isValidNfKey, originLabel, parseDecimal, paymentTermText, phaseLabel, phaseStripState, priorityLabel,
-  receiptLabel, supplierQuoteLink,
+  actionRules, approvalLine, approverText, budgetApprovalLink, cancelBanner, clampReceivedQty, digitsOnly, EMPTY_FILTERS,
+  filtersToQuery, hasActiveFilters, isValidNfKey, nfKeyCounterText, originLabel, parseDecimal, paymentTermText, phaseLabel,
+  phaseStripState, priorityLabel, receiptLabel, resolveBudgetLinkDisplay, supplierQuoteLink,
 } from "./acquisition-logic";
 
 const base = { phase: "3_technical_approval" as const, canceled: false, owner_id: "", origin: "os" as const, items: [{ id: "i" }], map: [] };
@@ -42,10 +42,37 @@ describe("filtros", () => {
   });
 });
 
-describe("link do fornecedor", () => {
+describe("link do fornecedor e de aprovação de orçamento", () => {
   it("junta origem e token", () => {
     expect(supplierQuoteLink("https://app.exemplo.com", "tok")).toBe("https://app.exemplo.com/cotacao-externa/tok");
     expect(supplierQuoteLink("https://app.exemplo.com/", "tok")).toBe("https://app.exemplo.com/cotacao-externa/tok");
+    expect(budgetApprovalLink("https://app.exemplo.com/", "tok")).toBe("https://app.exemplo.com/orcamento-aprovacao/tok");
+  });
+  it("mostra o link completo criado na sessão enquanto não for cancelado", () => {
+    expect(resolveBudgetLinkDisplay({
+      budgetStatus: "pending_approval", sessionToken: "tok123", linkLoading: true, linkError: false, canOperate: true, origin: "https://app.exemplo.com",
+    })).toEqual({ mode: "full_link", url: "https://app.exemplo.com/orcamento-aprovacao/tok123", canCancel: true });
+  });
+  it("sem token em mãos, usa a situação de GET /budgets/{id}/link e só mostra cancelado quando revogado", () => {
+    expect(resolveBudgetLinkDisplay({
+      budgetStatus: "pending_approval", link: { status: "active", token_last4: "9xQz" }, linkLoading: false, linkError: false, canOperate: true, origin: "https://app.exemplo.com",
+    })).toEqual({ mode: "status", status: "active", label: "Link ativo", last4: "9xQz", canReissue: true, canCancel: true });
+
+    expect(resolveBudgetLinkDisplay({
+      budgetStatus: "pending_approval", link: { status: "expired", token_last4: "9xQz" }, linkLoading: false, linkError: false, canOperate: true, origin: "https://app.exemplo.com",
+    })).toEqual({ mode: "status", status: "expired", label: "Link vencido", last4: "9xQz", canReissue: true, canCancel: false });
+
+    expect(resolveBudgetLinkDisplay({
+      budgetStatus: "pending_approval", link: { status: "revoked", token_last4: "9xQz" }, linkLoading: false, linkError: false, canOperate: true, origin: "https://app.exemplo.com",
+    })).toEqual({ mode: "status", status: "revoked", label: "Link cancelado", last4: "9xQz", canReissue: true, canCancel: false });
+
+    expect(resolveBudgetLinkDisplay({
+      budgetStatus: "approved", link: { status: "active", token_last4: "9xQz" }, linkLoading: false, linkError: false, canOperate: true, origin: "https://app.exemplo.com",
+    })).toEqual({ mode: "none" });
+
+    expect(resolveBudgetLinkDisplay({
+      budgetStatus: "approved", link: { status: "revoked", token_last4: "9xQz" }, linkLoading: false, linkError: false, canOperate: true, origin: "https://app.exemplo.com",
+    })).toEqual({ mode: "status", status: "revoked", label: "Link cancelado", last4: "9xQz", canReissue: false, canCancel: false });
   });
 });
 
@@ -98,13 +125,17 @@ describe("recebimento e nota fiscal", () => {
     expect(clampReceivedQty(Number.NaN, 10)).toBe(0);
     expect(clampReceivedQty(4, 10)).toBe(4);
   });
-  it("chave com 44 números ou vazia", () => {
+  it("chave com 44 dígitos ou vazia, e contador igual ao Financeiro", () => {
     expect(isValidNfKey("")).toBe(true);
     expect(isValidNfKey("1".repeat(44))).toBe(true);
     expect(isValidNfKey("1".repeat(43))).toBe(false);
     expect(isValidNfKey("a".repeat(44))).toBe(false);
     expect(digitsOnly("12 ab-34", 44)).toBe("1234");
     expect(digitsOnly("1".repeat(50))).toHaveLength(44);
+    expect(nfKeyCounterText("")).toBe("44 dígitos (só números)");
+    expect(nfKeyCounterText("123")).toBe("3 de 44 dígitos.");
+    expect(nfKeyCounterText("1".repeat(43))).toBe("43 de 44 dígitos.");
+    expect(nfKeyCounterText("1".repeat(44))).toBe("44 de 44 dígitos.");
   });
   it("prazo de pagamento", () => {
     expect(paymentTermText("30/60 dias", 45)).toBe("30/60 dias");

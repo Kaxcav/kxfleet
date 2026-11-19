@@ -11,7 +11,7 @@ export const FILE_VERSION = 1;
 /** Tamanho máximo do arquivo de importação. */
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 export const MIN_NAME_LENGTH = 3;
-export const MAX_NAME_LENGTH = 200;
+export const MAX_NAME_LENGTH = 120;
 
 export type TemplateKind = "pre_trip" | "post_trip" | "periodic" | "custom";
 const KINDS: readonly string[] = ["pre_trip", "post_trip", "periodic", "custom"];
@@ -97,8 +97,8 @@ export function parseImportText(text: string, sizeBytes: number = new TextEncode
   }
   if (!("schema" in record) || !("name" in record)) return fail(NOT_A_FORM);
   const name = typeof record.name === "string" ? record.name.replace(/\s+/gu, " ").trim() : "";
-  if (name.length < MIN_NAME_LENGTH) return fail(`O nome do formulário no arquivo está vazio ou curto demais (mínimo ${MIN_NAME_LENGTH} letras).`);
-  if (name.length > MAX_NAME_LENGTH) return fail(`O nome do formulário no arquivo é grande demais (máximo ${MAX_NAME_LENGTH} letras).`);
+  if ([...name].length < MIN_NAME_LENGTH) return fail(`O nome do formulário no arquivo está vazio ou curto demais (mínimo ${MIN_NAME_LENGTH} caracteres).`);
+  if ([...name].length > MAX_NAME_LENGTH) return fail(`O nome do formulário no arquivo é grande demais (máximo ${MAX_NAME_LENGTH} caracteres).`);
   const rawKind = record.kind ?? "custom";
   if (typeof rawKind !== "string" || !KINDS.includes(rawKind)) return fail("O tipo do formulário no arquivo não é reconhecido (esperado: pré-viagem, pós-viagem, periódico ou personalizado).");
   const cleaned = stripInternalIds(record.schema);

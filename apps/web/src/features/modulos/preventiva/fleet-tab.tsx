@@ -7,8 +7,8 @@ import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { notify } from "../../shared/notify";
 import { ErrorState } from "../../shared/states";
 import {
-  buildRecordBody, errorText, filterRows, formatKm, formatLast, formatNext, formatRemaining, localToday, STATUS_COLORS,
-  STATUS_LABELS, STATUS_ORDER, validateRecord, type StatusFilter,
+  buildRecordBody, errorText, filterRows, formatKm, formatLast, formatNext, formatRemaining, hasLastRecord,
+  liveRecordErrors, localToday, recordToForm, STATUS_COLORS, STATUS_LABELS, STATUS_ORDER, validateRecord, type StatusFilter,
 } from "./logic";
 import { Field, FormErrors, ListSkeleton, PLANS_KEY, StatusPill } from "./shared";
 import { OVERVIEW_KEY, RulerPanel } from "./ruler-panel";
@@ -17,22 +17,25 @@ const rowKey = (row: PreventiveRow) => `${row.vehicle_id}:${row.plan_id}`;
 
 function RecordDialog({ row, onClose }: { row: PreventiveRow; onClose(): void }) {
   const queryClient = useQueryClient();
+  const editing = hasLastRecord(row);
   const plans = useQuery({ queryKey: [PLANS_KEY], queryFn: preventiveApi.listPlans, staleTime: 30_000 });
   const kmRequired = plans.data?.items.find((plan) => plan.id === row.plan_id)?.intervals.some((interval) => interval.unit === "km") ?? false;
-  const [form, setForm] = useState({ doneAt: "", km: "" });
+  const [form, setForm] = useState(() => recordToForm(row));
   const [errors, setErrors] = useState<string[]>([]);
   const save = useMutation({
     mutationFn: () => preventiveApi.createRecord(buildRecordBody(row.vehicle_id, row.plan_id, form)),
     onSuccess: () => {
-      notify.success(`Última preventiva de ${row.vehicle_plate} registrada.`);
+      notify.success(editing ? `Última preventiva de ${row.vehicle_plate} corrigida.` : `Última preventiva de ${row.vehicle_plate} registrada.`);
       void queryClient.invalidateQueries({ queryKey: [OVERVIEW_KEY] });
       onClose();
     },
-    onError: (error) => setErrors([errorText(error, "Não foi possível registrar a última preventiva.")]),
+    onError: (error) => setErrors([errorText(error, editing ? "Não foi possível corrigir a última preventiva." : "Não foi possível registrar a última preventiva.")]),
   });
+  const today = localToday();
+  const shownErrors = [...new Set([...liveRecordErrors(form, today, row.current_km), ...errors])];
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const found = validateRecord(form, localToday(), kmRequired);
+    const found = validateRecord(form, localToday(), kmRequired, row.current_km);
     setErrors(found);
     if (found.length === 0) save.mutate();
   };
@@ -41,19 +44,19 @@ function RecordDialog({ row, onClose }: { row: PreventiveRow; onClose(): void })
       <DialogContent className="sm:max-w-md">
         <form onSubmit={submit} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>Registrar última preventiva</DialogTitle>
-            <DialogDescription>Ativo {row.vehicle_plate} · {row.plan_name}</DialogDescription>
+            <DialogTitle>{editing ? "Corrigir última preventiva" : "Registrar última preventiva"}</DialogTitle>
+            <DialogDescription>Ativo {row.vehicle_plate} · {row.plan_name} · Odômetro atual: {formatKm(row.current_km)}</DialogDescription>
           </DialogHeader>
           <Field label="Data da última preventiva" htmlFor="rec-data">
-            <Input id="rec-data" type="date" max={localToday()} value={form.doneAt} onChange={(event) => setForm({ ...form, doneAt: event.target.value })} />
+            <Input id="rec-data" type="date" max={today} value={form.doneAt} onChange={(event) => { setForm({ ...form, doneAt: event.target.value }); setErrors([]); }} />
           </Field>
           <Field label={kmRequired ? "KM da última preventiva" : "KM da última preventiva (opcional)"} htmlFor="rec-km">
-            <Input id="rec-km" inputMode="numeric" value={form.km} onChange={(event) => setForm({ ...form, km: event.target.value })} />
+            <Input id="rec-km" inputMode="numeric" value={form.km} onChange={(event) => { setForm({ ...form, km: event.target.value }); setErrors([]); }} />
           </Field>
-          <FormErrors errors={errors} />
+          <FormErrors errors={shownErrors} />
           <DialogFooter className="gap-2 sm:gap-2">
             <Button type="button" variant="outline" onClick={onClose} disabled={save.isPending}>Cancelar</Button>
-            <Button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Registrar"}</Button>
+            <Button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : editing ? "Salvar" : "Registrar"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -159,12 +162,17 @@ export function FleetTab({ canOperate }: { canOperate: boolean }) {
                   </TableCell>
                   {canOperate ? (
                     <TableCell>
-                      {row.status === "sem_historico" ? (
+                      {row.status === "sem_historico" && !hasLastRecord(row) ? (
                         <Button type="button" size="sm" variant="outline" onClick={() => setRecordFor(row)}>Registrar última preventiva</Button>
-                      ) : row.open_order_id ? (
-                        <Button type="button" size="sm" variant="outline" onClick={() => setOrderFor({ key: rowKey(row), mode: "link" })}>Vincular a O.S existente</Button>
                       ) : (
-                        <Button type="button" size="sm" variant="outline" onClick={() => setOrderFor({ key: rowKey(row), mode: "create" })}>Criar nova O.S</Button>
+                        <div className="flex flex-wrap gap-1">
+                          {row.open_order_id ? (
+                            <Button type="button" size="sm" variant="outline" onClick={() => setOrderFor({ key: rowKey(row), mode: "link" })}>Vincular a O.S existente</Button>
+                          ) : row.status !== "sem_historico" ? (
+                            <Button type="button" size="sm" variant="outline" onClick={() => setOrderFor({ key: rowKey(row), mode: "create" })}>Criar nova O.S</Button>
+                          ) : null}
+                          <Button type="button" size="sm" variant="outline" onClick={() => setRecordFor(row)}>Corrigir última preventiva</Button>
+                        </div>
                       )}
                     </TableCell>
                   ) : null}
@@ -175,7 +183,7 @@ export function FleetTab({ canOperate }: { canOperate: boolean }) {
         </div>
       )}
 
-      {recordFor ? <RecordDialog row={recordFor} onClose={() => setRecordFor(null)} /> : null}
+      {recordFor ? <RecordDialog key={rowKey(recordFor)} row={recordFor} onClose={() => setRecordFor(null)} /> : null}
       <ConfirmDialog
         open={orderFor !== null && target !== null}
         onOpenChange={(open) => { if (!open) setOrderFor(null); }}

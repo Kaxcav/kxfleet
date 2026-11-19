@@ -1,17 +1,20 @@
-import { useState, type FormEvent } from "react";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState, type FormEvent } from "react";
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ClipboardList, KeyRound, MailPlus, Pencil, Plus, Search, Trash2, UserRoundX, UsersRound, Table2, LayoutGrid } from "lucide-react";
 import { Badge, Button, Card, CardContent, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, EmptyState, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton } from "ui";
 import { api } from "../../lib/api";
+import { bootstrapQueryOptions } from "../../lib/auth";
 import { unwrap, unwrapEmpty, useBusinessContext, type Schema } from "../shared/api";
 import { ConfirmDialog } from "../shared/confirm-dialog";
+import { friendlyError } from "../shared/errors";
 import { ROLE_LABELS } from "../shared/labels";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
 import { VIEW_MODE_LABELS } from "../shared/table-format";
-import { TemplateAccessDialog } from "./usuarios/template-access-dialog";
+import { TemplateAccessDialog, templateAccessKey } from "./usuarios/template-access-dialog";
 import { TemplateAccessSummary } from "./usuarios/template-access-summary";
+import { userRolesLabel, userStatusLabel, userTemplateAccessLabel, validateInviteForm, validateMembershipsList } from "./usuarios/user-row-format";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 
 type UserWithMemberships = Schema["UserWithMemberships"];
@@ -64,6 +67,10 @@ export function UsuariosPage() {
   const [suspendTarget, setSuspendTarget] = useState<UserWithMemberships>();
   const [viewMode, setViewMode] = useState<"cards" | "grid">("grid");
 
+  const { data: bootstrap } = useQuery(bootstrapQueryOptions(search.tenant));
+  const canReadTemplateAccess = Boolean(bootstrap?.permissions.includes("*"));
+  const currentUserId = bootstrap?.user.id ?? "";
+
   const query = useInfiniteQuery({
     queryKey: ["users", tenantId, search.q],
     initialPageParam: undefined as string | undefined,
@@ -87,7 +94,7 @@ export function UsuariosPage() {
       setDialog(undefined);
       refresh();
     },
-    onError: (error) => notify.error(error, "Não foi possível enviar o convite."),
+    onError: (error) => notify.errorText(friendlyError(error, { fallback: "Não foi possível enviar o convite.", keepDetail: true })),
   });
   const saveMemberships = useMutation({
     mutationFn: () => {
@@ -95,7 +102,7 @@ export function UsuariosPage() {
       return unwrap(api.PUT("/users/{id}/memberships", { params: { path: { id: selected.user.id } }, body: { memberships: memberships.map(({ role, scope_type, scope_id }) => ({ role, scope_type, scope_id })) } }));
     },
     onSuccess: () => { notify.success(`Acessos de ${selected?.user.name ?? "usuário"} atualizados. O usuário pode precisar entrar de novo.`); setDialog(undefined); refresh(); },
-    onError: (error) => notify.error(error, "Não foi possível salvar os acessos."),
+    onError: (error) => notify.errorText(friendlyError(error, { fallback: "Não foi possível salvar os acessos.", keepDetail: true })),
   });
   const saveDriver = useMutation({
     mutationFn: async () => {
@@ -109,15 +116,32 @@ export function UsuariosPage() {
       return unwrapEmpty(api.PUT("/users/{id}/driver-profile", { params: { path: { id: selected.user.id } }, body, parseAs: "text" }));
     },
     onSuccess: () => { notify.success(selected ? `Dados do motorista ${selected.user.name} salvos.` : "Dados do motorista salvos."); setDialog(undefined); },
-    onError: (error) => notify.error(error, "Não foi possível salvar os dados do motorista."),
+    onError: (error) => notify.errorText(friendlyError(error, { fallback: "Não foi possível salvar os dados do motorista.", keepDetail: true })),
   });
   const suspend = useMutation({
     mutationFn: (user: UserWithMemberships) => unwrapEmpty(api.POST("/users/{id}/suspend", { params: { path: { id: user.user.id } }, parseAs: "text" })),
     onSuccess: (_, user) => { notify.success(`${user.user.name} suspenso. Essa pessoa não consegue mais entrar.`); setSuspendTarget(undefined); refresh(); },
     onError: (error) => { setSuspendTarget(undefined); notify.error(error, "Não foi possível suspender o usuário."); },
   });
-  const users = query.data?.pages.flatMap((page) => page.items) ?? [];
+  const users = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
   const availableUnits = units.data?.pages.flatMap((page) => page.items) ?? [];
+
+  const templateAccessQueries = useQueries({
+    queries: users.map((u) => ({
+      queryKey: templateAccessKey(tenantId, u.user.id),
+      queryFn: () => unwrap(api.GET("/users/{id}/template-access", { params: { path: { id: u.user.id } } })),
+      enabled: Boolean(tenantId) && (canReadTemplateAccess || u.user.id === currentUserId),
+      staleTime: 60_000,
+      retry: false,
+      refetchOnWindowFocus: false,
+    })),
+  });
+  const accessByUserId = new Map<string, Schema["UserTemplateAccess"]>();
+  users.forEach((u, index) => {
+    const accessData = templateAccessQueries[index]?.data;
+    if (accessData) accessByUserId.set(u.user.id, accessData);
+  });
+
   const openInvite = () => {
     setSelected(undefined);
     setInvite({ email: "", name: "" });
@@ -134,16 +158,33 @@ export function UsuariosPage() {
     setDriver({ cnh_number: "", cnh_category: "", cnh_expiry: "" });
     setDialog("driver");
   };
-  const submitInvite = (event: FormEvent) => { event.preventDefault(); inviteUser.mutate(); };
+  const submitInvite = (event: FormEvent) => {
+    event.preventDefault();
+    const validationMessage = validateInviteForm({ name: invite.name, email: invite.email, memberships });
+    if (validationMessage) {
+      notify.errorText(validationMessage);
+      return;
+    }
+    inviteUser.mutate();
+  };
+  const submitMemberships = (event: FormEvent) => {
+    event.preventDefault();
+    const validationMessage = validateMembershipsList(memberships);
+    if (validationMessage) {
+      notify.errorText(validationMessage);
+      return;
+    }
+    saveMemberships.mutate();
+  };
   const validMemberships = memberships.length > 0 && memberships.every((membership) => Boolean(membership.scope_id));
 
   const columns: EnterpriseExcelGridColumn<UserWithMemberships>[] = [
     { key: "name", label: "Nome", getValue: u => u.user.name },
     { key: "email", label: "E-mail", getValue: u => u.user.email },
-    { key: "status", label: "Situação", getValue: u => u.user.status, renderCell: u => <Badge variant={u.user.status === "active" ? "secondary" : "destructive"}>{u.user.status === "active" ? "Ativo" : "Suspenso"}</Badge> },
-    { key: "roles", label: "Perfil", getValue: u => u.memberships.map(m => roleLabels[m.role]).join(", ") },
-    { key: "forms", label: "Formulários do app", getValue: () => "", renderCell: u => <TemplateAccessSummary userId={u.user.id} /> },
-    { key: "actions", label: "Ações", getValue: () => "", renderCell: u => <div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => openMemberships(u)}><KeyRound className="size-3.5 mr-1" aria-hidden="true" />Acessos</Button><Button size="sm" variant="outline" onClick={() => openDriver(u)}><Pencil className="size-3.5 mr-1" aria-hidden="true" />Dados do motorista</Button><Button size="sm" variant="outline" onClick={() => setAccessUser(u)}><ClipboardList className="size-3.5 mr-1" aria-hidden="true" />Formulários do app</Button><Button size="sm" variant="ghost" disabled={suspend.isPending || u.user.status === "suspended"} onClick={() => setSuspendTarget(u)}><UserRoundX className="size-3.5 mr-1" aria-hidden="true" />Suspender</Button></div> }
+    { key: "status", label: "Situação", getValue: u => userStatusLabel(u.user.status), renderCell: u => <Badge variant={u.user.status === "active" ? "secondary" : "destructive"}>{userStatusLabel(u.user.status)}</Badge> },
+    { key: "roles", label: "Perfil", getValue: u => userRolesLabel(u.memberships) },
+    { key: "forms", label: "Formulários do app", getValue: u => userTemplateAccessLabel(u.memberships, accessByUserId.get(u.user.id)), renderCell: u => <TemplateAccessSummary userId={u.user.id} memberships={u.memberships} /> },
+    { key: "actions", label: "Ações", exportable: false, getValue: () => "", renderCell: u => <div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => openMemberships(u)}><KeyRound className="size-3.5 mr-1" aria-hidden="true" />Acessos</Button><Button size="sm" variant="outline" onClick={() => openDriver(u)}><Pencil className="size-3.5 mr-1" aria-hidden="true" />Dados do motorista</Button><Button size="sm" variant="outline" onClick={() => setAccessUser(u)}><ClipboardList className="size-3.5 mr-1" aria-hidden="true" />Formulários do app</Button><Button size="sm" variant="ghost" disabled={suspend.isPending || u.user.status === "suspended"} onClick={() => setSuspendTarget(u)}><UserRoundX className="size-3.5 mr-1" aria-hidden="true" />Suspender</Button></div> }
   ];
 
   return <div>
@@ -165,14 +206,14 @@ export function UsuariosPage() {
           getRowId={u => u.user.id}
          />
       ) : (
-        <div className="space-y-3">{users.map((item) => <Card key={item.user.id}><CardContent className="pt-6"><div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{item.user.name}</h2><Badge variant={item.user.status === "active" ? "secondary" : "destructive"}>{item.user.status === "active" ? "Ativo" : "Suspenso"}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{item.user.email}</p><p className="mt-1 text-xs text-muted-foreground">Último acesso: {formatDateTime(item.user.last_login_at)}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => openMemberships(item)}><KeyRound aria-hidden="true" />Acessos</Button><Button size="sm" variant="outline" onClick={() => openDriver(item)}><Pencil aria-hidden="true" />Dados do motorista</Button><Button size="sm" variant="outline" onClick={() => setAccessUser(item)}><ClipboardList aria-hidden="true" />Formulários do app<span className="ml-1 text-muted-foreground">(<TemplateAccessSummary userId={item.user.id} />)</span></Button><Button size="sm" variant="ghost" disabled={suspend.isPending || item.user.status === "suspended"} onClick={() => setSuspendTarget(item)}><UserRoundX aria-hidden="true" />Suspender</Button></div></div><div className="mt-4 flex flex-wrap gap-2">{item.memberships.map((membership) => <Badge key={membership.id} variant="outline">{roleLabels[membership.role]} · {membership.scope_type === "tenant" ? "Toda a empresa" : membership.scope_type === "partner" ? "Toda a plataforma" : availableUnits.find((unit) => unit.id === membership.scope_id)?.name ?? "Filial específica"}</Badge>)}</div></CardContent></Card>)}</div>
+        <div className="space-y-3">{users.map((item) => <Card key={item.user.id}><CardContent className="pt-6"><div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{item.user.name}</h2><Badge variant={item.user.status === "active" ? "secondary" : "destructive"}>{userStatusLabel(item.user.status)}</Badge></div><p className="mt-1 text-sm text-muted-foreground">{item.user.email}</p><p className="mt-1 text-xs text-muted-foreground">Último acesso: {formatDateTime(item.user.last_login_at)}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => openMemberships(item)}><KeyRound aria-hidden="true" />Acessos</Button><Button size="sm" variant="outline" onClick={() => openDriver(item)}><Pencil aria-hidden="true" />Dados do motorista</Button><Button size="sm" variant="outline" onClick={() => setAccessUser(item)}><ClipboardList aria-hidden="true" />Formulários do app<span className="ml-1 text-muted-foreground">(<TemplateAccessSummary userId={item.user.id} memberships={item.memberships} />)</span></Button><Button size="sm" variant="ghost" disabled={suspend.isPending || item.user.status === "suspended"} onClick={() => setSuspendTarget(item)}><UserRoundX className="size-3.5 mr-1" aria-hidden="true" />Suspender</Button></div></div><div className="mt-4 flex flex-wrap gap-2">{item.memberships.map((membership) => <Badge key={membership.id} variant="outline">{roleLabels[membership.role]} · {membership.scope_type === "tenant" ? "Toda a empresa" : membership.scope_type === "partner" ? "Toda a plataforma" : availableUnits.find((unit) => unit.id === membership.scope_id)?.name ?? "Filial específica"}</Badge>)}</div></CardContent></Card>)}</div>
       )}
       {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais usuários"}</Button></div> : null}
     </>}
     <ConfirmDialog open={suspendTarget !== undefined} onOpenChange={(next) => { if (!next) setSuspendTarget(undefined); }} title={`Suspender ${suspendTarget?.user.name ?? "usuário"}?`} description="Essa pessoa não poderá entrar até ser reativada." confirmLabel="Suspender" pending={suspend.isPending} onConfirm={() => { if (suspendTarget) suspend.mutate(suspendTarget); }} />
     <TemplateAccessDialog user={accessUser ? { id: accessUser.user.id, name: accessUser.user.name } : undefined} onClose={() => setAccessUser(undefined)} />
     <Dialog open={dialog === "invite"} onOpenChange={(open) => { if (!open) setDialog(undefined); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Convidar usuário</DialogTitle><DialogDescription>Se o e-mail já existir, só os novos acessos são adicionados. Caso contrário, a pessoa recebe um convite por e-mail.</DialogDescription></DialogHeader><form className="space-y-4" onSubmit={submitInvite}><div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="invite-name">Nome</Label><Input id="invite-name" className="mt-2" required value={invite.name} onChange={(event) => setInvite((current) => ({ ...current, name: event.target.value }))} /></div><div><Label htmlFor="invite-email">E-mail</Label><Input id="invite-email" className="mt-2" type="email" required value={invite.email} onChange={(event) => setInvite((current) => ({ ...current, email: event.target.value }))} /></div></div><MembershipFields value={memberships} onChange={setMemberships} tenantId={tenantId} units={availableUnits} /><DialogFooter><Button type="button" variant="outline" onClick={() => setDialog(undefined)}>Cancelar</Button><Button type="submit" disabled={inviteUser.isPending || !validMemberships}>{inviteUser.isPending ? "Enviando…" : "Enviar convite"}</Button></DialogFooter></form></DialogContent></Dialog>
-    <Dialog open={dialog === "memberships"} onOpenChange={(open) => { if (!open) setDialog(undefined); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Perfil e onde vale</DialogTitle><DialogDescription>Atualize os acessos de {selected?.user.name}. A alteração substitui todos os acessos atuais desta pessoa na empresa.</DialogDescription></DialogHeader><form onSubmit={(event) => { event.preventDefault(); saveMemberships.mutate(); }}><MembershipFields value={memberships} onChange={setMemberships} tenantId={tenantId} units={availableUnits} /><DialogFooter className="mt-5"><Button type="button" variant="outline" onClick={() => setDialog(undefined)}>Cancelar</Button><Button type="submit" disabled={saveMemberships.isPending || !validMemberships}>{saveMemberships.isPending ? "Salvando…" : "Salvar acessos"}</Button></DialogFooter></form></DialogContent></Dialog>
+    <Dialog open={dialog === "memberships"} onOpenChange={(open) => { if (!open) setDialog(undefined); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Perfil e onde vale</DialogTitle><DialogDescription>Atualize os acessos de {selected?.user.name}. A alteração substitui todos os acessos atuais desta pessoa na empresa.</DialogDescription></DialogHeader><form onSubmit={submitMemberships}><MembershipFields value={memberships} onChange={setMemberships} tenantId={tenantId} units={availableUnits} /><DialogFooter className="mt-5"><Button type="button" variant="outline" onClick={() => setDialog(undefined)}>Cancelar</Button><Button type="submit" disabled={saveMemberships.isPending || !validMemberships}>{saveMemberships.isPending ? "Salvando…" : "Salvar acessos"}</Button></DialogFooter></form></DialogContent></Dialog>
     <Dialog open={dialog === "driver"} onOpenChange={(open) => { if (!open) setDialog(undefined); }}><DialogContent><DialogHeader><DialogTitle>Dados do motorista</DialogTitle><DialogDescription>Informe os dados de {selected?.user.name}. Por segurança, valores já gravados não são exibidos; novos dados substituem o perfil anterior.</DialogDescription></DialogHeader><form className="space-y-4" onSubmit={(event) => { event.preventDefault(); saveDriver.mutate(); }}><div><Label htmlFor="driver-license">Número da CNH</Label><Input id="driver-license" className="mt-2 font-mono" value={driver.cnh_number} onChange={(event) => setDriver((current) => ({ ...current, cnh_number: event.target.value }))} /></div><div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="license-category">Categoria</Label><Input id="license-category" className="mt-2 uppercase" maxLength={3} value={driver.cnh_category} onChange={(event) => setDriver((current) => ({ ...current, cnh_category: event.target.value.toUpperCase() }))} placeholder="Ex.: AE" /></div><div><Label htmlFor="license-expiry">Validade</Label><Input id="license-expiry" className="mt-2" type="date" value={driver.cnh_expiry} onChange={(event) => setDriver((current) => ({ ...current, cnh_expiry: event.target.value }))} /></div></div><div><Label htmlFor="driver-document">Documento</Label><Input id="driver-document" className="mt-2" type="file" accept="image/*,application/pdf" onChange={(event) => setDriver((current) => ({ ...current, document: event.target.files?.[0] }))} /><p className="mt-1 text-xs text-muted-foreground">O documento é convertido para base64 e protegido pela API antes do armazenamento.</p></div><DialogFooter><Button type="button" variant="outline" onClick={() => setDialog(undefined)}>Cancelar</Button><Button type="submit" disabled={saveDriver.isPending}>{saveDriver.isPending ? "Salvando…" : "Salvar perfil"}</Button></DialogFooter></form></DialogContent></Dialog>
   </div>;
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyExecuted, approvedGroups, bannerTitle, buildComplementaryBody, buildDiagnosticBody, buildFinalizeBody, chooseOutcome, complementaryTotal,
-  draftFromBody, draftTotals, emptyComplementary, executionProgress, markCompliant, needsIncompleteConfirm, newRow, patchAppointment, screenForPhase,
-  storedFilesFromBody, submitSummary, validateComplementary, validateDiagnostic, validateFinalize, EMPTY_DIAGNOSTIC, type DiagnosticDraft,
+  applyExecuted, approvedGroups, bannerTitle, buildComplementaryBody, buildDiagnosticBody, buildFinalizeBody, chooseOutcome, clampDiscount,
+  complementaryTotal, discountIssue, draftFromBody, draftTotals, emptyComplementary, executionProgress, markCompliant, needsIncompleteConfirm,
+  newRow, patchAppointment, paymentTermIssue, screenForPhase, storedFilesFromBody, submitSummary, validateComplementary, validateDiagnostic,
+  validateFinalize, EMPTY_DIAGNOSTIC, type DiagnosticDraft,
 } from "./logic";
 import type { Limits, PublicAppointment, PublicItem, PublicState } from "./types";
 
@@ -57,10 +58,38 @@ describe("totais (prévia)", () => {
     expect(summary).toMatchObject({ compliant: 1, nonCompliant: 2, notPerformed: 0, parts: 2, services: 1 });
     expect(summary.total.replace(/\s/g, " ")).toBe("R$ 225,00");
   });
+  it("desconto acima de 100% ou negativo nunca gera total negativo", () => {
+    const over = draftTotals({ ...draft, discount: "150" }, ["a", "b", "c"]);
+    expect(over.gross).toBe(25000);
+    expect(over.net).toBe(0);
+    expect(over.parts).toBe(0);
+    expect(over.services).toBe(0);
+    expect(submitSummary({ ...draft, discount: "150" }, ["a"]).total.replace(/\s/g, " ")).toBe("R$ 0,00");
+    const neg = draftTotals({ ...draft, discount: "-15" }, ["a"]);
+    expect(neg.net).toBe(25000);
+    expect(clampDiscount("150")).toBe(100);
+    expect(clampDiscount("-10")).toBe(0);
+    expect(clampDiscount("7,5")).toBe(7.5);
+  });
 });
 
 describe("validação do diagnóstico", () => {
   const list = [appt("a", "Freio"), appt("b", "Luz")];
+  it("aviso imediato de desconto e prazo", () => {
+    expect(discountIssue("")).toBeNull();
+    expect(discountIssue("0")).toBeNull();
+    expect(discountIssue("7,5")).toBeNull();
+    expect(discountIssue("100")).toBeNull();
+    expect(discountIssue("150")).toBe("Informe um desconto de 0 a 100%.");
+    expect(discountIssue("100,01")).toBe("Informe um desconto de 0 a 100%.");
+    expect(discountIssue("-5")).toBe("Informe um desconto de 0 a 100%.");
+    expect(discountIssue("abc")).toBe("Informe um desconto de 0 a 100%.");
+    expect(paymentTermIssue("")).toBeNull();
+    expect(paymentTermIssue("30")).toBeNull();
+    expect(paymentTermIssue("365")).toBeNull();
+    expect(paymentTermIssue("366")).toBe("Informe um prazo de 0 a 365 dias.");
+    expect(paymentTermIssue("-1")).toBe("Informe um prazo de 0 a 365 dias.");
+  });
   it("pede resultado em todo problema", () => {
     const issues = validateDiagnostic(EMPTY_DIAGNOSTIC, list, LIMITS, false);
     expect(issues.map((issue) => issue.appointmentId)).toEqual(["a", "b"]);
@@ -155,6 +184,10 @@ describe("complementar", () => {
     const ok = { ...draft, name: "Rolamento", parts: [row({ description: "Rolamento", unitPrice: "80,00" })] };
     expect(validateComplementary(ok, LIMITS, false)).toEqual([]);
     expect(complementaryTotal({ ...ok, discount: "50" })).toBe(4000);
+    expect(complementaryTotal({ ...ok, discount: "150" })).toBe(0);
+    expect(complementaryTotal({ ...ok, discount: "-10" })).toBe(8000);
+    expect(validateComplementary({ ...ok, discount: "150" }, LIMITS, false).map((issue) => issue.message)).toContain("Desconto (%): informe um número de 0 a 100.");
+    expect(validateComplementary({ ...ok, discount: "-10" }, LIMITS, false).map((issue) => issue.message)).toContain("Desconto (%): informe um número de 0 a 100.");
   });
   it("corpo leva client_id, evidências e um apontamento", () => {
     const draft = { ...emptyComplementary(), name: " Rolamento ", parts: [row({ description: "R", unitPrice: "80,00" })] };

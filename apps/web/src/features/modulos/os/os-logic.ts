@@ -9,7 +9,10 @@ import type {
 } from "../../../lib/ops-api";
 import { OpsHttpError } from "../../../lib/ops-api";
 import { ApiError } from "../../../lib/api";
+import type { Nonconformity } from "../../shared/api";
 import { friendlyError } from "../../shared/errors";
+import { humanizeCode, plural } from "../../shared/labels";
+import { formatCurrency } from "../module-utils";
 import { WORKSHOP_HISTORY_LABELS } from "./os-workshop-logic";
 
 export const NO_CRITICALITY_LABEL = "Sem criticidade";
@@ -96,6 +99,151 @@ export function validateAppointmentDraft(draft: { name: string; category: string
   if (!draft.name.trim()) return "Informe o nome do apontamento.";
   if (!draft.category.trim()) return "Escolha a categoria do apontamento.";
   return undefined;
+}
+
+// ---------- Números, detalhe, não conformidades e trava da Nova O.S. ----------
+
+const MAX_SQL_INT = 2_147_483_647;
+
+export interface OrderNumberDraft {
+  odometer: string;
+  slaHours: string;
+  estimatedCost: string;
+  badOdometer?: boolean;
+  badSlaHours?: boolean;
+  badEstimatedCost?: boolean;
+}
+
+export interface OrderNumberErrors {
+  odometer?: string;
+  slaHours?: string;
+  estimatedCost?: string;
+}
+
+export interface ParsedOrderNumbers {
+  odometerKm: number;
+  slaHours: number | undefined;
+  estimatedCost: number;
+}
+
+export type OrderNumbersResult =
+  | { ok: true; value: ParsedOrderNumbers; errors: OrderNumberErrors }
+  | { ok: false; errors: OrderNumberErrors };
+
+/** Valida odômetro (>= 0 inteiro), prazo (vazio ou >= 1 inteiro) e custo estimado (>= 0) sem trocar valores em silêncio. */
+export function parseOrderNumbers(draft: OrderNumberDraft): OrderNumbersResult {
+  const errors: OrderNumberErrors = {};
+  let odometerKm = 0;
+  let slaHours: number | undefined;
+  let estimatedCost = 0;
+
+  const odometerText = draft.odometer.trim();
+  if (draft.badOdometer) {
+    errors.odometer = "Informe um número inteiro de quilômetros.";
+  } else if (odometerText !== "") {
+    const num = Number(odometerText.replace(",", "."));
+    if (!Number.isFinite(num)) errors.odometer = "Informe um número inteiro de quilômetros.";
+    else if (num < 0 || odometerText.startsWith("-")) errors.odometer = "O odômetro não pode ser negativo.";
+    else if (!Number.isInteger(num)) errors.odometer = "Informe um número inteiro de quilômetros.";
+    else if (num > MAX_SQL_INT) errors.odometer = "Informe um odômetro válido.";
+    else odometerKm = num === 0 ? 0 : num;
+  }
+
+  const slaText = draft.slaHours.trim();
+  if (draft.badSlaHours) {
+    errors.slaHours = "Informe o prazo em horas inteiras (mínimo de 1 hora).";
+  } else if (slaText !== "") {
+    const num = Number(slaText.replace(",", "."));
+    if (!Number.isFinite(num)) errors.slaHours = "Informe o prazo em horas inteiras (mínimo de 1 hora).";
+    else if (num < 1) errors.slaHours = "O prazo deve ser de pelo menos 1 hora.";
+    else if (!Number.isInteger(num)) errors.slaHours = "Informe o prazo em horas inteiras (mínimo de 1 hora).";
+    else if (num > MAX_SQL_INT) errors.slaHours = "Informe um prazo válido.";
+    else slaHours = num;
+  }
+
+  const costText = draft.estimatedCost.trim();
+  if (draft.badEstimatedCost) {
+    errors.estimatedCost = "Informe um valor válido para o custo estimado.";
+  } else if (costText !== "") {
+    const num = Number(costText.replace(",", "."));
+    if (!Number.isFinite(num)) errors.estimatedCost = "Informe um valor válido para o custo estimado.";
+    else if (num < 0 || costText.startsWith("-")) errors.estimatedCost = "O custo estimado não pode ser negativo.";
+    else estimatedCost = num === 0 ? 0 : num;
+  }
+
+  if (errors.odometer || errors.slaHours || errors.estimatedCost) return { ok: false, errors };
+  return { ok: true, value: { odometerKm, slaHours, estimatedCost }, errors };
+}
+
+export interface OrderDetailMetric {
+  key: "odometer" | "sla" | "estimated_cost";
+  label: string;
+  value: string;
+}
+
+/** Odômetro, prazo e custo estimado no cabeçalho do detalhe: só entram quando existem (> 0). */
+export function orderDetailMetrics(order: Pick<ServiceOrderItem, "odometer_km" | "sla_hours" | "estimated_cost">): OrderDetailMetric[] {
+  const metrics: OrderDetailMetric[] = [];
+  if (order.odometer_km > 0) {
+    metrics.push({ key: "odometer", label: "ODÔMETRO", value: `${new Intl.NumberFormat("pt-BR").format(order.odometer_km)} km` });
+  }
+  if (order.sla_hours > 0) {
+    metrics.push({ key: "sla", label: "PRAZO", value: plural(order.sla_hours, "hora") });
+  }
+  if (order.estimated_cost > 0) {
+    metrics.push({ key: "estimated_cost", label: "CUSTO ESTIMADO", value: formatCurrency(order.estimated_cost) });
+  }
+  return metrics;
+}
+
+/** Nome da não conformidade na tela: usa o enunciado da questão quando vier; senão humaniza o código. */
+export function ncDisplayLabel(nc: Pick<Nonconformity, "item_code" | "item_label">): string {
+  const label = nc.item_label?.trim();
+  return label ? label : humanizeCode(nc.item_code);
+}
+
+/** Não conformidades abertas e sem O.S. do ativo escolhido. */
+export function filterAvailableNcs<T extends Pick<Nonconformity, "id" | "vehicle_id" | "status" | "work_order_id">>(
+  ncs: readonly T[],
+  vehicleId: string,
+  orders: readonly Pick<ServiceOrderItem, "nc_id">[] = [],
+): T[] {
+  if (!vehicleId) return [];
+  const linkedIds = new Set<string>();
+  for (const order of orders) {
+    if (order.nc_id) linkedIds.add(order.nc_id);
+  }
+  const seen = new Set<string>();
+  return ncs.filter((nc) => {
+    if (seen.has(nc.id)) return false;
+    if (nc.vehicle_id !== vehicleId || nc.status !== "open" || nc.work_order_id || linkedIds.has(nc.id)) return false;
+    seen.add(nc.id);
+    return true;
+  });
+}
+
+export interface SubmitLock {
+  readonly locked: boolean;
+  run<T>(fn: () => Promise<T>): Promise<T | undefined>;
+}
+
+/** Trava síncrona contra segundo clique ou Enter no mesmo quadro, antes de o estado de envio atualizar. */
+export function createSubmitLock(): SubmitLock {
+  let active = false;
+  return {
+    get locked() {
+      return active;
+    },
+    async run<T>(fn: () => Promise<T>): Promise<T | undefined> {
+      if (active) return undefined;
+      active = true;
+      try {
+        return await fn();
+      } finally {
+        active = false;
+      }
+    },
+  };
 }
 
 /** Soma o que o texto de "Aberto em / Concluído em" precisa mostrar. */

@@ -19,8 +19,12 @@ import { canGenerateLink } from "./form-links/form-link-logic";
 import { FormLinksDialog, type FormLinksView } from "./form-links/form-links-dialog";
 import { copyName, copySourceVersion } from "./template-editor/copy-template";
 import { clearSourceSettings } from "./template-editor/settings";
+import { releaseLock, tryAcquireLock } from "./template-editor/single-flight";
 import { buildExportFile, downloadTextFile, exportFileName, exportSourceVersion, MAX_FILE_BYTES, parseImportText, serializeExportFile, type TemplateKind } from "./template-editor/template-file";
-import { ARCHIVE_WORD, filterByTitle, KIND_LABELS, realizedText, situationText, templateSituation } from "./templates-list";
+import {
+  ARCHIVE_WORD, canSubmitTemplateName, filterByTitle, KIND_LABELS, MAX_TEMPLATE_NAME_LENGTH, MIN_TEMPLATE_NAME_LENGTH,
+  realizedText, situationText, templateNameError, templateNameLength, templateSituation,
+} from "./templates-list";
 import { TOUR } from "../treinamento/tour-ids";
 
 type Template = Schema["Template"];
@@ -40,14 +44,14 @@ async function createFormWithDraft(title: string, kind: Template["kind"], schema
   try {
     created = await unwrap(api.POST("/templates", { body: { name: title, kind } }));
   } catch (error) {
-    throw new UserError(`Nada foi ${words.done}. Não foi possível criar “${title}”. ${friendlyError(error)}`);
+    throw new UserError(`Nada foi ${words.done}. Não foi possível criar “${title}”. ${friendlyError(error, { keepDetail: true })}`);
   }
   try {
     const empty = await unwrap(api.POST("/templates/{id}/versions", { params: { path: { id: created.id } } }));
     const draft = await unwrap(api.PATCH("/templates/{id}/versions/{v}", { params: { path: { id: created.id, v: empty.version } }, body: schema }));
     return { created, draft };
   } catch (error) {
-    throw new CopyPartialError(`O formulário “${title}” foi criado, mas o conteúdo não foi gravado. ${friendlyError(error)} Abra “${title}” na lista e monte as questões pelo editor, ou arquive-o e ${words.again} de novo.`);
+    throw new CopyPartialError(`O formulário “${title}” foi criado, mas o conteúdo não foi gravado. ${friendlyError(error, { keepDetail: true })} Abra “${title}” na lista e monte as questões pelo editor, ou arquive-o e ${words.again} de novo.`);
   }
 }
 
@@ -56,6 +60,8 @@ export function TemplatesPage() {
   const navigate = useNavigate();
   const { tenantId } = useBusinessContext();
   const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const createLockRef = useRef(false);
   const [name, setName] = useState("");
   const [term, setTerm] = useState("");
   const [archiving, setArchiving] = useState<Template>();
@@ -88,7 +94,7 @@ export function TemplatesPage() {
       refresh();
       void navigate({ to: "/cadastros/templates/$id", params: { id: created.id } });
     },
-    onError: (error) => notify.error(error, "Não foi possível criar o formulário."),
+    onError: (error) => notify.errorText(friendlyError(error, { fallback: "Não foi possível criar o formulário.", keepDetail: true })),
   });
   const copy = useMutation({
     mutationFn: async (original: Template) => {
@@ -181,14 +187,41 @@ export function TemplatesPage() {
 
   const all = query.data?.pages.flatMap((page) => page.items) ?? [];
   const templates = filterByTitle(all, term);
-  const submitCreate = (event: FormEvent) => { event.preventDefault(); if (name.trim()) create.mutate(name.trim()); };
+  const isCreating = creating || create.isPending;
+  const nameCount = templateNameLength(name);
+  const nameOverLimit = nameCount > MAX_TEMPLATE_NAME_LENGTH || templateNameLength(name.trim()) > MAX_TEMPLATE_NAME_LENGTH;
+  const openCreateDialog = () => {
+    setName("");
+    setCreateOpen(true);
+  };
+  const closeCreateDialog = () => {
+    if (isCreating) return;
+    setCreateOpen(false);
+    setName("");
+  };
+  const submitCreate = (event: FormEvent) => {
+    event.preventDefault();
+    const problem = templateNameError(name);
+    if (problem) {
+      notify.errorText(problem);
+      return;
+    }
+    if (!tryAcquireLock(createLockRef)) return;
+    setCreating(true);
+    create.mutate(name.trim(), {
+      onSettled: () => {
+        releaseLock(createLockRef);
+        setCreating(false);
+      },
+    });
+  };
 
   return <div>
-    <PageHeader title="Formulários" description="Crie os modelos de checklist que os motoristas preenchem no aplicativo." actions={<div className="flex flex-wrap gap-2"><Button variant="outline" disabled={importForm.isPending} onClick={() => fileInput.current?.click()}><Upload aria-hidden="true" />{importForm.isPending ? "Importando…" : "Importar formulário"}</Button><Button onClick={() => setCreateOpen(true)} data-tour={TOUR.formulariosNovo}><Plus aria-hidden="true" />Novo formulário</Button></div>} />
+    <PageHeader title="Formulários" description="Crie os modelos de checklist que os motoristas preenchem no aplicativo." actions={<div className="flex flex-wrap gap-2"><Button variant="outline" disabled={importForm.isPending} onClick={() => fileInput.current?.click()}><Upload aria-hidden="true" />{importForm.isPending ? "Importando…" : "Importar formulário"}</Button><Button onClick={openCreateDialog} data-tour={TOUR.formulariosNovo}><Plus aria-hidden="true" />Novo formulário</Button></div>} />
     <input ref={fileInput} type="file" accept=".json,application/json" className="hidden" tabIndex={-1} aria-hidden="true" onChange={(event) => void chooseFile(event)} />
     {query.isPending ? <div className="space-y-2" aria-label="Carregando formulários">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-12 w-full" />)}</div>
       : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-      : all.length === 0 ? <EmptyState icon={ClipboardList} title="Nenhum formulário cadastrado" description="Crie o primeiro formulário e adicione as questões que o motorista vai responder no aplicativo." action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo formulário</Button>} />
+      : all.length === 0 ? <EmptyState icon={ClipboardList} title="Nenhum formulário cadastrado" description="Crie o primeiro formulário e adicione as questões que o motorista vai responder no aplicativo." action={<Button onClick={openCreateDialog}><Plus aria-hidden="true" />Novo formulário</Button>} />
       : <>
         <div className="mb-4 max-w-sm">
           <Label htmlFor="template-search" className="sr-only">Pesquisar formulário pelo título</Label>
@@ -206,7 +239,7 @@ export function TemplatesPage() {
               {templates.map((template) => {
                 const situation = templateSituation(template);
                 return <TableRow key={template.id}>
-                  <TableCell className="font-medium"><Link to="/cadastros/templates/$id" params={{ id: template.id }} className="hover:underline">{template.name}</Link></TableCell>
+                  <TableCell className="max-w-72 truncate font-medium" title={template.name}><Link to="/cadastros/templates/$id" params={{ id: template.id }} title={template.name} className="block truncate hover:underline">{template.name}</Link></TableCell>
                   <TableCell>{KIND_LABELS[template.kind]}</TableCell>
                   <TableCell className="max-w-64 truncate" title={template.description}>{template.description?.trim() || MISSING_VALUE}</TableCell>
                   <TableCell className="whitespace-nowrap">{template.updated_at ? formatDateTime(template.updated_at) : MISSING_VALUE}</TableCell>
@@ -234,12 +267,35 @@ export function TemplatesPage() {
         </div>
         {query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais formulários"}</Button></div> : null}
       </>}
-    <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) setName(""); }}>
+    <Dialog open={createOpen} onOpenChange={(open) => { if (open) setCreateOpen(true); else closeCreateDialog(); }}>
       <DialogContent>
         <DialogHeader><DialogTitle>Novo formulário</DialogTitle><DialogDescription>Dê um nome ao formulário. Em seguida você adiciona as questões no editor.</DialogDescription></DialogHeader>
         <form className="space-y-4" onSubmit={submitCreate}>
-          <div><Label htmlFor="template-name">Nome do formulário</Label><Input id="template-name" className="mt-2" required minLength={3} autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex.: Checklist diário de cavalo" /></div>
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Cancelar</Button><Button type="submit" disabled={create.isPending || name.trim().length < 3}>{create.isPending ? "Criando…" : "Próximo"}</Button></DialogFooter>
+          <div>
+            <Label htmlFor="template-name">Nome do formulário</Label>
+            <Input
+              id="template-name"
+              className="mt-2"
+              required
+              minLength={MIN_TEMPLATE_NAME_LENGTH}
+              maxLength={MAX_TEMPLATE_NAME_LENGTH}
+              autoFocus
+              value={name}
+              aria-describedby="template-name-hint"
+              aria-invalid={nameOverLimit || undefined}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Ex.: Checklist diário de cavalo"
+            />
+            <div id="template-name-hint" className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span className={nameOverLimit ? "text-status-fail" : undefined}>
+                {nameOverLimit ? `O nome do formulário pode ter no máximo ${MAX_TEMPLATE_NAME_LENGTH} caracteres.` : `Até ${MAX_TEMPLATE_NAME_LENGTH} caracteres.`}
+              </span>
+              <span className={nameOverLimit ? "font-medium text-status-fail tabular-nums" : "tabular-nums"}>
+                {nameCount}/{MAX_TEMPLATE_NAME_LENGTH}
+              </span>
+            </div>
+          </div>
+          <DialogFooter><Button type="button" variant="outline" disabled={isCreating} onClick={closeCreateDialog}>Cancelar</Button><Button type="submit" disabled={isCreating || !canSubmitTemplateName(name)}>{isCreating ? "Criando…" : "Próximo"}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

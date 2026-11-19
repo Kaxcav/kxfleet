@@ -28,7 +28,7 @@ func TestDistributorsAcceptance(t *testing.T) {
 
 	created, err := env.svc.CreateDistributor(ctx, scopeA, ops.Distributor{
 		Name:       "Distribuidora Kaxcav",
-		CNPJ:       "11.111.111/1111-11",
+		CNPJ:       "11222333000181", // dígitos verificadores válidos (o cadastro agora confere)
 		Categories: []string{"Freios", "Motor"},
 		LeadDays:   2,
 		OnTimePct:  97.5,

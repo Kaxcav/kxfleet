@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -79,13 +80,35 @@ func (h *API) CreateUnit(ctx context.Context, request genapi.CreateUnitRequestOb
 				problemOf(fieldErr("body", "corpo ausente")))}, nil
 	}
 	in := request.Body
+	code := strings.TrimSpace(in.Code)
+	if code == "" {
+		return genapi.CreateUnit400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
+				problemOf(fieldErr("code", "Informe o código da filial.")))}, nil
+	}
+	name := strings.TrimSpace(in.Name)
+	if name == "" {
+		return genapi.CreateUnit400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
+				problemOf(fieldErr("name", "Informe o nome da filial.")))}, nil
+	}
+	var address pgtype.Text
+	if in.Address != nil {
+		normalized, err := NormalizeUnitAddress(*in.Address)
+		if err != nil {
+			return genapi.CreateUnit400ApplicationProblemPlusJSONResponse{
+				BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
+					problemOf(err))}, nil
+		}
+		address = pgTextVal(normalized)
+	}
 	var unit dbgen.Unit
 	err := h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
 		u, err := q.CreateUnit(ctx, dbgen.CreateUnitParams{
 			TenantID: p.ActiveTenantID,
-			Code:     in.Code,
-			Name:     in.Name,
-			Address:  pgText(in.Address),
+			Code:     code,
+			Name:     name,
+			Address:  address,
 			Lat:      pgFloat(in.Lat),
 			Lng:      pgFloat(in.Lng),
 			Column7:  timezoneOrNil(in.Timezone),
@@ -132,13 +155,31 @@ func (h *API) UpdateUnit(ctx context.Context, request genapi.UpdateUnitRequestOb
 	in := request.Body
 	params := dbgen.UpdateUnitParams{ID: request.Id}
 	if in.Code != nil {
-		params.Code = pgTextVal(*in.Code)
+		code := strings.TrimSpace(*in.Code)
+		if code == "" {
+			return genapi.UpdateUnit400ApplicationProblemPlusJSONResponse{
+				BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
+					problemOf(fieldErr("code", "Informe o código da filial.")))}, nil
+		}
+		params.Code = pgTextVal(code)
 	}
 	if in.Name != nil {
-		params.Name = pgTextVal(*in.Name)
+		name := strings.TrimSpace(*in.Name)
+		if name == "" {
+			return genapi.UpdateUnit400ApplicationProblemPlusJSONResponse{
+				BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
+					problemOf(fieldErr("name", "Informe o nome da filial.")))}, nil
+		}
+		params.Name = pgTextVal(name)
 	}
 	if in.Address != nil {
-		params.Address = pgTextVal(*in.Address)
+		normalized, err := NormalizeUnitAddress(*in.Address)
+		if err != nil {
+			return genapi.UpdateUnit400ApplicationProblemPlusJSONResponse{
+				BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
+					problemOf(err))}, nil
+		}
+		params.Address = pgTextVal(normalized)
 	}
 	if in.Lat != nil {
 		params.Lat = pgtype.Float8{Float64: *in.Lat, Valid: true}
@@ -147,7 +188,7 @@ func (h *API) UpdateUnit(ctx context.Context, request genapi.UpdateUnitRequestOb
 		params.Lng = pgtype.Float8{Float64: *in.Lng, Valid: true}
 	}
 	if in.Timezone != nil {
-		params.Timezone = pgTextVal(*in.Timezone)
+		params.Timezone = pgTextVal(strings.TrimSpace(*in.Timezone))
 	}
 
 	var unit dbgen.Unit
@@ -203,8 +244,8 @@ func unitPatchFields(in *genapi.UnitPatch) []string {
 
 // timezoneOrNil devolve nil para o default do banco (America/Sao_Paulo).
 func timezoneOrNil(tz *string) any {
-	if tz == nil || *tz == "" {
+	if tz == nil || strings.TrimSpace(*tz) == "" {
 		return nil
 	}
-	return *tz
+	return strings.TrimSpace(*tz)
 }

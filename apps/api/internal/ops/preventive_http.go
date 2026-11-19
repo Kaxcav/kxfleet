@@ -105,13 +105,28 @@ func (a *API) mountPreventiveAndParts(r chi.Router) {
 	get("/preventive/records", func(c *call) (any, error) {
 		return items(svc.ListPreventiveRecords(c.ctx, c.scope, c.r.URL.Query().Get("vehicle_id")))
 	})
-	r.Post("/preventive/records", handle(201, func(c *call) (any, error) {
-		var in PreventiveRecordInput
-		if !c.body(&in) {
-			return nil, errHandled
+	saveRecord := func(w http.ResponseWriter, r *http.Request) {
+		p, ok := opsPrincipal(w, r)
+		if !ok {
+			return
 		}
-		return svc.CreatePreventiveRecord(c.ctx, c.scope, in)
-	}))
+		var in PreventiveRecordInput
+		if !decodeJSON(w, r, &in) {
+			return
+		}
+		rec, created, err := svc.SavePreventiveRecord(r.Context(), p.Scope, in)
+		if err != nil {
+			writeServiceError(w, err)
+			return
+		}
+		status := http.StatusOK
+		if created {
+			status = http.StatusCreated
+		}
+		writeJSON(w, status, rec)
+	}
+	r.Post("/preventive/records", saveRecord)
+	r.Put("/preventive/records", saveRecord)
 	r.Post("/preventive/orders", handle(201, func(c *call) (any, error) {
 		var in struct {
 			VehicleID   string `json:"vehicle_id"`

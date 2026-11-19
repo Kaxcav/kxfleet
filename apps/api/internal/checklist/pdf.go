@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"image/jpeg"
 	"image/png"
+	"math"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -32,14 +32,15 @@ import (
 	"kxfleet/api/internal/platform/httpx"
 )
 
-const pdfTimeLayout = "02/01/2006 15:04:05 UTC"
-
 type pdfReport struct {
 	detail       genapi.ChecklistDetail
 	tenantName   string
+	templateName string
 	signatureKey string
 	generatedAt  time.Time
-	labels       *schemaLabels // rótulos de opções/apontamentos (nil = códigos)
+	loc          *time.Location
+	labels       *schemaLabels     // enunciados, tipos e ordem do formulário (nil = códigos legíveis)
+	ncCategories map[string]string // código → rótulo da categoria de não conformidade
 }
 
 // GetChecklistPDF devolve o PDF de evidência com o mesmo escopo de leitura do detalhe.
@@ -83,10 +84,31 @@ func (s *Service) RenderPDF(ctx context.Context, p httpx.Principal, id uuid.UUID
 			return fmt.Errorf("pdf: ler tenant: %w", err)
 		}
 		report.tenantName = tenant.Name
-		// rótulos das opções/apontamentos pelo schema da versão do checklist;
-		// sem a versão o PDF cai nos códigos (nunca falha por isso)
+
+		var unitTZ, tenantTZ string
+		if row.UnitID != nil {
+			if tz, uerr := q.GetUnitTimezone(ctx, *row.UnitID); uerr == nil {
+				unitTZ = tz
+			}
+		}
+		if tz, terr := q.GetTenantTimezone(ctx, p.ActiveTenantID); terr == nil {
+			tenantTZ = tz
+		}
+		report.loc = resolveTimezone(unitTZ, tenantTZ)
+
+		if name, nerr := q.GetTemplateNameByVersion(ctx, row.TemplateVersionID); nerr == nil {
+			report.templateName = name
+		}
+		// enunciados, tipos e ordem pelo schema da versão do checklist;
+		// sem a versão o PDF cai nos códigos legíveis (nunca falha por isso)
 		if version, verr := q.GetTemplateVersionByID(ctx, row.TemplateVersionID); verr == nil {
 			report.labels = newSchemaLabels(version.Schema)
+		}
+		if cats, cerr := q.ListNCCategories(ctx, p.ActiveTenantID); cerr == nil && len(cats) > 0 {
+			report.ncCategories = make(map[string]string, len(cats))
+			for _, cat := range cats {
+				report.ncCategories[cat.Code] = cat.Label
+			}
 		}
 		if row.SignatureKey.Valid {
 			report.signatureKey = row.SignatureKey.String
@@ -107,9 +129,22 @@ func renderChecklistPDF(ctx context.Context, report pdfReport, fetcher ObjectFet
 	if report.generatedAt.IsZero() {
 		report.generatedAt = time.Now().UTC()
 	}
+	loc := report.loc
+	if loc == nil {
+		loc = resolveTimezone()
+	}
+	labels := report.labels
+	if labels == nil && report.detail.TemplateSchema != nil {
+		labels = newSchemaLabelsFromSchema(report.detail.TemplateSchema)
+	}
 	c := &report.detail.Checklist
+	templateName := strings.TrimSpace(report.templateName)
+	if templateName == "" {
+		templateName = pdfString(c.TemplateName)
+	}
+
 	m := maroto.New()
-	if err := m.RegisterFooter(pdfTextRow(8, "Gerado em "+report.generatedAt.UTC().Format(pdfTimeLayout), props.Text{
+	if err := m.RegisterFooter(pdfTextRow(8, "Gerado em "+formatLaudoTime(report.generatedAt, loc), props.Text{
 		Size: 8, Align: align.Center,
 	})); err != nil {
 		return nil, fmt.Errorf("pdf: rodapé: %w", err)
@@ -118,26 +153,27 @@ func renderChecklistPDF(ctx context.Context, report pdfReport, fetcher ObjectFet
 	m.AddRows(
 		pdfTextRow(12, report.tenantName, props.Text{Size: 16, Style: fontstyle.Bold, Align: align.Center}),
 		pdfTextRow(8, "Relatório de vistoria", props.Text{Size: 12, Style: fontstyle.Bold, Align: align.Center}),
-		pdfTextRow(7, "ID do checklist: "+c.Id.String(), props.Text{Size: 9}),
+		pdfPairRow("Código", shortChecklistCode(c.Id.String()), "Formulário", templateName),
+		pdfTextRow(7, "Identificador completo: "+c.Id.String(), props.Text{Size: 8}),
 		pdfPairRow("Veículo primário", pdfString(c.VehiclePlate), "Carreta", trailerPlate(report.detail.Vehicles)),
-		pdfPairRow("Unidade", pdfString(c.UnitName), "Inspetor", pdfString(inspectorLabel(c.InspectorName, c.ResponderName))),
-		pdfPairRow("Início", c.StartedAt.UTC().Format(pdfTimeLayout), "Fim", c.CompletedAt.UTC().Format(pdfTimeLayout)),
-		pdfPairRow("Odômetro", pdfInt(c.OdometerKm, " km"), "Resultado", string(c.Result)),
-		pdfTextRow(7, "Payload Hash (SHA-256 canônico)", props.Text{Size: 9, Style: fontstyle.Bold}),
+		pdfPairRow("Filial", pdfString(c.UnitName), "Responsável", pdfString(inspectorLabel(c.InspectorName, c.ResponderName))),
+		pdfPairRow("Início", formatLaudoTime(c.StartedAt, loc), "Fim", formatLaudoTime(c.CompletedAt, loc)),
+		pdfPairRow("Odômetro", formatOdometerKm(c.OdometerKm), "Resultado", resultLabel(string(c.Result))),
+		pdfTextRow(7, "Selo de autenticidade (SHA-256)", props.Text{Size: 9, Style: fontstyle.Bold}),
 		pdfTextRow(8, pdfString(c.PayloadHash), props.Text{Size: 8}),
 	)
 	addPDFHeaderFields(m, report.detail)
 	if hash := pdfString(c.PayloadHash); hash != "-" {
 		m.AddRows(row.New(35).Add(
 			code.NewQrCol(3, hash, props.Rect{Center: true, Percent: 90}),
-			text.NewCol(9, "QR code do hash SHA-256 do payload canônico. O hash impresso acima é o mesmo registrado pela API.", props.Text{Size: 9, Top: 12}),
+			text.NewCol(9, "QR Code do selo de autenticidade SHA-256 registrado no envio deste checklist.", props.Text{Size: 9, Top: 12}),
 		))
 	}
 
-	addPDFItems(m, report.detail.Items, report.labels)
-	addPDFNonconformities(m, report.detail.Nonconformities)
-	addPDFPhotos(ctx, m, report.detail.Photos, fetcher)
-	addPDFSignature(ctx, m, report.signatureKey, fetcher)
+	addPDFItems(m, report.detail.Items, report.detail.Photos, labels, loc)
+	addPDFNonconformities(m, report.detail.Nonconformities, labels, report.ncCategories)
+	addPDFPhotos(ctx, m, report.detail.Photos, labels, fetcher)
+	addPDFSignatures(ctx, m, report.detail.Photos, report.signatureKey, labels, fetcher)
 	m.AddRows(
 		pdfTextRow(8, "Geolocalização", props.Text{Size: 11, Style: fontstyle.Bold}),
 		pdfPairRow("Início", pdfGeo(c.GeoStart), "Fim", pdfGeo(c.GeoEnd)),
@@ -161,69 +197,60 @@ func pdfPairRow(leftLabel, leftValue, rightLabel, rightValue string) core.Row {
 	)
 }
 
-func addPDFItems(m core.Maroto, items []genapi.ChecklistItem, labels *schemaLabels) {
-	m.AddRows(pdfTextRow(9, "Itens por seção", props.Text{Size: 11, Style: fontstyle.Bold}))
-	if len(items) == 0 {
-		m.AddRows(pdfTextRow(7, "Nenhum item registrado.", props.Text{Size: 8}))
+func addPDFItems(m core.Maroto, items []genapi.ChecklistItem, photos []genapi.ChecklistPhoto, labels *schemaLabels, loc *time.Location) {
+	m.AddRows(pdfTextRow(9, "Respostas por seção", props.Text{Size: 11, Style: fontstyle.Bold}))
+	rows := buildLaudoRows(items, photos, labels, loc)
+	if len(rows) == 0 {
+		m.AddRows(pdfTextRow(7, "Nenhuma resposta registrada.", props.Text{Size: 8}))
 		return
 	}
-	ordered := append([]genapi.ChecklistItem(nil), items...)
-	sort.SliceStable(ordered, func(i, j int) bool {
-		if ordered[i].SectionCode == ordered[j].SectionCode {
-			return ordered[i].ItemCode < ordered[j].ItemCode
-		}
-		return ordered[i].SectionCode < ordered[j].SectionCode
-	})
-	section := ""
-	for _, item := range ordered {
-		if item.SectionCode != section {
-			section = item.SectionCode
-			m.AddRows(pdfTextRow(8, "Seção: "+section, props.Text{Size: 9, Style: fontstyle.Bold}))
+	firstSection := true
+	currentSection := ""
+	for _, item := range rows {
+		if firstSection || item.SectionCode != currentSection {
+			firstSection = false
+			currentSection = item.SectionCode
+			m.AddRows(pdfTextRow(8, "Seção: "+item.SectionLabel, props.Text{Size: 9, Style: fontstyle.Bold}))
 			m.AddRows(row.New(7).Add(
-				text.NewCol(3, "Item", props.Text{Size: 8, Style: fontstyle.Bold}),
+				text.NewCol(4, "Questão", props.Text{Size: 8, Style: fontstyle.Bold}),
 				text.NewCol(2, "Resposta", props.Text{Size: 8, Style: fontstyle.Bold}),
-				text.NewCol(2, "Severidade", props.Text{Size: 8, Style: fontstyle.Bold}),
-				text.NewCol(2, "Valor numérico", props.Text{Size: 7, Style: fontstyle.Bold}),
-				text.NewCol(3, "Valor texto", props.Text{Size: 8, Style: fontstyle.Bold}),
+				text.NewCol(2, "Gravidade", props.Text{Size: 8, Style: fontstyle.Bold}),
+				text.NewCol(4, "Valor", props.Text{Size: 8, Style: fontstyle.Bold}),
 			))
 		}
-		severity := "-"
-		if item.Severity != nil {
-			severity = string(*item.Severity)
+		severity := item.Severity
+		if severity == "" {
+			severity = "-"
 		}
-		// Hard Gate DLP: item sigiloso/mascarado nunca imprime o valor.
-		masked := (item.Confidential != nil && *item.Confidential) || (item.Masked != nil && *item.Masked)
-		number := "-"
-		if item.ValueNumber != nil {
-			number = strconv.FormatFloat(float64(*item.ValueNumber), 'f', -1, 32)
+		valueText := item.Value
+		if valueText == "" {
+			valueText = "-"
 		}
-		valueText := pdfString(item.ValueText)
-		if structured := labels.checklistItemValueText(item); structured != "" {
-			valueText = structured
-		}
-		if masked {
-			number = dlpItemValue(true, number)
+		// Hard Gate DLP: questão sigilosa/mascarada nunca imprime o valor em claro.
+		if item.Confidential {
 			valueText = dlpItemValue(true, valueText)
 		}
 		m.AddAutoRow(
-			text.NewCol(3, item.ItemCode, props.Text{Size: 7}),
-			text.NewCol(2, string(item.Answer), props.Text{Size: 7}),
+			text.NewCol(4, item.ItemLabel, props.Text{Size: 7}),
+			text.NewCol(2, item.Answer, props.Text{Size: 7}),
 			text.NewCol(2, severity, props.Text{Size: 7}),
-			text.NewCol(2, number, props.Text{Size: 7}),
-			text.NewCol(3, valueText, props.Text{Size: 7}),
+			text.NewCol(4, valueText, props.Text{Size: 7}),
 		)
 	}
 }
 
-func addPDFNonconformities(m core.Maroto, ncs []genapi.Nonconformity) {
+func addPDFNonconformities(m core.Maroto, ncs []genapi.Nonconformity, labels *schemaLabels, categoryLabels map[string]string) {
 	m.AddRows(pdfTextRow(9, "Não conformidades registradas", props.Text{Size: 11, Style: fontstyle.Bold}))
 	if len(ncs) == 0 {
 		m.AddRows(pdfTextRow(7, "Nenhuma não conformidade registrada.", props.Text{Size: 8}))
 		return
 	}
 	for _, nc := range ncs {
-		category := pdfString(nc.NcCategoryCode)
-		line := fmt.Sprintf("Item: %s | Categoria: %s | Severidade: %s | Status: %s", nc.ItemCode, category, nc.Severity, nc.Status)
+		itemText := ncItemLabel(nc, labels)
+		category := ncCategoryLabel(nc.NcCategoryCode, categoryLabels)
+		severity := severityLabel(string(nc.Severity))
+		status := ncStatusLabel(string(nc.Status))
+		line := fmt.Sprintf("Questão: %s | Categoria: %s | Gravidade: %s | Situação: %s", itemText, category, severity, status)
 		m.AddAutoRow(text.NewCol(12, line, props.Text{Size: 8}))
 		if nc.Note != nil && *nc.Note != "" {
 			m.AddAutoRow(text.NewCol(12, "Observação: "+*nc.Note, props.Text{Size: 8}))
@@ -231,27 +258,34 @@ func addPDFNonconformities(m core.Maroto, ncs []genapi.Nonconformity) {
 	}
 }
 
-func addPDFPhotos(ctx context.Context, m core.Maroto, photos []genapi.ChecklistPhoto, fetcher ObjectFetcher) {
+func isConfidentialPhoto(photo genapi.ChecklistPhoto, labels *schemaLabels) bool {
+	if photo.ItemCode == nil || strings.TrimSpace(*photo.ItemCode) == "" {
+		return false
+	}
+	return labels.isConfidential("", strings.TrimSpace(*photo.ItemCode))
+}
+
+func addPDFPhotos(ctx context.Context, m core.Maroto, photos []genapi.ChecklistPhoto, labels *schemaLabels, fetcher ObjectFetcher) {
 	m.AddRows(pdfTextRow(9, "Fotos do checklist", props.Text{Size: 11, Style: fontstyle.Bold}))
-	if len(photos) == 0 {
+	var imagePhotos []genapi.ChecklistPhoto
+	for _, photo := range photos {
+		if isNonEmbeddedMedia(photo.ContentType) || photo.ContentType == genapi.PhotoContentTypeImagepng {
+			continue
+		}
+		if isConfidentialPhoto(photo, labels) {
+			continue
+		}
+		imagePhotos = append(imagePhotos, photo)
+	}
+	if len(imagePhotos) == 0 {
 		m.AddRows(pdfTextRow(7, "Nenhuma foto registrada.", props.Text{Size: 8}))
 		return
 	}
-	// vídeo e anexo PDF não são embutidos: uma linha "N arquivo(s)" por item
-	var files []genapi.ChecklistPhoto
-	for _, photo := range photos {
-		if isNonEmbeddedMedia(photo.ContentType) {
-			files = append(files, photo)
+	for _, photo := range imagePhotos {
+		metadata := "SHA-256: " + photo.Sha256
+		if photo.ItemCode != nil && strings.TrimSpace(*photo.ItemCode) != "" {
+			metadata = fmt.Sprintf("Questão: %s | SHA-256: %s", labels.itemLabel("", *photo.ItemCode), photo.Sha256)
 		}
-	}
-	for _, line := range mediaFileLines(files) {
-		m.AddRows(pdfTextRow(7, line, props.Text{Size: 7}))
-	}
-	for _, photo := range photos {
-		if isNonEmbeddedMedia(photo.ContentType) {
-			continue
-		}
-		metadata := fmt.Sprintf("item_code: %s | sha256: %s", pdfString(photo.ItemCode), photo.Sha256)
 		body, contentType, err := fetchPDFObject(ctx, fetcher, photo.ObjectKey)
 		if err != nil {
 			m.AddRows(pdfTextRow(7, metadata+" | imagem indisponível", props.Text{Size: 7}))
@@ -268,7 +302,7 @@ func addPDFPhotos(ctx context.Context, m core.Maroto, photos []genapi.ChecklistP
 }
 
 // isNonEmbeddedMedia — vídeo e documentos (PDF, planilhas, texto, zip...)
-// aparecem só como contagem no laudo.
+// aparecem como descrição textual no laudo, nunca embutidos como imagem.
 func isNonEmbeddedMedia(ct genapi.PhotoContentType) bool {
 	switch ct {
 	case genapi.PhotoContentTypeVideomp4, genapi.PhotoContentTypeVideoquicktime:
@@ -278,7 +312,7 @@ func isNonEmbeddedMedia(ct genapi.PhotoContentType) bool {
 }
 
 // mediaFileLines agrupa os arquivos não embutidos por item_code (ordem da
-// primeira aparição) e devolve "item <código>: N arquivo(s)".
+// primeira aparição); mantida para os testes existentes de mídia.
 func mediaFileLines(files []genapi.ChecklistPhoto) []string {
 	var order []string
 	counts := map[string]int{}
@@ -308,20 +342,30 @@ func addPDFHeaderFields(m core.Maroto, detail genapi.ChecklistDetail) {
 	if detail.TemplateSchema != nil && detail.TemplateSchema.Settings != nil && detail.TemplateSchema.Settings.HeaderFields != nil {
 		for _, f := range *detail.TemplateSchema.Settings.HeaderFields {
 			if v, ok := (*values)[f.Code]; ok {
-				lines = append(lines, f.Label+": "+v)
 				seen[f.Code] = true
+				if strings.TrimSpace(v) == "" {
+					continue
+				}
+				label := strings.TrimSpace(f.Label)
+				if label == "" {
+					label = humanizeCode(f.Code)
+				}
+				lines = append(lines, label+": "+v)
 			}
 		}
 	}
 	extra := make([]string, 0)
-	for code := range *values {
-		if !seen[code] {
+	for code, v := range *values {
+		if !seen[code] && strings.TrimSpace(v) != "" {
 			extra = append(extra, code)
 		}
 	}
 	sort.Strings(extra)
 	for _, code := range extra {
-		lines = append(lines, code+": "+(*values)[code])
+		lines = append(lines, humanizeCode(code)+": "+(*values)[code])
+	}
+	if len(lines) == 0 {
+		return
 	}
 	m.AddRows(pdfTextRow(8, "Campos de cabeçalho", props.Text{Size: 11, Style: fontstyle.Bold}))
 	for _, line := range lines {
@@ -329,23 +373,65 @@ func addPDFHeaderFields(m core.Maroto, detail genapi.ChecklistDetail) {
 	}
 }
 
-func addPDFSignature(ctx context.Context, m core.Maroto, signatureKey string, fetcher ObjectFetcher) {
+func addPDFSignatures(ctx context.Context, m core.Maroto, photos []genapi.ChecklistPhoto, signatureKey string, labels *schemaLabels, fetcher ObjectFetcher) {
 	m.AddRows(pdfTextRow(9, "Assinatura", props.Text{Size: 11, Style: fontstyle.Bold}))
-	if signatureKey == "" {
+
+	type rankedSig struct {
+		photo genapi.ChecklistPhoto
+		rank  int
+		index int
+	}
+	var questionSigs []rankedSig
+	for i, photo := range photos {
+		if photo.ContentType != genapi.PhotoContentTypeImagepng || isConfidentialPhoto(photo, labels) {
+			continue
+		}
+		code := ""
+		if photo.ItemCode != nil {
+			code = strings.TrimSpace(*photo.ItemCode)
+		}
+		rank, ok := labels.itemRank("", code)
+		if !ok {
+			rank = math.MaxInt
+		}
+		questionSigs = append(questionSigs, rankedSig{photo: photo, rank: rank, index: i})
+	}
+	sort.SliceStable(questionSigs, func(i, j int) bool {
+		if questionSigs[i].rank != questionSigs[j].rank {
+			return questionSigs[i].rank < questionSigs[j].rank
+		}
+		return questionSigs[i].index < questionSigs[j].index
+	})
+
+	if len(questionSigs) == 0 && signatureKey == "" {
 		m.AddRows(pdfTextRow(7, "Não informada.", props.Text{Size: 8}))
 		return
 	}
-	body, contentType, err := fetchPDFObject(ctx, fetcher, signatureKey)
+	for _, entry := range questionSigs {
+		caption := "Assinatura da questão"
+		if entry.photo.ItemCode != nil && strings.TrimSpace(*entry.photo.ItemCode) != "" {
+			caption = "Questão: " + labels.itemLabel("", *entry.photo.ItemCode)
+		}
+		m.AddRows(pdfTextRow(7, caption, props.Text{Size: 8, Style: fontstyle.Bold}))
+		renderPDFSignatureImage(ctx, m, entry.photo.ObjectKey, fetcher)
+	}
+	if signatureKey != "" {
+		if len(questionSigs) > 0 {
+			m.AddRows(pdfTextRow(7, "Assinatura final", props.Text{Size: 8, Style: fontstyle.Bold}))
+		}
+		renderPDFSignatureImage(ctx, m, signatureKey, fetcher)
+	}
+}
+
+func renderPDFSignatureImage(ctx context.Context, m core.Maroto, key string, fetcher ObjectFetcher) {
+	body, contentType, err := fetchPDFObject(ctx, fetcher, key)
 	if err == nil {
-		var normalized []byte
-		var ext extension.Type
-		normalized, ext, err = normalizePDFImage(body, contentType)
-		if err == nil {
+		if normalized, ext, nerr := normalizePDFImage(body, contentType); nerr == nil {
 			m.AddRows(row.New(40).Add(image.NewFromBytesCol(12, normalized, ext, props.Rect{Center: true, Percent: 90})))
 			return
 		}
 	}
-	m.AddRows(pdfTextRow(7, "SignatureKey: "+signatureKey+" | imagem indisponível", props.Text{Size: 7}))
+	m.AddRows(pdfTextRow(7, "Assinatura registrada (imagem indisponível)", props.Text{Size: 7}))
 }
 
 func fetchPDFObject(ctx context.Context, fetcher ObjectFetcher, key string) ([]byte, string, error) {
@@ -412,11 +498,4 @@ func pdfString(value *string) string {
 		return "-"
 	}
 	return *value
-}
-
-func pdfInt(value *int, suffix string) string {
-	if value == nil {
-		return "-"
-	}
-	return strconv.Itoa(*value) + suffix
 }

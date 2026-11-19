@@ -105,8 +105,13 @@ func (s *Service) ListBoard(ctx context.Context, scope kxdb.Scope, f BoardFilter
 		ncRows, err := tx.Query(ctx, `
 			select n.id::text, coalesce(n.item_code, ''),
 			       n.vehicle_id::text, coalesce(v.plate, ''), coalesce(n.unit_id::text, ''), coalesce(u.name, ''),
-			       coalesce(nullif(cat.label, ''), nullif(cat.code, ''), ''), n.created_at
+			       coalesce(nullif(cat.label, ''), nullif(cat.code, ''), ''), n.created_at,
+			       -- enunciado da questão na versão respondida (com acentos), como em Não conformidades
+			       coalesce(jsonb_path_query_first(tv.schema,
+			         '$.sections[*].items[*] ? (@.code == $code).label', jsonb_build_object('code', n.item_code)) #>> '{}', '')
 			from nonconformities n
+			left join checklists c on c.id = n.checklist_id
+			left join checklist_template_versions tv on tv.id = c.template_version_id
 			left join vehicles v on v.id = n.vehicle_id
 			left join units u on u.id = n.unit_id
 			left join nc_categories cat on cat.id = n.nc_category_id
@@ -120,17 +125,17 @@ func (s *Service) ListBoard(ctx context.Context, scope kxdb.Scope, f BoardFilter
 		}
 		for ncRows.Next() {
 			var (
-				id, itemCode, vehicleID, plate, unitID, unitName, category string
-				createdAt                                                  time.Time
+				id, itemCode, vehicleID, plate, unitID, unitName, category, itemLabel string
+				createdAt                                                             time.Time
 			)
-			if err := ncRows.Scan(&id, &itemCode, &vehicleID, &plate, &unitID, &unitName, &category, &createdAt); err != nil {
+			if err := ncRows.Scan(&id, &itemCode, &vehicleID, &plate, &unitID, &unitName, &category, &createdAt, &itemLabel); err != nil {
 				ncRows.Close()
 				return err
 			}
 			all = append(all, buildNCBoardCard(KanbanCard{
 				ID: "nc:" + id, BoardID: kanbanBoardID,
 				VehicleID: vehicleID, VehiclePlate: plate, UnitID: unitID, UnitName: unitName,
-				Title: ncCardTitle(itemCode), Description: "Não conformidade aguardando abertura de O.S.",
+				Title: ncCardTitleFrom(itemLabel, itemCode), Description: "Não conformidade aguardando abertura de O.S.",
 				Tags: tagsFor(category), NCID: id, Comments: []KanbanComment{},
 				EnteredStageAt: createdAt.UTC().Format(time.RFC3339), CreatedAt: createdAt.UTC().Format(time.RFC3339),
 			}, stages, now))
@@ -460,6 +465,14 @@ func (s *Service) PutBoardSettings(ctx context.Context, scope kxdb.Scope, in []S
 
 // ncCardTitle transforma o código do item ("selo_vistoria_valido") no nome que a tela
 // de não conformidades mostra ("Selo vistoria valido"): espaços e primeira letra maiúscula.
+// ncCardTitleFrom usa o enunciado da questão quando o formulário o tem; senão, o código legível.
+func ncCardTitleFrom(itemLabel, itemCode string) string {
+	if label := strings.TrimSpace(itemLabel); label != "" {
+		return label
+	}
+	return ncCardTitle(itemCode)
+}
+
 func ncCardTitle(itemCode string) string {
 	title := strings.TrimSpace(strings.ReplaceAll(itemCode, "_", " "))
 	if title == "" {

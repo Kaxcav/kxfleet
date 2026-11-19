@@ -1,5 +1,8 @@
 /** Regras puras da tela de Aquisição de Peças: rótulos, filtros, link do fornecedor e quais botões aparecem. */
-import type { AcqChannel, AcqDetail, AcqOrigin, AcqPhase, AcqPhaseInfo, AcqPriority, BoardQuery, ReceiptStatus } from "../../../lib/ops/acquisition-api";
+import type {
+  AcqChannel, AcqDetail, AcqOrigin, AcqPhase, AcqPhaseInfo, AcqPriority, BoardQuery,
+  PortalLinkStatus, PortalLinkView, ReceiptStatus,
+} from "../../../lib/ops/acquisition-api";
 
 export const FALLBACK_PHASES: readonly AcqPhaseInfo[] = [
   { key: "1_regulation", label: "Regulação" },
@@ -72,6 +75,84 @@ export function supplierQuoteLink(origin: string, token: string): string {
   return `${origin.replace(/\/+$/, "")}/cotacao-externa/${token}`;
 }
 
+/** Link que o aprovador recebe para aprovar ou reprovar o orçamento de oficina. */
+export function budgetApprovalLink(origin: string, token: string): string {
+  return `${origin.replace(/\/+$/, "")}/orcamento-aprovacao/${token}`;
+}
+
+export const BUDGET_LINK_LABELS: Record<PortalLinkStatus, string> = {
+  active: "Link ativo",
+  expired: "Link vencido",
+  revoked: "Link cancelado",
+};
+
+/** Orçamentos já aprovados ou reprovados não aguardam decisão por link. */
+export function isBudgetAwaitingDecision(status: string): boolean {
+  return status === "pending_approval" || status === "contested";
+}
+
+export type BudgetLinkDisplay =
+  | { mode: "full_link"; url: string; canCancel: boolean }
+  | { mode: "status"; status: PortalLinkStatus; label: string; last4: string; canReissue: boolean; canCancel: boolean }
+  | { mode: "loading" }
+  | { mode: "error" }
+  | { mode: "none" };
+
+/**
+ * Decide o que mostrar sobre o link de aprovação de um orçamento:
+ * - Com token completo em memória (criado ou regenerado nesta sessão) e não cancelado: mostra o link com Copiar/Abrir.
+ * - Aguardando decisão sem token em mãos: mostra a situação de `GET /budgets/{id}/link` (ativo, vencido ou cancelado,
+ *   com o final do código) e permite gerar novo link.
+ * - Já aprovado ou reprovado: só mostra "Link cancelado" se o link tiver sido efetivamente cancelado.
+ */
+export function resolveBudgetLinkDisplay(input: {
+  budgetStatus: string;
+  sessionToken?: string;
+  link?: PortalLinkView;
+  linkLoading: boolean;
+  linkError: boolean;
+  canOperate: boolean;
+  origin: string;
+}): BudgetLinkDisplay {
+  const awaiting = isBudgetAwaitingDecision(input.budgetStatus);
+  const revoked = input.link?.status === "revoked";
+  const token = revoked ? "" : (input.sessionToken ?? "").trim();
+
+  if (token !== "" && awaiting) {
+    return {
+      mode: "full_link",
+      url: budgetApprovalLink(input.origin, token),
+      canCancel: input.canOperate,
+    };
+  }
+
+  if (!awaiting) {
+    if (revoked) {
+      return {
+        mode: "status",
+        status: "revoked",
+        label: BUDGET_LINK_LABELS.revoked,
+        last4: input.link?.token_last4 ?? "",
+        canReissue: false,
+        canCancel: false,
+      };
+    }
+    return { mode: "none" };
+  }
+
+  if (input.linkLoading) return { mode: "loading" };
+  if (input.linkError || !input.link) return { mode: "error" };
+
+  return {
+    mode: "status",
+    status: input.link.status,
+    label: BUDGET_LINK_LABELS[input.link.status],
+    last4: input.link.token_last4,
+    canReissue: input.canOperate,
+    canCancel: input.canOperate && input.link.status === "active",
+  };
+}
+
 export interface ActionRules {
   readOnly: boolean;
   canAssume: boolean;
@@ -131,12 +212,20 @@ export function clampReceivedQty(value: number, ordered: number): number {
   return Math.min(Math.max(0, value), ordered);
 }
 
+export const NF_KEY_DIGITS = 44;
+
 export function isValidNfKey(value: string): boolean {
   return value === "" || /^\d{44}$/.test(value);
 }
 
-export function digitsOnly(value: string, max = 44): string {
+export function digitsOnly(value: string, max = NF_KEY_DIGITS): string {
   return value.replace(/\D/g, "").slice(0, max);
+}
+
+/** Contador da chave de acesso da nota fiscal, com o mesmo texto do Financeiro ("3 de 44 dígitos."). */
+export function nfKeyCounterText(value: string): string {
+  if (value.length === 0) return `${NF_KEY_DIGITS} dígitos (só números)`;
+  return `${value.length} de ${NF_KEY_DIGITS} dígitos.`;
 }
 
 /** Aceita "1.234,56" e "12,5" digitados pelo usuário. */

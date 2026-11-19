@@ -56,7 +56,9 @@ export function centsToReais(cents: number): number {
   return cents / 100;
 }
 
-/** Valor líquido de um item com o desconto da proposta: bruto × (1 − desconto), arredondado ao centavo. */
+/** Valor líquido de um item com o desconto da proposta (limitado a 0–100%): nunca devolve centavos negativos. */
 export function netCents(grossCents: number, discountPercent: number): number {
-  return Math.round(grossCents * (1 - discountPercent / 100));
+  if (!Number.isFinite(grossCents) || grossCents <= 0) return 0;
+  const clamped = Number.isFinite(discountPercent) ? Math.min(100, Math.max(0, discountPercent)) : 0;
+  return Math.max(0, Math.round(grossCents * (1 - clamped / 100)));
 }

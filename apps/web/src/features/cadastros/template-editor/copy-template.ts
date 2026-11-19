@@ -1,7 +1,16 @@
 import type { Schema } from "../../shared/api";
 
-/** Nome da cópia: "<nome> (cópia)". */
-export const copyName = (name: string): string => `${name} (cópia)`;
+const COPY_SUFFIX = " (cópia)";
+const MAX_COPY_NAME_LENGTH = 120;
+
+/** Nome da cópia: "<nome> (cópia)", truncando a base se passar do limite de 120 caracteres. */
+export const copyName = (name: string): string => {
+  const trimmed = name.trim();
+  const chars = [...trimmed];
+  const maxBase = MAX_COPY_NAME_LENGTH - [...COPY_SUFFIX].length;
+  const base = chars.length > maxBase ? chars.slice(0, maxBase).join("").trimEnd() : trimmed;
+  return `${base}${COPY_SUFFIX}`;
+};
 
 /** Versão a copiar: a mais nova de `GET /templates/{id}/versions`, rascunho incluído. */
 export const copySourceVersion = (versions: Schema["TemplateVersion"][]): Schema["TemplateVersion"] | undefined => latestVersion(versions);

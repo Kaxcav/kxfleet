@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../../../lib/api";
 import { OpsHttpError, serviceOrderQueryString, type KanbanCard, type ServiceOrderAppointment, type ServiceOrderItem } from "../../../lib/ops-api";
 import {
-  appointmentCountLabel, averageOpenAgeHours, canOperateOrders, centerDistanceLabel, centerHasRating, cardCanMove, cardMarks, cardOrderId, criticalityLabel, DEFAULT_SERVICE_FILTERS,
-  draftsFromSettings, fieldToMinutes, findOpenCorrective, formatElapsed, formatMinutes, groupAppointments, hasActiveServiceFilters,
-  historyKindLabel, historyValueLabel, minutesToField, newAppointmentLabel, orderMarks, osErrorMessage, osIdFromTab, osTabValue,
-  settingsFromDrafts, toServiceOrderFilters, validateAppointmentDraft, workOrderFromNcErrorMessage,
+  appointmentCountLabel, averageOpenAgeHours, canOperateOrders, centerDistanceLabel, centerHasRating, cardCanMove, cardMarks, cardOrderId, createSubmitLock, criticalityLabel, DEFAULT_SERVICE_FILTERS,
+  draftsFromSettings, fieldToMinutes, filterAvailableNcs, findOpenCorrective, formatElapsed, formatMinutes, groupAppointments, hasActiveServiceFilters,
+  historyKindLabel, historyValueLabel, minutesToField, ncDisplayLabel, newAppointmentLabel, orderDetailMetrics, orderMarks, osErrorMessage, osIdFromTab, osTabValue,
+  parseOrderNumbers, settingsFromDrafts, toServiceOrderFilters, validateAppointmentDraft, workOrderFromNcErrorMessage,
 } from "./os-logic";
 import { buildPrintSheet, escapeHtml, renderPrintHtml } from "./os-print";
 import { APPOINTMENT_STATUS_COLORS } from "./os-status-colors";
@@ -269,5 +269,98 @@ describe("oficina: distância e nota só se informadas", () => {
     expect(centerDistanceLabel({ distance_km: 12.34 }, format)).toBe("12,3 km");
     expect(centerHasRating({ rating: 0 })).toBe(false);
     expect(centerHasRating({ rating: 4.5 })).toBe(true);
+  });
+});
+
+describe("números da Nova O.S. e detalhe (D-011)", () => {
+  it("aceita odômetro, prazo e custo válidos ou em branco", () => {
+    expect(parseOrderNumbers({ odometer: "152300", slaHours: "24", estimatedCost: "1500" })).toEqual({
+      ok: true,
+      value: { odometerKm: 152300, slaHours: 24, estimatedCost: 1500 },
+      errors: {},
+    });
+    expect(parseOrderNumbers({ odometer: "", slaHours: "", estimatedCost: "12,50" })).toEqual({
+      ok: true,
+      value: { odometerKm: 0, slaHours: undefined, estimatedCost: 12.5 },
+      errors: {},
+    });
+  });
+
+  it("recusa odômetro negativo, prazo menor que 1 hora e custo negativo sem trocar em silêncio", () => {
+    const invalid = parseOrderNumbers({ odometer: "-100", slaHours: "0", estimatedCost: "-50" });
+    expect(invalid.ok).toBe(false);
+    expect(invalid.errors.odometer).toContain("negativo");
+    expect(invalid.errors.slaHours).toContain("1 hora");
+    expect(invalid.errors.estimatedCost).toContain("negativo");
+
+    expect(parseOrderNumbers({ odometer: "-0", slaHours: "-2", estimatedCost: "-0" }).ok).toBe(false);
+    expect(parseOrderNumbers({ odometer: "10,5", slaHours: "1", estimatedCost: "0" }).ok).toBe(false);
+    expect(parseOrderNumbers({ odometer: "10", slaHours: "1,5", estimatedCost: "0" }).ok).toBe(false);
+    expect(parseOrderNumbers({ odometer: "", slaHours: "", estimatedCost: "", badOdometer: true }).ok).toBe(false);
+  });
+
+  it("mostra odômetro, prazo e custo estimado no detalhe só quando existem", () => {
+    const full = orderDetailMetrics(order({ odometer_km: 152300, sla_hours: 24, estimated_cost: 1500 }));
+    expect(full.map((item) => item.label)).toEqual(["ODÔMETRO", "PRAZO", "CUSTO ESTIMADO"]);
+    expect(full[0]?.value).toBe("152.300 km");
+    expect(full[1]?.value).toBe("24 horas");
+    expect(full[2]?.value).toMatch(/R\$\s*1\.500,00/);
+
+    const singleHour = orderDetailMetrics(order({ odometer_km: 0, sla_hours: 1, estimated_cost: 0 }));
+    expect(singleHour).toEqual([{ key: "sla", label: "PRAZO", value: "1 hora" }]);
+
+    expect(orderDetailMetrics(order({ odometer_km: 0, sla_hours: 0, estimated_cost: 0 }))).toEqual([]);
+  });
+});
+
+describe("não conformidades na Nova O.S. (D-012)", () => {
+  const ncs = [
+    { id: "nc-open-v1", vehicle_id: "v1", status: "open" as const, work_order_id: null, item_code: "freio_de_servico_ok", item_label: "Freio de serviço OK?" },
+    { id: "nc-linked-wo", vehicle_id: "v1", status: "open" as const, work_order_id: "wo-1", item_code: "luz_freio" },
+    { id: "nc-linked-so", vehicle_id: "v1", status: "open" as const, work_order_id: null, item_code: "q_apontos" },
+    { id: "nc-progress-v1", vehicle_id: "v1", status: "in_progress" as const, work_order_id: "wo-2", item_code: "pneu_liso" },
+    { id: "nc-other-vehicle", vehicle_id: "v2", status: "open" as const, work_order_id: null, item_code: "retrovisor" },
+  ];
+
+  it("filtra só abertas e sem O.S. do ativo escolhido", () => {
+    const filtered = filterAvailableNcs(ncs, "v1", [{ nc_id: "nc-linked-so" }]);
+    expect(filtered.map((nc) => nc.id)).toEqual(["nc-open-v1"]);
+    expect(filterAvailableNcs(ncs, "")).toEqual([]);
+  });
+
+  it("usa item_label quando vier e cai em humanizeCode(item_code) quando não vier", () => {
+    expect(ncDisplayLabel({ item_code: "freio_de_servico_ok", item_label: "Freio de serviço OK?" })).toBe("Freio de serviço OK?");
+    expect(ncDisplayLabel({ item_code: "freio_de_servico_ok", item_label: "  " })).toBe("Freio de servico ok");
+    expect(ncDisplayLabel({ item_code: "freio_de_servico_ok" })).toBe("Freio de servico ok");
+  });
+});
+
+describe("trava síncrona de envio (D-013)", () => {
+  it("bloqueia segundo clique no mesmo quadro e libera após resposta ou erro", async () => {
+    const lock = createSubmitLock();
+    let calls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+
+    const first = lock.run(async () => {
+      calls += 1;
+      await gate;
+      return "OS-1";
+    });
+    expect(lock.locked).toBe(true);
+    const second = lock.run(async () => {
+      calls += 1;
+      return "OS-2";
+    });
+    expect(await second).toBeUndefined();
+    expect(calls).toBe(1);
+
+    release();
+    expect(await first).toBe("OS-1");
+    expect(lock.locked).toBe(false);
+
+    await expect(lock.run(async () => { throw new Error("falha"); })).rejects.toThrow("falha");
+    expect(lock.locked).toBe(false);
+    expect(await lock.run(async () => "OS-3")).toBe("OS-3");
   });
 });

@@ -9,7 +9,7 @@ import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { notify } from "../../shared/notify";
 import { formatDate, formatDateTime } from "../../shared/states";
 import { formatCurrency } from "../module-utils";
-import { clampReceivedQty, digitsOnly, isValidNfKey, NO_STOCK_NOTE, paymentTermText, receiptLabel } from "./acquisition-logic";
+import { clampReceivedQty, digitsOnly, isValidNfKey, NF_KEY_DIGITS, nfKeyCounterText, NO_STOCK_NOTE, paymentTermText, receiptLabel } from "./acquisition-logic";
 import { useAcqAction } from "./use-acquisition";
 
 interface Edit { status: ReceiptStatus; qty: number }
@@ -30,7 +30,7 @@ function OrderCard({ detail, order, canReceive }: { detail: AcqDetail; order: Ac
   const save = useAcqAction(detail.id, (items: { item_id: string; status: ReceiptStatus; received_qty?: number }[]) => acquisitionApi.receive(detail.id, order.id, items),
     { success: "Recebimento salvo. O que foi recebido deu entrada no estoque da filial.", error: "Não foi possível salvar o recebimento." }, () => setEdits({}));
   const receiveAll = useAcqAction(detail.id, () => acquisitionApi.receivePending(detail.id, order.id), { success: "Itens pendentes marcados como recebidos.", error: "Não foi possível marcar os itens." }, () => setEdits({}));
-  const invoice = useAcqAction(detail.id, () => acquisitionApi.saveInvoice(detail.id, order.id, nfNumber.trim(), nfKey), { success: "Nota fiscal salva.", error: "Não foi possível salvar a nota fiscal." });
+  const invoice = useAcqAction(detail.id, () => acquisitionApi.saveInvoice(detail.id, order.id, nfNumber.trim(), nfKey.trim()), { success: "Nota fiscal salva.", error: "Não foi possível salvar a nota fiscal." });
   const complete = useAcqAction(detail.id, () => acquisitionApi.completeOrder(detail.id, order.id), { success: `Pedido ${order.code} concluído.`, error: "Não foi possível concluir o pedido." }, () => setConfirmComplete(false));
 
   const effective = (item: AcqOrder["items"][number]): Edit => edits[item.id] ?? { status: item.status, qty: item.received_qty };
@@ -43,7 +43,7 @@ function OrderCard({ detail, order, canReceive }: { detail: AcqDetail; order: Ac
   const submitEdits = () => save.mutate(Object.entries(edits).map(([itemId, edit]) => ({
     item_id: itemId, status: edit.status, received_qty: edit.status === "received" ? edit.qty : undefined,
   })));
-  const keyOk = isValidNfKey(nfKey);
+  const keyOk = isValidNfKey(nfKey.trim());
 
   return <Card>
     <CardHeader><div className="flex flex-wrap items-start justify-between gap-2"><div>
@@ -87,10 +87,10 @@ function OrderCard({ detail, order, canReceive }: { detail: AcqDetail; order: Ac
         <p className="text-xs text-muted-foreground">Ao receber, a peça dá entrada no estoque da filial da cotação.</p>
       </div> : null}
 
-      <form className="grid gap-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end" onSubmit={(event) => { event.preventDefault(); if (keyOk) invoice.mutate(undefined); else notify.errorText("A chave da nota fiscal tem 44 números."); }}>
+      <form className="grid gap-3 sm:grid-cols-[1fr_2fr_auto] sm:items-end" onSubmit={(event) => { event.preventDefault(); if (keyOk) invoice.mutate(undefined); else notify.errorText(`A chave da nota fiscal deve ter ${NF_KEY_DIGITS} dígitos.`); }}>
         <div><Label htmlFor={`nf-number-${order.id}`}>Número da nota fiscal</Label><Input id={`nf-number-${order.id}`} className="mt-2 font-mono" value={nfNumber} disabled={!editable} onChange={(event) => setNfNumber(event.target.value)} /></div>
-        <div><Label htmlFor={`nf-key-${order.id}`}>Chave da nota fiscal</Label><Input id={`nf-key-${order.id}`} inputMode="numeric" className="mt-2 font-mono" value={nfKey} disabled={!editable} aria-invalid={!keyOk || undefined} aria-describedby={`nf-key-help-${order.id}`} onChange={(event) => setNfKey(digitsOnly(event.target.value))} />
-          <p id={`nf-key-help-${order.id}`} className={`mt-1 text-xs ${keyOk ? "text-muted-foreground" : "text-destructive"}`}>44 números{nfKey ? ` (${nfKey.length} digitados)` : ""}</p></div>
+        <div><Label htmlFor={`nf-key-${order.id}`}>Chave da nota fiscal</Label><Input id={`nf-key-${order.id}`} inputMode="numeric" placeholder="Só números" className="mt-2 font-mono" value={nfKey} disabled={!editable} aria-invalid={!keyOk || undefined} aria-describedby={`nf-key-help-${order.id}`} onChange={(event) => setNfKey(digitsOnly(event.target.value))} />
+          <p id={`nf-key-help-${order.id}`} className={`mt-1 text-xs ${keyOk ? "text-muted-foreground" : "text-destructive"}`}>{nfKeyCounterText(nfKey.trim())}</p></div>
         {editable ? <Button type="submit" variant="outline" disabled={invoice.isPending || !keyOk}>{invoice.isPending ? "Salvando…" : "Salvar nota fiscal"}</Button> : null}
       </form>
 

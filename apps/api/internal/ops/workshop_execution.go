@@ -186,52 +186,66 @@ type ComplementaryInput struct {
 	ExternalQuoteUploadID string                          `json:"external_quote_upload_id"`
 }
 
+type normCompAppt struct {
+	name, desc, category string
+	evidence             []string
+	items                []normItem
+}
+
+func normalizeComplementary(in *ComplementaryInput) (int, *int, []normCompAppt, error) {
+	if len(in.Appointments) == 0 || len(in.Appointments) > 10 {
+		return 0, nil, nil, friendly("Informe de 1 a 10 apontamentos complementares.")
+	}
+	bp, payDays, err := normalizeConditions(in.DiscountPercent, in.PaymentTermDays)
+	if err != nil {
+		return 0, nil, nil, err
+	}
+	var appts []normCompAppt
+	var allItems []normItem
+	for i, a := range in.Appointments {
+		label := fmt.Sprintf("Apontamento complementar %d", i+1)
+		name, err := cleanText(a.Name, "o nome do problema", wsMaxName, true)
+		if err != nil {
+			return 0, nil, nil, friendly(label + ": " + err.Error())
+		}
+		desc, err := cleanText(a.Description, "a descrição", wsMaxLongText, false)
+		if err != nil {
+			return 0, nil, nil, friendly(label + ": " + err.Error())
+		}
+		category, err := cleanText(a.Category, "a categoria", 60, false)
+		if err != nil {
+			return 0, nil, nil, friendly(label + ": " + err.Error())
+		}
+		parts, err := normalizeItems(a.Parts, "part", label, true)
+		if err != nil {
+			return 0, nil, nil, err
+		}
+		services, err := normalizeItems(a.Services, "service", label, true)
+		if err != nil {
+			return 0, nil, nil, err
+		}
+		items := append(parts, services...)
+		if len(items) == 0 {
+			return 0, nil, nil, friendly(label + ": inclua ao menos uma peça ou um serviço.")
+		}
+		allItems = append(allItems, items...)
+		appts = append(appts, normCompAppt{name, desc, category, a.EvidenceUploadIDs, items})
+	}
+	if _, _, err := validateQuoteTotals(allItems, bp); err != nil {
+		return 0, nil, nil, err
+	}
+	return bp, payDays, appts, nil
+}
+
 // SubmitWorkshopComplementary — "Enviar complementar para aprovação" (idempotente por client_id).
 func (s *Service) SubmitWorkshopComplementary(ctx context.Context, token string, in ComplementaryInput) (WorkshopSubmitResult, error) {
 	clientID, err := parseID(in.ClientID)
 	if err != nil {
 		return WorkshopSubmitResult{}, friendly("Informe o identificador do envio (client_id).")
 	}
-	if len(in.Appointments) == 0 || len(in.Appointments) > 10 {
-		return WorkshopSubmitResult{}, friendly("Informe de 1 a 10 apontamentos complementares.")
-	}
-	bp, payDays, err := normalizeConditions(in.DiscountPercent, in.PaymentTermDays)
+	bp, payDays, appts, err := normalizeComplementary(&in)
 	if err != nil {
 		return WorkshopSubmitResult{}, err
-	}
-	type compAppt struct {
-		name, desc, category string
-		evidence             []string
-		items                []normItem
-	}
-	var appts []compAppt
-	for i, a := range in.Appointments {
-		label := fmt.Sprintf("Apontamento complementar %d", i+1)
-		name, err := cleanText(a.Name, "o nome do problema", wsMaxName, true)
-		if err != nil {
-			return WorkshopSubmitResult{}, friendly(label + ": " + err.Error())
-		}
-		desc, err := cleanText(a.Description, "a descrição", wsMaxLongText, false)
-		if err != nil {
-			return WorkshopSubmitResult{}, friendly(label + ": " + err.Error())
-		}
-		category, err := cleanText(a.Category, "a categoria", 60, false)
-		if err != nil {
-			return WorkshopSubmitResult{}, friendly(label + ": " + err.Error())
-		}
-		parts, err := normalizeItems(a.Parts, "part", label, true)
-		if err != nil {
-			return WorkshopSubmitResult{}, err
-		}
-		services, err := normalizeItems(a.Services, "service", label, true)
-		if err != nil {
-			return WorkshopSubmitResult{}, err
-		}
-		items := append(parts, services...)
-		if len(items) == 0 {
-			return WorkshopSubmitResult{}, friendly(label + ": inclua ao menos uma peça ou um serviço.")
-		}
-		appts = append(appts, compAppt{name, desc, category, a.EvidenceUploadIDs, items})
 	}
 	var out WorkshopSubmitResult
 	err = s.withWorkshopLink(ctx, token, func(tx pgx.Tx, l wsLink, scope kxdb.Scope) error {
@@ -383,6 +397,9 @@ func (s *Service) FinalizeWorkshopServices(ctx context.Context, token string, in
 			return err
 		}
 		parts, services, approved, executed := st.approvedAmounts()
+		if parts < 0 || services < 0 || parts+services < 0 {
+			return friendly("O valor total do orçamento não pode ser negativo.")
+		}
 		if executed < approved && !in.ConfirmIncomplete {
 			return &wsError{Status: 400, Code: "incomplete_execution",
 				Msg:   fmt.Sprintf("Finalizar sem marcar tudo? Ainda há %d item(ns) aprovado(s) sem marcação de execução.", approved-executed),

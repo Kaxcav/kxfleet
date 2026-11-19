@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -965,13 +966,18 @@ func TestPresignConstraints(t *testing.T) {
 	workbook, err := excelize.OpenReader(bytes.NewReader(r.body))
 	require.NoError(t, err)
 	defer workbook.Close()
+	// Layout novo da planilha (D-009 do teste de 18/11/2026): código curto da tela, coluna Formulário,
+	// resultado em português e a aba Respostas com as respostas do checklist exportado.
 	for cell, expected := range map[string]string{
-		"A2": checklistID, "E2": "rejected", "I2": "1", "J2": *detail.Checklist.PayloadHash,
+		"A2": strings.ToUpper(checklistID[len(checklistID)-8:]), "F2": "Reprovado", "J2": "1", "K2": *detail.Checklist.PayloadHash,
 	} {
 		value, err := workbook.GetCellValue("Checklists", cell, excelize.Options{RawCellValue: true})
 		require.NoError(t, err)
 		require.Equal(t, expected, value, cell)
 	}
+	answerRows, err := workbook.GetRows("Respostas")
+	require.NoError(t, err)
+	require.Greater(t, len(answerRows), 1, "a aba Respostas traz as respostas do checklist exportado")
 
 	bytesClient := kxs3.New(kxs3.Config{
 		Endpoint: env.s3Endpoint, Bucket: testBucket, AccessKey: s3User, SecretKey: s3Pass,
