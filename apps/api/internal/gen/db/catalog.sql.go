@@ -1486,6 +1486,33 @@ func (q *Queries) PublishTemplateVersion(ctx context.Context, arg PublishTemplat
 	return i, err
 }
 
+const renameTemplate = `-- name: RenameTemplate :one
+update checklist_templates set name = $2, updated_at = now()
+where id = $1
+returning id, tenant_id, name, kind, status, current_version, created_at, updated_at
+`
+
+type RenameTemplateParams struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+func (q *Queries) RenameTemplate(ctx context.Context, arg RenameTemplateParams) (ChecklistTemplate, error) {
+	row := q.db.QueryRow(ctx, renameTemplate, arg.ID, arg.Name)
+	var i ChecklistTemplate
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Name,
+		&i.Kind,
+		&i.Status,
+		&i.CurrentVersion,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const setTemplateCurrentVersion = `-- name: SetTemplateCurrentVersion :exec
 update checklist_templates set current_version = $2
 where id = $1

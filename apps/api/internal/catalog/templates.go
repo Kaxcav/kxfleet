@@ -900,6 +900,60 @@ func (h *API) ArchiveTemplate(ctx context.Context, request genapi.ArchiveTemplat
 	return genapi.ArchiveTemplate200JSONResponse(mapTemplate(tmpl)), nil
 }
 
+// RenameTemplate — PATCH /templates/{id} (admin): troca só o nome do formulário. As versões, os
+// links de preenchimento e os checklists já feitos continuam ligados ao mesmo formulário. O nome
+// segue a mesma regra da criação (validateTemplateName).
+func (h *API) RenameTemplate(ctx context.Context, request genapi.RenameTemplateRequestObject) (genapi.RenameTemplateResponseObject, error) {
+	p, ok := httpx.PrincipalFrom(ctx)
+	if !ok {
+		return genapi.RenameTemplate401ApplicationProblemPlusJSONResponse{
+			UnauthorizedApplicationProblemPlusJSONResponse: genapi.UnauthorizedApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	if !isAdmin(p) {
+		return genapi.RenameTemplate403ApplicationProblemPlusJSONResponse{
+			ForbiddenApplicationProblemPlusJSONResponse: genapi.ForbiddenApplicationProblemPlusJSONResponse(
+				problemOf(ErrForbidden))}, nil
+	}
+	if request.Body == nil {
+		return genapi.RenameTemplate400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
+				problemOf(fieldErr("body", "corpo ausente")))}, nil
+	}
+	name, nameErr := validateTemplateName(request.Body.Name)
+	if nameErr != "" {
+		prob := problemOf(fieldErr("name", nameErr))
+		prob.Detail = &nameErr
+		return genapi.RenameTemplate400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(prob)}, nil
+	}
+	var tmpl dbgen.ChecklistTemplate
+	err := h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+		before, err := q.GetTemplate(ctx, request.Id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		} else if err != nil {
+			return fmt.Errorf("templates: ler: %w", err)
+		}
+		t, err := q.RenameTemplate(ctx, dbgen.RenameTemplateParams{ID: before.ID, Name: name})
+		if err != nil {
+			return fmt.Errorf("templates: renomear: %w", err)
+		}
+		tmpl = t
+		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "catalog.template_rename", "template", t.ID,
+			map[string]any{"from": before.Name, "to": t.Name}, remoteIP(ctx))
+	})
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return genapi.RenameTemplate404ApplicationProblemPlusJSONResponse{
+				NotFoundApplicationProblemPlusJSONResponse: genapi.NotFoundApplicationProblemPlusJSONResponse(
+					problemOf(ErrNotFound))}, nil
+		}
+		return nil, fmt.Errorf("handler rename template: %w", err)
+	}
+	return genapi.RenameTemplate200JSONResponse(mapTemplate(tmpl)), nil
+}
+
 // ListNCCategories — GET /nc-categories: catálogo do tenant, qualquer papel.
 func (h *API) ListNCCategories(ctx context.Context, _ genapi.ListNCCategoriesRequestObject) (genapi.ListNCCategoriesResponseObject, error) {
 	p, ok := httpx.PrincipalFrom(ctx)

@@ -1492,6 +1492,7 @@ const AccessPolicyPublishInput = z
 const AccessPolicyVersionList: z.ZodType<AccessPolicyVersionList> = z
   .object({ items: z.array(AccessPolicyVersion) })
   .passthrough();
+const TemplateRename = z.object({ name: z.string() }).passthrough();
 const UserTemplateAccess = z
   .object({
     mode: z.string(),
@@ -2235,6 +2236,7 @@ export const schemas = {
   AccessPolicyDraftInput,
   AccessPolicyPublishInput,
   AccessPolicyVersionList,
+  TemplateRename,
   UserTemplateAccess,
   TemplateVersionStatus,
   ItemType,
@@ -4145,6 +4147,47 @@ const endpoints = makeApi([
       {
         status: 401,
         description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 404,
+        description: `Recurso inexistente ou fora do escopo do tenant`,
+        schema: z.void(),
+      },
+    ],
+  },
+  {
+    method: "patch",
+    path: "/templates/:id",
+    alias: "renameTemplate",
+    requestFormat: "json",
+    parameters: [
+      {
+        name: "body",
+        type: "Body",
+        schema: z.object({ name: z.string() }).passthrough(),
+      },
+      {
+        name: "id",
+        type: "Path",
+        schema: z.string().uuid(),
+      },
+    ],
+    response: Template,
+    errors: [
+      {
+        status: 400,
+        description: `Entrada inválida (validation_failed)`,
+        schema: z.void(),
+      },
+      {
+        status: 401,
+        description: `Não autenticado`,
+        schema: z.void(),
+      },
+      {
+        status: 403,
+        description: `Sem permissão para o recurso/escopo`,
         schema: z.void(),
       },
       {

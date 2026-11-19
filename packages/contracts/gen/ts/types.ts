@@ -690,7 +690,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** Troca o nome do formulário (versões e checklists continuam ligados a ele) */
+        patch: operations["renameTemplate"];
         trace?: never;
     };
     "/users/{id}/template-access": {
@@ -1936,6 +1937,10 @@ export interface components {
             checklists_last_30d?: number;
             /** @description Existe rascunho ainda não publicado */
             has_draft?: boolean;
+        };
+        TemplateRename: {
+            /** @description Novo nome (1 a 120 caracteres, sem contar espaços nas pontas) */
+            name: string;
         };
         TemplateInput: {
             name: string;
@@ -4121,6 +4126,37 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    renameTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateRename"];
+            };
+        };
+        responses: {
+            /** @description Template renomeado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             default: components["responses"]["Problem"];
         };

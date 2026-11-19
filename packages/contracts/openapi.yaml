@@ -1257,6 +1257,35 @@ paths:
           $ref: "#/components/responses/NotFound"
         default:
           $ref: "#/components/responses/Problem"
+    patch:
+      operationId: renameTemplate
+      tags: [catalog]
+      summary: Troca o nome do formulário (versões e checklists continuam ligados a ele)
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateRename"
+      responses:
+        "200":
+          description: Template renomeado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Template"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/Problem"
 
   /users/{id}/template-access:
     get:
@@ -3780,6 +3809,13 @@ components:
         has_draft:
           type: boolean
           description: Existe rascunho ainda não publicado
+    TemplateRename:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: Novo nome (1 a 120 caracteres, sem contar espaços nas pontas)
     TemplateInput:
       type: object
       required: [name, kind]

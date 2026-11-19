@@ -531,6 +531,47 @@ func TestTemplateLifecycle(t *testing.T) {
 
 // TestReferenceDelta — /sync/reference sem since traz tudo; com since traz
 // só o alterado; cursor = max(updated_at) do delta.
+// TestTemplateRename: renomear troca só o nome (mesmo id e versão), segue a regra de nome da
+// criação e fica na trilha de auditoria.
+func TestTemplateRename(t *testing.T) {
+	env := newTestEnv(t)
+	fx := seedFixture(t, env)
+	ctx := context.Background()
+	cookie, csrf := loginWeb(t, env, fx.admin.email)
+
+	r := doReq(t, env, http.MethodPost, "/v1/templates",
+		map[string]any{"name": "Pré-viagem", "kind": "pre_trip"}, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusCreated, r.status, string(r.body))
+	var tmpl struct {
+		ID   uuid.UUID `json:"id"`
+		Name string    `json:"name"`
+	}
+	require.NoError(t, json.Unmarshal(r.body, &tmpl))
+	path := "/v1/templates/" + tmpl.ID.String()
+
+	r = doReq(t, env, http.MethodPatch, path, map[string]any{"name": "  Saída do pátio  "}, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusOK, r.status, string(r.body))
+	var renamed struct {
+		ID   uuid.UUID `json:"id"`
+		Name string    `json:"name"`
+	}
+	require.NoError(t, json.Unmarshal(r.body, &renamed))
+	require.Equal(t, tmpl.ID, renamed.ID)
+	require.Equal(t, "Saída do pátio", renamed.Name)
+
+	r = doReq(t, env, http.MethodPatch, path, map[string]any{"name": "   "}, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusBadRequest, r.status, string(r.body))
+	r = doReq(t, env, http.MethodPatch, path, map[string]any{"name": fmt.Sprintf("%0121d", 0)}, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusBadRequest, r.status, string(r.body))
+	r = doReq(t, env, http.MethodPatch, "/v1/templates/"+uuid.NewString(), map[string]any{"name": "Outro"}, webHdrs(cookie, csrf))
+	require.Equal(t, http.StatusNotFound, r.status, string(r.body))
+
+	var audits int
+	require.NoError(t, env.admin.QueryRow(ctx,
+		`select count(*) from audit_log where action = 'catalog.template_rename' and target_id = $1`, tmpl.ID).Scan(&audits))
+	require.Equal(t, 1, audits)
+}
+
 func TestReferenceDelta(t *testing.T) {
 	env := newTestEnv(t)
 	fx := seedFixture(t, env)

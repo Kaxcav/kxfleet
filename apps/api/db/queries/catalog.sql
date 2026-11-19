@@ -168,6 +168,11 @@ update checklist_templates set status = $2
 where id = $1
 returning id, tenant_id, name, kind, status, current_version, created_at, updated_at;
 
+-- name: RenameTemplate :one
+update checklist_templates set name = $2, updated_at = now()
+where id = $1
+returning id, tenant_id, name, kind, status, current_version, created_at, updated_at;
+
 -- name: SetTemplateCurrentVersion :exec
 update checklist_templates set current_version = $2
 where id = $1;
