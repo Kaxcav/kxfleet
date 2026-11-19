@@ -33,7 +33,6 @@ Nada disto impede uma demonstração; tudo isto impede uma operação.
 | O teste `TestGeneratorDistributions` do gerador de dados de demonstração falha sempre, com os mesmos números: uma categoria de não conformidade sai com 3,7% em vez de cerca de 6,2%, fora da tolerância de 2,5 pontos. Já falhava antes das correções de 19/11/2026 (conferido no commit `e25aadc`). Afeta só a proporção dos dados de demonstração, não o produto | observado em 19/11/2026 | `apps/api/internal/demo/generator_test.go` |
 | Uma sessão de navegador automatizado foi deslogada no meio de uma caminhada pelas telas enquanto outro navegador usava a mesma conta. Não se repetiu: num teste dedicado, duas sessões da mesma conta conviveram. Causa não encontrada | observado uma vez | — |
 | Em Aparência da empresa, o campo “Menu lateral” oferece “Recolhido (só ícones)” e “Menu recolhido”, que parecem a mesma coisa | observado | `apps/web/src/features/configuracoes/marca-page.tsx` |
-| Na oficina por link, anexar o mesmo arquivo como nota de peças e como nota de serviços é recusado (o sistema não aceita arquivo repetido). Para a oficina isso é uma surpresa | observado | `apps/web/src/features/public/oficina` |
 
 ## Lacunas de segurança e de proteção de dados
 

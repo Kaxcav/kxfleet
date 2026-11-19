@@ -68,8 +68,30 @@ Defeitos achados e corrigidos nessa rodada:
 
 Observado e mantido: sem alçadas de aprovação cadastradas, uma aprovação basta e a compra passa direto para "Pedidos"; a fase "Aprovação Compras" aparece como passada, e o histórico registra só a aprovação técnica.
 
+## Itens "confuso" (19/11/2026)
+
+O relatório marca 58 pontos como `confuso` (funciona, mas confunde). Quatro já tinham caído junto com defeitos (D-002, D-004, limpar "Novo formulário" ao cancelar, título da tela final do link). Os outros 54 foram corrigidos em oito frentes de operadores (commit `7df1855`, mais a rota de renomear formulário no commit `611883c`) e conferidos um a um num Chrome automatizado, no site local, seguindo os passos de cada item. Os roteiros de conferência ficam fora do repositório.
+
+| Itens | O que mudou | Conferido pelos cliques |
+|---|---|---|
+| Formulários: "Última edição", exportar, importar, duplicar seção, teclado, renomear | Rascunho atualiza "Última edição"; exportar escolhe publicada ou rascunho e diz a versão no arquivo; importar dá "(importado)", "(importado 2)"; aviso ao duplicar seção com Introdução/Conclusão; mover pelo teclado e por "Mover para cima/baixo"; "Renomear" na lista e no editor (`PATCH /templates/{id}`) | Todos |
+| Link de preenchimento: "Por seções", placa/chassi, placa, Numérico, WebM, quantidade, "Mudar operação" | Seção inteira numa tela; placa (antiga ou Mercosul) e chassi validados na tela e no servidor; Numérico só inteiro; vídeo WebM aceito (também no laudo e no PDF); quantidade mínima 1 com "Remover"; campos explicados | Todos, com envio completo |
+| Checklists e listas de formulários | Rascunho nunca publicado fora das listas, arquivado com "(arquivado)", nomes repetidos com distinção (Checklists, Orquestrador, Usuários); quem respondeu pelo link no filtro; total, "Página X de Y" e filtros no endereço | Todos |
+| O.S. e Gestão diária | Ativo com busca no servidor (Nova O.S. e Pedir peça); observações no detalhe; "Adicionar" apontamento desligado com motivo; conversa interna; oficina com Aprovar, Editar e Excluir; sem o botão "Kanban" sem função; resolver não conformidade pede "Como foi resolvida?" (o servidor exige; vale também no lote da tela de Não conformidades) | Todos |
+| Link da oficina e Financeiro | Finalizar exige decidir cada serviço (executado ou não, com motivo); a mesma nota serve para peças e serviços; "Conciliar" desligado sem O.S. e aviso de diferença contra o aprovado; NF baixa como `nf-001-pecas.pdf`; valor negativo explicado; O.S. cancelada fora de "Lançar nota fiscal"; contestação mostra quem, quando e o motivo, com "Reabrir" | Todos |
+| Preventiva, Peças, Almoxarifado | Tipos de ativo do cadastro no plano (migração `0107`); "Executar agora" registrado como Manual; SKU repetido com o motivo; custo "45,90"; quantidade e saldo negativos recusados com aviso; ações em lote desligadas sem seleção; "Odômetro" | Todos |
+| Aquisição e página do fornecedor | Quantidade mínima com aviso; disponibilidade escolhida entre duas opções, sem nenhuma marcada; o link diz até quando aceita proposta e encerra com a cotação (a fase interna não é enviada ao fornecedor); propostas visíveis na fase Cotação; cotação aberta no endereço | Todos |
+| Sino, Integrações, Central de controle, Início, Alertas, Auditoria, empresa nas chamadas | Mensagens internas dos robôs no sino, com "Marcar como lida"; fila e tentativas reais nas integrações e opção "Na fila de envio"; envio de teste na "Última entrega"; dependência de chaves na Central e no histórico; "N feitos hoje" sem previsão; números dos alertas em português; rótulos da auditoria em português; empresa escolhida em toda chamada, inclusive downloads e PDF (34 chamadas conferidas depois de trocar de empresa com o usuário parceiro) | Todos; o caso "sem previsão" do Início só por teste automático, porque as contas locais têm previsão |
+
+Ficou de fora por decisão de segurança: o link de preenchimento não sugere as placas da frota. A rota pública só conhece o ativo do link, e expor a frota a quem tem o link exigiria uma opção explícita por empresa.
+
+Mudanças de comportamento a conhecer:
+
+- Formulário sem a opção de apresentação definida passa a ser preenchido por seções, que é o padrão documentado no contrato e o que o editor já mostrava. Para uma questão por tela, escolha "Uma questão por tela" no formulário.
+- Proposta de fornecedor "sob encomenda", com preço, pode ser escolhida no mapa de cotação. Antes ela virava "Indisponível".
+- Na integração, as tentativas mostradas são as reais e o teto cresce a cada reenvio ("7 de 12").
+
 ## O que ficou como estava
 
 - A exportação de checklists continua limitada a 1.000 por arquivo. Com 1.000 checklists, a planilha leva cerca de 8 segundos na base de demonstração, o mesmo tempo de antes.
-- Os itens marcados como `confuso` no relatório não foram tratados nesta rodada, a não ser os que caíram junto com um defeito (limpar o diálogo "Novo formulário" ao cancelar; título da tela final do link).
 - Os dados de teste deixados pelo testador na LogSul, na nuvem (rótulo "QA"), continuam lá. A regressão de 19/11 acrescentou, também na LogSul: o formulário "Regressão D-016 …" com um checklist, a não conformidade e a O.S. automática dele (com um link de oficina gerado, sem orçamento enviado) e a compra "Regressão D-022 …", concluída.
