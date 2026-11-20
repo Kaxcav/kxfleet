@@ -1,3 +1,4 @@
+import "../src/lib/crypto-polyfill";
 import NetInfo from "@react-native-community/netinfo";
 import * as Sentry from "@sentry/react-native";
 import { Stack, useRouter } from "expo-router";
