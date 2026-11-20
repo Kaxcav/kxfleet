@@ -1,3 +1,4 @@
+import { CryptoDigestAlgorithm, digest } from "expo-crypto";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
@@ -25,7 +26,6 @@ export function localFileSize(uri: string): number {
 /** SHA-256 do arquivo. Lê os bytes uma única vez (limite de 50 MiB do vídeo); o envio em si é por streaming. */
 export async function sha256OfFile(uri: string): Promise<string> {
   const bytes = await new File(uri).bytes();
-  const { digest, CryptoDigestAlgorithm } = await import("expo-crypto");
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
   const hashed = new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, buffer));
   return Array.from(hashed, (byte) => byte.toString(16).padStart(2, "0")).join("");

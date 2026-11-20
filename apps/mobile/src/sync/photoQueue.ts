@@ -1,3 +1,5 @@
+import { File as FsFile, UploadType } from "expo-file-system";
+
 import { api, apiError } from "../api/client";
 import { getSession } from "../api/session";
 import {
@@ -51,8 +53,6 @@ export async function runPhotoQueue(online = true, session: StoredSession | unde
       async upload(photo: PhotoQueueEntry, target) {
         if (uploadStrategy(photo.uri) === "file") {
           // Vídeo/PDF/arquivo local: PUT nativo em streaming, sem base64 nem bytes na memória do JS.
-          // Import tardio: o módulo nativo só é carregado quando há arquivo local para enviar.
-          const { File: FsFile, UploadType } = await import("expo-file-system");
           const file = new FsFile(photo.uri);
           if (!file.exists) throw new Error("O arquivo local não existe mais neste aparelho.");
           if (file.size !== photo.bytes) throw new Error("O tamanho do arquivo mudou desde a captura.");

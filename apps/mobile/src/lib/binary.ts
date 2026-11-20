@@ -1,3 +1,6 @@
+// Import estático: o import tardio fazia o app recarregar no modo de teste (Expo Go) ao tirar foto.
+import { CryptoDigestAlgorithm, digest } from "expo-crypto";
+
 export function base64ToBytes(value: string): Uint8Array {
   const normalized = value.replace(/^data:[^;]+;base64,/, "").replace(/\s/g, "");
   if (!/^[A-Za-z0-9+/]*={0,2}$/.test(normalized) || normalized.length % 4 !== 0) {
@@ -25,7 +28,6 @@ export function base64ToBytes(value: string): Uint8Array {
 }
 
 export async function sha256Bytes(bytes: Uint8Array): Promise<string> {
-  const { digest, CryptoDigestAlgorithm } = await import("expo-crypto");
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
   const hashed = new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, buffer));
   return Array.from(hashed, (byte) => byte.toString(16).padStart(2, "0")).join("");

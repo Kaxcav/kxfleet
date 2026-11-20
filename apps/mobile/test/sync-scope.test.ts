@@ -9,6 +9,7 @@ import { TestSqlite } from "./helpers/sqlite";
 
 const http = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }));
 vi.mock("expo-sqlite", () => ({ openDatabaseSync: vi.fn() }));
+vi.mock("expo-file-system", () => ({ File: vi.fn(), UploadType: { BINARY_CONTENT: 0 } }));
 vi.mock("../src/api/client", () => ({
   api: { POST: http.post, GET: http.get },
   apiError: (error: unknown) => error instanceof Error ? error : new Error("Erro de API"),
