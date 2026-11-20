@@ -2,6 +2,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Text, View } from "react-native";
 
+import { LoginError, loginErrorMessage } from "../../src/api/login-error";
 import { login } from "../../src/api/session";
 import { useAppStore } from "../../src/store/app";
 import { Button, Field, Header, Message, OfflineBanner, Screen } from "../../src/ui/components";
@@ -29,11 +30,15 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const session = await login(email, password);
-      setAuth("pin", session);
-      router.replace("/(auth)/pin");
-    } catch {
-      // A mensagem do servidor pode vir em inglês/técnica: o motorista recebe sempre o "o que fazer" em português.
-      setError("Não foi possível entrar. Confira e-mail e senha, ou tente de novo com internet.");
+      try {
+        setAuth("pin", session);
+        router.replace("/(auth)/pin");
+      } catch (navigationError) {
+        throw new LoginError("abrir", navigationError instanceof Error ? navigationError.message : String(navigationError));
+      }
+    } catch (failure) {
+      // Diz em que etapa parou: senha errada fala de senha; falha depois da senha diz a etapa e o motivo.
+      setError(loginErrorMessage(failure));
     } finally {
       setLoading(false);
     }

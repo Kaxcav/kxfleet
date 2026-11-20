@@ -4,6 +4,7 @@ import { clearActiveScope, scopeFromSession, setActiveScope } from "../db/scope"
 import { useAppStore } from "../store/app";
 import type { SessionUser, StoredSession } from "../types";
 import { api, apiError, deviceInput, requireApiUrl } from "./client";
+import { LoginError, type LoginStep } from "./login-error";
 import { resetPin } from "./pin";
 import { setSessionTokenProvider } from "./token-provider";
 
@@ -57,14 +58,24 @@ async function persistSession(session: StoredSession): Promise<void> {
   await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
 }
 
+/** Roda uma etapa do login e marca a falha inesperada (rede, armazenamento) com a etapa. */
+async function loginStep<T>(step: LoginStep, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof LoginError) throw error;
+    throw new LoginError(step, error instanceof Error ? error.message : String(error));
+  }
+}
+
 export async function login(email: string, password: string): Promise<StoredSession> {
   requireApiUrl();
-  const { data, error } = await api.POST("/auth/login", {
+  const { data, error, response } = await loginStep("conexao", () => api.POST("/auth/login", {
     params: { query: { client: "mobile" } },
     body: { email: email.trim().toLowerCase(), password, device: deviceInput() },
-  });
+  }));
   if (error || !data?.access_token || !data.refresh_token) {
-    throw apiError(error, "E-mail ou senha inválidos.");
+    throw new LoginError("credenciais", apiError(error, "E-mail ou senha inválidos.").message, response.status);
   }
   const user: SessionUser = { id: data.user.id, email: data.user.email, name: data.user.name };
   currentSession = {
@@ -75,25 +86,30 @@ export async function login(email: string, password: string): Promise<StoredSess
     tenantId: "",
     user,
   };
-  const registered = await api.POST("/devices", { body: deviceInput() });
-  if (registered.error || !registered.data) {
+  try {
+    const registered = await loginStep("aparelho", () => api.POST("/devices", { body: deviceInput() }));
+    if (registered.error || !registered.data) {
+      throw new LoginError("aparelho", apiError(registered.error, "Não foi possível registrar este dispositivo.").message, registered.response.status);
+    }
+    const bootstrap = await loginStep("empresa", () => api.GET("/bootstrap"));
+    if (bootstrap.error || !bootstrap.data?.active_tenant?.id) {
+      throw new LoginError("empresa", apiError(bootstrap.error, "Não foi possível identificar a sua empresa.").message, bootstrap.response.status);
+    }
+    const session: StoredSession = {
+      ...currentSession,
+      deviceId: registered.data.id,
+      tenantId: bootstrap.data.active_tenant.id,
+    };
+    await loginStep("gravar", async () => {
+      scopeFromSession(session);
+      await persistSession(session);
+      await resetPin(scopeFromSession(session));
+    });
+    return session;
+  } catch (error) {
     currentSession = undefined;
-    throw apiError(registered.error, "Não foi possível registrar este dispositivo.");
+    throw error;
   }
-  const bootstrap = await api.GET("/bootstrap");
-  if (bootstrap.error || !bootstrap.data) {
-    currentSession = undefined;
-    throw apiError(bootstrap.error, "Não foi possível identificar a sua empresa.");
-  }
-  const session: StoredSession = {
-    ...currentSession,
-    deviceId: registered.data.id,
-    tenantId: bootstrap.data.active_tenant.id,
-  };
-  scopeFromSession(session);
-  await persistSession(session);
-  await resetPin(scopeFromSession(session));
-  return session;
 }
 
 async function rotateRefresh(): Promise<StoredSession | undefined> {
