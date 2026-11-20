@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "../../../lib/api";
 import { OpsHttpError, serviceOrderQueryString, type KanbanCard, type ServiceOrderAppointment, type ServiceOrderItem } from "../../../lib/ops-api";
 import {
-  appointmentCountLabel, averageOpenAgeHours, buildNcOriginSummary, canOperateOrders, cardCanMove, cardMarks, cardOrderId, centerDistanceLabel, centerHasRating, createSubmitLock, criticalityLabel,
+  appointmentCountLabel, auctionPanel, categoryErrorText, averageOpenAgeHours, buildNcOriginSummary, canOperateOrders, cardCanMove, cardMarks, cardOrderId, centerDistanceLabel, centerHasRating, createSubmitLock, criticalityLabel,
   DEFAULT_SERVICE_FILTERS, draftsFromSettings, extractNcDriverReport, fieldToMinutes, filterAvailableNcs, findOpenCorrective, firstAppointmentDraftProblem, formatElapsed, formatMinutes,
   groupAppointments, hasActiveServiceFilters, historyKindLabel, historyValueLabel, minutesToField, NC_EMPTY_DRIVER_REPORT, ncDisplayLabel, ncNoteHeading, newAppointmentLabel, orderDetailMetrics,
   orderMarks, osErrorMessage, osIdFromTab, osTabValue, parseOrderNumbers, settingsFromDrafts, toServiceOrderFilters, validateAppointmentDraft, validateNcResolutionNote,
@@ -224,6 +224,29 @@ describe("apontamento novo", () => {
     expect(validateAppointmentDraft({ name: "x", category: "Motor" })).toBeUndefined();
     expect(firstAppointmentDraftProblem([{ name: "Freio", category: "Freios" }, { name: "", category: "Motor" }])).toBe("Apontamento 2: Informe o nome do apontamento.");
     expect(firstAppointmentDraftProblem([{ name: "Freio", category: "Freios" }])).toBeUndefined();
+  });
+});
+
+describe("categoria recusada e leilão", () => {
+  it("a recusa de categoria vira texto para o campo; outros erros não", () => {
+    const text = "Categoria inválida. Escolha uma das categorias cadastradas na configuração de Ordem de Serviço.";
+    expect(categoryErrorText(new OpsHttpError(text, 400))).toBe(text);
+    expect(categoryErrorText(new OpsHttpError("Informe o motivo.", 400))).toBeUndefined();
+    expect(categoryErrorText(new OpsHttpError(text, 500))).toBeUndefined();
+    expect(categoryErrorText(new Error(text))).toBeUndefined();
+  });
+  it("o leilão só aparece aberto e o botão Aceitar segue can_accept", () => {
+    const candidates = [{ id: "1", name: "Ana" }, { id: "2", name: "Bruno" }];
+    expect(auctionPanel(undefined)).toEqual({ visible: false, canAccept: false, candidateNames: "" });
+    expect(auctionPanel({ open: false, candidates, accepted_by: "1", can_accept: false }).visible).toBe(false);
+    expect(auctionPanel({ open: true, candidates, accepted_by: "", can_accept: true })).toEqual({ visible: true, canAccept: true, candidateNames: "Ana, Bruno" });
+    expect(auctionPanel({ open: true, candidates, accepted_by: "", can_accept: false }).canAccept).toBe(false);
+  });
+  it("rótulos em português do histórico de responsável, executor e leilão", () => {
+    expect(historyKindLabel("responsible_assigned")).toBe("Responsável definido");
+    expect(historyKindLabel("executor_assigned")).toBe("Executor definido");
+    expect(historyKindLabel("auction_opened")).toBe("Leilão aberto");
+    expect(historyKindLabel("auction_accepted")).toBe("Leilão aceito");
   });
 });
 

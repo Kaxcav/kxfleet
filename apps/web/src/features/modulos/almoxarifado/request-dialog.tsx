@@ -6,7 +6,7 @@ import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { notify } from "../../shared/notify";
 import { ErrorState, formatDateTime } from "../../shared/states";
 import { plural } from "../../shared/labels";
-import { availableSteps, badgeTone, clampQuantity, itemsWithStatus, itemStatusTone, movementLabel, formatDelta, reconcileDefaults, reconcileSummary, REQUEST_KIND_LABELS } from "./stock-logic";
+import { assetInfoText, availableSteps, badgeTone, clampQuantity, itemsWithStatus, itemStatusTone, movementLabel, formatDelta, reconcileDefaults, reconcileSummary, REQUEST_KIND_LABELS } from "./stock-logic";
 import { useStockKeys } from "./stock-queries";
 
 type Step = "separate" | "deliver" | "send" | "receive";
@@ -80,6 +80,7 @@ export function RequestDialog({ request, canOperate, onClose }: Props) {
           {" · "}aberta {formatDateTime(request.created_at)}{request.created_by_name ? ` por ${request.created_by_name}` : ""}
         </DialogDescription>
       </DialogHeader>
+      {request.kind === "service_order" && assetInfoText(request) ? <p className="text-sm text-muted-foreground">Ativo: {assetInfoText(request)}</p> : null}
       {request.stage === "cancelled" ? <p className="text-sm text-muted-foreground">Esta solicitação foi cancelada.</p> : null}
       {request.badges.length > 0 ? <div className="flex flex-wrap gap-2">{request.badges.map((b) => <Badge key={b.label} variant={badgeTone(b.severity)}>{b.label}</Badge>)}</div> : null}
       {request.notes ? <p className="text-sm">{request.notes}</p> : null}

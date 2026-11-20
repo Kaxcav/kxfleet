@@ -8,7 +8,7 @@ import { plural } from "../../shared/labels";
 import { OpenRequestDialog, type OpenKind } from "./open-request-dialog";
 import { ReplenishmentDialog } from "./replenishment-dialog";
 import { RequestDialog } from "./request-dialog";
-import { badgeTone, groupKanban, itemStatusTone, KANBAN_COLUMNS, REQUEST_KIND_LABELS } from "./stock-logic";
+import { assetInfoText, badgeTone, groupKanban, itemStatusTone, KANBAN_COLUMNS, REQUEST_KIND_LABELS } from "./stock-logic";
 import { useStockKeys, useStockLookups } from "./stock-queries";
 
 export function KanbanTab({ canOperate, onOpenHistory }: { canOperate: boolean; onOpenHistory(): void }) {
@@ -42,6 +42,7 @@ export function KanbanTab({ canOperate, onOpenHistory }: { canOperate: boolean; 
             <button type="button" onClick={() => setOpenId(request.id)} className="w-full rounded-md border bg-card p-3 text-left shadow-sm transition hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               <span className="flex items-center justify-between gap-2"><strong className="font-mono text-sm">{request.code}</strong><span className="text-xs text-muted-foreground">{REQUEST_KIND_LABELS[request.kind]}</span></span>
               <span className="mt-1 block text-sm">{request.kind === "service_order" ? <>O.S. {request.service_order_code}{request.vehicle_plate ? ` · ${request.vehicle_plate}` : ""}</> : <>{request.unit_name} → {request.dest_unit_name}</>}</span>
+              {request.kind === "service_order" && assetInfoText(request) ? <span className="mt-1 block text-xs text-muted-foreground">{assetInfoText(request)}</span> : null}
               <span className="mt-1 block text-xs text-muted-foreground">{plural(request.items.length, "peça", "peças")} · {formatDateTime(request.created_at)}</span>
               <span className="mt-2 flex flex-wrap gap-1">
                 {request.badges.map((b) => <Badge key={b.label} variant={badgeTone(b.severity)}>{b.label}</Badge>)}

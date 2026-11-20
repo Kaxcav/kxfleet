@@ -27,6 +27,9 @@ export interface StockRequestItem {
   status_label: string;
 }
 
+/** Uma informação do ativo da O.S., escolhida em Configurações > Almoxarifado. */
+export interface StockAssetValue { key: string; label: string; value: string }
+
 export interface StockRequest {
   id: string;
   code: string;
@@ -39,6 +42,8 @@ export interface StockRequest {
   service_order_id?: string;
   service_order_code?: string;
   vehicle_plate?: string;
+  /** Até duas informações do ativo da O.S.; o servidor manda lista vazia quando não há (transferência, por exemplo). */
+  asset_info?: StockAssetValue[];
   notes: string;
   created_by_name: string;
   created_at: string;

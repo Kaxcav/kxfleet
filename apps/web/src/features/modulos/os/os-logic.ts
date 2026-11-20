@@ -586,6 +586,23 @@ export function osErrorMessage(error: unknown, fallback = "Não foi possível co
   return friendlyError(error, { fallback });
 }
 
+/**
+ * Recusa de categoria do servidor ("Categoria inválida. Escolha uma das categorias cadastradas..."): devolve a frase para
+ * aparecer perto do campo Categoria; qualquer outro erro devolve undefined e segue o aviso geral.
+ */
+export function categoryErrorText(error: unknown): string | undefined {
+  if (!(error instanceof OpsHttpError) || error.status !== 400) return undefined;
+  return /categoria inv[aá]lida/i.test(error.message) ? error.message : undefined;
+}
+
+export interface AuctionView { open: boolean; candidates: { id: string; name: string }[]; accepted_by: string; can_accept: boolean }
+
+/** O que mostrar do leilão da O.S.: só aparece enquanto está aberto; o botão Aceitar só quando o servidor diz que a pessoa pode. */
+export function auctionPanel(auction: AuctionView | undefined): { visible: boolean; canAccept: boolean; candidateNames: string } {
+  if (!auction?.open) return { visible: false, canAccept: false, candidateNames: "" };
+  return { visible: true, canAccept: auction.can_accept, candidateNames: auction.candidates.map((candidate) => candidate.name).join(", ") };
+}
+
 /** "Criar O.S." pela não conformidade: o 409 quer dizer que ela já tem O.S. (ou já não está aberta). */
 export function workOrderFromNcErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.status === 409) {

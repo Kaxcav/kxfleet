@@ -1,6 +1,6 @@
 /** Detalhe da O.S.: cabeçalho, edição, apontamentos por situação, histórico, cancelamento e folha para imprimir. */
 import { useState, type ReactNode } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Archive, ArchiveRestore, Printer, Save, XCircle } from "lucide-react";
 import {
@@ -12,6 +12,7 @@ import {
   opsApi, type AppointmentStatus, type Complexity, type Criticality, type ServiceOrderAppointment, type ServiceOrderDetail,
   type ServiceOrderItem, type ServiceOrderPatch,
 } from "../../../lib/ops-api";
+import { setupApi } from "../../../lib/ops/setup-api";
 import { unwrap, useBusinessContext } from "../../shared/api";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { notify } from "../../shared/notify";
@@ -19,7 +20,7 @@ import { ErrorState, formatDate, formatDateTime } from "../../shared/states";
 import { useActiveTenantName, useActiveUsers, useInvalidateOrders, useOsAccess, useOsCategories, useOsLevels } from "./os-data";
 import {
   APPOINTMENT_ACTIVE_STATUSES, APPOINTMENT_BADGE_LABELS, appointmentDates, buildNcOriginSummary, COMPLEXITY_LABELS, COMPLEXITY_OPTIONS,
-  criticalityLabel, CRITICALITY_OPTIONS, formatElapsed, groupAppointments, historyKindLabel, historyValueLabel, KIND_LABELS, LINK_QUESTION,
+  auctionPanel, categoryErrorText, criticalityLabel, CRITICALITY_OPTIONS, formatElapsed, groupAppointments, historyKindLabel, historyValueLabel, KIND_LABELS, LINK_QUESTION,
   NC_EMPTY_DRIVER_REPORT, ncDisplayLabel, newAppointmentLabel, NO_COMPLEXITY_LABEL, NO_CRITICALITY_LABEL, orderDetailMetrics, orderIsClosed,
   orderMarks, ORIGIN_LABELS, osErrorMessage, SOS_HELP, STEP_LABELS, validateAppointmentDraft,
 } from "./os-logic";
@@ -129,6 +130,8 @@ function OsDetailBody({ detail, onOpenOrder }: { detail: ServiceOrderDetail; onO
       {canOperate ? <div className="mt-4 flex flex-wrap gap-2"><Button disabled={decide.isPending} onClick={() => decide.mutate("link")}>Vincular a O.S existente</Button><Button variant="outline" disabled={decide.isPending} onClick={() => decide.mutate("keep")}>Criar nova O.S</Button></div> : <p className="mt-3 text-xs text-muted-foreground">Um gestor ou administrador precisa escolher o que fazer com esta O.S.</p>}
     </section> : null}
 
+    {!closed ? <AuctionSection order={order} /> : null}
+
     {canEdit ? <EditSection order={order} pending={patch.isPending} onPatch={(changes) => patch.mutate(changes)} /> : null}
 
     <section aria-label="Apontamentos">
@@ -167,6 +170,32 @@ function OsDetailBody({ detail, onOpenOrder }: { detail: ServiceOrderDetail; onO
 
     <ConfirmDialog open={cancelOpen} onOpenChange={setCancelOpen} variant="reason" title={`Cancelar a O.S. ${order.code}?`} description="A O.S. sai do andamento e não pode mais mudar de etapa. O motivo fica registrado no histórico." reasonLabel="Motivo do cancelamento *" confirmLabel="Cancelar O.S." pending={cancel.isPending} onConfirm={(reason) => cancel.mutate(reason)} />
   </div>;
+}
+
+/** Leilão da O.S. (regra da categoria): enquanto ninguém aceitou, quem é candidato vê o botão Aceitar e vira o executor. */
+function AuctionSection({ order }: { order: ServiceOrderItem }) {
+  const { tenantId } = useBusinessContext();
+  const queryClient = useQueryClient();
+  const invalidate = useInvalidateOrders();
+  const auction = useQuery({
+    queryKey: ["os-auction", tenantId, order.id],
+    queryFn: () => setupApi.auction(order.id),
+    retry: false, // sem acesso ao leilão (perfil sem permissão) a seção simplesmente não aparece
+  });
+  const accept = useMutation({
+    mutationFn: () => setupApi.acceptAuction(order.id),
+    onSuccess: () => { notify.success(`Você aceitou a O.S. ${order.code} e agora é o executor.`); void queryClient.invalidateQueries({ queryKey: ["os-auction"] }); invalidate(); },
+    onError: (error) => { notify.errorText(osErrorMessage(error, "Não foi possível aceitar a O.S.")); void queryClient.invalidateQueries({ queryKey: ["os-auction"] }); invalidate(); },
+  });
+  const panel = auctionPanel(auction.data);
+  if (!panel.visible) return null;
+  return <section aria-label="Leilão da O.S." className="rounded-lg border border-status-warn p-4">
+    <h3 className="text-sm font-semibold tracking-wide">LEILÃO DA O.S.</h3>
+    <p className="mt-2 text-sm">Esta O.S. está aberta para aceite: a primeira pessoa que aceitar vira o executor.{panel.candidateNames ? ` Podem aceitar: ${panel.candidateNames}.` : ""}</p>
+    {panel.canAccept
+      ? <Button className="mt-3" disabled={accept.isPending} onClick={() => accept.mutate()}>{accept.isPending ? "Aceitando..." : "Aceitar"}</Button>
+      : <p className="mt-3 text-xs text-muted-foreground">Só quem está na lista acima pode aceitar.</p>}
+  </section>;
 }
 
 function LevelText({ label, color }: { label: string; color?: string }) {
@@ -293,14 +322,21 @@ function NewAppointment({ order }: { order: ServiceOrderItem }) {
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("");
   const [critical, setCritical] = useState(false);
+  const [categoryError, setCategoryError] = useState<string | undefined>();
   const add = useMutation({
     mutationFn: () => opsApi.addServiceOrderAppointment(order.id, { name: name.trim(), description: description.trim() || undefined, category, critical }),
     onSuccess: () => {
+      setCategoryError(undefined);
       notify.success(`Apontamento “${name.trim()}” adicionado à O.S. ${order.code}.`);
       setName(""); setDescription(""); setCategory(""); setCritical(false);
       invalidate();
     },
-    onError: (error) => notify.errorText(osErrorMessage(error, "Não foi possível adicionar o apontamento.")),
+    // "Categoria inválida..." aparece junto do campo; os outros erros seguem no aviso geral.
+    onError: (error) => {
+      const text = categoryErrorText(error);
+      setCategoryError(text);
+      if (!text) notify.errorText(osErrorMessage(error, "Não foi possível adicionar o apontamento."));
+    },
   });
   const submit = () => {
     const problem = validateAppointmentDraft({ name, category });
@@ -314,10 +350,11 @@ function NewAppointment({ order }: { order: ServiceOrderItem }) {
     <div className="mt-3 grid gap-4 sm:grid-cols-2">
       <div><Label htmlFor="ap-new-name">Nome do Apontamento *</Label><Input id="ap-new-name" className="mt-2" value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex: Vazamento de óleo" /></div>
       <div><Label htmlFor="ap-new-category">Categoria *</Label>
-        <Select value={category || undefined} onValueChange={setCategory} disabled={categories.isPending || options.length === 0}>
-          <SelectTrigger id="ap-new-category" className="mt-2 w-full"><SelectValue placeholder={categories.isPending ? "Carregando..." : "Selecione a categoria"} /></SelectTrigger>
+        <Select value={category || undefined} onValueChange={(value) => { setCategory(value); setCategoryError(undefined); }} disabled={categories.isPending || options.length === 0}>
+          <SelectTrigger id="ap-new-category" className="mt-2 w-full" aria-invalid={categoryError ? true : undefined} aria-describedby={categoryError ? "ap-new-category-error" : undefined}><SelectValue placeholder={categories.isPending ? "Carregando..." : "Selecione a categoria"} /></SelectTrigger>
           <SelectContent>{options.map((option) => <SelectItem key={option.id} value={option.label}>{option.label}</SelectItem>)}</SelectContent>
         </Select>
+        {categoryError ? <p id="ap-new-category-error" className="mt-1 text-xs text-status-fail" role="alert">{categoryError}</p> : null}
         {categories.error ? <p className="mt-1 text-xs text-status-fail" role="alert">Não foi possível carregar as categorias. <Button type="button" variant="link" size="xs" onClick={() => void categories.refetch()}>Tentar novamente</Button></p> : null}
         {!categories.isPending && !categories.error && options.length === 0 ? <p className="mt-1 text-xs text-muted-foreground">A empresa ainda não tem categorias de não conformidade cadastradas.</p> : null}
       </div>
