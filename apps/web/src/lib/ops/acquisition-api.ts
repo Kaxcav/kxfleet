@@ -257,8 +257,10 @@ export const acquisitionApi = {
   movePhase: (id: string, phase: AcqPhase) => requestOpsStrict<unknown>(`${base(id)}/phase`, json("POST", { phase })),
   invites: (id: string) => requestOpsStrict<{ items: AcqInvite[] }>(`${base(id)}/invites`),
   createInvite: (id: string, supplierName: string) => requestOpsStrict<AcqInvite>(`${base(id)}/invites`, json("POST", { supplier_name: supplierName })),
+  /** Situação do link de cotação do convite (ativo, vencido ou cancelado, com o final do código e a validade). Nunca traz o link inteiro. */
+  inviteLink: (inviteId: string) => requestOpsStrict<PortalLinkView>(`/ops/acquisition-invites/${encodeURIComponent(inviteId)}/link`),
   /** Gera outro link para o convite; o anterior deixa de abrir. É a única resposta, além da criação, que traz o link inteiro. */
-  reissueInviteLink: (inviteId: string) => requestOpsStrict<{ token: string; path: string }>(`/ops/acquisition-invites/${encodeURIComponent(inviteId)}/reissue-link`, json("POST")),
+  reissueInviteLink: (inviteId: string) => requestOpsStrict<IssuedPortalLink>(`/ops/acquisition-invites/${encodeURIComponent(inviteId)}/reissue-link`, json("POST")),
   revokeInvite: (inviteId: string) => requestOpsStrict<unknown>(`/ops/acquisition-invites/${encodeURIComponent(inviteId)}/revoke`, json("POST")),
   /** Situação do link de aprovação de orçamento (ativo, vencido ou cancelado, com o final do código). */
   budgetLink: (budgetId: string) => requestOpsStrict<PortalLinkView>(`/ops/budgets/${encodeURIComponent(budgetId)}/link`),

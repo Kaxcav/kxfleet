@@ -303,5 +303,7 @@ export function workshopHistoryValue(kind: string, value: string | undefined): s
   if (kind === "workshop_phase") return workshopPhaseLabel(value);
   if (kind === "regulation_item") return DECISION_LABELS[value as ItemDecision] ?? value;
   if (kind === "workshop_diagnostic" || kind === "workshop_complementary") return `Versão ${value}`;
+  // O servidor guarda o código da pessoa; o texto do histórico já diz quem e por qual regra, então o código não aparece.
+  if (kind === "responsible_assigned" || kind === "executor_assigned" || kind === "auction_accepted") return "";
   return undefined;
 }

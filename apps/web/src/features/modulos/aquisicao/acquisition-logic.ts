@@ -153,6 +153,51 @@ export function resolveBudgetLinkDisplay(input: {
   };
 }
 
+export type InviteLinkDisplay =
+  | { mode: "revoked" }
+  | { mode: "expired"; label: string; last4: string; expiresAt?: string; canReissue: boolean }
+  | { mode: "full_link"; url: string; expiresAt?: string }
+  | { mode: "status"; label: string; last4: string; expiresAt?: string; canReissue: boolean }
+  | { mode: "loading" }
+  | { mode: "error"; canReissue: boolean };
+
+/** O link vence quando o servidor diz "vencido" ou quando a data de validade já passou (a consulta pode estar velha). */
+export function isLinkExpired(link: PortalLinkView | undefined, now: Date): boolean {
+  if (!link) return false;
+  if (link.status === "expired") return true;
+  if (link.status !== "active" || !link.expires_at) return false;
+  const expires = new Date(link.expires_at).getTime();
+  return !Number.isNaN(expires) && expires <= now.getTime();
+}
+
+/**
+ * O que mostrar sobre o link de cotação de um convite. O servidor só entrega o link inteiro na hora de criar
+ * ou de gerar outro (o `sessionToken` guardado na tela); depois disso só dá a situação, o final do código e a validade (30 dias).
+ * Convite cancelado não mostra link. Link vencido nunca mostra Copiar/Abrir: só o aviso e "Gerar novo link".
+ */
+export function resolveInviteLinkDisplay(input: {
+  revoked: boolean;
+  sessionToken?: string;
+  link?: PortalLinkView;
+  linkLoading: boolean;
+  linkError: boolean;
+  canOperate: boolean;
+  origin: string;
+  now: Date;
+}): InviteLinkDisplay {
+  if (input.revoked || input.link?.status === "revoked") return { mode: "revoked" };
+  const last4 = input.link?.token_last4 ?? "";
+  const expiresAt = input.link?.expires_at;
+  if (isLinkExpired(input.link, input.now)) {
+    return { mode: "expired", label: BUDGET_LINK_LABELS.expired, last4, expiresAt, canReissue: input.canOperate };
+  }
+  const token = (input.sessionToken ?? "").trim();
+  if (token !== "") return { mode: "full_link", url: supplierQuoteLink(input.origin, token), expiresAt };
+  if (input.linkLoading) return { mode: "loading" };
+  if (input.linkError || !input.link) return { mode: "error", canReissue: input.canOperate };
+  return { mode: "status", label: BUDGET_LINK_LABELS[input.link.status], last4, expiresAt, canReissue: input.canOperate };
+}
+
 export interface ActionRules {
   readOnly: boolean;
   canAssume: boolean;

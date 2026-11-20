@@ -49,6 +49,18 @@ export function badgeTone(severity: string): BadgeTone {
   }
 }
 
+/**
+ * Texto das informações do ativo para o cartão e o pedido ("Marca: Volvo · Modelo: FH 540").
+ * Mostra no máximo duas, pula as sem valor; lista vazia ou ausente = nada (string vazia).
+ */
+export function assetInfoText(request: Pick<StockRequest, "asset_info">): string {
+  return (request.asset_info ?? [])
+    .filter((entry) => entry.value.trim() !== "")
+    .slice(0, 2)
+    .map((entry) => `${entry.label}: ${entry.value.trim()}`)
+    .join(" · ");
+}
+
 /** Agrupa as solicitações abertas por coluna; as encerradas não aparecem no quadro. */
 export function groupKanban(requests: readonly StockRequest[]): Record<"pending" | "separation" | "conciliation", StockRequest[]> {
   const out = { pending: [] as StockRequest[], separation: [] as StockRequest[], conciliation: [] as StockRequest[] };

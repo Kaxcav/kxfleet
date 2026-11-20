@@ -3,7 +3,7 @@ import { boardQueryString } from "../../../lib/ops/acquisition-api";
 import {
   actionRules, approvalLine, approverText, budgetApprovalLink, cancelBanner, clampReceivedQty, digitsOnly, EMPTY_FILTERS,
   filtersToQuery, hasActiveFilters, isValidNfKey, nfKeyCounterText, originLabel, parseDecimal, paymentTermText, phaseLabel,
-  phaseStripState, priorityLabel, receiptLabel, resolveBudgetLinkDisplay, supplierQuoteLink,
+  isLinkExpired, phaseStripState, priorityLabel, receiptLabel, resolveBudgetLinkDisplay, resolveInviteLinkDisplay, supplierQuoteLink,
 } from "./acquisition-logic";
 
 const base = { phase: "3_technical_approval" as const, canceled: false, owner_id: "", origin: "os" as const, items: [{ id: "i" }], map: [] };
@@ -24,6 +24,35 @@ describe("rótulos", () => {
   it("recebimento", () => {
     expect(receiptLabel("pending")).toBe("Pendente");
     expect(receiptLabel("not_received")).toBe("Não recebido");
+  });
+});
+
+describe("link do convite de cotação", () => {
+  const now = new Date("2026-11-20T12:00:00Z");
+  const origin = "https://app.exemplo.com";
+  const common = { revoked: false, linkLoading: false, linkError: false, canOperate: true, origin, now };
+  it("link vencido pelo servidor ou pela data nunca mostra o link inteiro", () => {
+    expect(resolveInviteLinkDisplay({ ...common, sessionToken: "tok", link: { status: "expired", token_last4: "abcd", expires_at: "2026-11-01T00:00:00Z" } }))
+      .toEqual({ mode: "expired", label: "Link vencido", last4: "abcd", expiresAt: "2026-11-01T00:00:00Z", canReissue: true });
+    expect(resolveInviteLinkDisplay({ ...common, link: { status: "active", token_last4: "abcd", expires_at: "2026-11-19T00:00:00Z" } }).mode).toBe("expired");
+  });
+  it("com o link inteiro em mãos e dentro da validade, mostra o link e a validade", () => {
+    expect(resolveInviteLinkDisplay({ ...common, sessionToken: "tok", link: { status: "active", token_last4: "abcd", expires_at: "2026-12-19T00:00:00Z" } }))
+      .toEqual({ mode: "full_link", url: "https://app.exemplo.com/cotacao-externa/tok", expiresAt: "2026-12-19T00:00:00Z" });
+  });
+  it("sem o link inteiro, mostra só a situação e deixa gerar outro", () => {
+    expect(resolveInviteLinkDisplay({ ...common, link: { status: "active", token_last4: "abcd", expires_at: "2026-12-19T00:00:00Z" } }))
+      .toEqual({ mode: "status", label: "Link ativo", last4: "abcd", expiresAt: "2026-12-19T00:00:00Z", canReissue: true });
+    expect(resolveInviteLinkDisplay({ ...common, canOperate: false, link: { status: "active", token_last4: "abcd" } })).toMatchObject({ mode: "status", canReissue: false });
+  });
+  it("cancelado, carregando e erro", () => {
+    expect(resolveInviteLinkDisplay({ ...common, revoked: true, sessionToken: "tok" })).toEqual({ mode: "revoked" });
+    expect(resolveInviteLinkDisplay({ ...common, linkLoading: true })).toEqual({ mode: "loading" });
+    expect(resolveInviteLinkDisplay({ ...common, linkError: true })).toEqual({ mode: "error", canReissue: true });
+  });
+  it("isLinkExpired: ativo sem data não vence", () => {
+    expect(isLinkExpired({ status: "active", token_last4: "x" }, now)).toBe(false);
+    expect(isLinkExpired(undefined, now)).toBe(false);
   });
 });
 

@@ -223,6 +223,8 @@ describe("histórico", () => {
     expect(workshopHistoryValue("regulation_item", "refused")).toBe("Recusado");
     expect(workshopHistoryValue("workshop_diagnostic", "2")).toBe("Versão 2");
     expect(workshopHistoryValue("step_changed", "open")).toBeUndefined();
+    expect(workshopHistoryValue("executor_assigned", "7a1c0e52-0000-4000-8000-000000000001")).toBe("");
+    expect(workshopHistoryValue("auction_accepted", "7a1c0e52-0000-4000-8000-000000000001")).toBe("");
     expect(workshopHistoryValue("workshop_phase", undefined)).toBeUndefined();
   });
 });

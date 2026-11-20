@@ -15,7 +15,7 @@ import { VehiclePicker } from "../../shared/vehicle-picker";
 import { formatDecimal } from "../module-utils";
 import { invalidateOrders, useActiveUsers, useOpenVehicleNcs, useOsCategories } from "./os-data";
 import {
-  centerDistanceLabel, COMPLEXITY_OPTIONS, createSubmitLock, CRITICALITY_OPTIONS, filterAvailableNcs, findOpenCorrective,
+  categoryErrorText, centerDistanceLabel, COMPLEXITY_OPTIONS, createSubmitLock, CRITICALITY_OPTIONS, filterAvailableNcs, findOpenCorrective,
   firstAppointmentDraftProblem, formatElapsed, KIND_OPTIONS, LINK_QUESTION, ncDisplayLabel, NO_COMPLEXITY_LABEL, NO_CRITICALITY_LABEL,
   osErrorMessage, parseOrderNumbers, SOS_HELP, validateAppointmentDraft, type SubmitLock,
 } from "./os-logic";
@@ -86,6 +86,7 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, unitId, onOpenO
   const [nextKey, setNextKey] = useState(1);
   const [pendingLink, setPendingLink] = useState<PendingLink | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [categoryError, setCategoryError] = useState<string | undefined>();
   const submitLockRef = useRef<SubmitLock | null>(null);
 
   const vehicleNcs = useOpenVehicleNcs(vehicleId);
@@ -95,7 +96,7 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, unitId, onOpenO
   const draftsProblem = firstAppointmentDraftProblem(drafts);
 
   const addDraft = () => { setDrafts((current) => [...current, { key: nextKey, name: "", description: "", category: "", critical: false }]); setNextKey((value) => value + 1); };
-  const updateDraft = (key: number, changes: Partial<AppointmentDraft>) => setDrafts((current) => current.map((draft) => draft.key === key ? { ...draft, ...changes } : draft));
+  const updateDraft = (key: number, changes: Partial<AppointmentDraft>) => { if (changes.category !== undefined) setCategoryError(undefined); setDrafts((current) => current.map((draft) => draft.key === key ? { ...draft, ...changes } : draft)); };
   const categoryOptions = categories.data ?? [];
 
   const create = useMutation({
@@ -114,7 +115,12 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, unitId, onOpenO
       notifyOrderCreated(`${created.code} criada para o ativo ${created.vehicle_plate}.`, () => onOpenOrder(created.id));
       if (!pendingCleared) notify.warning(`A ${created.code} foi criada, mas a escolha “Criar nova O.S” não foi registrada. Abra a O.S. para responder de novo.`);
     },
-    onError: (error) => notify.errorText(osErrorMessage(error, "Não foi possível criar a O.S.")),
+    // "Categoria inválida..." aparece junto das categorias dos apontamentos; os outros erros seguem no aviso geral.
+    onError: (error) => {
+      const text = categoryErrorText(error);
+      setCategoryError(text);
+      if (!text) notify.errorText(osErrorMessage(error, "Não foi possível criar a O.S."));
+    },
   });
 
   const link = useMutation({
@@ -317,6 +323,7 @@ function NewOrderForm({ onOpenChange, parent, vehicles, centers, unitId, onOpenO
           </div>
         </li>;
       })}</ul>}
+      {categoryError ? <p className="mt-2 text-xs text-status-fail" role="alert">{categoryError}</p> : null}
       {categories.error ? <Alert variant="destructive" className="mt-3"><AlertTitle>Não foi possível carregar as categorias</AlertTitle><AlertDescription>{osErrorMessage(categories.error)} <Button type="button" variant="link" onClick={() => void categories.refetch()}>Tentar novamente</Button></AlertDescription></Alert> : null}
       {!categories.isPending && !categories.error && categoryOptions.length === 0 && drafts.length > 0 ? <p className="mt-2 text-xs text-muted-foreground">A empresa ainda não tem categorias de não conformidade cadastradas.</p> : null}
     </section>

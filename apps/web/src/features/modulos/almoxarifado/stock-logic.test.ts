@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { StockItemDetail, StockRequest, StockRequestItem } from "../../../lib/ops/stock-api";
 import {
-  availableSteps, BULK_NO_SELECTION_REASON, canBulkActOnInventory, clampQuantity, filterInventory, groupKanban,
+  assetInfoText, availableSteps, BULK_NO_SELECTION_REASON, canBulkActOnInventory, clampQuantity, filterInventory, groupKanban,
   inventorySummary, itemStatusTone, KANBAN_COLUMNS, movementLabel, parseQuantity, parseWholeNonNegative,
   reconcileDefaults, reconcileSummary, replenishmentPayload, selectedInventoryItems, stockLevel, streetOptions,
   validateEditStockItemNumbers, validateNewStockItemNumbers, validateStockWholeField,
@@ -18,6 +18,17 @@ const reqItem = (status: StockRequestItem["status"], over: Partial<StockRequestI
 });
 const request = (kind: StockRequest["kind"], stage: StockRequest["stage"], items: StockRequestItem[]): StockRequest => ({
   id: "r", code: "SOL-1", kind, stage, unit_id: "u", unit_name: "U", notes: "", created_by_name: "", created_at: "", items, badges: [],
+});
+
+describe("informações do ativo na solicitação", () => {
+  it("lista vazia ou ausente não mostra nada", () => {
+    expect(assetInfoText({})).toBe("");
+    expect(assetInfoText({ asset_info: [] })).toBe("");
+  });
+  it("junta no máximo duas informações e pula as sem valor", () => {
+    const info = [{ key: "brand", label: "Marca", value: "Volvo" }, { key: "model", label: "Modelo", value: " " }, { key: "year", label: "Ano", value: "2020" }, { key: "color", label: "Cor", value: "Azul" }];
+    expect(assetInfoText({ asset_info: info })).toBe("Marca: Volvo · Ano: 2020");
+  });
 });
 
 describe("quadro de movimentações", () => {
