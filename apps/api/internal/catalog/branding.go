@@ -10,12 +10,18 @@ package catalog
 // relativa Y = 0.2126R + 0.7152G + 0.0722B; contraste = (Y₁+0.05)/(Y₂+0.05).
 
 import (
+	"context"
 	"fmt"
 	"math"
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/google/uuid"
+
 	genapi "kxfleet/api/internal/gen/api"
+	dbgen "kxfleet/api/internal/gen/db"
 )
 
 // foregrounds candidatos do shell (Parte 4.2, --primary-foreground).
@@ -139,4 +145,84 @@ func validateBranding(b *genapi.Branding) error {
 		}
 	}
 	return nil
+}
+
+// Logo da empresa. O upload grava o arquivo no bucket com a chave
+// t/{tenant}/brand/{sha256}.{ext}, e a tela guarda o endereço do bucket. Na nuvem o bucket é
+// privado, então esse endereço não abre no navegador. Solução sem mudar o contrato: o endereço
+// continua gravado como a tela mandou (sem a assinatura), e a cada leitura o servidor troca por
+// um endereço assinado de leitura (PresignGet, o mesmo que o checklist usa para as fotos).
+
+var brandLogoKeyRe = regexp.MustCompile(`(?:^|/)(t/([0-9a-f-]{36})/brand/[0-9a-f]{64}\.(?:jpg|png|webp))$`)
+
+// logoSigner é o pedaço do cliente S3 que assina leituras.
+type logoSigner interface {
+	PresignGet(ctx context.Context, key string) (string, error)
+}
+
+// brandLogoKey devolve a chave do objeto quando o endereço aponta para uma logo DESTE tenant.
+// Endereços externos (CDN do cliente) e logos de outro tenant não casam: ficam como estão.
+func brandLogoKey(raw string, tenantID uuid.UUID) (string, bool) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return "", false
+	}
+	m := brandLogoKeyRe.FindStringSubmatch(u.Path)
+	if m == nil || m[2] != tenantID.String() {
+		return "", false
+	}
+	return m[1], true
+}
+
+// canonicalBrandLogoURL tira a assinatura (query e fragmento) do endereço de uma logo do próprio
+// tenant, para nunca gravar um link que vence em 15 minutos. Outros endereços passam intactos.
+func canonicalBrandLogoURL(raw string, tenantID uuid.UUID) string {
+	if _, ok := brandLogoKey(raw, tenantID); !ok {
+		return raw
+	}
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return raw
+	}
+	u.RawQuery = ""
+	u.Fragment = ""
+	return u.String()
+}
+
+// canonicalizeBrandingLogo ajusta o logo_url do patch antes de gravar.
+func canonicalizeBrandingLogo(b *genapi.Branding, tenantID uuid.UUID) {
+	if b == nil || b.LogoUrl == nil || *b.LogoUrl == "" {
+		return
+	}
+	clean := canonicalBrandLogoURL(*b.LogoUrl, tenantID)
+	b.LogoUrl = &clean
+}
+
+// tenantWithSignedLogo monta o tenant da resposta com a logo já legível pelo navegador.
+func (h *API) tenantWithSignedLogo(ctx context.Context, t dbgen.Tenant) genapi.Tenant {
+	out := mapTenant(t)
+	if h.svc.s3 != nil { // ponteiro nulo dentro da interface não serve: confere antes
+		out.Branding = signBrandingLogo(ctx, h.svc.s3, t.ID, out.Branding)
+	}
+	return out
+}
+
+// signBrandingLogo devolve a marca com o logo_url trocado por um endereço assinado quando ele
+// aponta para o bucket. Sem cliente S3 ou com falha ao assinar, devolve a marca como está (a tela
+// mostra o ícone de logo ausente em vez de quebrar a leitura do tenant).
+func signBrandingLogo(ctx context.Context, signer logoSigner, tenantID uuid.UUID, b *genapi.Branding) *genapi.Branding {
+	if b == nil || b.LogoUrl == nil || signer == nil {
+		return b
+	}
+	key, ok := brandLogoKey(*b.LogoUrl, tenantID)
+	if !ok {
+		return b
+	}
+	signed, err := signer.PresignGet(ctx, key)
+	if err != nil {
+		return b
+	}
+	out := *b
+	out.LogoUrl = &signed
+	return &out
 }
