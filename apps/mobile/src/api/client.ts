@@ -3,6 +3,7 @@ import createClient from "openapi-fetch";
 import { Platform } from "react-native";
 
 import type { ApiPaths } from "../types";
+import { toGlobalResponse } from "./response-compat";
 import { sessionTokens } from "./token-provider";
 
 const configured = Constants.expoConfig?.extra?.apiUrl ?? process.env.EXPO_PUBLIC_API_URL;
@@ -33,13 +34,16 @@ api.use({
   async onResponse({ request, response }) {
     const retry = requestClones.get(request);
     requestClones.delete(request);
+    // Sem mudança, devolve undefined: o openapi-fetch segue com a resposta original. Devolver a
+    // própria resposta quebra no aparelho, onde o expo/fetch não produz o Response global
+    // (response-compat.ts) — era isso que fazia todo login falhar depois da senha aceita.
     if (response.status !== 401 || !retry || request.url.includes("/auth/login") || request.url.includes("/auth/refresh")) {
-      return response;
+      return undefined;
     }
     const refreshed = await sessionTokens.refreshSession();
-    if (!refreshed) return response;
+    if (!refreshed) return undefined;
     retry.headers.set("Authorization", `Bearer ${refreshed.accessToken}`);
-    return fetch(retry);
+    return toGlobalResponse(await fetch(retry));
   },
 });
 
