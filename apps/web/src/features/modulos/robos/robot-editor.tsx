@@ -7,7 +7,7 @@ import { robotErrorText, robotsApi, type Robot, type RobotCatalog, type RobotCon
 import { notify } from "../../shared/notify";
 import { CheckGroup, Section, SelectField, TextField, TokenTextField, type Option } from "./robot-fields";
 import {
-  ACTION_LABELS, ACTION_STEP_VALUES, ACTION_TYPES, allowedConditionTypes, answerChoices, bool, buildNodes, CONDITION_LABELS, defaultConfig, type DraftNode, formsForTrigger, moveItem, NC_SEVERITIES, num, nums, OPERATOR_LABELS, OS_FIELDS, PREVENTIVE_STATUSES, type RobotDraft, SERVICE_ORDER_EVENTS, stepErrors, STOCK_LEVELS, str, strs, summarizeDraft, summaryLines, TRIGGER_LABELS, TRIGGER_TYPES, UPDATE_SOURCES, validateDraft, WEEKDAY_NAMES,
+  ACTION_LABELS, ACTION_STEP_VALUES, ACTION_TYPES, allowedConditionTypes, answerChoices, bool, buildNodes, CONDITION_LABELS, defaultConfig, type DraftNode, formsForTrigger, moveItem, daysFromText, NC_SEVERITIES, normalizePreventiveStatuses, num, nums, OPERATOR_LABELS, OS_FIELDS, preventiveStatusOptions, type RobotDraft, SERVICE_ORDER_EVENTS, stepErrors, STOCK_LEVELS, str, strs, summarizeDraft, summaryLines, TRIGGER_LABELS, TRIGGER_TYPES, UPDATE_SOURCES, validateDraft, WEEKDAY_NAMES, withCurrentOption,
 } from "./robots-logic";
 
 const STEP_TITLES = ["Nome e gatilho", "Condições", "Ações", "Resumo"] as const;
@@ -197,8 +197,16 @@ function TriggerFields({ trigger, patch, catalog }: { trigger: RobotDraft["trigg
         selected={strs(c, "template_ids")} onChange={(template_ids) => patch({ template_ids })} empty="Nenhum formulário cadastrado." />;
     case "service_order":
       return <>
-        <SelectField label="O que acontece com a O.S." value={str(c, "event")} onChange={(event) => patch({ event, step: event === "step_changed" ? str(c, "step") : "" })} options={toOptions(SERVICE_ORDER_EVENTS)} />
-        {str(c, "event") === "step_changed" ? <SelectField label="Mudou para a etapa (opcional)" value={str(c, "step")} onChange={(step) => patch({ step })} placeholder="Qualquer etapa" options={catalog.steps} /> : null}
+        <SelectField label="O que acontece com a O.S." value={str(c, "event")}
+          onChange={(event) => patch(event === "step_changed" ? { event } : { event, step: "", stage_id: "" })} options={toOptions(SERVICE_ORDER_EVENTS)} />
+        {str(c, "event") === "step_changed" ? <>
+          <SelectField label="Mudou para a etapa do quadro (opcional)" value={str(c, "stage_id")} onChange={(stage_id) => patch({ stage_id, step: "" })}
+            placeholder="Qualquer etapa" options={catalog.stages.map((s) => ({ value: s.id, label: s.name }))} />
+          {str(c, "step") && !str(c, "stage_id") ? (
+            <SelectField label="Situação escolhida antes (robô antigo)" value={str(c, "step")} onChange={(step) => patch({ step, stage_id: "" })}
+              placeholder="Qualquer situação" options={catalog.steps} />
+          ) : null}
+        </> : null}
       </>;
     case "schedule":
       return <>
@@ -208,7 +216,7 @@ function TriggerFields({ trigger, patch, catalog }: { trigger: RobotDraft["trigg
       </>;
     case "preventive_plan":
       return <>
-        <CheckGroup legend="Situação do plano" options={toOptions(PREVENTIVE_STATUSES)} selected={strs(c, "statuses")} onChange={(statuses) => patch({ statuses })} />
+        <CheckGroup legend="Situação do plano" options={preventiveStatusOptions(catalog)} selected={normalizePreventiveStatuses(strs(c, "statuses"))} onChange={(statuses) => patch({ statuses })} />
         <CheckGroup legend="Planos (nenhum marcado = qualquer plano)" options={catalog.preventive_plans.map((p) => ({ value: p.id, label: p.name }))}
           selected={strs(c, "plan_ids")} onChange={(plan_ids) => patch({ plan_ids })} empty="Nenhum plano cadastrado." />
       </>;
@@ -296,7 +304,7 @@ function ActionFields({ action, trigger, catalog, patch }: { action: DraftNode; 
       return <>
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField label="Etapa do card" value={str(c, "step")} onChange={(step) => patch({ step })} options={actionSteps} />
-          <SelectField label="Categoria (opcional)" value={str(c, "category")} onChange={(category) => patch({ category })} placeholder="Sem categoria" options={catalog.os_categories.map((v) => ({ value: v, label: v }))} />
+          <SelectField label="Categoria (opcional)" value={str(c, "category")} onChange={(category) => patch({ category })} placeholder="Sem categoria" options={withCurrentOption(catalog.os_categories.map((v) => ({ value: v, label: v })), str(c, "category"))} />
         </div>
         <TokenTextField label="Título do card" value={str(c, "title")} onChange={(title) => patch({ title })} tokens={tokens} />
         <TokenTextField label="Observação do agendamento (opcional)" value={str(c, "appointment")} onChange={(appointment) => patch({ appointment })} tokens={tokens} />
@@ -340,6 +348,25 @@ function ActionFields({ action, trigger, catalog, patch }: { action: DraftNode; 
         <TokenTextField label="Título" value={str(c, "title")} onChange={(title) => patch({ title })} tokens={tokens} />
         <TokenTextField label="Mensagem" value={str(c, "body")} onChange={(body) => patch({ body })} tokens={tokens} multiline />
       </>;
+    case "add_task":
+      return <>
+        <TokenTextField label="Tarefa do card" value={str(c, "title")} onChange={(title) => patch({ title })} tokens={tokens} />
+        <div className="max-w-56 space-y-1.5">
+          <Label htmlFor="robot-task-days">Prazo da tarefa em dias (opcional, de 0 a 365)</Label>
+          <Input id="robot-task-days" type="number" min={0} max={365} step={1} value={c.due_days === undefined ? "" : num(c, "due_days")}
+            onChange={(e) => patch({ due_days: daysFromText(e.target.value) })} />
+        </div>
+        <p className="text-xs text-muted-foreground">Vale para a O.S. do gatilho ou para o card criado antes, no mesmo caminho.</p>
+      </>;
+    case "set_label":
+      return <SelectField label="Etiqueta do card" value={str(c, "label_id")} onChange={(label_id) => patch({ label_id })} placeholder="Escolha a etiqueta"
+        options={catalog.labels.map((l) => ({ value: l.id, label: l.name }))} />;
+    case "set_delivery":
+      return <div className="max-w-56 space-y-1.5">
+        <Label htmlFor="robot-delivery-days">Entrega daqui a quantos dias (de 0 a 365)</Label>
+        <Input id="robot-delivery-days" type="number" min={0} max={365} step={1} value={c.days === undefined ? "" : num(c, "days")}
+          onChange={(e) => patch({ days: daysFromText(e.target.value) })} />
+      </div>;
     case "stock_replenishment":
       return <p className="text-sm text-muted-foreground">Gera o pedido de reposição dos itens que chegaram ao ponto de reposição. Não precisa de mais nada.</p>;
     default: return null;

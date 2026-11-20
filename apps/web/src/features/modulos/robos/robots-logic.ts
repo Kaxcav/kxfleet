@@ -31,6 +31,9 @@ export const ACTION_LABELS: Record<string, string> = {
   send_push: "Push no app",
   send_notification: "Notificação interna",
   stock_replenishment: "Gerar pedido de reposição",
+  add_task: "Adicionar tarefa",
+  set_label: "Marcar etiqueta",
+  set_delivery: "Data de entrega",
 };
 export const ACTION_TYPES = Object.keys(ACTION_LABELS);
 
@@ -49,7 +52,36 @@ export const SERVICE_ORDER_EVENTS: Record<string, string> = {
   created: "Criada", step_changed: "Mudou de etapa", cancelled: "Cancelada", completed: "Concluída",
 };
 export const WEEKDAY_NAMES = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
-export const PREVENTIVE_STATUSES: Record<string, string> = { proxima: "Próxima", vencida: "Vencida" };
+/** Situações da régua. O servidor manda a lista em `catalog.preventive_statuses`; esta é só a reserva. */
+export const PREVENTIVE_STATUSES: Record<string, string> = { prevista: "Prevista", perto_de_vencer: "Perto de vencer", vencida: "Vencida" };
+/** Robôs antigos gravaram "proxima" para o que hoje se chama "perto de vencer". */
+const LEGACY_PREVENTIVE_STATUS: Record<string, string> = { proxima: "perto_de_vencer" };
+
+/** Troca o código antigo pelo atual e tira repetidos, mantendo a ordem. */
+export function normalizePreventiveStatuses(statuses: string[]): string[] {
+  const out: string[] = [];
+  for (const s of statuses) {
+    const code = LEGACY_PREVENTIVE_STATUS[s] ?? s;
+    if (!out.includes(code)) out.push(code);
+  }
+  return out;
+}
+
+export function preventiveStatusOptions(catalog: Pick<RobotCatalog, "preventive_statuses">): { value: string; label: string }[] {
+  const fromServer = catalog.preventive_statuses ?? [];
+  return fromServer.length > 0 ? fromServer : Object.entries(PREVENTIVE_STATUSES).map(([value, label]) => ({ value, label }));
+}
+
+/** Quem vê cada botão da lista de robôs. Excluir apaga o histórico e é só do administrador (o servidor recusa o gestor). */
+export function robotPermissions(access: { canOperate: boolean; isAdmin: boolean; loading?: boolean }) {
+  const ready = !access.loading;
+  return { canOperate: ready && access.canOperate, canDelete: ready && access.isAdmin };
+}
+
+/** Mantém o valor já gravado na lista, mesmo que a configuração atual não o ofereça mais. */
+export function withCurrentOption(options: { value: string; label: string }[], current: string): { value: string; label: string }[] {
+  return current && !options.some((o) => o.value === current) ? [...options, { value: current, label: current }] : options;
+}
 export const STOCK_LEVELS: Record<string, string> = { minimum: "Estoque mínimo", reorder_point: "Ponto de reposição" };
 export const NC_SEVERITIES: Record<string, string> = { critical: "Somente crítica", any: "Qualquer gravidade" };
 export const OS_FIELDS: Record<string, string> = { category: "Categoria", criticality: "Criticidade", kind: "Tipo" };
@@ -107,7 +139,7 @@ export function defaultConfig(kind: "trigger" | "condition" | "action", type: st
   if (kind === "trigger") {
     switch (type) {
       case "checklist_submitted": return { template_ids: [] };
-      case "service_order": return { event: "created", step: "" };
+      case "service_order": return { event: "created", step: "", stage_id: "" };
       case "schedule": return { time: "08:00", weekdays: [] };
       case "preventive_plan": return { statuses: [], plan_ids: [] };
       case "stock_movement": return { level: "minimum" };
@@ -134,8 +166,23 @@ export function defaultConfig(kind: "trigger" | "condition" | "action", type: st
     case "send_email": return { user_ids: [], roles: [], subject: "", body: "" };
     case "send_push":
     case "send_notification": return { user_ids: [], roles: [], title: "", body: "" };
+    case "add_task": return { title: "" };
+    case "set_label": return { label_id: "" };
+    case "set_delivery": return {};
     default: return {};
   }
+}
+
+/** Texto digitado de um prazo em dias: vazio some do config (opcional); senão vira número inteiro. */
+export function daysFromText(text: string): number | undefined {
+  if (text.trim() === "") return undefined;
+  const n = Number(text);
+  return Number.isFinite(n) ? Math.trunc(n) : undefined;
+}
+
+/** Tira do config as chaves sem valor, para não mandar `undefined` nem etapa vazia ao servidor. */
+function cleanConfig(config: RobotConfig): RobotConfig {
+  return Object.fromEntries(Object.entries(config).filter(([k, v]) => v !== undefined && !(k === "stage_id" && v === "")));
 }
 
 export function emptyDraft(): RobotDraft {
@@ -157,11 +204,18 @@ export function formsForTrigger(trigger: RobotDraft["trigger"], catalog: RobotCa
   return ids.length === 0 ? catalog.forms : catalog.forms.filter((f) => ids.includes(f.id));
 }
 
+/** Lê o gatilho gravado: robôs antigos ("proxima", só `step`) abrem mostrando o que eram. */
+function normalizeTriggerConfig(type: string, config: RobotConfig): RobotConfig {
+  const copy = { ...config };
+  if (type === "preventive_plan") copy.statuses = normalizePreventiveStatuses(strs(config, "statuses"));
+  return copy;
+}
+
 export function draftFromNodes(name: string, description: string, nodes: RobotNode[]): RobotDraft {
   const trigger = nodes.find((n) => n.node_kind === "trigger");
   return {
     name, description,
-    trigger: trigger ? { type: trigger.type, config: { ...trigger.config } } : { type: "", config: {} },
+    trigger: trigger ? { type: trigger.type, config: normalizeTriggerConfig(trigger.type, trigger.config) } : { type: "", config: {} },
     conditions: nodes.filter((n) => n.node_kind === "condition").map((n) => ({ type: n.type, config: { ...n.config } })),
     actions: nodes.filter((n) => n.node_kind === "action").map((n) => {
       const { branch, ...rest } = n.config;
@@ -179,7 +233,7 @@ export function buildNodes(draft: RobotDraft): RobotNode[] {
   const hasConditions = draft.conditions.length > 0;
   const nodes: RobotNode[] = [{
     node_key: "t1", node_kind: "trigger", type: draft.trigger.type, label: triggerLabel(draft.trigger.type),
-    config: { ...draft.trigger.config }, parent_keys: [], children_keys: [],
+    config: cleanConfig(draft.trigger.config), parent_keys: [], children_keys: [],
   }];
   draft.conditions.forEach((c, i) => nodes.push({
     node_key: `c${i + 1}`, node_kind: "condition", type: c.type, label: CONDITION_LABELS[c.type] ?? c.type,
@@ -187,7 +241,7 @@ export function buildNodes(draft: RobotDraft): RobotNode[] {
   }));
   draft.actions.forEach((a, i) => nodes.push({
     node_key: `a${i + 1}`, node_kind: "action", type: a.type, label: ACTION_LABELS[a.type] ?? a.type,
-    config: { ...a.config, branch: a.branch === "no" && hasConditions ? "no" : "yes" }, parent_keys: [], children_keys: [],
+    config: cleanConfig({ ...a.config, branch: a.branch === "no" && hasConditions ? "no" : "yes" }), parent_keys: [], children_keys: [],
   }));
   return nodes;
 }
@@ -204,7 +258,7 @@ function triggerErrors(t: RobotDraft["trigger"]): string[] {
     case "schedule":
       return TIME_RE.test(str(c, "time")) ? [] : ["Gatilho: informe o horário no formato 08:00."];
     case "preventive_plan":
-      return strs(c, "statuses").length === 0 ? ["Gatilho: escolha ao menos uma situação do plano (próxima ou vencida)."] : [];
+      return strs(c, "statuses").length === 0 ? ["Gatilho: escolha ao menos uma situação do plano (prevista, perto de vencer ou vencida)."] : [];
     case "stock_movement":
       return str(c, "level") ? [] : ["Gatilho: escolha o nível do estoque."];
     case "nonconformity":
@@ -290,6 +344,22 @@ function actionErrors(a: DraftNode, n: number): string[] {
       break;
     }
     case "stock_replenishment": break;
+    case "add_task": {
+      const title = str(c, "title").trim();
+      if (!title) out.push(`${p}: escreva a tarefa.`);
+      else if ([...title].length > 200) out.push(`${p}: a tarefa pode ter no máximo 200 caracteres.`);
+      if (c.due_days !== undefined && !(Number.isInteger(c.due_days) && num(c, "due_days") >= 0 && num(c, "due_days") <= 365)) {
+        out.push(`${p}: o prazo da tarefa deve ficar entre 0 e 365 dias.`);
+      }
+      break;
+    }
+    case "set_label":
+      if (!str(c, "label_id")) out.push(`${p}: escolha a etiqueta.`);
+      break;
+    case "set_delivery":
+      if (c.days === undefined) out.push(`${p}: informe em quantos dias o card deve ser entregue.`);
+      else if (!(Number.isInteger(c.days) && num(c, "days") >= 0 && num(c, "days") <= 365)) out.push(`${p}: a entrega deve ficar entre 0 e 365 dias a partir de agora.`);
+      break;
     default: out.push(`${p}: escolha o tipo da ação.`);
   }
   return out;
@@ -339,8 +409,10 @@ export function describeTrigger(t: RobotDraft["trigger"], cat: RobotCatalog): st
       if (event === "created") return "uma O.S. for criada";
       if (event === "cancelled") return "uma O.S. for cancelada";
       if (event === "completed") return "uma O.S. for concluída";
+      const stageId = str(c, "stage_id");
+      if (stageId) return `uma O.S. mudar para a etapa ${nameOf(cat.stages ?? [], stageId, "escolhida")} do quadro`;
       const step = str(c, "step");
-      return step ? `uma O.S. mudar para a etapa ${labelOf(cat.steps, step)}` : "uma O.S. mudar de etapa";
+      return step ? `uma O.S. mudar para a situação ${labelOf(cat.steps, step)}` : "uma O.S. mudar de etapa";
     }
     case "schedule": {
       const days = nums(c, "weekdays");
@@ -348,7 +420,8 @@ export function describeTrigger(t: RobotDraft["trigger"], cat: RobotCatalog): st
       return `chegar o horário ${str(c, "time")} (${when})`;
     }
     case "preventive_plan": {
-      const st = strs(c, "statuses").map((s) => (PREVENTIVE_STATUSES[s] ?? s).toLowerCase());
+      const options = preventiveStatusOptions(cat);
+      const st = normalizePreventiveStatuses(strs(c, "statuses")).map((s) => labelOf(options, s).toLowerCase());
       const plans = strs(c, "plan_ids").map((id) => nameOf(cat.preventive_plans, id, "plano"));
       return `um plano de preventiva ficar ${orList(st)}${plans.length ? ` (${orList(plans)})` : ""}`;
     }
@@ -429,6 +502,12 @@ export function describeAction(a: DraftNode, cat: RobotCatalog): string {
     case "send_push": return `enviar push "${str(c, "title")}" para ${recipients()}`;
     case "send_notification": return `enviar notificação "${str(c, "title")}" para ${recipients()}`;
     case "stock_replenishment": return "gerar pedido de reposição";
+    case "add_task": {
+      const days = c.due_days === undefined ? "" : ` (prazo de ${num(c, "due_days")} ${num(c, "due_days") === 1 ? "dia" : "dias"})`;
+      return `adicionar a tarefa "${str(c, "title")}" ao card${days}`;
+    }
+    case "set_label": return `marcar a etiqueta ${nameOf(cat.labels ?? [], str(c, "label_id"), "escolhida")} no card`;
+    case "set_delivery": return `definir a entrega do card para daqui a ${num(c, "days")} ${num(c, "days") === 1 ? "dia" : "dias"}`;
     default: return "(ação não escolhida)";
   }
 }

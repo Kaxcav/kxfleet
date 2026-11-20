@@ -22,6 +22,8 @@ interface ColumnProps {
   stage: BoardStage;
   stages: BoardStage[];
   canOperate: boolean;
+  /** Menu da etapa (criar, editar, mover, excluir): só o administrador. */
+  canManageStages: boolean;
   actions: QuadroActions;
   children: ReactNode;
   /** Quantos cartões aparecem com os filtros atuais. */
@@ -29,7 +31,7 @@ interface ColumnProps {
   filtered: boolean;
 }
 
-export function QuadroColuna({ stage, stages, canOperate, actions, children, shown, filtered }: ColumnProps) {
+export function QuadroColuna({ stage, stages, canOperate, canManageStages, actions, children, shown, filtered }: ColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id, disabled: !canOperate });
   const [settings, setSettings] = useState<SettingsMode | null>(null);
   const [removing, setRemoving] = useState(false);
@@ -43,7 +45,7 @@ export function QuadroColuna({ stage, stages, canOperate, actions, children, sho
         <h4 className="flex min-w-0 items-center gap-2 text-sm font-semibold leading-5"><span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: stage.color }} aria-hidden="true" /><span className="truncate" title={stage.title}>{stage.title}</span></h4>
         <div className="flex shrink-0 items-center gap-1">
           <Badge variant={full ? "destructive" : "secondary"}>{stageCountLabel(stage.card_count, stage.wip_limit)}</Badge>
-          {canOperate ? <DropdownMenu>
+          {canManageStages ? <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={`Menu da etapa ${stage.title}`}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onSelect={() => add("left")}>Adicionar etapa à esquerda</DropdownMenuItem>
