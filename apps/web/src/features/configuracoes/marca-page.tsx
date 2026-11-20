@@ -31,6 +31,9 @@ import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { friendlyError, UserError } from "../shared/errors";
 import { notify } from "../shared/notify";
 import { ErrorState, PageHeader, PageSkeleton } from "../shared/states";
+import { brandColorMessage, brandFieldMessage } from "./marca/cor";
+import { CORPORATE_PRESETS, type CorporateThemePreset } from "./marca/presets";
+import { SIDEBAR_CHOICES, sidebarChoice } from "./marca/menu";
 
 function isLogoType(value: string): value is Schema["PhotoContentType"] {
   return value === "image/jpeg" || value === "image/png" || value === "image/webp";
@@ -40,45 +43,6 @@ async function sha256(file: File): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-
-interface CorporateThemePreset {
-  id: string;
-  label: string;
-  lightOklch: string;
-  darkOklch: string;
-  badge: string;
-}
-
-const CORPORATE_PRESETS: readonly CorporateThemePreset[] = [
-  {
-    id: "sada-green",
-    label: "Verde Esmeralda",
-    lightOklch: "oklch(0.50 0.155 152)",
-    darkOklch: "oklch(0.68 0.17 152)",
-    badge: "Padrão",
-  },
-  {
-    id: "sada-esg",
-    label: "Verde ESG",
-    lightOklch: "oklch(0.55 0.16 145)",
-    darkOklch: "oklch(0.70 0.16 145)",
-    badge: "ESG",
-  },
-  {
-    id: "m365-azure",
-    label: "Azul corporativo",
-    lightOklch: "oklch(0.55 0.15 250)",
-    darkOklch: "oklch(0.68 0.15 255)",
-    badge: "Azul",
-  },
-  {
-    id: "executive-slate",
-    label: "Carbono Industrial",
-    lightOklch: "oklch(0.42 0.05 250)",
-    darkOklch: "oklch(0.68 0.05 250)",
-    badge: "Industrial",
-  },
-];
 
 function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
   const queryClient = useQueryClient();
@@ -143,19 +107,17 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
     },
     onError: (error) => {
       applyBranding(originalBranding.current, document.documentElement);
-      if (
+      const contrastRefused =
         error instanceof ApiError &&
         error.status === 400 &&
         `${error.problem?.detail ?? error.problem?.title ?? error.message}`
           .toLocaleLowerCase("pt-BR")
-          .includes("contraste")
-      ) {
-        setFormError(
-          "Essa cor é clara demais e o texto fica difícil de ler. Escolha uma cor mais escura.",
-        );
-      } else {
-        setFormError(friendlyError(error, { fallback: "Não foi possível salvar a aparência. Tente de novo." }));
-      }
+          .includes("contraste");
+      const message = contrastRefused
+        ? "Essa cor é de tom médio e o texto sobre ela fica difícil de ler. Escolha uma cor mais clara ou mais escura."
+        : friendlyError(error, { fallback: "Não foi possível salvar a aparência. Tente de novo." });
+      setFormError(message);
+      notify.errorText(message);
     },
   });
 
@@ -192,8 +154,17 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
     onError: (error) => notify.error(error, "Não foi possível enviar a logo."),
   });
 
+  // Mesma regra do servidor: confere o contraste antes de enviar, para a pessoa ver o motivo aqui.
+  const colorMessage = brandColorMessage(branding.primary_oklch, branding.primary_dark_oklch);
+  const lightColorMessage = brandFieldMessage(branding.primary_oklch, "tema claro");
+  const darkColorMessage = brandFieldMessage(branding.primary_dark_oklch, "tema escuro");
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (colorMessage) {
+      setFormError(colorMessage);
+      return;
+    }
     if (branding.primary_oklch && !parseOklch(branding.primary_oklch)) {
       setFormError(
         "O código da cor clara não está no formato esperado. Escolha a cor pelo seletor.",
@@ -291,8 +262,14 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                     onChange={(event) =>
                       preview({ ...branding, primary_oklch: hexToOklch(event.target.value) ?? branding.primary_oklch })
                     }
-                    aria-describedby="brand-color-help"
+                    aria-describedby={lightColorMessage ? "brand-color-help brand-primary-problem" : "brand-color-help"}
+                    aria-invalid={lightColorMessage ? true : undefined}
                   />
+                  {lightColorMessage ? (
+                    <p id="brand-primary-problem" className="mt-1 text-xs text-destructive" role="alert">
+                      {lightColorMessage}
+                    </p>
+                  ) : null}
                 </div>
                 <div>
                   <Label htmlFor="brand-primary-dark">Cor principal (tema escuro)</Label>
@@ -304,12 +281,18 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                     onChange={(event) =>
                       preview({ ...branding, primary_dark_oklch: hexToOklch(event.target.value) ?? branding.primary_dark_oklch })
                     }
-                    aria-describedby="brand-color-help"
+                    aria-describedby={darkColorMessage ? "brand-color-help brand-primary-dark-problem" : "brand-color-help"}
+                    aria-invalid={darkColorMessage ? true : undefined}
                   />
+                  {darkColorMessage ? (
+                    <p id="brand-primary-dark-problem" className="mt-1 text-xs text-destructive" role="alert">
+                      {darkColorMessage}
+                    </p>
+                  ) : null}
                 </div>
               </div>
               <p id="brand-color-help" className="text-xs text-muted-foreground">
-                Escolha cores que deixem o texto fácil de ler. Se a cor for clara demais, avisamos ao salvar.
+                Escolha cores que deixem o texto fácil de ler. Cores de tom médio (nem claras nem escuras o bastante) são recusadas, e o aviso aparece aqui mesmo.
               </p>
               <details className="rounded-lg border p-3">
                 <summary className="cursor-pointer text-sm font-medium">Avançado: código da cor</summary>
@@ -370,13 +353,22 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                   placeholder="https://cdn.exemplo.com/logo.png"
                 />
               </div>
-              <Button
-                type="submit"
-                disabled={save.isPending || uploadLogo.isPending || !name.trim()}
-              >
-                <Save aria-hidden="true" />
-                {save.isPending ? "Salvando…" : "Salvar"}
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  type="submit"
+                  disabled={save.isPending || uploadLogo.isPending || !name.trim() || colorMessage !== null}
+                  title={colorMessage ?? undefined}
+                  aria-describedby={colorMessage ? "brand-save-problem" : undefined}
+                >
+                  <Save aria-hidden="true" />
+                  {save.isPending ? "Salvando…" : "Salvar"}
+                </Button>
+                {colorMessage ? (
+                  <p id="brand-save-problem" className="text-xs text-destructive">
+                    Não dá para salvar ainda. {colorMessage}
+                  </p>
+                ) : null}
+              </div>
             </CardContent>
           </Card>
 
@@ -408,13 +400,13 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                 <div>
                   <Label>Menu lateral</Label>
                   <Select
-                    value={enterpriseState.layout.sidebarStyle}
+                    value={sidebarChoice(enterpriseState.layout.sidebarStyle)}
                     onValueChange={(val) =>
                       update((prev) => ({
                         ...prev,
                         layout: {
                           ...prev.layout,
-                          sidebarStyle: val as "expanded" | "compact" | "floating",
+                          sidebarStyle: val === "expanded" ? "expanded" : "compact",
                         },
                       }))
                     }
@@ -423,9 +415,11 @@ function BrandForm({ tenant }: { tenant: Schema["Tenant"] }) {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="expanded">Aberto</SelectItem>
-                      <SelectItem value="compact">Recolhido (só ícones)</SelectItem>
-                      <SelectItem value="floating">Menu recolhido</SelectItem>
+                      {SIDEBAR_CHOICES.map((choice) => (
+                        <SelectItem key={choice.value} value={choice.value}>
+                          {choice.label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
