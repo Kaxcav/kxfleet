@@ -35,6 +35,25 @@ func normalizePlate(raw string) (string, error) {
 	return plate, nil
 }
 
+func duplicatePlateErr(plate string) error {
+	return conflictErr(fmt.Sprintf("Já existe um ativo com a placa %s nesta empresa.", plate))
+}
+
+func vehicleStatusLabel(status string) string {
+	switch status {
+	case "active":
+		return "Ativo"
+	case "blocked":
+		return "Bloqueado"
+	case "maintenance":
+		return "Em manutenção"
+	case "inactive":
+		return "Inativo"
+	default:
+		return "atual"
+	}
+}
+
 // ListVehicles — GET /vehicles com filtros unit/status/q e keyset por id;
 // principal unit-scoped (manager/inspector/driver/viewer de unidade) só vê
 // veículos das suas unidades (Parte 6.2).
@@ -148,7 +167,7 @@ func (h *API) CreateVehicle(ctx context.Context, request genapi.CreateVehicleReq
 		})
 		if err != nil {
 			if isUniqueViolation(err) {
-				return ErrConflict
+				return duplicatePlateErr(plate)
 			}
 			return fmt.Errorf("vehicle: criar: %w", err)
 		}
@@ -175,7 +194,7 @@ func (h *API) CreateVehicle(ctx context.Context, request genapi.CreateVehicleReq
 		case errors.Is(err, ErrConflict):
 			return genapi.CreateVehicle409ApplicationProblemPlusJSONResponse{
 				ConflictApplicationProblemPlusJSONResponse: genapi.ConflictApplicationProblemPlusJSONResponse(
-					problemOf(ErrConflict))}, nil
+					problemOf(err))}, nil
 		}
 		return nil, fmt.Errorf("handler create vehicle: %w", err)
 	}
@@ -342,7 +361,11 @@ func (h *API) UpdateVehicle(ctx context.Context, request genapi.UpdateVehicleReq
 		v, err := q.UpdateVehicle(ctx, params)
 		if err != nil {
 			if isUniqueViolation(err) {
-				return ErrConflict
+				dupPlate := cur.Plate
+				if plate != nil {
+					dupPlate = *plate
+				}
+				return duplicatePlateErr(dupPlate)
 			}
 			return fmt.Errorf("vehicle: atualizar: %w", err)
 		}
@@ -363,7 +386,7 @@ func (h *API) UpdateVehicle(ctx context.Context, request genapi.UpdateVehicleReq
 					problemOf(ErrNotFound))}, nil
 		case errors.Is(err, ErrConflict):
 			return genapi.UpdateVehicledefaultApplicationProblemPlusJSONResponse{
-				StatusCode: 409, Body: problemOf(ErrConflict)}, nil
+				StatusCode: 409, Body: problemOf(err)}, nil
 		}
 		return nil, fmt.Errorf("handler update vehicle: %w", err)
 	}
@@ -380,8 +403,11 @@ func checkStatusTransition(from, to string) error {
 	if to == "inactive" {
 		return nil
 	}
-	if from == "blocked" || to == "blocked" {
-		return ErrConflict // use POST /vehicles/{id}/block|unblock
+	if from == "blocked" {
+		return conflictErr("Este ativo está bloqueado. Use a ação Liberar na página do ativo antes de mudar a situação.")
+	}
+	if to == "blocked" {
+		return conflictErr("Para bloquear este ativo, use a ação Bloquear na página do ativo.")
 	}
 	if (from == "active" && to == "maintenance") || (from == "maintenance" && to == "active") {
 		return nil
@@ -390,7 +416,10 @@ func checkStatusTransition(from, to string) error {
 	if from == "inactive" && to == "active" {
 		return nil
 	}
-	return ErrConflict
+	if from == "inactive" && to == "maintenance" {
+		return conflictErr("Reative o ativo (situação Ativo) antes de colocá-lo em manutenção.")
+	}
+	return conflictErr(fmt.Sprintf("Não é permitido mudar a situação de %s para %s.", vehicleStatusLabel(from), vehicleStatusLabel(to)))
 }
 
 func vehiclePatchFields(in *genapi.VehiclePatch) []string {
@@ -508,7 +537,7 @@ func (h *API) BlockVehicle(ctx context.Context, request genapi.BlockVehicleReque
 			return nil // idempotente: sem novo evento/auditoria
 		case "active":
 		default:
-			return ErrConflict // maintenance/inactive não bloqueiam direto
+			return conflictErr(fmt.Sprintf("Só ativos em uso podem ser bloqueados. A situação atual deste ativo é %s.", vehicleStatusLabel(cur.Status)))
 		}
 		v, err := q.SetVehicleStatus(ctx, dbgen.SetVehicleStatusParams{ID: cur.ID, Status: "blocked"})
 		if err != nil {
@@ -541,7 +570,7 @@ func (h *API) BlockVehicle(ctx context.Context, request genapi.BlockVehicleReque
 					problemOf(ErrForbidden))}, nil
 		case errors.Is(err, ErrConflict):
 			return genapi.BlockVehicledefaultApplicationProblemPlusJSONResponse{
-				StatusCode: 409, Body: problemOf(ErrConflict)}, nil
+				StatusCode: 409, Body: problemOf(err)}, nil
 		}
 		return nil, fmt.Errorf("handler block vehicle: %w", err)
 	}
@@ -580,7 +609,7 @@ func (h *API) UnblockVehicle(ctx context.Context, request genapi.UnblockVehicleR
 			return nil // idempotente
 		case "blocked":
 		default:
-			return ErrConflict
+			return conflictErr(fmt.Sprintf("Só ativos bloqueados podem ser liberados. A situação atual deste ativo é %s.", vehicleStatusLabel(cur.Status)))
 		}
 		v, err := q.SetVehicleStatus(ctx, dbgen.SetVehicleStatusParams{ID: cur.ID, Status: "active"})
 		if err != nil {
@@ -613,7 +642,7 @@ func (h *API) UnblockVehicle(ctx context.Context, request genapi.UnblockVehicleR
 					problemOf(ErrForbidden))}, nil
 		case errors.Is(err, ErrConflict):
 			return genapi.UnblockVehicledefaultApplicationProblemPlusJSONResponse{
-				StatusCode: 409, Body: problemOf(ErrConflict)}, nil
+				StatusCode: 409, Body: problemOf(err)}, nil
 		}
 		return nil, fmt.Errorf("handler unblock vehicle: %w", err)
 	}

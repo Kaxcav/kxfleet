@@ -4,7 +4,7 @@ import {
   canUseSeriesTotal, checklistPaginationInfo, clearChecklistSearch, cursorRangeLabel, defaultPeriod,
   encodeLinkResponder, isContradictoryChecklistFilter, isQuestionFilterActive, matchesLinkResponder,
   orMissing, parseChecklistSearch, parseResponsibleFilter, periodDays, questionOptions, responsibleOf,
-  seriesLabel, shortCode, sumSeriesTotal,
+  SERIES_LINK_RESPONDER_NOTICE, seriesFilterNotice, seriesLabel, shortCode, sumSeriesTotal,
 } from "./checklist-list";
 import type { EditableSchema } from "../cadastros/template-editor/types";
 
@@ -73,10 +73,86 @@ describe("buildListQuery", () => {
 });
 
 describe("buildSeriesQuery", () => {
-  it("leva formulário, filial e o agrupamento escolhido", () => {
-    expect(buildSeriesQuery({ unitId: "u1", templateId: "t1", result: "rejected" }, period, "America/Sao_Paulo", "week")).toEqual({
-      unit_id: "u1", template_id: "t1", from: "2026-11-01T03:00:00.000Z", to: "2026-12-01T03:00:00.000Z", bucket: "week",
+  it("passa todos os filtros da tabela aceitos por /checklists/series", () => {
+    expect(
+      buildSeriesQuery(
+        {
+          unitId: "u1",
+          templateId: "t1",
+          vehicleId: "v1",
+          inspectorUserId: "i1",
+          result: "rejected",
+          attention: true,
+          origin: "app",
+          question: { itemCode: "freio", mode: "contains", text: " gasto " },
+        },
+        period,
+        "America/Sao_Paulo",
+        "week",
+      ),
+    ).toEqual({
+      unit_id: "u1",
+      template_id: "t1",
+      vehicle_id: "v1",
+      inspector_user_id: "i1",
+      result: "rejected",
+      attention: true,
+      origin: "app",
+      item_code: "freio",
+      answer_contains: "gasto",
+      answer_not_contains: undefined,
+      from: "2026-11-01T03:00:00.000Z",
+      to: "2026-12-01T03:00:00.000Z",
+      bucket: "week",
     });
+  });
+
+  it("suporta modo 'não contém', exige formulário na questão e ignora linkResponder na série", () => {
+    expect(
+      buildSeriesQuery(
+        {
+          templateId: "t1",
+          question: { itemCode: "freio", mode: "not_contains", text: " ok " },
+          linkResponder: "Marcos Antunes",
+          inspectorUserId: "ignorado-quando-link",
+        },
+        period,
+        "America/Sao_Paulo",
+        "day",
+      ),
+    ).toEqual({
+      unit_id: undefined,
+      template_id: "t1",
+      vehicle_id: undefined,
+      inspector_user_id: undefined,
+      result: undefined,
+      attention: undefined,
+      origin: undefined,
+      item_code: "freio",
+      answer_contains: undefined,
+      answer_not_contains: "ok",
+      from: "2026-11-01T03:00:00.000Z",
+      to: "2026-12-01T03:00:00.000Z",
+      bucket: "day",
+    });
+
+    expect(
+      buildSeriesQuery(
+        { question: { itemCode: "freio", mode: "contains", text: "gasto" } },
+        period,
+        "America/Sao_Paulo",
+        "month",
+      ).item_code,
+    ).toBeUndefined();
+  });
+
+  it("mostra aviso discreto somente quando linkResponder está ativo", () => {
+    expect(seriesFilterNotice({})).toBeUndefined();
+    expect(seriesFilterNotice({ inspectorUserId: "u1", origin: "link" })).toBeUndefined();
+    expect(seriesFilterNotice({ linkResponder: "Marcos Antunes" })).toBe(
+      "O gráfico não considera o filtro de quem respondeu pelo link.",
+    );
+    expect(SERIES_LINK_RESPONDER_NOTICE).toBe("O gráfico não considera o filtro de quem respondeu pelo link.");
   });
 });
 
@@ -109,10 +185,19 @@ describe("paginação por cursor, total e utilitários", () => {
       totalKnown: false,
     });
   });
-  it("soma total da série somente quando não há subfiltros exclusivos da tabela", () => {
-    expect(canUseSeriesTotal({ unitId: "u1", templateId: "t1", attention: true })).toBe(true);
-    expect(canUseSeriesTotal({ result: "approved" })).toBe(false);
-    expect(canUseSeriesTotal({ origin: "link" })).toBe(false);
+  it("soma total da série somente quando não há filtro exclusivo da tela (linkResponder)", () => {
+    expect(
+      canUseSeriesTotal({
+        unitId: "u1",
+        templateId: "t1",
+        vehicleId: "v1",
+        inspectorUserId: "i1",
+        result: "approved",
+        origin: "link",
+        attention: true,
+        question: { itemCode: "freio", mode: "contains", text: "ok" },
+      }),
+    ).toBe(true);
     expect(canUseSeriesTotal({ linkResponder: "Marcos" })).toBe(false);
     const points = [{ count: 10, nok_count: 2 }, { count: 5, nok_count: 1 }];
     expect(sumSeriesTotal(points, false)).toBe(15);

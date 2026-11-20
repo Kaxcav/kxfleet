@@ -269,26 +269,26 @@ export function TemplatesPage() {
           <Label htmlFor="template-search" className="sr-only">Pesquisar formulário pelo título</Label>
           <div className="relative"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" /><Input id="template-search" className="bg-card pl-9" placeholder="Pesquisar pelo título" value={term} onChange={(event) => setTerm(event.target.value)} /></div>
         </div>
-        <div className="rounded-lg border bg-card" data-tour={TOUR.formulariosLista}>
+        <div className="overflow-hidden rounded-lg border bg-card" data-tour={TOUR.formulariosLista}>
           <Table>
             <TableHeader><TableRow>
               <TableHead>Título</TableHead><TableHead>Tipo</TableHead><TableHead>Descrição</TableHead><TableHead>Última edição</TableHead>
               <TableHead className="text-right">Realizados <span className="font-normal italic text-muted-foreground">(últimos 30 dias)</span></TableHead>
-              <TableHead>Situação</TableHead><TableHead className="w-12"><span className="sr-only">Ações</span></TableHead>
+              <TableHead>Situação</TableHead><TableHead className="sticky right-0 z-10 w-12 bg-card shadow-[-1px_0_0_0_var(--border)]"><span className="sr-only">Ações</span></TableHead>
             </TableRow></TableHeader>
             <TableBody>
               {templates.length === 0 ? <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">{EMPTY_TABLE_TEXT} Nenhum formulário tem esse título.</TableCell></TableRow> : null}
               {templates.map((template) => {
                 const situation = templateSituation(template);
                 const exportChoices = exportMenuChoices(template);
-                return <TableRow key={template.id}>
-                  <TableCell className="max-w-72 truncate font-medium" title={template.name}><Link to="/cadastros/templates/$id" params={{ id: template.id }} title={template.name} className="block truncate hover:underline">{template.name}</Link></TableCell>
+                return <TableRow key={template.id} className="group">
+                  <TableCell className="font-medium"><Link to="/cadastros/templates/$id" params={{ id: template.id }} title={template.name} className="block max-w-44 truncate hover:underline md:max-w-48 2xl:max-w-72">{template.name}</Link></TableCell>
                   <TableCell>{KIND_LABELS[template.kind]}</TableCell>
-                  <TableCell className="max-w-64 truncate" title={template.description}>{template.description?.trim() || MISSING_VALUE}</TableCell>
+                  <TableCell><span className="block max-w-36 truncate md:max-w-40 2xl:max-w-64" title={template.description}>{template.description?.trim() || MISSING_VALUE}</span></TableCell>
                   <TableCell className="whitespace-nowrap">{template.updated_at ? formatDateTime(template.updated_at) : MISSING_VALUE}</TableCell>
                   <TableCell className="text-right tabular-nums">{realizedText(template.checklists_last_30d)}</TableCell>
                   <TableCell><div className="flex flex-wrap gap-1"><Badge variant={situation === "published" ? "secondary" : "outline"}>{situationText(template)}</Badge>{situation === "published" && template.has_draft ? <Badge variant="outline">Com rascunho novo</Badge> : null}</div></TableCell>
-                  <TableCell>
+                  <TableCell className="sticky right-0 z-10 bg-card shadow-[-1px_0_0_0_var(--border)] group-hover:bg-muted group-has-aria-expanded:bg-muted">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Ações do formulário ${template.name}`}><MoreVertical aria-hidden="true" /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">

@@ -140,7 +140,7 @@ func TestCadastrosAcceptance(t *testing.T) {
 	// reporta nome ausente, data inválida e unidade inexistente por linha.
 	driverJob, driverErrs, err := env.svc.ImportRegistry(ctx, scopeA, "drivers", "motoristas.csv", [][]string{
 		{"nome", "cpf", "cnh_validade", "unidade", "status"},
-		{"Pedro Rocha", "000.000.000-00", "20/03/2028", "UND-CAD", "ativo"},
+		{"Pedro Rocha", cpfForAcceptance("314159265"), "20/03/2028", "UND-CAD", "ativo"},
 		{"", "", "", "", "x"},
 		{"Lucia", "", "32/13/2000", "", "ativo"},
 		{"Rita", "", "", "Inexistente", "ativo"},
@@ -155,7 +155,7 @@ func TestCadastrosAcceptance(t *testing.T) {
 	var cpfStored, cnhStored string
 	require.NoError(t, env.pools.Worker.QueryRow(ctx,
 		`select cpf_masked, coalesce(to_char(cnh_expires_at, 'YYYY-MM-DD'), '') from drivers where tenant_id = $1 and name = 'Pedro Rocha'`, tenantA).Scan(&cpfStored, &cnhStored))
-	require.Equal(t, "***.000.000-**", cpfStored)
+	require.Equal(t, "***.159.265-**", cpfStored)
 	require.Equal(t, "2028-03-20", cnhStored)
 
 	// Guardas que falham antes de abrir transação: não geram job.

@@ -94,7 +94,7 @@ Na barra superior você controla o contexto da tela aberta:
 
 1. Para filtrar os dados por unidade nas telas que aceitam recorte por filial, clique em **Todas as filiais** e escolha a filial desejada.
 2. Nas telas com filtro de tempo, clique no seletor de período para alternar entre **Hoje**, **Últimos 7 dias**, **Últimos 30 dias** e **Este mês**.
-3. Clique em **Buscar placa ou tela** (ou pressione Ctrl+K no teclado) para saltar para qualquer item do menu ou pesquisar uma placa.
+3. Clique em **Buscar placa ou tela** (ou pressione Ctrl+K no teclado) e digite o nome de uma tela, com ou sem acento, para saltar para ela: aparecem os itens do menu e as telas de **Configurações e cadastros** que o seu perfil pode abrir (por exemplo **Usuários**, **Formulários** ou **Central de controle**). Se nenhuma tela tiver esse nome, a janela mostra **Nenhuma tela com esse nome. Aperte Enter para buscar um ativo com esse texto.** e o Enter pesquisa o texto como placa.
 4. Acompanhe o indicador **ao vivo** (que mostra há quantos segundos os dados foram atualizados ou avisa **reconectando** se a conexão oscilar).
 5. Clique no sino de **Notificações** (o número no sino soma as mensagens internas não lidas dos robôs e os alertas abertos): na seção **Mensagens dos robôs**, veja os avisos internos enviados por robôs e clique em **Marcar como lida** para arquivar cada um; na seção **Alertas abertos**, veja até cinco alertas em aberto e use **Ver todos os alertas** para abrir a lista completa.
 6. Clique no botão de tema (**Ativar tema claro** ou **Ativar tema escuro**) para alternar as cores da tela.
@@ -122,7 +122,7 @@ No topo da tela **Início**, cinco quadros numéricos funcionam como atalhos dir
 
 Logo abaixo dos números ficam três listas operacionais:
 
-1. No quadro **Ativos que precisam de ação agora**, confira a placa, a situação, a nota de **Saúde do ativo** e o motivo do alerta. Clique em **Abrir checklist** para ver as vistorias do veículo, em **Criar O.S.** para abrir uma ordem de serviço a partir da não conformidade aberta, ou em **Bloquear** (preenchendo o **Motivo do bloqueio** e confirmando em **Bloquear ativo**; se o veículo já estiver bloqueado, o botão muda para **Liberar** e pede confirmação em **Liberar ativo**).
+1. No quadro **Ativos que precisam de ação agora**, confira a placa, a situação, a nota de **Saúde do ativo** e o motivo do alerta. Clique em **Abrir checklist** para abrir o checklist mais recente do veículo que tem não conformidade aberta (sem não conformidade aberta, abre a ficha do ativo), em **Criar O.S.** para abrir uma ordem de serviço a partir da não conformidade aberta, ou em **Bloquear** (preenchendo o **Motivo do bloqueio** e confirmando em **Bloquear ativo**; se o veículo já estiver bloqueado, o botão muda para **Liberar** e pede confirmação em **Liberar ativo**).
 2. No quadro **Checklists recentes**, clique sobre qualquer linha para abrir o resultado daquela vistoria, ou clique em **Ver todos** para ir à lista completa em **Dados da operação**.
 3. No quadro **Alertas abertos**, confira a regra disparada e a comparação entre o valor de hoje e a média normal. Clique em **Marcar como visto** para registrar ciência ou em **Ver todos os alertas** para abrir a tela **Alertas**.
 
@@ -642,7 +642,7 @@ No menu lateral, clique em **Dados da operação**. A tela **Checklists realizad
 
 > **Atenção.** O aplicativo de celular não foi validado em aparelho físico neste ambiente. Para demonstrações ou vistorias feitas por terceiros sem aplicativo instalado, utilize o preenchimento por link gerado em **Configurações → Formulários**.
 
-Acima da tabela, o gráfico **Checklists realizados** (**Quantidade realizada**) compara duas linhas ao longo do período selecionado: **Checklists realizados** e **Com problemas apontados**. No seletor **Agrupar por**, no canto superior direito do gráfico, você pode alternar a consolidação entre **Diário**, **Semanal** e **Mensal**.
+Acima da tabela, o gráfico **Checklists realizados** (**Quantidade realizada**) compara duas linhas ao longo do período selecionado: **Checklists realizados** e **Com problemas apontados**. No seletor **Agrupar por**, no canto superior direito do gráfico, você pode alternar a consolidação entre **Diário**, **Semanal** e **Mensal**. O gráfico segue os mesmos filtros da tabela (filial, ativo, vistoriador, resultado, formulário, origem, questão e problemas apontados); só o filtro de quem respondeu pelo link vale apenas para a tabela, e nesse caso o gráfico mostra o aviso **O gráfico não considera o filtro de quem respondeu pelo link.**
 
 A tabela principal apresenta dez colunas para cada vistoria:
 
@@ -782,7 +782,7 @@ A grade **Controle de não conformidades** exibe as colunas **Selecionar**, **Se
 1. Para concluir uma não conformidade que está **Aberta** ou **Em andamento**, clique em **Resolver** na coluna **Ações** da linha (ou marque várias linhas na coluna **Selecionar** e clique em **Resolver** na barra em lote).
 2. Na janela de confirmação, preencha o campo obrigatório **Como foi resolvida?** e clique em **Marcar como resolvida** (o texto informado fica gravado na não conformidade e no histórico).
 3. Para descartar uma ou mais não conformidades que foram apontadas por engano ou não exigem manutenção, marque os itens desejados (que devem estar na situação **Aberta**) na coluna **Selecionar** ou clique em **Marcar todas**.
-4. Na barra de ações em lote que surge acima da tabela, clique em **Descartar com motivo**.
+4. Na barra de ações em lote que fica fixa no rodapé da tela enquanto houver linha marcada (com o número de selecionadas, **Criar O.S.**, **Resolver**, **Descartar com motivo** e **Limpar seleção**), clique em **Descartar com motivo**.
 5. Digite a justificativa no campo **Motivo do descarte** e clique em **Descartar**.
 
 > **Atenção.** Não é possível descartar uma não conformidade que já esteja **Em andamento**. Depois que um item muda para **Resolvida** ou **Descartada**, o encerramento é definitivo e fica gravado no histórico.
@@ -2089,9 +2089,18 @@ Os cadastros complementares da operação ficam reunidos em uma mesma tela com c
 Para cadastrar um condutor na aba **Condutores** (perfis gestor e administrador):
 
 1. Acesse **Configurações → Condutores** e clique em **Novo condutor**.
-2. Na janela **Novo condutor**, preencha **Nome completo**, **CPF** (11 dígitos; após salvar, só aparecem alguns dígitos na tabela) e **CNH** (11 dígitos).
+2. Na janela **Novo condutor**, preencha **Nome completo**, **CPF** (11 dígitos; após salvar, só aparecem alguns dígitos na tabela) e **CNH** (11 dígitos). O sistema confere os dígitos do CPF: CPF inválido (inclusive com todos os números iguais, como 111.111.111-11) mostra **CPF inválido. Confira os 11 dígitos.**, e um CPF já cadastrado na empresa mostra **Já existe um condutor com este CPF.**
 3. Selecione a **Categoria da CNH** (de **A** a **AE**) e informe a **Validade da CNH**.
-4. Escolha a **Filial** (ou **Sem filial**), informe o **Telefone** se desejar e clique em **Cadastrar condutor**. O motorista passa a aparecer na tabela com **Nota de segurança**, **Checklists realizados** e **Situação**.
+4. Escolha a **Filial** (ou **Sem filial**), informe o **Telefone** se desejar e clique em **Cadastrar condutor**. O motorista passa a aparecer na tabela com **Validade da CNH**, **Checklists realizados** e **Situação**. Na coluna **Validade da CNH**, a CNH já vencida ganha o selo **Vencida** e a que vence em até 30 dias ganha o selo **Vence em** (número de) **dias**.
+
+Para corrigir ou excluir um condutor (perfis gestor e administrador):
+
+1. Na linha do condutor, clique no botão **⋮** e escolha **Editar**.
+2. Na janela **Editar condutor**, altere os dados e a **Situação** (**Ativo** ou **Inativo**). O campo **CPF** vem em branco: deixe em branco para manter o CPF atual ou digite o novo CPF completo. Clique em **Salvar alterações**.
+3. Para excluir, clique em **⋮** e escolha **Excluir**, confirmando na janela **Excluir condutor?**.
+4. Para excluir vários de uma vez, marque os condutores na tabela e clique em **Excluir condutor** (ou em **Limpar seleção** para desmarcar). O aviso informa quantos foram excluídos e, se algum não puder ser excluído, o motivo.
+
+> **Atenção.** Na importação de condutores por planilha (aba **Uploads**), as linhas com CPF inválido ou repetido não são importadas e aparecem no resultado com o motivo.
 
 Para criar campos personalizados na aba **Campos customizados** (exclusivo do perfil administrador):
 

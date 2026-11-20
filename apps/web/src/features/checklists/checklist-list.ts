@@ -175,15 +175,31 @@ export function buildListQuery(filters: ListFilters, period: Period, timeZone: s
   };
 }
 
-/** Parâmetros de GET /checklists/series (os mesmos filtros da tabela que a série aceita). */
+/** Parâmetros de GET /checklists/series (os mesmos filtros da tabela, exceto `linkResponder`, que é só da tela). */
 export function buildSeriesQuery(filters: ListFilters, period: Period, timeZone: string, bucket: SeriesBucket) {
+  const question = filters.templateId && isQuestionFilterActive(filters.question) ? filters.question : undefined;
   return {
     unit_id: filters.unitId,
     template_id: filters.templateId,
+    vehicle_id: filters.vehicleId,
+    inspector_user_id: filters.linkResponder ? undefined : filters.inspectorUserId,
+    result: filters.result,
+    attention: filters.attention ? true : undefined,
+    origin: filters.origin,
+    item_code: question?.itemCode,
+    answer_contains: question?.mode === "contains" ? question.text.trim() : undefined,
+    answer_not_contains: question?.mode === "not_contains" ? question.text.trim() : undefined,
     from: dateTimeStart(period.from, timeZone),
     to: dateTimeEnd(period.to, timeZone),
     bucket,
   };
+}
+
+export const SERIES_LINK_RESPONDER_NOTICE = "O gráfico não considera o filtro de quem respondeu pelo link.";
+
+/** Aviso discreto do gráfico quando o filtro ativo é de quem respondeu pelo link (aplicado só na tabela). */
+export function seriesFilterNotice(filters: ListFilters): string | undefined {
+  return filters.linkResponder?.trim() ? SERIES_LINK_RESPONDER_NOTICE : undefined;
 }
 
 /** Período padrão: últimos 30 dias, quando o usuário ainda não escolheu nada. */
@@ -300,14 +316,7 @@ export function clearChecklistSearch(previous: AppSearch, pageSize: PageSize = 2
 
 /** Indica se a soma de `/checklists/series` reflete exatamente os mesmos filtros ativos na tabela. */
 export function canUseSeriesTotal(filters: ListFilters): boolean {
-  return Boolean(
-    !filters.vehicleId &&
-    !filters.inspectorUserId &&
-    !filters.linkResponder &&
-    !filters.result &&
-    !filters.origin &&
-    !isQuestionFilterActive(filters.question),
-  );
+  return !filters.linkResponder?.trim();
 }
 
 /** Soma o total do período (ou só os com problema, quando `attention` está marcado) a partir de `/checklists/series`. */

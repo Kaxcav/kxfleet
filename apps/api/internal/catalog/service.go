@@ -30,6 +30,27 @@ var (
 	ErrConflict  = errors.New("catalog: conflito")
 )
 
+// ConflictError carrega o motivo em português do conflito 409 (Parte 8.5),
+// continuando reconhecível por errors.Is(err, ErrConflict).
+type ConflictError struct {
+	Detail string
+}
+
+func (e ConflictError) Error() string {
+	if e.Detail == "" {
+		return ErrConflict.Error()
+	}
+	return "catalog: conflito: " + e.Detail
+}
+
+func (e ConflictError) Unwrap() error {
+	return ErrConflict
+}
+
+func conflictErr(detail string) error {
+	return ConflictError{Detail: detail}
+}
+
 // ValidationError carrega os field errors do Problem 400 (Parte 8.5).
 type ValidationError struct {
 	Fields []genapi.FieldError

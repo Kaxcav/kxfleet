@@ -11,12 +11,16 @@ const ACTION_LABELS: Record<AttentionAction, string> = {
 };
 const ACTION_ICONS = { open_checklist: ClipboardCheck, create_work_order: Wrench, block: Ban, unblock: LockOpen };
 
-interface PendingConfirm { item: AttentionListItem; action: "create_work_order" | "block" | "unblock" }
+export interface AttentionQueueItem extends AttentionListItem {
+  open_nc_checklist_id?: string | null;
+}
+
+interface PendingConfirm { item: AttentionQueueItem; action: "create_work_order" | "block" | "unblock" }
 
 interface AttentionQueueProps {
-  items: AttentionListItem[];
+  items: AttentionQueueItem[];
   /** Chamada só depois da confirmação (e direto para "Abrir checklist"). */
-  onAction(item: AttentionListItem, action: AttentionAction, reason?: string): void;
+  onAction(item: AttentionQueueItem, action: AttentionAction, reason?: string): void;
   pendingKey?: string;
 }
 

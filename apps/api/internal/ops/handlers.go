@@ -88,6 +88,8 @@ func (a *API) Routes() http.Handler {
 	r.Get("/registries", a.listRegistries)
 	r.Post("/custom-fields", a.createCustomField)
 	r.Post("/drivers", a.createDriver)
+	r.Put("/drivers/{id}", a.updateDriver)
+	r.Delete("/drivers/{id}", a.deleteDriver)
 	r.Post("/comm-templates", a.createCommTemplate)
 	r.Post("/comm-templates/{id}/send", a.sendCommTemplate)
 	r.Post("/upload-jobs/import", a.importUpload)
@@ -1070,19 +1072,45 @@ func (a *API) createDriver(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var request struct {
-		DriverRecord
-		UnitID string `json:"unit_id"`
-	}
-	if !decodeJSON(w, r, &request) {
+	var in DriverInput
+	if !decodeJSON(w, r, &in) {
 		return
 	}
-	out, err := a.svc.CreateDriver(r.Context(), p.Scope, request.DriverRecord, request.UnitID)
+	out, err := a.svc.CreateDriverWithCPF(r.Context(), p.Scope, in)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, out)
+}
+
+func (a *API) updateDriver(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in DriverInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.UpdateDriver(r.Context(), p.Scope, chi.URLParam(r, "id"), in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) deleteDriver(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	if err := a.svc.DeleteDriver(r.Context(), p.Scope, chi.URLParam(r, "id")); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (a *API) createCommTemplate(w http.ResponseWriter, r *http.Request) {

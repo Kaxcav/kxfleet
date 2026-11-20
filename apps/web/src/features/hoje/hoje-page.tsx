@@ -11,8 +11,8 @@ import { ErrorState, formatDateTime, FreshnessWarning, PageHeader, PageSkeleton 
 import { invalidateOrders } from "../modulos/os/os-data";
 import { isNcWorkOrderConflict, NC_WORK_ORDER_CONFLICT_MESSAGE, ncWorkOrderTitle } from "../nc/nc-logic";
 import { formatAlertInlineSummary } from "../alertas/alert-format";
-import { AttentionQueue } from "./attention-queue";
-import { checklistsTodaySuffix } from "./hoje-format";
+import { AttentionQueue, type AttentionQueueItem } from "./attention-queue";
+import { checklistsTodaySuffix, resolveAttentionChecklistTarget } from "./hoje-format";
 import { RecentChecklists } from "./recent-checklists";
 
 async function openNonconformityOf(item: AttentionListItem): Promise<Nonconformity> {
@@ -117,12 +117,16 @@ export function HojePage() {
   }
   const data: Today = query.data;
   const { summary } = data;
-  const openChecklist = (item: AttentionListItem) =>
-    void navigate({
-      to: "/checklists",
-      search: (previous) => ({ ...previous, vehicle_id: item.vehicle.id, result: undefined, period: "today", from: undefined, to: undefined }),
-    });
-  const onAction = (item: AttentionListItem, type: AttentionAction, reason?: string) => {
+  const openChecklist = (item: AttentionQueueItem) => {
+    const target = resolveAttentionChecklistTarget(item);
+    const preserveScope = (previous: AppSearch): AppSearch => ({ tenant: previous.tenant, unit: previous.unit });
+    if (target.to === "/checklists/$id") {
+      void navigate({ to: "/checklists/$id", params: target.params, search: preserveScope });
+      return;
+    }
+    void navigate({ to: "/veiculos/$id", params: target.params, search: preserveScope });
+  };
+  const onAction = (item: AttentionQueueItem, type: AttentionAction, reason?: string) => {
     if (type === "open_checklist") openChecklist(item);
     else action.mutate({ item, type, reason });
   };

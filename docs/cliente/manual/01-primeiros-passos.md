@@ -45,7 +45,7 @@ Na barra superior você controla o contexto da tela aberta:
 
 1. Para filtrar os dados por unidade nas telas que aceitam recorte por filial, clique em **Todas as filiais** e escolha a filial desejada.
 2. Nas telas com filtro de tempo, clique no seletor de período para alternar entre **Hoje**, **Últimos 7 dias**, **Últimos 30 dias** e **Este mês**.
-3. Clique em **Buscar placa ou tela** (ou pressione Ctrl+K no teclado) para saltar para qualquer item do menu ou pesquisar uma placa.
+3. Clique em **Buscar placa ou tela** (ou pressione Ctrl+K no teclado) e digite o nome de uma tela, com ou sem acento, para saltar para ela: aparecem os itens do menu e as telas de **Configurações e cadastros** que o seu perfil pode abrir (por exemplo **Usuários**, **Formulários** ou **Central de controle**). Se nenhuma tela tiver esse nome, a janela mostra **Nenhuma tela com esse nome. Aperte Enter para buscar um ativo com esse texto.** e o Enter pesquisa o texto como placa.
 4. Acompanhe o indicador **ao vivo** (que mostra há quantos segundos os dados foram atualizados ou avisa **reconectando** se a conexão oscilar).
 5. Clique no sino de **Notificações** (o número no sino soma as mensagens internas não lidas dos robôs e os alertas abertos): na seção **Mensagens dos robôs**, veja os avisos internos enviados por robôs e clique em **Marcar como lida** para arquivar cada um; na seção **Alertas abertos**, veja até cinco alertas em aberto e use **Ver todos os alertas** para abrir a lista completa.
 6. Clique no botão de tema (**Ativar tema claro** ou **Ativar tema escuro**) para alternar as cores da tela.
@@ -73,7 +73,7 @@ No topo da tela **Início**, cinco quadros numéricos funcionam como atalhos dir
 
 Logo abaixo dos números ficam três listas operacionais:
 
-1. No quadro **Ativos que precisam de ação agora**, confira a placa, a situação, a nota de **Saúde do ativo** e o motivo do alerta. Clique em **Abrir checklist** para ver as vistorias do veículo, em **Criar O.S.** para abrir uma ordem de serviço a partir da não conformidade aberta, ou em **Bloquear** (preenchendo o **Motivo do bloqueio** e confirmando em **Bloquear ativo**; se o veículo já estiver bloqueado, o botão muda para **Liberar** e pede confirmação em **Liberar ativo**).
+1. No quadro **Ativos que precisam de ação agora**, confira a placa, a situação, a nota de **Saúde do ativo** e o motivo do alerta. Clique em **Abrir checklist** para abrir o checklist mais recente do veículo que tem não conformidade aberta (sem não conformidade aberta, abre a ficha do ativo), em **Criar O.S.** para abrir uma ordem de serviço a partir da não conformidade aberta, ou em **Bloquear** (preenchendo o **Motivo do bloqueio** e confirmando em **Bloquear ativo**; se o veículo já estiver bloqueado, o botão muda para **Liberar** e pede confirmação em **Liberar ativo**).
 2. No quadro **Checklists recentes**, clique sobre qualquer linha para abrir o resultado daquela vistoria, ou clique em **Ver todos** para ir à lista completa em **Dados da operação**.
 3. No quadro **Alertas abertos**, confira a regra disparada e a comparação entre o valor de hoje e a média normal. Clique em **Marcar como visto** para registrar ciência ou em **Ver todos os alertas** para abrir a tela **Alertas**.
 

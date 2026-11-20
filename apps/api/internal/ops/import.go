@@ -243,7 +243,11 @@ func (s *Service) ImportRegistry(ctx context.Context, scope kxdb.Scope, entity, 
 			}
 			if _, err := sp.Exec(ctx, insertSQL, args...); err != nil {
 				_ = sp.Rollback(ctx)
-				rowErrors = append(rowErrors, RowError{Line: lineNo, Message: mapWriteError(err).Error()})
+				mappedErr := mapWriteError(err)
+				if entity == "drivers" {
+					mappedErr = mapDriverWriteError(err)
+				}
+				rowErrors = append(rowErrors, RowError{Line: lineNo, Message: mappedErr.Error()})
 				continue
 			}
 			if err := sp.Commit(ctx); err != nil {
@@ -285,7 +289,22 @@ func (s *Service) prepareDriverImportRow(ctx context.Context, tx pgx.Tx, scope k
 		return "", nil, "nome é obrigatório", nil
 	}
 
-	cpfMasked := maskCPF(cell(idx, row, "cpf", "cpf_masked"))
+	cpfDigits, cpfMasked, cpfErr := NormalizeDriverCPF(cell(idx, row, "cpf", "cpf_masked"))
+	if cpfErr != nil {
+		return "", nil, cpfErr.Error(), nil
+	}
+	cpfHash := HashDriverCPF(s.fieldKey, scope.TenantID, cpfDigits)
+
+	var dupCPF bool
+	if err := tx.QueryRow(ctx, `select exists (select 1 from drivers where tenant_id = $1::uuid and cpf_hash = $2)`,
+		scope.TenantID.String(), cpfHash,
+	).Scan(&dupCPF); err != nil {
+		return "", nil, "", err
+	}
+	if dupCPF {
+		return "", nil, msgDuplicateDriverCPF, nil
+	}
+
 	cnhNumber := cell(idx, row, "cnh_numero", "cnh", "cnh_number")
 	cnhCategory := strings.ToUpper(cell(idx, row, "cnh_categoria", "categoria", "cnh_category"))
 
@@ -309,11 +328,12 @@ func (s *Service) prepareDriverImportRow(ctx context.Context, tx pgx.Tx, scope k
 	}
 
 	phone := cell(idx, row, "telefone", "phone", "celular")
-	query := `insert into drivers (tenant_id, name, cpf_masked, cnh_number, cnh_category, cnh_expires_at, unit_id, phone, status, score) values ($1::uuid,$2,$3,$4,$5,nullif($6,'')::date,$7,$8,$9,100)`
+	query := `insert into drivers (tenant_id, name, cpf_masked, cpf_hash, cnh_number, cnh_category, cnh_expires_at, unit_id, phone, status, score) values ($1::uuid,$2,$3,$4,$5,$6,nullif($7,'')::date,$8,$9,$10,100)`
 	args := []any{
 		scope.TenantID.String(),
 		name,
 		cpfMasked,
+		cpfHash,
 		cnhNumber,
 		cnhCategory,
 		cnhExpiresAt,

@@ -5,7 +5,7 @@ import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, S
 import { api } from "../../lib/api";
 import { unwrap } from "../shared/api";
 import { friendlyError } from "../shared/errors";
-import { BUCKET_LABELS, buildSeriesQuery, seriesLabel, type ListFilters, type Period, type SeriesBucket } from "./checklist-list";
+import { BUCKET_LABELS, buildSeriesQuery, seriesFilterNotice, seriesLabel, type ListFilters, type Period, type SeriesBucket } from "./checklist-list";
 
 interface SeriesChartProps {
   tenantId: string;
@@ -23,6 +23,7 @@ interface SeriesChartProps {
  */
 export function ChecklistSeriesChart({ tenantId, filters, period, timeZone, bucket, onBucketChange }: SeriesChartProps) {
   const params = buildSeriesQuery(filters, period, timeZone, bucket);
+  const notice = seriesFilterNotice(filters);
   const query = useQuery({
     queryKey: ["checklists-series", tenantId, params],
     queryFn: () => unwrap(api.GET("/checklists/series", { params: { query: params } })),
@@ -47,6 +48,11 @@ export function ChecklistSeriesChart({ tenantId, filters, period, timeZone, buck
           </Select>
         </div>
       </div>
+      {notice ? (
+        <p role="status" className="mt-2 text-xs text-muted-foreground">
+          {notice}
+        </p>
+      ) : null}
       <div className="mt-3 h-64">
         {query.isPending ? <Skeleton className="h-full w-full" /> : query.error ? (
           <p className="flex h-full items-center justify-center text-sm text-muted-foreground">Não foi possível montar o gráfico agora. {friendlyError(query.error, { keepDetail: true })} A tabela abaixo continua disponível.</p>

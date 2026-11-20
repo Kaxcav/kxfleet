@@ -114,17 +114,22 @@ export function IntegracoesPage() {
               <TableHead>Eventos</TableHead>
               <TableHead>Última entrega</TableHead>
               <TableHead>Ligada</TableHead>
-              <TableHead><span className="sr-only">Ações</span></TableHead>
+              <TableHead className="sticky right-0 z-10 bg-background shadow-[-1px_0_0_0_var(--border)]"><span className="sr-only">Ações</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {(items as ExtendedIntegration[]).map((item) => {
               const last = lastDeliverySummary(item, formatDateTime);
+              const summary = eventsSummary(item.events, events);
               return (
-                <TableRow key={item.id}>
+                <TableRow key={item.id} className="group">
                   <TableCell className="font-medium">{item.name}</TableCell>
-                  <TableCell className="max-w-64 truncate font-mono text-xs" title={item.url}>{item.url}</TableCell>
-                  <TableCell className="max-w-64 text-sm">{eventsSummary(item.events, events)}</TableCell>
+                  <TableCell className="font-mono text-xs">
+                    <span className="block max-w-48 truncate 2xl:max-w-64" title={item.url}>{item.url}</span>
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    <span className="block max-w-48 truncate 2xl:max-w-64" title={summary}>{summary}</span>
+                  </TableCell>
                   <TableCell className="text-sm">
                     {last ? (
                       <div className="space-y-1">
@@ -136,7 +141,7 @@ export function IntegracoesPage() {
                   <TableCell>
                     <Switch aria-label={`Integração ${item.name} ligada`} checked={item.enabled} disabled={!canEdit || toggle.isPending} onCheckedChange={() => toggle.mutate(item)} />
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-right">
+                  <TableCell className="sticky right-0 z-10 bg-background whitespace-nowrap text-right shadow-[-1px_0_0_0_var(--border)] group-hover:bg-muted">
                     <Button type="button" variant="ghost" size="sm" onClick={() => setHistoryOf(item)}><History className="size-4" aria-hidden="true" />Histórico</Button>
                     {canEdit ? (
                       <>

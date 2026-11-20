@@ -6,6 +6,7 @@ import (
 )
 
 const (
+	msgInvalidCPF   = "CPF inválido. Confira os 11 dígitos."
 	msgInvalidCNPJ  = "CNPJ inválido. Confira os 14 dígitos."
 	msgInvalidPhone = "Informe um telefone com DDD, por exemplo (11) 91234-5678."
 	msgInvalidUF    = "UF inválida. Escolha uma das 27 siglas de estado."
@@ -32,6 +33,75 @@ func ValidateUF(raw string, required bool) (string, error) {
 		return "", friendly(msgInvalidUF)
 	}
 	return uf, nil
+}
+
+// ValidateCPF confere os 11 dígitos e os dois dígitos verificadores reais do CPF,
+// recusando também sequências de 11 dígitos iguais (como 111.111.111-11).
+func ValidateCPF(raw string, required bool) error {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		if required {
+			return friendly(msgInvalidCPF)
+		}
+		return nil
+	}
+	if !isValidCPF(trimmed) {
+		return friendly(msgInvalidCPF)
+	}
+	return nil
+}
+
+func isValidCPF(trimmed string) bool {
+	var digits [11]int
+	n := 0
+	for _, r := range trimmed {
+		switch {
+		case r >= '0' && r <= '9':
+			if n >= 11 {
+				return false
+			}
+			digits[n] = int(r - '0')
+			n++
+		case r == '.' || r == '-':
+		default:
+			return false
+		}
+	}
+	if n != 11 {
+		return false
+	}
+	allSame := true
+	for i := 1; i < 11; i++ {
+		if digits[i] != digits[0] {
+			allSame = false
+			break
+		}
+	}
+	if allSame {
+		return false
+	}
+
+	sum1 := 0
+	for i := 0; i < 9; i++ {
+		sum1 += digits[i] * (10 - i)
+	}
+	dv1 := 0
+	if rem := sum1 % 11; rem >= 2 {
+		dv1 = 11 - rem
+	}
+	if digits[9] != dv1 {
+		return false
+	}
+
+	sum2 := 0
+	for i := 0; i < 10; i++ {
+		sum2 += digits[i] * (11 - i)
+	}
+	dv2 := 0
+	if rem := sum2 % 11; rem >= 2 {
+		dv2 = 11 - rem
+	}
+	return digits[10] == dv2
 }
 
 // ValidateCNPJ confere os 14 dígitos e os dois dígitos verificadores reais do CNPJ.

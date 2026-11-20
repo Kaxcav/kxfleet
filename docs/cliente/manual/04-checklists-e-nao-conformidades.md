@@ -14,7 +14,7 @@ No menu lateral, clique em **Dados da operação**. A tela **Checklists realizad
 
 > **Atenção.** O aplicativo de celular não foi validado em aparelho físico neste ambiente. Para demonstrações ou vistorias feitas por terceiros sem aplicativo instalado, utilize o preenchimento por link gerado em **Configurações → Formulários**.
 
-Acima da tabela, o gráfico **Checklists realizados** (**Quantidade realizada**) compara duas linhas ao longo do período selecionado: **Checklists realizados** e **Com problemas apontados**. No seletor **Agrupar por**, no canto superior direito do gráfico, você pode alternar a consolidação entre **Diário**, **Semanal** e **Mensal**.
+Acima da tabela, o gráfico **Checklists realizados** (**Quantidade realizada**) compara duas linhas ao longo do período selecionado: **Checklists realizados** e **Com problemas apontados**. No seletor **Agrupar por**, no canto superior direito do gráfico, você pode alternar a consolidação entre **Diário**, **Semanal** e **Mensal**. O gráfico segue os mesmos filtros da tabela (filial, ativo, vistoriador, resultado, formulário, origem, questão e problemas apontados); só o filtro de quem respondeu pelo link vale apenas para a tabela, e nesse caso o gráfico mostra o aviso **O gráfico não considera o filtro de quem respondeu pelo link.**
 
 A tabela principal apresenta dez colunas para cada vistoria:
 
@@ -154,7 +154,7 @@ A grade **Controle de não conformidades** exibe as colunas **Selecionar**, **Se
 1. Para concluir uma não conformidade que está **Aberta** ou **Em andamento**, clique em **Resolver** na coluna **Ações** da linha (ou marque várias linhas na coluna **Selecionar** e clique em **Resolver** na barra em lote).
 2. Na janela de confirmação, preencha o campo obrigatório **Como foi resolvida?** e clique em **Marcar como resolvida** (o texto informado fica gravado na não conformidade e no histórico).
 3. Para descartar uma ou mais não conformidades que foram apontadas por engano ou não exigem manutenção, marque os itens desejados (que devem estar na situação **Aberta**) na coluna **Selecionar** ou clique em **Marcar todas**.
-4. Na barra de ações em lote que surge acima da tabela, clique em **Descartar com motivo**.
+4. Na barra de ações em lote que fica fixa no rodapé da tela enquanto houver linha marcada (com o número de selecionadas, **Criar O.S.**, **Resolver**, **Descartar com motivo** e **Limpar seleção**), clique em **Descartar com motivo**.
 5. Digite a justificativa no campo **Motivo do descarte** e clique em **Descartar**.
 
 > **Atenção.** Não é possível descartar uma não conformidade que já esteja **Em andamento**. Depois que um item muda para **Resolvida** ou **Descartada**, o encerramento é definitivo e fica gravado no histórico.

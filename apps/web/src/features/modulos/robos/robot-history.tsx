@@ -50,20 +50,20 @@ export function RobotHistory({ robots, robotId, onRobotIdChange }: { robots: Rob
             <TableHeader>
               <TableRow>
                 <TableHead>ID</TableHead><TableHead>Título</TableHead><TableHead>Gatilho</TableHead><TableHead>Etapas</TableHead>
-                <TableHead>Situações</TableHead><TableHead>Data de execução</TableHead><TableHead>Resposta</TableHead><TableHead><span className="sr-only">Ações</span></TableHead>
+                <TableHead>Situações</TableHead><TableHead>Data de execução</TableHead><TableHead>Resposta</TableHead><TableHead className="sticky right-0 z-10 bg-background shadow-[-1px_0_0_0_var(--border)]"><span className="sr-only">Ações</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {result.data.items.map((a: RobotActivity) => (
-                <TableRow key={a.id}>
+                <TableRow key={a.id} className="group">
                   <TableCell>{a.seq}</TableCell>
-                  <TableCell className="font-medium">{a.title}</TableCell>
+                  <TableCell className="font-medium"><span className="block max-w-48 truncate md:max-w-64" title={a.title}>{a.title}</span></TableCell>
                   <TableCell>{a.trigger_label}</TableCell>
                   <TableCell>{a.steps_total}</TableCell>
                   <TableCell><Badge variant={statusVariant(a.status)}>{a.status_label || statusLabel(a.status)}</Badge></TableCell>
                   <TableCell>{formatDateTime(a.executed_at)}</TableCell>
-                  <TableCell className="max-w-xs truncate" title={a.response}>{a.response || "-"}</TableCell>
-                  <TableCell><Button size="sm" variant="outline" onClick={() => setOpenId(a.id)} aria-label={`Ver atividade ${a.seq}`}>Ver atividade</Button></TableCell>
+                  <TableCell><span className="block max-w-48 truncate md:max-w-xs" title={a.response}>{a.response || "-"}</span></TableCell>
+                  <TableCell className="sticky right-0 z-10 bg-background shadow-[-1px_0_0_0_var(--border)] group-hover:bg-muted"><Button size="sm" variant="outline" onClick={() => setOpenId(a.id)} aria-label={`Ver atividade ${a.seq}`}>Ver atividade</Button></TableCell>
                 </TableRow>
               ))}
             </TableBody>

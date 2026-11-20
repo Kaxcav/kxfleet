@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { CalendarDays, ChevronRight, MapPin, Menu, Moon, Search, Sun } from "lucide-react";
@@ -18,14 +18,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "ui";
+import { useAccess } from "../../lib/access-projection";
 import type { Bootstrap } from "../../lib/api";
 import { applyBranding } from "../../lib/branding";
 import { useTheme } from "../theme";
 import type { StreamStatus } from "../../lib/sse";
-import { footerNavigation, pageTitleFor } from "./navigation";
+import { pageTitleFor } from "./navigation";
+import { QUICK_SEARCH_EMPTY_TEXT, buildQuickSearchItems, filterQuickSearchItems, type QuickSearchItem } from "./quick-search";
 import { filtersForPath } from "./topbar-filters";
 import { NotificationBell } from "./notification-bell";
-import { useVisibleNavigation } from "./use-visible-navigation";
 import type { AppSearch } from "../../features/shared/search";
 
 interface TopbarProps {
@@ -46,11 +47,16 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
-  const visibleNavigation = useVisibleNavigation();
+  const { modules, isAdmin } = useAccess();
   const { theme, toggleTheme } = useTheme();
   const [commandOpen, setCommandOpen] = useState(false);
   const [query, setQuery] = useState("");
   const filters = filtersForPath(location.pathname);
+  const quickItems = useMemo(() => buildQuickSearchItems({ modules, isAdmin }), [modules, isAdmin]);
+  const matchedItems = useMemo(() => filterQuickSearchItems(quickItems, query), [quickItems, query]);
+  const menuMatches = useMemo(() => matchedItems.filter((item) => item.group === "menu"), [matchedItems]);
+  const subMatches = useMemo(() => matchedItems.filter((item) => item.group === "subtelas"), [matchedItems]);
+  const trimmedQuery = query.trim();
 
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
@@ -66,10 +72,19 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
   const updateSearch = (patch: Partial<AppSearch>) => {
     void navigate({ to: ".", search: (previous: AppSearch) => ({ ...previous, ...patch }) });
   };
+  const selectScreen = (item: QuickSearchItem) => {
+    setCommandOpen(false);
+    setQuery("");
+    void navigate({
+      to: item.to,
+      search: (previous: AppSearch) => (item.tab ? { ...previous, tab: item.tab } : { ...previous, tab: undefined }),
+    });
+  };
   const runSearch = () => {
     const value = query.trim();
     if (!value) return;
     setCommandOpen(false);
+    setQuery("");
     void navigate({ to: "/veiculos", search: (previous: AppSearch) => ({ ...previous, q: value }) });
   };
 
@@ -243,7 +258,10 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
 
       <CommandDialog
         open={commandOpen}
-        onOpenChange={setCommandOpen}
+        onOpenChange={(open) => {
+          setCommandOpen(open);
+          if (!open) setQuery("");
+        }}
         title="Buscar"
         description="Digite a placa de um veículo ou o nome de uma tela."
       >
@@ -251,28 +269,44 @@ export function Topbar({ bootstrap, search, stream, onOpenMenu }: TopbarProps) {
           value={query}
           onValueChange={setQuery}
           onKeyDown={(event) => {
-            if (event.key === "Enter") runSearch();
+            if (event.key === "Enter" && matchedItems.length === 0) {
+              event.preventDefault();
+              runSearch();
+            }
           }}
           placeholder="Placa ou nome da tela"
           aria-label="Buscar placa ou tela"
         />
         <CommandList>
-          <CommandEmpty>Aperte Enter para buscar este ativo.</CommandEmpty>
-          <CommandGroup heading="Ir para a tela">
-            {[...visibleNavigation.flatMap((group) => group.items), ...footerNavigation].map((item) => (
-              <CommandItem
-                key={item.to}
-                value={`${item.label} ${item.to}`}
-                onSelect={() => {
-                  setCommandOpen(false);
-                  void navigate({ to: item.to, search: (previous: AppSearch) => previous });
-                }}
-              >
-                <item.icon aria-hidden="true" />
-                {item.label}
-              </CommandItem>
-            ))}
-          </CommandGroup>
+          <CommandEmpty>{QUICK_SEARCH_EMPTY_TEXT}</CommandEmpty>
+          {menuMatches.length > 0 ? (
+            <CommandGroup heading="Ir para a tela">
+              {menuMatches.map((item) => (
+                <CommandItem
+                  key={item.id}
+                  value={trimmedQuery ? `${item.searchValue} ${trimmedQuery}` : item.searchValue}
+                  onSelect={() => selectScreen(item)}
+                >
+                  <item.icon aria-hidden="true" />
+                  {item.label}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ) : null}
+          {subMatches.length > 0 ? (
+            <CommandGroup heading="Configurações e cadastros">
+              {subMatches.map((item) => (
+                <CommandItem
+                  key={item.id}
+                  value={trimmedQuery ? `${item.searchValue} ${trimmedQuery}` : item.searchValue}
+                  onSelect={() => selectScreen(item)}
+                >
+                  <item.icon aria-hidden="true" />
+                  {item.label}
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ) : null}
         </CommandList>
       </CommandDialog>
     </header>

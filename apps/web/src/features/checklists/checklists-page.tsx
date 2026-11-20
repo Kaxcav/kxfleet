@@ -375,10 +375,14 @@ export function ChecklistsPage() {
                         {shortCode(item.id)}
                       </button>
                     </TableCell>
-                    <TableCell className="font-medium">{orMissing(item.template_name)}</TableCell>
+                    <TableCell className="font-medium">
+                      <span className="block max-w-48 truncate 2xl:max-w-64" title={item.template_name}>{orMissing(item.template_name)}</span>
+                    </TableCell>
                     <TableCell className="whitespace-nowrap">{formatDateTime(item.completed_at)}</TableCell>
                     <TableCell className="whitespace-nowrap">{item.synced_at ? formatDateTime(item.synced_at) : MISSING_VALUE}</TableCell>
-                    <TableCell className="max-w-56 truncate" title={item.address}>{orMissing(item.address)}</TableCell>
+                    <TableCell>
+                      <span className="block max-w-44 truncate 2xl:max-w-56" title={item.address}>{orMissing(item.address)}</span>
+                    </TableCell>
                     <TableCell>{orMissing(item.unit_name)}</TableCell>
                     <TableCell><ResponsibleCell item={item} /></TableCell>
                     <TableCell className="font-mono">{orMissing(item.vehicle_plate)}</TableCell>

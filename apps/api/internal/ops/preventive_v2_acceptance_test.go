@@ -113,7 +113,10 @@ func TestPreventiveV2Acceptance(t *testing.T) {
 	ctx := context.Background()
 	f := newPrevFixture(t)
 	svc := f.env.svc
-	today := time.Now().UTC().Format("2006-01-02")
+	// "hoje" no fuso da empresa (o servidor grava a data local; em UTC o dia vira às 21h de Brasília)
+	saoPaulo, err := time.LoadLocation("America/Sao_Paulo")
+	require.NoError(t, err)
+	today := time.Now().In(saoPaulo).Format("2006-01-02")
 
 	var planP ops.PlanDetail
 	t.Run("plano: validação, criação com apontamentos e peças", func(t *testing.T) {

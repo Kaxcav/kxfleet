@@ -8,20 +8,17 @@ import {
   KpiTile, Label, Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsContent, TabsList, TabsTrigger,
 } from "ui";
-import { api } from "../../lib/api";
 import { opsApi, type CommTemplate, type CustomFieldDef, type ImportEntity, type ImportResult } from "../../lib/ops-api";
-import { unwrap } from "../shared/api";
 import { downloadFile } from "../shared/download";
 import { UserError } from "../shared/errors";
 import { plural } from "../shared/labels";
 import { notify } from "../shared/notify";
-import { ErrorState, formatDate, formatDateTime, PageSkeleton } from "../shared/states";
-import { CADASTROS_TAB_INFO, CNH_CATEGORIES, FIELD_TYPE_LABELS, IMPORT_ENTITY_LABELS, tabFromSearch, TRIGGER_OPTIONS, triggerLabel, type CadastrosTab } from "./cadastros-utils";
+import { ErrorState, formatDateTime, PageSkeleton } from "../shared/states";
+import { CADASTROS_TAB_INFO, FIELD_TYPE_LABELS, IMPORT_ENTITY_LABELS, tabFromSearch, TRIGGER_OPTIONS, triggerLabel, type CadastrosTab } from "./cadastros-utils";
+import { registriesQueryKey, type RegistriesData } from "./condutores/condutores-api";
+import { CondutoresSection } from "./condutores/condutores-section";
+import { DriverFormDialog } from "./condutores/driver-dialog";
 import { ModuleHeader } from "./module-page";
-
-const registriesQueryKey = ["ops", "registries"] as const;
-type RegistriesData = Awaited<ReturnType<typeof opsApi.listRegistries>>;
-type DriverCategory = string;
 
 const entityLabels: Record<CustomFieldDef["entity"], string> = {
   vehicle: "Ativos",
@@ -35,85 +32,10 @@ const fieldTypeLabels: Record<"TEXT" | "NUMERIC" | "CURRENCY" | "SINGLE_CHOICE",
   CURRENCY: "Moeda",
   SINGLE_CHOICE: "Escolha única",
 };
-const driverStatusLabels = { active: "Ativo", blocked: "Bloqueado", inactive: "Inativo" } as const;
 const textareaClassName = "min-h-28 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30";
-
-function formatCpfInput(value: string): string {
-  const digits = value.replace(/\D/g, "").slice(0, 11);
-  if (digits.length <= 3) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
-  if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
-  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
-}
-
-function maskCpf(value: string): string {
-  const digits = value.replace(/\D/g, "");
-  return `***.${digits.slice(3, 6)}.${digits.slice(6, 9)}-**`;
-}
 
 function slugify(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-}
-
-function DriverDialog({ onClose }: { onClose(): void }) {
-  const queryClient = useQueryClient();
-  const [validation, setValidation] = useState("");
-  const [form, setForm] = useState({ name: "", cpf: "", cnh_number: "", cnh_category: "AE" as DriverCategory, cnh_expires_at: "", unitId: "none", phone: "" });
-  const unitsQuery = useQuery({ queryKey: ["cadastros-units"], queryFn: () => unwrap(api.GET("/units", { params: { query: { limit: 100 } } })) });
-  const units = unitsQuery.data?.items ?? [];
-  const create = useMutation({
-    mutationFn: (payload: Parameters<typeof opsApi.createDriver>[0]) => opsApi.createDriver(payload),
-    onSuccess: (driver) => {
-      queryClient.setQueryData<RegistriesData>(registriesQueryKey, (current) => current ? { ...current, drivers: [driver, ...current.drivers] } : current);
-      notify.success(`Condutor ${driver.name} cadastrado.`);
-      onClose();
-    },
-    onError: (error) => notify.error(error, "Não foi possível cadastrar o condutor."),
-  });
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (form.cpf.replace(/\D/g, "").length !== 11) {
-      setValidation("Informe os 11 dígitos do CPF.");
-      return;
-    }
-    if (form.cnh_number.length !== 11) {
-      setValidation("Informe os 11 dígitos da CNH.");
-      return;
-    }
-    setValidation("");
-    create.mutate({
-      name: form.name.trim(),
-      cpf_masked: maskCpf(form.cpf),
-      cnh_number: form.cnh_number,
-      cnh_category: form.cnh_category,
-      cnh_expires_at: form.cnh_expires_at,
-      unit_id: form.unitId === "none" ? undefined : form.unitId,
-      phone: form.phone.trim() || undefined,
-    });
-  };
-
-  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-      <DialogHeader><DialogTitle>Novo condutor</DialogTitle><DialogDescription>Cadastre o condutor e a habilitação (CNH) dele. O CPF é guardado protegido.</DialogDescription></DialogHeader>
-      <form className="space-y-4" onSubmit={submit}>
-        {validation ? <p className="text-sm text-status-fail" role="alert">{validation}</p> : null}
-        <div><Label htmlFor="new-driver-name">Nome completo</Label><Input id="new-driver-name" className="mt-2" required value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} /></div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div><Label htmlFor="new-driver-cpf">CPF</Label><Input id="new-driver-cpf" className="mt-2 font-mono" required inputMode="numeric" autoComplete="off" maxLength={14} placeholder="000.000.000-00" value={form.cpf} onChange={(event) => setForm((current) => ({ ...current, cpf: formatCpfInput(event.target.value) }))} /><p className="mt-1 text-xs text-muted-foreground">Depois de salvo, só aparecem alguns dígitos.</p></div>
-          <div><Label htmlFor="new-driver-cnh">CNH</Label><Input id="new-driver-cnh" className="mt-2 font-mono" required inputMode="numeric" minLength={11} maxLength={11} pattern="[0-9]{11}" value={form.cnh_number} onChange={(event) => setForm((current) => ({ ...current, cnh_number: event.target.value.replace(/\D/g, "").slice(0, 11) }))} /></div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div><Label htmlFor="new-driver-category">Categoria da CNH</Label><Select value={form.cnh_category} onValueChange={(cnh_category) => setForm((current) => ({ ...current, cnh_category: cnh_category as DriverCategory }))}><SelectTrigger id="new-driver-category" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent>{CNH_CATEGORIES.map((category) => <SelectItem key={category} value={category}>{category}</SelectItem>)}</SelectContent></Select></div>
-          <div><Label htmlFor="new-driver-expiry">Validade da CNH</Label><Input id="new-driver-expiry" className="mt-2" required type="date" value={form.cnh_expires_at} onChange={(event) => setForm((current) => ({ ...current, cnh_expires_at: event.target.value }))} /></div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div><Label htmlFor="new-driver-unit">Filial</Label><Select value={form.unitId} onValueChange={(unitId) => setForm((current) => ({ ...current, unitId }))}><SelectTrigger id="new-driver-unit" className="mt-2 w-full"><SelectValue placeholder="Selecione a filial" /></SelectTrigger><SelectContent><SelectItem value="none">Sem filial</SelectItem>{units.map((unit) => <SelectItem key={unit.id} value={unit.id}>{unit.name}</SelectItem>)}</SelectContent></Select></div>
-          <div><Label htmlFor="new-driver-phone">Telefone</Label><Input id="new-driver-phone" className="mt-2" type="tel" placeholder="(11) 99999-0000" value={form.phone} onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} /></div>
-        </div>
-        <DialogFooter><Button type="button" variant="outline" onClick={onClose}>Cancelar</Button><Button type="submit" disabled={create.isPending}><Plus aria-hidden="true" />{create.isPending ? "Cadastrando…" : "Cadastrar condutor"}</Button></DialogFooter>
-      </form>
-    </DialogContent>
-  </Dialog>;
 }
 
 function CustomFieldDialog({ onClose }: { onClose(): void }) {
@@ -568,10 +490,7 @@ export function CadastrosAvancadosPage() {
       </TabsList>
 
       <TabsContent value="drivers" className="mt-4">
-        <Card>
-          <CardHeader><div className="flex flex-wrap items-start justify-between gap-3"><div><CardTitle className="flex items-center gap-2"><UsersRound className="size-5" aria-hidden="true" />Condutores</CardTitle><CardDescription className="mt-2">Habilitação (CNH), nota de segurança e checklists realizados de cada condutor.</CardDescription></div><Button variant="outline" onClick={() => setDriverDialogOpen(true)}><Plus aria-hidden="true" />Novo condutor</Button></div></CardHeader>
-          <CardContent>{drivers.length === 0 ? <EmptyState icon={UsersRound} title="Nenhum condutor cadastrado" description="Cadastre o primeiro condutor para acompanhar a CNH e a nota de segurança." action={<Button onClick={() => setDriverDialogOpen(true)}><Plus aria-hidden="true" />Novo condutor</Button>} /> : <Table><TableHeader><TableRow><TableHead>Nome</TableHead><TableHead>CPF</TableHead><TableHead>CNH</TableHead><TableHead>Categoria</TableHead><TableHead>Validade da CNH</TableHead><TableHead>Nota de segurança</TableHead><TableHead>Checklists realizados</TableHead><TableHead>Situação</TableHead></TableRow></TableHeader><TableBody>{drivers.map((driver) => <TableRow key={driver.id}><TableCell><strong>{driver.name}</strong><span className="block text-xs text-muted-foreground">{driver.unit_name}</span></TableCell><TableCell className="font-mono text-xs">{driver.cpf_masked}</TableCell><TableCell className="font-mono text-xs">{driver.cnh_number}</TableCell><TableCell><Badge variant="outline">{driver.cnh_category}</Badge></TableCell><TableCell><time dateTime={driver.cnh_expires_at}>{formatDate(driver.cnh_expires_at)}</time></TableCell><TableCell><Badge variant={driver.score >= 90 ? "secondary" : driver.score >= 80 ? "outline" : "destructive"}>{driver.score}/100</Badge></TableCell><TableCell className="font-mono tabular-nums">{driver.inspections_count}</TableCell><TableCell><Badge variant={driver.status === "active" ? "secondary" : driver.status === "blocked" ? "destructive" : "outline"}>{driverStatusLabels[driver.status]}</Badge></TableCell></TableRow>)}</TableBody></Table>}</CardContent>
-        </Card>
+        <CondutoresSection drivers={drivers} onNewDriver={() => setDriverDialogOpen(true)} />
       </TabsContent>
 
       <TabsContent value="fields" className="mt-4 space-y-4">
@@ -601,7 +520,7 @@ export function CadastrosAvancadosPage() {
 
       <TabsContent value="links" className="mt-4"><PublicPortalLinks /></TabsContent>
     </Tabs>
-    {driverDialogOpen ? <DriverDialog onClose={() => setDriverDialogOpen(false)} /> : null}
+    {driverDialogOpen ? <DriverFormDialog onClose={() => setDriverDialogOpen(false)} /> : null}
     {fieldDialogOpen ? <CustomFieldDialog onClose={() => setFieldDialogOpen(false)} /> : null}
   </div>;
 }

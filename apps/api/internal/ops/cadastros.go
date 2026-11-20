@@ -64,6 +64,8 @@ func (s *Service) ListDrivers(ctx context.Context, scope kxdb.Scope) ([]DriverRe
 	return items, nil
 }
 
+// CreateDriver mantém compatibilidade com chamadas internas por DriverRecord (sem CPF completo).
+// A rota HTTP POST /drivers usa CreateDriverWithCPF (drivers_cpf.go), que exige e confere os 11 dígitos.
 func (s *Service) CreateDriver(ctx context.Context, scope kxdb.Scope, in DriverRecord, unitID string) (DriverRecord, error) {
 	if strings.TrimSpace(in.Name) == "" {
 		return DriverRecord{}, validationError("name é obrigatório")
@@ -90,7 +92,7 @@ func (s *Service) CreateDriver(ctx context.Context, scope kxdb.Scope, in DriverR
 			in.CNHExpiresAt, unitID, in.Phone, status, score,
 		).Scan(&id)
 		if err != nil {
-			return mapWriteError(err)
+			return mapDriverWriteError(err)
 		}
 		out, err = scanDriver(tx.QueryRow(ctx, driverSelect+` where d.id = $1::uuid`, id))
 		return err

@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { FilterX, TriangleAlert } from "lucide-react";
 import { Badge, Button, Checkbox, EmptyState, StatusBadge } from "ui";
 import { api } from "../../lib/api";
+import { useEnterpriseStore } from "../../lib/enterprise-lgpd";
 import { dateTimeEnd, dateTimeStart, invalidateBusiness, periodDates, unwrap, useBusinessContext, type Nonconformity } from "../shared/api";
 import { FilterSelect } from "../shared/filters";
 import { ConfirmDialog } from "../shared/confirm-dialog";
@@ -37,6 +38,8 @@ export function NcPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { canOperate } = useOsAccess();
+  const { state: enterpriseState } = useEnterpriseStore();
+  const sidebarCollapsed = enterpriseState.layout.sidebarStyle === "compact" || enterpriseState.layout.sidebarStyle === "floating";
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [dismissOpen, setDismissOpen] = useState(false);
   const [confirming, setConfirming] = useState<{ action: "work_order" | "resolved"; targets: Nonconformity[] } | undefined>();
@@ -114,11 +117,14 @@ export function NcPage() {
   ];
 
   const clearFilters = () => void navigate({ to: "/nao-conformidades", search: (previous) => ({ tenant: previous.tenant, unit: previous.unit, period: previous.period }) });
-    
-  return <div>
+  const hasSelection = canOperate && selectedItems.length > 0;
+  const disableWorkOrder = mutation.isPending || selectedItems.some((item) => !ncCanCreateWorkOrder(item));
+  const disableResolve = mutation.isPending || selectedItems.every((item) => !["open", "in_progress"].includes(item.status));
+  const disableDismiss = mutation.isPending || selectedItems.some((item) => item.status !== "open");
+
+  return <div className={hasSelection ? "pb-28 sm:pb-24" : undefined}>
     <PageHeader title="Não conformidades" description="Trate cada não conformidade ou várias de uma vez, sem perder o vínculo com a evidência do checklist." />
     <div className="mb-4 flex flex-wrap items-center gap-2" data-tour={TOUR.ncFiltros}><FilterSelect id="nc-status" label="Filtrar não conformidade por situação" value={search.status} allLabel="Todas as situações" options={statusOptions} onChange={(status) => void navigate({ to: "/nao-conformidades", search: (previous) => ({ ...previous, status: status as typeof previous.status }) })} /><FilterSelect id="nc-severity" label="Filtrar não conformidade por severidade" value={search.severity} allLabel="Todas as severidades" options={severityOptions} onChange={(severity) => void navigate({ to: "/nao-conformidades", search: (previous) => ({ ...previous, severity: severity as typeof previous.severity }) })} />{search.unit_id ? <Badge variant="secondary">Filial filtrada</Badge> : null}{search.vehicle_id ? <Badge variant="secondary">Ativo filtrado</Badge> : null}{search.nc_category_id ? <Badge variant="secondary">Categoria filtrada</Badge> : null}<Button variant="ghost" size="sm" onClick={clearFilters}><FilterX aria-hidden="true" />Limpar filtros</Button></div>
-    {canOperate && selectedItems.length > 0 ? <div className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3" role="region" aria-label="Ações em lote"><strong className="mr-2 text-sm">{selectedItems.length} {selectedItems.length === 1 ? "selecionada" : "selecionadas"}</strong><Button size="sm" disabled={mutation.isPending || selectedItems.some((item) => !ncCanCreateWorkOrder(item))} onClick={() => ask("work_order", selectedItems)}>Criar O.S.</Button><Button size="sm" variant="outline" disabled={mutation.isPending || selectedItems.every((item) => !["open", "in_progress"].includes(item.status))} onClick={() => ask("resolved", selectedItems)}>Resolver</Button><Button size="sm" variant="outline" disabled={mutation.isPending || selectedItems.some((item) => item.status !== "open")} onClick={() => setDismissOpen(true)}>Descartar com motivo</Button></div> : null}
     {query.isPending ? <PageSkeleton cards={2} /> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : items.length === 0 ? <EmptyState icon={TriangleAlert} title="Nenhuma não conformidade com esses filtros" description="Tente outros filtros ou limpe-os para ver todas as não conformidades." action={<Button onClick={clearFilters}>Limpar filtros</Button>} /> : <>
       <div data-tour={TOUR.ncLista}>
       <EnterpriseExcelGrid
@@ -134,6 +140,52 @@ export function NcPage() {
         extraToolbarActions={canOperate ? <Button size="sm" variant="outline" onClick={() => setSelected(selectedItems.length === items.length ? new Set() : new Set(items.map((item) => item.id)))}>{selectedItems.length === items.length ? "Desmarcar todas" : "Marcar todas"}</Button> : undefined}
       />
       </div></>}
+    {hasSelection ? (
+      <div
+        className={`pointer-events-none fixed inset-x-4 bottom-4 z-40 flex justify-center ${
+          sidebarCollapsed ? "lg:left-20 lg:right-6" : "lg:left-64 lg:right-6"
+        }`}
+      >
+        <div
+          role="region"
+          aria-label="Ações em lote"
+          className="pointer-events-auto flex w-full max-w-4xl flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 bg-card/95 px-4 py-3 shadow-lg backdrop-blur"
+        >
+          <strong className="mr-2 text-sm" role="status" aria-live="polite">
+            {selectedItems.length} {selectedItems.length === 1 ? "selecionada" : "selecionadas"}
+          </strong>
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="inline-flex"
+              title={!mutation.isPending && disableWorkOrder ? "Só não conformidades abertas e ainda sem O.S. podem gerar O.S." : undefined}
+            >
+              <Button type="button" size="sm" disabled={disableWorkOrder} onClick={() => ask("work_order", selectedItems)}>
+                Criar O.S.
+              </Button>
+            </span>
+            <span
+              className="inline-flex"
+              title={!mutation.isPending && disableResolve ? "Selecione pelo menos uma não conformidade aberta ou em andamento." : undefined}
+            >
+              <Button type="button" size="sm" variant="outline" disabled={disableResolve} onClick={() => ask("resolved", selectedItems)}>
+                Resolver
+              </Button>
+            </span>
+            <span
+              className="inline-flex"
+              title={!mutation.isPending && disableDismiss ? "Só não conformidades abertas podem ser descartadas." : undefined}
+            >
+              <Button type="button" size="sm" variant="outline" disabled={disableDismiss} onClick={() => setDismissOpen(true)}>
+                Descartar com motivo
+              </Button>
+            </span>
+            <Button type="button" size="sm" variant="ghost" disabled={mutation.isPending} onClick={() => setSelected(new Set())}>
+              Limpar seleção
+            </Button>
+          </div>
+        </div>
+      </div>
+    ) : null}
     <ConfirmDialog open={dismissOpen} onOpenChange={setDismissOpen} variant="reason" title={`Descartar ${plural(selectedItems.length, NC_ONE, NC_MANY)}?`} description="O motivo é obrigatório e fica registrado no histórico de ações." reasonLabel="Motivo do descarte" reasonPlaceholder="Explique por que não é preciso tratar estas não conformidades" confirmLabel="Descartar" pending={mutation.isPending} onConfirm={(reason) => mutation.mutate({ action: "dismissed", targets: selectedItems, reason })} />
     <ConfirmDialog open={confirming !== undefined} onOpenChange={(next) => { if (!next) setConfirming(undefined); }} tone="default" variant={confirming?.action === "resolved" ? "reason" : "simple"} reasonLabel="Como foi resolvida?" reasonPlaceholder="Ex.: lâmpada de freio trocada e testada" title={confirming?.action === "work_order" ? `Criar ${plural(confirming.targets.length, "ordem de serviço", "ordens de serviço")}?` : `Marcar ${plural(confirming?.targets.length ?? 0, NC_ONE, NC_MANY)} como ${confirming?.targets.length === 1 ? "resolvida" : "resolvidas"}?`} description={confirming?.action === "work_order" ? "Será criada uma Ordem de Serviço (O.S.) para cada não conformidade aberta. As que não estão abertas são ignoradas, e uma não conformidade que já tem O.S. não ganha outra." : "Diga como foi resolvida: o texto fica gravado em cada não conformidade e no histórico. As que já estão resolvidas ou descartadas são ignoradas."} confirmLabel={confirming?.action === "work_order" ? "Criar O.S." : "Marcar como resolvida"} pending={mutation.isPending} onConfirm={(reason) => { if (confirming) mutation.mutate({ action: confirming.action, targets: confirming.targets, reason: confirming.action === "resolved" ? reason : undefined }); }} />
   </div>;

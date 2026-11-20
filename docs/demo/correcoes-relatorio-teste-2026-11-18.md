@@ -109,6 +109,23 @@ O testador rodou de novo sobre a versão com os 54 itens "confuso" corrigidos. N
 
 O manual do cliente (capítulos 4, 5, 6, 7, 9 e 11) e o Word foram atualizados com essas mudanças.
 
+## Adendo do testador (19/11/2026)
+
+O testador mandou mais 8 achados, conferidos antes de corrigir (código, demo local e, só lendo, a nuvem). Os pontos de decisão seguiram a plataforma anterior quando ela tinha a resposta (nomes e fluxo aprovados pelo cliente): o "Localizador ID" lá também só procurava ativo, e a tela de condutores tinha "Editar" e "Excluir". Corrigidos em três frentes e conferidos pelos cliques no site local:
+
+| Item | O que mudou | Conferido pelos cliques |
+|---|---|---|
+| DEF-HOM-001 | "Abrir checklist" do Início abre o checklist mais recente do ativo com não conformidade aberta (sem ela, a ficha do ativo); não força mais "Hoje" | Abriu o checklist do PQM6G66 |
+| DEF-CHK-001 | O gráfico de checklists segue os filtros da tabela (ativo, vistoriador, resultado, origem, questão, problemas); aviso quando o filtro de quem respondeu pelo link está ativo | Gráfico do ativo = 4, igual à lista |
+| DEF-VEI-003 | Placa repetida diz "Já existe um ativo com a placa X nesta empresa."; as outras recusas de situação do ativo também dizem o motivo | Placa RRD1Q47 |
+| DEF-CND-001 | Condutores: CPF conferido (recusa 111.111.111-11) e sem repetição na empresa (marca protegida do CPF, migração `0109`), também na importação por planilha; "Editar" e "Excluir" pela linha e "Excluir condutor" para vários; selo "Vencida"/"Vence em N dias"; sem a "Nota de segurança" (nunca era calculada); um botão "Novo condutor" | Inválido, repetido, vencida, editar e excluir |
+| DEF-TPL-001 | Coluna de ações fixa à direita e rolagem lateral em Formulários; larguras corrigidas em mais 4 tabelas | ⋮ visível em 1440, 1280 e 1024 px |
+| DEF-NC-CB-001 | Barra de ações em lote fixa no rodapé da tela, com "Limpar seleção" | Marcando a 13ª linha com a página rolada |
+| DEF-NAV-002 | Busca rápida (Ctrl+K) acha as telas de Configurações e Cadastros, com ou sem acento, respeitando o perfil | "usuarios", "formularios", "central de controle", "integracoes" |
+| DEF-NAV-001 | Sem mudança: o "Localizador ID" busca ativo, como na plataforma anterior | — |
+
+Diferença registrada para depois: na plataforma anterior o condutor tinha E-mail obrigatório, RG, endereço e anexo da CNH; aqui o cadastro segue com nome, CPF, CNH, categoria, validade, filial e telefone.
+
 ## O que ficou como estava
 
 - A exportação de checklists continua limitada a 1.000 por arquivo. Com 1.000 checklists, a planilha leva cerca de 8 segundos na base de demonstração, o mesmo tempo de antes.

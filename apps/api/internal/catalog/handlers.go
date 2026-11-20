@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -42,6 +43,7 @@ func problemOf(err error) genapi.Problem {
 		status, code, title = 403, httpx.CodeForbidden, "Acesso negado"
 	case errors.Is(err, ErrConflict):
 		status, code, title = 409, httpx.CodeConflict, "Conflito"
+		detail = conflictDetail(err)
 	}
 	p := genapi.Problem{Type: "urn:kxfleet:" + code, Title: title, Status: status}
 	if detail != "" {
@@ -51,6 +53,14 @@ func problemOf(err error) genapi.Problem {
 		p.Errors = &vErr.Fields
 	}
 	return p
+}
+
+func conflictDetail(err error) string {
+	var cVal ConflictError
+	if errors.As(err, &cVal) {
+		return strings.TrimSpace(cVal.Detail)
+	}
+	return ""
 }
 
 func remoteIP(ctx context.Context) string {

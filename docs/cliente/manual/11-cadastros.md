@@ -150,9 +150,18 @@ Os cadastros complementares da operação ficam reunidos em uma mesma tela com c
 Para cadastrar um condutor na aba **Condutores** (perfis gestor e administrador):
 
 1. Acesse **Configurações → Condutores** e clique em **Novo condutor**.
-2. Na janela **Novo condutor**, preencha **Nome completo**, **CPF** (11 dígitos; após salvar, só aparecem alguns dígitos na tabela) e **CNH** (11 dígitos).
+2. Na janela **Novo condutor**, preencha **Nome completo**, **CPF** (11 dígitos; após salvar, só aparecem alguns dígitos na tabela) e **CNH** (11 dígitos). O sistema confere os dígitos do CPF: CPF inválido (inclusive com todos os números iguais, como 111.111.111-11) mostra **CPF inválido. Confira os 11 dígitos.**, e um CPF já cadastrado na empresa mostra **Já existe um condutor com este CPF.**
 3. Selecione a **Categoria da CNH** (de **A** a **AE**) e informe a **Validade da CNH**.
-4. Escolha a **Filial** (ou **Sem filial**), informe o **Telefone** se desejar e clique em **Cadastrar condutor**. O motorista passa a aparecer na tabela com **Nota de segurança**, **Checklists realizados** e **Situação**.
+4. Escolha a **Filial** (ou **Sem filial**), informe o **Telefone** se desejar e clique em **Cadastrar condutor**. O motorista passa a aparecer na tabela com **Validade da CNH**, **Checklists realizados** e **Situação**. Na coluna **Validade da CNH**, a CNH já vencida ganha o selo **Vencida** e a que vence em até 30 dias ganha o selo **Vence em** (número de) **dias**.
+
+Para corrigir ou excluir um condutor (perfis gestor e administrador):
+
+1. Na linha do condutor, clique no botão **⋮** e escolha **Editar**.
+2. Na janela **Editar condutor**, altere os dados e a **Situação** (**Ativo** ou **Inativo**). O campo **CPF** vem em branco: deixe em branco para manter o CPF atual ou digite o novo CPF completo. Clique em **Salvar alterações**.
+3. Para excluir, clique em **⋮** e escolha **Excluir**, confirmando na janela **Excluir condutor?**.
+4. Para excluir vários de uma vez, marque os condutores na tabela e clique em **Excluir condutor** (ou em **Limpar seleção** para desmarcar). O aviso informa quantos foram excluídos e, se algum não puder ser excluído, o motivo.
+
+> **Atenção.** Na importação de condutores por planilha (aba **Uploads**), as linhas com CPF inválido ou repetido não são importadas e aparecem no resultado com o motivo.
 
 Para criar campos personalizados na aba **Campos customizados** (exclusivo do perfil administrador):
 

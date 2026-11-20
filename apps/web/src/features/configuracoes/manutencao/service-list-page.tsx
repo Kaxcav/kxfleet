@@ -150,17 +150,21 @@ export function ServiceListPage() {
                   <TableHead>Nome do serviço</TableHead>
                   <TableHead>Descrição</TableHead>
                   <TableHead>Categoria</TableHead>
-                  {canEdit ? <TableHead className="w-24"><span className="sr-only">Ações</span></TableHead> : null}
+                  {canEdit ? <TableHead className="sticky right-0 z-10 w-24 bg-background shadow-[-1px_0_0_0_var(--border)]"><span className="sr-only">Ações</span></TableHead> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {items.map((service) => (
-                  <TableRow key={service.id}>
-                    <TableCell className="font-medium">{service.name}</TableCell>
-                    <TableCell className="max-w-md truncate">{service.description || "—"}</TableCell>
+                  <TableRow key={service.id} className="group">
+                    <TableCell className="font-medium">
+                      <span className="block max-w-56 truncate md:max-w-72" title={service.name}>{service.name}</span>
+                    </TableCell>
+                    <TableCell>
+                      <span className="block max-w-xs truncate md:max-w-md" title={service.description || undefined}>{service.description || "—"}</span>
+                    </TableCell>
                     <TableCell>{service.category_name || "—"}</TableCell>
                     {canEdit ? (
-                      <TableCell className="text-right">
+                      <TableCell className="sticky right-0 z-10 bg-background text-right shadow-[-1px_0_0_0_var(--border)] group-hover:bg-muted">
                         <Button type="button" variant="ghost" size="icon-sm" aria-label={`Editar ${service.name}`} onClick={() => setEditing(service)}><Pencil className="size-4" /></Button>
                         <Button type="button" variant="ghost" size="icon-sm" aria-label={`Excluir ${service.name}`} onClick={() => setRemoving(service)}><Trash2 className="size-4" /></Button>
                       </TableCell>

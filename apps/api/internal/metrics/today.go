@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -49,7 +50,7 @@ func (h *API) GetToday(ctx context.Context, request genapi.GetTodayRequestObject
 	}
 
 	var versionUpdatedAt time.Time
-	err = h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+	err = h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		tenant := p.ActiveTenantID
 		totals, err := q.GetTodayChecklistTotals(ctx, dbgen.GetTodayChecklistTotalsParams{
 			TenantID: tenant, UnitIds: units,
@@ -84,8 +85,12 @@ func (h *API) GetToday(ctx context.Context, request genapi.GetTodayRequestObject
 		if err != nil {
 			return fmt.Errorf("today: attention: %w", err)
 		}
+		openNCByVehicle, err := latestOpenNCChecklists(ctx, tx, tenant, attention, units)
+		if err != nil {
+			return err
+		}
 		for _, st := range attention {
-			item, err := mapAttentionItem(ctx, q, p, st)
+			item, err := mapAttentionItem(ctx, q, p, st, openNCByVehicle[st.VehicleID])
 			if err != nil {
 				return err
 			}
@@ -148,9 +153,64 @@ func (h *API) GetToday(ctx context.Context, request genapi.GetTodayRequestObject
 	return genapi.GetToday200JSONResponse(out), nil
 }
 
+const latestOpenNCChecklistsSQL = `
+select distinct on (n.vehicle_id) n.vehicle_id, c.id
+from nonconformities n
+join checklists c on c.id = n.checklist_id and c.completed_at = n.completed_at and c.tenant_id = n.tenant_id
+where n.tenant_id = $1
+  and n.vehicle_id = any($2::uuid[])
+  and n.status in ('open', 'in_progress')
+  and (coalesce(cardinality($3::uuid[]), 0) = 0
+       or (n.unit_id = any($3::uuid[]) and c.unit_id = any($3::uuid[])))
+order by n.vehicle_id, c.completed_at desc, c.submitted_at desc, c.id desc
+`
+
+// latestOpenNCChecklists devolve, por ativo em atenção, o checklist mais recente
+// que tem não conformidade aberta ou em andamento no mesmo escopo de empresa e filial.
+func latestOpenNCChecklists(
+	ctx context.Context,
+	tx pgx.Tx,
+	tenantID uuid.UUID,
+	attention []dbgen.VehicleState,
+	units []uuid.UUID,
+) (map[uuid.UUID]*uuid.UUID, error) {
+	if len(attention) == 0 {
+		return nil, nil
+	}
+	vehicleIDs := make([]uuid.UUID, len(attention))
+	for i, st := range attention {
+		vehicleIDs[i] = st.VehicleID
+	}
+	rows, err := tx.Query(ctx, latestOpenNCChecklistsSQL, tenantID, vehicleIDs, units)
+	if err != nil {
+		return nil, fmt.Errorf("today: consultar checklists com nc aberta: %w", err)
+	}
+	defer rows.Close()
+
+	out := make(map[uuid.UUID]*uuid.UUID, len(attention))
+	for rows.Next() {
+		var vehicleID, checklistID uuid.UUID
+		if err := rows.Scan(&vehicleID, &checklistID); err != nil {
+			return nil, fmt.Errorf("today: ler checklist com nc aberta: %w", err)
+		}
+		id := checklistID
+		out[vehicleID] = &id
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("today: percorrer checklists com nc aberta: %w", err)
+	}
+	return out, nil
+}
+
 // mapAttentionItem monta o item de attention: Vehicle completo, reason =
-// label do maior health_component e ações sugeridas pelo estado.
-func mapAttentionItem(ctx context.Context, q *dbgen.Queries, p httpx.Principal, st dbgen.VehicleState) (genapi.AttentionItem, error) {
+// label do maior health_component, checklist da NC aberta mais recente e ações sugeridas.
+func mapAttentionItem(
+	ctx context.Context,
+	q *dbgen.Queries,
+	p httpx.Principal,
+	st dbgen.VehicleState,
+	openNCChecklistID *uuid.UUID,
+) (genapi.AttentionItem, error) {
 	v, err := q.GetVehicle(ctx, st.VehicleID)
 	if err != nil {
 		return genapi.AttentionItem{}, fmt.Errorf("today: vehicle do attention: %w", err)
@@ -174,10 +234,11 @@ func mapAttentionItem(ctx context.Context, q *dbgen.Queries, p httpx.Principal, 
 	}
 
 	return genapi.AttentionItem{
-		Vehicle:     mapVehicle(v),
-		HealthScore: int(st.HealthScore),
-		Reason:      reason,
-		Actions:     attentionActions(p, st.Blocked),
+		Vehicle:           mapVehicle(v),
+		OpenNcChecklistId: openNCChecklistID,
+		HealthScore:       int(st.HealthScore),
+		Reason:            reason,
+		Actions:           attentionActions(p, st.Blocked),
 	}, nil
 }
 

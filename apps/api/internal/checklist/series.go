@@ -108,7 +108,7 @@ func (h *API) GetChecklistSeries(ctx context.Context, request genapi.GetChecklis
 	return genapi.GetChecklistSeries200JSONResponse(*series), nil
 }
 
-// GetChecklistSeries monta a série contínua.
+// GetChecklistSeries monta a série contínua com os mesmos filtros da listagem.
 func (s *Service) GetChecklistSeries(ctx context.Context, p httpx.Principal, params genapi.GetChecklistSeriesParams) (*genapi.ChecklistSeries, error) {
 	from, to := params.From.UTC(), params.To.UTC()
 	if err := validateSeriesPeriod(from, to); err != nil {
@@ -124,29 +124,19 @@ func (s *Service) GetChecklistSeries(ctx context.Context, p httpx.Principal, par
 		}
 	}
 
-	args := dbgen.ChecklistSeriesParams{
-		Bucket:     bucket,
-		TenantID:   p.ActiveTenantID,
-		FromTs:     pgTS(from),
-		ToTs:       pgTS(to),
-		UnitID:     params.UnitId,
-		TemplateID: params.TemplateId,
+	spec, emptyScope, err := buildSeriesFilterSpec(p, params)
+	if err != nil {
+		return nil, err
 	}
 	out := &genapi.ChecklistSeries{Bucket: bucket, Points: []genapi.ChecklistSeriesPoint{}}
-	if isFieldRole(p) {
-		self := p.UserID
-		args.InspectorUserID = &self
-	} else {
-		args.ScopeUnitIds = scopeUnitIDs(p)
-		if args.ScopeUnitIds != nil && len(args.ScopeUnitIds) == 0 {
-			// sem unidades no escopo: série zerada, sem tocar o banco (fuso padrão)
-			loc, _ := time.LoadLocation(defaultTimezone)
-			appendEmptyBuckets(out, from, to, bucket, loc)
-			return out, nil
-		}
+	if emptyScope {
+		// sem unidades no escopo: série zerada, sem tocar o banco (fuso padrão)
+		loc, _ := time.LoadLocation(defaultTimezone)
+		appendEmptyBuckets(out, from, to, bucket, loc)
+		return out, nil
 	}
 
-	err := s.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+	err = s.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		tz, err := q.GetTenantTimezone(ctx, p.ActiveTenantID)
 		if err != nil {
 			return fmt.Errorf("checklists: fuso da empresa: %w", err)
@@ -156,15 +146,9 @@ func (s *Service) GetChecklistSeries(ctx context.Context, p httpx.Principal, par
 			tz = defaultTimezone
 			loc, _ = time.LoadLocation(defaultTimezone)
 		}
-		args.Tz = tz
-		rows, err := q.ChecklistSeries(ctx, args)
+		byDay, err := querySeriesCounts(ctx, tx, q, bucket, tz, loc, from, to, spec)
 		if err != nil {
-			return fmt.Errorf("checklists: série: %w", err)
-		}
-		type counts struct{ total, nok int }
-		byDay := make(map[string]counts, len(rows))
-		for _, r := range rows {
-			byDay[bucketKey(r.BucketStart)] = counts{int(r.Total), int(r.NokTotal)}
+			return err
 		}
 		for _, start := range bucketStarts(from, to, bucket, loc) {
 			c := byDay[start.Format("2006-01-02")]
