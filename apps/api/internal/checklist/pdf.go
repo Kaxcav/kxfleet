@@ -60,6 +60,9 @@ func (h *API) GetChecklistPDF(ctx context.Context, request genapi.GetChecklistPD
 		}
 		return nil, fmt.Errorf("handler checklist pdf: %w", err)
 	}
+	if err := h.svc.StampPDFExportAudit(ctx, p, uuid.UUID(request.Id)); err != nil {
+		return nil, fmt.Errorf("handler checklist pdf: trilha: %w", err)
+	}
 	return genapi.GetChecklistPDF200ApplicationpdfResponse{
 		Body: bytes.NewReader(pdfBytes), ContentLength: int64(len(pdfBytes))}, nil
 }

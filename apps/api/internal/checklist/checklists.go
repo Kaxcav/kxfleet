@@ -304,12 +304,16 @@ func (s *Service) GetChecklist(ctx context.Context, p httpx.Principal, id uuid.U
 				c.HeaderValues = &meta.HeaderValues
 			}
 		}
+		var schemaLabelsForVault *schemaLabels
 		if version, verr := q.GetTemplateVersionByID(ctx, row.TemplateVersionID); verr == nil {
 			var schema genapi.TemplateSchema
 			if json.Unmarshal(version.Schema, &schema) == nil {
 				detail.TemplateSchema = &schema
 			}
+			schemaLabelsForVault = newSchemaLabels(version.Schema)
 		}
+		// foto e assinatura de questão sigilosa seguem a regra do texto: não saem no detalhe nem no PDF
+		hideConfidentialMedia(detail, schemaLabelsForVault)
 		soCodes, err := q.ListServiceOrderCodesByChecklist(ctx, dbgen.ListServiceOrderCodesByChecklistParams{
 			TenantID: row.TenantID, ChecklistID: &row.ID})
 		if err != nil {
