@@ -1,0 +1,65 @@
+appId: co.kxfleet.app
+env:
+  EMAIL: ${MAESTRO_EMAIL}
+  PASSWORD: ${MAESTRO_PASSWORD}
+  PLATE: ${MAESTRO_PLATE}
+---
+# Checagem do APK num Android simulado: entrar, criar o PIN, chegar ao Início e abrir o checklist de
+# um ativo. Não envia checklist (nada é gravado no servidor além do login e do registro do aparelho).
+- launchApp:
+    clearState: true
+- takeScreenshot: 01-abriu
+- extendedWaitUntil:
+    visible:
+      id: login-email
+    timeout: 60000
+- tapOn:
+    id: login-email
+- inputText: ${EMAIL}
+- tapOn:
+    id: login-password
+- inputText: ${PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- extendedWaitUntil:
+    visible:
+      id: pin-input
+    timeout: 60000
+- takeScreenshot: 02-pin
+- tapOn:
+    id: pin-input
+- inputText: "2468"
+- tapOn:
+    id: pin-confirmation
+- inputText: "2468"
+- hideKeyboard
+- tapOn:
+    id: pin-submit
+- extendedWaitUntil:
+    visible:
+      id: start-inspection
+    timeout: 90000
+- takeScreenshot: 03-inicio
+- tapOn:
+    id: start-inspection
+- extendedWaitUntil:
+    visible:
+      id: plate-input
+    timeout: 30000
+- tapOn:
+    id: plate-input
+- inputText: ${PLATE}
+- hideKeyboard
+- tapOn:
+    id: plate-search
+- extendedWaitUntil:
+    visible:
+      id: confirm-vehicle
+    timeout: 60000
+- takeScreenshot: 04-ativo
+- tapOn:
+    id: confirm-vehicle
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 05-checklist
