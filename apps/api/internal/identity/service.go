@@ -13,6 +13,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"kxfleet/api/internal/platform/auth"
+	"kxfleet/api/internal/platform/brandlogo"
 	kxdb "kxfleet/api/internal/platform/db"
 )
 
@@ -57,7 +58,11 @@ type Service struct {
 	jwt             *auth.JWTSigner
 	mailQueue       MailEnqueuer
 	cfg             Config
+	logos           brandlogo.Signer // assina a logo da empresa no bootstrap (SetLogoSigner)
 }
+
+// SetLogoSigner liga o cliente S3 que assina a leitura da logo da empresa (bucket privado na nuvem).
+func (s *Service) SetLogoSigner(signer brandlogo.Signer) { s.logos = signer }
 
 // Deps do construtor — montadas em cmd/api/main.go e nos testes.
 type Deps struct {

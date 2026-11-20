@@ -452,7 +452,6 @@ export interface AcquisitionOrder {
   purchase_order_code?: string;
   nf_number?: string;
   nf_key?: string;
-  external_supplier_token: string;
 }
 
 export interface BestMixAllocation {

@@ -6,7 +6,7 @@ function acquisition(referencePrice: number, prices: number[]): AcquisitionOrder
     id: "a1", code: "AQ-1", title: "Teste", unit_id: "", unit_name: "", phase: "2_quoting", priority: "normal", created_at: "2026-01-01T00:00:00Z",
     items: [{ id: "i1", part_id: "", sku: "S", name: "Peça", quantity: 2, reference_price: referencePrice }],
     quotes: prices.map((price, index) => ({ supplier_id: `s${index}`, supplier_name: `Distribuidor ${index}`, item_id: "i1", unit_price: price, lead_days: index + 1, brand_offered: "X", in_stock: true })),
-    chats: [], external_supplier_token: "",
+    chats: [],
   } as unknown as AcquisitionOrder;
 }
 

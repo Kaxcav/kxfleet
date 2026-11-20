@@ -148,7 +148,7 @@ func (h *API) GetTenant(ctx context.Context, _ genapi.GetTenantRequestObject) (g
 		}
 		return nil, fmt.Errorf("handler get tenant: %w", err)
 	}
-	return genapi.GetTenant200JSONResponse(mapTenant(tenant)), nil
+	return genapi.GetTenant200JSONResponse(h.tenantWithSignedLogo(ctx, tenant)), nil
 }
 
 // UpdateTenant — PATCH /tenant (tenant_admin): aplica o patch e valida o
@@ -176,6 +176,8 @@ func (h *API) UpdateTenant(ctx context.Context, request genapi.UpdateTenantReque
 			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
 				problemOf(err))}, nil
 	}
+	// a tela reenvia o endereço assinado que recebeu: grava sempre sem a assinatura (vence em minutos)
+	canonicalizeBrandingLogo(in.Branding, p.ActiveTenantID)
 	params := dbgen.UpdateTenantParams{ID: p.ActiveTenantID}
 	if in.Name != nil {
 		params.Name = pgTextVal(*in.Name)
@@ -222,7 +224,7 @@ func (h *API) UpdateTenant(ctx context.Context, request genapi.UpdateTenantReque
 		}
 		return nil, fmt.Errorf("handler update tenant: %w", err)
 	}
-	return genapi.UpdateTenant200JSONResponse(mapTenant(tenant)), nil
+	return genapi.UpdateTenant200JSONResponse(h.tenantWithSignedLogo(ctx, tenant)), nil
 }
 
 // patchFields descreve o diff da auditoria sem vazar valores (PII-safe).

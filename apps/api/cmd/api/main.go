@@ -128,6 +128,8 @@ func run() error {
 		AccessKey: cfg.S3AccessKey,
 		SecretKey: cfg.S3SecretKey,
 	})
+	// logo da empresa na barra lateral (bootstrap): o bucket é privado na nuvem, a leitura é assinada
+	svc.SetLogoSigner(s3Client)
 	catSvc := catalog.NewService(catalog.Deps{
 		Pools: pools, MailQueue: notifSvc, Sessions: svc, S3: s3Client,
 		FieldKey: fieldKey, FieldKeyVersion: cfg.FieldKeyVersion,

@@ -10,6 +10,7 @@ import (
 
 	genapi "kxfleet/api/internal/gen/api"
 	dbgen "kxfleet/api/internal/gen/db"
+	"kxfleet/api/internal/platform/brandlogo"
 	kxdb "kxfleet/api/internal/platform/db"
 	"kxfleet/api/internal/platform/httpx"
 )
@@ -78,6 +79,11 @@ func (s *Service) Bootstrap(ctx context.Context, p httpx.Principal) (*genapi.Boo
 			return fmt.Errorf("bootstrap: tenant ativo: %w", err)
 		}
 		out.ActiveTenant = mapTenant(active)
+		if out.ActiveTenant.Branding != nil {
+			b := *out.ActiveTenant.Branding
+			b.LogoUrl = brandlogo.SignURL(ctx, s.logos, active.ID, b.LogoUrl)
+			out.ActiveTenant.Branding = &b
+		}
 
 		if len(p.Scope.UnitIDs) > 0 && !p.HasRole(genapi.MembershipRoleTenantAdmin) && !p.IsPartnerAdmin() {
 			units, err := q.ListUnitsByIDs(ctx, dbgen.ListUnitsByIDsParams{TenantID: p.ActiveTenantID, Column2: p.Scope.UnitIDs})

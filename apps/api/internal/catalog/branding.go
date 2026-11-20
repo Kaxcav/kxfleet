@@ -13,8 +13,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -22,6 +20,7 @@ import (
 
 	genapi "kxfleet/api/internal/gen/api"
 	dbgen "kxfleet/api/internal/gen/db"
+	"kxfleet/api/internal/platform/brandlogo"
 )
 
 // foregrounds candidatos do shell (Parte 4.2, --primary-foreground).
@@ -153,40 +152,14 @@ func validateBranding(b *genapi.Branding) error {
 // continua gravado como a tela mandou (sem a assinatura), e a cada leitura o servidor troca por
 // um endereço assinado de leitura (PresignGet, o mesmo que o checklist usa para as fotos).
 
-var brandLogoKeyRe = regexp.MustCompile(`(?:^|/)(t/([0-9a-f-]{36})/brand/[0-9a-f]{64}\.(?:jpg|png|webp))$`)
+// logoSigner é o pedaço do cliente S3 que assina leituras (implementação em platform/brandlogo,
+// usada também pelo bootstrap da barra lateral e pelo formulário por link).
+type logoSigner = brandlogo.Signer
 
-// logoSigner é o pedaço do cliente S3 que assina leituras.
-type logoSigner interface {
-	PresignGet(ctx context.Context, key string) (string, error)
-}
+func brandLogoKey(raw string, tenantID uuid.UUID) (string, bool) { return brandlogo.Key(raw, tenantID) }
 
-// brandLogoKey devolve a chave do objeto quando o endereço aponta para uma logo DESTE tenant.
-// Endereços externos (CDN do cliente) e logos de outro tenant não casam: ficam como estão.
-func brandLogoKey(raw string, tenantID uuid.UUID) (string, bool) {
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Host == "" {
-		return "", false
-	}
-	m := brandLogoKeyRe.FindStringSubmatch(u.Path)
-	if m == nil || m[2] != tenantID.String() {
-		return "", false
-	}
-	return m[1], true
-}
-
-// canonicalBrandLogoURL tira a assinatura (query e fragmento) do endereço de uma logo do próprio
-// tenant, para nunca gravar um link que vence em 15 minutos. Outros endereços passam intactos.
 func canonicalBrandLogoURL(raw string, tenantID uuid.UUID) string {
-	if _, ok := brandLogoKey(raw, tenantID); !ok {
-		return raw
-	}
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil {
-		return raw
-	}
-	u.RawQuery = ""
-	u.Fragment = ""
-	return u.String()
+	return brandlogo.Canonical(raw, tenantID)
 }
 
 // canonicalizeBrandingLogo ajusta o logo_url do patch antes de gravar.
@@ -211,18 +184,14 @@ func (h *API) tenantWithSignedLogo(ctx context.Context, t dbgen.Tenant) genapi.T
 // aponta para o bucket. Sem cliente S3 ou com falha ao assinar, devolve a marca como está (a tela
 // mostra o ícone de logo ausente em vez de quebrar a leitura do tenant).
 func signBrandingLogo(ctx context.Context, signer logoSigner, tenantID uuid.UUID, b *genapi.Branding) *genapi.Branding {
-	if b == nil || b.LogoUrl == nil || signer == nil {
+	if b == nil || b.LogoUrl == nil {
 		return b
 	}
-	key, ok := brandLogoKey(*b.LogoUrl, tenantID)
-	if !ok {
-		return b
-	}
-	signed, err := signer.PresignGet(ctx, key)
-	if err != nil {
+	signed := brandlogo.SignURL(ctx, signer, tenantID, b.LogoUrl)
+	if signed == b.LogoUrl {
 		return b
 	}
 	out := *b
-	out.LogoUrl = &signed
+	out.LogoUrl = signed
 	return &out
 }

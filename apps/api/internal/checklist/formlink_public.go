@@ -23,6 +23,7 @@ import (
 
 	genapi "kxfleet/api/internal/gen/api"
 	dbgen "kxfleet/api/internal/gen/db"
+	"kxfleet/api/internal/platform/brandlogo"
 	"kxfleet/api/internal/platform/s3"
 )
 
@@ -269,6 +270,10 @@ func (f *FormLinkAPI) Open(ctx context.Context, token, receipt string) (*OpenRes
 		res.Company = &OpenCompany{Name: tenant.Name}
 		if b := mapBrandingRaw(tenant.Branding); b != nil {
 			res.Company.LogoURL, res.Company.PrimaryOklch, res.Company.PrimaryDarkOklc = b.LogoUrl, b.PrimaryOklch, b.PrimaryDarkOklch
+			// logo no bucket privado: entrega um endereço assinado de leitura (platform/brandlogo)
+			if f.svc.s3 != nil {
+				res.Company.LogoURL = brandlogo.SignURL(ctx, f.svc.s3, tenant.ID, b.LogoUrl)
+			}
 			if b.Name != nil && *b.Name != "" {
 				res.Company.Name = *b.Name
 			}
