@@ -15,7 +15,7 @@ import { SelectField, TextField } from "./robot-fields";
 import { RobotEditor } from "./robot-editor";
 import { RobotHistory, activitiesKey } from "./robot-history";
 import {
-  TRIGGER_LABELS, TRIGGER_TYPES, draftFromNodes, draftFromRobot, emptyDraft, filterRobots, lastRunText, type RobotDraft, type SituationFilter,
+  TRIGGER_LABELS, TRIGGER_TYPES, draftFromNodes, draftFromRobot, emptyDraft, filterRobots, lastRunText, type RobotDraft, robotPermissions, type SituationFilter,
 } from "./robots-logic";
 
 const robotsKey = ["ops", "robots", "list"] as const;
@@ -26,8 +26,8 @@ type View = { kind: "list" } | { kind: "choose" } | { kind: "editor"; draft: Rob
 
 export function RobotsSection() {
   const queryClient = useQueryClient();
-  const { canOperate, loading: accessLoading } = useOsAccess();
-  const can = canOperate && !accessLoading;
+  const access = useOsAccess();
+  const { canOperate: can, canDelete } = robotPermissions(access);
   const [tab, setTab] = useState<"robots" | "history">("robots");
   const [view, setView] = useState<View>({ kind: "list" });
   const [filters, setFilters] = useState<{ situation: SituationFilter; trigger: string }>({ situation: "all", trigger: "" });
@@ -180,7 +180,7 @@ export function RobotsSection() {
                     {can ? <Button size="sm" variant="outline" disabled={toggle.isPending} onClick={() => toggle.mutate(robot.id)}>{robot.enabled ? "Desligar" : "Ligar"}</Button> : null}
                     <Button size="sm" variant="outline" onClick={() => { setHistoryRobotId(robot.id); setTab("history"); }}>Histórico de atividades</Button>
                     {can && robot.trigger_type === "schedule" ? <Button size="sm" onClick={() => setRunning(robot)}>Executar agora</Button> : null}
-                    {can ? <Button size="sm" variant="destructive" onClick={() => setDeleting(robot)}>Excluir</Button> : null}
+                    {canDelete ? <Button size="sm" variant="destructive" onClick={() => setDeleting(robot)}>Excluir</Button> : null}
                   </div>
                 </li>
               ))}

@@ -7,7 +7,8 @@ export type RobotTriggerType =
 export type RobotConditionType = "checklist_answer" | "asset_field" | "os_field" | "unit" | "overdue_os";
 export type RobotActionType =
   | "add_card" | "move_card" | "assign_member" | "set_criticality" | "update_field"
-  | "send_email" | "send_push" | "send_notification" | "stock_replenishment";
+  | "send_email" | "send_push" | "send_notification" | "stock_replenishment"
+  | "add_task" | "set_label" | "set_delivery";
 export type RobotNodeKind = "trigger" | "condition" | "action";
 export type RobotStatus = "executed" | "done" | "waiting" | "attention" | "filtered";
 export type RobotBranch = "yes" | "no";
@@ -53,6 +54,12 @@ export interface RobotCatalog {
   os_kinds: CatalogOption[];
   criticalities: CatalogOption[];
   preventive_plans: { id: string; name: string }[];
+  /** Etapas do quadro da empresa (gatilho "mudou de etapa"). */
+  stages: { id: string; name: string; step: string; color: string }[];
+  /** Etiquetas do quadro (ação "Marcar etiqueta"). */
+  labels: { id: string; name: string; color: string }[];
+  /** Situações da régua da preventiva (gatilho "Plano de preventiva"). */
+  preventive_statuses: CatalogOption[];
   operators: CatalogOption[];
   placeholders: { token: string; label: string }[];
   limits: { max_actions: number; max_conditions: number; runs_per_minute: number };

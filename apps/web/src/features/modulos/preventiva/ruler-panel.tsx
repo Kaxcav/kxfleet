@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, Input } from "ui";
 import { preventiveApi, type RulerSettings } from "../../../lib/ops/preventive-api";
 import { notify } from "../../shared/notify";
+import { useOsAccess } from "../os/os-data";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
 import {
   buildRulerBody, errorText, rulerChanged, rulerStatusNote, rulerToForm, STATUS_COLORS, STATUS_LABELS, validateRuler, type RulerForm,
@@ -37,7 +38,14 @@ function LimitRow({ title, unit, planned, near, onPlanned, onNear, disabled, ids
   );
 }
 
+/** A régua vale para a empresa toda: só o administrador edita ou restaura (o servidor recusa os outros perfis). */
+export function rulerEditable(access: { canOperate: boolean; isAdmin: boolean; loading?: boolean }): boolean {
+  return !access.loading && access.canOperate && access.isAdmin;
+}
+
 export function RulerPanel({ settings, canOperate }: { settings: RulerSettings; canOperate: boolean }) {
+  const access = useOsAccess();
+  const canEdit = rulerEditable({ canOperate, isAdmin: access.isAdmin, loading: access.loading });
   const queryClient = useQueryClient();
   const base = useId();
   const [form, setForm] = useState<RulerForm>(() => rulerToForm(settings));
@@ -64,13 +72,14 @@ export function RulerPanel({ settings, canOperate }: { settings: RulerSettings; 
         <p className="mt-1 text-sm font-medium" role="status">{rulerStatusNote(settings)}</p>
       </div>
       <div className="grid gap-6 md:grid-cols-2">
-        <LimitRow title="Régua de KM" unit="km" planned={form.kmPlanned} near={form.kmNear} disabled={!canOperate}
+        <LimitRow title="Régua de KM" unit="km" planned={form.kmPlanned} near={form.kmNear} disabled={!canEdit}
           onPlanned={set("kmPlanned")} onNear={set("kmNear")} ids={[`${base}-kp`, `${base}-kn`]} />
-        <LimitRow title="Régua de Tempo" unit="dias" planned={form.daysPlanned} near={form.daysNear} disabled={!canOperate}
+        <LimitRow title="Régua de Tempo" unit="dias" planned={form.daysPlanned} near={form.daysNear} disabled={!canEdit}
           onPlanned={set("daysPlanned")} onNear={set("daysNear")} ids={[`${base}-dp`, `${base}-dn`]} />
       </div>
       <FormErrors errors={errors} />
-      {canOperate ? (
+      {!canEdit && !access.loading ? <p className="text-xs text-muted-foreground">Só o administrador da empresa pode mudar a régua. Você pode ver os limites.</p> : null}
+      {canEdit ? (
         <div className="flex flex-wrap gap-2">
           <Button type="button" disabled={!dirty || save.isPending} onClick={() => {
             const found = validateRuler(form);

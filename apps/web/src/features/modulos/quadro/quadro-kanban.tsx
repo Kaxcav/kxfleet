@@ -24,7 +24,7 @@ import { QuadroFiltros } from "./quadro-filtros";
 import { LabelsDialog } from "./quadro-labels-dialog";
 import { ListColumnsMenu, QuadroLista } from "./quadro-lista";
 import {
-  boardQueryString, cardCode, cardIsMovable, DEFAULT_FILTERS, hasActiveFilters, moveNeedsConfirmation, parseHiddenColumns, parseRefreshPreference,
+  boardQueryString, cardCode, cardIsMovable, DEFAULT_FILTERS, hasActiveFilters, moveNeedsConfirmation, parseHiddenColumns, parseRefreshPreference, quadroPermissions,
   REFRESH_OPTIONS, refreshIntervalMs, refreshText, serializeRefreshPreference, sortStages, updatedAtText, type BoardFilters,
 } from "./quadro-logic";
 
@@ -36,7 +36,7 @@ const DND_TEXT = {
 export function QuadroKanban() {
   const search = useSearch({ strict: false });
   const { tenantId } = useBusinessContext();
-  const { canOperate } = useOsAccess();
+  const { canOperate, canManageStages } = quadroPermissions(useOsAccess());
   const detail = useOsDetailRoute();
   const bootstrap = useQuery(bootstrapQueryOptions(search.tenant));
   const userId = bootstrap.data?.user.id;
@@ -133,7 +133,7 @@ export function QuadroKanban() {
           <div className="flex items-stretch gap-4 overflow-x-auto pb-3">
             {stages.map((stage) => {
               const inStage = cards.filter((card) => card.column_id === stage.id);
-              return <QuadroColuna key={stage.id} stage={stage} stages={stages} canOperate={canOperate} actions={actions} shown={inStage.length} filtered={filtered}>
+              return <QuadroColuna key={stage.id} stage={stage} stages={stages} canOperate={canOperate} canManageStages={canManageStages} actions={actions} shown={inStage.length} filtered={filtered}>
                 {inStage.map((card) => <QuadroCard key={card.id} card={card} stages={stages} canOperate={canOperate} busy={actions.moveCard.isPending} onDetail={detail.open} onMove={requestMove} onOpenDialog={(item, kind) => setDialog({ cardId: item.id, kind })} />)}
               </QuadroColuna>;
             })}

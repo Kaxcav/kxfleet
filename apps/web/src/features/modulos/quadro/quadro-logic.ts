@@ -293,6 +293,14 @@ export function cardIsMovable(card: Pick<BoardCard, "id" | "cancelled">, canOper
   return canOperate && !card.cancelled && card.id.startsWith("os:");
 }
 
+/**
+ * Quem faz o quê no quadro. Mover cartões, tarefas, etiquetas e comentários é de quem opera (gestor e administrador);
+ * criar, editar, mover e excluir etapa (menu da coluna) é só do administrador, igual ao servidor.
+ */
+export function quadroPermissions(access: { canOperate: boolean; isAdmin: boolean }): { canOperate: boolean; canManageStages: boolean } {
+  return { canOperate: access.canOperate, canManageStages: access.isAdmin };
+}
+
 /** Cartões "nc:" (não conformidade sem O.S.) não têm etiquetas, tarefas nem data de entrega. */
 export function cardIsOrder(card: Pick<BoardCard, "id">): boolean {
   return card.id.startsWith("os:");
