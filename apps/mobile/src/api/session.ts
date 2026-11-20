@@ -3,6 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import { clearActiveScope, scopeFromSession, setActiveScope } from "../db/scope";
 import { useAppStore } from "../store/app";
 import type { SessionUser, StoredSession } from "../types";
+import { normalizeBranding } from "../ui/brand-color";
 import { api, apiError, deviceInput, requireApiUrl } from "./client";
 import { LoginError, type LoginStep } from "./login-error";
 import { resetPin } from "./pin";
@@ -25,6 +26,10 @@ function publishSignedOut(): void {
 function isStoredSession(value: unknown): value is StoredSession {
   if (typeof value !== "object" || value === null) return false;
   const candidate = value as Partial<StoredSession>;
+  if (candidate.tenantName !== undefined && typeof candidate.tenantName !== "string") return false;
+  if (candidate.branding !== undefined && (typeof candidate.branding !== "object" || candidate.branding === null || Array.isArray(candidate.branding))) {
+    return false;
+  }
   return typeof candidate.accessToken === "string"
     && typeof candidate.refreshToken === "string"
     && typeof candidate.expiresAt === "number"
@@ -41,9 +46,18 @@ export async function restoreSession(): Promise<StoredSession | undefined> {
   try {
     const parsed = JSON.parse(value) as unknown;
     if (!isStoredSession(parsed)) throw new Error("Sessão local sem escopo.");
-    currentSession = parsed;
-    setActiveScope(parsed);
-    return parsed;
+    const { branding: rawBranding, tenantName: rawTenantName, ...rest } = parsed;
+    const branding = normalizeBranding(rawBranding);
+    const tenantName = rawTenantName?.trim();
+    const restored: StoredSession = {
+      ...rest,
+      ...(tenantName ? { tenantName } : {}),
+      ...(branding ? { branding } : {}),
+    };
+    currentSession = restored;
+    setActiveScope(restored);
+    useAppStore.getState().setBrand(restored.branding, restored.tenantName);
+    return restored;
   } catch {
     await SecureStore.deleteItemAsync(SESSION_KEY);
     currentSession = undefined;
@@ -55,6 +69,7 @@ export async function restoreSession(): Promise<StoredSession | undefined> {
 async function persistSession(session: StoredSession): Promise<void> {
   currentSession = session;
   setActiveScope(session);
+  useAppStore.getState().setBrand(session.branding, session.tenantName);
   await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session));
 }
 
@@ -95,10 +110,15 @@ export async function login(email: string, password: string): Promise<StoredSess
     if (bootstrap.error || !bootstrap.data?.active_tenant?.id) {
       throw new LoginError("empresa", apiError(bootstrap.error, "Não foi possível identificar a sua empresa.").message, bootstrap.response.status);
     }
+    const activeTenant = bootstrap.data.active_tenant;
+    const tenantName = activeTenant.name.trim();
+    const branding = normalizeBranding(activeTenant.branding);
     const session: StoredSession = {
       ...currentSession,
       deviceId: registered.data.id,
-      tenantId: bootstrap.data.active_tenant.id,
+      tenantId: activeTenant.id,
+      ...(tenantName ? { tenantName } : {}),
+      ...(branding ? { branding } : {}),
     };
     await loginStep("gravar", async () => {
       scopeFromSession(session);

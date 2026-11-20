@@ -21,6 +21,13 @@ export type PhotoContentType = components["schemas"]["PhotoContentType"];
 export type TemplateSettings = components["schemas"]["TemplateSettings"];
 export type TemplateHeaderField = components["schemas"]["TemplateHeaderFieldDef"];
 export type TemplateTimePeriod = components["schemas"]["TemplateTimePeriod"];
+export type Branding = components["schemas"]["Branding"];
+
+export interface SessionBranding {
+  name?: string;
+  primary_oklch?: string;
+  primary_dark_oklch?: string;
+}
 
 export type DraftStatus =
   | "draft"
@@ -149,6 +156,8 @@ export interface StoredSession {
   expiresAt: number;
   deviceId: string;
   tenantId: string;
+  tenantName?: string;
+  branding?: SessionBranding;
   user: SessionUser;
 }
 
