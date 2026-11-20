@@ -73,9 +73,53 @@ func planConfidential(rule ItemRule, it genapi.SyncItem) confidentialPlan {
 			clear:          clear,
 		}
 	default:
-		// Sigiloso sem valor: nada a cifrar.
+		// Sigiloso sem valor: nada a cifrar. Questão de foto, vídeo, anexo ou assinatura
+		// também cai aqui: a ingestão não aceita linha de resposta para esses tipos
+		// (o arquivo vai em checklist_photos), então o sigilo deles vem do formulário e é
+		// aplicado na leitura por hideConfidentialMedia.
 		return confidentialPlan{}
 	}
+}
+
+// hideConfidentialMedia tira do detalhe os arquivos (foto, vídeo, anexo, assinatura) de
+// questão sigilosa, pela marca da linha no banco (item.Confidential) ou pelo formulário
+// (labels). Quem lê o detalhe e o PDF (que parte do detalhe) nunca recebe o endereço do
+// arquivo: a regra é a mesma do texto, que só sai pela revelação. Devolve quantos
+// arquivos saíram.
+func hideConfidentialMedia(detail *genapi.ChecklistDetail, labels *schemaLabels) int {
+	hidden := map[string]bool{}
+	for i := range detail.Items {
+		it := &detail.Items[i]
+		if it.Confidential != nil && *it.Confidential {
+			hidden[it.ItemCode] = true
+		}
+	}
+	isHidden := func(ph genapi.ChecklistPhoto) bool {
+		if ph.ItemCode == nil || *ph.ItemCode == "" {
+			return false
+		}
+		return hidden[*ph.ItemCode] || labels.isConfidential("", *ph.ItemCode)
+	}
+	removed := 0
+	kept := detail.Photos[:0:0]
+	for _, ph := range detail.Photos {
+		if isHidden(ph) {
+			removed++
+			continue
+		}
+		kept = append(kept, ph)
+	}
+	detail.Photos = kept
+	for i := range detail.Items {
+		it := &detail.Items[i]
+		if it.Photos == nil {
+			continue
+		}
+		if hidden[it.ItemCode] || labels.isConfidential(it.SectionCode, it.ItemCode) {
+			it.Photos = nil
+		}
+	}
+	return removed
 }
 
 // seal cifra o envelope com o AAD do contexto e devolve (value_enc, value_sha256).

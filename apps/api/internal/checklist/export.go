@@ -110,7 +110,21 @@ func (s *Service) ExportXLSX(ctx context.Context, p httpx.Principal, params gena
 	if err != nil {
 		return nil, err
 	}
-	return writeChecklistsXLSX(data)
+	xlsxBytes, err := writeChecklistsXLSX(data)
+	if err != nil {
+		return nil, err
+	}
+	// a planilha é o que o botão da tela usa: fica na trilha como o CSV
+	if err := s.stampExportAudit(ctx, p, "xlsx", len(data.rows)); err != nil {
+		return nil, err
+	}
+	return xlsxBytes, nil
+}
+
+// StampPDFExportAudit grava na trilha a geração do PDF de um checklist (quem, quando,
+// formato "pdf" e 1 linha), com o checklist como alvo. Sem dado pessoal no registro.
+func (s *Service) StampPDFExportAudit(ctx context.Context, p httpx.Principal, checklistID uuid.UUID) error {
+	return s.stampExportAuditFor(ctx, p, "pdf", 1, checklistID)
 }
 
 // collectExportRows resolve as linhas de export (resumo, metadados e respostas) com os
@@ -530,9 +544,15 @@ func (s *Service) ExportCSV(ctx context.Context, p httpx.Principal, params genap
 // stampExportAudit grava o carimbo de rastreabilidade da exportação (req. 6:
 // "carimbo de rastreabilidade do usuário exportador").
 func (s *Service) stampExportAudit(ctx context.Context, p httpx.Principal, format string, rowCount int) error {
+	return s.stampExportAuditFor(ctx, p, format, rowCount, uuid.Nil)
+}
+
+// stampExportAuditFor é o carimbo com alvo (o PDF aponta para o checklist). O registro
+// leva só formato e quantidade de linhas; quem exportou e quando vêm do próprio audit_log.
+func (s *Service) stampExportAuditFor(ctx context.Context, p httpx.Principal, format string, rowCount int, targetID uuid.UUID) error {
 	return s.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
 		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "lgpd.export_sanitized",
-			"checklist", uuid.Nil, map[string]any{"format": format, "rows": rowCount}, remoteIP(ctx))
+			"checklist", targetID, map[string]any{"format": format, "rows": rowCount}, remoteIP(ctx))
 	})
 }
 
