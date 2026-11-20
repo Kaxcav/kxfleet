@@ -1,0 +1,64 @@
+name: build-apk
+
+# Gera o APK do aplicativo (Android) apontando para o ambiente publicado, para instalar no celular
+# e testar. Roda numa máquina Linux do GitHub, que já tem Java e o SDK do Android. O APK sai
+# assinado com a chave de depuração do modelo do Expo (serve para teste, não para a loja).
+# Este arquivo fica fora dos caminhos de deploy-gcp.yml: enviá-lo não republica o site.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/central-de-controle]
+    paths:
+      - ".github/workflows/build-apk.yml"
+      - "apps/mobile/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      EXPO_PUBLIC_API_URL: https://hyperfleet-759835246302.southamerica-east1.run.app
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+
+      - name: Gerar o projeto Android (expo prebuild)
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --no-install --clean
+
+      - name: Compilar o APK
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+
+      - name: Guardar o APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyperfleet-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          retention-days: 14
