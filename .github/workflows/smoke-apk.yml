@@ -34,7 +34,14 @@ jobs:
 
       - name: Esperar e baixar o último APK
         run: |
-          RUN_ID=$(gh run list -R "$GITHUB_REPOSITORY" --workflow build-apk.yml --branch feat/central-de-controle --limit 1 --json databaseId --jq '.[0].databaseId')
+          # Prefere a compilação do mesmo envio (as duas começam juntas); sem ela, a última da branch.
+          RUN_ID=""
+          for i in $(seq 1 20); do
+            RUN_ID=$(gh run list -R "$GITHUB_REPOSITORY" --workflow build-apk.yml --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$RUN_ID" ] && break
+            sleep 15
+          done
+          [ -z "$RUN_ID" ] && RUN_ID=$(gh run list -R "$GITHUB_REPOSITORY" --workflow build-apk.yml --branch feat/central-de-controle --limit 1 --json databaseId --jq '.[0].databaseId')
           echo "build-apk: $RUN_ID"
           gh run watch "$RUN_ID" -R "$GITHUB_REPOSITORY" --exit-status --interval 30 > /dev/null
           gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n hyperfleet-apk -D apk

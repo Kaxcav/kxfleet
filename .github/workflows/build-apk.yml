@@ -2,7 +2,8 @@ name: build-apk
 
 # Gera o APK do aplicativo (Android) apontando para o ambiente publicado, para instalar no celular
 # e testar. Roda numa máquina Linux do GitHub, que já tem Java e o SDK do Android. O APK sai
-# assinado com a chave de depuração do modelo do Expo (serve para teste, não para a loja).
+# assinado com a chave de depuração do modelo do Expo (serve para teste, não para a loja). Inclui
+# x86_64 para rodar também no Android simulado da checagem (smoke-apk.yml).
 # Este arquivo fica fora dos caminhos de deploy-gcp.yml: enviá-lo não republica o site.
 
 on:
@@ -53,7 +54,7 @@ jobs:
         working-directory: apps/mobile/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 \
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
 
       - name: Guardar o APK
