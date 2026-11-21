@@ -254,16 +254,24 @@ Há dois, independentes:
 - um arquivo diário gerado pela própria API e gravado no bucket em `backups/postgres/<data>/kxfleet.dump`
   (`apps/api/internal/metrics/tickers.go`). Roda uma vez ao iniciar e depois a cada 24 horas.
 
-Restaurar um backup está descrito em `docs/runbooks/restaurar-banco.md`. **Nenhuma restauração a
-partir de backup foi testada neste ambiente**; o que foi testado foi carregar o banco a partir de um
-arquivo local (fase `restaurar`).
+Restaurar um backup está descrito em `docs/runbooks/restaurar-banco.md`. Para ensaiar a volta do
+backup automático do Cloud SQL em uma instância temporária sem tocar no banco principal, use o
+roteiro [ensaio de restauração do backup](../runbooks/ensaio-restauracao.md) e o script
+`deploy/gcp/ensaio-restauracao.sh`. **Nenhuma restauração a partir de backup foi testada neste
+ambiente**; o que foi testado foi carregar o banco a partir de um arquivo local (fase `restaurar`).
 
-### Roteiros de incidente
+### Roteiros de incidente e de ativação
 
-A pasta `docs/runbooks/` tem cinco roteiros (consumidor travado, reenviar notificações, recriar a
-demonstração, restaurar o banco, trocar chaves). Foram escritos para o desenho de hospedagem
-anterior e citam outro provedor em alguns passos: a lógica vale, os comandos de plataforma precisam
-ser traduzidos para o Google Cloud. Não foram refeitos.
+A pasta `docs/runbooks/` tem os cinco roteiros de incidente originais (consumidor travado, reenviar
+notificações, recriar a demonstração, restaurar o banco, trocar chaves) — escritos para o desenho de
+hospedagem anterior, cuja lógica vale traduzindo os comandos de plataforma para o Google Cloud — e
+cinco roteiros prontos para o que depende de conta externa ou gera custo no Google Cloud:
+
+- [Ensaio de restauração do backup](../runbooks/ensaio-restauracao.md) (`deploy/gcp/ensaio-restauracao.sh`): cria instância temporária do Cloud SQL a partir do backup mais recente, confere contagens de `tenants`, `checklists` e `service_orders` e apaga a instância de teste.
+- [Alerta de queda e monitoramento](../runbooks/alerta-queda.md) (`deploy/gcp/alerta-queda.sh`): cria verificação de disponibilidade em `/healthz` e política de alerta por e-mail no Google Cloud Monitoring, e explica como ligar `SENTRY_DSN` e `VITE_SENTRY_DSN`.
+- [Login único com a Microsoft](../runbooks/login-microsoft.md): passo a passo para o administrador de TI registrar o aplicativo no Microsoft Entra ID, configurar endereço de retorno, segredo e grupos, e ativar em `/configuracoes/sso`.
+- [Avisos no celular](../runbooks/avisos-no-celular.md): configuração do projeto EAS, credenciais nativas de push, `EXPO_ACCESS_TOKEN` e teste do registro em `POST /v1/devices`.
+- [Envio de e-mail](../runbooks/envio-de-email.md): contratação do Resend, verificação do domínio, `RESEND_API_KEY`, desligamento de `DEMO_MODE` e teste de convite e redefinição de senha.
 
 ## Quanto custa
 
@@ -305,10 +313,11 @@ foi verificado como ausente, não é suposição.
 | Projeto próprio no Google Cloud, com cobrança | hoje o sistema divide um projeto de demonstrações da empresa |
 | Domínio próprio | o endereço atual é o padrão do Cloud Run; com domínio próprio dá para separar site e API |
 | Desligar `DEMO_MODE` e criar a primeira empresa com `go run ./cmd/bootstrap` | o banco atual é de demonstração, com senhas conhecidas |
-| Domínio de e-mail verificado e chave de envio | nenhum e-mail sai: convites, redefinição de senha e avisos só aparecem em log. O remetente `noreply@hyperfleet.app` é só um texto no código (`apps/api/internal/notifications/settings.go`); o domínio não foi registrado |
+| Domínio de e-mail verificado e chave de envio | nenhum e-mail sai: convites, redefinição de senha e avisos só aparecem em log. O remetente `noreply@hyperfleet.app` é só um texto no código (`apps/api/internal/notifications/settings.go`); o domínio não foi registrado. Roteiro: [envio de e-mail](../runbooks/envio-de-email.md) |
 | Redis fora do serviço | hoje toda publicação desloga os usuários e o serviço não pode ter mais de uma instância |
 | Cabeçalho de política de conteúdo (CSP) | o Caddy envia só os cabeçalhos básicos de segurança; a política completa que existia para o desenho anterior (`apps/web/public/_headers`) não é aplicada |
-| Monitoramento e alerta | `SENTRY_DSN` está vazio; não há alerta se o serviço cair |
-| Teste de restauração de backup | os backups existem, a volta nunca foi ensaiada |
+| Monitoramento e alerta | `SENTRY_DSN` está vazio; não há alerta se o serviço cair. Roteiro: [alerta de queda e monitoramento](../runbooks/alerta-queda.md) |
+| Teste de restauração de backup | os backups existem, a volta nunca foi ensaiada. Roteiro: [ensaio de restauração do backup](../runbooks/ensaio-restauracao.md) |
 | Decidir o destino de `https://kxfleet.web.app` | serve uma versão antiga e deixa baixar, por endereço direto, os documentos de proposta que estão em `apps/web/public/` |
-| Aplicativo de celular apontando para este endereço | o aplicativo não foi construído nem testado contra este ambiente |
+| Aplicativo de celular apontando para este endereço | o aplicativo não foi construído nem testado contra este ambiente; para ativar os avisos push, veja [avisos no celular](../runbooks/avisos-no-celular.md) |
+| Login único com a Microsoft (Entra ID) | o código existe, mas ainda não foi ligado ao diretório de um cliente. Roteiro: [login único com a Microsoft](../runbooks/login-microsoft.md) |

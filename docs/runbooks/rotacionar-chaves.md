@@ -125,7 +125,7 @@ A variável `FIELD_KEY_K1_B64` mantém esse nome por compatibilidade, mas conté
 
 2. Atualize o segredo em todas as instâncias no mesmo deploy. Cookies antigos falham na verificação HMAC-SHA256; as entradas antigas no Redis não são reutilizadas.
 3. Confirme `/readyz`, login web, `GET /v1/bootstrap` e uma mutação com `X-CSRF-Token`. O CSRF vem da sessão nova; não reutilize tokens de sessões anteriores.
-4. Não execute `FLUSHDB`/`FLUSHALL`: isso também apagaria cache, rate limits e dados operacionais. As sessões antigas expiram pelo TTL do Redis.
+4. Não execute os comandos FLUSHDB e FLUSHALL do Redis: isso também apagaria cache, rate limits e dados operacionais. As sessões antigas expiram pelo TTL do Redis.
 5. Em comprometimento, não restaure o segredo antigo. Em falha operacional sem incidente, reverta todas as instâncias ao mesmo tempo e repita a validação.
 
 ## Evidência mínima
