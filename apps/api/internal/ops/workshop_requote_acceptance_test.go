@@ -216,7 +216,7 @@ func TestWorkshopLinkMigration(t *testing.T) {
 	require.Equal(t, activeID, one(`select service_order_id::text from service_order_links`))
 	require.Equal(t, one(`select encode(sha256(convert_to($1,'UTF8')),'hex')`, activeToken), one(`select encode(token_hash,'hex') from service_order_links`))
 	require.Equal(t, activeToken[len(activeToken)-4:], one(`select token_last4 from service_order_links`))
-	require.Equal(t, "0", one(`select count(*)::text from service_order_links where convert_from(token_hash, 'LATIN1') = $1`, activeToken), "o texto do token não fica guardado")
+	require.Equal(t, "0", one(`select count(*)::text from service_order_links l where strpos(l::text, $1) > 0`, activeToken), "o texto do token não fica guardado")
 	require.Equal(t, "0", one(`select count(*)::text from information_schema.columns where table_name = 'service_orders' and column_name like 'external_token%'`),
 		"o token em texto puro deixa de existir")
 	require.Equal(t, "0", one(`select count(*)::text from service_order_workshop`))

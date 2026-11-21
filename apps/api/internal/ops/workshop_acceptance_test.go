@@ -177,7 +177,7 @@ func TestWorkshopFlowAcceptance(t *testing.T) {
 
 		// o banco guarda o hash, nunca o token
 		require.Equal(t, sha([]byte(tokenA)), f.scalar(`select encode(token_hash,'hex') from service_order_links where service_order_id = $1::uuid`, orderA.ID))
-		require.Equal(t, "0", f.scalar(`select count(*)::text from service_order_links where convert_from(token_hash,'LATIN1') = $1`, tokenA))
+		require.Equal(t, "0", f.scalar(`select count(*)::text from service_order_links l where strpos(l::text, $1) > 0`, tokenA))
 		// a O.S. passou a ter a fase e o step certos, e a oficina ficou gravada
 		require.Equal(t, "diagnostic", f.scalar(`select phase from service_order_workshop where service_order_id = $1::uuid`, orderA.ID))
 		require.Equal(t, "open", f.scalar(`select step from service_orders where id = $1::uuid`, orderA.ID))
