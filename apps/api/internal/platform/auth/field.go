@@ -94,3 +94,14 @@ func FieldAAD(tenantID, checklistID, itemCode, classification string) []byte {
 func SSOSecretAAD(tenantID, clientID string) []byte {
 	return []byte("sso" + "\x1f" + tenantID + "\x1f" + clientID)
 }
+
+// Budget2FAAAD monta o AAD canônico para cifrar o segredo TOTP do segundo fator de orçamentos.
+func Budget2FAAAD(tenantID string) []byte {
+	return []byte("budget_2fa|" + tenantID)
+}
+
+// WebhookIntegrationAAD monta o AAD canônico para cifrar o segredo ("secret") ou os cabeçalhos
+// ("headers") de uma integração por webhook.
+func WebhookIntegrationAAD(kind, tenantID, integrationID string) []byte {
+	return []byte("webhook-" + kind + "|" + tenantID + "|" + integrationID)
+}

@@ -128,8 +128,11 @@ Alguns campos são cifrados pelo servidor antes de ir para o banco, com AES-256-
 | `tenant_budget_2fa` | o segredo do segundo fator do orçamento |
 | `webhook_integrations` | o segredo e os cabeçalhos das integrações |
 
-Quem tem só o banco não lê esses campos; quem perde a chave também não. Ver “Onde ficam os
-segredos” em [08 — Publicação e operação](08-publicacao-e-operacao.md).
+Quem tem só o banco não lê esses campos; quem perde a chave também não. O comando
+`apps/api/cmd/rotate-field-key/main.go` recifra todas as cinco tabelas em uma única transação,
+atualizando `key_version` e registrando `security.field_key_rotate` em `audit_log` (procedimento em
+`docs/runbooks/rotacionar-chaves.md`). Ver “Onde ficam os segredos” em
+[08 — Publicação e operação](08-publicacao-e-operacao.md).
 
 ### Resposta sigilosa e revelação com justificativa
 
@@ -175,6 +178,13 @@ exportação de checklist, em CSV, planilha ou PDF (`lgpd.export_sanitized`, com
 linhas; `apps/api/internal/checklist/export_audit.go`) e a troca da chave de cifra (`security.field_key_rotate`). Só o
 administrador lê a trilha, em Configurações → Auditoria.
 
+A tabela `audit_log` é somente de inclusão (`apps/api/db/migrations/0111_audit_log_append_only.sql`): os
+papéis `kxfleet_api` e `kxfleet_worker` não têm permissão de `UPDATE`, `DELETE` nem `TRUNCATE`, e o
+gatilho `trg_audit_log_append_only` (`audit_log_append_only_guard`) recusa alterações e exclusões de
+linhas. O único caminho de limpeza é a função `SECURITY DEFINER` `purge_demo_audit_log`, executável
+apenas por `kxfleet_worker` durante a recriação da demonstração (`apps/api/internal/demo/seed.go`) e
+restrita às empresas do parceiro de demonstração `hypercloud`.
+
 ## Arquivos
 
 Fotos, assinaturas e documentos vão do navegador ou do aplicativo direto para o armazenamento, por
@@ -195,18 +205,21 @@ a conferência é repetida no momento da conexão (`apps/api/internal/ops/integr
 
 - O servidor só aceita pedidos vindos da origem configurada em `WEB_ORIGIN`
   (`apps/api/internal/platform/httpx/middleware.go`).
-- No ambiente publicado, a porta de entrada envia `X-Content-Type-Options`, `X-Frame-Options` e
-  `Referrer-Policy` (`deploy/gcp/Caddyfile`). **A política de conteúdo (CSP) não é enviada**: existe
-  só como modelo em `apps/web/public/_headers`, escrito para um desenho de hospedagem anterior.
+- No ambiente publicado, a porta de entrada (`deploy/gcp/Caddyfile`) envia `X-Content-Type-Options`,
+  `X-Frame-Options`, `Referrer-Policy` e `Content-Security-Policy` (sem `unsafe-eval`). Como o site e
+  a API saem da mesma origem, `default-src` e `script-src` aceitam apenas `'self'`; a política libera
+  `https://storage.googleapis.com` para leitura e envio direto de fotos, vídeos, assinaturas, logos e
+  documentos por URL assinada (`img-src`, `media-src` e `connect-src`),
+  `https://*.tile.openstreetmap.org` para os blocos de mapa (`apps/web/src/features/checklists/checklist-map.tsx`)
+  e `https://fonts.googleapis.com` / `https://fonts.gstatic.com` para as fontes carregadas em
+  `apps/web/index.html`.
 
 ## O que a especificação prevê e o código não faz
 
-Conferido no código em 18/11/2026. São lacunas reais, não suposições.
+Conferido no código em 21/11/2026. São lacunas reais, não suposições.
 
 | Lacuna | Como se sabe |
 |---|---|
-| A trilha de auditoria pode ser alterada ou apagada por quem tiver acesso de escrita ao banco com o papel da aplicação. Não há regra no banco que a torne só de inclusão | nenhuma migração tira do papel `kxfleet_api` a permissão de alterar e apagar em `audit_log`, nem cria gatilho que impeça |
-| A troca da chave de cifra só recifra a CNH, o documento do condutor e as respostas sigilosas. Depois da troca, o segredo do login único, o do segundo fator e os das integrações precisam ser cadastrados de novo | `apps/api/cmd/rotate-field-key/main.go` só trata `driver_profiles` e `checklist_items` |
 | Revelar dado sigiloso é só do administrador. A permissão separada que a especificação previa não existe | `CanRevealConfidential` em `apps/api/internal/platform/httpx/principal.go` |
 | Não há apagamento nem anonimização de uma pessoa a pedido | não existe rota nem rotina para isso |
 

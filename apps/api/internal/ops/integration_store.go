@@ -110,7 +110,14 @@ func scanIntegration(row pgx.Row) (IntegrationView, error) {
 }
 
 func integrationAAD(kind string, tenantID, id uuid.UUID) []byte {
-	return []byte("webhook-" + kind + "|" + tenantID.String() + "|" + id.String())
+	return auth.WebhookIntegrationAAD(kind, tenantID.String(), id.String())
+}
+
+func (s *Service) currentFieldKeyVersion() string {
+	if s.fieldKeyVersion == "" {
+		return auth.FieldKeyVersion
+	}
+	return s.fieldKeyVersion
 }
 
 // newIntegrationSecret gera o segredo: "whsec_" + 32 bytes aleatórios em base64 sem preenchimento.
@@ -267,9 +274,9 @@ func (s *Service) CreateIntegration(ctx context.Context, scope kxdb.Scope, in In
 			by = &scope.UserID
 		}
 		if _, err := tx.Exec(ctx, `
-			insert into webhook_integrations (id, tenant_id, name, url, event_types, headers_enc, header_names, secret_enc, enabled, created_by)
-			values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			id, scope.TenantID, name, url, events, headersEnc, names, secretEnc, enabled, by); err != nil {
+			insert into webhook_integrations (id, tenant_id, name, url, event_types, headers_enc, header_names, secret_enc, key_version, enabled, created_by)
+			values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+			id, scope.TenantID, name, url, events, headersEnc, names, secretEnc, s.currentFieldKeyVersion(), enabled, by); err != nil {
 			return mapIntegrationWriteError(err)
 		}
 		view, err = getIntegrationTx(ctx, tx, id.String())
@@ -317,7 +324,7 @@ func (s *Service) UpdateIntegration(ctx context.Context, scope kxdb.Scope, id st
 			if err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `update webhook_integrations set headers_enc = $2, header_names = $3 where id = $1`, uid, enc, names); err != nil {
+			if _, err := tx.Exec(ctx, `update webhook_integrations set headers_enc = $2, header_names = $3, key_version = $4 where id = $1`, uid, enc, names, s.currentFieldKeyVersion()); err != nil {
 				return err
 			}
 		}
@@ -361,7 +368,7 @@ func (s *Service) RotateIntegrationSecret(ctx context.Context, scope kxdb.Scope,
 	}
 	var view IntegrationView
 	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `update webhook_integrations set secret_enc = $2, secret_rotated_at = now(), updated_at = now() where id = $1`, uid, enc)
+		tag, err := tx.Exec(ctx, `update webhook_integrations set secret_enc = $2, key_version = $3, secret_rotated_at = now(), updated_at = now() where id = $1`, uid, enc, s.currentFieldKeyVersion())
 		if err != nil {
 			return err
 		}

@@ -13,10 +13,28 @@
 :{$PORT:8080} {
 	encode zstd gzip
 
+	# Política de conteúdo do navegador (Content-Security-Policy) para o desenho atual (site + API na
+	# mesma origem no Cloud Run, sem unsafe-eval). Motivo de cada origem liberada:
+	#   - 'self': página, scripts (/boot.js e /assets/*), estilos compilados, manifesto, ícones e
+	#     chamadas à API (/v1/*, inclusive o canal de eventos SSE em /v1/stream).
+	#   - https://storage.googleapis.com: leitura de fotos, vídeos, assinaturas, logos da empresa e
+	#     arquivos da CNH por URL assinada (img-src e media-src) e envio direto (PUT por fetch/XHR)
+	#     de arquivos para o bucket privado do Google Cloud Storage (connect-src; S3_ENDPOINT em
+	#     deploy/gcp/service.tpl.yaml e apps/api/internal/platform/s3).
+	#   - https://*.tile.openstreetmap.org: blocos do mapa do início e do fim da vistoria carregados
+	#     pelo Leaflet em apps/web/src/features/checklists/checklist-map.tsx (img-src).
+	#   - https://fonts.googleapis.com: folha de estilos das fontes Inter, JetBrains Mono e
+	#     Plus Jakarta Sans carregada em apps/web/index.html (style-src).
+	#   - https://fonts.gstatic.com: arquivos de fonte (.woff2) referenciados pela folha do
+	#     Google Fonts em apps/web/index.html (font-src).
+	#   - data: e blob:: prévias locais de imagens/logos (URL.createObjectURL), desenho de assinatura
+	#     em canvas, ícones SVG embutidos do Leaflet e abertura de PDF/planilhas gerados (img-src,
+	#     media-src, font-src e worker-src).
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
 		X-Frame-Options DENY
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https://storage.googleapis.com https://*.tile.openstreetmap.org data: blob:; media-src 'self' https://storage.googleapis.com blob:; connect-src 'self' https://storage.googleapis.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		-Server
 	}
 

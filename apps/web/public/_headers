@@ -1,7 +1,11 @@
+# Obsoleto no ambiente publicado no Cloud Run: a política de conteúdo (CSP) e os demais cabeçalhos
+# de segurança são enviados diretamente por deploy/gcp/Caddyfile (deploy/gcp/publicar.sh remove este
+# arquivo da imagem). Mantido sincronizado apenas para não quebrar referências legadas.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; connect-src 'self' https://api.<dominio> https://<ingest-sentry>; img-src 'self' https://<host-r2-assinado> https://*.tile.openstreetmap.org data: blob:; font-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https://storage.googleapis.com https://*.tile.openstreetmap.org data: blob:; media-src 'self' https://storage.googleapis.com blob:; connect-src 'self' https://storage.googleapis.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   Cross-Origin-Opener-Policy: same-origin

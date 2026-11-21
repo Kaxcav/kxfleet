@@ -202,14 +202,19 @@ func (h *Handlers) PutTenantSSO(ctx context.Context, request genapi.PutTenantSSO
 	}
 
 	err := h.svc.pools.WithRequestTx(ctx, p.Scope, func(tx pgx.Tx) error {
-		var existingEnc []byte
-		errScan := tx.QueryRow(ctx, `select client_secret_enc from tenant_sso_config where tenant_id = $1`, p.ActiveTenantID).Scan(&existingEnc)
+		var (
+			existingClientID   string
+			existingEnc        []byte
+			existingKeyVersion string
+		)
+		errScan := tx.QueryRow(ctx, `select client_id, client_secret_enc, key_version from tenant_sso_config where tenant_id = $1`, p.ActiveTenantID).Scan(&existingClientID, &existingEnc, &existingKeyVersion)
 		if errScan != nil && !errors.Is(errScan, pgx.ErrNoRows) {
 			return fmt.Errorf("sso: buscar secret existente: %w", errScan)
 		}
 		hasExisting := errScan == nil
 
 		var enc []byte
+		effectiveKeyVersion := keyVersion
 		if body.ClientSecret != nil && strings.TrimSpace(*body.ClientSecret) != "" {
 			if h.svc.fieldKey == nil {
 				return errors.New("cofre indisponível (FIELD_KEY ausente)")
@@ -223,7 +228,25 @@ func (h *Handlers) PutTenantSSO(ctx context.Context, request genapi.PutTenantSSO
 			if !hasExisting || len(existingEnc) == 0 {
 				return errMissingInitialSecret
 			}
-			enc = existingEnc
+			if existingClientID != body.ClientId {
+				if h.svc.fieldKey == nil {
+					return errors.New("cofre indisponível (FIELD_KEY ausente)")
+				}
+				plain, err := OpenClientSecret(h.svc.fieldKey, existingEnc, p.ActiveTenantID, existingClientID)
+				if err != nil {
+					return fmt.Errorf("sso: decifrar client_secret para novo client_id: %w", err)
+				}
+				sealed, err := SealClientSecret(h.svc.fieldKey, p.ActiveTenantID, body.ClientId, plain)
+				if err != nil {
+					return fmt.Errorf("sso: recifrar client_secret para novo client_id: %w", err)
+				}
+				enc = sealed
+			} else {
+				enc = existingEnc
+				if existingKeyVersion != "" {
+					effectiveKeyVersion = existingKeyVersion
+				}
+			}
 		}
 
 		const upsertSSOQuery = `insert into tenant_sso_config (
@@ -246,7 +269,7 @@ func (h *Handlers) PutTenantSSO(ctx context.Context, request genapi.PutTenantSSO
 			body.EntraTenantId,
 			body.ClientId,
 			enc,
-			keyVersion,
+			effectiveKeyVersion,
 			body.RedirectUri,
 			issuer,
 			string(groupRoleMapJSON),

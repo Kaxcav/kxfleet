@@ -254,13 +254,16 @@ func (s *Service) purge(ctx context.Context) ([]string, error) {
 			q.DeleteDemoChecklistItems, q.DeleteDemoChecklistVehicles, q.DeleteDemoChecklists,
 			q.DeleteDemoSyncBatches, q.DeleteDemoEvents, q.DeleteDemoAggChecklistsDaily,
 			q.DeleteDemoAggNCDaily, q.DeleteDemoAggVehicleDaily, q.DeleteDemoVehicleState,
-			q.DeleteDemoTenantDataVersion, q.DeleteDemoRumSamples, q.DeleteDemoAuditLog,
+			q.DeleteDemoTenantDataVersion, q.DeleteDemoRumSamples,
 			q.DeleteDemoDriverProfiles, q.DeleteDemoVehicles, q.DeleteDemoTemplateVersions,
 			q.DeleteDemoTemplates, q.DeleteDemoNCCategories,
 		} {
 			if err := del(ctx, tenantIDs); err != nil {
 				return fmt.Errorf("demo: purge: %w", err)
 			}
+		}
+		if _, err := tx.Exec(ctx, "select purge_demo_audit_log($1::uuid[])", tenantIDs); err != nil {
+			return fmt.Errorf("demo: purge: audit_log: %w", err)
 		}
 		if err := q.DeleteDemoRefreshTokens(ctx, tenantIDs); err != nil {
 			return fmt.Errorf("demo: purge: refresh tokens: %w", err)

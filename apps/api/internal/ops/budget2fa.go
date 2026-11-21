@@ -15,7 +15,7 @@ import (
 )
 
 func budget2FAAAD(tenantID string) []byte {
-	return []byte("budget_2fa|" + tenantID)
+	return auth.Budget2FAAAD(tenantID)
 }
 
 // EnrollBudget2FA gera um novo segredo TOTP para o tenant, persiste cifrado em
