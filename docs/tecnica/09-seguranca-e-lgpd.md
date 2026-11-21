@@ -139,6 +139,20 @@ caracteres; o servidor decifra, registra na trilha de auditoria quem viu, quando
 então devolve o valor (`apps/api/internal/checklist/vault.go` e `apps/api/internal/checklist/reveal.go`).
 No PDF e nas planilhas o valor sigiloso sai substituído por um aviso (`apps/api/internal/checklist/dlp.go`).
 
+Os arquivos (foto, vídeo, anexo e assinatura) de uma questão sigilosa seguem a mesma regra. A questão
+é sigilosa pela linha de resposta (`checklist_items.confidential`) ou pelo formulário
+(`schemaLabels.isConfidential`); a questão só de arquivo não tem linha, então vale o formulário.
+O detalhe do checklist (`GET /checklists/{id}`) não traz esses arquivos, nem o PDF, que parte dele
+(`hideConfidentialMedia` em `apps/api/internal/checklist/vault.go`). No lugar vem `hidden_media`: a
+quantidade de arquivos enviados por questão, sem chave, endereço nem hash. Quem tem permissão revela
+por `POST /checklists/{id}/items/{itemCode}/reveal`, com a mesma justificativa de 10 caracteres. A
+resposta traz o valor (se houver) e `photos`, os arquivos enviados da questão, cada um com endereço
+assinado que vale 5 minutos (`revealTTL`, em `reveal.go`). A resposta leva `Cache-Control: no-store`.
+Questão que não é sigilosa, ou sigilosa sem valor e sem arquivo, responde 404. A classificação é a da
+linha, depois a do formulário e, sem nenhuma, `OPERATIONAL_SECRET`. A trilha (`lgpd.reveal_confidential`)
+grava a justificativa, a quantidade de arquivos (`files_count`) e o sha256 de cada um
+(`files_sha256`); nunca o endereço.
+
 ### Prazo de guarda
 
 Cada empresa define um prazo, de 30 a 3.650 dias (padrão 730), em Configurações → Retenção
@@ -192,7 +206,6 @@ Conferido no código em 18/11/2026. São lacunas reais, não suposições.
 |---|---|
 | A trilha de auditoria pode ser alterada ou apagada por quem tiver acesso de escrita ao banco com o papel da aplicação. Não há regra no banco que a torne só de inclusão | nenhuma migração tira do papel `kxfleet_api` a permissão de alterar e apagar em `audit_log`, nem cria gatilho que impeça |
 | Só a exportação em CSV fica registrada na trilha. A exportação em planilha (a que o botão da tela usa) e a geração do PDF não ficam | `apps/api/internal/checklist/export.go` grava `lgpd.export_sanitized` só no caminho do CSV |
-| O sigilo de uma questão cobre a resposta em texto ou número. Foto e assinatura de uma questão marcada como sigilosa não são protegidas: aparecem na tela e no PDF | `planConfidential` em `apps/api/internal/checklist/vault.go` |
 | A troca da chave de cifra só recifra a CNH, o documento do condutor e as respostas sigilosas. Depois da troca, o segredo do login único, o do segundo fator e os das integrações precisam ser cadastrados de novo | `apps/api/cmd/rotate-field-key/main.go` só trata `driver_profiles` e `checklist_items` |
 | Revelar dado sigiloso é só do administrador. A permissão separada que a especificação previa não existe | `CanRevealConfidential` em `apps/api/internal/platform/httpx/principal.go` |
 | Não há apagamento nem anonimização de uma pessoa a pedido | não existe rota nem rotina para isso |

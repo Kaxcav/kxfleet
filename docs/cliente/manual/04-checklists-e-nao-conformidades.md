@@ -97,14 +97,15 @@ O painel lateral organiza a vistoria nos seguintes blocos:
 
 #### Revelar um item protegido (sigiloso)
 
-Questões marcadas como sigilosas no formulário (como documentos pessoais ou informações sensíveis) aparecem ocultas no bloco **Respostas**, acompanhadas de um cadeado e do botão **Mostrar dado**.
+Questões marcadas como sigilosas no formulário (como documentos pessoais ou informações sensíveis) aparecem ocultas no bloco **Respostas**, acompanhadas de um cadeado e do botão **Mostrar dado**. As fotos, os vídeos, os anexos e as assinaturas dessas questões também ficam ocultos. No lugar deles aparece o aviso "N arquivo(s) sigiloso(s)".
 
 1. Abra o detalhe do checklist e localize a resposta protegida no bloco **Respostas**.
-2. Clique em **Mostrar dado**.
-3. Na janela **Por que você precisa ver este dado?**, preencha o campo **Motivo** com uma justificativa de pelo menos 10 letras.
-4. Clique em **Mostrar dado** para exibir o conteúdo na tela.
+2. Clique em **Mostrar dado**. Se a questão tiver só arquivos, o botão se chama **Mostrar arquivos**. Questão sigilosa que só recebe foto, vídeo, anexo ou assinatura aparece no bloco **Vídeos, arquivos e assinaturas**, com o nome da questão.
+3. Na janela **Por que você precisa ver este dado?** (ou **estes arquivos**), preencha o campo **Motivo** com uma justificativa de pelo menos 10 letras.
+4. Clique em **Mostrar dado** (ou **Mostrar arquivos**). O conteúdo aparece na tela. O valor e os arquivos da mesma questão aparecem juntos, com um único motivo.
+5. Imagens e assinaturas aparecem em miniatura; clique para ampliar. Vídeos e anexos aparecem como link. Os arquivos ficam visíveis por 5 minutos. Depois disso, clique de novo para ver e informe um novo motivo.
 
-> **Atenção.** Somente usuários com perfil **administrador** conseguem revelar um dado protegido. Cada revelação grava automaticamente o nome do administrador, a data e o motivo informado em **Configurações → Histórico de ações**. No PDF gerado por **Ver checklist** e nas planilhas exportadas, os itens protegidos saem sempre ocultos.
+> **Atenção.** Somente usuários com perfil **administrador** conseguem revelar um dado protegido. Cada revelação grava automaticamente o nome do administrador, a data e o motivo informado em **Configurações → Histórico de ações**. Para arquivos, o registro guarda também quantos foram mostrados. No PDF gerado por **Ver checklist** e nas planilhas exportadas, os itens protegidos e os arquivos deles saem sempre ocultos.
 
 ---
 

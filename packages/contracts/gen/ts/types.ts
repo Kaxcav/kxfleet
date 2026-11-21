@@ -960,7 +960,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Revela (break-glass) o valor sigiloso de um item; exige permissão e justificativa */
+        /**
+         * Revela (break-glass) o valor e os arquivos sigilosos de uma questão; exige permissão e justificativa
+         * @description Serve questão sigilosa pela linha de resposta ou pelo formulário (questão só de foto,
+         *     vídeo, anexo ou assinatura não tem linha). Devolve o valor, quando existe, e os arquivos
+         *     enviados da questão com endereço assinado que vale 5 minutos. A revelação fica na trilha
+         *     com a justificativa, a quantidade de arquivos e o sha256 de cada um. Questão que não é
+         *     sigilosa, ou sigilosa sem valor e sem arquivo, responde 404. Resposta com Cache-Control: no-store.
+         */
         post: operations["revealConfidentialItem"];
         delete?: never;
         options?: never;
@@ -2302,10 +2309,18 @@ export interface components {
             value_number?: number | null;
             classification: components["schemas"]["LgpdClassification"];
             value_sha256?: string;
+            /** @description Arquivos da questão (foto, vídeo, anexo, assinatura), com url assinada que vale 5 minutos */
+            photos?: components["schemas"]["ChecklistPhoto"][];
             /** Format: date-time */
             revealed_at: string;
             /** Format: date-time */
             expires_at: string;
+        };
+        /** @description Arquivos de questão sigilosa que o detalhe esconde. Nunca traz chave, endereço nem hash. */
+        HiddenMedia: {
+            item_code: string;
+            section_code?: string;
+            count: number;
         };
         RevealInput: {
             justification: string;
@@ -2400,6 +2415,8 @@ export interface components {
             vehicles: components["schemas"]["ChecklistVehicle"][];
             items: components["schemas"]["ChecklistItem"][];
             photos: components["schemas"]["ChecklistPhoto"][];
+            /** @description Quantidade de arquivos escondidos por questão sigilosa (só se revelam pela rota de revelação) */
+            hidden_media?: components["schemas"]["HiddenMedia"][];
             nonconformities: components["schemas"]["Nonconformity"][];
         };
         ChecklistPage: {
@@ -4722,7 +4739,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Valor revelado (auditado) */
+            /** @description Valor e arquivos revelados (auditado) */
             200: {
                 headers: {
                     [name: string]: unknown;

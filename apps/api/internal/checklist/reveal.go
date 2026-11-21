@@ -26,7 +26,7 @@ const revealTTL = 5 * time.Minute
 // servidor não pode revelar sem a chave correspondente (nunca devolve parcial).
 var errKeyUnavailable = errors.New("checklist: versão de chave do item indisponível")
 
-// RevealConfidentialItem decifra o valor sigiloso de um item, exigindo
+// RevealConfidentialItem decifra o valor e entrega os arquivos de uma questão sigilosa, exigindo
 // permissão (CanRevealConfidential) e justificativa, e audita o acesso.
 func (h *API) RevealConfidentialItem(ctx context.Context, request genapi.RevealConfidentialItemRequestObject) (genapi.RevealConfidentialItemResponseObject, error) {
 	p, ok := httpx.PrincipalFrom(ctx)
@@ -60,36 +60,83 @@ func (h *API) RevealConfidentialItem(ctx context.Context, request genapi.RevealC
 	err := h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
 		row, err := q.GetConfidentialItem(ctx, dbgen.GetConfidentialItemParams{
 			ChecklistID: checklistID, ItemCode: request.ItemCode})
+		hasRow := err == nil
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("reveal: buscar item: %w", err)
+		}
+		cl, err := q.GetChecklistByID(ctx, checklistID)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
-			return fmt.Errorf("reveal: buscar item: %w", err)
+			return fmt.Errorf("reveal: ler checklist: %w", err)
 		}
-		if row.KeyVersion.String != h.svc.fieldKeyVersion {
-			return errKeyUnavailable
+		var labels *schemaLabels
+		if version, verr := q.GetTemplateVersionByID(ctx, cl.TemplateVersionID); verr == nil {
+			labels = newSchemaLabels(version.Schema)
 		}
-		env, err := h.svc.open(row.TenantID.String(), row.ChecklistID.String(), row.ItemCode,
-			row.Classification.String, row.ValueEnc)
+		if !hasRow && !labels.isConfidential("", request.ItemCode) {
+			return ErrNotFound // esta rota não serve para ver o que não é sigiloso
+		}
+
+		// arquivos enviados da questão
+		var files []genapi.ChecklistPhoto
+		photos, err := q.ListChecklistPhotos(ctx, checklistID)
 		if err != nil {
-			return fmt.Errorf("reveal: decifrar: %w", err)
+			return fmt.Errorf("reveal: fotos: %w", err)
 		}
-		sha := hex.EncodeToString(row.ValueSha256)
+		for _, ph := range photos {
+			if !ph.ItemCode.Valid || ph.ItemCode.String != request.ItemCode ||
+				genapi.PhotoStatus(ph.Status) != genapi.Uploaded {
+				continue
+			}
+			files = append(files, mapChecklistPhoto(ph, h.svc.objectURLTTL(ctx, ph.ObjectKey, revealTTL)))
+		}
+		if !hasRow && len(files) == 0 {
+			return ErrNotFound // sigilosa sem valor e sem arquivo
+		}
+
+		class := string(genapi.OPERATIONALSECRET)
+		if c := labels.classification(request.ItemCode); c != "" {
+			class = c
+		}
+		now := time.Now().UTC()
 		result = genapi.RevealResult{
-			Classification: genapi.LgpdClassification(row.Classification.String),
-			ValueText:      env.Text,
-			ValueNumber:    env.Number,
-			ValueSha256:    &sha,
-			RevealedAt:     time.Now().UTC(),
-			ExpiresAt:      time.Now().UTC().Add(revealTTL),
+			RevealedAt: now,
+			ExpiresAt:  now.Add(revealTTL),
+		}
+		audit := map[string]any{"item_code": request.ItemCode, "justification": justification}
+		if hasRow {
+			if row.Classification.Valid && row.Classification.String != "" {
+				class = row.Classification.String
+			}
+			if row.KeyVersion.String != h.svc.fieldKeyVersion {
+				return errKeyUnavailable
+			}
+			env, err := h.svc.open(row.TenantID.String(), row.ChecklistID.String(), row.ItemCode,
+				row.Classification.String, row.ValueEnc)
+			if err != nil {
+				return fmt.Errorf("reveal: decifrar: %w", err)
+			}
+			sha := hex.EncodeToString(row.ValueSha256)
+			result.ValueText = env.Text
+			result.ValueNumber = env.Number
+			result.ValueSha256 = &sha
+			audit["value_sha256"] = sha
+		}
+		result.Classification = genapi.LgpdClassification(class)
+		audit["classification"] = class
+		if len(files) > 0 {
+			result.Photos = &files
+			shas := make([]string, 0, len(files))
+			for _, f := range files {
+				shas = append(shas, f.Sha256)
+			}
+			audit["files_count"] = len(files)
+			audit["files_sha256"] = shas
 		}
 		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "lgpd.reveal_confidential",
-			"checklist_item", row.ChecklistID, map[string]any{
-				"item_code":      row.ItemCode,
-				"classification": row.Classification.String,
-				"justification":  justification,
-				"value_sha256":   sha,
-			}, remoteIP(ctx))
+			"checklist_item", checklistID, audit, remoteIP(ctx))
 	})
 	if err != nil {
 		switch {

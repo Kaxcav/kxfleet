@@ -19,17 +19,21 @@ import { ErrorState, formatDateTime } from "../shared/states";
 import { ANSWER_LABELS, checklistTitle, isProblem, itemLabel, orderItems, visibleItems } from "./checklist-answers";
 import { answerNumber, orMissing, shortCode } from "./checklist-list";
 import { ChecklistMap } from "./checklist-map";
+import { hiddenCount, hiddenCountLabel, hiddenOnlyGroups } from "./hidden-media";
 import { ItemMedia } from "./item-media";
 import { describeItemValue, partItemRows } from "./item-value";
 import { openPdfInNewTab } from "./open-pdf";
 import { PartItemsTable } from "./part-items-table";
 import { PhotoCarousel } from "./photo-carousel";
+import { RevealedFiles } from "./revealed-files";
 import { headerEntries, itemDefsFrom, mediaKind, mediaOnlyGroups } from "./template-labels";
 import { ResponsibleCell } from "./responsible";
 import { ChecklistOrdersList } from "../modulos/os/os-links";
 
 const MASK_PLACEHOLDER = PROTECTED_MARK;
-type DetailItem = ChecklistDetail["items"][number];
+type RevealedPhoto = ChecklistDetail["photos"][number];
+/** Pedido de revelação: o dado e os arquivos da questão saem numa chamada só. */
+interface RevealTarget { itemCode: string; kind: "dado" | "arquivos" }
 
 interface DetailViewProps {
   id: string;
@@ -53,7 +57,8 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [onlyProblems, setOnlyProblems] = useState(false);
   const [revealed, setRevealed] = useState<Record<string, string>>({});
-  const [revealTarget, setRevealTarget] = useState<DetailItem | null>(null);
+  const [revealedFiles, setRevealedFiles] = useState<Record<string, RevealedPhoto[]>>({});
+  const [revealTarget, setRevealTarget] = useState<RevealTarget | null>(null);
 
   const query = useQuery({ queryKey: ["checklist", tenantId, id], queryFn: () => unwrap(api.GET("/checklists/{id}", { params: { path: { id } } })) });
   // Rótulos pelo schema que o próprio detalhe devolve; se vier ausente, tenta o da versão em /sync/reference.
@@ -75,14 +80,22 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
     onError: (error) => notify.error(error, "Não foi possível abrir o PDF do checklist."),
   });
   const reveal = useMutation({
-    mutationFn: ({ itemCode, justification }: { itemCode: string; justification: string }) =>
+    mutationFn: ({ itemCode, justification }: { itemCode: string; kind: RevealTarget["kind"]; justification: string }) =>
       unwrap(api.POST("/checklists/{id}/items/{itemCode}/reveal", { params: { path: { id, itemCode } }, body: { justification } })),
     onSuccess: (result, variables) => {
-      setRevealed((previous) => ({ ...previous, [variables.itemCode]: result.value_text ?? (result.value_number != null ? String(result.value_number) : "") }));
+      const hasValue = result.value_text != null || result.value_number != null;
+      if (hasValue) setRevealed((previous) => ({ ...previous, [variables.itemCode]: result.value_text ?? String(result.value_number) }));
+      const files = result.photos ?? [];
+      if (files.length > 0) {
+        setRevealedFiles((previous) => ({ ...previous, [variables.itemCode]: files }));
+        // o endereço dos arquivos vale 5 minutos: depois disso volta o botão para mostrar de novo
+        const wait = Math.max(0, new Date(result.expires_at).getTime() - Date.now());
+        window.setTimeout(() => setRevealedFiles((previous) => Object.fromEntries(Object.entries(previous).filter(([code]) => code !== variables.itemCode))), wait);
+      }
       setRevealTarget(null);
-      notify.success("Dado mostrado. O acesso foi registrado com o seu nome e a data.");
+      notify.success(variables.kind === "arquivos" ? "Arquivos mostrados. O acesso foi registrado com o seu nome e a data." : "Dado mostrado. O acesso foi registrado com o seu nome e a data.");
     },
-    onError: (error) => notify.error(error, "Não foi possível mostrar o dado."),
+    onError: (error, variables) => notify.error(error, variables.kind === "arquivos" ? "Não foi possível mostrar os arquivos." : "Não foi possível mostrar o dado."),
   });
 
   if (query.isPending) return <div className="space-y-4" aria-label="Carregando checklist"><Skeleton className="h-16 w-full" /><Skeleton className="h-56 w-full" /><Skeleton className="h-64 w-full" /></div>;
@@ -92,6 +105,7 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
   const checklist = data.checklist;
   const imagePhotos = data.photos.filter((photo) => mediaKind(photo.content_type) === "image");
   const mediaGroups = mediaOnlyGroups(data.photos, new Set(data.items.map((item) => item.item_code)), templateSchema);
+  const hiddenGroups = hiddenOnlyGroups(data.hidden_media, new Set(data.items.map((item) => item.item_code)), templateSchema);
   const serviceOrders = checklist.service_order_codes ?? [];
   const syncedAt = checklist.synced_at ?? checklist.submitted_at;
 
@@ -170,6 +184,8 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
                 const text = showTable ? undefined : describeItemValue({ ...item }, def);
                 const protectedValue = item.confidential ? (revealed[item.item_code] ?? MASK_PLACEHOLDER) : undefined;
                 const thumbs = itemPhotos.filter((photo) => mediaKind(photo.content_type) === "image");
+                const hiddenFiles = hiddenCount(data.hidden_media, item.item_code);
+                const filesRevealed = revealedFiles[item.item_code];
                 return (
                   <li key={`${item.section_code}/${item.item_code}`} className={`py-3 ${isProblem(item) ? "bg-status-fail/5" : ""}`}>
                     <div className="flex items-start gap-3">
@@ -185,9 +201,18 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
                           <div className="mt-1 flex flex-wrap items-center gap-2">
                             <Lock className="size-3.5 text-muted-foreground" aria-hidden="true" />
                             <span className="break-all font-mono text-xs">{protectedValue}</span>
-                            {revealed[item.item_code] === undefined ? <Button type="button" size="sm" variant="outline" onClick={() => setRevealTarget(item)}><Eye aria-hidden="true" />Mostrar dado</Button> : null}
+                            {revealed[item.item_code] === undefined || (hiddenFiles > 0 && !filesRevealed) ? <Button type="button" size="sm" variant="outline" onClick={() => setRevealTarget({ itemCode: item.item_code, kind: "dado" })}><Eye aria-hidden="true" />Mostrar dado</Button> : null}
+                            {hiddenFiles > 0 && !filesRevealed ? <span className="text-xs text-muted-foreground">{hiddenCountLabel(hiddenFiles)}</span> : null}
                           </div>
                         ) : text ? <p className="mt-1 text-sm text-muted-foreground">{text}</p> : null}
+                        {!item.confidential && hiddenFiles > 0 && !filesRevealed ? (
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <Lock className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                            <span className="text-xs text-muted-foreground">{hiddenCountLabel(hiddenFiles)}</span>
+                            <Button type="button" size="sm" variant="outline" onClick={() => setRevealTarget({ itemCode: item.item_code, kind: "arquivos" })}><Eye aria-hidden="true" />Mostrar arquivos</Button>
+                          </div>
+                        ) : null}
+                        {filesRevealed ? <RevealedFiles files={filesRevealed} label={itemLabel(item, def)} /> : null}
                         {thumbs.length > 0 ? (
                           <div className="mt-2 flex flex-wrap gap-2">
                             {thumbs.map((photo) => (
@@ -209,7 +234,7 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
         </CardContent>
       </Card>
 
-      {mediaGroups.length > 0 ? (
+      {mediaGroups.length > 0 || hiddenGroups.length > 0 ? (
         <Card>
           <CardHeader><CardTitle>Vídeos, arquivos e assinaturas</CardTitle></CardHeader>
           <CardContent>
@@ -218,6 +243,18 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
                 <li key={group.code} className="py-3 first:pt-0 last:pb-0">
                   <p className="font-medium">{group.label}</p>
                   <div className="mt-2"><ItemMedia itemCode={group.label} photos={group.files} /></div>
+                </li>
+              ))}
+              {hiddenGroups.map((group) => (
+                <li key={`sigiloso-${group.code}`} className="py-3 first:pt-0 last:pb-0">
+                  <p className="font-medium">{group.label}</p>
+                  {revealedFiles[group.code] ? <RevealedFiles files={revealedFiles[group.code] ?? []} label={group.label} /> : (
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <Lock className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                      <span className="text-xs text-muted-foreground">{hiddenCountLabel(group.count)}</span>
+                      <Button type="button" size="sm" variant="outline" onClick={() => setRevealTarget({ itemCode: group.code, kind: "arquivos" })}><Eye aria-hidden="true" />Mostrar arquivos</Button>
+                    </div>
+                  )}
                 </li>
               ))}
             </ul>
@@ -269,14 +306,14 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
         onOpenChange={(open) => { if (!open) setRevealTarget(null); }}
         variant="reason"
         tone="default"
-        title="Por que você precisa ver este dado?"
+        title={revealTarget?.kind === "arquivos" ? "Por que você precisa ver estes arquivos?" : "Por que você precisa ver este dado?"}
         description="O acesso será registrado com o seu nome e a data."
         reasonLabel="Motivo"
         reasonPlaceholder="Pelo menos 10 letras. Ex.: conferência de sinistro 123."
         minReasonLength={10}
-        confirmLabel="Mostrar dado"
+        confirmLabel={revealTarget?.kind === "arquivos" ? "Mostrar arquivos" : "Mostrar dado"}
         pending={reveal.isPending}
-        onConfirm={(reason) => { if (revealTarget) reveal.mutate({ itemCode: revealTarget.item_code, justification: reason }); }}
+        onConfirm={(reason) => { if (revealTarget) reveal.mutate({ itemCode: revealTarget.itemCode, kind: revealTarget.kind, justification: reason }); }}
       />
     </div>
   );

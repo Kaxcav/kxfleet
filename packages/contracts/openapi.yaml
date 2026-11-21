@@ -1843,7 +1843,13 @@ paths:
     post:
       operationId: revealConfidentialItem
       tags: [checklist]
-      summary: Revela (break-glass) o valor sigiloso de um item; exige permissão e justificativa
+      summary: Revela (break-glass) o valor e os arquivos sigilosos de uma questão; exige permissão e justificativa
+      description: |
+        Serve questão sigilosa pela linha de resposta ou pelo formulário (questão só de foto,
+        vídeo, anexo ou assinatura não tem linha). Devolve o valor, quando existe, e os arquivos
+        enviados da questão com endereço assinado que vale 5 minutos. A revelação fica na trilha
+        com a justificativa, a quantidade de arquivos e o sha256 de cada um. Questão que não é
+        sigilosa, ou sigilosa sem valor e sem arquivo, responde 404. Resposta com Cache-Control: no-store.
       parameters:
         - $ref: "#/components/parameters/IdPath"
         - name: itemCode
@@ -1859,7 +1865,7 @@ paths:
               $ref: "#/components/schemas/RevealInput"
       responses:
         "200":
-          description: Valor revelado (auditado)
+          description: Valor e arquivos revelados (auditado)
           content:
             application/json:
               schema:
@@ -4545,12 +4551,29 @@ components:
           $ref: "#/components/schemas/LgpdClassification"
         value_sha256:
           type: string
+        photos:
+          type: array
+          description: Arquivos da questão (foto, vídeo, anexo, assinatura), com url assinada que vale 5 minutos
+          items:
+            $ref: "#/components/schemas/ChecklistPhoto"
         revealed_at:
           type: string
           format: date-time
         expires_at:
           type: string
           format: date-time
+    HiddenMedia:
+      type: object
+      required: [item_code, count]
+      description: Arquivos de questão sigilosa que o detalhe esconde. Nunca traz chave, endereço nem hash.
+      properties:
+        item_code:
+          type: string
+        section_code:
+          type: string
+        count:
+          type: integer
+          minimum: 1
     RevealInput:
       type: object
       required: [justification]
@@ -4718,6 +4741,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ChecklistPhoto"
+        hidden_media:
+          type: array
+          description: Quantidade de arquivos escondidos por questão sigilosa (só se revelam pela rota de revelação)
+          items:
+            $ref: "#/components/schemas/HiddenMedia"
         nonconformities:
           type: array
           items:

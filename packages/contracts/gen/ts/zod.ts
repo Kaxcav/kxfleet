@@ -682,6 +682,7 @@ type RevealResult = {
   value_number?: (number | null) | undefined;
   classification: LgpdClassification;
   value_sha256?: string | undefined;
+  photos?: Array<ChecklistPhoto> | undefined;
   revealed_at: string;
   expires_at: string;
 };
@@ -719,7 +720,13 @@ type ChecklistDetail = {
   vehicles: Array<ChecklistVehicle>;
   items: Array<ChecklistItem>;
   photos: Array<ChecklistPhoto>;
+  hidden_media?: Array<HiddenMedia> | undefined;
   nonconformities: Array<Nonconformity>;
+};
+type HiddenMedia = {
+  item_code: string;
+  section_code?: string | undefined;
+  count: number;
 };
 type Nonconformity = {
   id: string;
@@ -1855,6 +1862,13 @@ const ChecklistItem: z.ZodType<ChecklistItem> = z
     photos: z.array(ChecklistPhoto).optional(),
   })
   .passthrough();
+const HiddenMedia: z.ZodType<HiddenMedia> = z
+  .object({
+    item_code: z.string(),
+    section_code: z.string().optional(),
+    count: z.number().int().gte(1),
+  })
+  .passthrough();
 const NCStatus = z.enum(["open", "in_progress", "resolved", "dismissed"]);
 const Nonconformity: z.ZodType<Nonconformity> = z
   .object({
@@ -1898,6 +1912,7 @@ const ChecklistDetail: z.ZodType<ChecklistDetail> = z
     vehicles: z.array(ChecklistVehicle),
     items: z.array(ChecklistItem),
     photos: z.array(ChecklistPhoto),
+    hidden_media: z.array(HiddenMedia).optional(),
     nonconformities: z.array(Nonconformity),
   })
   .passthrough();
@@ -1910,6 +1925,7 @@ const RevealResult: z.ZodType<RevealResult> = z
     value_number: z.number().nullish(),
     classification: LgpdClassification,
     value_sha256: z.string().optional(),
+    photos: z.array(ChecklistPhoto).optional(),
     revealed_at: z.string().datetime({ offset: true }),
     expires_at: z.string().datetime({ offset: true }),
   })
@@ -2287,6 +2303,7 @@ export const schemas = {
   PhotoStatus,
   ChecklistPhoto,
   ChecklistItem,
+  HiddenMedia,
   NCStatus,
   Nonconformity,
   ChecklistDetail,
@@ -3250,6 +3267,12 @@ const endpoints = makeApi([
     method: "post",
     path: "/checklists/:id/items/:itemCode/reveal",
     alias: "revealConfidentialItem",
+    description: `Serve questão sigilosa pela linha de resposta ou pelo formulário (questão só de foto,
+vídeo, anexo ou assinatura não tem linha). Devolve o valor, quando existe, e os arquivos
+enviados da questão com endereço assinado que vale 5 minutos. A revelação fica na trilha
+com a justificativa, a quantidade de arquivos e o sha256 de cada um. Questão que não é
+sigilosa, ou sigilosa sem valor e sem arquivo, responde 404. Resposta com Cache-Control: no-store.
+`,
     requestFormat: "json",
     parameters: [
       {
