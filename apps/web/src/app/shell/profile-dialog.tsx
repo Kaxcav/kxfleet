@@ -1,9 +1,10 @@
 import { useMutation } from "@tanstack/react-query";
-import { Mail } from "lucide-react";
+import { Download, Mail } from "lucide-react";
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "ui";
 import { forgotPassword, type Bootstrap } from "../../lib/api";
 import { ROLE_LABELS, labelOf } from "../../features/shared/labels";
 import { notify } from "../../features/shared/notify";
+import { downloadMyData, ME_EXPORT_DESCRIPTION } from "./me-export";
 
 /** Perfis do usuário sem repetir (ex.: o mesmo perfil em duas filiais). */
 export function roleNames(memberships: Bootstrap["memberships"]): string[] {
@@ -32,6 +33,11 @@ export function ProfileDialog({ open, onOpenChange, bootstrap }: { open: boolean
     onSuccess: () => notify.success(`Enviamos o link para ${user.email}. Ele vale por 1 hora.`),
     onError: (error) => notify.error(error, "Não foi possível enviar o link agora. Tente de novo em instantes."),
   });
+  const exportMyData = useMutation({
+    mutationFn: () => downloadMyData(),
+    onSuccess: (filename) => notify.success(`Arquivo ${filename} baixado. ${ME_EXPORT_DESCRIPTION}`),
+    onError: (error) => notify.error(error, "Não foi possível baixar os seus dados agora."),
+  });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -51,6 +57,14 @@ export function ProfileDialog({ open, onOpenChange, bootstrap }: { open: boolean
           <Button type="button" variant="outline" size="sm" className="mt-3" disabled={resetLink.isPending} onClick={() => resetLink.mutate()}>
             <Mail aria-hidden="true" />
             {resetLink.isPending ? "Enviando…" : "Enviar link para nova senha"}
+          </Button>
+        </div>
+        <div className="rounded-lg border bg-muted/30 p-3">
+          <p className="text-sm font-medium">Meus dados</p>
+          <p className="mt-1 text-xs text-muted-foreground">{ME_EXPORT_DESCRIPTION}</p>
+          <Button type="button" variant="outline" size="sm" className="mt-3" disabled={exportMyData.isPending} onClick={() => exportMyData.mutate()}>
+            <Download aria-hidden="true" />
+            {exportMyData.isPending ? "Baixando dados…" : "Baixar meus dados"}
           </Button>
         </div>
         <DialogFooter>

@@ -15,6 +15,8 @@ describe("regras do ConfirmDialog", () => {
     expect(canConfirm({ ...typed, typed: " excluir " })).toBe(true);
     expect(canConfirm({ ...typed, typed: "EXCLUIR", pending: true })).toBe(false);
     expect(typedWordMatches("desativar", "DESATIVAR")).toBe(true);
+    expect(typedWordMatches("Marcos Antunes", "marcos antunes")).toBe(true);
+    expect(typedWordMatches("", "")).toBe(false);
   });
   it("motivo: exige o tamanho mínimo sem contar espaços", () => {
     const reason = { ...base, variant: "reason" as const };

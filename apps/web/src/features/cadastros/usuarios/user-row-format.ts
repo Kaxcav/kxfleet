@@ -1,5 +1,6 @@
 import type { Schema } from "../../shared/api";
 import { labelOf, MISSING_VALUE, ROLE_LABELS } from "../../shared/labels";
+import { canAdminAnonymizePerson, canConfirmPersonAnonymize, isAnonymizedPersonName } from "../../shared/lgpd-anonymize";
 import { summarizeAccess } from "./template-access";
 
 export const USER_STATUS_LABELS = {
@@ -352,3 +353,18 @@ export function validateInviteForm(input: {
   }
   return validateMembershipsList(input.memberships);
 }
+
+/** Confere se o administrador pode anonimizar este usuário na tela de Usuários. */
+export function canAnonymizeUser(
+  user: Pick<Schema["User"], "name">,
+  isAdmin: boolean,
+): boolean {
+  return canAdminAnonymizePerson({ isAdmin, name: user.name });
+}
+
+/** Confere se a digitação do nome do usuário habilita a confirmação de anonimização. */
+export function canConfirmUserAnonymize(typedName: string, userName: string, pending = false): boolean {
+  return canConfirmPersonAnonymize({ typedName, expectedName: userName, pending });
+}
+
+export { isAnonymizedPersonName };

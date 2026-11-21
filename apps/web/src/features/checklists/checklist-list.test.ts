@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   answerNumber, bucketForPeriod, buildChecklistSearch, buildListQuery, buildResponsibleOptions, buildSeriesQuery,
-  canUseSeriesTotal, checklistPaginationInfo, clearChecklistSearch, cursorRangeLabel, defaultPeriod,
-  encodeLinkResponder, isContradictoryChecklistFilter, isQuestionFilterActive, matchesLinkResponder,
-  orMissing, parseChecklistSearch, parseResponsibleFilter, periodDays, questionOptions, responsibleOf,
-  SERIES_LINK_RESPONDER_NOTICE, seriesFilterNotice, seriesLabel, shortCode, sumSeriesTotal,
+  canAnonymizeChecklistResponder, canConfirmChecklistResponderAnonymize, canUseSeriesTotal, checklistPaginationInfo,
+  clearChecklistSearch, cursorRangeLabel, defaultPeriod, encodeLinkResponder, isContradictoryChecklistFilter,
+  isQuestionFilterActive, matchesLinkResponder, orMissing, parseChecklistSearch, parseResponsibleFilter, periodDays,
+  questionOptions, responsibleOf, SERIES_LINK_RESPONDER_NOTICE, seriesFilterNotice, seriesLabel, shortCode, sumSeriesTotal,
 } from "./checklist-list";
 import type { EditableSchema } from "../cadastros/template-editor/types";
 
@@ -265,6 +265,42 @@ describe("origem do checklist e filtro de responsável pelo link", () => {
       inspector_user_id: undefined,
     });
     expect(isContradictoryChecklistFilter({ linkResponder: "Marcos Antunes", origin: "app" })).toBe(true);
+  });
+
+  it("só mostra Anonimizar quem respondeu em checklist por link para administrador e exige digitar o nome", () => {
+    expect(
+      canAnonymizeChecklistResponder({
+        isAdmin: true,
+        origin: "link",
+        responderName: "Marcos Antunes",
+      }),
+    ).toBe(true);
+    expect(
+      canAnonymizeChecklistResponder({
+        isAdmin: false,
+        origin: "link",
+        responderName: "Marcos Antunes",
+      }),
+    ).toBe(false);
+    expect(
+      canAnonymizeChecklistResponder({
+        isAdmin: true,
+        origin: "app",
+        responderName: "Marcos Antunes",
+      }),
+    ).toBe(false);
+    expect(
+      canAnonymizeChecklistResponder({
+        isAdmin: true,
+        origin: "link",
+        responderName: "Pessoa anonimizada 1122AABB",
+      }),
+    ).toBe(false);
+
+    expect(canConfirmChecklistResponderAnonymize("Marcos Antunes", "Marcos Antunes")).toBe(true);
+    expect(canConfirmChecklistResponderAnonymize("  marcos antunes ", "Marcos Antunes")).toBe(true);
+    expect(canConfirmChecklistResponderAnonymize("Outro Nome", "Marcos Antunes")).toBe(false);
+    expect(canConfirmChecklistResponderAnonymize("Marcos Antunes", "Marcos Antunes", true)).toBe(false);
   });
 });
 

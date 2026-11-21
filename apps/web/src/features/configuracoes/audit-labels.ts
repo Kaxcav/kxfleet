@@ -72,6 +72,7 @@ export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
   "lgpd.reveal_confidential": "Dado protegido visualizado com justificativa",
   "lgpd.export_sanitized": "Planilha de checklists exportada",
   "lgpd.export_me": "Dados da própria conta exportados",
+  "lgpd.anonymize": "Pessoa anonimizada a pedido (LGPD)",
 
   // Central de controle
   "access.policy_publish": "Funções da empresa publicadas",
@@ -100,6 +101,8 @@ export const AUDIT_TARGET_LABELS: Readonly<Record<string, string>> = {
   checklist: "Checklist",
   checklist_item: "Questão do checklist",
   user: "Usuário",
+  driver: "Condutor",
+  link_responder: "Quem respondeu por link",
   device: "Aparelho",
   tenant: "Empresa",
   unit: "Filial",

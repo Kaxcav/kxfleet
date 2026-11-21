@@ -4,6 +4,7 @@
  */
 import { addCalendarDays, dateTimeEnd, dateTimeStart } from "../shared/api";
 import { MISSING_VALUE } from "../shared/labels";
+import { canAdminAnonymizePerson, canConfirmPersonAnonymize } from "../shared/lgpd-anonymize";
 import type { AppSearch } from "../shared/search";
 import { PAGE_SIZES, type PageSize } from "../shared/table-format";
 import type { EditableSchema } from "../cadastros/template-editor/types";
@@ -426,4 +427,23 @@ export function answerNumber(index: number): string {
 /** Endereço/valor opcional: "--" quando ausente. */
 export function orMissing(value: string | number | null | undefined): string {
   return value === null || value === undefined || value === "" ? MISSING_VALUE : String(value);
+}
+
+/** Confere se o administrador pode anonimizar quem respondeu este checklist por link. */
+export function canAnonymizeChecklistResponder(input: {
+  isAdmin: boolean;
+  origin?: string | null;
+  responderName?: string | null;
+}): boolean {
+  if (input.origin !== "link") return false;
+  return canAdminAnonymizePerson({ isAdmin: input.isAdmin, name: input.responderName });
+}
+
+/** Confere se a digitação do nome de quem respondeu por link habilita a confirmação de anonimização. */
+export function canConfirmChecklistResponderAnonymize(
+  typedName: string,
+  responderName: string | null | undefined,
+  pending = false,
+): boolean {
+  return canConfirmPersonAnonymize({ typedName, expectedName: responderName, pending });
 }

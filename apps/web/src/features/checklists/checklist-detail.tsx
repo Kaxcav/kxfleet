@@ -4,20 +4,22 @@
  *  - página /checklists/$id, para link direto (`layout="page"`).
  */
 import { useMemo, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Eye, ExternalLink, Lock, MapPin, Wrench } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useSearch } from "@tanstack/react-router";
+import { AlertTriangle, Eye, ExternalLink, Lock, MapPin, UserRoundX, Wrench } from "lucide-react";
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Checkbox, Label, PhotoLightbox, Skeleton, StatusBadge } from "ui";
 import { api, apiBaseUrl } from "../../lib/api";
+import { bootstrapQueryOptions } from "../../lib/auth";
 import { PROTECTED_MARK } from "../../lib/enterprise-lgpd";
 import { ACCESS_KEYS, useAccess } from "../../lib/access-projection";
 import { unwrap, useBusinessContext, type ChecklistDetail } from "../shared/api";
 import { ConfirmDialog } from "../shared/confirm-dialog";
 import { humanizeCode, MISSING_VALUE } from "../shared/labels";
+import { isTenantAdmin, lgpdAnonymizeApi, LINK_RESPONDER_ANONYMIZE_DESCRIPTION } from "../shared/lgpd-anonymize";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime } from "../shared/states";
 import { ANSWER_LABELS, checklistTitle, isProblem, itemLabel, orderItems, visibleItems } from "./checklist-answers";
-import { answerNumber, orMissing, shortCode } from "./checklist-list";
+import { answerNumber, canAnonymizeChecklistResponder, orMissing, shortCode } from "./checklist-list";
 import { ChecklistMap } from "./checklist-map";
 import { revealButtonsVisibility } from "./reveal-visibility";
 import { hiddenCount, hiddenCountLabel, hiddenOnlyGroups } from "./hidden-media";
@@ -52,6 +54,10 @@ export function useChecklistTitle(id: string): string {
 }
 
 export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailViewProps) {
+  const queryClient = useQueryClient();
+  const search = useSearch({ strict: false });
+  const { data: bootstrap } = useQuery(bootstrapQueryOptions(search.tenant));
+  const isAdmin = isTenantAdmin(bootstrap);
   const access = useAccess();
   const canPdf = access.isEnabled(ACCESS_KEYS.laudoPdf);
   const canReveal = access.canRevealConfidential;
@@ -62,6 +68,7 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
   const [revealed, setRevealed] = useState<Record<string, string>>({});
   const [revealedFiles, setRevealedFiles] = useState<Record<string, RevealedPhoto[]>>({});
   const [revealTarget, setRevealTarget] = useState<RevealTarget | null>(null);
+  const [anonymizeOpen, setAnonymizeOpen] = useState(false);
 
   const query = useQuery({ queryKey: ["checklist", tenantId, id], queryFn: () => unwrap(api.GET("/checklists/{id}", { params: { path: { id } } })) });
   // Rótulos pelo schema que o próprio detalhe devolve; se vier ausente, tenta o da versão em /sync/reference.
@@ -99,7 +106,17 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
       notify.success(variables.kind === "arquivos" ? "Arquivos mostrados. O acesso foi registrado com o seu nome e a data." : "Dado mostrado. O acesso foi registrado com o seu nome e a data.");
     },
     onError: (error, variables) => notify.error(error, variables.kind === "arquivos" ? "Não foi possível mostrar os arquivos." : "Não foi possível mostrar o dado."),
+  });  const anonymizeResponder = useMutation({
+    mutationFn: (confirmName: string) => lgpdAnonymizeApi.anonymizeChecklistResponder(id, confirmName),
+    onSuccess: (result) => {
+      setAnonymizeOpen(false);
+      void queryClient.invalidateQueries({ queryKey: ["checklist", tenantId, id] });
+      void queryClient.invalidateQueries({ queryKey: ["checklists"] });
+      notify.success(`Quem respondeu por link foi anonimizado como ${result.anonymized_name}.`);
+    },
+    onError: (error) => notify.error(error, "Não foi possível anonimizar quem respondeu este checklist."),
   });
+
 
   if (query.isPending) return <div className="space-y-4" aria-label="Carregando checklist"><Skeleton className="h-16 w-full" /><Skeleton className="h-56 w-full" /><Skeleton className="h-64 w-full" /></div>;
   if (query.error) return <ErrorState title="Não foi possível abrir o checklist" error={query.error} onRetry={() => void query.refetch()} />;
@@ -133,7 +150,22 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
           <dl className="grid gap-4 sm:grid-cols-2">
             <Field label="Data de finalização" value={formatDateTime(checklist.completed_at)} />
             <Field label="Data de sincronização" value={formatDateTime(syncedAt)} />
-            <div><dt className="text-xs text-muted-foreground">Responsável</dt><dd className="mt-1 text-sm"><ResponsibleCell item={checklist} /></dd></div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Responsável</dt>
+              <dd className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+                <ResponsibleCell item={checklist} />
+                {canAnonymizeChecklistResponder({
+                  isAdmin,
+                  origin: checklist.origin,
+                  responderName: checklist.responder_name,
+                }) ? (
+                  <Button type="button" size="sm" variant="outline" onClick={() => setAnonymizeOpen(true)}>
+                    <UserRoundX className="size-3.5 mr-1" aria-hidden="true" />
+                    Anonimizar quem respondeu
+                  </Button>
+                ) : null}
+              </dd>
+            </div>
             <Field label="Filial" value={checklist.unit_name ?? MISSING_VALUE} />
             <Field label="Odômetro" value={checklist.odometer_km !== undefined && checklist.odometer_km !== null ? `${new Intl.NumberFormat("pt-BR").format(checklist.odometer_km)} km` : MISSING_VALUE} />
             <Field label="Início do preenchimento" value={formatDateTime(checklist.started_at)} />
@@ -330,6 +362,21 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
         confirmLabel={revealTarget?.kind === "arquivos" ? "Mostrar arquivos" : "Mostrar dado"}
         pending={reveal.isPending}
         onConfirm={(reason) => { if (revealTarget) reveal.mutate({ itemCode: revealTarget.itemCode, kind: revealTarget.kind, justification: reason }); }}
+      />
+      <ConfirmDialog
+        open={anonymizeOpen}
+        onOpenChange={setAnonymizeOpen}
+        variant="typed"
+        confirmWord={checklist.responder_name ?? ""}
+        title={checklist.responder_name ? `Anonimizar ${checklist.responder_name}?` : "Anonimizar quem respondeu?"}
+        description={LINK_RESPONDER_ANONYMIZE_DESCRIPTION}
+        confirmLabel="Anonimizar quem respondeu"
+        pending={anonymizeResponder.isPending}
+        onConfirm={() => {
+          if (checklist.responder_name) {
+            anonymizeResponder.mutate(checklist.responder_name);
+          }
+        }}
       />
     </div>
   );

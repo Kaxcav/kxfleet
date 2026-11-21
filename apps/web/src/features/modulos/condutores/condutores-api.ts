@@ -1,4 +1,5 @@
 import { opsApi, requestOpsStrict, type DriverRecord } from "../../../lib/ops-api";
+import { lgpdAnonymizeApi } from "../../shared/lgpd-anonymize";
 import { buildCnhPresignRequest, sha256Hex, type CnhPresignFile, type DriverWritePayload } from "./condutores-logic";
 
 export type { DriverWritePayload };
@@ -55,6 +56,7 @@ export const condutoresApi = {
     requestOpsStrict<{ ok: boolean }>(`/ops/drivers/${encodeURIComponent(id)}`, {
       method: "DELETE",
     }),
+  anonymize: (id: string, confirmName: string) => lgpdAnonymizeApi.anonymizeDriver(id, confirmName),
 };
 
 /**

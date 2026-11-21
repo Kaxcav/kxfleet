@@ -43,6 +43,7 @@ import { ConfirmDialog } from "../shared/confirm-dialog";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
 import { friendlyError } from "../shared/errors";
 import { ROLE_LABELS } from "../shared/labels";
+import { isTenantAdmin, lgpdAnonymizeApi, USER_ANONYMIZE_DESCRIPTION } from "../shared/lgpd-anonymize";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageHeader } from "../shared/states";
 import { VIEW_MODE_LABELS } from "../shared/table-format";
@@ -52,6 +53,7 @@ import { TemplateAccessDialog, templateAccessKey } from "./usuarios/template-acc
 import { TemplateAccessSummary } from "./usuarios/template-access-summary";
 import {
   buildResendMemberships,
+  canAnonymizeUser,
   canGrantRevealConfidential,
   decideInviteOutcome,
   effectiveCanRevealConfidential,
@@ -128,6 +130,7 @@ export function UsuariosPage() {
   const [driver, setDriver] = useState<DriverForm>({ cnh_number: "", cnh_category: "", cnh_expiry: "" });
   const [accessUser, setAccessUser] = useState<UserWithMemberships>();
   const [suspendTarget, setSuspendTarget] = useState<UserWithMemberships>();
+  const [anonymizeTarget, setAnonymizeTarget] = useState<UserWithMemberships>();
   const [viewMode, setViewMode] = useState<"cards" | "grid">("grid");
   const [inviteLinkDialog, setInviteLinkDialog] = useState<InviteLinkDialogData>();
   const [recentByTenant, setRecentByTenant] = useState<Record<string, UserWithMemberships[]>>({});
@@ -137,6 +140,7 @@ export function UsuariosPage() {
   const resendLockRef = useRef(false);
 
   const { data: bootstrap } = useQuery(bootstrapQueryOptions(search.tenant));
+  const isAdmin = isTenantAdmin(bootstrap);
   const canReadTemplateAccess = Boolean(bootstrap?.permissions.includes("*"));
   const currentUserId = bootstrap?.user.id ?? "";
 
@@ -290,6 +294,23 @@ export function UsuariosPage() {
       refresh();
     },
     onError: (error) => { setSuspendTarget(undefined); notify.error(error, "Não foi possível suspender o usuário."); },
+  });  const anonymize = useMutation({
+    mutationFn: (target: UserWithMemberships) =>
+      lgpdAnonymizeApi.anonymizeUser(target.user.id, target.user.name),
+    onSuccess: (result, target) => {
+      if (tenantId) {
+        setRecentByTenant((prev) => ({
+          ...prev,
+          [tenantId]: (prev[tenantId] ?? []).filter((item) => item.user.id !== target.user.id),
+        }));
+      }
+      notify.success(`Usuário anonimizado como ${result.anonymized_name}.`);
+      setAnonymizeTarget(undefined);
+      refresh();
+    },
+    onError: (error) => {
+      notify.error(error, "Não foi possível anonimizar o usuário.");
+    },
   });
 
   const fetchedUsers = useMemo(() => query.data?.pages.flatMap((page) => page.items) ?? [], [query.data]);
@@ -410,11 +431,11 @@ export function UsuariosPage() {
 
   const columns: EnterpriseExcelGridColumn<UserWithMemberships>[] = [
     { key: "name", label: "Nome", getValue: u => u.user.name },
-    { key: "email", label: "E-mail", getValue: u => u.user.email },
+    { key: "email", label: "E-mail", getValue: u => u.user.email || "--" },
     { key: "status", label: "Situação", getValue: u => userStatusLabel(u.user.status, u.user.invite_pending), renderCell: u => <Badge variant={userStatusBadgeVariant(u.user)}>{userStatusLabel(u.user.status, u.user.invite_pending)}</Badge> },
     { key: "roles", label: "Perfil", getValue: u => userRolesLabel(u.memberships), renderCell: u => <div className="flex flex-wrap items-center gap-1.5"><span>{userRolesLabel(u.memberships)}</span>{u.can_reveal_confidential ? <Badge variant="secondary">Vê dados protegidos</Badge> : null}</div> },
     { key: "forms", label: "Formulários do app", getValue: u => userTemplateAccessLabel(u.memberships, accessByUserId.get(u.user.id)), renderCell: u => <TemplateAccessSummary userId={u.user.id} memberships={u.memberships} /> },
-    { key: "actions", label: "Ações", exportable: false, getValue: () => "", renderCell: u => <div className="flex flex-wrap gap-1">{renderResendInviteButton(u, true)}<Button size="sm" variant="outline" disabled={pendingInviteActionBlock(u.user) !== undefined} title={pendingInviteActionBlock(u.user)} onClick={() => openMemberships(u)}><KeyRound className="size-3.5 mr-1" aria-hidden="true" />Acessos</Button><Button size="sm" variant="outline" disabled={pendingInviteActionBlock(u.user) !== undefined} title={pendingInviteActionBlock(u.user)} onClick={() => openDriver(u)}><Pencil className="size-3.5 mr-1" aria-hidden="true" />Dados do motorista</Button><Button size="sm" variant="outline" disabled={pendingInviteActionBlock(u.user) !== undefined} title={pendingInviteActionBlock(u.user)} onClick={() => setAccessUser(u)}><ClipboardList className="size-3.5 mr-1" aria-hidden="true" />Formulários do app</Button><Button size="sm" variant="ghost" disabled={suspend.isPending || u.user.status === "suspended" || pendingInviteActionBlock(u.user) !== undefined} title={pendingInviteActionBlock(u.user)} onClick={() => setSuspendTarget(u)}><UserRoundX className="size-3.5 mr-1" aria-hidden="true" />Suspender</Button></div> }
+    { key: "actions", label: "Ações", exportable: false, getValue: () => "", renderCell: u => <div className="flex flex-wrap gap-1">{renderResendInviteButton(u, true)}<Button size="sm" variant="outline" disabled={pendingInviteActionBlock(u.user) !== undefined} title={pendingInviteActionBlock(u.user)} onClick={() => openMemberships(u)}><KeyRound className="size-3.5 mr-1" aria-hidden="true" />Acessos</Button><Button size="sm" variant="outline" disabled={pendingInviteActionBlock(u.user) !== undefined} title={pendingInviteActionBlock(u.user)} onClick={() => openDriver(u)}><Pencil className="size-3.5 mr-1" aria-hidden="true" />Dados do motorista</Button><Button size="sm" variant="outline" disabled={pendingInviteActionBlock(u.user) !== undefined} title={pendingInviteActionBlock(u.user)} onClick={() => setAccessUser(u)}><ClipboardList className="size-3.5 mr-1" aria-hidden="true" />Formulários do app</Button><Button size="sm" variant="ghost" disabled={suspend.isPending || u.user.status === "suspended" || pendingInviteActionBlock(u.user) !== undefined} title={pendingInviteActionBlock(u.user)} onClick={() => setSuspendTarget(u)}><UserRoundX className="size-3.5 mr-1" aria-hidden="true" />Suspender</Button>{isAdmin ? <Button size="sm" variant="ghost" disabled={anonymize.isPending || !canAnonymizeUser(u.user, isAdmin)} onClick={() => setAnonymizeTarget(u)}><UserRoundX className="size-3.5 mr-1" aria-hidden="true" />Anonimizar</Button> : null}</div> }
   ];
 
   return <div>
@@ -440,11 +461,12 @@ export function UsuariosPage() {
           onLoadMore={() => query.fetchNextPage()}
          />
       ) : (
-        <div className="space-y-3">{users.map((item) => <Card key={item.user.id}><CardContent className="pt-6"><div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{item.user.name}</h2><Badge variant={userStatusBadgeVariant(item.user)}>{userStatusLabel(item.user.status, item.user.invite_pending)}</Badge>{item.can_reveal_confidential ? <Badge variant="secondary">Vê dados protegidos</Badge> : null}</div><p className="mt-1 text-sm text-muted-foreground">{item.user.email}</p><p className="mt-1 text-xs text-muted-foreground">Último acesso: {formatDateTime(item.user.last_login_at)}</p></div><div className="flex flex-wrap gap-2">{renderResendInviteButton(item, false)}<Button size="sm" variant="outline" disabled={pendingInviteActionBlock(item.user) !== undefined} title={pendingInviteActionBlock(item.user)} onClick={() => openMemberships(item)}><KeyRound aria-hidden="true" />Acessos</Button><Button size="sm" variant="outline" disabled={pendingInviteActionBlock(item.user) !== undefined} title={pendingInviteActionBlock(item.user)} onClick={() => openDriver(item)}><Pencil aria-hidden="true" />Dados do motorista</Button><Button size="sm" variant="outline" disabled={pendingInviteActionBlock(item.user) !== undefined} title={pendingInviteActionBlock(item.user)} onClick={() => setAccessUser(item)}><ClipboardList aria-hidden="true" />Formulários do app<span className="ml-1 text-muted-foreground">(<TemplateAccessSummary userId={item.user.id} memberships={item.memberships} />)</span></Button><Button size="sm" variant="ghost" disabled={suspend.isPending || item.user.status === "suspended" || pendingInviteActionBlock(item.user) !== undefined} title={pendingInviteActionBlock(item.user)} onClick={() => setSuspendTarget(item)}><UserRoundX className="size-3.5 mr-1" aria-hidden="true" />Suspender</Button></div></div><div className="mt-4 flex flex-wrap gap-2">{item.memberships.map((membership) => <Badge key={membership.id} variant="outline">{roleLabels[membership.role]} · {membership.scope_type === "tenant" ? "Toda a empresa" : membership.scope_type === "partner" ? "Toda a plataforma" : availableUnits.find((unit) => unit.id === membership.scope_id)?.name ?? "Filial específica"}</Badge>)}</div></CardContent></Card>)}</div>
+        <div className="space-y-3">{users.map((item) => <Card key={item.user.id}><CardContent className="pt-6"><div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"><div><div className="flex flex-wrap items-center gap-2"><h2 className="font-semibold">{item.user.name}</h2><Badge variant={userStatusBadgeVariant(item.user)}>{userStatusLabel(item.user.status, item.user.invite_pending)}</Badge>{item.can_reveal_confidential ? <Badge variant="secondary">Vê dados protegidos</Badge> : null}</div><p className="mt-1 text-sm text-muted-foreground">{item.user.email || "--"}</p><p className="mt-1 text-xs text-muted-foreground">Último acesso: {formatDateTime(item.user.last_login_at)}</p></div><div className="flex flex-wrap gap-2">{renderResendInviteButton(item, false)}<Button size="sm" variant="outline" disabled={pendingInviteActionBlock(item.user) !== undefined} title={pendingInviteActionBlock(item.user)} onClick={() => openMemberships(item)}><KeyRound aria-hidden="true" />Acessos</Button><Button size="sm" variant="outline" disabled={pendingInviteActionBlock(item.user) !== undefined} title={pendingInviteActionBlock(item.user)} onClick={() => openDriver(item)}><Pencil aria-hidden="true" />Dados do motorista</Button><Button size="sm" variant="outline" disabled={pendingInviteActionBlock(item.user) !== undefined} title={pendingInviteActionBlock(item.user)} onClick={() => setAccessUser(item)}><ClipboardList aria-hidden="true" />Formulários do app<span className="ml-1 text-muted-foreground">(<TemplateAccessSummary userId={item.user.id} memberships={item.memberships} />)</span></Button><Button size="sm" variant="ghost" disabled={suspend.isPending || item.user.status === "suspended" || pendingInviteActionBlock(item.user) !== undefined} title={pendingInviteActionBlock(item.user)} onClick={() => setSuspendTarget(item)}><UserRoundX className="size-3.5 mr-1" aria-hidden="true" />Suspender</Button>{isAdmin ? <Button size="sm" variant="ghost" disabled={anonymize.isPending || !canAnonymizeUser(item.user, isAdmin)} onClick={() => setAnonymizeTarget(item)}><UserRoundX className="size-3.5 mr-1" aria-hidden="true" />Anonimizar</Button> : null}</div></div><div className="mt-4 flex flex-wrap gap-2">{item.memberships.map((membership) => <Badge key={membership.id} variant="outline">{roleLabels[membership.role]} · {membership.scope_type === "tenant" ? "Toda a empresa" : membership.scope_type === "partner" ? "Toda a plataforma" : availableUnits.find((unit) => unit.id === membership.scope_id)?.name ?? "Filial específica"}</Badge>)}</div></CardContent></Card>)}</div>
       )}
       {viewMode === "cards" && query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais usuários"}</Button></div> : null}
     </>}
     <ConfirmDialog open={suspendTarget !== undefined} onOpenChange={(next) => { if (!next) setSuspendTarget(undefined); }} title={`Suspender ${suspendTarget?.user.name ?? "usuário"}?`} description="Essa pessoa não poderá entrar até ser reativada." confirmLabel="Suspender" pending={suspend.isPending} onConfirm={() => { if (suspendTarget) suspend.mutate(suspendTarget); }} />
+    <ConfirmDialog open={anonymizeTarget !== undefined} onOpenChange={(next) => { if (!next) setAnonymizeTarget(undefined); }} variant="typed" confirmWord={anonymizeTarget?.user.name ?? ""} title={`Anonimizar ${anonymizeTarget?.user.name ?? "usuário"}?`} description={USER_ANONYMIZE_DESCRIPTION} confirmLabel="Anonimizar" pending={anonymize.isPending} onConfirm={() => { if (anonymizeTarget) anonymize.mutate(anonymizeTarget); }} />
     <TemplateAccessDialog user={accessUser ? { id: accessUser.user.id, name: accessUser.user.name } : undefined} onClose={() => setAccessUser(undefined)} />
     <InviteLinkDialog dialog={inviteLinkDialog} onClose={() => setInviteLinkDialog(undefined)} />
     <Dialog open={dialog === "invite"} onOpenChange={(open) => { if (!open) setDialog(undefined); }}><DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Convidar usuário</DialogTitle><DialogDescription>Se o e-mail já existir, só os novos acessos são adicionados. Caso contrário, a pessoa recebe um convite por e-mail.</DialogDescription></DialogHeader><form className="space-y-4" onSubmit={submitInvite}><div className="grid gap-4 sm:grid-cols-2"><div><Label htmlFor="invite-name">Nome</Label><Input id="invite-name" className="mt-2" required value={invite.name} onChange={(event) => setInvite((current) => ({ ...current, name: event.target.value }))} /></div><div><Label htmlFor="invite-email">E-mail</Label><Input id="invite-email" className="mt-2" type="email" required value={invite.email} onChange={(event) => setInvite((current) => ({ ...current, email: event.target.value }))} /></div></div><MembershipFields value={memberships} onChange={setMemberships} tenantId={tenantId} units={availableUnits} /><DialogFooter><Button type="button" variant="outline" onClick={() => setDialog(undefined)}>Cancelar</Button><Button type="submit" disabled={inviteUser.isPending || !validMemberships} title={!validMemberships ? "Adicione pelo menos um perfil e selecione a filial quando aplicável." : inviteUser.isPending ? "Enviando convite…" : undefined}>{inviteUser.isPending ? "Enviando…" : "Enviar convite"}</Button></DialogFooter></form></DialogContent></Dialog>

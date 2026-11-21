@@ -190,16 +190,20 @@ registrado; as respostas e os indicadores permanecem (`RunRetention` em
 
 ### Pedido de dados do titular
 
-A operação `/v1/me/export` devolve os dados da conta e os vínculos do próprio usuário (`ExportMe` em
-`apps/api/internal/identity/handlers.go`). Nenhuma tela do site nem do aplicativo chama essa operação
-hoje. Não há rotina para apagar ou anonimizar uma pessoa a pedido.
+- **Baixar os próprios dados (`GET /v1/me/export`)**: devolve os dados da conta (`users`), os vínculos (`memberships`), os aparelhos (`devices`) e o total de checklists realizados pelo próprio usuário na empresa ativa (`ExportMe` em `apps/api/internal/identity/handlers.go` e `apps/api/internal/identity/service_ops.go`), gravando `lgpd.export_me` em `audit_log`. No site, a opção **Baixar meus dados** fica no menu da conta no rodapé da barra lateral (`apps/web/src/app/shell/sidebar.tsx`) e dentro do diálogo **Editar perfil** (`apps/web/src/app/shell/profile-dialog.tsx`), gerando o arquivo `meus-dados-hyperfleet-AAAA-MM-DD.json` (`apps/web/src/app/shell/me-export.ts`).
+- **Anonimizar uma pessoa a pedido (`/v1/ops/lgpd/...`)**: três rotas exclusivas de administrador (`opsRequiredLevel` em `apps/api/internal/ops/roleguard.go`, implementadas em `apps/api/internal/ops/lgpd_anonymize.go`). Todas exigem no corpo `confirm_name` igual ao nome atual da pessoa (sem diferenciar maiúsculas) e trocam o nome por `"Pessoa anonimizada <código curto de 8 caracteres hexadecimais>"`:
+  - **Condutor (`POST /v1/ops/lgpd/drivers/{id}/anonymize`)**: limpa e-mail, telefone, WhatsApp, endereço, complemento, CPF, RG, número, categoria e validade da CNH em `drivers`, muda `status` para `inactive`, remove as linhas de `driver_cnh_files` e apaga os arquivos da CNH no armazenamento (`s3.DeleteObject`). Acionado na tela **Condutores & Comunicação** pelo menu `⋮` → **Anonimizar** (`apps/web/src/features/modulos/condutores/condutores-section.tsx`).
+  - **Usuário (`POST /v1/ops/lgpd/users/{id}/anonymize`)**: executa `AnonymizeUser` (`apps/api/internal/ops/lgpd_anonymize.go`), que recusa quem também tem acesso a outra empresa ou ao parceiro (função `user_has_access_outside_tenant` da migração `apps/api/db/migrations/0113_lgpd_anonymize.sql`) e a própria conta de quem pede, e que troca o nome em `users`, limpa `email` e `password_hash`, define `status = 'suspended'`, apaga `driver_profiles`, `user_template_access`, `auth_tokens`, `refresh_tokens` e os vínculos em `memberships`, limpa `push_token` em `devices` e encerra todas as sessões do usuário no Redis (`DeleteAllForUser`). A migração `apps/api/db/migrations/0113_lgpd_anonymize.sql` transforma `users_email_key` em índice único parcial (`where btrim(email::text) <> ''`) — permitindo mais de um usuário anonimizado com e-mail vazio — e estende a política RLS `users_scope` para continuar permitindo a leitura da linha anonimizada na empresa onde houve `lgpd.anonymize`, mantendo intactas as junções de `checklists`, `service_orders` e `nonconformities`. Acionado em **Usuários** pelo botão **Anonimizar** (`apps/web/src/features/cadastros/usuarios-page.tsx`).
+  - **Quem respondeu por link (`POST /v1/ops/lgpd/checklists/{id}/anonymize`)**: executa `AnonymizeLinkResponderTx` (`apps/api/internal/ops/lgpd_link_responder.go`), que substitui `metadata->'link'->'responder'->>'name'` pelo rótulo anonimizado e remove `email` e `phone` em todos os checklists por link respondidos pela mesma pessoa na empresa, além de limpar `recipient_email` em `form_links`. Acionado no detalhe do checklist por link pelo botão **Anonimizar quem respondeu** (`apps/web/src/features/checklists/checklist-detail.tsx`).
+- **Fotos, assinaturas e trilha**: a anonimização não apaga fotos nem assinaturas de checklists (elas continuam governadas pelo prazo de guarda diário em `RunRetention`, e a janela de confirmação avisa isso antes da execução). O registro em `audit_log` (`action = 'lgpd.anonymize'`) guarda apenas `target_type` (`driver`, `user` ou `link_responder`), `target_id`, o rótulo anonimizado e o ator que pediu — sem nenhum dado pessoal apagado.
 
 ## Trilha de auditoria
 
 Ações relevantes são gravadas na tabela `audit_log`, entre elas a redefinição de senha
 (`auth.password_reset`), a revelação de dado ou arquivo sigiloso (`lgpd.reveal_confidential`), toda
 exportação de checklist, em CSV, planilha ou PDF (`lgpd.export_sanitized`, com o formato e o número de
-linhas; `apps/api/internal/checklist/export_audit.go`) e a troca da chave de cifra (`security.field_key_rotate`). Só o
+linhas; `apps/api/internal/checklist/export_audit.go`), a exportação dos próprios dados pelo titular (`lgpd.export_me`),
+a anonimização de condutor, usuário ou respondente por link a pedido (`lgpd.anonymize`, sem os dados pessoais apagados) e a troca da chave de cifra (`security.field_key_rotate`). Só o
 administrador lê a trilha, em Configurações → Auditoria.
 
 A tabela `audit_log` é somente de inclusão (`apps/api/db/migrations/0111_audit_log_append_only.sql`): os
@@ -242,9 +246,8 @@ a conferência é repetida no momento da conexão (`apps/api/internal/ops/integr
 
 Conferido no código em 21/11/2026. São lacunas reais, não suposições.
 
-| Lacuna | Como se sabe |
-|---|---|
-| Não há apagamento nem anonimização de uma pessoa a pedido | não existe rota nem rotina para isso |
+Nenhuma lacuna aberta depois da rodada de 21/11/2026: a trilha só de inclusão, a troca de chave
+completa, a permissão separada de revelar e a anonimização a pedido foram feitas.
 
 O que falta do lado da operação — monitoramento, teste de restauração, senhas de demonstração
 públicas no ambiente publicado, e-mail — está em [10 — Pendências e riscos](10-pendencias-e-riscos.md).

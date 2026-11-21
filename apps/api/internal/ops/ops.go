@@ -552,7 +552,8 @@ type Service struct {
 	email           EmailSender
 	photos          PhotoFetcher
 	policy          access.Reader
-	workshop        WorkshopDeps // e-mail e armazenamento do fluxo da oficina (workshop_core.go)
+	workshop        WorkshopDeps       // e-mail e armazenamento do fluxo da oficina (workshop_core.go)
+	sessions        SessionInvalidator // derruba sessões web e refresh tokens ao anonimizar usuário
 }
 
 // SetPolicy injeta o leitor da política da Central de controle (chaves ia.abrir_nc

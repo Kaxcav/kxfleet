@@ -1,15 +1,18 @@
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ChevronsUpDown, LogOut, PanelLeftClose, PanelLeftOpen, UserRound } from "lucide-react";
+import { ChevronsUpDown, Download, LogOut, PanelLeftClose, PanelLeftOpen, UserRound } from "lucide-react";
 import {
   Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
   DropdownMenuTrigger, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
 } from "ui";
 import { cn } from "cn";
 import type { Bootstrap } from "../../lib/api";
+import { notify } from "../../features/shared/notify";
 import { developerItem, footerNavigation, type NavigationItem } from "./navigation";
 import { useVisibleNavigation } from "./use-visible-navigation";
 import { LocalizadorId } from "./localizador-id";
+import { downloadMyData, ME_EXPORT_DESCRIPTION } from "./me-export";
 import { ProfileDialog } from "./profile-dialog";
 import type { AppSearch } from "../../features/shared/search";
 import { menuTourId } from "../../features/treinamento/tour-ids";
@@ -105,6 +108,11 @@ function NavLink({ item, collapsed, onNavigate }: { item: NavigationItem; collap
 function UserMenu({ bootstrap, collapsed, onNavigate, onLogout }: { bootstrap: Bootstrap; collapsed: boolean; onNavigate?: () => void; onLogout: () => void }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const initials = bootstrap.user.name.slice(0, 2).toUpperCase();
+  const exportMyData = useMutation({
+    mutationFn: () => downloadMyData(),
+    onSuccess: (filename) => notify.success(`Arquivo ${filename} baixado. ${ME_EXPORT_DESCRIPTION}`),
+    onError: (error) => notify.error(error, "Não foi possível baixar os seus dados agora."),
+  });
   return (
     <>
       <DropdownMenu>
@@ -132,6 +140,14 @@ function UserMenu({ bootstrap, collapsed, onNavigate, onLogout }: { bootstrap: B
           <DropdownMenuItem onSelect={() => { setProfileOpen(true); }}>
             <UserRound aria-hidden="true" />
             Editar perfil
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={exportMyData.isPending}
+            title={ME_EXPORT_DESCRIPTION}
+            onSelect={() => { exportMyData.mutate(); }}
+          >
+            <Download aria-hidden="true" />
+            {exportMyData.isPending ? "Baixando dados…" : "Baixar meus dados"}
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { onNavigate?.(); onLogout(); }}>
             <LogOut aria-hidden="true" />

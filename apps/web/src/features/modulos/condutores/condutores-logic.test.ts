@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCnhPresignRequest,
+  canAnonymizeDriver,
+  canConfirmDriverAnonymize,
   classifyCnhExpiry,
   cnhFileProblem,
   EMAIL_MESSAGE,
@@ -254,5 +256,16 @@ describe("e-mail, RG e campos novos do condutor", () => {
         { content_type: "application/pdf", bytes: 900, sha256: "cd".repeat(32), name: longName.slice(0, 120) },
       ],
     });
+  });
+
+  it("só permite anonimizar condutor para administrador e exige digitar o nome do condutor", () => {
+    expect(canAnonymizeDriver({ name: "João Motorista" }, true)).toBe(true);
+    expect(canAnonymizeDriver({ name: "João Motorista" }, false)).toBe(false);
+    expect(canAnonymizeDriver({ name: "Pessoa anonimizada 1234ABCD" }, true)).toBe(false);
+
+    expect(canConfirmDriverAnonymize("João Motorista", "João Motorista")).toBe(true);
+    expect(canConfirmDriverAnonymize("  joão motorista ", "João Motorista")).toBe(true);
+    expect(canConfirmDriverAnonymize("Maria", "João Motorista")).toBe(false);
+    expect(canConfirmDriverAnonymize("João Motorista", "João Motorista", true)).toBe(false);
   });
 });

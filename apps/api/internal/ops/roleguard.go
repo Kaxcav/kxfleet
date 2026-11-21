@@ -45,12 +45,13 @@ func opsRequiredLevel(method, subpath string) opsLevel {
 	}
 	switch {
 	case strings.HasPrefix(path, "/budget-2fa/"), // segundo fator da aprovação de orçamento
+		strings.HasPrefix(path, "/lgpd/"),                    // anonimização a pedido do titular (LGPD)
 		strings.HasPrefix(path, "/org/"),                     // empresas, departamentos e setores
 		path == "/setup", strings.HasPrefix(path, "/setup/"), // configurações de manutenção e suprimentos
 		path == "/integrations", strings.HasPrefix(path, "/integrations/"), // integrações por webhook
-		path == "/custom-fields",                   // campos personalizados
-		isBoardAdminPath(path),                     // criar/renomear/ordenar/excluir quadro e etapas
-		path == "/preventive/ruler-settings",       // régua da preventiva (vale para a empresa toda)
+		path == "/custom-fields",             // campos personalizados
+		isBoardAdminPath(path),               // criar/renomear/ordenar/excluir quadro e etapas
+		path == "/preventive/ruler-settings", // régua da preventiva (vale para a empresa toda)
 		path == "/preventive/ruler-settings/reset",
 		method == http.MethodDelete && isSingleResource(path, "/robots/"): // excluir robô apaga o histórico dele
 		return opsAdmin

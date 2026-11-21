@@ -9,7 +9,9 @@ export const DEFAULT_MIN_REASON = 3;
 
 /** Compara a palavra digitada sem diferenciar maiúsculas e sem espaços nas pontas (como na plataforma anterior). */
 export function typedWordMatches(typed: string, word: string): boolean {
-  return typed.trim().toLocaleUpperCase("pt-BR") === word.trim().toLocaleUpperCase("pt-BR");
+  const expected = word.trim().toLocaleUpperCase("pt-BR");
+  if (!expected) return false;
+  return typed.trim().toLocaleUpperCase("pt-BR") === expected;
 }
 
 export interface ConfirmState {

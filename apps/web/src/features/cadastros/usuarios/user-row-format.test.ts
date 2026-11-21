@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Schema } from "../../shared/api";
 import {
   buildResendMemberships,
+  canAnonymizeUser,
+  canConfirmUserAnonymize,
   canGrantRevealConfidential,
   decideInviteOutcome,
   effectiveCanRevealConfidential,
@@ -278,5 +280,18 @@ describe("permissão Ver dados protegidos por pessoa", () => {
     expect(effectiveCanRevealConfidential([{ role: "viewer" }], false)).toBe(false);
     expect(effectiveCanRevealConfidential([{ role: "inspector" }], true)).toBe(false);
     expect(effectiveCanRevealConfidential([{ role: "tenant_admin" }], true)).toBe(false);
+  });
+});
+
+describe("anonimizar usuário", () => {
+  it("só permite anonimizar usuário para administrador e exige digitar o nome do usuário", () => {
+    expect(canAnonymizeUser({ name: "Marina Costa" }, true)).toBe(true);
+    expect(canAnonymizeUser({ name: "Marina Costa" }, false)).toBe(false);
+    expect(canAnonymizeUser({ name: "Pessoa anonimizada EF123456" }, true)).toBe(false);
+
+    expect(canConfirmUserAnonymize("Marina Costa", "Marina Costa")).toBe(true);
+    expect(canConfirmUserAnonymize("  marina costa ", "Marina Costa")).toBe(true);
+    expect(canConfirmUserAnonymize("Outro", "Marina Costa")).toBe(false);
+    expect(canConfirmUserAnonymize("Marina Costa", "Marina Costa", true)).toBe(false);
   });
 });

@@ -55,6 +55,9 @@ func TestOpsRequiredLevel(t *testing.T) {
 		{http.MethodPost, "/integrations/webhooks", opsAdmin},
 		{http.MethodPost, "/integrations", opsAdmin},
 		{http.MethodGet, "/integrations", opsRead},
+		{http.MethodPost, "/lgpd/drivers/0191/anonymize", opsAdmin},
+		{http.MethodPost, "/lgpd/users/0191/anonymize", opsAdmin},
+		{http.MethodPost, "/lgpd/checklists/0191/anonymize", opsAdmin},
 	}
 	for _, c := range cases {
 		require.Equal(t, c.want, opsRequiredLevel(c.method, c.path), "%s %s", c.method, c.path)

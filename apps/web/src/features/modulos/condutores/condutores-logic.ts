@@ -5,6 +5,7 @@
  */
 import type { DriverRecord } from "../../../lib/ops-api";
 import { plural } from "../../shared/labels";
+import { canAdminAnonymizePerson, canConfirmPersonAnonymize, isAnonymizedPersonName } from "../../shared/lgpd-anonymize";
 
 /** Corpo de criação e edição de condutor (POST/PUT /drivers). */
 export interface DriverWritePayload {
@@ -396,3 +397,15 @@ export function summarizeBulkDelete(outcomes: ReadonlyArray<BulkDeleteOutcome>):
     message: `${plural(succeeded.length, "condutor excluído", "condutores excluídos")}. Falha ao excluir ${plural(failed.length, "condutor", "condutores")}: ${failedDetails}.`,
   };
 }
+
+/** Confere se o administrador pode anonimizar este condutor na linha da tabela. */
+export function canAnonymizeDriver(driver: Pick<DriverRecord, "name">, isAdmin: boolean): boolean {
+  return canAdminAnonymizePerson({ isAdmin, name: driver.name });
+}
+
+/** Confere se a digitação do nome do condutor habilita a confirmação de anonimização. */
+export function canConfirmDriverAnonymize(typedName: string, driverName: string, pending = false): boolean {
+  return canConfirmPersonAnonymize({ typedName, expectedName: driverName, pending });
+}
+
+export { isAnonymizedPersonName };

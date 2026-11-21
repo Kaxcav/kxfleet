@@ -1,19 +1,23 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { MoreVertical, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearch } from "@tanstack/react-router";
+import { MoreVertical, Pencil, Plus, Trash2, UserRoundX, UsersRound } from "lucide-react";
 import {
   Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox,
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
   EmptyState, Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "ui";
+import { bootstrapQueryOptions } from "../../../lib/auth";
 import type { DriverRecord } from "../../../lib/ops-api";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { friendlyError } from "../../shared/errors";
 import { plural } from "../../shared/labels";
+import { DRIVER_ANONYMIZE_DESCRIPTION, isTenantAdmin } from "../../shared/lgpd-anonymize";
 import { notify } from "../../shared/notify";
 import { formatDate } from "../../shared/states";
 import { condutoresApi, registriesQueryKey, type RegistriesData } from "./condutores-api";
 import {
+  canAnonymizeDriver,
   classifyCnhExpiry,
   DRIVER_STATUS_LABELS,
   summarizeBulkDelete,
@@ -56,9 +60,13 @@ export function CondutoresSection({
   onNewDriver(): void;
 }) {
   const queryClient = useQueryClient();
+  const search = useSearch({ strict: false });
+  const { data: bootstrap } = useQuery(bootstrapQueryOptions(search.tenant));
+  const isAdmin = isTenantAdmin(bootstrap);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [editingDriver, setEditingDriver] = useState<DriverRecord | null>(null);
   const [deletingDriver, setDeletingDriver] = useState<DriverRecord | null>(null);
+  const [anonymizingDriver, setAnonymizingDriver] = useState<DriverRecord | null>(null);
   const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
   const selectedDrivers = useMemo(() => {
@@ -94,6 +102,44 @@ export function CondutoresSection({
     onError: (error) => {
       setDeletingDriver(null);
       notify.error(error, "Não foi possível excluir o condutor.");
+    },
+  });
+
+  const anonymizeDriver = useMutation({
+    mutationFn: (target: DriverRecord) => condutoresApi.anonymize(target.id, target.name),
+    onSuccess: (result, target) => {
+      queryClient.setQueryData<RegistriesData>(registriesQueryKey, (current) =>
+        current
+          ? {
+              ...current,
+              drivers: current.drivers.map((item) =>
+                item.id === target.id
+                  ? {
+                      ...item,
+                      name: result.anonymized_name,
+                      email: "",
+                      phone: "",
+                      whatsapp: "",
+                      address: "",
+                      address_complement: "",
+                      cpf_masked: "",
+                      rg_masked: "",
+                      cnh_number: "",
+                      cnh_category: "",
+                      cnh_expires_at: "",
+                      status: "inactive",
+                    }
+                  : item,
+              ),
+            }
+          : current,
+      );
+      setAnonymizingDriver(null);
+      void queryClient.invalidateQueries({ queryKey: registriesQueryKey });
+      notify.success(`Condutor anonimizado como ${result.anonymized_name}.`);
+    },
+    onError: (error) => {
+      notify.error(error, "Não foi possível anonimizar o condutor.");
     },
   });
 
@@ -267,6 +313,15 @@ export function CondutoresSection({
                               <Pencil aria-hidden="true" />
                               Editar
                             </DropdownMenuItem>
+                            {isAdmin ? (
+                              <DropdownMenuItem
+                                disabled={!canAnonymizeDriver(driver, isAdmin)}
+                                onSelect={() => setAnonymizingDriver(driver)}
+                              >
+                                <UserRoundX aria-hidden="true" />
+                                Anonimizar
+                              </DropdownMenuItem>
+                            ) : null}
                             <DropdownMenuItem
                               variant="destructive"
                               onSelect={() => setDeletingDriver(driver)}
@@ -302,6 +357,24 @@ export function CondutoresSection({
         onConfirm={() => {
           if (deletingDriver) {
             deleteSingle.mutate(deletingDriver);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        open={anonymizingDriver !== null}
+        onOpenChange={(open) => {
+          if (!open) setAnonymizingDriver(null);
+        }}
+        variant="typed"
+        confirmWord={anonymizingDriver?.name ?? ""}
+        title={anonymizingDriver ? `Anonimizar ${anonymizingDriver.name}?` : "Anonimizar condutor?"}
+        description={DRIVER_ANONYMIZE_DESCRIPTION}
+        confirmLabel="Anonimizar"
+        pending={anonymizeDriver.isPending}
+        onConfirm={() => {
+          if (anonymizingDriver) {
+            anonymizeDriver.mutate(anonymizingDriver);
           }
         }}
       />

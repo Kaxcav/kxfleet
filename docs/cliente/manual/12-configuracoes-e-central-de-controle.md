@@ -140,6 +140,45 @@ Para alterar o prazo de guarda:
 
 > **Atenção.** Passado o prazo configurado, a limpeza diária apaga automaticamente as fotos e assinaturas dos checklists antigos e remove o local registrado. As respostas dos checklists e os números dos indicadores continuam no sistema, mas a exclusão das fotos, assinaturas e locais não tem volta.
 
+### Pedidos de titulares de dados
+
+O HyperFleet atende aos dois pedidos mais comuns de titulares de dados pessoais: entregar à pessoa uma cópia dos dados da própria conta e anonimizar uma pessoa a pedido.
+
+#### Baixar os próprios dados
+
+Qualquer usuário logado pode baixar uma cópia dos dados da sua conta a qualquer momento:
+
+1. No rodapé do menu lateral, clique no seu nome para abrir o menu da conta.
+2. Clique em **Baixar meus dados** (você também pode clicar em **Editar perfil** e, no quadro **Meus dados**, clicar em **Baixar meus dados**).
+3. O navegador baixa na hora o arquivo `meus-dados-hyperfleet-AAAA-MM-DD.json`.
+
+Esse arquivo JSON traz os dados da sua conta (nome, e-mail, situação e datas de criação e último acesso), as empresas e os perfis vinculados, os aparelhos registrados e a quantidade de checklists realizados por você na empresa ativa. Cada download fica registrado no **Histórico de ações** como **Dados da própria conta exportados**.
+
+#### Anonimizar uma pessoa a pedido
+
+Apenas o perfil de administrador pode anonimizar uma pessoa. A ação existe para os três tipos de cadastro em que o sistema guarda dados de uma pessoa:
+
+- **Condutor**: abra **Condutores & Comunicação** (aba **Condutores**), clique no botão `⋮` no fim da linha do condutor e escolha **Anonimizar**.
+- **Usuário**: abra **Configurações → Usuários**, localize a pessoa na tabela ou nos cartões e clique em **Anonimizar**.
+- **Quem respondeu por link**: abra o detalhe de um checklist respondido por link (em **Checklists realizados**) e, no bloco **Responsável**, clique em **Anonimizar quem respondeu**.
+
+Para confirmar a anonimização em qualquer um dos três caminhos:
+
+1. Leia na janela o que será apagado e o que continuará no sistema.
+2. No campo que pede "Digite (nome da pessoa) para confirmar:", digite o nome completo da pessoa exatamente como aparece na janela (sem diferenciar maiúsculas e minúsculas).
+3. Clique em **Anonimizar** (ou em **Anonimizar quem respondeu**, no detalhe do checklist).
+
+#### O que desaparece e o que fica no sistema depois da anonimização
+
+- **Nome substituído**: o nome da pessoa passa a ser `"Pessoa anonimizada "` seguido de um código curto de 8 caracteres (por exemplo, `Pessoa anonimizada EF123456`).
+- **Dados pessoais apagados**:
+  - no **condutor**, saem e-mail, telefone, WhatsApp, endereço, complemento, CPF, RG, número, categoria e validade da CNH, além de todos os arquivos da CNH enviados ao armazenamento, e o cadastro fica **Inativo**;
+  - no **usuário**, saem e-mail, senha, dados e documento de motorista, vínculos com empresas e filiais, acessos a formulários, tokens e aparelhos, todas as sessões abertas são encerradas na hora e a conta fica **Suspenso**;
+  - em **quem respondeu por link**, o nome é trocado por `"Pessoa anonimizada <código>"` e o e-mail e o telefone são apagados em todos os checklists por link respondidos por aquela pessoa na empresa, assim como o e-mail de destinatário guardado nos links de preenchimento.
+- **Histórico da operação preservado**: os checklists realizados, as respostas de cada questão, as Ordens de Serviço e as não conformidades continuam no sistema apontando para `"Pessoa anonimizada <código>"`, sem alterar os números dos indicadores.
+- **Fotos e assinaturas seguem o prazo de guarda**: as fotos e assinaturas de checklists **não** são apagadas na hora pela anonimização. Elas continuam sujeitas ao prazo configurado pela empresa em **Configurações → Guarda de fotos e dados** e são removidas automaticamente quando esse prazo vence.
+- **Registro de auditoria sem dados pessoais**: o **Histórico de ações** grava o evento **Pessoa anonimizada a pedido (LGPD)** informando apenas o tipo de registro (**Condutor**, **Usuário** ou **Quem respondeu por link**), o código do registro e quem executou a ação — nenhum dado pessoal apagado entra na trilha de auditoria.
+
 ### Histórico de ações
 
 Você acessa esta tela em **Configurações → Histórico de ações** (exclusiva para o perfil de administrador). Ela exibe a trilha de auditoria da empresa, mostrando quem realizou cada ação relevante e quando.

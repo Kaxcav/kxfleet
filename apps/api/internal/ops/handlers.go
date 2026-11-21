@@ -121,6 +121,7 @@ func (a *API) Routes() http.Handler {
 	a.registerIntegrationRoutes(r)
 	a.registerFinanceRoutes(r)
 	a.registerPortalLinkRoutes(r)
+	a.registerLGPDRoutes(r)
 	return r
 }
 
