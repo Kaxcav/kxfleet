@@ -1,6 +1,6 @@
 import { Image, Text } from "react-native";
 
-import { Card } from "../../../ui/components";
+import { Card, Message } from "../../../ui/components";
 import { tokens, useColors } from "../../../ui/theme";
 import { itemClass } from "../itemTypes";
 import { MediaItem } from "./MediaItem";
@@ -49,12 +49,13 @@ export function ItemBody(props: ItemProps) {
 /** Cartão de um item da seção: rótulo, texto de ajuda e o corpo da sua classe de tipo. */
 export function ItemView(props: ItemProps) {
   const colors = useColors();
-  const { item } = props;
+  const { item, error } = props;
   return (
-    <Card>
-      <Text style={{ color: colors.foreground, fontSize: tokens.typography.size16, fontWeight: tokens.typography.semibold }}>{item.label}</Text>
+    <Card testID={`item-${item.code}`} style={error ? { borderColor: colors.destructive, borderWidth: 2 } : undefined}>
+      <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: tokens.typography.size16, fontWeight: tokens.typography.semibold }}>{item.label}{item.required !== false ? " *" : ""}</Text>
       {item.help_text ? <Text style={{ color: colors.mutedForeground, fontSize: tokens.typography.size14 }}>{item.help_text}</Text> : null}
       <ItemBody {...props} />
+      {error ? <Message text={error} error /> : null}
     </Card>
   );
 }

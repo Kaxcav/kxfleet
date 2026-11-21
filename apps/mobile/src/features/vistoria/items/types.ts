@@ -21,6 +21,8 @@ export interface ItemProps {
    */
   question?: boolean;
   /** Escolha com auto-avanço (single_choice de até 2 opções e dropdown): recebe a resposta já marcada. */
+  /** Pendência do item (já com o motivo em português): o cartão fica marcado quando a pessoa tenta avançar. */
+  error?: string;
   onAutoAdvance?: (next: DraftAnswer) => void;
 }
 

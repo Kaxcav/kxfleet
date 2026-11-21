@@ -1,6 +1,6 @@
 import { Image, Text, View } from "react-native";
 
-import { Card } from "../../../ui/components";
+import { Card, Message } from "../../../ui/components";
 import { tokens, useColors } from "../../../ui/theme";
 import { isPresentationType } from "../flow";
 import { itemClass } from "../itemTypes";
@@ -30,11 +30,11 @@ export function PresentationView({ item }: Pick<ItemProps, "item">) {
 /** Uma questão por tela: imagem de apoio, título (20 px, `*` se obrigatória), descrição e o corpo do tipo. */
 export function QuestionView(props: ItemProps) {
   const colors = useColors();
-  const { item } = props;
+  const { item, error } = props;
   if (isPresentationType(item)) return <PresentationView item={item} />;
   const cls = itemClass(item);
   return (
-    <Card>
+    <Card style={error ? { borderColor: colors.destructive, borderWidth: 2 } : undefined}>
       <Support item={item} />
       <View style={{ gap: tokens.spacing[1] }}>
         <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: 20, fontWeight: tokens.typography.semibold }}>
@@ -43,6 +43,7 @@ export function QuestionView(props: ItemProps) {
         {item.help_text ? <Text style={{ color: colors.mutedForeground, fontSize: tokens.typography.size14 }}>{item.help_text}</Text> : null}
       </View>
       {cls === "single_choice" ? <QuestionChoice {...props} /> : cls === "multiple_choice" ? <ChoiceItem {...props} /> : <ItemBody {...props} />}
+      {error ? <Message text={error} error /> : null}
     </Card>
   );
 }
