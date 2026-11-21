@@ -92,7 +92,7 @@ export function QuadroCardBody({
   const due = isOrder ? dueBadge(card.due_state, card.due_remaining_minutes) : undefined;
   const sla = slaBadge(card.sla_state, card.sla_limit_minutes);
   const code = cardCode(card);
-  const otherTargets = (otherBoards ?? []).filter((targetBoard) => targetBoard.kind !== "preventive").flatMap((targetBoard) => {
+  const otherTargets = (otherBoards ?? []).filter((targetBoard) => !isAsset || targetBoard.kind !== "preventive").flatMap((targetBoard) => {
     const firstOpen = targetBoard.columns.find((col) => col.step === "open") ?? targetBoard.columns[0];
     return firstOpen ? [{ board: targetBoard, stage: firstOpen }] : [];
   });

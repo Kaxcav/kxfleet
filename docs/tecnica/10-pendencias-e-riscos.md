@@ -44,13 +44,14 @@ Nenhuma aberta depois de 21/11/2026: trilha só de inclusão, todas as exportaç
 Os caminhos abaixo têm código e, na maioria, teste automático no servidor. Ninguém os clicou de
 ponta a ponta. Podem estar perfeitos; não se sabe.
 
-- Aquisição de peças: convite a fornecedor pelo link e aprovação em duas alçadas (com alçadas
-  cadastradas). Pedido de reposição, cotação digitada, escolha do fornecedor, aprovação única, nota
-  fiscal, recebimento e entrada no almoxarifado foram percorridos em 19/11/2026.
 - Integrações: receber o aviso num sistema de verdade. O cadastro e o teste pela tela foram feitos
   em 19/11/2026; o envio só aceita endereço https público (a rede interna é recusada), então o
   recebimento depende de um endereço da empresa.
-- Inspeção por imagem: cadastrar modelo e analisar uma foto.
+- Inspeção por imagem: a análise de uma foto (a qualidade da imagem é avaliada quando o checklist chega,
+  em `apps/api/internal/ops/vision.go`). O cadastro de modelo foi percorrido em 21/11/2026: modelo não
+  pode ser editado nem excluído depois de cadastrado (não há rota para isso), por isso a categoria de
+  não conformidade passou a ser obrigatória no cadastro (antes um modelo "sem categoria" ficava sem
+  análise e sem como ligar a categoria).
 - Percorridos no site local em 21/11/2026 (com o caminho até lá montado pelas rotas da API quando a
   demonstração não tinha o dado): marcar fatura como paga e cancelar fatura (motivo obrigatório; a
   O.S. volta para Não conciliados; nota repetida em outra fatura é recusada e a tela mostra o motivo
@@ -60,7 +61,9 @@ ponta a ponta. Podem estar perfeitos; não se sabe.
   Assistente de dados; anexo numa entrada manual de estoque; cartão de ativo no quadro (adicionar,
   Detalhar O.S, recusa quando o ativo já tem O.S. aberta, Remover do processo), Adicionar no processo
   pela lista de ativos, Mover e Remover do processo em lote pela lista do quadro, e documentos do
-  ativo (enviar, abrir e excluir com EXCLUIR).
+  ativo (enviar, abrir e excluir com EXCLUIR); aquisição de peças com convite ao distribuidor pelo link
+  (a proposta enviada sem login aparece em Propostas recebidas) e aprovação em duas alçadas (quem não
+  é aprovador do nível vê o botão desligado e o motivo; a segunda aprovação leva a Pedidos).
 - No ambiente publicado foram percorridos: todas as telas (42 endereços; só a de login único acusa
   uma chamada recusada, porque não está configurado), a vistoria por link com foto e assinatura, a
   tabela comum das seis telas que a usam (pesquisar, filtrar, agrupar, exportar), o checklist com

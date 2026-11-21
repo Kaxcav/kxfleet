@@ -23,7 +23,7 @@ interface ModelsData { items: VisualAiModel[]; categories: NCCategoryOption[] }
 const VISUAL_MODELS_DISABLED_TEXT =
   "Os modelos de IA estão desligados na Central de controle. Os dados ficam guardados e voltam quando a função for religada.";
 
-const emptyForm = { name: "", category: "", version: "", provider: "", precisionPct: "", recallPct: "", ncCategoryId: "none", autoBlock: false, status: "active" as VisualAiModel["status"] };
+const emptyForm = { name: "", category: "", version: "", provider: "", precisionPct: "", recallPct: "", ncCategoryId: "", autoBlock: false, status: "active" as VisualAiModel["status"] };
 const statusLabels: Record<VisualAiModel["status"], string> = { active: "Ativo", training: "Em treinamento", disabled: "Desativado" };
 
 export function IaInspecaoPage() {
@@ -95,7 +95,8 @@ export function IaInspecaoPage() {
 
   const precision = Number(form.precisionPct.replace(",", "."));
   const recall = Number(form.recallPct.replace(",", "."));
-  const canCreate = form.name.trim().length > 0;
+  // sem categoria ligada o modelo não tem números nem análise, e não há como ligar depois
+  const canCreate = form.name.trim().length > 0 && form.ncCategoryId !== "";
   const submit = () => {
     if (!canCreate) {
       notify.errorText("Informe o nome do modelo.");
@@ -108,7 +109,7 @@ export function IaInspecaoPage() {
       provider: form.provider.trim(),
       precision_pct: Number.isFinite(precision) ? precision : 0,
       recall_pct: Number.isFinite(recall) ? recall : 0,
-      nc_category_id: form.ncCategoryId === "none" ? undefined : form.ncCategoryId,
+      nc_category_id: form.ncCategoryId,
       auto_block_on_critical: form.autoBlock,
       status: form.status,
     });
@@ -190,7 +191,7 @@ export function IaInspecaoPage() {
           <div><Label htmlFor="ml-category">Categoria funcional</Label><Input id="ml-category" value={form.category} onChange={(event) => setForm((prev) => ({ ...prev, category: event.target.value }))} placeholder="Ex.: Pneus" className="mt-2" /></div>
           <div><Label htmlFor="ml-version">Versão</Label><Input id="ml-version" value={form.version} onChange={(event) => setForm((prev) => ({ ...prev, version: event.target.value }))} placeholder="Ex.: v3.4-onnx" className="mt-2" /></div>
           <div><Label htmlFor="ml-provider">Fornecedor do modelo</Label><Input id="ml-provider" value={form.provider} onChange={(event) => setForm((prev) => ({ ...prev, provider: event.target.value }))} placeholder="Quem fornece ou mantém o modelo" className="mt-2" /></div>
-          <div><Label htmlFor="ml-nccat">Categoria de não conformidade ligada</Label><Select value={form.ncCategoryId} onValueChange={(value) => setForm((prev) => ({ ...prev, ncCategoryId: value }))}><SelectTrigger id="ml-nccat" className="mt-2 w-full"><SelectValue placeholder="Selecione a categoria" /></SelectTrigger><SelectContent><SelectItem value="none">Sem categoria (sem análise)</SelectItem>{categories.map((category) => <SelectItem key={category.id} value={category.id}>{category.label}</SelectItem>)}</SelectContent></Select></div>
+          <div><Label htmlFor="ml-nccat">Categoria de não conformidade ligada</Label><Select value={form.ncCategoryId} onValueChange={(value) => setForm((prev) => ({ ...prev, ncCategoryId: value }))}><SelectTrigger id="ml-nccat" className="mt-2 w-full"><SelectValue placeholder="Selecione a categoria" /></SelectTrigger><SelectContent>{categories.map((category) => <SelectItem key={category.id} value={category.id}>{category.label}</SelectItem>)}</SelectContent></Select><p className="mt-1 text-xs text-muted-foreground">{categories.length === 0 ? "Ainda não há categoria de não conformidade na empresa." : "Obrigatória: os números e a análise do modelo saem dela."}</p></div>
           <div><Label htmlFor="ml-precision">Precisão informada (%)</Label><Input id="ml-precision" inputMode="decimal" value={form.precisionPct} onChange={(event) => setForm((prev) => ({ ...prev, precisionPct: event.target.value }))} placeholder="Ex.: 96,5" className="mt-2 font-mono" /></div>
           <div><Label htmlFor="ml-recall">Cobertura informada (%)</Label><Input id="ml-recall" inputMode="decimal" value={form.recallPct} onChange={(event) => setForm((prev) => ({ ...prev, recallPct: event.target.value }))} placeholder="Ex.: 94,0" className="mt-2 font-mono" /></div>
           <div><Label htmlFor="ml-status">Situação</Label><Select value={form.status} onValueChange={(value) => setForm((prev) => ({ ...prev, status: value as VisualAiModel["status"] }))}><SelectTrigger id="ml-status" className="mt-2 w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="active">Ativo</SelectItem><SelectItem value="training">Em treinamento</SelectItem><SelectItem value="disabled">Desativado</SelectItem></SelectContent></Select></div>

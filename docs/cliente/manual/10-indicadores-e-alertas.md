@@ -150,7 +150,7 @@ Na parte inferior da tela fica a seção **Modelos cadastrados** (ou o aviso **N
 
 1. Clique em **Cadastrar modelo** no canto superior direito.
 2. Na janela **Cadastrar modelo de inteligência artificial**, preencha **Nome do modelo**, **Categoria funcional**, **Versão**, **Fornecedor do modelo**, **Precisão informada (%)** e **Cobertura informada (%)**.
-3. Em **Categoria de não conformidade ligada**, selecione a categoria que deseja acompanhar, escolha a **Situação** (**Ativo**, **Em treinamento** ou **Desativado**), ajuste **Bloqueio automático em caso crítico** e clique em **Cadastrar modelo**.
+3. Em **Categoria de não conformidade ligada**, selecione a categoria que deseja acompanhar (é obrigatória e não muda depois do cadastro), escolha a **Situação** (**Ativo**, **Em treinamento** ou **Desativado**), ajuste **Bloqueio automático em caso crítico** e clique em **Cadastrar modelo**.
 4. No cartão do modelo criado, clique em **Analisar a frota** para abrir a janela com os totais **Não conformidades abertas**, **Críticas**, **Ativos afetados** e **Bloqueio automático**, além das tabelas **Ativos mais afetados** e **Não conformidades críticas abertas**.
 
 > **Atenção.** A análise automática de fotos do HyperFleet avalia exclusivamente a qualidade técnica da imagem (foto ilegível, baixa resolução abaixo de 480 pixels, foto muito escura, foto estourada ou foto borrada) e não identifica avarias, peças ou placas. Além disso, o botão **Analisar a frota** apenas resume as não conformidades já abertas na categoria ligada ao modelo (sem ler as fotos), e a chave **Bloqueio automático em caso crítico** é apenas informativa no relatório, não bloqueando o ativo automaticamente.

@@ -97,8 +97,11 @@ func TestLigacaoCategoriaNoKanbanEnaPreventiva(t *testing.T) {
 	mk("Preventiva")
 	mk("Motor")
 
-	// Kanban: "Adicionar card"
-	card, err := svc.AddBoardCard(ctx, f.scopeA, f.vehicles["PRE1A11"].String())
+	// Kanban: "Adicionar card" põe o ativo no processo; "Detalhar O.S" abre a O.S. (com a regra da categoria)
+	assetCard, err := svc.AddBoardCard(ctx, f.scopeA, f.vehicles["PRE1A11"].String())
+	require.NoError(t, err)
+	require.True(t, strings.HasPrefix(assetCard.ID, "asset:"))
+	card, err := svc.DetailBoardCardOS(ctx, f.scopeA, assetCard.ID)
 	require.NoError(t, err)
 	var ex *string
 	require.NoError(t, f.env.pools.Worker.QueryRow(ctx, `select executor_id::text from service_orders where id = $1::uuid`, strings.TrimPrefix(card.ID, "os:")).Scan(&ex))
