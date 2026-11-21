@@ -239,10 +239,12 @@ Estas funções têm código e, na maioria, testes automáticos, mas não foram 
 
 ### O que o sistema não tem
 
-Para que não fique dúvida sobre o escopo: no quadro Kanban, cada cartão é uma O.S. ou uma não
-conformidade, e não há cartão de veículo em processo sem O.S.; também não há mover vários cartões de
-uma vez nem anexar arquivo direto no cartão (os anexos ficam na O.S.). A empresa pode ter vários
-quadros, um por tipo de processo, e um quadro próprio da preventiva.
+Para que não fique dúvida sobre o escopo: no quadro Kanban, o cartão pode ser o ativo dentro do
+processo (sem O.S., com **Detalhar O.S** para abri-la), uma O.S. ou uma não conformidade. A empresa
+pode ter vários quadros, um por tipo de processo, e um quadro próprio da preventiva. Dá para colocar
+vários ativos num processo de uma vez, mover vários cartões e tirar ativos do processo. O cartão de
+ativo ainda não tem tarefas, etiquetas, comentários nem data de entrega: isso fica na O.S. Os
+documentos do ativo (CRLV, apólice, laudos) ficam na ficha do ativo.
 
 ## Palavras usadas neste documento
 

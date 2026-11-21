@@ -9,7 +9,7 @@ Quem vai alterar ou criar uma rota na API precisa antes identificar em qual das 
 | Aspecto | Operações do contrato | Rotas fora do contrato |
 |---|---|---|
 | Fonte da verdade | `packages/contracts/openapi.yaml` (OpenAPI 3.0.3) | Código Go dos roteadores `chi` |
-| Quantidade atual | 89 operações (ver [operações do contrato](referencia/rotas-do-contrato.md)) | 232 rotas com sessão e 23 rotas públicas por token (ver [rotas fora do contrato](referencia/rotas-fora-do-contrato.md)) |
+| Quantidade atual | 91 operações (ver [operações do contrato](referencia/rotas-do-contrato.md)) | 269 rotas com sessão e 23 rotas públicas por token (ver [rotas fora do contrato](referencia/rotas-fora-do-contrato.md)) |
 | Prefixos de caminho | `/v1/*` (exceto `/v1/ops/...` e `/v1/public/...`) | `/v1/ops/...`, `/v1/public/ext/...` e `/v1/public/forms/...` |
 | Servidor Go | Interface estrita gerada em `apps/api/internal/gen/api/gen.go`, composta em `apps/api/internal/identity/server.go` | Handlers `chi` escritos à mão em `apps/api/internal/ops` e `apps/api/internal/checklist/formlink_http.go` |
 | Validação de entrada | Automática antes do handler via `kin-openapi` (`apps/api/internal/platform/httpx/validate.go`) e bind do `oapi-codegen` | Manual em cada handler (`decodeJSON`, `decodeOptionalJSON` ou `decodeStrict`) |
@@ -18,12 +18,12 @@ Quem vai alterar ou criar uma rota na API precisa antes identificar em qual das 
 
 A consequência direta dessa divisão está na segurança de tipos e na validação:
 
-- Nas 89 operações do contrato, qualquer requisição cujo caminho, parâmetro de consulta ou corpo JSON viole o schema de `packages/contracts/openapi.yaml` é barrada automaticamente com `400 Bad Request` antes de chegar ao código de negócio. Além disso, mudar um nome de campo no YAML e rodar `task gen` faz o compilador Go e o TypeScript apontarem todos os lugares do servidor, do site e do aplicativo que precisam ser ajustados.
-- Nas 255 rotas fora do contrato (232 autenticadas sob `/v1/ops/...` e 23 públicas sob `/v1/public/ext/...` e `/v1/public/forms/...`), não existe validação automática contra schema nem geração de tipos. O formato que vale é estritamente o que o handler Go lê do `http.Request` e escreve no `http.ResponseWriter`. Se um handler em `apps/api/internal/ops` mudar um campo do JSON e o cliente correspondente em `apps/web/src/lib/ops-api.ts` ou `apps/web/src/lib/ops/` não for atualizado junto, a compilação passa em silêncio e a falha só aparece na tela em execução.
+- Nas 91 operações do contrato, qualquer requisição cujo caminho, parâmetro de consulta ou corpo JSON viole o schema de `packages/contracts/openapi.yaml` é barrada automaticamente com `400 Bad Request` antes de chegar ao código de negócio. Além disso, mudar um nome de campo no YAML e rodar `task gen` faz o compilador Go e o TypeScript apontarem todos os lugares do servidor, do site e do aplicativo que precisam ser ajustados.
+- Nas 292 rotas fora do contrato (269 autenticadas sob `/v1/ops/...` e 23 públicas sob `/v1/public/ext/...` e `/v1/public/forms/...`), não existe validação automática contra schema nem geração de tipos. O formato que vale é estritamente o que o handler Go lê do `http.Request` e escreve no `http.ResponseWriter`. Se um handler em `apps/api/internal/ops` mudar um campo do JSON e o cliente correspondente em `apps/web/src/lib/ops-api.ts` ou `apps/web/src/lib/ops/` não for atualizado junto, a compilação passa em silêncio e a falha só aparece na tela em execução.
 
 Há ainda três rotas com montagem especial em `NewMux` (`apps/api/internal/identity/server.go`):
 
-- `GET /v1/stream` faz parte das 89 operações declaradas em `packages/contracts/openapi.yaml`, mas o handler gerado em modo `strict-server` não suporta resposta em fluxo contínuo (`text/event-stream`). Por isso, ela é registrada diretamente no roteador `chi` antes do `Mount("/v1", v1)`; o método `Stream` na struct `combinedHandlers` existe só para satisfazer a interface Go e retorna `501` se chamado fora desse caminho.
+- `GET /v1/stream` faz parte das 91 operações declaradas em `packages/contracts/openapi.yaml`, mas o handler gerado em modo `strict-server` não suporta resposta em fluxo contínuo (`text/event-stream`). Por isso, ela é registrada diretamente no roteador `chi` antes do `Mount("/v1", v1)`; o método `Stream` na struct `combinedHandlers` existe só para satisfazer a interface Go e retorna `501` se chamado fora desse caminho.
 - `GET /healthz` e `GET /readyz` são registradas na raiz do roteador, fora do prefixo `/v1`, para sondas de infraestrutura (`GET /v1/healthz` também existe porque `/healthz` está no contrato montado sob `/v1`).
 
 ## Como gerar o código a partir do contrato

@@ -23,7 +23,7 @@ Nada disto impede uma demonstração; tudo isto impede uma operação.
 | Não há monitoramento nem alerta de queda (`SENTRY_DSN` vazio). O script do alerta do Google Cloud está pronto e precisa de um e-mail para avisar | lido em `deploy/gcp/service.tpl.yaml` | `deploy/gcp/alerta-queda.sh`, passo a passo em [alerta-queda](../runbooks/alerta-queda.md) |
 | Login único com a Microsoft (Entra ID) tem código e testes, mas nunca foi ligado a um diretório de verdade | não exercitado | o administrador de TI do cliente segue [login-microsoft](../runbooks/login-microsoft.md) |
 | Avisos no celular (checklist recusado, O.S.) dependem de um projeto EAS e de `EXPO_ACCESS_TOKEN`, que não existem | lido | [avisos-no-celular](../runbooks/avisos-no-celular.md) |
-| Duas dependências com vulnerabilidade grave sem correção simples: `zod` do site (toda a linha 3; a correção exige migrar as validações para a versão 4) e `decode-uri-component`, que vem pelo `expo-router` do aplicativo. Ambas só travariam o navegador ou o aparelho de quem mandasse um dado enorme | `pnpm audit --prod` | migrar para `zod` 4; atualizar o Expo |
+| Uma dependência com vulnerabilidade grave no aplicativo: `decode-uri-component`, que vem pelo `query-string` do `expo-router` 57 (mais duas moderadas, `glob` e `minimatch`, pelo `@expo/fingerprint`). Só travaria o aparelho de quem abrisse um link enorme. O `expo-router` 58 não usa mais o `query-string`, mas exige subir o Expo inteiro de versão. O `zod` do site foi para a versão 4 em 21/11/2026 e saiu da auditoria | `pnpm audit --prod` em 21/11/2026 | atualizar o Expo para o SDK 58 e testar o aplicativo no aparelho |
 
 ## Defeitos conhecidos
 
@@ -44,15 +44,23 @@ Nenhuma aberta depois de 21/11/2026: trilha só de inclusão, todas as exportaç
 Os caminhos abaixo têm código e, na maioria, teste automático no servidor. Ninguém os clicou de
 ponta a ponta. Podem estar perfeitos; não se sabe.
 
-- Financeiro: marcar fatura como paga e cancelar fatura. (Conciliar e ver a fatura foram percorridos.)
 - Aquisição de peças: convite a fornecedor pelo link e aprovação em duas alçadas (com alçadas
   cadastradas). Pedido de reposição, cotação digitada, escolha do fornecedor, aprovação única, nota
   fiscal, recebimento e entrada no almoxarifado foram percorridos em 19/11/2026.
-- Kanban: arrastar o cartão com o mouse. (Mover pelo menu “Mover card” foi percorrido.)
-- Robôs: um robô criado pela tela disparar de verdade. (A criação pela tela foi percorrida; o disparo é coberto por teste do servidor.)
-- Integrações: cadastrar um endereço e receber o aviso em outro sistema.
-- Assistente de dados e inspeção por imagem: as telas abrem; as funções não foram clicadas.
-- Preventiva: abrir uma O.S. preventiva a partir de um plano.
+- Integrações: receber o aviso num sistema de verdade. O cadastro e o teste pela tela foram feitos
+  em 19/11/2026; o envio só aceita endereço https público (a rede interna é recusada), então o
+  recebimento depende de um endereço da empresa.
+- Inspeção por imagem: cadastrar modelo e analisar uma foto.
+- Percorridos no site local em 21/11/2026 (com o caminho até lá montado pelas rotas da API quando a
+  demonstração não tinha o dado): marcar fatura como paga e cancelar fatura (motivo obrigatório; a
+  O.S. volta para Não conciliados; nota repetida em outra fatura é recusada e a tela mostra o motivo
+  ao lado do arquivo); arrastar o cartão com o mouse; um robô criado pela tela (gatilho O.S. criada,
+  ação Notificação interna) disparar com uma O.S. de verdade, avisar no sino e aparecer no histórico;
+  abrir O.S. preventiva a partir de um plano (o cartão cai no quadro da Preventiva); perguntas ao
+  Assistente de dados; anexo numa entrada manual de estoque; cartão de ativo no quadro (adicionar,
+  Detalhar O.S, recusa quando o ativo já tem O.S. aberta, Remover do processo), Adicionar no processo
+  pela lista de ativos, Mover e Remover do processo em lote pela lista do quadro, e documentos do
+  ativo (enviar, abrir e excluir com EXCLUIR).
 - No ambiente publicado foram percorridos: todas as telas (42 endereços; só a de login único acusa
   uma chamada recusada, porque não está configurado), a vistoria por link com foto e assinatura, a
   tabela comum das seis telas que a usam (pesquisar, filtrar, agrupar, exportar), o checklist com
@@ -62,9 +70,8 @@ ponta a ponta. Podem estar perfeitos; não se sabe.
 - Os testes de navegador do site (`apps/web/e2e`, Playwright com a API simulada) passam inteiros: 72 de 72 em 21/11/2026. Os roteiros do
   aplicativo (`apps/mobile/maestro` e `.github/maestro`, rodados no celular simulado por
   `.github/workflows/smoke-apk.yml`) existem, mas o repositório não registra uma execução completa deles.
-- Percorridos no site local em 21/11/2026: criar e excluir quadro na Gestão diária, anonimizar um condutor, baixar os próprios dados,
-  a caixa **Ver dados protegidos** em Acessos, a revelação de foto e vídeo sigilosos e o cadastro de condutor com arquivos da CNH. Não
-  percorrido: anexar arquivo numa movimentação de estoque (a demonstração local não tem movimentação; os testes do servidor cobrem).
+- Também percorridos no site local em 21/11/2026: criar e excluir quadro na Gestão diária, anonimizar um condutor, baixar os próprios dados,
+  a caixa **Ver dados protegidos** em Acessos, a revelação de foto e vídeo sigilosos e o cadastro de condutor com arquivos da CNH.
 
 A lista do que foi percorrido, com o passo a passo, está em `docs/demo/roteiro.md`.
 
@@ -76,10 +83,20 @@ Nada pendente: os itens 8 a 15 de `docs/frentes/relatorios/ligacoes.md` foram co
 
 Comparando com o que a plataforma anterior oferecia, ficaram de fora:
 
-- cartões de ativo em processo sem O.S. (no HyperFleet cada cartão do quadro nasce de uma O.S. ou de uma não conformidade) e as ações em lote **Adicionar a um processo** e **Mover** na lista de ativos;
-- mover vários cartões do quadro de uma vez e anexar arquivo direto no cartão (os anexos ficam na O.S. e na oficina).
+- tarefas, etiquetas, comentários, membros e data de entrega no cartão de ativo (sem O.S.); hoje
+  existem só no cartão de O.S. (as tabelas são presas à O.S.);
+- na lista de ativos, as ações em lote **Mover**, **Excluir da base**, **Vincular responsável** e
+  **Vincular filial** (o **Mover** em lote existe na visão em lista do quadro, que é onde a
+  plataforma anterior o mostrava, com processo e etapa filtrados);
+- a coluna **Outros processos** da lista de ativos.
 
-Construídos em 21/11/2026: vários quadros por empresa, quadro próprio da preventiva e anexos nas movimentações de estoque. A comparação de preços entre fornecedores (mapa de cotação) já existia.
+Construídos em 21/11/2026: vários quadros por empresa, quadro próprio da preventiva, anexos nas
+movimentações de estoque, o cartão de ativo no processo (migração 0116: **Adicionar card** inclui o
+ativo sem abrir O.S., **Detalhar O.S** abre a O.S. na etapa do cartão, **Remover do processo**; uma
+O.S. do mesmo ativo que entra no quadro absorve o cartão), **Adicionar no processo** na lista de
+ativos, **Mover** e **Remover do processo** em lote na lista do quadro, e os documentos do ativo
+(migração 0117, na ficha do ativo). A comparação de preços entre fornecedores (mapa de cotação) já
+existia.
 
 ## Limites do que o produto afirma fazer
 
@@ -87,7 +104,9 @@ Dois nomes na tela sugerem mais do que o código faz. Vale corrigir o nome ou a 
 
 - **Assistente de dados** não é um modelo de linguagem. A pergunta é traduzida por regras fixas para
   uma consulta sobre métricas e agrupamentos de uma lista fechada, e a tela mostra como interpretou
-  (`apps/api/internal/ops/nlq.go`).
+  (`apps/api/internal/ops/nlq.go`). Agrupa só por unidade, severidade ou resultado: "os 5 ativos com
+  mais não conformidades" é respondido por unidade (a tela diz "Interpretado como ... por unidade"),
+  e "quantos checklists" é recusado (a métrica não existe).
 - **IA de inspeção** avalia a qualidade da foto — ilegível, baixa resolução, muito escura,
   estourada, borrada — e mais nada. Não reconhece avaria, peça nem placa
   (`apps/api/internal/ops/vision.go`, `builtinQualityProvider`).
@@ -96,7 +115,7 @@ Dois nomes na tela sugerem mais do que o código faz. Vale corrigir o nome ou a 
 
 | Risco | Detalhe |
 |---|---|
-| Rotas fora do contrato | 255 rotas (tudo sob `/v1/ops` e as públicas) não estão no contrato OpenAPI: sem validação automática de entrada, sem tipos gerados, com clientes escritos à mão. Um campo renomeado no servidor quebra a tela sem erro de compilação. Ver [07 — Contrato da API](07-contrato-da-api.md) |
+| Rotas fora do contrato | 292 rotas (tudo sob `/v1/ops` e as públicas) não estão no contrato OpenAPI: sem validação automática de entrada, sem tipos gerados, com clientes escritos à mão. Um campo renomeado no servidor quebra a tela sem erro de compilação. Ver [07 — Contrato da API](07-contrato-da-api.md) |
 | Cache dentro do serviço | no ambiente publicado o Redis roda dentro do próprio serviço: toda publicação desloga os usuários e o serviço não pode ter mais de uma instância |
 | Chave dos campos cifrados | perder `FIELD_KEY_K1_B64` torna os campos sensíveis ilegíveis. Hoje o valor é o mesmo na máquina de quem publicou e no Secret Manager |
 | Dono do banco enxerga tudo | para restaurar e migrar, o usuário dono das tabelas recebeu a dispensa das regras de isolamento. Quem tiver essa senha lê todas as empresas |

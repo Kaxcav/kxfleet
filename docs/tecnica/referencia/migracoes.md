@@ -2,7 +2,7 @@
 
 > Página gerada por `scripts/docs/gerar_referencia.py` a partir do código. Não edite à mão: corrija o código e rode o script de novo.
 
-São **86 migrações** em `apps/api/db/migrations`, aplicadas em ordem pelo goose (`task db:migrate`, ou `go run ./cmd/migrate up` dentro de `apps/api`). A coluna do meio é o primeiro comentário do arquivo.
+São **88 migrações** em `apps/api/db/migrations`, aplicadas em ordem pelo goose (`task db:migrate`, ou `go run ./cmd/migrate up` dentro de `apps/api`). A coluna do meio é o primeiro comentário do arquivo.
 
 | Arquivo | Do que trata | Tabelas que cria |
 |---|---|---|
@@ -92,3 +92,5 @@ São **86 migrações** em `apps/api/db/migrations`, aplicadas em ordem pelo goo
 | `0113_lgpd_anonymize.sql` | 0113_lgpd_anonymize.sql — Pedido do titular (LGPD): anonimização de condutor, usuário e quem respondeu por link. | — |
 | `0114_quadros_por_processo.sql` | 0114_quadros_por_processo.sql — Vários quadros Kanban por empresa (por tipo de processo) e quadro próprio da preventiva. | `boards` |
 | `0115_anexos_movimentacoes_estoque.sql` | 0115_anexos_movimentacoes_estoque.sql — anexos das movimentações de estoque (nota fiscal, comprovante e romaneio). | `stock_movement_files` |
+| `0116_cartao_de_ativo_no_processo.sql` | 0116_cartao_de_ativo_no_processo.sql — Cartão de ativo no quadro do processo (sem abrir O.S. na hora). | `board_asset_cards` |
+| `0117_documentos_do_ativo.sql` | Documentos do ativo (CRLV, apólice de seguro, contrato, laudos, nota fiscal, fotos cadastrais). | `vehicle_documents` |

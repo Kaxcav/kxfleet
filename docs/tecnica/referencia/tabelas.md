@@ -2,7 +2,7 @@
 
 > Página gerada por `scripts/docs/gerar_referencia.py` a partir do código. Não edite à mão: corrija o código e rode o script de novo.
 
-Lidas do banco local depois de todas as migrações: **124 tabelas** (as partições mensais de tabelas particionadas não são listadas uma a uma). **85** têm isolamento por empresa **forçado** (`FORCE ROW LEVEL SECURITY`): nem o dono da tabela lê linhas de outra empresa. “Ligado” é o isolamento sem o forçar (o dono enxerga tudo). Ver [04 — Banco de dados](../04-banco-de-dados.md).
+Lidas do banco local depois de todas as migrações: **129 tabelas** (as partições mensais de tabelas particionadas não são listadas uma a uma). **90** têm isolamento por empresa **forçado** (`FORCE ROW LEVEL SECURITY`): nem o dono da tabela lê linhas de outra empresa. “Ligado” é o isolamento sem o forçar (o dono enxerga tudo). Ver [04 — Banco de dados](../04-banco-de-dados.md).
 
 | Tabela | Colunas | Isolamento por empresa | Regras (policies) | Particionada | Criada em |
 |---|---|---|---|---|---|
@@ -25,8 +25,10 @@ Lidas do banco local depois de todas as migrações: **124 tabelas** (as partiç
 | `audit_log` | 9 | ligado | 1 | — | `0002_identity.sql` |
 | `auth_tokens` | 9 | ligado | 1 | — | `0002_identity.sql` |
 | `automation_robots` | 16 | forçado | 1 | — | `0025_ops_automation_robots.sql` |
+| `board_asset_cards` | 8 | forçado | 1 | — | `0116_cartao_de_ativo_no_processo.sql` |
 | `board_labels` | 5 | forçado | 1 | — | `0061_board_labels_tasks.sql` |
-| `board_stages` | 11 | forçado | 1 | — | `0060_board_stages.sql` |
+| `board_stages` | 12 | forçado | 1 | — | `0060_board_stages.sql` |
+| `boards` | 7 | forçado | 1 | — | `0114_quadros_por_processo.sql` |
 | `budgets` | 17 | forçado | 1 | — | `0024_ops_acquisitions.sql` |
 | `checklist_items` | 17 | ligado | 1 | sim | `0004_checklists.sql` |
 | `checklist_photos` | 17 | ligado | 1 | — | `0004_checklists.sql` |
@@ -107,6 +109,7 @@ Lidas do banco local depois de todas as migrações: **124 tabelas** (as partiç
 | `setup_buyers` | 7 | forçado | 1 | — | `0082_setup_suprimentos.sql` |
 | `setup_stock_asset_fields` | 3 | forçado | 1 | — | `0082_setup_suprimentos.sql` |
 | `stock_items` | 18 | forçado | 1 | — | `0018_ops_stock.sql` |
+| `stock_movement_files` | 11 | forçado | 1 | — | `0115_anexos_movimentacoes_estoque.sql` |
 | `stock_movements` | 19 | forçado | 1 | — | `0018_ops_stock.sql` |
 | `stock_request_items` | 13 | forçado | 1 | — | `0073_stock_request_items.sql` |
 | `stock_requests` | 15 | forçado | 1 | — | `0072_stock_requests.sql` |
@@ -117,14 +120,16 @@ Lidas do banco local depois de todas as migrações: **124 tabelas** (as partiç
 | `tenants` | 11 | ligado | 1 | — | `0002_identity.sql` |
 | `units` | 10 | ligado | 1 | — | `0002_identity.sql` |
 | `upload_jobs` | 10 | forçado | 1 | — | `0026_ops_cadastros.sql` |
+| `user_confidential_access` | 5 | forçado | 1 | — | `0112_permissao_ver_dados_protegidos.sql` |
 | `user_template_access` | 5 | ligado | 1 | — | `0035_user_template_access.sql` |
 | `users` | 9 | ligado | 1 | — | `0002_identity.sql` |
+| `vehicle_documents` | 12 | forçado | 1 | — | `0117_documentos_do_ativo.sql` |
 | `vehicle_state` | 12 | ligado | 1 | — | `0005_events_metrics.sql` |
 | `vehicles` | 15 | ligado | 1 | — | `0003_catalog.sql` |
 | `vision_detections` | 18 | forçado | 1 | — | `0033_vision_detections.sql` |
 | `webhook_deliveries` | 18 | forçado | 1 | — | `0096_webhook_deliveries.sql` |
 | `webhook_delivery_attempts` | 7 | forçado | 1 | — | `0097_webhook_delivery_attempts.sql` |
-| `webhook_integrations` | 13 | forçado | 1 | — | `0095_webhook_integrations.sql` |
+| `webhook_integrations` | 14 | forçado | 1 | — | `0095_webhook_integrations.sql` |
 | `work_orders` | 12 | ligado | 1 | — | `0004_checklists.sql` |
 | `workshop_appointment_outcomes` | 6 | forçado | 1 | — | `0051_workshop_flow.sql` |
 | `workshop_files` | 11 | forçado | 1 | — | `0051_workshop_flow.sql` |

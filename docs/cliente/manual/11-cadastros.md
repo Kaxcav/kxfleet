@@ -11,6 +11,12 @@ Você acessa a frota pelo menu lateral, no grupo **Frota**, clicando em **Ativos
 A tela **Ativos** mostra o botão **Novo ativo**, o campo **Buscar ativo** (por placa ou número da frota) com o botão **Buscar**, o seletor **Filtrar por situação** (padrão **Todas as situações**, permitindo filtrar por **Ativo**, **Bloqueado**, **Em manutenção** ou **Inativo**) e os botões de visualização **Tabela** e **Cartões**:
 
 - Na visão **Tabela**, você conta com o campo **Pesquisar**, os seletores **Sem agrupamento**, **Linhas padrão** e **Configurar colunas (7/7)**, os botões **Exportar PDF**, **Exportar planilha (.xlsx)** e **Exportar CSV**, e as colunas **ID (Ex. Placa)**, **Nº da frota**, **Tipo de ativo**, **Modelo**, **Ano**, **Odômetro (km)** e **Situação**. Quando há mais registros do que os já carregados, o rodapé avisa com "de mais de" (por exemplo, **Exibindo 1 - 20 de mais de 100**) e o botão **Próxima página** busca e mostra os seguintes. Enquanto houver mais a buscar, **Pesquisar**, os filtros de coluna e o agrupamento valem só para os registros já carregados, e a tabela avisa isso. Na visão **Cartões**, use **Carregar mais ativos** no fim da lista.
+
+Para colocar vários ativos num processo de uma vez (gestor e administrador):
+
+1. Na visão **Tabela**, marque a caixa de cada ativo (a caixa do cabeçalho marca a página inteira). A barra mostra quantos estão marcados, com **Limpar seleção** e **Adicionar no processo**.
+2. Clique em **Adicionar no processo**. Na janela **Adicionar a um processo**, escolha o **Processo** (o quadro) e a **Etapa** e clique em **Confirmar**.
+3. Os ativos entram no quadro como cartões, com o selo **Falta detalhar**. Se algum ativo já estava naquele processo, a janela mostra a placa e o motivo, e os outros entram normalmente.
 - Na visão **Cartões**, cada veículo aparece em um quadro com placa, situação, **Modelo**, **Odômetro** e os atalhos **Editar** e **Imprimir QR**.
 
 Para cadastrar um veículo ou equipamento individualmente:
