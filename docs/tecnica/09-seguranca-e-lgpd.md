@@ -170,8 +170,9 @@ hoje. Não há rotina para apagar ou anonimizar uma pessoa a pedido.
 ## Trilha de auditoria
 
 Ações relevantes são gravadas na tabela `audit_log`, entre elas a redefinição de senha
-(`auth.password_reset`), a revelação de dado sigiloso (`lgpd.reveal_confidential`), a exportação em
-CSV (`lgpd.export_sanitized`) e a troca da chave de cifra (`security.field_key_rotate`). Só o
+(`auth.password_reset`), a revelação de dado ou arquivo sigiloso (`lgpd.reveal_confidential`), toda
+exportação de checklist, em CSV, planilha ou PDF (`lgpd.export_sanitized`, com o formato e o número de
+linhas; `apps/api/internal/checklist/export_audit.go`) e a troca da chave de cifra (`security.field_key_rotate`). Só o
 administrador lê a trilha, em Configurações → Auditoria.
 
 ## Arquivos
@@ -205,7 +206,6 @@ Conferido no código em 18/11/2026. São lacunas reais, não suposições.
 | Lacuna | Como se sabe |
 |---|---|
 | A trilha de auditoria pode ser alterada ou apagada por quem tiver acesso de escrita ao banco com o papel da aplicação. Não há regra no banco que a torne só de inclusão | nenhuma migração tira do papel `kxfleet_api` a permissão de alterar e apagar em `audit_log`, nem cria gatilho que impeça |
-| Só a exportação em CSV fica registrada na trilha. A exportação em planilha (a que o botão da tela usa) e a geração do PDF não ficam | `apps/api/internal/checklist/export.go` grava `lgpd.export_sanitized` só no caminho do CSV |
 | A troca da chave de cifra só recifra a CNH, o documento do condutor e as respostas sigilosas. Depois da troca, o segredo do login único, o do segundo fator e os das integrações precisam ser cadastrados de novo | `apps/api/cmd/rotate-field-key/main.go` só trata `driver_profiles` e `checklist_items` |
 | Revelar dado sigiloso é só do administrador. A permissão separada que a especificação previa não existe | `CanRevealConfidential` em `apps/api/internal/platform/httpx/principal.go` |
 | Não há apagamento nem anonimização de uma pessoa a pedido | não existe rota nem rotina para isso |
