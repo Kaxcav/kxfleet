@@ -1,25 +1,11 @@
 import { opsApi, requestOpsStrict, type DriverRecord } from "../../../lib/ops-api";
-import { buildCnhPresignRequest, sha256Hex, type CnhPresignFile } from "./condutores-logic";
+import { buildCnhPresignRequest, sha256Hex, type CnhPresignFile, type DriverWritePayload } from "./condutores-logic";
+
+export type { DriverWritePayload };
 
 export const registriesQueryKey = ["ops", "registries"] as const;
 
 export type RegistriesData = Awaited<ReturnType<typeof opsApi.listRegistries>>;
-
-export interface DriverWritePayload {
-  name: string;
-  email: string;
-  whatsapp?: string;
-  rg?: string;
-  address?: string;
-  address_complement?: string;
-  cpf?: string;
-  cnh_number: string;
-  cnh_category: string;
-  cnh_expires_at: string;
-  unit_id?: string;
-  phone?: string;
-  status?: DriverRecord["status"];
-}
 
 export interface DriverCnhFile {
   id: string;

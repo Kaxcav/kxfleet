@@ -48,7 +48,7 @@ func TestRevelarArquivosDeQuestaoSigilosa(t *testing.T) {
 
 	br, _ := ingestWith(t, env, fx, at, []map[string]any{
 		sItem("obs", "ok", map[string]any{"value_text": "tudo certo"}),
-		sItem("doc", "ok", map[string]any{"value_text": "123.456.789-00"}),
+		sItem("doc", "ok", map[string]any{"value_text": "matrícula interna 4471"}),
 	}, map[string]any{"photos": []any{
 		photoOf("foto", "aberta1", "image/jpeg", 1000),
 		photoOf("foto_sig", "sigilosa1", "image/jpeg", 1000),
@@ -146,7 +146,7 @@ func TestRevelarArquivosDeQuestaoSigilosa(t *testing.T) {
 	rev = revealFilesBody{}
 	require.NoError(t, json.Unmarshal(r.body, &rev))
 	require.NotNil(t, rev.ValueText)
-	require.Equal(t, "123.456.789-00", *rev.ValueText)
+	require.Equal(t, "matrícula interna 4471", *rev.ValueText)
 	require.NotNil(t, rev.ValueSha256)
 	require.Len(t, rev.Photos, 1)
 	require.Equal(t, "doc", rev.Photos[0].ItemCode)

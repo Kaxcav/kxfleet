@@ -5,7 +5,23 @@
  */
 import type { DriverRecord } from "../../../lib/ops-api";
 import { plural } from "../../shared/labels";
-import type { DriverWritePayload } from "./condutores-api";
+
+/** Corpo de criação e edição de condutor (POST/PUT /drivers). */
+export interface DriverWritePayload {
+  name: string;
+  email: string;
+  whatsapp?: string;
+  rg?: string;
+  address?: string;
+  address_complement?: string;
+  cpf?: string;
+  cnh_number: string;
+  cnh_category: string;
+  cnh_expires_at: string;
+  unit_id?: string;
+  phone?: string;
+  status?: DriverRecord["status"];
+}
 
 export const CPF_INVALID_MESSAGE = "CPF inválido. Confira os 11 dígitos.";
 export const CNH_WARNING_DAYS = 30;

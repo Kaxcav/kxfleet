@@ -493,7 +493,8 @@ export function onQueueChange(listener: () => void): () => void {
 }
 function notifyQueueChange(): void {
   for (const listener of queueListeners) {
-    try { listener(); } catch { /* um ouvinte com defeito não pode atrapalhar a gravação */ }
+    // um ouvinte com defeito não pode atrapalhar a gravação: o erro vai para o console e o laço segue
+    try { listener(); } catch (error) { console.warn("aviso de fila de envio falhou", error); }
   }
 }
 
