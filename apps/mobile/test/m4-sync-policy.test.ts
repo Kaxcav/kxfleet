@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { createSyncScheduler } from "../src/sync/scheduler";
 import {
   REFERENCE_AUTO_MIN_INTERVAL_MS,
-  REFERENCE_RECENT_MS,
   RETRY_MAX_MS,
   canSyncNow,
   decideReference,
@@ -32,10 +31,7 @@ describe("referência: completa ou só o que mudou", () => {
   });
   it("Atualizar dados (pedido da pessoa) força a completa", () => {
     expect(decideReference({ requested: true, hasCursor: true, now })).toBe("full");
-    expect(decideReference({ requested: true, hasCursor: true, lastReferenceAt: now - REFERENCE_RECENT_MS - 1, now })).toBe("full");
-  });
-  it("pedido da pessoa logo depois de baixar (abertura + PIN) não baixa tudo duas vezes", () => {
-    expect(decideReference({ requested: true, hasCursor: true, lastReferenceAt: now - 10_000, now })).toBe("delta");
+    expect(decideReference({ requested: true, hasCursor: true, lastReferenceAt: now - 10_000, now })).toBe("full");
   });
   it("cursor recusado pelo servidor volta para a completa", () => {
     for (const status of [400, 404, 409, 410, 422]) expect(isCursorRejected(status)).toBe(true);

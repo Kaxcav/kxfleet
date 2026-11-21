@@ -7,8 +7,6 @@ export type ReferenceMode = "none" | "delta" | "full";
 
 /** Na volta para a frente do app, só olha a referência de novo depois deste tempo (5 min). */
 export const REFERENCE_AUTO_MIN_INTERVAL_MS = 5 * 60 * 1000;
-/** Pedido da pessoa logo depois de uma referência recém-baixada (boot + PIN, por exemplo) vira só o que mudou. */
-export const REFERENCE_RECENT_MS = 2 * 60 * 1000;
 
 export const RETRY_BASE_MS = 15 * 1000;
 export const RETRY_MAX_MS = 5 * 60 * 1000;
@@ -34,8 +32,8 @@ export function decideReference(input: ReferenceDecisionInput): ReferenceMode {
     if (!hasCursor) return "full";
     return age < REFERENCE_AUTO_MIN_INTERVAL_MS ? "none" : "delta";
   }
-  if (!hasCursor) return "full";
-  return age < REFERENCE_RECENT_MS ? "delta" : "full";
+  // pedido da pessoa ("Atualizar dados"): sempre a completa. Chamadas automáticas usam "delta".
+  return "full";
 }
 
 /** Respostas que dizem "este cursor não vale mais": aí a referência volta a ser completa, uma única vez. */

@@ -50,7 +50,7 @@ export default function HomeScreen() {
     setSyncing(true);
     let failed = false;
     try {
-      await synchronize(online, true);
+      await synchronize(online, "delta");
     } catch {
       failed = true;
     } finally {

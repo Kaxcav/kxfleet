@@ -75,7 +75,7 @@ export default function PinScreen() {
       }
       setAuth("ready", session);
       router.replace("/(tabs)/inicio");
-      if (online) void synchronize(true, true).catch(() => undefined);
+      if (online) void synchronize(true, "delta").catch(() => undefined);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Não foi possível validar o PIN.");
     } finally {
