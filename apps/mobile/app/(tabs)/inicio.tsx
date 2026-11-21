@@ -44,13 +44,15 @@ export default function HomeScreen() {
   }, [setQueue, userId]);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
-  const sync = async () => {
+  // "Enviar agora" (há fila) manda a fila e só busca o que mudou; "Atualizar dados" (nada na fila)
+  // é pedido da pessoa: baixa a referência inteira, como o botão de mesmo nome da tela do veículo.
+  const sync = async (sendOnly: boolean) => {
     setMessage("");
     setMessageFailed(false);
     setSyncing(true);
     let failed = false;
     try {
-      await synchronize(online, "delta");
+      await synchronize(online, sendOnly ? "delta" : true);
     } catch {
       failed = true;
     } finally {
@@ -123,7 +125,7 @@ export default function HomeScreen() {
           {state.help ? <Message text={state.help} /> : null}
           {!online ? <Message text="Sem internet no momento. Assim que voltar, o envio acontece sozinho." /> : null}
           {message ? <Message text={message} error={messageFailed} /> : null}
-          <Button label={hasPending ? TEXTOS.enviarAgora : TEXTOS.atualizarDados} testID="sync-now" variant="secondary" icon="sync-outline" onPress={() => void sync()} loading={syncing} disabled={!online} />
+          <Button label={hasPending ? TEXTOS.enviarAgora : TEXTOS.atualizarDados} testID="sync-now" variant="secondary" icon="sync-outline" onPress={() => void sync(hasPending)} loading={syncing} disabled={!online} />
         </Card>
       </Section>
       {rejected.length > 0 ? (
