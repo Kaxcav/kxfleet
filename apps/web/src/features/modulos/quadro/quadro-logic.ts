@@ -1,6 +1,6 @@
 /** Regras puras do quadro Kanban: tempo, selos de prazo, tarefas, menções, filtros, colunas da lista e atualização. */
 import type {
-  BoardCard, BoardMember, BoardStage, BoardTask, DeadlineRule, DueState, DurationUnit, SlaState, StageStep,
+  Board, BoardCard, BoardMember, BoardStage, BoardTask, DeadlineRule, DueState, DurationUnit, SlaState, StageStep,
 } from "../../../lib/ops/boards-api";
 
 // ---------- Metas: minutos <-> (valor, unidade) ----------
@@ -295,10 +295,61 @@ export function cardIsMovable(card: Pick<BoardCard, "id" | "cancelled">, canOper
 
 /**
  * Quem faz o quê no quadro. Mover cartões, tarefas, etiquetas e comentários é de quem opera (gestor e administrador);
- * criar, editar, mover e excluir etapa (menu da coluna) é só do administrador, igual ao servidor.
+ * criar, editar, mover e excluir quadros ou etapas é só do administrador, igual ao servidor.
  */
-export function quadroPermissions(access: { canOperate: boolean; isAdmin: boolean }): { canOperate: boolean; canManageStages: boolean } {
-  return { canOperate: access.canOperate, canManageStages: access.isAdmin };
+export function quadroPermissions(access: { canOperate: boolean; isAdmin: boolean }): { canOperate: boolean; canManageStages: boolean; canManageBoards: boolean } {
+  return { canOperate: access.canOperate, canManageStages: access.isAdmin, canManageBoards: access.isAdmin };
+}
+
+// ---------- Seletor de quadros ----------
+
+export function sortBoards<T extends Pick<Board, "id" | "position">>(boards: readonly T[]): T[] {
+  return [...boards].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+}
+
+/**
+ * Escolhe o quadro ativo: o de `selectedId` se existir na empresa; senão o quadro padrão
+ * (o primeiro quadro de manutenção na ordem da empresa, ou o primeiro da lista).
+ */
+export function selectActiveBoard<T extends Pick<Board, "id" | "position" | "kind">>(boards: readonly T[], selectedId: string | null | undefined): T | undefined {
+  const ordered = sortBoards(boards);
+  if (ordered.length === 0) return undefined;
+  if (selectedId) {
+    const found = ordered.find((board) => board.id === selectedId);
+    if (found) return found;
+  }
+  return ordered.find((board) => board.kind === "maintenance") ?? ordered[0];
+}
+
+/** Total de cartões do quadro (soma das etapas sem filtro; usa `cards.length` como reserva). */
+export function boardTotalCards(board: { columns?: readonly Pick<BoardStage, "card_count">[]; cards?: readonly unknown[] }): number {
+  if (board.columns && board.columns.length > 0) {
+    return board.columns.reduce((sum, col) => sum + (col.card_count ?? 0), 0);
+  }
+  return board.cards?.length ?? 0;
+}
+
+/** Rótulo do quadro no seletor do topo: nome + total de cartões. */
+export function boardOptionLabel(board: Pick<Board, "name" | "kind"> & { columns?: readonly Pick<BoardStage, "card_count">[]; cards?: readonly unknown[] }): string {
+  const count = boardTotalCards(board);
+  return `${board.name} (${count})`;
+}
+
+export function boardMoveDisabled(boards: readonly Pick<Board, "id" | "position">[], boardId: string, direction: "left" | "right"): boolean {
+  const ordered = sortBoards(boards);
+  const index = ordered.findIndex((board) => board.id === boardId);
+  if (index < 0) return true;
+  return direction === "left" ? index === 0 : index === ordered.length - 1;
+}
+
+/** Motivo pelo qual o quadro não pode ser excluído (`undefined` quando pode excluir). */
+export function boardDeleteDisabledReason(
+  boards: readonly Pick<Board, "id">[],
+  board: Pick<Board, "id"> & { columns?: readonly Pick<BoardStage, "card_count">[]; cards?: readonly unknown[] },
+): string | undefined {
+  if (boards.length <= 1) return "Não é possível excluir o último quadro da empresa.";
+  if (boardTotalCards(board) > 0) return "Este quadro tem cartões. Mova os cartões para outro quadro antes de excluí-lo.";
+  return undefined;
 }
 
 /** Cartões "nc:" (não conformidade sem O.S.) não têm etiquetas, tarefas nem data de entrega. */

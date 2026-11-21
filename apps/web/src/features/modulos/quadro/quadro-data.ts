@@ -65,6 +65,26 @@ export function useQuadroActions(boardId: string) {
       onError: fail("Não foi possível excluir a tarefa."),
       onSettled: refresh,
     }),
+    createBoard: useMutation({
+      mutationFn: (input: { name: string }) => boardsApi.createBoard(input),
+      onError: fail("Não foi possível criar o quadro."),
+      onSettled: refresh,
+    }),
+    patchBoard: useMutation({
+      mutationFn: ({ id, name }: { id: string; name: string }) => boardsApi.patchBoard(id, { name }),
+      onError: fail("Não foi possível renomear o quadro."),
+      onSettled: refresh,
+    }),
+    moveBoard: useMutation({
+      mutationFn: ({ id, direction }: { id: string; direction: "left" | "right" }) => boardsApi.moveBoard(id, direction),
+      onError: fail("Não foi possível mover o quadro."),
+      onSettled: refresh,
+    }),
+    deleteBoard: useMutation({
+      mutationFn: (id: string) => boardsApi.deleteBoard(id),
+      onError: fail("Não foi possível excluir o quadro."),
+      onSettled: refresh,
+    }),
     createStage: useMutation({
       mutationFn: (input: StageCreateInput) => boardsApi.createStage(input),
       onError: fail("Não foi possível adicionar a etapa."),

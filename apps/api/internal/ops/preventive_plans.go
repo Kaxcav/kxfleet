@@ -483,6 +483,9 @@ func (s *Service) CreatePlan(ctx context.Context, scope kxdb.Scope, in PlanDetai
 		if err := writePlanBody(ctx, tx, scope, id, in); err != nil {
 			return err
 		}
+		if _, err := ensurePreventiveBoardTx(ctx, tx, scope); err != nil {
+			return err
+		}
 		plans, err := loadPlans(ctx, tx, id)
 		if err != nil {
 			return err
@@ -525,6 +528,9 @@ func (s *Service) UpdatePlan(ctx context.Context, scope kxdb.Scope, id string, i
 			return mapPlanWriteError(err)
 		}
 		if err := writePlanBody(ctx, tx, scope, id, in); err != nil {
+			return err
+		}
+		if _, err := ensurePreventiveBoardTx(ctx, tx, scope); err != nil {
 			return err
 		}
 		plans, err := loadPlans(ctx, tx, id)

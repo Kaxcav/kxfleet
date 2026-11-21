@@ -26,7 +26,7 @@ O que cada pessoa pode fazer depende do perfil associado à sua conta na empresa
 -**Condutor** e**vistoriador**: preenchem checklists, mas não entram nas telas**Serviços** e**Gestão diária**.
 -**Consulta**: visualiza os quadros, a visão**Lista**, os filtros e a janela**Detalhar O.S**, sem criar nem alterar dados.
 -**Gestor** e**administrador**: criam, editam, avançam e cancelam O.S., gerenciam apontamentos, tarefas, comentários, etiquetas, datas de entrega, oficinas e liberação de ativos.
--**Administrador**: além de todas as ações de operação, é o único perfil que pode criar, renomear, mover, definir metas e vagas ou excluir etapas (colunas) do quadro**Kanban**.
+-**Administrador**: além de todas as ações de operação, é o único perfil que pode criar, renomear, ordenar ou excluir quadros de processo e criar, renomear, mover, definir metas e vagas ou excluir etapas (colunas) do quadro**Kanban**.
 
 ### Tela Serviços
 
@@ -155,26 +155,38 @@ No menu lateral, acesse**Serviços**. Cada cartão de O.S. interna em andamento 
 
 ### Tela Gestão diária e quadro Kanban
 
-No menu lateral, clique em**Gestão diária**. A tela exibe no topo os quatro indicadores do dia (**Cadência do turno**,**Não conformidades abertas hoje**,**O.S. em andamento** e**Reprovação no dia**) e, logo abaixo, o quadro**Kanban** de manutenção.
+No menu lateral, clique em**Gestão diária**. A tela exibe no topo os quatro indicadores do dia (**Cadência do turno**,**Não conformidades abertas hoje**,**O.S. em andamento** e**Reprovação no dia**) e, logo abaixo, o bloco**Kanban** com o seletor de quadros da empresa.
 
 ![Tela Gestão diária com indicadores do turno, quadro Kanban e painéis do pátio](imagens/gestao-diaria.png)
 
-No quadro**Kanban**, as colunas representam as etapas configuradas pela empresa e reúnem dois tipos de cartão:
+A empresa pode ter vários quadros**Kanban**, um para cada tipo de processo, cada um com as próprias etapas, metas e limites de vagas:
+
+-**Manutenção**: é o quadro padrão onde ficam as ordens de serviço corretivas e as não conformidades que ainda aguardam abertura de O.S.
+-**Preventiva**: quadro próprio identificado pelo selo**Preventiva**, criado automaticamente na primeira vez que a empresa utiliza planos de preventiva. Todas as O.S. abertas por plano de preventiva (manualmente ou pelo calculador) caem neste quadro.
+-**Quadros por processo**: o perfil**administrador** pode criar quadros adicionais para outros processos da operação (como carregamento, desova ou vistorias específicas).
+
+Para trocar de quadro ou gerenciar os quadros da empresa no topo do bloco**Kanban**:
+
+1. No seletor**Quadro**, escolha o quadro que deseja visualizar (cada opção mostra o nome do quadro e o total de cartões).
+2. Com perfil**administrador**, clique em**Novo quadro**, digite o**Nome do quadro** e confirme em**Criar quadro** (o quadro nasce com cinco etapas iniciais para você ajustar conforme o processo).
+3. Para alterar o quadro atual, clique em**Gerenciar quadro** e escolha**Renomear quadro**,**Mover quadro para esquerda**,**Mover quadro para direita** ou**Excluir quadro** (só é permitido excluir um quadro que esteja sem cartões e que não seja o último quadro da empresa).
+
+Em cada quadro**Kanban**, as colunas representam as etapas daquele processo e reúnem os cartões:
 
 -**Cartões de O.S.**: mostram tipo (**Corretiva** ou**Preventiva**), marcas (**APP**,**SOS**,**Cancelada**,**Atrasado**), título,**Placa**,**OS #**,**Filial**,**Oficina**,**Responsável**,**Executor**,**Criticidade**,**Apontamentos**,**Prazo limite**, etiquetas,**Data de entrega**, selos**Entrega** e**Etapa**,**Tempo na etapa**,**Tempo no processo** e os botões**Detalhar O.S**,**Tarefas (0/0)** e**Comentários (0)**.
--Cartões de não conformidade sem O.S.: ficam na primeira etapa com a indicação**Não conformidade aguardando abertura de O.S.**.
+-Cartões de não conformidade sem O.S.: ficam na primeira etapa do quadro**Manutenção** com a indicação**Não conformidade aguardando abertura de O.S.**.
 
 ![Detalhe da O.S. aberto pela tela Gestão diária](imagens/gestao-diaria--detalhe.png)
 
 >**Atenção.** O quadro**Kanban** exibe até 200 O.S. (ativas ou concluídas/canceladas nas últimas 48 horas) e até 100 não conformidades abertas sem O.S. vinculada.
 
-Para adicionar um cartão ao quadro ou mover um cartão de O.S. entre etapas:
+Para adicionar um cartão ao quadro atual ou mover um cartão de O.S. entre etapas e entre quadros:
 
 1. No topo do bloco**Kanban**, clique em**Adicionar card**.
 2. Na janela**Adicionar card**, digite pelo menos 2 caracteres no campo**Modelo ou ID do ativo (placa, chassi)** para pesquisar veículos que ainda não tenham O.S. aberta.
-3. Clique sobre o ativo desejado na lista e confirme em**Adicionar card** para abrir uma O.S. corretiva na primeira etapa.
+3. Clique sobre o ativo desejado na lista e confirme em**Adicionar card** para abrir uma O.S. na primeira etapa do quadro selecionado.
 4. Para mover um cartão de O.S. para outra coluna, clique no botão de três pontos no canto superior direito do cartão.
-5. Abaixo do título**Mover card**, clique no nome da etapa de destino.
+5. Abaixo do título**Mover card**, clique no nome da etapa de destino (ou, abaixo de**Mover para outro quadro**, escolha outro quadro da empresa).
 6. Se a etapa escolhida for de conclusão, confirme a operação na janela exibida para finalizar a O.S.
 
 >**Atenção.** Para trocar um cartão de etapa no**Kanban**, use sempre o menu do cartão em**Mover card**; o arraste com o mouse não foi validado neste ambiente. Cartões de não conformidade sem O.S. não podem ser movidos até que a O.S. seja criada.

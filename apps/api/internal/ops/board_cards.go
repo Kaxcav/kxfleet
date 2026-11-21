@@ -118,17 +118,29 @@ func minutesBetween(a, b time.Time) int {
 }
 
 type cardExtras struct {
-	stageID    string
-	deliveryAt *time.Time
+	stageID            string
+	lastStageID        string
+	fromPreventivePlan bool
+	deliveryAt         *time.Time
 }
 
-// loadCardExtras lê, por O.S., a etapa guardada e a data de entrega.
+// loadCardExtras lê, por O.S., a etapa guardada, a última etapa do histórico (para O.S. cancelada),
+// se nasceu de plano de preventiva e a data de entrega.
 func loadCardExtras(ctx context.Context, tx pgx.Tx, ids []string) (map[string]cardExtras, error) {
 	out := map[string]cardExtras{}
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := tx.Query(ctx, `select id::text, coalesce(stage_id::text, ''), delivery_at from service_orders where id::text = any($1::text[])`, ids)
+	rows, err := tx.Query(ctx, `
+		select o.id::text,
+		       coalesce(o.stage_id::text, ''),
+		       o.delivery_at,
+		       coalesce((select h.stage_id::text from service_order_history h
+		                  where h.service_order_id = o.id and h.stage_id is not null
+		                  order by h.created_at desc, h.id desc limit 1), ''),
+		       exists (select 1 from preventive_orders po where po.service_order_id = o.id)
+		  from service_orders o
+		 where o.id::text = any($1::text[])`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -136,7 +148,7 @@ func loadCardExtras(ctx context.Context, tx pgx.Tx, ids []string) (map[string]ca
 	for rows.Next() {
 		var id string
 		var e cardExtras
-		if err := rows.Scan(&id, &e.stageID, &e.deliveryAt); err != nil {
+		if err := rows.Scan(&id, &e.stageID, &e.deliveryAt, &e.lastStageID, &e.fromPreventivePlan); err != nil {
 			return nil, err
 		}
 		out[id] = e
@@ -243,6 +255,9 @@ func loadMembers(ctx context.Context, tx pgx.Tx, tenantID string) ([]BoardMember
 func buildBoardCard(it ServiceOrderItem, stages []BoardColumn, ex cardExtras, labels []BoardLabel,
 	tasks []BoardTask, comments []KanbanComment, now time.Time) BoardCard {
 	base := cardFromOrder(it, comments)
+	if len(stages) > 0 && stages[0].BoardID != "" {
+		base.BoardID = stages[0].BoardID
+	}
 	stageID := ex.stageID
 	if it.Step == "cancelled" {
 		stageID = ""
@@ -331,6 +346,7 @@ func buildNCBoardCard(base KanbanCard, stages []BoardColumn, now time.Time) Boar
 
 // BoardFilter são os filtros do GET /ops/boards. Vazio = sem filtro.
 type BoardFilter struct {
+	BoardID       string
 	StageID       string
 	Order         string // due_date | newest_in_stage | oldest_in_stage
 	Due           string // late | none
@@ -346,7 +362,12 @@ type BoardFilter struct {
 }
 
 func ParseBoardFilter(q url.Values) (BoardFilter, error) {
+	boardID := strings.ToLower(strings.TrimSpace(q.Get("board_id")))
+	if boardID == "" {
+		boardID = strings.ToLower(strings.TrimSpace(q.Get("board")))
+	}
 	f := BoardFilter{
+		BoardID: boardID,
 		StageID: strings.ToLower(q.Get("stage")), Order: q.Get("order"), Due: q.Get("due"), SLA: q.Get("sla"),
 		TasksOverdue: q.Get("tasks_overdue") == "1", NoLabels: q.Get("no_labels") == "1",
 		LabelID: strings.ToLower(q.Get("label_id")), ResponsibleID: strings.ToLower(q.Get("responsible_id")),

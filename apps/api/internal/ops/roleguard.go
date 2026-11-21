@@ -49,9 +49,7 @@ func opsRequiredLevel(method, subpath string) opsLevel {
 		path == "/setup", strings.HasPrefix(path, "/setup/"), // configurações de manutenção e suprimentos
 		path == "/integrations", strings.HasPrefix(path, "/integrations/"), // integrações por webhook
 		path == "/custom-fields",                   // campos personalizados
-		path == "/boards/settings",                 // metas e vagas do quadro
-		path == "/boards/stages",                   // criar etapa do quadro
-		strings.HasPrefix(path, "/boards/stages/"), // renomear, mudar meta/vagas, reordenar e excluir etapa
+		isBoardAdminPath(path),                     // criar/renomear/ordenar/excluir quadro e etapas
 		path == "/preventive/ruler-settings",       // régua da preventiva (vale para a empresa toda)
 		path == "/preventive/ruler-settings/reset",
 		method == http.MethodDelete && isSingleResource(path, "/robots/"): // excluir robô apaga o histórico dele
@@ -77,6 +75,26 @@ func RequiredRoleLabel(method, subpath string) string {
 func isSingleResource(path, prefix string) bool {
 	rest, ok := strings.CutPrefix(path, prefix)
 	return ok && rest != "" && !strings.Contains(rest, "/")
+}
+
+// isBoardAdminPath identifica as rotas de estrutura do quadro (criar, renomear, reordenar e excluir
+// quadros ou etapas, e metas do quadro). Etiquetas e cartões ficam com o gestor (opsWrite).
+func isBoardAdminPath(path string) bool {
+	if path == "/boards" {
+		return true
+	}
+	rest, ok := strings.CutPrefix(path, "/boards/")
+	if !ok || rest == "" || rest == "labels" || strings.HasPrefix(rest, "labels/") || rest == "assets/search" {
+		return false
+	}
+	if !strings.Contains(rest, "/") {
+		return true
+	}
+	if strings.HasPrefix(rest, "stages/") {
+		return true
+	}
+	boardID, tail, ok := strings.Cut(rest, "/")
+	return ok && boardID != "" && tail == "move"
 }
 
 // opsAllowed informa se o principal alcança o nível pedido no tenant ativo.

@@ -87,6 +87,19 @@ func (s *Service) validateRobotRefs(ctx context.Context, tx pgx.Tx, scope kxdb.S
 			users = append(users, cfgStrings(c, "user_ids")...)
 		case "set_label":
 			labels = append(labels, cfgString(c, "label_id"))
+		case "add_card", "move_card":
+			if sid := cfgString(c, "stage_id"); sid != "" {
+				var st string
+				if err := tx.QueryRow(ctx, `select step from board_stages where id = $1::uuid`, sid).Scan(&st); err != nil {
+					if errors.Is(err, pgx.ErrNoRows) {
+						return friendly("Etapa do quadro não encontrada nesta empresa.")
+					}
+					return mapWriteError(err)
+				}
+				if n.Type == "add_card" && !contains(robotCardSteps, st) {
+					return friendly("Escolha a etapa em que o card nasce.")
+				}
+			}
 		case "asset_field", "update_field":
 			code := cfgString(c, "field_code")
 			var ok bool
@@ -316,10 +329,12 @@ type catalogRef struct {
 	Name string `json:"name"`
 }
 type catalogStage struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Step  string `json:"step"`
-	Color string `json:"color"`
+	ID        string `json:"id"`
+	BoardID   string `json:"board_id,omitempty"`
+	BoardName string `json:"board_name,omitempty"`
+	Name      string `json:"name"`
+	Step      string `json:"step"`
+	Color     string `json:"color"`
 }
 type catalogLabel struct {
 	ID    string `json:"id"`
@@ -428,12 +443,16 @@ func (s *Service) RobotCatalog(ctx context.Context, scope kxdb.Scope) (RobotCata
 			return err
 		}
 		// empresa criada depois da migration ainda não tem etapas: o quadro as semeia na primeira abertura
-		if _, err := ensureStages(ctx, tx, scope); err != nil {
+		if _, err := ensureBoards(ctx, tx, scope); err != nil {
 			return err
 		}
-		if err := queryInto(ctx, tx, `select id::text, name, step, color from board_stages order by position, id`, nil, func(r pgx.Rows) error {
+		if err := queryInto(ctx, tx, `
+		  select s.id::text, s.board_id::text, b.name, s.name, s.step, s.color
+		    from board_stages s
+		    join boards b on b.id = s.board_id
+		   order by b.position, b.id, s.position, s.id`, nil, func(r pgx.Rows) error {
 			var st catalogStage
-			if err := r.Scan(&st.ID, &st.Name, &st.Step, &st.Color); err != nil {
+			if err := r.Scan(&st.ID, &st.BoardID, &st.BoardName, &st.Name, &st.Step, &st.Color); err != nil {
 				return err
 			}
 			cat.Stages = append(cat.Stages, st)

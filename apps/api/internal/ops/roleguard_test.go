@@ -159,6 +159,10 @@ func TestOpsRequiredLevelLigacoes(t *testing.T) {
 		want         opsLevel
 	}{
 		// configuração: só administrador
+		{http.MethodPost, "/boards", opsAdmin},
+		{http.MethodPatch, "/boards/0191", opsAdmin},
+		{http.MethodPost, "/boards/0191/move", opsAdmin},
+		{http.MethodDelete, "/boards/0191", opsAdmin},
 		{http.MethodPost, "/boards/stages", opsAdmin},
 		{http.MethodPatch, "/boards/stages/0191", opsAdmin},
 		{http.MethodPost, "/boards/stages/0191/move", opsAdmin},

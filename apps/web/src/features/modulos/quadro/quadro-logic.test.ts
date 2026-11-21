@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALL, boardQueryString, buildMentionIds, cardCode, cardIsMovable, COLOR_PALETTE, DEFAULT_FILTERS, doneToggleLabel, dueBadge,
-  deadlineRuleText, filterMembers, findMentionQuery, formatSpan, hasActiveFilters, insertMention, isHexColor, isoToLocalInput,
-  localInputToIso, minutesToSla, moveNeedsConfirmation, parseHiddenColumns, parseRefreshPreference, parseWipLimit, refreshIntervalMs,
-  refreshText, serializeRefreshPreference, slaBadge, slaPatch, slaToMinutes, stageCountLabel, stageMoveDisabled, stageSlaField,
-  stageTimeLabel, taskProgress, toggleListColumn, updatedAtText, visibleListColumns, visibleTasks, LIST_COLUMNS,
+  ALL, boardDeleteDisabledReason, boardMoveDisabled, boardOptionLabel, boardQueryString, boardTotalCards, buildMentionIds, cardCode,
+  cardIsMovable, COLOR_PALETTE, DEFAULT_FILTERS, doneToggleLabel, dueBadge, deadlineRuleText, filterMembers, findMentionQuery, formatSpan,
+  hasActiveFilters, insertMention, isHexColor, isoToLocalInput, localInputToIso, minutesToSla, moveNeedsConfirmation, parseHiddenColumns,
+  parseRefreshPreference, parseWipLimit, quadroPermissions, refreshIntervalMs, refreshText, selectActiveBoard, serializeRefreshPreference,
+  slaBadge, slaPatch, slaToMinutes, sortBoards, stageCountLabel, stageMoveDisabled, stageSlaField, stageTimeLabel, taskProgress,
+  toggleListColumn, updatedAtText, visibleListColumns, visibleTasks, LIST_COLUMNS,
 } from "./quadro-logic";
+
+/** Item da lista de teste; falha se não existir (evita a asserção "!"). */
+function boardAt<T>(list: readonly T[], index: number): T {
+  const item = list[index];
+  if (item === undefined) throw new Error(`lista de teste sem o item ${index}`);
+  return item;
+}
+
 
 describe("meta: minutos e unidade", () => {
   it("converte valor e unidade em minutos", () => {
@@ -180,6 +189,60 @@ describe("etapas e cartões", () => {
   it("código do cartão", () => {
     expect(cardCode({ work_order_id: "OS-2026-0001", vehicle_plate: "AAA0A00" })).toBe("OS-2026-0001");
     expect(cardCode({ work_order_id: undefined, vehicle_plate: "AAA0A00" })).toBe("AAA0A00");
+  });
+});
+
+describe("seletor de quadros e quadro padrão", () => {
+  const boards = [
+    { id: "b-prev", name: "Preventiva", kind: "preventive" as const, position: 2, columns: [{ card_count: 1 }, { card_count: 2 }] },
+    { id: "b-main", name: "Manutenção", kind: "maintenance" as const, position: 1, columns: [{ card_count: 3 }, { card_count: 0 }] },
+    { id: "b-proc", name: "Carregamento", kind: "maintenance" as const, position: 3, columns: [{ card_count: 0 }] },
+  ];
+
+  it("ordena os quadros pela posição", () => {
+    expect(sortBoards(boards).map((b) => b.id)).toEqual(["b-main", "b-prev", "b-proc"]);
+  });
+
+  it("escolhe o quadro selecionado ou cai no quadro padrão (Manutenção)", () => {
+    expect(selectActiveBoard(boards, "b-prev")?.id).toBe("b-prev");
+    expect(selectActiveBoard(boards, "b-proc")?.id).toBe("b-proc");
+    expect(selectActiveBoard(boards, null)?.id).toBe("b-main");
+    expect(selectActiveBoard(boards, "")?.id).toBe("b-main");
+    expect(selectActiveBoard(boards, "inexistente")?.id).toBe("b-main");
+    expect(selectActiveBoard([], "b-main")).toBeUndefined();
+  });
+
+  it("prefere o primeiro quadro de manutenção mesmo se a preventiva vier na frente", () => {
+    const inverted = [
+      { id: "b-prev", name: "Preventiva", kind: "preventive" as const, position: 1 },
+      { id: "b-main", name: "Manutenção", kind: "maintenance" as const, position: 2 },
+    ];
+    expect(selectActiveBoard(inverted, undefined)?.id).toBe("b-main");
+  });
+
+  it("soma os cartões das etapas e monta o rótulo do seletor", () => {
+    expect(boardTotalCards(boardAt(boards, 0))).toBe(3);
+    expect(boardTotalCards(boardAt(boards, 2))).toBe(0);
+    expect(boardTotalCards({ cards: [{}, {}] })).toBe(2);
+    expect(boardOptionLabel(boardAt(boards, 1))).toBe("Manutenção (3)");
+    expect(boardOptionLabel(boardAt(boards, 2))).toBe("Carregamento (0)");
+  });
+
+  it("desabilita mover quadro nas pontas e bloqueia exclusão de quadro com cartão ou último quadro", () => {
+    expect(boardMoveDisabled(boards, "b-main", "left")).toBe(true);
+    expect(boardMoveDisabled(boards, "b-main", "right")).toBe(false);
+    expect(boardMoveDisabled(boards, "b-proc", "right")).toBe(true);
+    expect(boardMoveDisabled(boards, "inexistente", "left")).toBe(true);
+
+    expect(boardDeleteDisabledReason([boardAt(boards, 1)], boardAt(boards, 2))).toContain("último quadro");
+    expect(boardDeleteDisabledReason(boards, boardAt(boards, 1))).toContain("tem cartões");
+    expect(boardDeleteDisabledReason(boards, boardAt(boards, 2))).toBeUndefined();
+  });
+
+  it("permissões: só administrador gerencia quadros e etapas", () => {
+    expect(quadroPermissions({ canOperate: true, isAdmin: true })).toEqual({ canOperate: true, canManageStages: true, canManageBoards: true });
+    expect(quadroPermissions({ canOperate: true, isAdmin: false })).toEqual({ canOperate: true, canManageStages: false, canManageBoards: false });
+    expect(quadroPermissions({ canOperate: false, isAdmin: false })).toEqual({ canOperate: false, canManageStages: false, canManageBoards: false });
   });
 });
 

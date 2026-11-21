@@ -1,12 +1,14 @@
-/** Kanban da Gestão diária: etapas configuráveis, arrastar cartões, filtros, visão em lista e atualização automática. */
+/** Kanban da Gestão diária: vários quadros por processo, etapas configuráveis, arrastar cartões, filtros, visão em lista e atualização automática. */
 import { useState } from "react";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCorners, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
-import { Clock3, Columns3, Plus, RefreshCw, Tag } from "lucide-react";
+import { Clock3, Columns3, MoreHorizontal, Plus, RefreshCw, Tag } from "lucide-react";
 import {
-  Alert, AlertDescription, AlertTitle, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, DropdownMenu, DropdownMenuContent,
-  DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, EmptyState, Skeleton,
+  Alert, AlertDescription, AlertTitle, Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle,
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent,
+  DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, EmptyState, Input, Label, Select, SelectContent,
+  SelectItem, SelectTrigger, SelectValue, Skeleton,
 } from "ui";
 import { bootstrapQueryOptions } from "../../../lib/auth";
 import { boardsApi, type BoardCard, type BoardStage } from "../../../lib/ops/boards-api";
@@ -24,11 +26,15 @@ import { QuadroFiltros } from "./quadro-filtros";
 import { LabelsDialog } from "./quadro-labels-dialog";
 import { ListColumnsMenu, QuadroLista } from "./quadro-lista";
 import {
-  boardQueryString, cardCode, cardIsMovable, DEFAULT_FILTERS, hasActiveFilters, moveNeedsConfirmation, parseHiddenColumns, parseRefreshPreference, quadroPermissions,
-  REFRESH_OPTIONS, refreshIntervalMs, refreshText, serializeRefreshPreference, sortStages, updatedAtText, type BoardFilters,
+  ALL, boardDeleteDisabledReason, boardMoveDisabled, boardOptionLabel, boardQueryString, cardCode, cardIsMovable,
+  DEFAULT_FILTERS, hasActiveFilters, moveNeedsConfirmation, parseHiddenColumns, parseRefreshPreference, quadroPermissions,
+  REFRESH_OPTIONS, refreshIntervalMs, refreshText, selectActiveBoard, serializeRefreshPreference, sortBoards, sortStages,
+  updatedAtText, type BoardFilters,
 } from "./quadro-logic";
 
 type ViewMode = "board" | "list";
+type BoardDialogMode = "create" | "rename";
+
 const DND_TEXT = {
   screenReaderInstructions: { draggable: "Para mover o cartão, aperte espaço, use as setas para escolher a etapa e aperte espaço de novo para soltar. Esc cancela. Também dá para usar o menu do cartão, opção Mover card." },
 };
@@ -36,7 +42,7 @@ const DND_TEXT = {
 export function QuadroKanban() {
   const search = useSearch({ strict: false });
   const { tenantId } = useBusinessContext();
-  const { canOperate, canManageStages } = quadroPermissions(useOsAccess());
+  const { canOperate, canManageStages, canManageBoards } = quadroPermissions(useOsAccess());
   const detail = useOsDetailRoute();
   const bootstrap = useQuery(bootstrapQueryOptions(search.tenant));
   const userId = bootstrap.data?.user.id;
@@ -44,6 +50,7 @@ export function QuadroKanban() {
 
   const [view, setView] = useState<ViewMode>("board");
   const [filters, setFilters] = useState<BoardFilters>(DEFAULT_FILTERS);
+  const [selectedBoardId, saveSelectedBoardId] = useStoredPreference(prefKey("quadro-ativo"));
   const [refreshRaw, saveRefresh] = useStoredPreference(prefKey("atualizacao"));
   const [hiddenRaw, saveHidden] = useStoredPreference(prefKey("colunas-lista"));
   const refresh = parseRefreshPreference(refreshRaw);
@@ -52,6 +59,9 @@ export function QuadroKanban() {
   const [dialog, setDialog] = useState<{ cardId: string; kind: CardDialogKind } | null>(null);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [boardDialog, setBoardDialog] = useState<BoardDialogMode | null>(null);
+  const [boardNameInput, setBoardNameInput] = useState("");
+  const [removingBoard, setRemovingBoard] = useState(false);
   const [pendingMove, setPendingMove] = useState<{ card: BoardCard; stage: BoardStage } | null>(null);
   const [dragging, setDragging] = useState<BoardCard | null>(null);
 
@@ -62,7 +72,9 @@ export function QuadroKanban() {
     refetchInterval: refreshIntervalMs(refresh),
     placeholderData: keepPreviousData,
   });
-  const board = query.data?.items[0];
+  const boards = sortBoards(query.data?.items ?? []);
+  const board = selectActiveBoard(boards, selectedBoardId);
+  const otherBoards = boards.filter((item) => item.id !== board?.id);
   const actions = useQuadroActions(board?.id ?? "gestao-diaria");
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
 
@@ -74,6 +86,50 @@ export function QuadroKanban() {
   const filtered = hasActiveFilters(filters);
   const dialogCard = dialog ? cards.find((card) => card.id === dialog.cardId) : undefined;
   const updated = updatedAtText(query.dataUpdatedAt);
+  const deleteBoardReason = board ? boardDeleteDisabledReason(boards, board) : undefined;
+
+  const switchBoard = (nextBoardId: string) => {
+    saveSelectedBoardId(nextBoardId);
+    const nextBoard = boards.find((item) => item.id === nextBoardId);
+    if (filters.stage !== ALL && nextBoard && !nextBoard.columns.some((col) => col.id === filters.stage)) {
+      setFilters({ ...filters, stage: ALL });
+    }
+  };
+
+  const openCreateBoard = () => {
+    setBoardNameInput("");
+    setBoardDialog("create");
+  };
+  const openRenameBoard = () => {
+    if (!board) return;
+    setBoardNameInput(board.name);
+    setBoardDialog("rename");
+  };
+  const submitBoardDialog = () => {
+    const clean = boardNameInput.trim();
+    if (!clean) {
+      notify.errorText("Informe o nome do quadro.");
+      return;
+    }
+    if (boardDialog === "create") {
+      actions.createBoard.mutate({ name: clean }, {
+        onSuccess: (created) => {
+          notify.success(`Quadro ${created.name} criado.`);
+          saveSelectedBoardId(created.id);
+          setBoardDialog(null);
+        },
+      });
+      return;
+    }
+    if (boardDialog === "rename" && board) {
+      actions.patchBoard.mutate({ id: board.id, name: clean }, {
+        onSuccess: (updatedBoard) => {
+          notify.success(`Quadro renomeado para ${updatedBoard.name}.`);
+          setBoardDialog(null);
+        },
+      });
+    }
+  };
 
   const requestMove = (card: BoardCard, stage: BoardStage) => {
     if (stage.id === card.column_id) return;
@@ -92,14 +148,54 @@ export function QuadroKanban() {
     <CardHeader>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <CardTitle className="flex items-center gap-2"><Columns3 className="size-5" aria-hidden="true" />Kanban</CardTitle>
-          <CardDescription className="mt-1.5">Cada cartão é uma O.S. ou uma não conformidade que ainda espera O.S. As colunas são as etapas da sua empresa.</CardDescription>
+          <CardTitle className="flex flex-wrap items-center gap-2">
+            <Columns3 className="size-5" aria-hidden="true" />
+            <span>Kanban{board ? ` · ${board.name}` : ""}</span>
+            {board?.kind === "preventive" ? <Badge variant="secondary">Preventiva</Badge> : null}
+          </CardTitle>
+          <CardDescription className="mt-1.5">
+            {board?.description ?? "Cada cartão é uma O.S. ou uma não conformidade que ainda espera O.S. As colunas são as etapas do quadro escolhido."}
+          </CardDescription>
         </div>
         {canOperate && board ? <div className="flex flex-wrap gap-2">
           <Button onClick={() => setAddOpen(true)}><Plus aria-hidden="true" />Adicionar card</Button>
           <Button variant="outline" onClick={() => setLabelsOpen(true)}><Tag aria-hidden="true" />Configurar etiquetas</Button>
         </div> : null}
       </div>
+
+      {board ? <div className="mt-4 flex flex-wrap items-end justify-between gap-3 rounded-lg border bg-muted/20 p-3">
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-56">
+            <Label className="mb-1 block text-xs text-muted-foreground">Quadro</Label>
+            <Select value={board.id} onValueChange={switchBoard}>
+              <SelectTrigger size="sm" className="w-full" aria-label="Quadro"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {boards.map((item) => <SelectItem key={item.id} value={item.id}>{boardOptionLabel(item)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          {canManageBoards ? <>
+            <Button type="button" variant="outline" size="sm" onClick={openCreateBoard}><Plus aria-hidden="true" />Novo quadro</Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" size="sm" aria-label={`Opções do quadro ${board.name}`}>
+                  <MoreHorizontal aria-hidden="true" />Gerenciar quadro
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem onSelect={openRenameBoard}>Renomear quadro</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled={boardMoveDisabled(boards, board.id, "left")} onSelect={() => actions.moveBoard.mutate({ id: board.id, direction: "left" })}>Mover quadro para esquerda</DropdownMenuItem>
+                <DropdownMenuItem disabled={boardMoveDisabled(boards, board.id, "right")} onSelect={() => actions.moveBoard.mutate({ id: board.id, direction: "right" })}>Mover quadro para direita</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" disabled={Boolean(deleteBoardReason)} onSelect={() => setRemovingBoard(true)}>Excluir quadro</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </> : null}
+        </div>
+        {canManageBoards && deleteBoardReason ? <p className="text-xs text-muted-foreground">{deleteBoardReason}</p> : null}
+      </div> : null}
+
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <div role="group" aria-label="Exibição" className="flex gap-1">
@@ -134,7 +230,7 @@ export function QuadroKanban() {
             {stages.map((stage) => {
               const inStage = cards.filter((card) => card.column_id === stage.id);
               return <QuadroColuna key={stage.id} stage={stage} stages={stages} canOperate={canOperate} canManageStages={canManageStages} actions={actions} shown={inStage.length} filtered={filtered}>
-                {inStage.map((card) => <QuadroCard key={card.id} card={card} stages={stages} canOperate={canOperate} busy={actions.moveCard.isPending} onDetail={detail.open} onMove={requestMove} onOpenDialog={(item, kind) => setDialog({ cardId: item.id, kind })} />)}
+                {inStage.map((card) => <QuadroCard key={card.id} card={card} stages={stages} otherBoards={otherBoards} canOperate={canOperate} busy={actions.moveCard.isPending} onDetail={detail.open} onMove={requestMove} onOpenDialog={(item, kind) => setDialog({ cardId: item.id, kind })} />)}
               </QuadroColuna>;
             })}
           </div>
@@ -151,6 +247,29 @@ export function QuadroKanban() {
     {dialog && dialogCard ? <CardDialog card={dialogCard} kind={dialog.kind} members={members} labels={labels} canOperate={canOperate} actions={actions} onClose={() => setDialog(null)} onConfigureLabels={() => setLabelsOpen(true)} /> : null}
     {canOperate ? <LabelsDialog open={labelsOpen} onOpenChange={setLabelsOpen} labels={labels} actions={actions} /> : null}
     {canOperate && board ? <AddCardDialog open={addOpen} onOpenChange={setAddOpen} firstStageName={stages[0]?.title ?? ""} actions={actions} tenantId={tenantId} /> : null}
+    {boardDialog ? <BoardNameDialog mode={boardDialog} value={boardNameInput} pending={actions.createBoard.isPending || actions.patchBoard.isPending} onChange={setBoardNameInput} onClose={() => setBoardDialog(null)} onSubmit={submitBoardDialog} /> : null}
+    {removingBoard && board ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setRemovingBoard(false); }} title={`Excluir o quadro ${board.name}?`} description="O quadro e as etapas dele serão excluídos. Só é possível excluir um quadro sem cartões e que não seja o último da empresa." confirmLabel="Excluir quadro" pending={actions.deleteBoard.isPending} onConfirm={() => actions.deleteBoard.mutate(board.id, { onSuccess: () => { notify.success("Quadro excluído."); saveSelectedBoardId(""); }, onSettled: () => setRemovingBoard(false) })} /> : null}
     {pendingMove ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setPendingMove(null); }} title={`Mover ${pendingMove.card.vehicle_plate} para ${pendingMove.stage.title}?`} description="Esta etapa é de conclusão. Confirme que o ativo passou nos testes e está pronto." confirmLabel={`Mover para ${pendingMove.stage.title}`} tone="default" pending={actions.moveCard.isPending} onConfirm={() => { const { card, stage } = pendingMove; actions.moveCard.mutate({ cardId: card.id, columnId: stage.id }, { onSuccess: () => notify.success(`Cartão ${cardCode(card)} movido para ${stage.title}.`), onSettled: () => setPendingMove(null) }); }} /> : null}
   </Card>;
+}
+
+function BoardNameDialog({ mode, value, pending, onChange, onClose, onSubmit }: { mode: BoardDialogMode; value: string; pending: boolean; onChange(next: string): void; onClose(): void; onSubmit(): void }) {
+  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <DialogContent className="sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle>{mode === "create" ? "Novo quadro" : "Renomear quadro"}</DialogTitle>
+        <DialogDescription>{mode === "create" ? "O novo quadro nasce com as cinco etapas iniciais para você configurar conforme o processo." : "O nome aparece no seletor de quadros da Gestão diária."}</DialogDescription>
+      </DialogHeader>
+      <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); onSubmit(); }}>
+        <div>
+          <Label htmlFor="board-name">Nome do quadro</Label>
+          <Input id="board-name" className="mt-2" maxLength={80} placeholder="Ex.: Carregamento, Desova, Checklist OEA" value={value} onChange={(event) => onChange(event.target.value)} />
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button type="submit" disabled={pending}>{mode === "create" ? "Criar quadro" : "Salvar"}</Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  </Dialog>;
 }

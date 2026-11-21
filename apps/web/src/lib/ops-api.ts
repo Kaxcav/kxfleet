@@ -94,7 +94,7 @@ export interface KanbanBoard {
   tenant_id: string;
   name: string;
   description: string;
-  kind: "maintenance" | "inspection" | "logistics" | "stock";
+  kind: "maintenance" | "preventive" | "inspection" | "logistics" | "stock";
   columns: KanbanColumn[];
   cards: KanbanCard[];
 }

@@ -227,7 +227,7 @@ func (e *robotEnv) runAction(ctx context.Context, n RobotNode) (string, error) {
 	case "add_card":
 		return e.addCard(ctx, c)
 	case "move_card":
-		return e.moveCard(ctx, cfgString(c, "step"))
+		return e.moveCard(ctx, c)
 	case "assign_member":
 		return e.assignMember(ctx, c)
 	case "set_criticality":
@@ -265,6 +265,7 @@ func (e *robotEnv) addCard(ctx context.Context, c map[string]any) (string, error
 		return "", friendly("O evento não tem ativo para abrir a O.S.")
 	}
 	step := cfgString(c, "step")
+	stageID := cfgString(c, "stage_id")
 	category := e.render(cfgString(c, "category"))
 	if category == "" {
 		category = "Automação"
@@ -281,6 +282,14 @@ func (e *robotEnv) addCard(ctx context.Context, c map[string]any) (string, error
 	ncID := e.str("nc_id")
 	var resp string
 	err := e.s.pools.WithRequestTx(ctx, e.scope, func(tx pgx.Tx) error {
+		if stageID != "" {
+			if err := tx.QueryRow(ctx, `select step from board_stages where id = $1::uuid`, stageID).Scan(&step); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return friendly("A etapa escolhida não existe mais.")
+				}
+				return err
+			}
+		}
 		var unitID string
 		if err := tx.QueryRow(ctx, `select coalesce(unit_id::text, '') from vehicles where id = $1::uuid`, vehicleID).Scan(&unitID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
@@ -303,14 +312,14 @@ func (e *robotEnv) addCard(ctx context.Context, c map[string]any) (string, error
 		var id, code string
 		err := tx.QueryRow(ctx, `
 		  insert into service_orders
-		    (tenant_id, vehicle_id, unit_id, kind, category, step, title, nc_id, checklist_id, criticality, sla_hours, origin, pending_link_to)
-		  values ($1::uuid, $2::uuid, nullif($3,'')::uuid, 'corrective', $4, $5, $6, nullif($7,'')::uuid, nullif($8,'')::uuid,
+		    (tenant_id, vehicle_id, unit_id, kind, category, step, stage_id, title, nc_id, checklist_id, criticality, sla_hours, origin, pending_link_to)
+		  values ($1::uuid, $2::uuid, nullif($3,'')::uuid, 'corrective', $4, $5, nullif($10,'')::uuid, $6, nullif($7,'')::uuid, nullif($8,'')::uuid,
 		          nullif($9,''), 8, 'internal',
 		          (select o.id from service_orders o
 		            where o.vehicle_id = $2::uuid and o.kind = 'corrective' and o.step not in ('completed', 'cancelled')
 		            order by o.created_at, o.id limit 1))
 		  returning id::text, code`,
-			e.scope.TenantID.String(), vehicleID, unitID, category, step, title, ncID, e.str("checklist_id"), crit).Scan(&id, &code)
+			e.scope.TenantID.String(), vehicleID, unitID, category, step, title, ncID, e.str("checklist_id"), crit, stageID).Scan(&id, &code)
 		if err != nil {
 			return mapWriteError(err)
 		}
@@ -358,12 +367,51 @@ func (e *robotEnv) lockOrder(ctx context.Context, tx pgx.Tx) (id, step, vehicleI
 	return id, step, vehicleID, nil
 }
 
-func (e *robotEnv) moveCard(ctx context.Context, to string) (string, error) {
+func (e *robotEnv) moveCard(ctx context.Context, c map[string]any) (string, error) {
+	to := cfgString(c, "step")
+	stageID := cfgString(c, "stage_id")
 	var resp string
 	err := e.s.pools.WithRequestTx(ctx, e.scope, func(tx pgx.Tx) error {
 		id, cur, vehicleID, err := e.lockOrder(ctx, tx)
 		if err != nil {
 			return err
+		}
+		if stageID != "" {
+			var stageName, curStage string
+			if err := tx.QueryRow(ctx, `select step, name from board_stages where id = $1::uuid`, stageID).Scan(&to, &stageName); err != nil {
+				if errors.Is(err, pgx.ErrNoRows) {
+					return friendly("A etapa escolhida não existe mais.")
+				}
+				return err
+			}
+			_ = tx.QueryRow(ctx, `select coalesce(stage_id::text, '') from service_orders where id = $1::uuid`, id).Scan(&curStage)
+			if curStage == stageID && cur == to {
+				resp = "O card já estava na etapa " + stageName + "."
+				return nil
+			}
+			if _, err := tx.Exec(ctx, `update service_orders set step = $2, stage_id = $3::uuid,
+			    completed_at = case when $2 = 'completed' then now() else completed_at end, updated_at = now() where id = $1::uuid`, id, to, stageID); err != nil {
+				return mapWriteError(err)
+			}
+			if cur != to {
+				if err := insertHistory(ctx, tx, e.scope, id, "", "step_changed", cur, to, e.marker("etapa alterada")); err != nil {
+					return err
+				}
+				if to == "completed" {
+					if err := emitWorkOrderEvent(ctx, tx, e.scope, "work_order.done", id, vehicleID, map[string]any{"origin": "robot"}); err != nil {
+						return err
+					}
+				}
+			} else {
+				var fromName string
+				_ = tx.QueryRow(ctx, `select coalesce((select name from board_stages where id = nullif($1, '')::uuid), '')`, curStage).Scan(&fromName)
+				if err := insertHistory(ctx, tx, e.scope, id, "", "step_changed", fromName, stageName, boardStageDetail+" "+e.marker("etapa alterada")); err != nil {
+					return err
+				}
+			}
+			e.rctx["order_step"] = to
+			resp = "Card movido para " + stageName + "."
+			return nil
 		}
 		if cur == to {
 			resp = "O card já estava na etapa " + robotStepNames[to] + "."

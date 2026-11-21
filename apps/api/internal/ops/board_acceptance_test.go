@@ -658,7 +658,7 @@ func TestBoardRoutes(t *testing.T) {
 	require.Equal(t, http.StatusOK, code, out)
 	require.Equal(t, map[string]any{"sla_near_percent": float64(80), "due_near_percent": float64(20)}, out["deadline_rule"])
 	board := out["items"].([]any)[0].(map[string]any)
-	require.Equal(t, "Kanban", board["name"])
+	require.Equal(t, "Manutenção", board["name"])
 	cols := board["columns"].([]any)
 	require.Len(t, cols, 5)
 	first := cols[0].(map[string]any)
@@ -832,4 +832,218 @@ func TestBoardMigrationsSeedAndReverse(t *testing.T) {
 	require.NoError(t, goose.Up(conn, "migrations"))
 	require.NoError(t, admin.QueryRow(ctx, `select count(*) from board_stages where tenant_id = $1`, tenant).Scan(&cnt))
 	require.Equal(t, 5, cnt)
+	var bName, bKind string
+	require.NoError(t, admin.QueryRow(ctx, `select name, kind from boards where tenant_id = $1`, tenant).Scan(&bName, &bKind))
+	require.Equal(t, "Manutenção", bName)
+	require.Equal(t, "maintenance", bKind)
+	require.NoError(t, goose.DownTo(conn, "migrations", 113))
+	require.NoError(t, goose.Up(conn, "migrations"))
+	require.NoError(t, admin.QueryRow(ctx, `select count(*) from board_stages where tenant_id = $1`, tenant).Scan(&cnt))
+	require.Equal(t, 5, cnt)
+}
+
+// G5: vários quadros Kanban por tipo de processo, quadro próprio da preventiva, etapas por quadro,
+// robôs com stage_id, isolamento entre empresas, papéis e recusa de exclusão de quadro com cartão.
+func TestMultipleBoardsAndPreventiveAcceptance(t *testing.T) {
+	ctx := context.Background()
+	f := newOSFixture(t)
+	svc, w := f.env.svc, f.env.pools.Worker
+
+	// 1. Quadro inicial chama-se "Manutenção" e traz as 5 etapas padrão
+	v0, err := svc.ListBoard(ctx, f.scopeA, ops.BoardFilter{})
+	require.NoError(t, err)
+	require.Len(t, v0.Boards, 1)
+	mainBoard := v0.Boards[0]
+	require.Equal(t, "Manutenção", mainBoard.Name)
+	require.Equal(t, "maintenance", mainBoard.Kind)
+	require.Equal(t, 1, mainBoard.Position)
+	require.Len(t, mainBoard.Columns, 5)
+
+	// Não pode excluir o último quadro da empresa
+	err = svc.DeleteBoard(ctx, f.scopeA, mainBoard.ID)
+	require.Contains(t, friendlyMsg(t, err), "último quadro")
+
+	// 2. Criar quadros por processo ("CARREGAMENTO" e "DESOVA"), validar duplicado/vazio, renomear e ordenar
+	_, err = svc.CreateBoard(ctx, f.scopeA, ops.BoardCreateInput{Name: "   "})
+	require.Contains(t, friendlyMsg(t, err), "nome do quadro")
+	_, err = svc.CreateBoard(ctx, f.scopeA, ops.BoardCreateInput{Name: " manutenÇÃO "})
+	require.Contains(t, friendlyMsg(t, err), "Já existe um quadro")
+
+	bCarga, err := svc.CreateBoard(ctx, f.scopeA, ops.BoardCreateInput{Name: "CARREGAMENTO"})
+	require.NoError(t, err)
+	require.Equal(t, "CARREGAMENTO", bCarga.Name)
+	require.Equal(t, "maintenance", bCarga.Kind)
+	require.Equal(t, 2, bCarga.Position)
+	require.Len(t, bCarga.Columns, 5)
+
+	bDesova, err := svc.CreateBoard(ctx, f.scopeA, ops.BoardCreateInput{Name: "DESOVA"})
+	require.NoError(t, err)
+	require.Equal(t, 3, bDesova.Position)
+
+	// Etapas são independentes por quadro: adicionar etapa em CARREGAMENTO não altera Manutenção nem DESOVA
+	cargaStages, err := svc.CreateStage(ctx, f.scopeA, ops.StageCreateInput{
+		BoardID: bCarga.ID, Name: "Conferência de lacre", Color: "#0ea5e9", Side: "right", RelativeTo: bCarga.Columns[0].ID,
+	})
+	require.NoError(t, err)
+	require.Len(t, cargaStages, 6)
+	mainStages, err := svc.ListStages(ctx, f.scopeA, mainBoard.ID)
+	require.NoError(t, err)
+	require.Len(t, mainStages, 5)
+
+	// Renomear e ordenar quadros
+	bDesova, err = svc.UpdateBoard(ctx, f.scopeA, bDesova.ID, ops.BoardPatch{Name: strPtr("DESOVA RJ")})
+	require.NoError(t, err)
+	require.Equal(t, "DESOVA RJ", bDesova.Name)
+
+	reordered, err := svc.MoveBoard(ctx, f.scopeA, bDesova.ID, "left")
+	require.NoError(t, err)
+	require.Equal(t, []string{"Manutenção", "DESOVA RJ", "CARREGAMENTO"}, []string{reordered[0].Name, reordered[1].Name, reordered[2].Name})
+	_, err = svc.MoveBoard(ctx, f.scopeA, reordered[0].ID, "left")
+	require.Contains(t, friendlyMsg(t, err), "primeiro")
+	_, err = svc.MoveBoard(ctx, f.scopeA, reordered[2].ID, "right")
+	require.Contains(t, friendlyMsg(t, err), "último")
+
+	// 3. Adicionar cartão em CARREGAMENTO: entra na primeira etapa de CARREGAMENTO e bloqueia exclusão desse quadro
+	cardCarga, err := svc.AddBoardCard(ctx, f.scopeA, f.vehicle1.String(), bCarga.ID)
+	require.NoError(t, err)
+	require.Equal(t, bCarga.ID, cardCarga.BoardID)
+	require.Equal(t, cargaStages[0].ID, cardCarga.ColumnID)
+
+	// Excluir quadro com cartão é recusado
+	err = svc.DeleteBoard(ctx, f.scopeA, bCarga.ID)
+	require.Contains(t, friendlyMsg(t, err), "tem cartões")
+
+	// Excluir quadro vazio (DESOVA RJ) funciona
+	require.NoError(t, svc.DeleteBoard(ctx, f.scopeA, bDesova.ID))
+
+	// Mover o cartão de CARREGAMENTO para a etapa customizada "Conferência de lacre" e depois para Manutenção
+	movedCarga, err := svc.MoveBoardCard(ctx, f.scopeA, cardCarga.ID, cargaStages[1].ID)
+	require.NoError(t, err)
+	require.Equal(t, cargaStages[1].ID, movedCarga.ColumnID)
+	require.Equal(t, bCarga.ID, movedCarga.BoardID)
+
+	movedToMain, err := svc.MoveBoardCard(ctx, f.scopeA, cardCarga.ID, mainStages[1].ID)
+	require.NoError(t, err)
+	require.Equal(t, mainStages[1].ID, movedToMain.ColumnID)
+	require.Equal(t, mainBoard.ID, movedToMain.BoardID)
+
+	// Agora que CARREGAMENTO ficou vazio, pode ser excluído
+	require.NoError(t, svc.DeleteBoard(ctx, f.scopeA, bCarga.ID))
+
+	// 4. Quadro da preventiva: criado na primeira vez que a empresa usa a preventiva; O.S. de plano cai nele
+	plan, err := svc.CreatePlan(ctx, f.scopeA, ops.PlanDetail{
+		Name: "Revisão 10.000 km", VehicleKind: "truck", Enabled: true,
+		Intervals:  []ops.PlanInterval{{Unit: "km", Value: 10000}},
+		Categories: []ops.PlanCategory{{Name: "Motor", Items: []ops.PlanItem{{Name: "Trocar óleo e filtro"}}}},
+	})
+	require.NoError(t, err)
+
+	vPrev, err := svc.ListBoard(ctx, f.scopeA, ops.BoardFilter{})
+	require.NoError(t, err)
+	require.Len(t, vPrev.Boards, 2)
+	var prevBoard ops.BoardBoard
+	for _, b := range vPrev.Boards {
+		if b.Kind == "preventive" {
+			prevBoard = b
+		}
+	}
+	require.NotEmpty(t, prevBoard.ID)
+	require.Equal(t, "Preventiva", prevBoard.Name)
+	require.Len(t, prevBoard.Columns, 5)
+
+	// Abrir O.S. pelo plano de preventiva para vehicle2: cai no quadro da preventiva, não no de Manutenção
+	prevRes, err := svc.CreatePreventiveOrder(ctx, f.scopeA, f.vehicle2.String(), plan.ID, "")
+	require.NoError(t, err)
+	require.NotEmpty(t, prevRes.Order.ID)
+
+	vAfterPrev, err := svc.ListBoard(ctx, f.scopeA, ops.BoardFilter{BoardID: prevBoard.ID})
+	require.NoError(t, err)
+	require.Equal(t, prevBoard.ID, vAfterPrev.Board.ID)
+	require.Len(t, vAfterPrev.Board.Cards, 1)
+	require.Equal(t, "os:"+prevRes.Order.ID, vAfterPrev.Board.Cards[0].ID)
+	require.Equal(t, prevBoard.Columns[0].ID, vAfterPrev.Board.Cards[0].ColumnID)
+
+	// Quando a O.S. preventiva avança de situação (ex.: em andamento), o gatilho do banco mantém-na no quadro da preventiva
+	_, err = svc.AdvanceServiceOrder(ctx, f.scopeA, prevRes.Order.ID, "in_progress")
+	require.NoError(t, err)
+	vAfterAdv, err := svc.ListBoard(ctx, f.scopeA, ops.BoardFilter{BoardID: prevBoard.ID})
+	require.NoError(t, err)
+	require.Equal(t, boardStage(t, prevBoard.Columns, "in_progress").ID, cardOf(t, vAfterAdv, "os:"+prevRes.Order.ID).ColumnID)
+
+	// E a O.S. corretiva comum continua no quadro Manutenção
+	vMainOnly, err := svc.ListBoard(ctx, f.scopeA, ops.BoardFilter{BoardID: mainBoard.ID})
+	require.NoError(t, err)
+	for _, c := range vMainOnly.Board.Cards {
+		require.NotEqual(t, "os:"+prevRes.Order.ID, c.ID)
+	}
+
+	// 5. Robô citando stage_id de etapa do quadro da preventiva continua valendo
+	cat, err := svc.RobotCatalog(ctx, f.scopeA)
+	require.NoError(t, err)
+	require.GreaterOrEqual(t, len(cat.Stages), 10)
+	_, err = svc.CreateRobot(ctx, f.scopeA, ops.AutomationRobot{
+		Name: "Aviso na preventiva", Enabled: true,
+		Nodes: []ops.RobotNode{
+			{NodeKind: "trigger", Type: "service_order", Config: map[string]any{"event": "step_changed", "stage_id": prevBoard.Columns[1].ID}},
+			{NodeKind: "action", Type: "move_card", Config: map[string]any{"step": "waiting_parts", "stage_id": prevBoard.Columns[2].ID}},
+		},
+	})
+	require.NoError(t, err)
+
+	// 6. Isolamento entre empresas: B não vê nem altera quadros de A
+	vB, err := svc.ListBoard(ctx, f.scopeB, ops.BoardFilter{})
+	require.NoError(t, err)
+	require.Len(t, vB.Boards, 1, "B só tem o próprio quadro Manutenção")
+	require.NotEqual(t, mainBoard.ID, vB.Boards[0].ID)
+	_, err = svc.ListBoard(ctx, f.scopeB, ops.BoardFilter{BoardID: prevBoard.ID})
+	require.ErrorIs(t, err, ops.ErrNotFound)
+	_, err = svc.UpdateBoard(ctx, f.scopeB, prevBoard.ID, ops.BoardPatch{Name: strPtr("Invasão")})
+	require.ErrorIs(t, err, ops.ErrNotFound)
+	_, err = svc.MoveBoard(ctx, f.scopeB, prevBoard.ID, "left")
+	require.ErrorIs(t, err, ops.ErrNotFound)
+	require.ErrorIs(t, svc.DeleteBoard(ctx, f.scopeB, prevBoard.ID), ops.ErrNotFound)
+
+	// 7. Papéis nas rotas HTTP de quadros: consulta só lê; gestor não cria/renomeia/move/exclui quadro; admin faz tudo
+	handler := ops.NewAPI(svc).Routes()
+	call := func(role, method, path string, body any) (int, map[string]any) {
+		t.Helper()
+		b, err := json.Marshal(body)
+		require.NoError(t, err)
+		if body == nil {
+			b = nil
+		}
+		req := httptest.NewRequest(method, path, strings.NewReader(string(b)))
+		tenantA := f.tenantA
+		req = req.WithContext(httpx.WithPrincipal(req.Context(), httpx.Principal{
+			UserID: f.userA, ActiveTenantID: f.tenantA, Scope: f.scopeA,
+			Memberships: []dbgen.Membership{{ScopeType: "tenant", TenantID: &tenantA, Role: role}}}))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		var out map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+
+	code, _ := call("manager", http.MethodPost, "/boards", map[string]any{"name": "Checklist OEA"})
+	require.Equal(t, http.StatusForbidden, code)
+	code, created := call("tenant_admin", http.MethodPost, "/boards", map[string]any{"name": "Checklist OEA"})
+	require.Equal(t, http.StatusCreated, code, created)
+	oeaID := created["id"].(string)
+
+	code, _ = call("manager", http.MethodPatch, "/boards/"+oeaID, map[string]any{"name": "OEA RJ"})
+	require.Equal(t, http.StatusForbidden, code)
+	code, patched := call("tenant_admin", http.MethodPatch, "/boards/"+oeaID, map[string]any{"name": "OEA RJ"})
+	require.Equal(t, http.StatusOK, code, patched)
+	require.Equal(t, "OEA RJ", patched["name"])
+
+	code, _ = call("manager", http.MethodPost, "/boards/"+oeaID+"/move", map[string]any{"direction": "left"})
+	require.Equal(t, http.StatusForbidden, code)
+	code, _ = call("tenant_admin", http.MethodPost, "/boards/"+oeaID+"/move", map[string]any{"direction": "left"})
+	require.Equal(t, http.StatusOK, code)
+
+	code, _ = call("manager", http.MethodDelete, "/boards/"+oeaID, nil)
+	require.Equal(t, http.StatusForbidden, code)
+	code, _ = call("tenant_admin", http.MethodDelete, "/boards/"+oeaID, nil)
+	require.Equal(t, http.StatusOK, code)
+	_ = w
 }

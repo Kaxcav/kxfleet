@@ -5,7 +5,7 @@ import {
   Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "ui";
-import type { BoardCard, BoardStage } from "../../../lib/ops/boards-api";
+import type { Board, BoardCard, BoardStage } from "../../../lib/ops/boards-api";
 import { formatDateTime } from "../../shared/states";
 import { OsCardSummary } from "../os/os-card";
 import { cardCode, cardIsMovable, cardIsOrder, dueBadge, formatSpan, slaBadge, type BadgeTone, type DeadlineBadge } from "./quadro-logic";
@@ -30,6 +30,7 @@ export function DeadlineChip({ title, badge }: { title: string; badge: DeadlineB
 interface QuadroCardProps {
   card: BoardCard;
   stages: BoardStage[];
+  otherBoards?: Board[];
   canOperate: boolean;
   busy: boolean;
   onDetail(orderId: string): void;
@@ -38,12 +39,16 @@ interface QuadroCardProps {
 }
 
 /** Corpo do cartão (também usado dentro do DragOverlay). */
-export function QuadroCardBody({ card, stages, canOperate, busy, onDetail, onMove, onOpenDialog, handle }: QuadroCardProps & { handle?: React.ReactNode }) {
+export function QuadroCardBody({ card, stages, otherBoards, canOperate, busy, onDetail, onMove, onOpenDialog, handle }: QuadroCardProps & { handle?: React.ReactNode }) {
   const isOrder = cardIsOrder(card);
   const movable = cardIsMovable(card, canOperate);
   const due = isOrder ? dueBadge(card.due_state, card.due_remaining_minutes) : undefined;
   const sla = slaBadge(card.sla_state, card.sla_limit_minutes);
   const code = cardCode(card);
+  const otherTargets = (otherBoards ?? []).flatMap((targetBoard) => {
+    const firstOpen = targetBoard.columns.find((col) => col.step === "open") ?? targetBoard.columns[0];
+    return firstOpen ? [{ board: targetBoard, stage: firstOpen }] : [];
+  });
   return <>
     <div className="flex items-start justify-between gap-1">
       <div className="min-w-0 flex-1"><OsCardSummary card={card} onDetail={onDetail} /></div>
@@ -56,6 +61,13 @@ export function QuadroCardBody({ card, stages, canOperate, busy, onDetail, onMov
             {stages.map((stage) => <DropdownMenuItem key={stage.id} disabled={stage.id === card.column_id} onSelect={() => onMove(card, stage)}>
               <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: stage.color }} aria-hidden="true" />{stage.title}{stage.id === card.column_id ? " (etapa atual)" : ""}
             </DropdownMenuItem>)}
+            {otherTargets.length > 0 ? <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Mover para outro quadro</DropdownMenuLabel>
+              {otherTargets.map(({ board: targetBoard, stage }) => <DropdownMenuItem key={targetBoard.id} onSelect={() => onMove(card, stage)}>
+                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: stage.color }} aria-hidden="true" />{targetBoard.name} ({stage.title})
+              </DropdownMenuItem>)}
+            </> : null}
             {isOrder ? <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => onOpenDialog(card, "labels")}><Tag aria-hidden="true" />Etiquetas</DropdownMenuItem>

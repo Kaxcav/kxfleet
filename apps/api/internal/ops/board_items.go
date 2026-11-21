@@ -189,7 +189,7 @@ func (s *Service) PatchBoardCard(ctx context.Context, scope kxdb.Scope, cardID s
 	}
 	var out BoardCard
 	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		stages, err := ensureStages(ctx, tx, scope)
+		boards, err := ensureBoards(ctx, tx, scope)
 		if err != nil {
 			return err
 		}
@@ -221,7 +221,11 @@ func (s *Service) PatchBoardCard(ctx context.Context, scope kxdb.Scope, cardID s
 				return err
 			}
 		}
-		out, err = loadOneCard(ctx, tx, stages, osID)
+		extras, err := loadCardExtras(ctx, tx, []string{osID})
+		if err != nil {
+			return err
+		}
+		out, err = loadOneCard(ctx, tx, stagesForOrder(boards, extras[osID]), osID)
 		return err
 	})
 	return out, err
@@ -493,15 +497,31 @@ func (s *Service) SearchBoardAssets(ctx context.Context, scope kxdb.Scope, q str
 	return out, err
 }
 
-// AddBoardCard abre uma O.S. para o ativo, que entra na primeira etapa do quadro.
-func (s *Service) AddBoardCard(ctx context.Context, scope kxdb.Scope, vehicleID string) (BoardCard, error) {
+// AddBoardCard abre uma O.S. para o ativo, que entra na primeira etapa de abertura do quadro informado
+// (ou do quadro principal da empresa, quando boardID é omitido).
+func (s *Service) AddBoardCard(ctx context.Context, scope kxdb.Scope, vehicleID string, boardID ...string) (BoardCard, error) {
 	vid, err := parseID(vehicleID)
 	if err != nil {
 		return BoardCard{}, friendly("Escolha o ativo.")
 	}
-	var plate, unitID string
+	targetBoard := ""
+	if len(boardID) > 0 {
+		targetBoard = boardID[0]
+	}
+	var plate, unitID, openStageID string
 	var inFlow bool
+	var targetCols []BoardColumn
 	if err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		boards, err := ensureBoards(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
+		bi, ok := boardByID(boards, targetBoard)
+		if !ok {
+			return ErrNotFound
+		}
+		targetCols = boards[bi].Columns
+		openStageID, _ = defaultStageFor(targetCols, "open")
 		if err := tx.QueryRow(ctx, `select plate, coalesce(unit_id::text, '') from vehicles where id = $1::uuid`, vid).Scan(&plate, &unitID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return friendly("Ativo não encontrado.")
@@ -523,11 +543,15 @@ func (s *Service) AddBoardCard(ctx context.Context, scope kxdb.Scope, vehicleID 
 	}
 	var out BoardCard
 	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		stages, err := ensureStages(ctx, tx, scope)
-		if err != nil {
-			return err
+		if openStageID != "" {
+			if _, err := tx.Exec(ctx, `update service_orders set stage_id = $2::uuid where id = $1::uuid`, order.ID, openStageID); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `update service_order_history set stage_id = $2::uuid where service_order_id = $1::uuid`, order.ID, openStageID); err != nil {
+				return err
+			}
 		}
-		out, err = loadOneCard(ctx, tx, stages, order.ID)
+		out, err = loadOneCard(ctx, tx, targetCols, order.ID)
 		return err
 	})
 	return out, err

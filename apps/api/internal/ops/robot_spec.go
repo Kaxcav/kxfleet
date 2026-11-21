@@ -353,7 +353,14 @@ func validateActionConfig(trigger string, n RobotNode) error {
 		if trigger == "schedule" || trigger == "stock_movement" {
 			return friendly("\"Adicionar card\" precisa de um ativo; o gatilho \"" + robotTriggerLabel[trigger] + "\" não tem.")
 		}
-		if !contains(robotCardSteps, cfgString(c, "step")) {
+		sid := cfgString(c, "stage_id")
+		if sid != "" {
+			if _, err := uuid.Parse(sid); err != nil {
+				return friendly("Etapa do quadro inválida.")
+			}
+		}
+		step := cfgString(c, "step")
+		if (step != "" || sid == "") && !contains(robotCardSteps, step) {
 			return friendly("Escolha a etapa em que o card nasce.")
 		}
 		if cr := cfgString(c, "criticality"); cr != "" && !contains(criticalityValues, cr) {
@@ -363,7 +370,14 @@ func validateActionConfig(trigger string, n RobotNode) error {
 		// de onde vem a O.S. é conferido em validateActionOrder
 		switch n.Type {
 		case "move_card":
-			if !contains(robotMoveSteps, cfgString(c, "step")) {
+			sid := cfgString(c, "stage_id")
+			if sid != "" {
+				if _, err := uuid.Parse(sid); err != nil {
+					return friendly("Etapa do quadro inválida.")
+				}
+			}
+			step := cfgString(c, "step")
+			if (step != "" || sid == "") && !contains(robotMoveSteps, step) {
 				return friendly("Escolha a etapa para onde o card vai.")
 			}
 		case "assign_member":

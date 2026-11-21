@@ -1,10 +1,11 @@
-/** Cliente do quadro Kanban configurável (`/ops/boards`): etapas, cartões, etiquetas, tarefas e comentários. */
+/** Cliente do quadro Kanban configurável (`/ops/boards`): quadros por processo, etapas, cartões, etiquetas, tarefas e comentários. */
 import { requestOpsStrict, type Criticality, type KanbanCard, type KanbanComment, type OffenderMetric, type ServiceOrderStep } from "../ops-api";
 
 export type StageStep = Exclude<ServiceOrderStep, "cancelled">;
 export type DurationUnit = "days" | "hours" | "minutes";
 export type DueState = "none" | "on_time" | "near" | "late" | "done";
 export type SlaState = "none" | "on_time" | "near" | "late";
+export type BoardKind = "maintenance" | "preventive";
 
 export interface BoardLabel { id: string; name: string; color: string }
 export interface BoardMember { id: string; name: string }
@@ -13,6 +14,7 @@ export type BoardComment = KanbanComment;
 
 export interface BoardStage {
   id: string;
+  board_id?: string;
   title: string;
   position: number;
   step: StageStep;
@@ -52,7 +54,8 @@ export interface Board {
   tenant_id: string;
   name: string;
   description: string;
-  kind: "maintenance";
+  kind: BoardKind;
+  position?: number;
   columns: BoardStage[];
   cards: BoardCard[];
 }
@@ -67,7 +70,7 @@ export interface BoardsResponse {
   deadline_rule: DeadlineRule;
 }
 
-export interface StageCreateInput { name?: string; color?: string; step?: StageStep; side: "left" | "right"; relative_to: string }
+export interface StageCreateInput { board_id?: string; name?: string; color?: string; step?: StageStep; side: "left" | "right"; relative_to: string }
 export interface StagePatch {
   name?: string;
   color?: string;
@@ -85,6 +88,11 @@ const base = "/ops/boards";
 
 export const boardsApi = {
   list: (queryString: string) => requestOpsStrict<BoardsResponse>(`${base}${queryString}`),
+
+  createBoard: (input: { name: string }) => requestOpsStrict<Board>(`${base}`, json("POST", input)),
+  patchBoard: (boardId: string, patch: { name: string }) => requestOpsStrict<Board>(`${base}/${boardId}`, json("PATCH", patch)),
+  moveBoard: (boardId: string, direction: "left" | "right") => requestOpsStrict<{ items: Board[] }>(`${base}/${boardId}/move`, json("POST", { direction })),
+  deleteBoard: (boardId: string) => requestOpsStrict<{ ok: true }>(`${base}/${boardId}`, json("DELETE")),
 
   createStage: (input: StageCreateInput) => requestOpsStrict<{ stages: BoardStage[] }>(`${base}/stages`, json("POST", input)),
   patchStage: (id: string, patch: StagePatch) => requestOpsStrict<{ stages: BoardStage[] }>(`${base}/stages/${id}`, json("PATCH", patch)),

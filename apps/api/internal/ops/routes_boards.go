@@ -15,6 +15,11 @@ import (
 // então as versões abaixo (com filtros, menções e cartão completo) são as que valem.
 func (a *API) registerBoardRoutes(r chi.Router) {
 	r.Get("/boards", a.listBoardView)
+	r.Post("/boards", a.createBoard)
+	r.Patch("/boards/{boardId}", a.updateBoard)
+	r.Post("/boards/{boardId}/move", a.moveBoard)
+	r.Delete("/boards/{boardId}", a.deleteBoard)
+
 	r.Post("/boards/{boardId}/cards/{cardId}/move", a.moveBoardCard)
 	r.Post("/boards/{boardId}/cards/{cardId}/comments", a.addBoardComment)
 
@@ -51,9 +56,74 @@ func (a *API) listBoardView(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"items": []BoardBoard{v.Board}, "offenders": v.Offenders, "labels": v.Labels, "members": v.Members,
+		"items": v.Boards, "offenders": v.Offenders, "labels": v.Labels, "members": v.Members,
 		"deadline_rule": boardRule(),
 	})
+}
+
+func (a *API) createBoard(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in BoardCreateInput
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	b, err := a.svc.CreateBoard(r.Context(), p.Scope, in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, b)
+}
+
+func (a *API) updateBoard(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in BoardPatch
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	b, err := a.svc.UpdateBoard(r.Context(), p.Scope, chi.URLParam(r, "boardId"), in)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, b)
+}
+
+func (a *API) moveBoard(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		Direction string `json:"direction"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	boards, err := a.svc.MoveBoard(r.Context(), p.Scope, chi.URLParam(r, "boardId"), in.Direction)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": boards})
+}
+
+func (a *API) deleteBoard(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	if err := a.svc.DeleteBoard(r.Context(), p.Scope, chi.URLParam(r, "boardId")); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func (a *API) moveBoardCard(w http.ResponseWriter, r *http.Request) {
@@ -238,7 +308,7 @@ func (a *API) addBoardCard(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	c, err := a.svc.AddBoardCard(r.Context(), p.Scope, in.VehicleID)
+	c, err := a.svc.AddBoardCard(r.Context(), p.Scope, in.VehicleID, chi.URLParam(r, "boardId"))
 	if err != nil {
 		writeServiceError(w, err)
 		return

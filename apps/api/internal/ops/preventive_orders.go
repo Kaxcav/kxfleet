@@ -67,15 +67,20 @@ func appointmentsForPlan(plan PlanDetail) []AppointmentInput {
 	return out
 }
 
-// openPreventiveOrderTx abre a O.S. de preventiva do ativo com os apontamentos do plano.
+// openPreventiveOrderTx abre a O.S. de preventiva do ativo com os apontamentos do plano,
+// na primeira etapa de abertura do quadro próprio da preventiva.
 func openPreventiveOrderTx(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, v evalVehicle, plan PlanDetail, calcID string, origin string) (id, code string, n int, err error) {
+	stageID, err := ensurePreventiveOpenStageTx(ctx, tx, scope)
+	if err != nil {
+		return "", "", 0, err
+	}
 	if err = tx.QueryRow(ctx, `
-		insert into service_orders (tenant_id, vehicle_id, unit_id, kind, category, title, odometer_km, created_by)
-		values ($1::uuid, $2::uuid, nullif($3, '')::uuid, 'preventive', $7, $4, $5,
+		insert into service_orders (tenant_id, vehicle_id, unit_id, kind, category, title, odometer_km, stage_id, created_by)
+		values ($1::uuid, $2::uuid, nullif($3, '')::uuid, 'preventive', $7, $4, $5, $8::uuid,
 		        (select x.id from users x where x.id = $6::uuid))
 		returning id::text, code`,
 		scope.TenantID.String(), v.ID, v.UnitID, "Preventiva — "+plan.Name, v.KM, scope.UserID.String(),
-		SoftCategoryTx(ctx, tx, "Preventiva")).Scan(&id, &code); err != nil {
+		SoftCategoryTx(ctx, tx, "Preventiva"), stageID).Scan(&id, &code); err != nil {
 		return "", "", 0, mapWriteError(err)
 	}
 	for _, a := range appointmentsForPlan(plan) {
