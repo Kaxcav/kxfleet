@@ -1,20 +1,24 @@
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert } from "react-native";
+import { Alert, Text, View } from "react-native";
 
 import { api, apiError, deviceInput } from "../../src/api/client";
 import { logout } from "../../src/api/session";
 import { logoutConfirmation } from "../../src/features/conta/sair";
+import { iniciais, sincronizacaoLabel, totalEsperando } from "../../src/features/conta/telas";
 import { permissionCopy } from "../../src/features/permissoes/mensagens";
 import { reopenIntro } from "../../src/features/primeiroUso/comoFunciona";
 import { metaStore } from "../../src/features/primeiroUso/store";
 import { useAppStore } from "../../src/store/app";
-import { Button, Card, Header, Message, PermissionNotice, Screen } from "../../src/ui/components";
-import { contarChecklists, contarFotos, TEXTOS } from "../../src/ui/textos";
+import { BrandMark, Button, Card, Header, ListItem, Message, OfflineBanner, PermissionNotice, Screen, Section, StatusChip } from "../../src/ui/components";
+import { TEXTOS } from "../../src/ui/textos";
+import { tokens, useColors, useCompanyName } from "../../src/ui/theme";
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const colors = useColors();
+  const company = useCompanyName();
   const session = useAppStore((state) => state.session);
   const online = useAppStore((state) => state.online);
   const queue = useAppStore((state) => state.queue);
@@ -71,30 +75,58 @@ export default function ProfileScreen() {
     router.navigate("/(tabs)/inicio");
   };
 
-  const waiting = queue.checklists === 0 && queue.photos === 0
-    ? "Nada esperando para enviar."
-    : `${[queue.checklists > 0 ? contarChecklists(queue.checklists) : "", queue.photos > 0 ? contarFotos(queue.photos) : ""].filter(Boolean).join(" e ")} esperando para enviar.`;
+  const name = session?.user.name ?? "Usuário";
+  const waiting = totalEsperando(queue);
 
   return (
     <Screen>
       <Header title="Conta" subtitle="Seus dados e o que está esperando para enviar." />
-      <Card>
-        <Message text={session?.user.name ?? "Usuário"} />
-        <Message text={session?.user.email ?? ""} />
-        <Message text={waiting} />
-        <Button label={support ? "Esconder detalhes para o suporte" : "Detalhes para o suporte"} testID="support-details" variant="ghost" onPress={() => setSupport((current) => !current)} />
-        {support ? <Message text={`Código do aparelho: ${session?.deviceId ?? "não registrado"}`} /> : null}
-      </Card>
-      <Card>
-        <Button label="Ver como funciona" testID="show-intro" variant="secondary" onPress={() => void showIntroAgain()} />
-      </Card>
-      <Card>
-        <Button label="Receber avisos no celular" testID="register-push" onPress={() => void registerPush()} loading={loading} disabled={!online} />
-        {!online ? <Message text="Para ativar os avisos é preciso estar com internet." /> : null}
-        <Message text={TEXTOS.avisosPara} />
-        {message ? (problem ? <PermissionNotice text={message} showSettings={showSettings} /> : <Message text={message} />) : null}
-      </Card>
-      <Button label="Sair da conta" testID="logout" variant="danger" onPress={confirmSignOut} />
+      {!online ? <OfflineBanner /> : null}
+      <Section title="Você">
+        <Card>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: tokens.spacing[3] }}>
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={{ width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", backgroundColor: colors.secondary }}
+            >
+              <Text style={{ color: colors.secondaryForeground, fontSize: tokens.typography.size18, fontWeight: tokens.typography.semibold }}>{iniciais(name)}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.foreground, fontSize: tokens.typography.size18, fontWeight: tokens.typography.semibold }}>{name}</Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: tokens.typography.size14 }}>{session?.user.email ?? ""}</Text>
+            </View>
+          </View>
+          {company ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: tokens.spacing[2] }}>
+              <BrandMark size={24} />
+              <Text style={{ color: colors.foreground, fontSize: tokens.typography.size16 }}>{company}</Text>
+            </View>
+          ) : null}
+        </Card>
+      </Section>
+      <Section title="Envio dos checklists">
+        <Card>
+          <StatusChip status={waiting > 0 ? (online ? "pending" : "warn") : "ok"} label={waiting > 0 ? "Esperando para enviar" : "Tudo enviado"} />
+          <Message text={sincronizacaoLabel(queue, online)} />
+        </Card>
+      </Section>
+      <Section title="Ajuda e avisos">
+        <ListItem testID="show-intro" icon="help-circle-outline" title="Ver como funciona" subtitle="Rever o passo a passo do Início." onPress={() => void showIntroAgain()} />
+        <Card>
+          <Button label="Receber avisos no celular" testID="register-push" icon="notifications-outline" variant="secondary" onPress={() => void registerPush()} loading={loading} disabled={!online} />
+          {!online ? <Message text="Para ativar os avisos é preciso estar com internet." /> : null}
+          <Message text={TEXTOS.avisosPara} />
+          {message ? (problem ? <PermissionNotice text={message} showSettings={showSettings} /> : <Message text={message} />) : null}
+        </Card>
+        <Card>
+          <Button label={support ? "Esconder detalhes para o suporte" : "Detalhes para o suporte"} testID="support-details" variant="ghost" onPress={() => setSupport((current) => !current)} />
+          {support ? <Message text={`Código do aparelho: ${session?.deviceId ?? "não registrado"}`} /> : null}
+        </Card>
+      </Section>
+      <Section title="Sessão">
+        <Button label="Sair da conta" testID="logout" variant="danger" icon="log-out-outline" onPress={confirmSignOut} />
+      </Section>
     </Screen>
   );
 }
