@@ -27,6 +27,7 @@ type schemaLabels struct {
 	types           map[string]genapi.ItemType   // item → tipo (filtro por questão: itens de conformidade)
 	confidentialKey map[string]bool              // seção\x00item → confidencial no formulário
 	confidential    map[string]bool              // item → confidencial no formulário
+	classes         map[string]string            // item → classificação legal no formulário
 }
 
 func newSchemaLabels(schemaJSON []byte) *schemaLabels {
@@ -54,6 +55,7 @@ func newSchemaLabelsFromSchema(schema *genapi.TemplateSchema) *schemaLabels {
 		types:           map[string]genapi.ItemType{},
 		confidentialKey: map[string]bool{},
 		confidential:    map[string]bool{},
+		classes:         map[string]string{},
 	}
 	pos := 0
 	for _, sec := range schema.Sections {
@@ -81,6 +83,11 @@ func newSchemaLabelsFromSchema(schema *genapi.TemplateSchema) *schemaLabels {
 			if item.Confidential != nil && *item.Confidential {
 				l.confidentialKey[key] = true
 				l.confidential[item.Code] = true
+				if item.Classification != nil && string(*item.Classification) != "" {
+					if _, dup := l.classes[item.Code]; !dup {
+						l.classes[item.Code] = string(*item.Classification)
+					}
+				}
 			}
 			if item.Options != nil {
 				m := make(map[string]string, len(*item.Options))
@@ -153,6 +160,14 @@ func (l *schemaLabels) isConfidential(sectionCode, itemCode string) bool {
 		return true
 	}
 	return l.confidential[itemCode]
+}
+
+// classification devolve a classificação legal da questão sigilosa no formulário ("" se não houver).
+func (l *schemaLabels) classification(itemCode string) string {
+	if l == nil {
+		return ""
+	}
+	return l.classes[itemCode]
 }
 
 func (l *schemaLabels) itemRank(sectionCode, itemCode string) (int, bool) {

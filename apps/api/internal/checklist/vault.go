@@ -84,8 +84,9 @@ func planConfidential(rule ItemRule, it genapi.SyncItem) confidentialPlan {
 // hideConfidentialMedia tira do detalhe os arquivos (foto, vídeo, anexo, assinatura) de
 // questão sigilosa, pela marca da linha no banco (item.Confidential) ou pelo formulário
 // (labels). Quem lê o detalhe e o PDF (que parte do detalhe) nunca recebe o endereço do
-// arquivo: a regra é a mesma do texto, que só sai pela revelação. Devolve quantos
-// arquivos saíram.
+// arquivo: a regra é a mesma do texto, que só sai pela revelação. Preenche
+// detail.HiddenMedia com a contagem de arquivos enviados por questão (nunca chave,
+// endereço nem hash). Devolve quantos arquivos saíram.
 func hideConfidentialMedia(detail *genapi.ChecklistDetail, labels *schemaLabels) int {
 	hidden := map[string]bool{}
 	for i := range detail.Items {
@@ -102,14 +103,34 @@ func hideConfidentialMedia(detail *genapi.ChecklistDetail, labels *schemaLabels)
 	}
 	removed := 0
 	kept := detail.Photos[:0:0]
+	counts := map[string]int{}
+	var order []string
 	for _, ph := range detail.Photos {
 		if isHidden(ph) {
 			removed++
+			if ph.Status == genapi.Uploaded {
+				code := *ph.ItemCode
+				if counts[code] == 0 {
+					order = append(order, code)
+				}
+				counts[code]++
+			}
 			continue
 		}
 		kept = append(kept, ph)
 	}
 	detail.Photos = kept
+	if len(order) > 0 {
+		list := make([]genapi.HiddenMedia, 0, len(order))
+		for _, code := range order {
+			hm := genapi.HiddenMedia{ItemCode: code, Count: counts[code]}
+			if sec := labels.sectionOfItem(code); sec != "" {
+				hm.SectionCode = &sec
+			}
+			list = append(list, hm)
+		}
+		detail.HiddenMedia = &list
+	}
 	for i := range detail.Items {
 		it := &detail.Items[i]
 		if it.Photos == nil {

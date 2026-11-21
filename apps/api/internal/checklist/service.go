@@ -13,6 +13,7 @@ package checklist
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -110,6 +111,18 @@ func (s *Service) objectURL(ctx context.Context, key string) *string {
 		return nil
 	}
 	url, err := s.s3.PresignGet(ctx, key)
+	if err != nil {
+		return nil
+	}
+	return &url
+}
+
+// objectURLTTL assina a leitura com validade própria (revelação de arquivo sigiloso).
+func (s *Service) objectURLTTL(ctx context.Context, key string, ttl time.Duration) *string {
+	if s.s3 == nil || key == "" {
+		return nil
+	}
+	url, err := s.s3.PresignGetTTL(ctx, key, ttl)
 	if err != nil {
 		return nil
 	}

@@ -131,10 +131,15 @@ type PresignedPut struct {
 // leitura de foto/assinatura só por URL assinada). Usado no detalhe do
 // checklist; computado localmente, sem chamada de rede.
 func (c *Client) PresignGet(ctx context.Context, key string) (string, error) {
+	return c.PresignGetTTL(ctx, key, PresignTTL)
+}
+
+// PresignGetTTL é o PresignGet com validade escolhida (a revelação de arquivo sigiloso usa 5 min).
+func (c *Client) PresignGetTTL(ctx context.Context, key string, ttl time.Duration) (string, error) {
 	req, err := c.presigner.PresignGetObject(ctx, &awss3.GetObjectInput{
 		Bucket: aws.String(c.bucket),
 		Key:    aws.String(key),
-	}, awss3.WithPresignExpires(PresignTTL))
+	}, awss3.WithPresignExpires(ttl))
 	if err != nil {
 		return "", fmt.Errorf("s3: presign get %s: %w", key, err)
 	}
