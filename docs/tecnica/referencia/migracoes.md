@@ -2,7 +2,7 @@
 
 > Página gerada por `scripts/docs/gerar_referencia.py` a partir do código. Não edite à mão: corrija o código e rode o script de novo.
 
-São **81 migrações** em `apps/api/db/migrations`, aplicadas em ordem pelo goose (`task db:migrate`, ou `go run ./cmd/migrate up` dentro de `apps/api`). A coluna do meio é o primeiro comentário do arquivo.
+São **86 migrações** em `apps/api/db/migrations`, aplicadas em ordem pelo goose (`task db:migrate`, ou `go run ./cmd/migrate up` dentro de `apps/api`). A coluna do meio é o primeiro comentário do arquivo.
 
 | Arquivo | Do que trata | Tabelas que cria |
 |---|---|---|
@@ -87,3 +87,8 @@ São **81 migrações** em `apps/api/db/migrations`, aplicadas em ordem pelo goo
 | `0108_pending_invites.sql` | 0108_pending_invites.sql — convites pendentes na lista de usuários (teste de 19/11/2026). | — |
 | `0109_drivers_cpf_hash.sql` | 0109_drivers_cpf_hash.sql — CPF do condutor conferido e sem repetição (adendo do teste de 19/11/2026). | — |
 | `0110_drivers_contato_cnh.sql` | 0110_drivers_contato_cnh.sql — condutor com os campos da plataforma anterior: e-mail, WhatsApp, RG, | `driver_cnh_files` |
+| `0111_audit_log_append_only.sql` | 0111_audit_log_append_only.sql — Trilha de auditoria somente de inclusão e versão da chave de | — |
+| `0112_permissao_ver_dados_protegidos.sql` | 0112_permissao_ver_dados_protegidos.sql — permissão "Ver dados protegidos" por pessoa na empresa. | `user_confidential_access` |
+| `0113_lgpd_anonymize.sql` | 0113_lgpd_anonymize.sql — Pedido do titular (LGPD): anonimização de condutor, usuário e quem respondeu por link. | — |
+| `0114_quadros_por_processo.sql` | 0114_quadros_por_processo.sql — Vários quadros Kanban por empresa (por tipo de processo) e quadro próprio da preventiva. | `boards` |
+| `0115_anexos_movimentacoes_estoque.sql` | 0115_anexos_movimentacoes_estoque.sql — anexos das movimentações de estoque (nota fiscal, comprovante e romaneio). | `stock_movement_files` |

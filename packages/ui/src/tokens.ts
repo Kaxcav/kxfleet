@@ -74,7 +74,7 @@ export const tokens = {
     "status-ok": "oklch(0.68 0.17 152)",
     "status-warn": "oklch(0.79 0.155 75)",
     "status-attention": "oklch(0.75 0.17 50)",
-    "status-fail": "oklch(0.63 0.21 27)",
+    "status-fail": "oklch(0.67 0.2 27)",
     "status-critical": "oklch(0.56 0.205 27)",
   },
   typography: {

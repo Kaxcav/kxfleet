@@ -2,7 +2,7 @@
 
 > Página gerada por `scripts/docs/gerar_referencia.py` a partir do código. Não edite à mão: corrija o código e rode o script de novo.
 
-Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/api/internal/ops` (e, para o formulário por link, em `apps/api/internal/checklist`). São **249 rotas com sessão** e **23 rotas públicas por token**. Os clientes do site ficam em `apps/web/src/lib/ops-api.ts` e `apps/web/src/lib/ops/`.
+Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/api/internal/ops` (e, para o formulário por link, em `apps/api/internal/checklist`). São **261 rotas com sessão** e **23 rotas públicas por token**. Os clientes do site ficam em `apps/web/src/lib/ops-api.ts` e `apps/web/src/lib/ops/`.
 
 - **Depende de**: função da Central de controle que precisa estar ligada (regras em `apps/api/internal/access/routes.go`).
 - **Quem pode**: perfil mínimo no cadastro da empresa (regra em `apps/api/internal/ops/roleguard.go`). Condutor e vistoriador não acessam nenhuma rota `/ops`.
@@ -61,6 +61,7 @@ Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/
 | Método | Caminho | Depende de | Quem pode |
 |---|---|---|---|
 | GET | `/v1/ops/boards` | — (sempre disponível) | consulta (viewer), gestor ou administrador |
+| POST | `/v1/ops/boards` | Gestão diária (`mod.gestao_diaria`) | administrador |
 | POST | `/v1/ops/boards/assets/search` | Gestão diária (`mod.gestao_diaria`) | gestor ou administrador |
 | POST | `/v1/ops/boards/labels` | Gestão diária (`mod.gestao_diaria`) | gestor ou administrador |
 | DELETE | `/v1/ops/boards/labels/{id}` | Gestão diária (`mod.gestao_diaria`) | gestor ou administrador |
@@ -71,6 +72,8 @@ Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/
 | DELETE | `/v1/ops/boards/stages/{id}` | Gestão diária (`mod.gestao_diaria`) | administrador |
 | PATCH | `/v1/ops/boards/stages/{id}` | Gestão diária (`mod.gestao_diaria`) | administrador |
 | POST | `/v1/ops/boards/stages/{id}/move` | Gestão diária (`mod.gestao_diaria`) | administrador |
+| DELETE | `/v1/ops/boards/{boardId}` | Gestão diária (`mod.gestao_diaria`) | administrador |
+| PATCH | `/v1/ops/boards/{boardId}` | Gestão diária (`mod.gestao_diaria`) | administrador |
 | POST | `/v1/ops/boards/{boardId}/cards` | Gestão diária (`mod.gestao_diaria`) | gestor ou administrador |
 | PATCH | `/v1/ops/boards/{boardId}/cards/{cardId}` | Gestão diária (`mod.gestao_diaria`) | gestor ou administrador |
 | POST | `/v1/ops/boards/{boardId}/cards/{cardId}/comments` | Gestão diária (`mod.gestao_diaria`) | gestor ou administrador |
@@ -78,6 +81,7 @@ Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/
 | POST | `/v1/ops/boards/{boardId}/cards/{cardId}/tasks` | Gestão diária (`mod.gestao_diaria`) | gestor ou administrador |
 | DELETE | `/v1/ops/boards/{boardId}/cards/{cardId}/tasks/{taskId}` | Gestão diária (`mod.gestao_diaria`) | gestor ou administrador |
 | POST | `/v1/ops/boards/{boardId}/cards/{cardId}/tasks/{taskId}/toggle` | Gestão diária (`mod.gestao_diaria`) | gestor ou administrador |
+| POST | `/v1/ops/boards/{boardId}/move` | Gestão diária (`mod.gestao_diaria`) | administrador |
 
 ### budget-2fa
 
@@ -180,6 +184,15 @@ Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/
 | POST | `/v1/ops/integrations/{id}/deliveries/{deliveryId}/resend` | — (sempre disponível) | administrador |
 | POST | `/v1/ops/integrations/{id}/rotate-secret` | — (sempre disponível) | administrador |
 | POST | `/v1/ops/integrations/{id}/test` | — (sempre disponível) | administrador |
+
+### lgpd
+
+| Método | Caminho | Depende de | Quem pode |
+|---|---|---|---|
+| POST | `/v1/ops/lgpd/checklists/{id}/anonymize` | — (sempre disponível) | administrador |
+| POST | `/v1/ops/lgpd/checklists/{id}/anonymize-responder` | — (sempre disponível) | administrador |
+| POST | `/v1/ops/lgpd/drivers/{id}/anonymize` | — (sempre disponível) | administrador |
+| POST | `/v1/ops/lgpd/users/{id}/anonymize` | — (sempre disponível) | administrador |
 
 ### ml-models
 
@@ -377,6 +390,10 @@ Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/
 | GET | `/v1/ops/stock/kanban` | Almoxarifado (`mod.almoxarifado`) | consulta (viewer), gestor ou administrador |
 | GET | `/v1/ops/stock/lookups` | Almoxarifado (`mod.almoxarifado`) | consulta (viewer), gestor ou administrador |
 | GET | `/v1/ops/stock/movements` | Almoxarifado (`mod.almoxarifado`) | consulta (viewer), gestor ou administrador |
+| GET | `/v1/ops/stock/movements/{id}/files` | Almoxarifado (`mod.almoxarifado`) | consulta (viewer), gestor ou administrador |
+| POST | `/v1/ops/stock/movements/{id}/files/confirm` | Almoxarifado (`mod.almoxarifado`) | gestor ou administrador |
+| POST | `/v1/ops/stock/movements/{id}/files/presign` | Almoxarifado (`mod.almoxarifado`) | gestor ou administrador |
+| DELETE | `/v1/ops/stock/movements/{id}/files/{fileId}` | Almoxarifado (`mod.almoxarifado`) | gestor ou administrador |
 | POST | `/v1/ops/stock/print-labels` | Almoxarifado (`mod.almoxarifado`) | gestor ou administrador |
 | POST | `/v1/ops/stock/replenishment` | Almoxarifado (`mod.almoxarifado`), Aquisições (`mod.aquisicoes`) | gestor ou administrador |
 | POST | `/v1/ops/stock/replenishment/confirm` | Almoxarifado (`mod.almoxarifado`) | gestor ou administrador |
