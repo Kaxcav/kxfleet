@@ -6,12 +6,14 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 
 import { restoreSession } from "../src/api/session";
-import { initializeDatabase, countPending } from "../src/db/database";
+import { initializeDatabase, countPending, onQueueChange } from "../src/db/database";
 import { getActiveScope } from "../src/db/scope";
 import { refreshAccess } from "../src/features/access/refreshAccess";
 import { limparMidiaOrfa } from "../src/features/rascunho/limpeza";
 import { registerPushNotificationListeners } from "../src/features/notificacoes/push";
+import { createSyncScheduler } from "../src/sync/scheduler";
 import { synchronize } from "../src/sync";
+import { canSyncNow, pendingWork } from "../src/sync/syncPolicy";
 import { useAppStore } from "../src/store/app";
 import { useColors } from "../src/ui/theme";
 
@@ -44,46 +46,63 @@ export default function RootLayout() {
 
   useEffect(() => {
     let mounted = true;
-    const refreshQueue = async () => {
+    let active = AppState.currentState === "active";
+    // Conta a fila e atualiza o contador da tela; devolve quantos itens ainda esperam para sair.
+    const refreshQueue = async (): Promise<number> => {
       if (!getActiveScope()) {
         setQueue({ checklists: 0, photos: 0, attention: 0 });
-        return;
+        return 0;
       }
-      setQueue(await countPending());
+      const queue = await countPending();
+      setQueue(queue);
+      return pendingWork(queue);
     };
-    const runSync = async (reference = false) => {
-      const online = useAppStore.getState().online;
-      if (!online || useAppStore.getState().syncing || !getActiveScope()) return;
-      setSyncing(true);
-      try { await synchronize(online, reference); } catch (error) { void error; /* telas exibem o estado persistido e permitem retry */ }
-      if (mounted) {
-        setSyncing(false);
-        await refreshQueue();
-      }
-    };
+    // Sem intervalo fixo: o agendador só tenta quando há fila, quando a internet/tela volta ou entra checklist novo,
+    // com espera crescente depois de falha (15 s até 5 min) e parado com o aplicativo em segundo plano.
+    const scheduler = createSyncScheduler({
+      canRun: () => canSyncNow({ online: useAppStore.getState().online, active, hasScope: getActiveScope() !== undefined }),
+      isBusy: () => useAppStore.getState().syncing,
+      run: async (reference) => {
+        setSyncing(true);
+        try {
+          await synchronize(true, reference);
+        } finally {
+          // telas exibem o estado persistido e permitem retry
+          if (mounted) setSyncing(false);
+        }
+      },
+      pending: refreshQueue,
+      setTimer: (fn, ms) => setTimeout(fn, ms),
+      clearTimer: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+    });
     const boot = async () => {
       initializeDatabase();
       const session = await restoreSession();
       if (mounted) setAuth(session ? "pin" : "login", session);
       await refreshQueue();
       // Limpeza de mídia órfã uma vez por abertura, depois de a fila de envio processar (nunca apaga o que ainda é usado).
-      if (session) void runSync(true).then(() => limparMidiaOrfa());
+      // Referência: completa só no primeiro uso da conta; depois, só o que mudou desde o cursor.
+      if (session) void scheduler.kick({ reference: "delta", resetBackoff: true }).then(() => limparMidiaOrfa());
     };
     void boot();
     const unsubscribe = NetInfo.addEventListener((state) => {
       const online = state.isConnected === true && state.isInternetReachable !== false;
+      const wasOnline = useAppStore.getState().online;
       setOnline(online);
-      if (online) void runSync();
+      if (online && !wasOnline) void scheduler.kick({ resetBackoff: true });
     });
     const appSubscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") void runSync(true);
+      active = state === "active";
+      if (active) void scheduler.kick({ reference: "delta", resetBackoff: true });
+      else scheduler.pause();
     });
-    const interval = setInterval(() => void runSync(), 15_000);
+    const unsubscribeQueue = onQueueChange(() => void scheduler.kick({ resetBackoff: true }));
     return () => {
       mounted = false;
       unsubscribe();
       appSubscription.remove();
-      clearInterval(interval);
+      unsubscribeQueue();
+      scheduler.stop();
     };
   }, [setAuth, setOnline, setQueue, setSyncing]);
 
