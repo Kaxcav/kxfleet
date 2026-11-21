@@ -103,6 +103,8 @@ type PathRule struct {
 //     telas que compartilham os dados (Templates, Dados da operação, Condutores);
 //   - /ops/budget-2fa*: Configurações;
 //   - /ops/portals/revoke: revogar um link nunca pode ser bloqueado (só reduz exposição).
+//   - /ops/lgpd/*: pedido do titular (anonimizar condutor, usuário ou quem respondeu por link) é
+//     direito da pessoa e nunca fica atrás de um módulo desligado.
 var pathRules = []PathRule{
 	{"POST", "/ops/boards/**", all(KeyGestaoDiaria)},
 	{"PATCH", "/ops/boards/**", all(KeyGestaoDiaria)},

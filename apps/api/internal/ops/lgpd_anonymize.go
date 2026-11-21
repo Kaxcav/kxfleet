@@ -65,7 +65,6 @@ func (a *API) registerLGPDRoutes(r chi.Router) {
 	r.Post("/lgpd/drivers/{id}/anonymize", a.anonymizeDriver)
 	r.Post("/lgpd/users/{id}/anonymize", a.anonymizeUser)
 	r.Post("/lgpd/checklists/{id}/anonymize", a.anonymizeChecklistResponder)
-	r.Post("/lgpd/checklists/{id}/anonymize-responder", a.anonymizeChecklistResponder)
 }
 
 func clientIPForAudit(r *http.Request) string {

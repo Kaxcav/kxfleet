@@ -14,14 +14,16 @@ Nada disto impede uma demonstração; tudo isto impede uma operação.
 | Pendência | Como se sabe | O que fazer |
 |---|---|---|
 | Não existe ambiente de produção. O único ambiente publicado é de demonstração, com senhas publicadas nesta documentação e `DEMO_MODE` ligado | observado | montar ambiente próprio; roteiro em [08 — Publicação e operação](08-publicacao-e-operacao.md) |
-| Nenhum e-mail é enviado. Redefinição de senha, link para oficina e avisos só aparecem no registro do servidor. O convite de usuário devolve o link na tela enquanto o envio não está ligado (`EmailDeliveryEnabled` em `email.go`; some sozinho quando a chave do serviço for configurada) | lido em `apps/api/internal/notifications/email.go`; observado | contratar o serviço de envio, verificar um domínio e trocar o remetente fixo em `apps/api/internal/notifications/settings.go` |
+| Nenhum e-mail é enviado. Redefinição de senha, link para oficina e avisos só aparecem no registro do servidor. O convite de usuário devolve o link na tela enquanto o envio não está ligado (`EmailDeliveryEnabled` em `email.go`; some sozinho quando a chave do serviço for configurada) | lido em `apps/api/internal/notifications/email.go`; observado | contratar o serviço de envio, verificar um domínio e trocar o remetente fixo em `apps/api/internal/notifications/settings.go`; passo a passo em [envio-de-email](../runbooks/envio-de-email.md) |
 | O aplicativo de celular foi redesenhado em 20/11/2026 (base visual com a cor da empresa, entrada e Início, fluxo do checklist, sincronização e banco mais leves) e foi aberto em aparelho com o Expo Go, onde apareceram e foram corrigidos os defeitos do login, do PIN e da foto. Ainda **não foi testado em aparelho de verdade**: a câmera com a prévia da foto ("Usar foto" e "Tirar outra"), o quadro de assinatura, o envio depois de ficar sem internet e as notificações | não exercitado (código e testes automáticos lidos) | gerar o APK (`.github/workflows/build-apk.yml`), instalar num celular e percorrer uma vistoria inteira, com e sem sinal; detalhes em [06 — Aplicativo de celular](06-aplicativo-de-celular.md) |
 | Os formulários que o cliente usava na plataforma anterior não foram migrados. O programa `apps/api/cmd/import-rabbot` existe, mas nunca recebeu um formulário real | lido em `docs/referencia/FONTES-E-LIMITES.md` | recriar no editor (colar lista de questões) ou obter os arquivos originais e testar o conversor |
-| As mais de 200 gravações do ramo `feat/central-de-controle` nunca passaram pela verificação automática completa (`.github/workflows/ci.yml`), que só roda em `main` e em pedidos de integração. A última execução foi em `main`, em 15/11/2026 | observado no GitHub | abrir o pedido de integração para `main` e corrigir o que a verificação apontar |
+| A verificação automática do GitHub (`.github/workflows/ci.yml`) só roda em `main` e em pedidos de integração, e nunca rodou neste ramo. Em 21/11/2026 os passos dela foram reproduzidos no computador (cores, lint, tipos, testes, compilação, `govulncheck`, auditoria das dependências do site e código gerado) e passaram depois das correções da rodada (trava de cores, dependências Go vulneráveis, `sqlc` defasado) | observado | abrir o pedido de integração para `main` e conferir o resultado no GitHub |
 | A suíte completa do servidor foi rodada em 21/11/2026 (`go test ./... -count=1 -p 2`): 17 de 18 pacotes passaram. No pacote `ops`, três testes falharam com o computador carregado por outras verificações ao mesmo tempo; os três passam sozinhos, e o pacote `ops` inteiro passou rodando sem nada em paralelo (751 s). Ainda falta a verificação automática do GitHub, que só roda em `main` (linha anterior) | observado | `go test ./... -count=1 -p 2 -timeout 90m` em `apps/api`, sem outra tarefa pesada em paralelo |
-| Restauração de backup nunca foi ensaiada | não exercitado | restaurar o backup do Cloud SQL numa instância de teste |
-| Não há monitoramento nem alerta de queda (`SENTRY_DSN` vazio) | lido em `deploy/gcp/service.tpl.yaml` | configurar |
-| Login único com a Microsoft (Entra ID) tem código e testes, mas nunca foi ligado a um diretório de verdade | não exercitado | configurar um aplicativo no Entra e percorrer o login |
+| Restauração de backup nunca foi ensaiada. O roteiro e o script estão prontos (cobram enquanto a instância temporária existe, de 15 a 30 minutos) | não exercitado | `deploy/gcp/ensaio-restauracao.sh`, passo a passo em [ensaio-restauracao](../runbooks/ensaio-restauracao.md) |
+| Não há monitoramento nem alerta de queda (`SENTRY_DSN` vazio). O script do alerta do Google Cloud está pronto e precisa de um e-mail para avisar | lido em `deploy/gcp/service.tpl.yaml` | `deploy/gcp/alerta-queda.sh`, passo a passo em [alerta-queda](../runbooks/alerta-queda.md) |
+| Login único com a Microsoft (Entra ID) tem código e testes, mas nunca foi ligado a um diretório de verdade | não exercitado | o administrador de TI do cliente segue [login-microsoft](../runbooks/login-microsoft.md) |
+| Avisos no celular (checklist recusado, O.S.) dependem de um projeto EAS e de `EXPO_ACCESS_TOKEN`, que não existem | lido | [avisos-no-celular](../runbooks/avisos-no-celular.md) |
+| Duas dependências com vulnerabilidade grave sem correção simples: `zod` do site (toda a linha 3; a correção exige migrar as validações para a versão 4) e `decode-uri-component`, que vem pelo `expo-router` do aplicativo. Ambas só travariam o navegador ou o aparelho de quem mandasse um dado enorme | `pnpm audit --prod` | migrar para `zod` 4; atualizar o Expo |
 
 ## Defeitos conhecidos
 
@@ -35,12 +37,7 @@ Nada disto impede uma demonstração; tudo isto impede uma operação.
 
 Conferidas no código. O detalhe e os arquivos estão no fim de [09 — Segurança e dados pessoais](09-seguranca-e-lgpd.md).
 
-- A trilha de auditoria não é protegida contra alteração no nível do banco.
-- Só a exportação em CSV fica registrada na trilha; a planilha e o PDF não.
-- O sigilo de uma questão não cobre a foto nem a assinatura dela.
-- A troca da chave de cifra não recifra os segredos do login único, do segundo fator e das integrações.
-- Não há apagamento nem anonimização de uma pessoa a pedido.
-- A política de conteúdo do navegador (CSP) não é enviada no ambiente publicado.
+Nenhuma aberta depois de 21/11/2026: trilha só de inclusão, todas as exportações na trilha, sigilo de foto e assinatura, troca de chave completa, permissão "Ver dados protegidos" por pessoa, anonimização a pedido e política de conteúdo (CSP) no ambiente publicado. A CSP foi conferida no site local com o cabeçalho real, em 25 telas e no envio direto de arquivos.
 
 ## O que existe e não foi percorrido no navegador
 
@@ -70,19 +67,16 @@ A lista do que foi percorrido, com o passo a passo, está em `docs/demo/roteiro.
 
 ## O que as telas ainda não usam
 
-O servidor ganhou rotas que algumas telas não passaram a chamar. A lista, com o que cada tela
-precisa mudar, está em `docs/frentes/relatorios/ligacoes.md`. O caso mais visível: os convites a
-fornecedor deixaram de devolver o link na listagem (o servidor guarda só o resumo do código de
-acesso) e a tela de Aquisição precisa usar a rota que reemite o link.
+Nada pendente: os itens 8 a 15 de `docs/frentes/relatorios/ligacoes.md` foram conferidos em 21/11/2026 (sete já estavam nas telas; a linha do tempo pública do ativo passou a mostrar a situação da não conformidade).
 
 ## O que não foi construído
 
 Comparando com o que a plataforma anterior oferecia, ficaram de fora:
 
-- vários quadros Kanban, um por tipo de processo;
-- quadro próprio para a preventiva dentro do Kanban;
-- anexos nas movimentações de estoque;
-- comparação de preços entre distribuidores.
+- cartões de ativo em processo sem O.S. (no HyperFleet cada cartão do quadro nasce de uma O.S. ou de uma não conformidade) e as ações em lote **Adicionar a um processo** e **Mover** na lista de ativos;
+- mover vários cartões do quadro de uma vez e anexar arquivo direto no cartão (os anexos ficam na O.S. e na oficina).
+
+Construídos em 21/11/2026: vários quadros por empresa, quadro próprio da preventiva e anexos nas movimentações de estoque. A comparação de preços entre fornecedores (mapa de cotação) já existia.
 
 ## Limites do que o produto afirma fazer
 

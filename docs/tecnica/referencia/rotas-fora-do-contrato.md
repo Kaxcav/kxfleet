@@ -2,7 +2,7 @@
 
 > Página gerada por `scripts/docs/gerar_referencia.py` a partir do código. Não edite à mão: corrija o código e rode o script de novo.
 
-Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/api/internal/ops` (e, para o formulário por link, em `apps/api/internal/checklist`). São **261 rotas com sessão** e **23 rotas públicas por token**. Os clientes do site ficam em `apps/web/src/lib/ops-api.ts` e `apps/web/src/lib/ops/`.
+Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/api/internal/ops` (e, para o formulário por link, em `apps/api/internal/checklist`). São **260 rotas com sessão** e **23 rotas públicas por token**. Os clientes do site ficam em `apps/web/src/lib/ops-api.ts` e `apps/web/src/lib/ops/`.
 
 - **Depende de**: função da Central de controle que precisa estar ligada (regras em `apps/api/internal/access/routes.go`).
 - **Quem pode**: perfil mínimo no cadastro da empresa (regra em `apps/api/internal/ops/roleguard.go`). Condutor e vistoriador não acessam nenhuma rota `/ops`.
@@ -190,7 +190,6 @@ Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/
 | Método | Caminho | Depende de | Quem pode |
 |---|---|---|---|
 | POST | `/v1/ops/lgpd/checklists/{id}/anonymize` | — (sempre disponível) | administrador |
-| POST | `/v1/ops/lgpd/checklists/{id}/anonymize-responder` | — (sempre disponível) | administrador |
 | POST | `/v1/ops/lgpd/drivers/{id}/anonymize` | — (sempre disponível) | administrador |
 | POST | `/v1/ops/lgpd/users/{id}/anonymize` | — (sempre disponível) | administrador |
 
