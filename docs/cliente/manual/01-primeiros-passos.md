@@ -110,7 +110,7 @@ Cada pessoa cadastrada na empresa recebe um dos cinco perfis abaixo:
 | gestor | Site no navegador | Opera a rotina completa: cria e movimenta O.S., trata não conformidades, gerencia ativos, formulários, preventiva, peças, almoxarifado, aquisições, financeiro e robôs. |
 | administrador | Site no navegador | Faz tudo o que o gestor faz e administra usuários, acessos, segurança, aparência, integrações, prazos de guarda, histórico de ações e a **Central de controle**. |
 
-> **Atenção.** O aplicativo de celular ainda não foi validado em aparelho físico neste ambiente; para vistorias em campo, utilize o link de preenchimento gerado em **Configurações → Formulários**.
+> **Atenção.** Algumas partes do aplicativo de celular ainda não foram conferidas em aparelho (veja o capítulo “Aplicativo de celular”). Para vistorias em campo, o link de preenchimento gerado em **Configurações → Formulários** também funciona.
 
 ### Configurações e mapa rápido: onde faço o quê
 

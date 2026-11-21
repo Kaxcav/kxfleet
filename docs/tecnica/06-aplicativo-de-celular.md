@@ -256,12 +256,11 @@ juntos no servidor. Se a rodada fez a fila diminuir sem erro, as falhas seguidas
 internet volta, o aplicativo volta para a frente ou entra checklist novo, a espera é zerada
 (`resetBackoff`). Uma segunda chamada durante um envio em andamento não roda junto: fica anotada e
 confere de novo ao terminar. O usuário também aciona a sincronização pelo botão da tela Início
-(**Enviar agora** ou, sem nada esperando, **Atualizar dados**; `apps/mobile/app/(tabs)/inicio.tsx`,
-`synchronize(online, "delta")`), ao digitar o PIN (`apps/mobile/app/(auth)/pin.tsx`, com internet,
-também `"delta"`) e pelo botão **Atualizar dados** de `apps/mobile/app/vistoria/veiculo.tsx`
-(`synchronize(online, true)`, a única chamada que sempre baixa a referência completa). O botão da
-tela Início, apesar do nome, pede só `"delta"`: se a referência já foi baixada há menos de 5 minutos,
-ele só envia a fila.
+(`apps/mobile/app/(tabs)/inicio.tsx`): com algo esperando envio ele se chama **Enviar agora** e
+chama `synchronize(online, "delta")`; sem nada esperando, se chama **Atualizar dados** e chama
+`synchronize(online, true)`, que baixa a referência completa. Também sincronizam o PIN
+(`apps/mobile/app/(auth)/pin.tsx`, com internet, `"delta"`) e o botão **Atualizar dados** de
+`apps/mobile/app/vistoria/veiculo.tsx` (`synchronize(online, true)`).
 
 **O que baixa (`decideReference` em `apps/mobile/src/sync/syncPolicy.ts`).**
 
@@ -269,7 +268,7 @@ ele só envia a fila.
 |---|---|---|
 | `false` | não baixa (`none`) | não baixa (`none`) |
 | `"delta"` (automático) | referência completa (`full`): primeiro uso da conta neste aparelho | só o que mudou desde o cursor (`delta`), e no máximo uma vez a cada 5 minutos (`REFERENCE_AUTO_MIN_INTERVAL_MS`); antes disso, `none` |
-| `true` (pessoa tocou em **Atualizar dados** na tela de identificar o veículo) | completa | completa |
+| `true` (pessoa tocou em **Atualizar dados**, no Início ou na tela de identificar o veículo) | completa | completa |
 
 `synchronize` guarda em memória, por conta, a hora do último download com sucesso
 (`lastReferenceAt`); ela vale só até o aplicativo fechar. A referência completa chama
@@ -946,10 +945,6 @@ e [10 — Pendências e riscos](10-pendencias-e-riscos.md)):
   valendo que `apps/mobile/package.json` declara a dependência `"ui": "workspace:*"` e nenhum arquivo
   de `apps/mobile` a importa: os tokens são uma cópia em `apps/mobile/src/ui/tokens.ts`, mantida à mão
   junto de `packages/ui/src/tokens.css`.
-- **O botão da tela Início que se chama "Atualizar dados" pede só a referência parcial** (`"delta"`);
-  só o botão de mesmo nome na tela de identificar o veículo baixa a referência completa. Dentro de
-  5 minutos da última baixada o do Início só envia a fila. Quem espera "forçar a atualização" por
-  ele não a obtém (`apps/mobile/app/(tabs)/inicio.tsx` e `apps/mobile/app/vistoria/veiculo.tsx`).
 - **Avisos push dependem de serviços externos não configurados**: o aplicativo tem o código para
   pedir permissão e registrar o token Expo em `POST /v1/devices` (`apps/mobile/app/(tabs)/perfil.tsx`)
   e para receber o alerta e navegar para `/(tabs)/historico` ou `/vistoria/<id>/enviado`

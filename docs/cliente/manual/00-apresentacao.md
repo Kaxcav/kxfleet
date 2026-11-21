@@ -41,8 +41,10 @@ Este manual descreve o sistema como ele está hoje. Quatro pontos valem para tod
 
 - **O envio de e-mail não está ativo.** Onde o sistema ofereceria enviar um link ou um convite por
   e-mail, copie o link que aparece na tela e envie você mesmo, pelo meio que preferir.
-- **O aplicativo de celular ainda não foi validado em aparelhos.** Para vistoriar pelo celular, use
-  o preenchimento por link, descrito no capítulo “Responder um formulário por link”.
+- **O aplicativo de celular ainda não foi conferido por inteiro em aparelho.** A entrada, o PIN e o
+  início do checklist já foram abertos num celular; a câmera com a prévia da foto, a assinatura e o
+  envio depois de ficar sem internet, ainda não. Enquanto isso, o preenchimento por link, descrito no
+  capítulo “Responder um formulário por link”, também serve para vistoriar pelo celular.
 - **A entrada com a conta Microsoft não está configurada.** Entre com e-mail e senha.
 - **Se uma função sumir do menu,** é porque o administrador a desligou na Central de controle. Os
   dados continuam guardados e a função volta quando for religada.

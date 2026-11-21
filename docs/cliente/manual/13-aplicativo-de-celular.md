@@ -61,7 +61,7 @@ No alto aparecem o nome da sua empresa e o seu nome ("Olá, ..."). Se a empresa 
 
 O **Início** mostra:
 
-- **Esperando para enviar**: o número de checklists e fotos que ainda não saíram do aparelho. Ao lado, uma etiqueta diz a situação: "Tudo enviado", "Enviando…" ou, por exemplo, "2 checklists esperando para enviar". Toque em **Enviar agora** para tentar na hora. Quando não há nada esperando, o botão se chama **Atualizar dados** e busca o que mudou nos veículos e nos formulários.
+- **Esperando para enviar**: o número de checklists e fotos que ainda não saíram do aparelho. Ao lado, uma etiqueta diz a situação: "Tudo enviado", "Enviando…" ou, por exemplo, "2 checklists esperando para enviar". Toque em **Enviar agora** para tentar na hora. Quando não há nada esperando, o botão se chama **Atualizar dados** e baixa de novo os veículos e os formulários.
 - **Em andamento**: os checklists que você começou e ainda não enviou. Toque em um deles para continuar de onde parou. Se não houver nenhum, aparece "Nenhum checklist em andamento. Toque em Novo checklist para começar."
 - Uma lista de checklists recusados, quando houver (veja "Quando o sistema não aceita o checklist").
 - Na primeira vez, o cartão **Como funciona**, com três dicas. Toque em **Entendi** para fechar. Para ver de novo, use **Ver como funciona** na aba **Conta**.
@@ -95,8 +95,8 @@ O formulário é dividido em partes. A tela mostra em que parte você está, por
 
 Quem monta o formulário escolhe como ele é preenchido:
 
-- Uma parte por tela: Você vê todas as questões da parte. Toque em **Próxima seção** para avançar. Na última parte o botão se chama **Finalizar**. Toque em **Voltar** para voltar.
-- Uma questão por tela: Você vê uma questão de cada vez. Acima dela aparece, por exemplo, "Parte 2 de 5 · Questão 3 de 8" e a porcentagem do checklist. Toque em **Confirmar** para avançar e em **Anterior** para voltar. Em algumas questões de escolha o aplicativo avança sozinho depois que você toca na resposta. Se o formulário tiver uma tela de conferência, ela lista as questões e você pode tocar em uma para mudar a resposta.
+- Uma parte por tela: você vê todas as questões da parte. Toque em **Próxima seção** para avançar. Na última parte o botão se chama **Finalizar**. Toque em **Voltar** para voltar.
+- Uma questão por tela: você vê uma questão de cada vez. Acima dela aparece, por exemplo, "Parte 2 de 5 · Questão 3 de 8" e a porcentagem do checklist. Toque em **Confirmar** para avançar e em **Anterior** para voltar. Em algumas questões de escolha o aplicativo avança sozinho depois que você toca na resposta. Se o formulário tiver uma tela de conferência, ela lista as questões e você pode tocar em uma para mudar a resposta.
 
 Se faltar responder alguma questão, o aplicativo não deixa avançar e marca a questão. Por exemplo: "Falta 1 item desta seção. Ele está marcado abaixo."
 
