@@ -15,7 +15,7 @@ Nada disto impede uma demonstração; tudo isto impede uma operação.
 |---|---|---|
 | Não existe ambiente de produção. O único ambiente publicado é de demonstração, com senhas publicadas nesta documentação e `DEMO_MODE` ligado | observado | montar ambiente próprio; roteiro em [08 — Publicação e operação](08-publicacao-e-operacao.md) |
 | Nenhum e-mail é enviado. Redefinição de senha, link para oficina e avisos só aparecem no registro do servidor. O convite de usuário devolve o link na tela enquanto o envio não está ligado (`EmailDeliveryEnabled` em `email.go`; some sozinho quando a chave do serviço for configurada) | lido em `apps/api/internal/notifications/email.go`; observado | contratar o serviço de envio, verificar um domínio e trocar o remetente fixo em `apps/api/internal/notifications/settings.go` |
-| O aplicativo de celular nunca foi instalado num aparelho na fase final, nem construído contra o ambiente publicado | não exercitado | construir, instalar e percorrer uma vistoria inteira, com e sem sinal |
+| O aplicativo de celular foi redesenhado em 20/11/2026 (base visual com a cor da empresa, entrada e Início, fluxo do checklist, sincronização e banco mais leves) e foi aberto em aparelho com o Expo Go, onde apareceram e foram corrigidos os defeitos do login, do PIN e da foto. Ainda **não foi testado em aparelho de verdade**: a câmera com a prévia da foto ("Usar foto" e "Tirar outra"), o quadro de assinatura, o envio depois de ficar sem internet e as notificações | não exercitado (código e testes automáticos lidos) | gerar o APK (`.github/workflows/build-apk.yml`), instalar num celular e percorrer uma vistoria inteira, com e sem sinal; detalhes em [06 — Aplicativo de celular](06-aplicativo-de-celular.md) |
 | Os formulários que o cliente usava na plataforma anterior não foram migrados. O programa `apps/api/cmd/import-rabbot` existe, mas nunca recebeu um formulário real | lido em `docs/referencia/FONTES-E-LIMITES.md` | recriar no editor (colar lista de questões) ou obter os arquivos originais e testar o conversor |
 | As 140 gravações do ramo `feat/central-de-controle` nunca passaram pela verificação automática completa (`.github/workflows/ci.yml`), que só roda em `main` e em pedidos de integração. A última execução foi em `main`, em 15/11/2026 | observado no GitHub | abrir o pedido de integração para `main` e corrigir o que a verificação apontar |
 | A suíte completa de testes do servidor não foi rodada depois das últimas mudanças do dia 18 (troca de nome, fusos horários, armazenamento, gerador de documentação). Rodaram os pacotes tocados | observado | `go test ./... -count=1 -p 1 -timeout 90m` em `apps/api` |
@@ -32,6 +32,7 @@ Nada disto impede uma demonstração; tudo isto impede uma operação.
 | Dois testes do fluxo de oficina (`TestWorkshopFlowAcceptance`, `TestWorkshopLinkMigration`) falham de vez em quando na execução completa do pacote e passam sozinhos. Causa não encontrada | observado | `apps/api/internal/ops` |
 | O teste `TestGeneratorDistributions` do gerador de dados de demonstração falha sempre, com os mesmos números: uma categoria de não conformidade sai com 3,7% em vez de cerca de 6,2%, fora da tolerância de 2,5 pontos. Já falhava antes das correções de 19/11/2026 (conferido no commit `e25aadc`). Afeta só a proporção dos dados de demonstração, não o produto | observado em 19/11/2026 | `apps/api/internal/demo/generator_test.go` |
 | Uma sessão de navegador automatizado foi deslogada no meio de uma caminhada pelas telas enquanto outro navegador usava a mesma conta. Não se repetiu: num teste dedicado, duas sessões da mesma conta conviveram. Causa não encontrada | observado uma vez | — |
+| No aplicativo, o botão **Atualizar dados** da tela Início pede só a referência parcial (o que mudou) e, se ela foi baixada há menos de 5 minutos, só envia a fila. Quem toca nele para forçar a atualização não a obtém. Só o botão de mesmo nome na tela de identificar o veículo baixa tudo. O commit `0d02eae` diz que "Atualizar dados" sempre baixa a referência completa e que "Enviar agora" pede só o que mudou; o botão do Início tem os dois nomes e segue a segunda regra | lido | `apps/mobile/app/(tabs)/inicio.tsx`, `apps/mobile/src/sync/syncPolicy.ts` |
 | Em Aparência da empresa, o campo “Menu lateral” oferece “Recolhido (só ícones)” e “Menu recolhido”, que parecem a mesma coisa | observado | `apps/web/src/features/configuracoes/marca-page.tsx` |
 
 ## Lacunas de segurança e de proteção de dados
@@ -65,8 +66,9 @@ ponta a ponta. Podem estar perfeitos; não se sabe.
   apontamento reprovado até a O.S. automática, o link da oficina e a compra de peças até a conclusão
   do pedido. O detalhe está em `docs/demo/correcoes-relatorio-teste-2026-11-18.md`. O restante foi
   percorrido apenas na máquina local.
-- Os testes de navegador do site (`apps/web/e2e`) e os roteiros do aplicativo (`apps/mobile/maestro`)
-  nunca foram executados nesta fase.
+- Os testes de navegador do site (`apps/web/e2e`) nunca foram executados nesta fase. Os roteiros do
+  aplicativo (`apps/mobile/maestro` e `.github/maestro`, rodados no celular simulado por
+  `.github/workflows/smoke-apk.yml`) existem, mas o repositório não registra uma execução completa deles.
 
 A lista do que foi percorrido, com o passo a passo, está em `docs/demo/roteiro.md`.
 
