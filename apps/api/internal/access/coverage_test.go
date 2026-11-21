@@ -151,6 +151,11 @@ var coreOpsRoutes = map[string]bool{
 	"POST /ops/upload-jobs/import": true, "GET /ops/upload-jobs/template": true,
 	// trocar o código do QR do veículo só reduz exposição (revoga o adesivo antigo): como revogar um link, nunca é bloqueado
 	"POST /ops/vehicles/{id}/qr/rotate": true,
+	// documentos do ativo fazem parte da ficha de veículos (núcleo)
+	"GET /ops/vehicles/{id}/documents":             true,
+	"POST /ops/vehicles/{id}/documents/presign":    true,
+	"POST /ops/vehicles/{id}/documents/confirm":    true,
+	"DELETE /ops/vehicles/{id}/documents/{fileId}": true,
 	// pedido do titular (LGPD): direito da pessoa, nunca bloqueado por módulo desligado; só o administrador (ops/roleguard.go)
 	"POST /ops/lgpd/drivers/{id}/anonymize": true, "POST /ops/lgpd/users/{id}/anonymize": true,
 	"POST /ops/lgpd/checklists/{id}/anonymize": true,

@@ -65,6 +65,13 @@ Para trocar o código QR do ativo (por exemplo, quando a etiqueta foi perdida, d
 
 > **Atenção.** O código QR impresso identifica o veículo na leitura por câmera e nos acessos rápidos de pátio. Depois da troca, a etiqueta antiga não abre mais o ativo. A troca fica registrada na trilha de auditoria como **Código QR do ativo trocado**.
 
+Para guardar e consultar os documentos do ativo (como CRLV, apólice de seguro, contrato, laudo do tacógrafo, nota fiscal ou fotos cadastrais):
+
+1. Na ficha do veículo em **Ativos**, role até o quadro **Documentos**. A tabela mostra as colunas **Título do arquivo** e **Anexado em** (ou a mensagem **Nenhum documento.** quando o ativo ainda não possui anexos).
+2. Para abrir um documento já enviado (perfis consulta, gestor e administrador), clique em **Abrir** na linha correspondente. O arquivo abre em nova aba por um endereço temporário seguro.
+3. Para anexar um novo arquivo (perfis gestor e administrador), clique em **Adicionar documento**, preencha o campo **Título do arquivo** (até 120 caracteres, como "CRLV 2026" ou "Apólice de seguro"), clique em **Escolher arquivo** para selecionar um PDF ou imagem (JPG, PNG ou WebP) de até 10 MB e confirme em **Adicionar documento**. O sistema exibe o aviso **Arquivo vinculado!**. Cada ativo aceita até 30 documentos.
+4. Para remover um documento (perfis gestor e administrador), clique em **Deletar arquivo** na linha desejada, digite **EXCLUIR** no campo **Digite EXCLUIR para confirmar:** e confirme em **Deletar arquivo**. O sistema remove o arquivo e exibe o aviso **Arquivo deletado com sucesso!**. O envio e a exclusão ficam registrados na trilha de auditoria.
+
 ### Filiais, empresas, departamentos e setores
 
 Você acessa a estrutura organizacional em **Configurações → Filiais** (dentro da seção **DADOS E CAMPOS**). Quem tem perfil consulta ou gestor pode consultar as informações; apenas o perfil administrador cadastra ou edita filiais, empresas, departamentos e setores.

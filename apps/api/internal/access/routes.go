@@ -168,6 +168,10 @@ var pathRules = []PathRule{
 	{"", "/ops/vision/**", all(KeyIAInspecaoVisual)},
 	{"", "/ops/bi/nlq", all(KeyIAConsulta)},
 	{"", "/ops/bi/aggregate", all(KeyIndicadores)},
+
+	// Documentos do ativo pertencem ao cadastro básico de veículos (núcleo: nunca bloqueados por módulo desligado).
+	{"", "/ops/vehicles/{id}/documents", Rule{}},
+	{"", "/ops/vehicles/{id}/documents/**", Rule{}},
 }
 
 // publicRule vale para os portais públicos por token (/public/ext/{scope}/{token}).

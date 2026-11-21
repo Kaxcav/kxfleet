@@ -12,6 +12,7 @@ import { EVENT_TYPE_LABELS, humanizeCode, plural, spellOutNc } from "../shared/l
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, PageHeader, PageSkeleton, WidgetSkeleton } from "../shared/states";
 import { VehicleOrdersList } from "../modulos/os/os-links";
+import { VehicleDocuments } from "./vehicle-documents";
 import { VehicleFormDialog } from "./vehicle-form-dialog";
 import { VehicleQrDialog } from "./vehicle-qr-dialog";
 import {
@@ -103,6 +104,8 @@ export function VeiculoDetailPage() {
             <Card><CardHeader><CardTitle>Histórico</CardTitle></CardHeader><CardContent>{timeline.isPending ? <WidgetSkeleton /> : timeline.error ? <ErrorState error={timeline.error} onRetry={() => void timeline.refetch()} /> : events.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma atividade registrada para este ativo.</p> : <><ol className="relative ml-2 space-y-5 border-l pl-5">{events.map((event, index) => <li key={`${event.type}-${event.occurred_at}-${index}`} className="relative"><span className="absolute -left-[27px] top-1 size-3 rounded-full border-2 border-card bg-primary" /><div className="flex flex-wrap items-center gap-2"><strong className="text-sm">{eventLabel(event.type)}</strong>{event.result ? <StatusBadge status={event.result} /> : null}{event.severity ? <StatusBadge status={event.severity} /> : null}</div>{event.description ? <p className="mt-1 text-sm text-muted-foreground">{event.description}</p> : null}<time className="text-xs text-muted-foreground" dateTime={event.occurred_at}>{formatDateTime(event.occurred_at)}</time>{event.checklist_id ? <Link to="/checklists/$id" params={{ id: event.checklist_id }} className="ml-3 text-xs text-primary underline">Abrir checklist</Link> : null}</li>)}</ol>{timeline.hasNextPage ? <Button className="mt-4" variant="outline" disabled={timeline.isFetchingNextPage} onClick={() => void timeline.fetchNextPage()}>Carregar atividades anteriores</Button> : null}</>}</CardContent></Card>
           </TabsContent>
         </Tabs>
+
+        <VehicleDocuments vehicleId={id} canEdit={canManage} />
       </div>
       <aside className="space-y-6"><Card><CardHeader><CardTitle>Identificação</CardTitle></CardHeader><CardContent><VehicleChip plate={data.plate} fleetNumber={data.fleet_number} kind={data.kind} /><VehicleQr className="mt-4" qrCode={data.qr_code} plate={data.plate} fleetNumber={data.fleet_number} kind={data.kind} /><p className="mt-3 text-xs text-muted-foreground">Código da etiqueta: <span className="font-mono">{data.qr_code}</span></p></CardContent></Card></aside>
     </div>

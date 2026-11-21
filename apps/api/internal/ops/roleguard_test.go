@@ -58,6 +58,10 @@ func TestOpsRequiredLevel(t *testing.T) {
 		{http.MethodPost, "/lgpd/drivers/0191/anonymize", opsAdmin},
 		{http.MethodPost, "/lgpd/users/0191/anonymize", opsAdmin},
 		{http.MethodPost, "/lgpd/checklists/0191/anonymize", opsAdmin},
+		{http.MethodGet, "/vehicles/0191/documents", opsRead},
+		{http.MethodPost, "/vehicles/0191/documents/presign", opsWrite},
+		{http.MethodPost, "/vehicles/0191/documents/confirm", opsWrite},
+		{http.MethodDelete, "/vehicles/0191/documents/0192", opsWrite},
 	}
 	for _, c := range cases {
 		require.Equal(t, c.want, opsRequiredLevel(c.method, c.path), "%s %s", c.method, c.path)
