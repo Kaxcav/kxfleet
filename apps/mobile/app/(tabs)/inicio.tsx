@@ -1,8 +1,9 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 
 import { countPending, listDrafts } from "../../src/db/database";
+import { continuarRascunhos, esperandoResumo, savedWhenLabel, totalEsperando } from "../../src/features/conta/telas";
 import { needsCorrection } from "../../src/features/envio/correct";
 import { REJECTION_TITLE } from "../../src/features/envio/rejection";
 import { describeSend } from "../../src/features/envio/sendState";
@@ -13,13 +14,14 @@ import { fillRoute } from "../../src/features/vistoria/entry";
 import { synchronize } from "../../src/sync";
 import { useAppStore } from "../../src/store/app";
 import type { InspectionDraft } from "../../src/types";
-import { Badge, Button, Card, Header, Message, OfflineBanner, Screen } from "../../src/ui/components";
+import { ActionBar, BrandMark, Button, Card, EmptyState, Header, ListItem, Message, OfflineBanner, Screen, Section, StatusChip } from "../../src/ui/components";
 import { contarChecklists, contarRespostas, DESCARTAR, TEXTOS } from "../../src/ui/textos";
-import { tokens, useColors } from "../../src/ui/theme";
+import { tokens, useColors, useCompanyName } from "../../src/ui/theme";
 
 export default function HomeScreen() {
   const router = useRouter();
   const colors = useColors();
+  const company = useCompanyName();
   const online = useAppStore((state) => state.online);
   const queue = useAppStore((state) => state.queue);
   const setQueue = useAppStore((state) => state.setQueue);
@@ -29,6 +31,7 @@ export default function HomeScreen() {
   const access = useAppStore((state) => state.access);
   const [drafts, setDrafts] = useState<InspectionDraft[]>([]);
   const [message, setMessage] = useState("");
+  const [messageFailed, setMessageFailed] = useState(false);
   const [showIntro, setShowIntro] = useState(false);
   const userId = session?.user.id;
 
@@ -43,6 +46,7 @@ export default function HomeScreen() {
 
   const sync = async () => {
     setMessage("");
+    setMessageFailed(false);
     setSyncing(true);
     let failed = false;
     try {
@@ -53,6 +57,7 @@ export default function HomeScreen() {
       setSyncing(false);
     }
     const pending = await refresh();
+    setMessageFailed(failed);
     if (failed) setMessage(TEXTOS.falhaAoEnviar);
     else if (pending.checklists > 0) setMessage(`${contarChecklists(pending.checklists)} ${pending.checklists === 1 ? "continua" : "continuam"} esperando internet.`);
     else setMessage(TEXTOS.atualizadoComSucesso);
@@ -63,16 +68,32 @@ export default function HomeScreen() {
     setShowIntro(false);
   };
 
-  const active = drafts.filter((draft) => ["draft", "in_progress", "completed"].includes(draft.status));
+  const active = continuarRascunhos(drafts);
   const rejected = drafts.filter(needsCorrection);
   const state = describeSend({ waiting: queue.checklists, photos: queue.photos, rejected: rejected.length, syncing, online });
   const hasPending = state.kind === "waiting" || state.kind === "photos" || state.kind === "sending";
+  const total = totalEsperando(queue);
+  const firstName = session?.user.name.split(" ")[0] ?? "colega";
+  const stateTone = state.kind === "sending" ? "live" : state.kind === "waiting" || state.kind === "photos" ? (online ? "pending" : "warn") : state.kind === "rejected" ? "fail" : "ok";
 
   return (
-    <Screen>
-      <Header title={`Olá, ${session?.user.name.split(" ")[0] ?? "colega"}`} subtitle="Seus checklists ficam salvos neste aparelho até serem enviados." />
+    <Screen
+      footer={(
+        <ActionBar
+          label={TEXTOS.novoChecklist}
+          testID="start-inspection"
+          icon="add-circle-outline"
+          onPress={() => router.push("/vistoria/veiculo")}
+        />
+      )}
+    >
+      <Header
+        eyebrow={company}
+        title={`Olá, ${firstName}`}
+        subtitle="Seus checklists ficam salvos neste aparelho até serem enviados."
+        leading={<BrandMark size={44} />}
+      />
       {!online ? <OfflineBanner /> : null}
-      <Button label={TEXTOS.novoChecklist} testID="start-inspection" large onPress={() => router.push("/vistoria/veiculo")} />
       {showIntro ? (
         <Card>
           <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: tokens.typography.size18, fontWeight: tokens.typography.semibold }}>{INTRO_TITLE}</Text>
@@ -85,57 +106,81 @@ export default function HomeScreen() {
           <Button label="Entendi" testID="intro-dismiss" variant="secondary" onPress={() => void dismiss()} />
         </Card>
       ) : null}
-      <Card>
-        <Badge label={state.headline} intent={state.tone} />
-        {state.help ? <Message text={state.help} /> : null}
-        <Button label={hasPending ? TEXTOS.enviarAgora : TEXTOS.atualizarDados} testID="sync-now" variant="secondary" onPress={() => void sync()} loading={syncing} disabled={!online} />
-        {!online ? <Message text="Sem internet no momento. Assim que voltar, o envio acontece sozinho." /> : null}
-        {message ? <Message text={message} /> : null}
-      </Card>
-      {rejected.length > 0 ? (
+      <Section title="Esperando para enviar" testID="inicio-envio">
         <Card>
-          <Text accessibilityRole="header" style={{ color: colors.destructive, fontSize: tokens.typography.size18, fontWeight: tokens.typography.semibold }}>{state.rejectedLine}</Text>
-          {rejected.map((draft) => (
-            <Pressable
-              key={draft.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Checklist recusado de ${draft.vehicles[0]?.plate ?? "veículo"}. Toque para ver o motivo.`}
-              testID={`rejected-${draft.id}`}
-              onPress={() => router.push({ pathname: "/vistoria/[id]/enviado", params: { id: draft.id } })}
-              style={{ minHeight: 48, justifyContent: "center" }}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: tokens.spacing[3] }}>
+            <Text
+              accessibilityLabel={`${total} esperando para enviar`}
+              style={{ color: colors.foreground, fontSize: tokens.typography.size40, fontWeight: tokens.typography.semibold, fontVariant: ["tabular-nums"], minWidth: 44 }}
             >
-              <Text style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>{draft.vehicles[0]?.plate ?? "Veículo"}</Text>
-              <Text style={{ color: colors.destructive }}>{`${REJECTION_TITLE}. Toque para ver o motivo.`}</Text>
-            </Pressable>
+              {total}
+            </Text>
+            <View style={{ flex: 1, gap: tokens.spacing[1] }}>
+              <StatusChip status={stateTone} label={state.headline} />
+              {total > 0 ? <Text style={{ color: colors.mutedForeground, fontSize: tokens.typography.size14 }}>{esperandoResumo(queue)}</Text> : null}
+            </View>
+          </View>
+          {state.help ? <Message text={state.help} /> : null}
+          {!online ? <Message text="Sem internet no momento. Assim que voltar, o envio acontece sozinho." /> : null}
+          {message ? <Message text={message} error={messageFailed} /> : null}
+          <Button label={hasPending ? TEXTOS.enviarAgora : TEXTOS.atualizarDados} testID="sync-now" variant="secondary" icon="sync-outline" onPress={() => void sync()} loading={syncing} disabled={!online} />
+        </Card>
+      </Section>
+      {rejected.length > 0 ? (
+        <Section title={state.rejectedLine ?? REJECTION_TITLE}>
+          {rejected.map((draft) => (
+            <ListItem
+              key={draft.id}
+              testID={`rejected-${draft.id}`}
+              icon="close-circle-outline"
+              title={draft.vehicles[0]?.plate ?? "Veículo"}
+              tabularTitle
+              subtitle={`${REJECTION_TITLE}. Toque para ver o motivo.`}
+              status="fail"
+              statusLabel="Recusado"
+              accessibilityLabel={`Checklist recusado de ${draft.vehicles[0]?.plate ?? "veículo"}. Toque para ver o motivo.`}
+              onPress={() => router.push({ pathname: "/vistoria/[id]/enviado", params: { id: draft.id } })}
+            />
           ))}
-        </Card>
+        </Section>
       ) : null}
-      <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: tokens.typography.size18, fontWeight: tokens.typography.semibold }}>Em andamento</Text>
-      {active.length === 0 ? <Message text="Nenhum checklist em andamento. Toque em Novo checklist para começar." /> : null}
-      {active.map((draft) => (
-        <Card key={draft.id}>
-          <Text style={{ color: colors.foreground, fontSize: tokens.typography.size18, fontWeight: tokens.typography.semibold }}>{draft.vehicles[0]?.plate ?? "Veículo"}</Text>
-          <Text style={{ color: colors.mutedForeground }}>{draft.templateName} · {contarRespostas(Object.keys(draft.answers).length)}</Text>
-          <Button
-            label={TEXTOS.continuar}
-            testID={`continue-${draft.id}`}
-            variant="secondary"
-            onPress={() => {
-              if (draft.status === "completed") {
-                router.push({ pathname: "/vistoria/[id]/finalizar", params: { id: draft.id } });
-              } else {
-                router.push(fillRoute(draft, access));
-              }
-            }}
+      <Section title="Em andamento" subtitle={active.length > 0 ? "Toque para continuar de onde parou." : undefined}>
+        {active.length === 0 ? (
+          <EmptyState
+            testID="inicio-vazio"
+            icon="clipboard-outline"
+            title="Nenhum checklist em andamento"
+            description="Toque em Novo checklist para começar."
           />
-          <DescartarChecklist
-            draftId={draft.id}
-            plate={draft.vehicles[0]?.plate}
-            answered={Object.keys(draft.answers).length}
-            onDiscarded={() => { setMessage(DESCARTAR.feito); void refresh(); }}
-          />
-        </Card>
-      ))}
+        ) : null}
+        {active.map((draft) => (
+          <View key={draft.id} style={{ gap: tokens.spacing[1] }}>
+            <ListItem
+              testID={`continue-${draft.id}`}
+              icon="clipboard-outline"
+              title={draft.vehicles[0]?.plate ?? "Veículo"}
+              tabularTitle
+              subtitle={`${draft.templateName} · ${contarRespostas(Object.keys(draft.answers).length)} · salvo ${savedWhenLabel(draft.updatedAt)}`}
+              status={draft.status === "completed" ? "ok" : "neutral"}
+              statusLabel={draft.status === "completed" ? "Concluído" : "Continuar"}
+              accessibilityLabel={`${TEXTOS.continuar} checklist de ${draft.vehicles[0]?.plate ?? "veículo"}`}
+              onPress={() => {
+                if (draft.status === "completed") {
+                  router.push({ pathname: "/vistoria/[id]/finalizar", params: { id: draft.id } });
+                } else {
+                  router.push(fillRoute(draft, access));
+                }
+              }}
+            />
+            <DescartarChecklist
+              draftId={draft.id}
+              plate={draft.vehicles[0]?.plate}
+              answered={Object.keys(draft.answers).length}
+              onDiscarded={() => { setMessage(DESCARTAR.feito); setMessageFailed(false); void refresh(); }}
+            />
+          </View>
+        ))}
+      </Section>
     </Screen>
   );
 }
