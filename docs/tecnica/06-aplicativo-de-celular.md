@@ -41,34 +41,35 @@ separa a lógica de negócio, o banco local e a comunicação com a API na pasta
 | `apps/mobile/eas.json` | perfis de construção do Expo Application Services (EAS) para desenvolvimento, prévia interna e produção |
 | `apps/mobile/package.json` | scripts de desenvolvimento, verificação, teste e exportação, além das dependências do pacote |
 | `apps/mobile/app` | telas e cascas de navegação do `expo-router` |
-| `apps/mobile/src/api` | cliente HTTP tipado pelo contrato (`apps/mobile/src/api/client.ts`), sessão (`apps/mobile/src/api/session.ts`), inversão do provedor de token (`apps/mobile/src/api/token-provider.ts`) e PIN (`apps/mobile/src/api/pin.ts`) |
+| `apps/mobile/src/api` | cliente HTTP tipado pelo contrato (`apps/mobile/src/api/client.ts`), sessão (`apps/mobile/src/api/session.ts`), inversão do provedor de token (`apps/mobile/src/api/token-provider.ts`), PIN (`apps/mobile/src/api/pin.ts`), mensagens de erro do login por etapa (`apps/mobile/src/api/login-error.ts`) e conversão da resposta do `expo/fetch` (`apps/mobile/src/api/response-compat.ts`) |
 | `apps/mobile/src/db` | banco SQLite local (`apps/mobile/src/db/database.ts`) e escopo por usuário, empresa e aparelho (`apps/mobile/src/db/scope.ts`) |
-| `apps/mobile/src/sync` | orquestrador (`apps/mobile/src/sync/index.ts`), fila de checklists (`apps/mobile/src/sync/outbox.ts`, `apps/mobile/src/sync/outboxCore.ts`), fila de mídia (`apps/mobile/src/sync/photoQueue.ts`, `apps/mobile/src/sync/photoQueueCore.ts`, `apps/mobile/src/sync/uploadStrategy.ts`), referência (`apps/mobile/src/sync/referenceSync.ts`) e hash canônico (`apps/mobile/src/sync/hash.ts`) |
+| `apps/mobile/src/sync` | regras de quando sincronizar e o que baixar (`apps/mobile/src/sync/syncPolicy.ts`), agendador do envio (`apps/mobile/src/sync/scheduler.ts`), orquestrador (`apps/mobile/src/sync/index.ts`), fila de checklists (`apps/mobile/src/sync/outbox.ts`, `apps/mobile/src/sync/outboxCore.ts`), fila de mídia (`apps/mobile/src/sync/photoQueue.ts`, `apps/mobile/src/sync/photoQueueCore.ts`, `apps/mobile/src/sync/uploadStrategy.ts`), referência (`apps/mobile/src/sync/referenceSync.ts`) e hash canônico (`apps/mobile/src/sync/hash.ts`) |
 | `apps/mobile/src/features` | regras puras e componentes de vistoria (`apps/mobile/src/features/vistoria`), envio e correção (`apps/mobile/src/features/envio`), descarte e limpeza (`apps/mobile/src/features/rascunho`), Central de controle (`apps/mobile/src/features/access`), permissões (`apps/mobile/src/features/permissoes`), conta (`apps/mobile/src/features/conta`), primeiro uso (`apps/mobile/src/features/primeiroUso`) e push (`apps/mobile/src/features/notificacoes`) |
-| `apps/mobile/src/lib` | cópia, leitura e limpeza de mídia no diretório de documentos (`apps/mobile/src/lib/mediaFiles.ts`) e utilitários binários/SHA-256 (`apps/mobile/src/lib/binary.ts`) |
+| `apps/mobile/src/lib` | cópia, leitura e limpeza de mídia no diretório de documentos e compressão de imagem anexada (`apps/mobile/src/lib/mediaFiles.ts`), utilitários binários, SHA-256 e plano de compressão das imagens (`apps/mobile/src/lib/binary.ts`) e gerador de números aleatórios que falta no React Native (`apps/mobile/src/lib/crypto-polyfill.ts`) |
 | `apps/mobile/src/store` | estado global em memória com Zustand (`apps/mobile/src/store/app.ts`) |
-| `apps/mobile/src/ui` | componentes base (`apps/mobile/src/ui/components.tsx`), textos (`apps/mobile/src/ui/textos.ts`), tema (`apps/mobile/src/ui/theme.ts`), tokens (`apps/mobile/src/ui/tokens.ts`) e cálculo de contraste (`apps/mobile/src/ui/contrast.ts`) |
+| `apps/mobile/src/ui` | componentes base (`apps/mobile/src/ui/components.tsx`), ícones (`apps/mobile/src/ui/icons.tsx`), símbolo do HyperFleet (`apps/mobile/src/ui/brand.tsx`), textos (`apps/mobile/src/ui/textos.ts`), tema (`apps/mobile/src/ui/theme.ts`), tokens de cor em oklch (`apps/mobile/src/ui/tokens.ts`), conversão de oklch para o React Native (`apps/mobile/src/ui/color.ts`), cor da empresa (`apps/mobile/src/ui/brand-color.ts`), regras visuais de botão, etiqueta e barra de progresso (`apps/mobile/src/ui/variants.ts`) e cálculo de contraste (`apps/mobile/src/ui/contrast.ts`). Detalhes em "Aparência: cores, empresa, componentes e ícones" |
 | `apps/mobile/src/types.ts` | tipos do rascunho, da fila e reexportações do contrato gerado em `packages/contracts` |
 | `apps/mobile/test` | testes automatizados com Vitest e adaptador SQLite em memória (`apps/mobile/test/helpers/sqlite.ts`) |
-| `apps/mobile/maestro` | roteiro ponta a ponta para o Maestro (`apps/mobile/maestro/vistoria-offline.yaml`) e scripts auxiliares |
+| `apps/mobile/maestro` | roteiros ponta a ponta para o Maestro (`apps/mobile/maestro/vistoria-offline.yaml` e `apps/mobile/maestro/retomada-rascunho.yaml`) e scripts auxiliares |
+| `.github/maestro` | roteiro de checagem do APK no Android simulado (`.github/maestro/smoke-login.yaml`), usado por `.github/workflows/smoke-apk.yml` |
 
 As rotas do `expo-router` dentro de `apps/mobile/app` são as seguintes:
 
 | Arquivo da rota | Papel na navegação |
 |---|---|
-| `apps/mobile/app/_layout.tsx` | inicializa o Sentry (se configurado) e o SQLite, restaura a sessão, escuta mudanças de rede, de primeiro plano e de notificações e dispara a sincronização periódica a cada 15 segundos |
+| `apps/mobile/app/_layout.tsx` | inicializa o Sentry (se configurado) e o SQLite, restaura a sessão, escuta mudanças de rede, de primeiro plano e de notificações e liga o agendador do envio (`createSyncScheduler`), sem intervalo fixo. Importa `apps/mobile/src/lib/crypto-polyfill.ts` na primeira linha |
 | `apps/mobile/app/index.tsx` | redireciona para login, PIN ou aba Início conforme `authStatus` em `apps/mobile/src/store/app.ts` |
 | `apps/mobile/app/(auth)/login.tsx` | autenticação inicial por e-mail e senha (exige conexão) |
 | `apps/mobile/app/(auth)/pin.tsx` | cadastro ou confirmação do PIN numérico local de 4 a 6 dígitos |
 | `apps/mobile/app/(tabs)/_layout.tsx` | barra inferior com três abas: Início, Checklists realizados e Conta |
-| `apps/mobile/app/(tabs)/inicio.tsx` | botão de novo checklist, cartões de primeiro uso, estado da fila, alertas de checklists recusados e lista de rascunhos em andamento |
-| `apps/mobile/app/(tabs)/historico.tsx` | lista todos os rascunhos e checklists enviados ou recusados guardados no aparelho para a conta ativa |
-| `apps/mobile/app/(tabs)/perfil.tsx` | dados do usuário, código do aparelho para suporte, reabertura da introdução, ativação de notificações push e saída da conta |
+| `apps/mobile/app/(tabs)/inicio.tsx` | nome da empresa e saudação, botão **Novo checklist** fixo no rodapé, cartões de primeiro uso, número e situação do que espera envio (**Enviar agora** ou **Atualizar dados**), lista de checklists recusados e lista de rascunhos em andamento |
+| `apps/mobile/app/(tabs)/historico.tsx` | aba "Checklists realizados": lista só o que já saiu do rascunho (na fila, enviado, recusado) guardado no aparelho para a conta ativa; os rascunhos ficam no Início |
+| `apps/mobile/app/(tabs)/perfil.tsx` | aba "Conta": nome, e-mail e empresa, situação do envio, reabertura da introdução, ativação de notificações push, código do aparelho para suporte e saída da conta |
 | `apps/mobile/app/vistoria/veiculo.tsx` | leitura de QR ou busca de placa do ativo principal, odômetro, adição opcional de carreta, escolha do formulário e coleta do GPS inicial |
 | `apps/mobile/app/vistoria/[id]/cabecalho.tsx` | preenchimento dos campos de cabeçalho do formulário (`header_fields`) antes da primeira questão |
-| `apps/mobile/app/vistoria/[id]/secao/[n].tsx` | preenchimento no modo por seções (uma seção por tela) |
-| `apps/mobile/app/vistoria/[id]/questao/[code].tsx` | preenchimento no modo uma questão por tela (`one_per_screen`) e tela de pré-visualização (`preview`) |
-| `apps/mobile/app/vistoria/[id]/foto/[item].tsx` | captura de foto pela câmera com guia de enquadramento opcional e compressão |
+| `apps/mobile/app/vistoria/[id]/secao/[n].tsx` | preenchimento no modo por seções (uma seção por tela), com barra "Parte X de Y" e botões "Próxima seção" e "Voltar" |
+| `apps/mobile/app/vistoria/[id]/questao/[code].tsx` | preenchimento no modo uma questão por tela (`one_per_screen`), com "Parte X de Y · Questão N de M" e botões "Anterior" e "Confirmar", e tela de pré-visualização (`preview`) |
+| `apps/mobile/app/vistoria/[id]/foto/[item].tsx` | captura de foto pela câmera com guia de enquadramento opcional; a foto tirada é reduzida e comprimida e só é guardada depois que a pessoa toca em "Usar foto" na prévia (ou descartada em "Tirar outra") |
 | `apps/mobile/app/vistoria/[id]/video/[item].tsx` | gravação de vídeo de até 60 segundos e 50 MiB em 720p |
 | `apps/mobile/app/vistoria/[id]/assinatura/[item].tsx` | coleta de assinatura em quadro próprio para questão do tipo `signature` |
 | `apps/mobile/app/vistoria/[id]/leitor/[item].tsx` | leitor de código de barras e QR para questão do tipo `scan_code` |
@@ -112,10 +113,15 @@ sequência:
    metadados de `deviceInput` (plataforma do sistema operacional e versão do aplicativo);
 2. chama `POST /v1/devices` com `deviceInput` para registrar o aparelho no servidor e obter o
    identificador `deviceId`;
-3. chama `GET /v1/bootstrap` para descobrir o identificador da empresa ativa (`active_tenant.id`).
+3. chama `GET /v1/bootstrap` para descobrir a empresa ativa: o identificador (`active_tenant.id`), o
+   nome (`active_tenant.name`) e a marca (`active_tenant.branding`: nome e cores principais).
+
+Cada passo roda dentro de `loginStep`, que marca qualquer falha com o nome da etapa (`LoginError` em
+`apps/mobile/src/api/login-error.ts`; ver "Mensagens de erro do login por etapa").
 
 Com esses dados, `persistSession` monta o objeto `StoredSession` (`accessToken`, `refreshToken`,
-`expiresAt` em milissegundos usando `expires_in ?? 900` segundos, `deviceId`, `tenantId` e `user`),
+`expiresAt` em milissegundos usando `expires_in ?? 900` segundos, `deviceId`, `tenantId`, `user` e,
+quando existirem, `tenantName` e `branding` limpos por `normalizeBranding`),
 ativa o escopo de dados em memória (`setActiveScope` em `apps/mobile/src/db/scope.ts`) e grava o
 JSON no cofre criptografado do sistema (`expo-secure-store`) sob a chave `kxfleet.session.v2`
 (`SESSION_KEY`). Em seguida, `resetPin` apaga eventual PIN antigo daquele par usuário/empresa e a
@@ -152,13 +158,50 @@ escopo ativo e redireciona para o login. Se o `fetch` lançar erro de rede (apar
 `rotateRefresh` captura a exceção e devolve `undefined` sem encerrar a sessão nem tocar no banco
 local.
 
+### Mensagens de erro do login por etapa
+
+Antes, qualquer falha do login virava "confira e-mail e senha", mesmo com a senha certa. Agora
+`login` (`apps/mobile/src/api/session.ts`) lança `LoginError` com a etapa em que parou (`LoginStep`
+em `apps/mobile/src/api/login-error.ts`) e o `status` HTTP, quando houver, e a tela
+`apps/mobile/app/(auth)/login.tsx` mostra `loginErrorMessage(falha)`:
+
+| Etapa (`LoginStep`) | Quando acontece | Frase mostrada |
+|---|---|---|
+| `conexao` | o pedido de login nem chegou ao servidor | "Sem conexão com o servidor. Confira a internet e tente de novo." |
+| `credenciais` | o servidor recusou o login | HTTP 403: "Esta conta não pode entrar no aplicativo…"; HTTP 5xx: "O servidor não respondeu…"; outros casos: "E-mail ou senha incorretos…" |
+| `aparelho` | falhou `POST /v1/devices` | "A senha foi aceita, mas não foi possível registrar este aparelho (código N). Motivo: …" |
+| `empresa` | falhou `GET /v1/bootstrap` | "…não foi possível identificar a sua empresa…" |
+| `gravar` | falhou gravar a sessão no cofre do aparelho | "…não foi possível guardar a sessão neste aparelho…" |
+| `abrir` | falhou a navegação para a tela do PIN | "…não foi possível abrir a tela do PIN…" |
+
+HTTP 429 em qualquer etapa mostra "Muitas tentativas seguidas. Espere um minuto e tente de novo." O
+"motivo" é o texto do erro, cortado em 160 caracteres. Um erro que não seja `LoginError` mostra "Não
+foi possível entrar." com o motivo. Teste: `apps/mobile/test/login-error.test.ts`.
+
 ## Como o aplicativo funciona sem sinal e sincroniza em lote
 
 ### Banco local SQLite e isolamento entre contas
 
 O módulo `apps/mobile/src/db/database.ts` abre o arquivo local `kxfleet.db` por meio de
 `openDatabaseSync` (`expo-sqlite`), ativa `PRAGMA journal_mode = WAL` e `PRAGMA foreign_keys = ON` e
-define `PRAGMA user_version = 2`.
+define `PRAGMA user_version = 3`. A versão 3 acrescentou dois índices à versão 2 e é aplicada sem
+apagar nada: o texto do esquema usa `CREATE INDEX IF NOT EXISTS`, que roda a cada abertura.
+
+| Índice (`apps/mobile/src/db/database.ts`) | Colunas | Para que serve |
+|---|---|---|
+| `idx_reference_vehicles_scope_plate` | `owner_user_id, owner_tenant_id, plate` | achar o ativo pela placa digitada |
+| `idx_reference_vehicles_scope_qr` | `owner_user_id, owner_tenant_id, qr_code` | achar o ativo pelo QR |
+| `idx_reference_versions_scope` | `owner_user_id, owner_tenant_id, template_id, version DESC` | achar a versão corrente do formulário |
+| `idx_drafts_scope_updated` | `owner_user_id, owner_tenant_id, updated_at DESC` | listar rascunhos e histórico do mais recente ao mais antigo |
+| `idx_outbox_scope_pending` | `owner_user_id, owner_tenant_id, status, next_attempt_at, created_at` | escolher o próximo lote a enviar e contar a fila |
+| `idx_photo_queue_scope_pending` | `owner_user_id, owner_tenant_id, status, checklist_id` | escolher as próximas mídias a subir |
+| `idx_outbox_scope_batch` (novo na versão 3) | `owner_user_id, owner_tenant_id, client_batch_id, created_at` | retomar o lote que já tem `client_batch_id` depois de falha de rede |
+| `idx_photo_queue_scope_checklist` (novo na versão 3) | `owner_user_id, owner_tenant_id, checklist_id` | achar as mídias de um checklist |
+
+Duas outras mudanças da versão 3: `countPending` conta checklists esperando e recusados numa única
+leitura da fila (antes eram duas), e `reconcileDatabase` lê da fila só as colunas de que precisa e só
+regrava o rascunho cujo estado, `serverId` ou motivo de recusa de fato mudou (com centenas de
+checklists enviados, a abertura deixou de ler e regravar todos). Teste: `apps/mobile/test/m4-db-index.test.ts`.
 
 Todas as nove tabelas têm chave primária composta prefixada por `owner_user_id` e
 `owner_tenant_id`. Nenhuma função lê ou grava no SQLite sem um `DataScope` válido (`userId`,
@@ -188,14 +231,52 @@ envio) volta para `queued`, qualquer linha de `photo_queue` em `uploading` volta
 ### Sincronização de referência, fila de lotes e idempotência
 
 O orquestrador `synchronize(online, reference)` em `apps/mobile/src/sync/index.ts` valida a sessão e
-executa, em sequência, `runOutbox`, `runPhotoQueue` e, quando `reference` é verdadeiro,
-`syncReference`. Em `apps/mobile/app/_layout.tsx`, ele é acionado automaticamente em quatro
-momentos: ao iniciar o aplicativo com sessão restaurada (com `reference = true`, rodando
-`limparMidiaOrfa` ao terminar), quando o estado da rede muda para conectado (`NetInfo`), quando o
-aplicativo volta ao primeiro plano (`AppState` igual a `active`, com `reference = true`) e num
-temporizador a cada 15 segundos. O usuário também pode acionar a sincronização manualmente pelo
-botão da tela Início (`apps/mobile/app/(tabs)/inicio.tsx`) ou ao buscar uma placa não encontrada em
-`apps/mobile/app/vistoria/veiculo.tsx`.
+executa, em sequência, `runOutbox`, `runPhotoQueue` e, quando `reference` não é `false`,
+`syncReference`. O parâmetro `reference` (tipo `ReferenceRequest` em
+`apps/mobile/src/sync/syncPolicy.ts`) tem três valores: `false` (só envia a fila), `true` (pedido da
+pessoa) e `"delta"` (automático). Não existe mais intervalo fixo de 15 segundos: quem decide **quando**
+rodar é o agendador, e quem decide **o que baixar** é `decideReference`.
+
+**Quando roda (`apps/mobile/src/sync/scheduler.ts`).** `createSyncScheduler`, ligado em
+`apps/mobile/app/_layout.tsx`, expõe `kick`, `pause` e `stop`. `kick` é chamado em quatro situações:
+
+1. ao iniciar o aplicativo com sessão restaurada (`reference: "delta"`; ao terminar roda
+   `limparMidiaOrfa`);
+2. quando a rede volta (`NetInfo` passa de sem internet para com internet);
+3. quando o aplicativo volta ao primeiro plano (`AppState` igual a `active`, `reference: "delta"`); ao
+   ir para segundo plano chama `pause`, que cancela o próximo agendamento;
+4. quando entra checklist novo na fila (`onQueueChange` em `apps/mobile/src/db/database.ts`, avisado
+   por `enqueueInspection` e `enqueueInspections`).
+
+`kick` só roda se `canSyncNow` permitir (internet, aplicativo na frente e conta ativa) e se houver o
+que enviar (`pending`, em checklists mais fotos) ou uma referência pedida. Depois de cada rodada,
+se ainda sobrou fila, agenda a próxima com espera crescente: `retryDelayMs` devolve 15 s, 30 s, 1 min…
+até 5 min (`RETRY_BASE_MS` e `RETRY_MAX_MS`), com até 20% de sorteio para os aparelhos não baterem
+juntos no servidor. Se a rodada fez a fila diminuir sem erro, as falhas seguidas voltam a zero. Quando a
+internet volta, o aplicativo volta para a frente ou entra checklist novo, a espera é zerada
+(`resetBackoff`). Uma segunda chamada durante um envio em andamento não roda junto: fica anotada e
+confere de novo ao terminar. O usuário também aciona a sincronização pelo botão da tela Início
+(**Enviar agora** ou, sem nada esperando, **Atualizar dados**; `apps/mobile/app/(tabs)/inicio.tsx`,
+`synchronize(online, "delta")`), ao digitar o PIN (`apps/mobile/app/(auth)/pin.tsx`, com internet,
+também `"delta"`) e pelo botão **Atualizar dados** de `apps/mobile/app/vistoria/veiculo.tsx`
+(`synchronize(online, true)`, a única chamada que sempre baixa a referência completa). O botão da
+tela Início, apesar do nome, pede só `"delta"`: se a referência já foi baixada há menos de 5 minutos,
+ele só envia a fila.
+
+**O que baixa (`decideReference` em `apps/mobile/src/sync/syncPolicy.ts`).**
+
+| Pedido | Sem cursor guardado | Com cursor guardado |
+|---|---|---|
+| `false` | não baixa (`none`) | não baixa (`none`) |
+| `"delta"` (automático) | referência completa (`full`): primeiro uso da conta neste aparelho | só o que mudou desde o cursor (`delta`), e no máximo uma vez a cada 5 minutos (`REFERENCE_AUTO_MIN_INTERVAL_MS`); antes disso, `none` |
+| `true` (pessoa tocou em **Atualizar dados** na tela de identificar o veículo) | completa | completa |
+
+`synchronize` guarda em memória, por conta, a hora do último download com sucesso
+(`lastReferenceAt`); ela vale só até o aplicativo fechar. A referência completa chama
+`GET /v1/sync/reference` sem `since`; a parcial, com o cursor de `reference_cursor`. Se o servidor
+recusar o cursor guardado (HTTP 400, 404, 409, 410 ou 422, `isCursorRejected`), `syncReference`
+(`apps/mobile/src/sync/referenceSync.ts`) baixa a referência completa, uma única vez. Testes:
+`apps/mobile/test/m4-sync-policy.test.ts`.
 
 ```
 [Finalizar checklist]
@@ -211,12 +292,12 @@ SQLite (mesma transação): grava outbox ('queued') + photo_queue ('queued') + d
         ├─► 2. runPhotoQueue ──► POST /v1/photos/presign ─► PUT na URL assinada ─► POST /v1/photos/confirm
         │                        (só para checklists com outbox = 'synced', até 20 arquivos por vez)
         │
-        └─► 3. syncReference ──► GET /v1/sync/reference?since=<cursor> ─► atualiza reference_* e meta
+        └─► 3. syncReference ──► GET /v1/sync/reference (com ?since=<cursor> ou completa; ver acima) ─► atualiza reference_* e meta
 ```
 
 A atualização do catálogo local (`apps/mobile/src/sync/referenceSync.ts`) chama
-`GET /v1/sync/reference` enviando o cursor salvo em `reference_cursor` (ou sem parâmetro na primeira
-carga). No servidor (`apps/api/internal/catalog/reference.go`), a rota devolve filiais, ativos,
+`GET /v1/sync/reference` enviando o cursor salvo em `reference_cursor` (ou sem parâmetro quando a
+decisão é a referência completa: primeira carga, pedido da pessoa ou cursor recusado). No servidor (`apps/api/internal/catalog/reference.go`), a rota devolve filiais, ativos,
 categorias de NC e formulários alterados após `since` (incluindo versões `published` e versões
 `superseded` há menos de 30 dias), além do novo `cursor` e da projeção `access`. Para condutores e
 vistoriadores com restrição de acesso por formulário na tabela `user_template_access`, se a
@@ -285,7 +366,8 @@ exclusivamente arquivos cujo checklist já esteja com `status = 'synced'` na tab
    assinaturas em PNG, guardadas em base64 no rascunho), o envio converte o conteúdo em `Blob` na
    memória e usa `fetch` com `Content-Type` e `Content-Length`. Quando o `uri` aponta para um
    arquivo local (`file:`, usado em vídeos, PDFs, documentos e imagens vindas do seletor de
-   arquivos), o aplicativo carrega `expo-file-system` sob demanda, confere se o arquivo existe e
+   arquivos), o aplicativo usa `expo-file-system` (importado de forma estática no topo de
+   `apps/mobile/src/sync/photoQueue.ts`; ver "Armadilhas do Expo 57"), confere se o arquivo existe e
    mantém o mesmo tamanho, e executa `file.upload` com `UploadType.BINARY_CONTENT`, fazendo o
    streaming nativo direto do disco sem carregar dezenas de megabytes na memória do JavaScript.
    Assim que o armazenamento responde 2xx, o SQLite é atualizado para `put_completed` com a
@@ -304,7 +386,10 @@ O tratamento depende da etapa e da natureza do erro:
   espera exponencial e jitter (`backoffDelay`: `1000 * 2^min(attempts - 1, 8)` ms mais até 20% de
   variação aleatória, limitada a 5 minutos em `OUTBOX_MAX_BACKOFF_MS`). O estado do rascunho e da
   fila fica em `failed` (exibido na tela como `"Vai tentar de novo"`). Se o aparelho estiver offline
-  no início da rodada, `processOutbox` sai imediatamente sem incrementar `attempts`.
+  no início da rodada, `processOutbox` sai imediatamente sem incrementar `attempts`. Esta espera por
+  checklist (`next_attempt_at`) é separada da espera do agendador (`retryDelayMs`, de 15 s a 5 min,
+  ver "Sincronização de referência, fila de lotes e idempotência"): o agendador decide quando tentar uma
+  nova rodada; a fila só entrega os itens cuja hora de tentar já passou.
 - **Rejeição de validação de um checklist pelo servidor**: como o servidor abre uma transação por
   checklist, um item inválido não derruba os irmãos válidos do mesmo lote; ele volta na lista
   `rejected` com `code` e `message` e não é gravado na tabela `checklists` do servidor. No
@@ -375,11 +460,15 @@ modos de preenchimento:
   `schema.settings.presentation` está ausente, vale `"sections"` ou quando a chave
   `app.uma_questao_por_tela` foi desligada na Central de controle. Mostra todas as questões
   alcançáveis da seção na mesma tela e salva a resposta no SQLite a cada toque, exibindo a hora do
-  salvamento (`SavedNote`).
+  salvamento (`SavedNote`). O topo traz a barra `ProgressBar` com o rótulo "Parte X de Y"
+  (`sectionPosition` em `apps/mobile/src/features/vistoria/progresso.ts`) e o rodapé fixo
+  (`ActionBar`) tem "Próxima seção" (na última, "Finalizar") e "Voltar". Ao tentar avançar com item
+  pendente, `sectionPendencies` marca os itens e `pendenciasTexto` escreve a frase do rodapé.
 - **Uma questão por tela** (`apps/mobile/app/vistoria/[id]/questao/[code].tsx`): ativado quando
   `schema.settings.presentation === "one_per_screen"` e a chave `app.uma_questao_por_tela` está
-  ligada (`apps/mobile/src/features/vistoria/flow.ts`). Exibe barra de progresso percentual, botões
-  "Anterior" e "Confirmar", intercepta o botão físico de voltar do Android para retornar à questão
+  ligada (`apps/mobile/src/features/vistoria/flow.ts`). Exibe barra de progresso com o rótulo
+  "Parte X de Y · Questão N de M" (`questionPosition`) e a porcentagem, botões "Anterior" e
+  "Confirmar" no rodapé fixo, intercepta o botão físico de voltar do Android para retornar à questão
   anterior do caminho e aplica auto-avanço após 100 ms (`AUTO_ADVANCE_DELAY_MS` em
   `apps/mobile/src/features/vistoria/choiceUi.ts`) em questões `single_choice` de até duas opções e
   em `dropdown`.
@@ -442,8 +531,12 @@ Os recursos de captura e finalização funcionam da seguinte forma no código:
 - **Fotos e guias de enquadramento** (`apps/mobile/app/vistoria/[id]/foto/[item].tsx` e
   `apps/mobile/src/features/vistoria/media.ts`): a foto tirada pela `CameraView` passa por
   `manipulateAsync` (`expo-image-manipulator`), que reduz o maior lado para no máximo 1600 pixels e
-  comprime com qualidade 0,8, gerando `image/webp` no Android e `image/jpeg` no iOS, embutida no
-  rascunho como URI `data:` em base64 (limite de 2 MiB, `MAX_IMAGE_BYTES`). Se a questão configurar
+  comprime com qualidade 0,8, gerando `image/webp` no Android e `image/jpeg` no iOS (os números 1600
+  e 0,8 estão escritos direto em `foto/[item].tsx`; são os mesmos de `IMAGE_LONG_EDGE_PX` e
+  `IMAGE_QUALITY` em `apps/mobile/src/lib/binary.ts`). A foto preparada fica só em memória, mostrada na
+  prévia "Conferir a foto": **Usar foto** a embute no rascunho como URI `data:` em base64 (limite de
+  2 MiB, `MAX_IMAGE_BYTES`, conferido por `appendMedia`) e volta para a questão; **Tirar outra** a
+  descarta sem guardar nada. Se a questão configurar
   `config.photo_guide` com um dos 14 valores de `PHOTO_GUIDES` (`key`, `document`,
   `light_spare_tire`, `heavy_spare_tire`, `heavy_front_cabin`, `light_front`, `heavy_right_cabin`,
   `heavy_left_cabin`, `light_right_side`, `light_left_side`, `heavy_trailer_bumper`, `light_tire`,
@@ -461,9 +554,13 @@ Os recursos de captura e finalização funcionam da seguinte forma no código:
   UUIDv7 e tem seu SHA-256 calculado.
 - **Anexos** (`pickAttachment` em `apps/mobile/src/lib/mediaFiles.ts`): abre `expo-document-picker`
   para questões `attachment`, aceitando documentos de até 15 MiB (`MAX_DOCUMENT_BYTES`: PDF, TXT,
-  CSV, XLS, XLSX, DOC, DOCX, XML, JSON, ZIP) e imagens JPEG ou WebP de até 2 MiB. Se o usuário
-  selecionar uma imagem PNG ou uma imagem maior que 2 MiB, o aplicativo a converte para JPEG com
-  compressão 0,7 antes de validar o tamanho e copiá-la para a pasta `media`.
+  CSV, XLS, XLSX, DOC, DOCX, XML, JSON, ZIP) e imagens JPEG ou WebP de até 2 MiB. Para imagens, `planImageCompression`
+  (`apps/mobile/src/lib/binary.ts`) decide se recomprime: sim quando o arquivo é PNG, quando o lado
+  maior passa de 1600 px (`IMAGE_LONG_EDGE_PX`, e então redimensiona esse lado para 1600) ou quando passa
+  de 700 KiB (`IMAGE_RECOMPRESS_ABOVE_BYTES`). `pickAttachment` converte para JPEG com qualidade 0,8
+  (`IMAGE_QUALITY`) e, se o resultado ainda passar de 2 MiB, tenta de novo com 0,55
+  (`IMAGE_QUALITY_RETRY`), antes de validar o tipo e copiar o arquivo para a pasta `media`. Teste:
+  `apps/mobile/test/m4-image-plan.test.ts`.
 - **Assinaturas** (`apps/mobile/app/vistoria/[id]/assinatura/[item].tsx` e
   `apps/mobile/app/vistoria/[id]/finalizar.tsx`): ambas usam `react-native-signature-canvas` (que
   renderiza um quadro HTML num `react-native-webview`) e geram `data:image/png;base64,...` de até 2
@@ -494,6 +591,76 @@ Os recursos de captura e finalização funcionam da seguinte forma no código:
   `COMMIT`. Além disso, uma vez por abertura do aplicativo, `limparMidiaOrfa` varre a pasta `media`
   e apaga arquivos sem referência no banco cuja última modificação tenha mais de 24 horas
   (`ORPHAN_GRACE_MS`).
+
+## Aparência: cores, empresa, componentes e ícones
+
+### Cores: tokens em oklch convertidos para o React Native
+
+`apps/mobile/src/ui/tokens.ts` guarda as cores dos temas claro e escuro (`tokens.light` e
+`tokens.dark`) como textos em oklch, por exemplo `"oklch(0.985 0.002 255)"`, copiados de
+`packages/ui/src/tokens.css` (o aplicativo não importa o pacote `packages/ui`; a cópia é mantida à
+mão). O React Native 0.86 não entende oklch: com a cor nesse formato o estilo era ignorado e o
+aplicativo saía quase sem cor. Por isso `apps/mobile/src/ui/color.ts` converte antes de usar:
+
+- `oklchToRn` troca `oklch(L C h)` por `#rrggbb` (ou `rgba(r, g, b, a)` quando há transparência).
+  Textos em outros formatos passam sem mudar;
+- `toRnPalette` aplica a conversão a um conjunto inteiro de tokens (números, como o raio, ficam como
+  estão).
+
+`apps/mobile/src/ui/theme.ts` expõe os ganchos que as telas usam: `useThemeMode` (segue o modo claro
+ou escuro do celular), `useColors` (paleta já convertida), `useSurfaceTint` (cor de destaque da barra de
+abas) e `useCompanyName`. O contraste dos pares de cor continua conferido por
+`apps/mobile/src/ui/contrast.ts` (mínimo 4,5:1 para texto, `MIN_TEXT_CONTRAST`). Testes:
+`apps/mobile/test/color.test.ts` e `apps/mobile/test/contrast.test.ts`.
+
+### Cor e nome da empresa
+
+No login, `GET /v1/bootstrap` já devolve a marca da empresa ativa (`active_tenant.branding`, com
+`name`, `primary_oklch` e `primary_dark_oklch`). `login` em `apps/mobile/src/api/session.ts` limpa esses
+campos com `normalizeBranding` e os grava na sessão (`branding` e `tenantName` em `StoredSession`, no
+cofre do aparelho), então a cor aparece também com o aplicativo aberto sem internet.
+`persistSession` e `restoreSession` publicam a marca no estado global (`setBrand` em
+`apps/mobile/src/store/app.ts`); `useColors` lê `state.branding ?? state.session?.branding`.
+
+`apps/mobile/src/ui/brand-color.ts` tem a regra, sem depender do React Native:
+
+- `normalizeOklch` só aceita cor opaca no formato `oklch(L C H)`; qualquer outra coisa é ignorada;
+- `resolveBrandOklch` escolhe `primary_dark_oklch` no tema escuro (cai para `primary_oklch` se faltar)
+  e `primary_oklch` no claro; sem cor válida devolve nada e o aplicativo usa a cor do HyperFleet;
+- `pickPrimaryForeground` escolhe o texto que fica sobre a cor da empresa: o do tema se alcançar 4,5:1
+  e, se nenhum alcançar, branco ou preto puro, o de maior contraste;
+- `resolveThemeColors` troca `primary`, `primaryForeground`, `ring` e as chaves `sidebar*`
+  equivalentes pela cor da empresa já convertida;
+- `resolveSurfaceTint` usa a cor da empresa como destaque da aba ativa só se tiver contraste de
+  pelo menos 3:1 sobre `card`; senão, volta ao destaque padrão do tema;
+- `companyName` prefere `branding.name` e cai para o nome da empresa (`tenantName`).
+
+Testes: `apps/mobile/test/ui-brand-color.test.ts`.
+
+### Componentes, ícones e símbolo
+
+`apps/mobile/src/ui/components.tsx` reúne os componentes que as telas usam. Eles leem as cores de
+`useColors` e as medidas de `tokens` (espaços e tamanhos de letra): `Screen` (com rodapé fixo
+opcional), `Header`, `Button`, `Field`, `Card`, `StatusChip`, `Badge`, `Section`, `ActionBar`
+(rodapé fixo com a ação principal e ações secundárias), `ProgressBar`, `ListItem`, `EmptyState`,
+`OfflineBanner`, `Message`, `SavedNote`, `PermissionNotice` e `Divider`. As regras visuais puras
+ficam em `apps/mobile/src/ui/variants.ts`:
+
+- `Button` tem as variantes `primary`, `secondary`, `danger` e `ghost` (`ButtonVariant`), ícone opcional
+  à esquerda ou à direita e altura mínima de 48 (`BUTTON_MIN_HEIGHT`), 56 na ação principal
+  (`BUTTON_PRIMARY_HEIGHT`);
+- `StatusChip` combina cor, ícone e texto (`StatusChipTone`), para não depender só da cor;
+  `draftStatusTone` traduz a situação do checklist (`DraftStatus`) para a etiqueta;
+- `ProgressBar` usa `computeProgress`, que monta o rótulo "Parte X de Y" (vocabulário da plataforma
+  anterior) ou o texto passado por quem chamou, e o percentual.
+
+Ícones: `Icon` (`apps/mobile/src/ui/icons.tsx`) usa a família Ionicons do pacote
+`@expo/vector-icons`. Sem `label` o ícone é decorativo e some para o leitor de tela; com `label` ou
+`accessibilityLabel` ele é anunciado como imagem. `IconName` é o conjunto de nomes aceitos. A barra
+de abas (`apps/mobile/app/(tabs)/_layout.tsx`) usa ícone cheio na aba ativa e de contorno nas outras.
+O símbolo do HyperFleet é `BrandMark` (`apps/mobile/src/ui/brand.tsx`), desenhado com
+`react-native-svg` a partir de `apps/web/public/kxfleet-icon.svg`, nas cores do tema e da empresa;
+aparece no login, no PIN, no Início e na Conta. Testes: `apps/mobile/test/ui-variants.test.ts`.
 
 ## Permissões do aparelho e textos exibidos
 
@@ -557,6 +724,51 @@ ou se o banco falhar, todas as cinco funções permanecem ligadas.
 | `app.uma_questao_por_tela` | `usesOnePerScreen` | quando desligada, faz `fillRoute` abrir e retomar formulários `one_per_screen` pelo fluxo por seções (`apps/mobile/app/vistoria/[id]/secao/[n].tsx`) e usa o layout padrão na tela `apps/mobile/app/vistoria/[id]/finalizar.tsx`, preservando as respostas já salvas |
 | `app.replicar_por_placa` | `splitByPlatesEnabled` | quando desligada, `checklistsToGenerate` (`apps/mobile/src/features/vistoria/splitByPlates.ts`) ignora `settings.split_by_plates` e gera um único checklist na finalização |
 
+## Armadilhas do Expo 57 já resolvidas
+
+Três falhas apareceram nos primeiros testes em aparelho e já têm correção no código. Estão aqui
+para ninguém desfazer a correção sem saber o porquê. Cada uma tem teste automático.
+
+### A resposta do `expo/fetch` não é um `Response` global
+
+O Expo 57 troca o `fetch` global pelo `expo/fetch`, cuja resposta não é instância do `Response` global
+(o do React Native). O `openapi-fetch` recusa, com o erro "onResponse: must return new Response()",
+qualquer resposta devolvida por um middleware que não seja `instanceof Response`, inclusive a própria
+resposta original. O sintoma: todo login falhava depois de a senha ser aceita.
+
+- `apps/mobile/src/api/client.ts`: o middleware `onResponse` devolve `undefined` quando não muda nada
+  (o `openapi-fetch` segue com a resposta original). Só quando refaz o pedido depois de renovar o
+  token (resposta 401) ele devolve uma resposta nova.
+- `apps/mobile/src/api/response-compat.ts`: `toGlobalResponse` converte uma resposta com cara de
+  `Response` (status, cabeçalhos, `text()`) para o `Response` global. Respostas sem corpo (101, 204,
+  205, 304) ficam sem corpo.
+- Teste: `apps/mobile/test/response-compat.test.ts`.
+
+### `crypto.getRandomValues` não existe no React Native
+
+O Hermes (motor do React Native) não tem `crypto.getRandomValues`, e o Expo não o instala. A
+biblioteca `uuid` (versão 7, usada no PIN, nas vistorias, nas fotos e nas assinaturas) precisa dele e
+lança "crypto.getRandomValues() not supported". Foi o que travou **Salvar PIN** no aparelho.
+
+- `apps/mobile/src/lib/crypto-polyfill.ts`: `installCryptoPolyfill` instala, se ainda não existir,
+  um `getRandomValues` que usa o gerador seguro do `expo-crypto`. O módulo se executa ao ser importado.
+- `apps/mobile/app/_layout.tsx` importa esse módulo na primeira linha, antes de qualquer código que use
+  `uuid`; o comentário do módulo pede que ele seja importado primeiro.
+- Teste: `apps/mobile/test/crypto-polyfill.test.ts`.
+
+### Imports estáticos em vez de `import()`
+
+Carregar `expo-crypto` e `expo-file-system` com `import()` na hora de uso fazia o aplicativo recarregar
+sozinho no Expo Go ao tirar uma foto. O histórico do código registra só o sintoma e a correção, que
+foi importar no topo do arquivo:
+
+- `apps/mobile/src/lib/binary.ts`: `import { CryptoDigestAlgorithm, digest } from "expo-crypto"`
+  (o comentário no topo do arquivo registra o motivo);
+- `apps/mobile/src/lib/mediaFiles.ts` e `apps/mobile/src/sync/photoQueue.ts`: `expo-file-system`
+  importado no topo.
+
+Regra para quem mexer nesses arquivos: não volte a `await import("expo-...")` para módulos nativos.
+
 ## Como rodar em desenvolvimento e como construir os pacotes
 
 ### Desenvolvimento local e scripts do pacote
@@ -574,6 +786,40 @@ Os comandos abaixo rodam na raiz do monorepo (com `pnpm --filter mobile <script>
 | `test` | `vitest run` | executa a suíte de testes de `apps/mobile/test` em Node.js |
 | `build` | `expo export --platform android --output-dir dist/android && expo export --platform ios --output-dir dist/ios` | exporta apenas os bundles estáticos de JavaScript e recursos para Android e iOS (chamado por `pnpm build` e `task check`); **não gera instalador nativo** (`.apk`, `.aab` ou `.ipa`) |
 | `doctor` | `pnpm dlx expo-doctor` | diagnostica a configuração do projeto Expo e a compatibilidade das dependências |
+
+### Testar sem compilar o APK: servidor Metro na rede local e Expo Go
+
+Para ver uma mudança no celular sem esperar a compilação do instalador:
+
+1. O Expo do projeto é o 57 (`"expo": "~57.0.32"` em `apps/mobile/package.json`). Instale no celular o
+   **Expo Go da versão 57**, a mesma do projeto. O Expo Go que a loja oferece hoje é o 58, de outra
+   versão, então é preciso obter o 57 por fora da loja.
+2. Deixe o computador e o celular na mesma rede Wi-Fi.
+3. Dentro de `apps/mobile`, defina o endereço da API e suba o servidor Metro pela rede local:
+
+   ```sh
+   EXPO_PUBLIC_API_URL=https://<endereço da API> npx expo start --lan
+   ```
+
+   O ambiente publicado de demonstração usa o endereço escrito em `.github/workflows/build-apk.yml`.
+   No PowerShell, defina antes com `$env:EXPO_PUBLIC_API_URL = "..."`.
+4. No celular, abra o Expo Go e leia o QR que o Metro mostra no terminal.
+
+A variável precisa estar definida antes de subir o Metro: `apps/mobile/app.json` não tem a chave
+`extra`, então `apps/mobile/src/api/client.ts` lê `process.env.EXPO_PUBLIC_API_URL` na hora em que o
+Metro monta o pacote. Sem ela, o login falha com "Configure EXPO_PUBLIC_API_URL para conectar o app à
+API.". O que o Expo Go não consegue testar precisa do APK (ver abaixo).
+
+### APK de teste pelo GitHub
+
+`.github/workflows/build-apk.yml` gera um APK de Android de teste. Roda em `workflow_dispatch` e em
+envio ao ramo `feat/central-de-controle` que mude `apps/mobile/**` ou o próprio arquivo. Em uma máquina
+Linux do GitHub, ele instala as dependências (`pnpm install --frozen-lockfile`), gera o projeto Android
+(`expo prebuild --platform android`), compila com `./gradlew assembleRelease` para `arm64-v8a`,
+`armeabi-v7a` e `x86_64` (a última serve ao Android simulado) e guarda o APK como artefato
+`hyperfleet-apk`, por 14 dias. `EXPO_PUBLIC_API_URL` é fixada no próprio arquivo, apontando para o
+ambiente publicado de demonstração. O APK sai assinado com a chave de depuração do modelo do Expo:
+serve para teste, não para a loja. O arquivo foi escrito para não republicar o site.
 
 ### Perfis do EAS e automação no GitHub
 
@@ -638,54 +884,72 @@ com suporte a injeção de falhas (`failNext`) para provar o rollback de transa�
 | `apps/mobile/test/path.test.ts` | algoritmo de caminho alcançável (`reachableItems`) contra `packages/contracts/fixtures/reachable-cases.json` e salto de seções inteiras sem itens alcançáveis |
 | `apps/mobile/test/flow.test.ts` | navegação passo a passo no modo uma questão por tela, barra de progresso, layout de 2 botões, auto-avanço de 100 ms, pré-visualização e escolha de rota em `fillRoute` |
 | `apps/mobile/test/descartar.test.ts` | regras de `discardDecision`, preservação de arquivos compartilhados entre rascunhos/contas/fila, transação `discardDraft` no SQLite em memória, reabertura do recusado ao descartar a correção e limpeza de mídia órfã após 24 horas |
+| `apps/mobile/test/m2-telas.test.ts`, `apps/mobile/test/m3-progresso.test.ts` | lógica pura das telas de entrada, PIN, Início, Conta e do checklist redesenhado: guia do PIN, contagem regressiva do bloqueio, listas de rascunhos e histórico, "Parte X de Y", pendências da seção, resumo e texto do envio |
+| `apps/mobile/test/m4-sync-policy.test.ts`, `apps/mobile/test/m4-db-index.test.ts`, `apps/mobile/test/m4-image-plan.test.ts` | decisão entre referência completa, parcial ou nenhuma e espera crescente do agendador; índices e migração do banco na versão 3; plano de compressão das imagens anexadas |
+| `apps/mobile/test/login-error.test.ts`, `apps/mobile/test/response-compat.test.ts`, `apps/mobile/test/crypto-polyfill.test.ts` | mensagens do login por etapa e as duas armadilhas do Expo 57 (resposta do `expo/fetch` e `crypto.getRandomValues`) |
+| `apps/mobile/test/color.test.ts`, `apps/mobile/test/ui-brand-color.test.ts`, `apps/mobile/test/ui-variants.test.ts` | conversão de oklch para o React Native, cor da empresa com texto legível e regras visuais de botão, etiqueta e barra de progresso |
 | `apps/mobile/test/contrast.test.ts` | cálculo de luminância relativa e razão de contraste WCAG (>= 4,5:1) para os pares de cores dos temas claro e escuro de `apps/mobile/src/ui/tokens.ts` |
 
-### Roteiro ponta a ponta com Maestro (`apps/mobile/maestro`)
+### Roteiros no celular simulado: Maestro e GitHub
 
-A pasta `apps/mobile/maestro` contém um roteiro de interface escrito para a ferramenta Maestro:
+Os roteiros de interface usam o Maestro, que toca nos elementos pelo `testID` (por exemplo
+`login-submit`, `pin-input`, `start-inspection`, `plate-input`, `use-photo`, `submit-inspection`) ou pelo
+texto da tela. Mudar um desses nomes nas telas quebra o roteiro.
 
 - `apps/mobile/maestro/vistoria-offline.yaml`: aponta para o identificador de pacote
   `co.kxfleet.app` e lê seis variáveis de ambiente (`MAESTRO_EMAIL`, `MAESTRO_PASSWORD`,
   `MAESTRO_PLATE`, `MAESTRO_NOK_ANSWER_ID`, `MAESTRO_NOK_NOTE_ID`, `MAESTRO_NOK_PHOTO_ID`). O fluxo
   limpa o estado do aplicativo, faz login, cadastra o PIN `2468`, inicia uma vistoria buscando o
-  ativo pela placa, marca um item como Não OK com observação e captura de foto na câmera, chama o
-  script `apps/mobile/maestro/scripts/answer-ok.js` (que marca "OK" nos itens restantes e avança as
-  6 seções do formulário de demonstração), desenha a assinatura na tela, liga o modo avião via
-  `apps/mobile/maestro/scripts/airplane.sh`, toca em enviar, confere o texto `"Esperando para
-  enviar"`, desliga o modo avião e aguarda até 30 segundos pelo estado `"Enviado"` e pela presença
-  do registro no histórico.
+  ativo pela placa, marca um item como Não OK com observação, tira a foto na câmera e toca em **Usar
+  foto** na prévia, chama o script `apps/mobile/maestro/scripts/answer-ok.js` (que marca "OK" nos
+  itens restantes e avança as 6 seções do formulário de demonstração), faz o gesto da assinatura,
+  toca em "Confirmar", liga o modo avião via `apps/mobile/maestro/scripts/airplane.sh`, toca em enviar,
+  confere o texto "Esperando para enviar", desliga o modo avião e aguarda até 30 segundos por
+  "Enviado ✓" e pelo registro no histórico.
+- `apps/mobile/maestro/retomada-rascunho.yaml`: parte de uma conta que já tem sessão e PIN, responde
+  duas seções, confere que a tela mostra "Parte 3", fecha o aplicativo à força, abre de novo, entra com
+  o PIN, toca em "Continuar" no Início e confere que volta em "Parte 3".
 - `apps/mobile/maestro/scripts/airplane.sh`: script de shell que usa `adb shell` para ativar ou
   desativar `airplane_mode_on`, `svc wifi` e `svc data` num emulador ou aparelho Android.
+- `.github/maestro/smoke-login.yaml`: checagem curta do APK: entra, cria o PIN, chega ao Início,
+  busca a placa e abre o checklist do veículo, tirando capturas de tela em cada passo. Não envia
+  checklist.
+- `.github/workflows/smoke-apk.yml`: baixa o APK mais recente de `build-apk.yml`, sobe um Android 13
+  simulado (API 33, x86_64, perfil Pixel 6, com câmera simulada), instala o APK e roda
+  `smoke-login.yaml` contra o ambiente publicado, com as credenciais da conta de demonstração escritas
+  no próprio arquivo. Guarda capturas, relatório e o registro do Android (`logcat`) por 14 dias. Roda
+  em `workflow_dispatch` e em envio ao ramo `feat/central-de-controle` que mude
+  `.github/workflows/smoke-apk.yml` ou `.github/maestro/**`.
+- `.github/workflows/build-apk.yml`: gera o APK usado acima (ver "APK de teste pelo GitHub").
 
 ## Estado real e limites conhecidos
 
-O estado real do aplicativo em 18/11/2026 exige atenção antes de qualquer demonstração em celular ou
-entrega a cliente (ver também [08 — Publicação e operação](08-publicacao-e-operacao.md) e
-[10 — Pendências e riscos](10-pendencias-e-riscos.md)):
+O aplicativo foi redesenhado em 20/11/2026 (base visual, entrada e Início, fluxo do checklist e
+otimização). Estado depois disso (ver também [08 — Publicação e operação](08-publicacao-e-operacao.md)
+e [10 — Pendências e riscos](10-pendencias-e-riscos.md)):
 
-- **O aplicativo não foi instalado nem testado em aparelho físico ou emulador na fase final do
-  projeto, nem construído contra o ambiente publicado de demonstração.** O que foi executado foram a
-  verificação de tipos (`tsc --noEmit`), o linter, a exportação estática de bundles (`expo export`)
-  e a suíte de testes em Node.js com Vitest.
-- **Os roteiros Maestro em `apps/mobile/maestro` não foram executados.**
+- **Foi aberto em aparelho, mas a cobertura é parcial.** As correções de login, PIN, foto e cores
+  (ver "Armadilhas do Expo 57 já resolvidas") vieram de testes em aparelho com o Expo Go. Ficaram sem
+  teste em aparelho de verdade: a câmera com a prévia da foto ("Usar foto" e "Tirar outra"), o quadro
+  de assinatura, o envio depois de ficar sem internet e as notificações. Os roteiros do Maestro e a
+  checagem `smoke-apk` existem (ver "Roteiros no celular simulado: Maestro e GitHub"), mas o código
+  não mostra se já passaram completos. O que se sabe que roda é a verificação de tipos
+  (`tsc --noEmit`), o linter, a exportação de bundles (`expo export`) e a suíte do Vitest.
 - **Identificadores e nome do pacote**: em `apps/mobile/app.json`, o nome exibido ao usuário já é
   **HyperFleet** (`"name": "HyperFleet"`), mas o identificador do pacote no Android e no iOS
   continua sendo `co.kxfleet.app`, e tanto o `slug` quanto o esquema de links profundos (`scheme`)
   permanecem `kxfleet`. O banco SQLite local chama-se `kxfleet.db` e as chaves no
   `expo-secure-store` usam o prefixo `kxfleet.`.
-- **Cores em formato `oklch(...)` passadas ao React Native**: o arquivo
-  `apps/mobile/src/ui/tokens.ts` define todas as cores dos temas claro e escuro como strings CSS no
-  espaço `oklch(...)` (por exemplo `"oklch(0.985 0.002 250)"` e `"oklch(1 0 0 / 10%)"`), e
-  `apps/mobile/src/ui/components.tsx` repassa essas strings diretamente às propriedades de estilo
-  `backgroundColor`, `color` e `borderColor` do React Native. Como o aplicativo não foi aberto em
-  aparelho nem emulador, não foi conferido se o motor nativo de cores do React Native 0.86 no
-  Android e no iOS aceita strings `oklch(...)` ou se exige conversão prévia para hexadecimal/RGBA.
-- **Tokens duplicados e ausência da marca da empresa no aplicativo**: embora
-  `apps/mobile/package.json` declare dependência de `"ui": "workspace:*"`, nenhum arquivo de
-  `apps/mobile` importa `packages/ui/src/tokens.ts`. O aplicativo usa a cópia própria em
-  `apps/mobile/src/ui/tokens.ts` (com cor primária âmbar fixa) e ignora o objeto `branding` devolvido
-  por `GET /v1/bootstrap` (`apps/mobile/src/api/session.ts` lê de `/v1/bootstrap` apenas
-  `active_tenant.id`).
+- **Cores e marca da empresa**: o que antes era uma dúvida (o React Native aceitar `oklch(...)`) foi
+  resolvido: não aceita, e `apps/mobile/src/ui/color.ts` converte (ver "Aparência: cores, empresa,
+  componentes e ícones"). A cor da empresa vinda de `GET /v1/bootstrap` agora é usada. Continua
+  valendo que `apps/mobile/package.json` declara a dependência `"ui": "workspace:*"` e nenhum arquivo
+  de `apps/mobile` a importa: os tokens são uma cópia em `apps/mobile/src/ui/tokens.ts`, mantida à mão
+  junto de `packages/ui/src/tokens.css`.
+- **O botão da tela Início que se chama "Atualizar dados" pede só a referência parcial** (`"delta"`);
+  só o botão de mesmo nome na tela de identificar o veículo baixa a referência completa. Dentro de
+  5 minutos da última baixada o do Início só envia a fila. Quem espera "forçar a atualização" por
+  ele não a obtém (`apps/mobile/app/(tabs)/inicio.tsx` e `apps/mobile/app/vistoria/veiculo.tsx`).
 - **Avisos push dependem de serviços externos não configurados**: o aplicativo tem o código para
   pedir permissão e registrar o token Expo em `POST /v1/devices` (`apps/mobile/app/(tabs)/perfil.tsx`)
   e para receber o alerta e navegar para `/(tabs)/historico` ou `/vistoria/<id>/enviado`
