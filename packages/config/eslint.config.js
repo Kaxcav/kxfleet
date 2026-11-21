@@ -15,5 +15,5 @@ export default tseslint.config(
       ],
     },
   },
-  { ignores: ["**/dist/**", "**/gen/**", "**/.expo/**", "**/node_modules/**"] },
+  { ignores: ["**/dist/**", "**/dist-nuvem/**", "**/gen/**", "**/.expo/**", "**/node_modules/**"] },
 );
