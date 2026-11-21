@@ -11,7 +11,7 @@ import {
 import { useAccess } from "../../lib/access-projection";
 import { opsApi, type ModelAnalysisReport, type NCCategoryOption, type NlqResponse, type VisualAiModel } from "../../lib/ops-api";
 import { useBusinessContext } from "../shared/api";
-import { isModuleDisabledError } from "../shared/errors";
+import { friendlyError, isModuleDisabledError } from "../shared/errors";
 import { humanizeCode } from "../shared/labels";
 import { notify } from "../shared/notify";
 import { ErrorState, formatDateTime, formatNumber, PageSkeleton } from "../shared/states";
@@ -37,6 +37,7 @@ export function IaInspecaoPage() {
   const [report, setReport] = useState<ModelAnalysisReport | undefined>();
   const [nlqQuestion, setNlqQuestion] = useState("");
   const [nlqResult, setNlqResult] = useState<NlqResponse | undefined>();
+  const [nlqError, setNlqError] = useState("");
 
   const query = useQuery<ModelsData>({
     queryKey: ["ia-inspecao", tenantId],
@@ -69,8 +70,10 @@ export function IaInspecaoPage() {
 
   const askNlq = useMutation({
     mutationFn: (question: string) => opsApi.answerNlq(question),
+    onMutate: () => setNlqError(""),
     onSuccess: setNlqResult,
-    onError: (error) => notify.error(error, "Não foi possível responder a pergunta."),
+    // erro perto do campo e sem deixar na tela a resposta da pergunta anterior
+    onError: (error) => { setNlqResult(undefined); setNlqError(friendlyError(error, { fallback: "Não foi possível responder a pergunta." })); },
   });
 
   const hasModelsData = !modelsDisabled && Boolean(query.data);
@@ -130,9 +133,10 @@ export function IaInspecaoPage() {
       </CardHeader>
       <CardContent className="space-y-3">
         <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(event) => { event.preventDefault(); const question = nlqQuestion.trim(); if (question) askNlq.mutate(question); }}>
-          <input value={nlqQuestion} onChange={(event) => setNlqQuestion(event.target.value)} placeholder="Ex.: taxa de reprovação por filial nos últimos 30 dias" aria-label="Pergunta sobre os dados" className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm" />
+          <input value={nlqQuestion} onChange={(event) => setNlqQuestion(event.target.value)} placeholder="Ex.: taxa de reprovação por filial nos últimos 30 dias" aria-label="Pergunta sobre os dados" aria-invalid={nlqError ? true : undefined} aria-describedby={nlqError ? "nlq-erro" : undefined} className="flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm" />
           <Button type="submit" disabled={askNlq.isPending || nlqQuestion.trim().length === 0}>{askNlq.isPending ? "Consultando…" : "Perguntar"}</Button>
         </form>
+        {nlqError ? <p id="nlq-erro" role="alert" className="text-sm text-destructive">{nlqError}</p> : null}
         {nlqResult ? <div className="space-y-2">
           <p className="text-sm text-muted-foreground">Interpretado como <span className="font-medium text-foreground">{nlqResult.interpretation.metricLabel} {nlqResult.interpretation.dimensionLabel} ({nlqResult.interpretation.windowLabel})</span></p>
           <p className="text-sm">{nlqResult.answer}</p>
