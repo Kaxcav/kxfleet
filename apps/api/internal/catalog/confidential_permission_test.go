@@ -137,7 +137,7 @@ func TestConfidentialRevealPermissionByUser(t *testing.T) {
 
 	adminACookie, adminACSRF := loginWeb(t, env, fx.admin.email)
 	inspATok, inspADev := loginMobileToken(t, env, fx.inspector.email)
-	const cpfA = "123.456.789-01"
+	const cpfA = "matrícula 4471-A"
 	checklistAID := ingestConfidentialChecklist(t, env, adminACookie, adminACSRF, inspATok, inspADev, fx.unitA, nil, cpfA)
 	revealPathA := "/v1/checklists/" + checklistAID + "/items/cpf_motorista/reveal"
 	revealsListPathA := "/v1/checklists/" + checklistAID + "/reveals"
@@ -246,7 +246,7 @@ func TestConfidentialRevealPermissionByUser(t *testing.T) {
 	adminBCookie, adminBCSRF := loginWeb(t, env, fx.outsider.email)
 	inspBTok, inspBDev := loginMobileToken(t, env, fx.inspector.email)
 	tenantBHdr := map[string]string{"X-Tenant-Id": fx.tenantB.String()}
-	checklistBID := ingestConfidentialChecklist(t, env, adminBCookie, adminBCSRF, inspBTok, inspBDev, unitB, tenantBHdr, "987.654.321-09")
+	checklistBID := ingestConfidentialChecklist(t, env, adminBCookie, adminBCSRF, inspBTok, inspBDev, unitB, tenantBHdr, "matrícula 8820-B")
 
 	mgrHeadersB := webHdrs(mgrCookie, mgrCSRF)
 	mgrHeadersB["X-Tenant-Id"] = fx.tenantB.String()
