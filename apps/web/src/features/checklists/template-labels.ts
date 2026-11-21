@@ -32,7 +32,7 @@ export function headerEntries(schema: AnySchema | undefined, values: Record<stri
 }
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/webp"]);
-const VIDEO_TYPES = new Set(["video/mp4", "video/quicktime"]);
+const VIDEO_TYPES = new Set(["video/mp4", "video/quicktime", "video/webm"]);
 
 /** Tipos de documento aceitos em itens attachment (além do PDF) e o nome mostrado ao usuário. */
 const DOCUMENT_LABELS: Record<string, string> = {

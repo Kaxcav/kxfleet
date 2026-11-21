@@ -47,6 +47,7 @@ describe("mídia por tipo de conteúdo", () => {
     expect(mediaKind("image/webp")).toBe("image");
     expect(mediaKind("video/mp4")).toBe("video");
     expect(mediaKind("video/quicktime")).toBe("video");
+    expect(mediaKind("video/webm")).toBe("video");
     expect(mediaKind("application/pdf")).toBe("pdf");
     expect(mediaKind("image/png")).toBe("signature");
     expect(mediaKind("text/plain")).toBe("document");
