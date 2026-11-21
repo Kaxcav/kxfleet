@@ -201,7 +201,7 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
                           <div className="mt-1 flex flex-wrap items-center gap-2">
                             <Lock className="size-3.5 text-muted-foreground" aria-hidden="true" />
                             <span className="break-all font-mono text-xs">{protectedValue}</span>
-                            {revealed[item.item_code] === undefined ? <Button type="button" size="sm" variant="outline" onClick={() => setRevealTarget({ itemCode: item.item_code, kind: "dado" })}><Eye aria-hidden="true" />Mostrar dado</Button> : null}
+                            {revealed[item.item_code] === undefined || (hiddenFiles > 0 && !filesRevealed) ? <Button type="button" size="sm" variant="outline" onClick={() => setRevealTarget({ itemCode: item.item_code, kind: "dado" })}><Eye aria-hidden="true" />Mostrar dado</Button> : null}
                             {hiddenFiles > 0 && !filesRevealed ? <span className="text-xs text-muted-foreground">{hiddenCountLabel(hiddenFiles)}</span> : null}
                           </div>
                         ) : text ? <p className="mt-1 text-sm text-muted-foreground">{text}</p> : null}
