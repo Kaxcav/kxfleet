@@ -326,7 +326,8 @@ export function UsuariosPage() {
     queries: users.map((u) => ({
       queryKey: templateAccessKey(tenantId, u.user.id),
       queryFn: () => unwrap(api.GET("/users/{id}/template-access", { params: { path: { id: u.user.id } } })),
-      enabled: Boolean(tenantId) && fetchedUserIds.has(u.user.id) && (canReadTemplateAccess || u.user.id === currentUserId),
+      // convite pendente ainda não tem conta na empresa: o servidor responde 404 e o console acusa erro
+      enabled: Boolean(tenantId) && !u.user.invite_pending && fetchedUserIds.has(u.user.id) && (canReadTemplateAccess || u.user.id === currentUserId),
       staleTime: 60_000,
       retry: false,
       refetchOnWindowFocus: false,
