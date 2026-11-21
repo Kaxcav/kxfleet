@@ -33,13 +33,13 @@ for (const item of cases) test(`drill-down: ${item.title}`, async ({ page }) => 
     expect(url.searchParams.get(item.param[0])).toBe(item.param[1]);
     await filteredRequest;
   }
-  await expect(page.getByRole("heading", { name: item.path === "/checklists" ? "Checklists realizados" : "Não conformidades" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: item.path === "/checklists" ? "Checklists realizados" : "Não conformidades", level: 1, exact: true })).toBeVisible();
 });
 
 
 test("drill-down remove filtros de telas anteriores", async ({ page }) => {
   await mockApi(page);
-  await page.goto("/indicadores?vehicle_id=veiculo-antigo&status=open&severity=critical&result=rejected");
+  await page.goto("/indicadores?tab=vistorias&vehicle_id=veiculo-antigo&status=open&severity=critical&result=rejected");
   await page.getByRole("button", { name: "Detalhar Checklists no período", exact: true }).click();
   const url = new URL(page.url());
   expect(url.pathname).toBe("/checklists");

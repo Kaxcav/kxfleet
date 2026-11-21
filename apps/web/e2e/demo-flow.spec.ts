@@ -23,8 +23,8 @@ test("Início → não conformidade crítica → criar O.S. → abrir checklist 
   await page.getByRole("button", { name: "Criar O.S.", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Criar O.S.", exact: true }).click();
   await expect(page.getByText("O.S. criada para ABC1D23.")).toBeVisible();
-  await page.getByRole("button", { name: "Abrir checklist", exact: true }).click();
-  await expect(page).toHaveURL(/\/checklists\?.*vehicle_id=vehicle-e2e/);
+  await page.getByRole("link", { name: "Ver checklists de hoje" }).click();
+  await expect(page).toHaveURL(/\/checklists\?.*period=today/);
   // A lista abre o detalhe num painel lateral (não numa página nova).
   await page.getByRole("row", { name: /ABC1D23/ }).click();
   const panel = page.getByRole("dialog");

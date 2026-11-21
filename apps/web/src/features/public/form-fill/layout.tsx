@@ -42,9 +42,11 @@ export function MessageScreen({ title, message, tone = "neutral", action, role =
 }) {
   const Icon = TONE_ICON[tone];
   return <FillCard className="my-auto text-center">
-    <Icon className={`mx-auto size-14 ${tone === "ok" ? "text-status-ok" : "text-muted-foreground"}`} aria-hidden="true" />
-    <h1 role={role} className="mt-4 text-2xl font-semibold leading-tight">{title}</h1>
-    <p className="mx-auto mt-3 max-w-md whitespace-pre-line text-base leading-relaxed text-muted-foreground">{message}</p>
+    <div role={role}>
+      <Icon className={`mx-auto size-14 ${tone === "ok" ? "text-status-ok" : "text-muted-foreground"}`} aria-hidden="true" />
+      <h1 className="mt-4 text-2xl font-semibold leading-tight">{title}</h1>
+      <p className="mx-auto mt-3 max-w-md whitespace-pre-line text-base leading-relaxed text-muted-foreground">{message}</p>
+    </div>
     {action ? <div className="mt-6 flex justify-center">{action}</div> : null}
   </FillCard>;
 }

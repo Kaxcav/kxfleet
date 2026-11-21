@@ -63,7 +63,7 @@ test("terceiro responde o formulário por link: uma questão por tela, auto-avan
   await page.getByRole("radio", { name: "Não" }).click();
   await page.getByPlaceholder("Digite a resposta aqui").fill("Pastilha gasta");
   await page.getByRole("button", { name: "Confirmar resposta" }).click();
-  await expect(page.getByRole("heading", { name: "Formulário Finalizado" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confira e finalize o formulário" })).toBeVisible();
   await page.getByRole("button", { name: "Finalizar formulário" }).click();
   await expect(page.getByRole("heading", { name: "Formulário enviado com sucesso!" })).toBeVisible();
   expect(submitted).toMatchObject({ version_id: "ver-1", responder: { name: "João da Oficina" }, items: [

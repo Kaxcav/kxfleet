@@ -48,10 +48,10 @@ test("lista de checklists mostra uma página por vez e avança pelo cursor", asy
   });
   await page.goto("/checklists");
   await expect(page.getByText("ABC1D23", { exact: true })).toBeVisible();
-  await expect(page.getByText("Exibindo 1 - 1 (há mais)")).toBeVisible();
+  await expect(page.getByText("Exibindo 1 - 1 de mais de 1")).toBeVisible();
   await page.getByRole("button", { name: "Próxima página" }).click();
   await expect(page.getByText("XYZ9K88", { exact: true })).toBeVisible();
-  await expect(page.getByText("Exibindo 2 - 2")).toBeVisible();
+  await expect(page.getByText("Exibindo 2 - 2 de 2")).toBeVisible();
   await expect(page.getByRole("button", { name: "Próxima página" })).toBeDisabled();
 });
 
@@ -90,9 +90,9 @@ test("não conformidades carregam a próxima página sem truncar a tabela", asyn
     await route.fulfill({ json: { items: [{ id: cursor ? "nc-page-2" : "nc-page-1", checklist_id: "checklist-e2e", vehicle_id: "vehicle-e2e", vehicle_plate: "ABC1D23", item_code: cursor ? "luzes" : "freio_servico", severity: "critical", status: "open", created_at: "2026-11-05T11:08:00Z" }], next_cursor: cursor ? null : "page-2" } });
   });
   await page.goto("/nao-conformidades");
-  await page.getByRole("button", { name: "Carregar mais não conformidades" }).click();
+  await page.getByRole("button", { name: "Próxima página" }).click();
   await expect(page.getByRole("link", { name: "Luzes", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Carregar mais não conformidades" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Próxima página" })).toBeDisabled();
 });
 
 test("descarte em lote registra o motivo e atualiza a não conformidade", async ({ page }) => {
@@ -136,7 +136,7 @@ const accessibilityRoutes = [
 
 for (const route of accessibilityRoutes) test(`${route.path} não tem violações sérias de acessibilidade`, async ({ page }) => {
   await page.goto(route.path);
-  await page.getByRole("heading", { name: route.heading, exact: true }).waitFor();
+  await page.getByRole("heading", { name: route.heading, level: 1, exact: true }).waitFor();
   await expect(page.locator(".animate-route-enter")).toHaveCSS("opacity", "1");
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(result.violations.filter((violation) => violation.impact === "critical" || violation.impact === "serious")).toEqual([]);

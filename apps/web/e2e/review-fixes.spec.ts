@@ -60,11 +60,11 @@ test("seletor de filial altera os alertas efetivamente exibidos", async ({ page 
 });
 
 test("clique na segunda categoria usa o dado do gráfico e filtra a lista resultante", async ({ page }) => {
-  await page.goto("/indicadores");
+  await page.goto("/indicadores?tab=vistorias");
   const widget = page.locator('[data-widget="Checklists por filial"]');
   await widget.locator(".recharts-bar-rectangle").nth(1).click();
   await expect(page).toHaveURL(/unit_id=unit-betim/);
-  await expect(page.getByRole("heading", { name: "Checklists realizados" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Checklists realizados", level: 1 })).toBeVisible();
   await expect(page.getByText("XYZ9K88", { exact: true })).toBeVisible();
   await expect(page.getByText("ABC1D23", { exact: true })).toHaveCount(0);
 });
@@ -115,6 +115,7 @@ test("lote misto pede confirmação, informa o parcial e a repetição não reen
   // Resolver em lote pede confirmação antes de enviar qualquer coisa.
   await bar.getByRole("button", { name: "Resolver", exact: true }).click();
   expect(patches.size).toBe(0);
+  await page.getByRole("dialog").getByLabel("Como foi resolvida?").fill("Reparo concluído na oficina");
   await page.getByRole("dialog").getByRole("button", { name: "Marcar como resolvida" }).click();
   await expect(page.getByText(/1 não conformidade resolvida.*1 não foi alterada porque a situação atual não permite.*1 falhou; tente de novo/).last()).toBeVisible();
   expect(patches.get("nc-open")).toBe(1);
@@ -122,6 +123,7 @@ test("lote misto pede confirmação, informa o parcial e a repetição não reen
   expect(patches.has("nc-done")).toBe(false);
 
   await bar.getByRole("button", { name: "Resolver", exact: true }).click();
+  await page.getByRole("dialog").getByLabel("Como foi resolvida?").fill("Reparo concluído na oficina");
   await page.getByRole("dialog").getByRole("button", { name: "Marcar como resolvida" }).click();
   await expect(page.getByText(/1 falhou; tente de novo/).last()).toBeVisible();
   expect(patches.get("nc-open")).toBe(1);
@@ -143,7 +145,7 @@ test("contador visual não altera a live region a cada segundo", async ({ page }
 test("sino lista os alertas abertos e leva para a tela de alertas", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: /^Notificações/ }).click();
-  await page.getByRole("link", { name: "Ver todos os alertas" }).click();
-  await expect(page.getByRole("heading", { name: "Alertas" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("link", { name: "Ver todos os alertas" }).click();
+  await expect(page.getByRole("heading", { name: "Alertas", level: 1 })).toBeVisible();
   await expect(page.getByText("Nenhuma notificação nova nesta sessão.")).toHaveCount(0);
 });

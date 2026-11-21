@@ -17,7 +17,10 @@ export function bootstrap(tenant = tenantTransnorte) {
       { id: "unit-sbc", tenant_id: tenant.id, code: "SBC", name: "São Bernardo/SP", timezone: "America/Sao_Paulo", created_at: "2026-11-04T00:00:00Z" },
       { id: "unit-betim", tenant_id: tenant.id, code: "BTG", name: "Betim", timezone: "America/Sao_Paulo", created_at: "2026-11-04T00:00:00Z" },
     ],
-    permissions: ["read:*", "nc:manage", "work_orders:manage", "alerts:manage", "vehicles:block", "vehicles:unblock"], data_version: 1,
+    memberships: [
+      { id: "m-1", user_id: "user-1", role: "tenant_admin", scope_type: "tenant", scope_id: tenant.id, tenant_id: tenant.id, created_at: "2026-11-01T00:00:00Z" },
+    ],
+    permissions: ["*", "read:*", "nc:manage", "work_orders:manage", "alerts:manage", "vehicles:block", "vehicles:unblock"], data_version: 1,
   };
 }
 
@@ -46,6 +49,11 @@ function dashboardWidget(id: string) {
 }
 
 export async function mockApi(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const optOut = JSON.stringify({ optOut: true, records: {} });
+    window.localStorage.setItem("kxfleet:treinamento:v1:tenant-transnorte:user-1", optOut);
+    window.localStorage.setItem("kxfleet:treinamento:v1:tenant-logsul:user-1", optOut);
+  });
   let liveCount = 0;
   let currentNc = { ...nc };
   let currentAlert = { ...alert };
@@ -62,6 +70,13 @@ export async function mockApi(page: Page): Promise<void> {
     const tenant = url.searchParams.get("tenant") === tenantLogsul.id || route.request().headers()["x-tenant-id"] === tenantLogsul.id ? tenantLogsul : tenantTransnorte;
     await route.fulfill({ json: bootstrap(tenant) });
   });
+  await page.route("http://127.0.0.1:8080/v1/me/access**", async (route) => {
+    const tenantId = route.request().headers()["x-tenant-id"] === tenantLogsul.id ? tenantLogsul.id : tenantTransnorte.id;
+    await route.fulfill({ json: { tenant_id: tenantId, role: "tenant_admin", can_reveal_confidential: true, version: 1, modules: {} } });
+  });
+  await page.route("http://127.0.0.1:8080/v1/notifications**", async (route) => {
+    await route.fulfill({ json: { items: [], next_cursor: null } });
+  });
   await page.route("http://127.0.0.1:8080/v1/stream**", async (route) => { await route.fulfill({ status: 200, contentType: "text/event-stream", body: "id: 1\nevent: metrics.updated\ndata: {\"data_version\":1}\n\n" }); });
   await page.route("http://127.0.0.1:8080/v1/rum", async (route) => { await route.fulfill({ status: 202, body: "" }); });
   await page.route("http://127.0.0.1:8080/v1/auth/logout", async (route) => { await route.fulfill({ status: 204, body: "" }); });
@@ -74,6 +89,9 @@ export async function mockApi(page: Page): Promise<void> {
   });
   await page.route("http://127.0.0.1:8080/v1/checklists**", async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/checklists/series")) {
+      return route.fulfill({ json: { points: [] } });
+    }
     if (url.pathname.endsWith("/checklists/checklist-e2e")) {
       const logsul = route.request().headers()["x-tenant-id"] === tenantLogsul.id;
       return route.fulfill({ json: logsul ? logsulDetail : detail });
@@ -104,9 +122,8 @@ export async function mockApi(page: Page): Promise<void> {
     if (route.request().headers()["x-tenant-id"] === tenantLogsul.id) return route.fulfill({ json: { items: [], next_cursor: null } });
     const status = url.searchParams.get("status");
     const severity = url.searchParams.get("severity");
-    const from = url.searchParams.get("from");
     const to = url.searchParams.get("to");
-    const items = [currentNc].filter((item) => (!status || item.status === status) && (!severity || item.severity === severity) && (!from || (item.completed_at ?? "") >= from) && (!to || (item.completed_at ?? "") < to));
+    const items = [currentNc].filter((item) => (!status || item.status === status) && (!severity || item.severity === severity) && (!to || (item.completed_at ?? "") < to));
     return route.fulfill({ json: { items, next_cursor: null } });
   });
   await page.route("http://127.0.0.1:8080/v1/alerts**", async (route) => {
@@ -126,7 +143,7 @@ export async function mockApi(page: Page): Promise<void> {
     if (url.pathname !== "/v1/alert-rules") return route.fulfill({ json: rules[0] });
     return route.fulfill({ json: { items: rules, next_cursor: null } });
   });
-  const templateMock = { id: "template-e2e", tenant_id: "tenant-transnorte", name: "Checklist Pré-Viagem", kind: "pre_trip", status: "published", active_version: 1, latest_version: 1, created_at: "2026-11-01T00:00:00Z", updated_at: "2026-11-04T00:00:00Z" };
+  const templateMock = { id: "template-e2e", tenant_id: "tenant-transnorte", name: "Checklist Pré-Viagem", kind: "pre_trip", status: "active", current_version: 1, active_version: 1, latest_version: 1, created_at: "2026-11-01T00:00:00Z", updated_at: "2026-11-04T00:00:00Z" };
   const templateVersionMock = { id: "template-v1", template_id: "template-e2e", version: 1, status: "draft", schema: { sections: [{ code: "seguranca", label: "Segurança", items: [{ code: "freio_servico", label: "Freio de serviço", type: "ok_nok_na", required: true, severity: "critical", photo_required_on_nok: true, blocks_vehicle_on_nok: false, nc_category_code: "freios" }] }] }, created_at: "2026-11-01T00:00:00Z", published_at: null };
   await page.route("http://127.0.0.1:8080/v1/units**", async (route) => {
     const units = bootstrap(tenantTransnorte).units;
@@ -134,21 +151,29 @@ export async function mockApi(page: Page): Promise<void> {
     return route.fulfill({ json: { items: units, next_cursor: null } });
   });
   await page.route("http://127.0.0.1:8080/v1/users**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/template-access")) {
+      return route.fulfill({ json: { user_id: "user-1", mode: "all_templates", template_ids: [] } });
+    }
     const userItem = { user: bootstrap(tenantTransnorte).user, memberships: [{ id: "m-1", user_id: "user-1", role: "tenant_admin", scope_type: "tenant", scope_id: tenantTransnorte.id, tenant_id: tenantTransnorte.id, created_at: "2026-11-01T00:00:00Z" }] };
     if (route.request().method() !== "GET") return route.fulfill({ status: 200, json: userItem });
     return route.fulfill({ json: { items: [userItem], next_cursor: null } });
   });
   await page.route("http://127.0.0.1:8080/v1/templates**", async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.includes("/versions")) return route.fulfill({ status: route.request().method() === "POST" ? 201 : 200, json: templateVersionMock });
+    if (url.pathname.includes("/versions")) {
+      if (route.request().method() === "GET") return route.fulfill({ json: { items: [templateVersionMock] } });
+      return route.fulfill({ status: route.request().method() === "POST" ? 201 : 200, json: templateVersionMock });
+    }
     if (route.request().method() === "POST") return route.fulfill({ status: 201, json: templateMock });
+    if (url.pathname.endsWith("/templates/template-e2e")) return route.fulfill({ json: templateMock });
     return route.fulfill({ json: { items: [templateMock], next_cursor: null } });
   });
   await page.route("http://127.0.0.1:8080/v1/sync/reference**", async (route) => {
-    return route.fulfill({ json: { units: bootstrap(tenantTransnorte).units, vehicles: [currentVehicle], templates: [{ template: templateMock, active_version: { ...templateVersionMock, status: "published" } }], nc_categories: [{ id: "cat-freios", tenant_id: tenantTransnorte.id, code: "freios", name: "Freios", default_severity: "critical" }], data_version: 1 } });
+    return route.fulfill({ json: { units: bootstrap(tenantTransnorte).units, vehicles: [currentVehicle], templates: [{ template: templateMock, active_version: { ...templateVersionMock, status: "published" }, versions: [{ ...templateVersionMock, status: "published" }] }], nc_categories: [{ id: "cat-freios", tenant_id: tenantTransnorte.id, code: "freios", name: "Freios", default_severity: "critical" }], data_version: 1 } });
   });
   await page.route("http://127.0.0.1:8080/v1/nc-categories**", async (route) => {
-    return route.fulfill({ json: { items: [{ id: "cat-freios", tenant_id: tenantTransnorte.id, code: "freios", name: "Freios", default_severity: "critical" }] } });
+    return route.fulfill({ json: { items: [{ id: "cat-freios", tenant_id: tenantTransnorte.id, code: "freios", name: "Freios", label: "Freios", default_severity: "critical" }] } });
   });
   await page.route("http://127.0.0.1:8080/v1/tenant**", async (route) => {
     const url = new URL(route.request().url());
@@ -163,8 +188,111 @@ export async function mockApi(page: Page): Promise<void> {
   await page.route("http://127.0.0.1:8080/v1/audit-log**", async (route) => {
     return route.fulfill({ json: { items: [{ id: 1, tenant_id: tenantTransnorte.id, actor_user_id: "user-1", actor_type: "user", action: "vehicle.blocked", target_type: "vehicle", target_id: vehicle.id, diff: { status: "blocked" }, ip: "127.0.0.1", user_agent: "Playwright", occurred_at: "2026-11-05T11:09:00Z" }], next_cursor: null } });
   });
+  const serviceOrderMock = {
+    id: "os-e2e",
+    code: "OS-0001",
+    vehicle_id: "vehicle-e2e",
+    vehicle_plate: "ABC1D23",
+    unit_id: "unit-sbc",
+    unit_name: "São Bernardo/SP",
+    title: "Revisar freio de serviço",
+    description: "Freio de serviço com pedal baixo",
+    kind: "corrective",
+    origin: "internal",
+    step: "open",
+    criticality: "high",
+    complexity: "medium",
+    sos: false,
+    started_at: "2026-11-05T11:10:00Z",
+    created_at: "2026-11-05T11:10:00Z",
+    sla_hours: 24,
+    elapsed_hours: 1,
+    overdue: false,
+    odometer_km: 412880,
+    estimated_cost: 0,
+    actual_cost: 0,
+    parts_cost: 0,
+    labor_cost: 0,
+    service_center_id: "",
+    service_center_name: "",
+    responsible_id: "user-1",
+    responsible_name: "Admin Hypercloud",
+    executor_id: "",
+    executor_name: "",
+    nc_id: "nc-e2e",
+    checklist_id: "checklist-e2e",
+    appointments_total: 1,
+    appointments_open: 1,
+    appointments: [],
+    categories: ["Freios"],
+    chat_messages: [],
+  };
   await page.route("http://127.0.0.1:8080/v1/ops/**", async (route) => {
-    return route.fulfill({ status: 200, json: { __use_fallback: true } });
+    const url = new URL(route.request().url());
+    const logsul = route.request().headers()["x-tenant-id"] === tenantLogsul.id;
+    if (url.pathname.endsWith("/ops/registries")) {
+      return route.fulfill({ json: { drivers: [], service_centers: [], distributors: [], custom_fields: [], comm_templates: [], uploads: [], ml_models: [] } });
+    }
+    if (url.pathname.includes("/ops/boards")) {
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              id: "gestao-diaria",
+              name: "Manutenção",
+              kind: "maintenance",
+              description: "Quadro de manutenção",
+              position: 1,
+              is_default: true,
+              columns: [
+                { id: "col-open", key: "open", title: "Aberta", kind: "triage", position: 1, sla_minutes: 120, wip_limit: null },
+                { id: "col-progress", key: "in_progress", title: "Em execução", kind: "work", position: 2, sla_minutes: 240, wip_limit: null },
+                { id: "col-done", key: "completed", title: "Concluída", kind: "done", position: 3, sla_minutes: null, wip_limit: null },
+              ],
+              cards: [],
+            },
+          ],
+          offenders: [],
+          labels: [],
+          members: [],
+          deadline_rule: { sla_near_percent: 80, due_near_percent: 80 },
+        },
+      });
+    }
+    if (url.pathname.includes("/ops/service-orders")) {
+      return route.fulfill({ json: { items: logsul ? [] : [serviceOrderMock], service_centers: [] } });
+    }
+    if (url.pathname.includes("/ops/parts-catalog/requests") || url.pathname.includes("/ops/part-lists") || url.pathname.includes("/ops/distributors")) {
+      return route.fulfill({ json: { items: [] } });
+    }
+    if (url.pathname.endsWith("/ops/parts")) {
+      return route.fulfill({ json: { catalog: [], requests: [] } });
+    }
+    if (url.pathname.endsWith("/ops/stock/inventory")) {
+      return route.fulfill({ json: { items: [] } });
+    }
+    if (url.pathname.endsWith("/ops/stock/lookups")) {
+      return route.fulfill({ json: { units: bootstrap(tenantTransnorte).units.map((u) => ({ id: u.id, name: u.name })), parts: [], service_orders: [] } });
+    }
+    if (url.pathname.endsWith("/ops/stock/kanban")) {
+      return route.fulfill({ json: { requests: [] } });
+    }
+    if (url.pathname.includes("/ops/stock/movements")) {
+      return route.fulfill({ json: { movements: [] } });
+    }
+    if (url.pathname.includes("/ops/org")) {
+      return route.fulfill({ json: { companies: [], departments: [], sectors: [] } });
+    }
+    if (url.pathname.endsWith("/ops/setup/os/levels")) {
+      return route.fulfill({ json: { criticalities: [], complexities: [] } });
+    }
+    if (url.pathname.includes("/ops/setup/")) {
+      return route.fulfill({ json: { items: [] } });
+    }
+    if (url.pathname.endsWith("/ops/bi/aggregate")) {
+      return route.fulfill({ json: { dataPoints: [] } });
+    }
+    return route.fulfill({ status: 200, json: { items: [] } });
   });
   await page.route("http://127.0.0.1:8080/v1/public/ext/**", async (route) => {
     return route.fulfill({ status: 200, json: { __use_fallback: true } });

@@ -49,7 +49,7 @@ for (const route of routes) test(`rota ${route.path} sem erro de console`, async
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   await page.goto(route.path);
-  await expect(page.getByRole("heading", { name: route.heading, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: route.heading, level: 1, exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Em construção" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
