@@ -1,11 +1,14 @@
 package identity
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
 	"net"
+	"net/http"
 
 	genapi "kxfleet/api/internal/gen/api"
 	"kxfleet/api/internal/platform/httpx"
@@ -285,6 +288,22 @@ func (h *Handlers) AcceptInvite(ctx context.Context, request genapi.AcceptInvite
 
 
 
+type bootstrap200Response struct {
+	genapi.Bootstrap
+	CanRevealConfidential bool `json:"can_reveal_confidential"`
+}
+
+func (response bootstrap200Response) VisitBootstrapResponse(w http.ResponseWriter) error {
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // Bootstrap — quem é, em qual tenant, com quais permissões.
 func (h *Handlers) Bootstrap(ctx context.Context, request genapi.BootstrapRequestObject) (genapi.BootstrapResponseObject, error) {
 	p, ok := httpx.PrincipalFrom(ctx)
@@ -302,7 +321,10 @@ func (h *Handlers) Bootstrap(ctx context.Context, request genapi.BootstrapReques
 		}
 		return nil, fmt.Errorf("handler bootstrap: %w", err)
 	}
-	return genapi.Bootstrap200JSONResponse(*b), nil
+	return bootstrap200Response{
+		Bootstrap:             *b,
+		CanRevealConfidential: p.CanRevealConfidential(),
+	}, nil
 }
 
 // RegisterDevice — cria/atualiza device (push token).

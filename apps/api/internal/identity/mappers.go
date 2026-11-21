@@ -261,3 +261,27 @@ func derivePermissions(memberships []dbgen.Membership, activeTenantID uuid.UUID)
 	}
 	return perms
 }
+
+// derivePermissionsWithConfidential acrescenta "lgpd:reveal_confidential" às
+// permissões derivadas quando a pessoa tem a permissão "Ver dados protegidos"
+// na empresa ativa (e ainda não tem o curinga "*" de administrador).
+func derivePermissionsWithConfidential(memberships []dbgen.Membership, activeTenantID uuid.UUID, revealConfidential bool) []string {
+	perms := derivePermissions(memberships, activeTenantID)
+	if !revealConfidential {
+		return perms
+	}
+	for _, perm := range perms {
+		if perm == "*" || perm == "lgpd:reveal_confidential" {
+			return perms
+		}
+	}
+	perms = append(perms, "lgpd:reveal_confidential")
+	for i := 0; i < len(perms); i++ {
+		for j := i + 1; j < len(perms); j++ {
+			if perms[j] < perms[i] {
+				perms[i], perms[j] = perms[j], perms[i]
+			}
+		}
+	}
+	return perms
+}

@@ -2,7 +2,7 @@
 
 Este capítulo explica como consultar as vistorias recebidas no HyperFleet, analisar fotos, local, assinatura e respostas de cada checklist, exportar relatórios e tratar as não conformidades geradas quando algum item do ativo é reprovado.
 
-Os perfis **condutor** e **vistoriador** apenas enviam checklists e não acessam estas telas no navegador. Os perfis **consulta**, **gestor** e **administrador** podem consultar todas as telas deste capítulo, mas ações de tratamento — como abrir ordem de serviço (O.S.), resolver ou descartar não conformidades — são exclusivas de **gestor** e **administrador**, e a revelação de dados sigilosos é exclusiva de **administrador**.
+Os perfis **condutor** e **vistoriador** apenas enviam checklists e não acessam estas telas no navegador. Os perfis **consulta**, **gestor** e **administrador** podem consultar todas as telas deste capítulo, mas ações de tratamento — como abrir ordem de serviço (O.S.), resolver ou descartar não conformidades — são exclusivas de **gestor** e **administrador**, e a revelação de dados sigilosos é permitida ao **administrador** e às pessoas com perfil **gestor** ou **consulta** que tenham recebido a permissão **Ver dados protegidos** na empresa.
 
 ---
 
@@ -97,7 +97,7 @@ O painel lateral organiza a vistoria nos seguintes blocos:
 
 #### Revelar um item protegido (sigiloso)
 
-Questões marcadas como sigilosas no formulário (como documentos pessoais ou informações sensíveis) aparecem ocultas no bloco **Respostas**, acompanhadas de um cadeado e do botão **Mostrar dado**. As fotos, os vídeos, os anexos e as assinaturas dessas questões também ficam ocultos. No lugar deles aparece o aviso "N arquivo(s) sigiloso(s)".
+Questões marcadas como sigilosas no formulário (como documentos pessoais ou informações sensíveis) aparecem ocultas no bloco **Respostas**, acompanhadas de um cadeado. As fotos, os vídeos, os anexos e as assinaturas dessas questões também ficam ocultos, mostrando no lugar o aviso "N arquivo(s) sigiloso(s)". Os botões **Mostrar dado** e **Mostrar arquivos** aparecem somente para quem pode revelar dados protegidos na empresa.
 
 1. Abra o detalhe do checklist e localize a resposta protegida no bloco **Respostas**.
 2. Clique em **Mostrar dado**. Se a questão tiver só arquivos, o botão se chama **Mostrar arquivos**. Questão sigilosa que só recebe foto, vídeo, anexo ou assinatura aparece no bloco **Vídeos, arquivos e assinaturas**, com o nome da questão.
@@ -105,7 +105,7 @@ Questões marcadas como sigilosas no formulário (como documentos pessoais ou in
 4. Clique em **Mostrar dado** (ou **Mostrar arquivos**). O conteúdo aparece na tela. O valor e os arquivos da mesma questão aparecem juntos, com um único motivo.
 5. Imagens e assinaturas aparecem em miniatura; clique para ampliar. Vídeos e anexos aparecem como link. Os arquivos ficam visíveis por 5 minutos. Depois disso, clique de novo para ver e informe um novo motivo.
 
-> **Atenção.** Somente usuários com perfil **administrador** conseguem revelar um dado protegido. Cada revelação grava automaticamente o nome do administrador, a data e o motivo informado em **Configurações → Histórico de ações**. Para arquivos, o registro guarda também quantos foram mostrados. No PDF gerado por **Ver checklist** e nas planilhas exportadas, os itens protegidos e os arquivos deles saem sempre ocultos.
+> **Atenção.** Conseguem revelar um dado protegido os usuários com perfil **administrador** e as pessoas com perfil **gestor** ou **consulta** que tenham recebido a permissão **Ver dados protegidos** na empresa (em **Configurações → Usuários**, ou pelo grupo do departamento ao entrar com login único da Microsoft). Para quem não tem essa permissão, os botões **Mostrar dado** e **Mostrar arquivos** não aparecem. Cada revelação grava automaticamente o nome de quem consultou, a data e o motivo informado em **Configurações → Histórico de ações**. Para arquivos, o registro guarda também quantos foram mostrados. No PDF gerado por **Ver checklist** e nas planilhas exportadas, os itens protegidos e os arquivos deles saem sempre ocultos.
 
 ---
 

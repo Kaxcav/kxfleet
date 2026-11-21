@@ -1,6 +1,7 @@
 package identity
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	genapi "kxfleet/api/internal/gen/api"
 	dbgen "kxfleet/api/internal/gen/db"
 	"kxfleet/api/internal/platform/auth"
 	kxdb "kxfleet/api/internal/platform/db"
@@ -114,6 +116,7 @@ func (s *Service) Authenticate(next http.Handler) http.Handler {
 
 			SessionCreatedAt: sessionAt,
 		}
+		var entraGroups []string
 		err := s.pools.WithRequestTx(ctx, kxdb.Scope{UserID: userID}, func(tx pgx.Tx) error {
 			q := dbgen.New(tx)
 			user, err := q.GetUser(ctx, userID)
@@ -123,6 +126,7 @@ func (s *Service) Authenticate(next http.Handler) http.Handler {
 			if user.Status != "active" {
 				return ErrUserNotActive
 			}
+			entraGroups = extractEntraGroups(user.Auth)
 			memberships, err := q.ListMembershipsByUser(ctx, userID)
 			if err != nil {
 				return fmt.Errorf("authn: memberships: %w", err)
@@ -171,8 +175,50 @@ func (s *Service) Authenticate(next http.Handler) http.Handler {
 			PartnerID: p.PartnerID,
 			UnitIDs:   unitIDs,
 		}
+		// A permissão por pessoa só vale para gestor e consulta: condutor e vistoriador (o aplicativo,
+		// que sincroniza o tempo todo) não pagam a consulta extra.
+		if activeTenant != uuid.Nil && !p.HasRole(genapi.MembershipRoleTenantAdmin) &&
+			p.HasRole(genapi.MembershipRoleManager, genapi.MembershipRoleViewer) {
+			canReveal, rerr := s.hasConfidentialAccess(ctx, p.Scope, activeTenant, p.UserID, entraGroups)
+			if rerr != nil {
+				slog.ErrorContext(ctx, "authn: verificar permissão de dados protegidos", "err", rerr)
+				httpx.Internal(w, r)
+				return
+			}
+			p.RevealConfidential = canReveal
+		}
 		next.ServeHTTP(w, r.WithContext(httpx.WithPrincipal(ctx, p)))
 	})
+}
+
+// hasConfidentialAccess verifica na empresa ativa se a pessoa recebeu a permissão
+// "Ver dados protegidos" (user_confidential_access) ou se entrou pelo login único
+// da Microsoft em grupo vinculado a departamento com can_reveal_confidential.
+func (s *Service) hasConfidentialAccess(ctx context.Context, scope kxdb.Scope, tenantID, userID uuid.UUID, entraGroups []string) (bool, error) {
+	var allowed bool
+	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `
+			select exists (
+				select 1
+				  from user_confidential_access
+				 where tenant_id = $1
+				   and user_id = $2
+				   and can_reveal_confidential = true
+			) or (
+				coalesce(array_length($3::text[], 1), 0) > 0
+				and exists (
+					select 1
+					  from departments d
+					 where d.tenant_id = $1
+					   and d.can_reveal_confidential = true
+					   and btrim(d.entra_group_name) <> ''
+					   and lower(btrim(d.entra_group_name)) = any($3::text[])
+				)
+			)`,
+			tenantID, userID, entraGroups,
+		).Scan(&allowed)
+	})
+	return allowed, err
 }
 
 // resolveActiveTenant aplica a regra de tenant ativo da Etapa 3.

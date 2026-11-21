@@ -24,7 +24,7 @@ func (s *Service) Bootstrap(ctx context.Context, p httpx.Principal) (*genapi.Boo
 	}
 	out := &genapi.Bootstrap{
 		CsrfToken:   p.CSRFToken,
-		Permissions: derivePermissions(p.Memberships, p.ActiveTenantID),
+		Permissions: derivePermissionsWithConfidential(p.Memberships, p.ActiveTenantID, p.RevealConfidential),
 		Tenants:     []genapi.TenantSummary{},
 		Units:       []genapi.Unit{},
 	}

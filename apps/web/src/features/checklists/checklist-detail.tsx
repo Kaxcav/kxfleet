@@ -19,6 +19,7 @@ import { ErrorState, formatDateTime } from "../shared/states";
 import { ANSWER_LABELS, checklistTitle, isProblem, itemLabel, orderItems, visibleItems } from "./checklist-answers";
 import { answerNumber, orMissing, shortCode } from "./checklist-list";
 import { ChecklistMap } from "./checklist-map";
+import { revealButtonsVisibility } from "./reveal-visibility";
 import { hiddenCount, hiddenCountLabel, hiddenOnlyGroups } from "./hidden-media";
 import { ItemMedia } from "./item-media";
 import { describeItemValue, partItemRows } from "./item-value";
@@ -51,7 +52,9 @@ export function useChecklistTitle(id: string): string {
 }
 
 export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailViewProps) {
-  const canPdf = useAccess().isEnabled(ACCESS_KEYS.laudoPdf);
+  const access = useAccess();
+  const canPdf = access.isEnabled(ACCESS_KEYS.laudoPdf);
+  const canReveal = access.canRevealConfidential;
   const { tenantId } = useBusinessContext();
   const [photoIndex, setPhotoIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -186,6 +189,13 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
                 const thumbs = itemPhotos.filter((photo) => mediaKind(photo.content_type) === "image");
                 const hiddenFiles = hiddenCount(data.hidden_media, item.item_code);
                 const filesRevealed = revealedFiles[item.item_code];
+                const { showRevealData, showRevealFiles } = revealButtonsVisibility({
+                  canReveal,
+                  confidential: Boolean(item.confidential),
+                  valueRevealed: revealed[item.item_code] !== undefined,
+                  hiddenFilesCount: hiddenFiles,
+                  filesRevealed: Boolean(filesRevealed),
+                });
                 return (
                   <li key={`${item.section_code}/${item.item_code}`} className={`py-3 ${isProblem(item) ? "bg-status-fail/5" : ""}`}>
                     <div className="flex items-start gap-3">
@@ -201,7 +211,7 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
                           <div className="mt-1 flex flex-wrap items-center gap-2">
                             <Lock className="size-3.5 text-muted-foreground" aria-hidden="true" />
                             <span className="break-all font-mono text-xs">{protectedValue}</span>
-                            {revealed[item.item_code] === undefined || (hiddenFiles > 0 && !filesRevealed) ? <Button type="button" size="sm" variant="outline" onClick={() => setRevealTarget({ itemCode: item.item_code, kind: "dado" })}><Eye aria-hidden="true" />Mostrar dado</Button> : null}
+                            {showRevealData ? <Button type="button" size="sm" variant="outline" onClick={() => setRevealTarget({ itemCode: item.item_code, kind: "dado" })}><Eye aria-hidden="true" />Mostrar dado</Button> : null}
                             {hiddenFiles > 0 && !filesRevealed ? <span className="text-xs text-muted-foreground">{hiddenCountLabel(hiddenFiles)}</span> : null}
                           </div>
                         ) : text ? <p className="mt-1 text-sm text-muted-foreground">{text}</p> : null}
@@ -209,7 +219,7 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
                           <div className="mt-1 flex flex-wrap items-center gap-2">
                             <Lock className="size-3.5 text-muted-foreground" aria-hidden="true" />
                             <span className="text-xs text-muted-foreground">{hiddenCountLabel(hiddenFiles)}</span>
-                            <Button type="button" size="sm" variant="outline" onClick={() => setRevealTarget({ itemCode: item.item_code, kind: "arquivos" })}><Eye aria-hidden="true" />Mostrar arquivos</Button>
+                            {showRevealFiles ? <Button type="button" size="sm" variant="outline" onClick={() => setRevealTarget({ itemCode: item.item_code, kind: "arquivos" })}><Eye aria-hidden="true" />Mostrar arquivos</Button> : null}
                           </div>
                         ) : null}
                         {filesRevealed ? <RevealedFiles files={filesRevealed} label={itemLabel(item, def)} /> : null}
@@ -252,7 +262,13 @@ export function ChecklistDetailView({ id, layout, onPrevious, onNext }: DetailVi
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       <Lock className="size-3.5 text-muted-foreground" aria-hidden="true" />
                       <span className="text-xs text-muted-foreground">{hiddenCountLabel(group.count)}</span>
-                      <Button type="button" size="sm" variant="outline" onClick={() => setRevealTarget({ itemCode: group.code, kind: "arquivos" })}><Eye aria-hidden="true" />Mostrar arquivos</Button>
+                      {revealButtonsVisibility({
+                        canReveal,
+                        confidential: false,
+                        valueRevealed: false,
+                        hiddenFilesCount: group.count,
+                        filesRevealed: false,
+                      }).showRevealFiles ? <Button type="button" size="sm" variant="outline" onClick={() => setRevealTarget({ itemCode: group.code, kind: "arquivos" })}><Eye aria-hidden="true" />Mostrar arquivos</Button> : null}
                     </div>
                   )}
                 </li>

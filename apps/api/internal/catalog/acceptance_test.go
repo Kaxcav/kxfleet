@@ -36,6 +36,7 @@ import (
 
 	kxdb "kxfleet/api/db"
 	"kxfleet/api/internal/catalog"
+	"kxfleet/api/internal/checklist"
 	"kxfleet/api/internal/identity"
 	"kxfleet/api/internal/platform/auth"
 	"kxfleet/api/internal/platform/db"
@@ -93,6 +94,7 @@ type testEnv struct {
 	server  *httptest.Server
 	mailer  *fakeMailQueue
 	baseURL string
+	rdb     *redis.Client
 }
 
 func newTestEnv(t *testing.T) *testEnv {
@@ -164,25 +166,35 @@ func newTestEnv(t *testing.T) *testEnv {
 		MailQueue: mailer,
 		Cfg:       identity.Config{WebOrigin: testWebOrigin, DemoMode: true},
 	})
+	s3Client := kxs3.New(kxs3.Config{
+		Endpoint:  "http://localhost:9000", // presign é local; sem rede
+		Bucket:    "kxfleet-test",
+		AccessKey: "test",
+		SecretKey: "test-secret",
+	})
 	catSvc := catalog.NewService(catalog.Deps{
 		Pools:     pools,
 		MailQueue: mailer,
 		Sessions:  idSvc,
-		S3: kxs3.New(kxs3.Config{
-			Endpoint:  "http://localhost:9000", // presign é local; sem rede
-			Bucket:    "kxfleet-test",
-			AccessKey: "test",
-			SecretKey: "test-secret",
-		}),
-		FieldKey: mustDecodeKey(t),
-		Cfg:      catalog.Config{WebOrigin: testWebOrigin, DemoMode: true},
+		S3:        s3Client,
+		FieldKey:  mustDecodeKey(t),
+		Cfg:       catalog.Config{WebOrigin: testWebOrigin, DemoMode: true},
 	})
-	mux, err := identity.NewMux(idSvc, identity.MuxDeps{Catalog: catalog.NewAPI(catSvc)})
+	clSvc := checklist.NewService(checklist.Deps{
+		Pools:           pools,
+		S3:              s3Client,
+		FieldKey:        mustDecodeKey(t),
+		FieldKeyVersion: "k1",
+	})
+	mux, err := identity.NewMux(idSvc, identity.MuxDeps{
+		Catalog:   catalog.NewAPI(catSvc),
+		Checklist: checklist.NewAPI(clSvc),
+	})
 	require.NoError(t, err)
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 
-	return &testEnv{admin: admin, pools: pools, server: server, mailer: mailer, baseURL: server.URL}
+	return &testEnv{admin: admin, pools: pools, server: server, mailer: mailer, baseURL: server.URL, rdb: rdb}
 }
 
 func mustDecodeKey(t *testing.T) []byte {
@@ -345,6 +357,18 @@ func loginWeb(t *testing.T, env *testEnv, email string) (string, string) {
 	require.NoError(t, json.Unmarshal(r.body, &lr))
 	require.NotNil(t, lr.CsrfToken)
 	return cookieValue(t, r, "kx_session"), *lr.CsrfToken
+}
+
+// resetLoginLimits zera os contadores de tentativa de login (5 por minuto por endereço) para
+// testes que precisam entrar várias vezes seguidas.
+func resetLoginLimits(t *testing.T, env *testEnv) {
+	t.Helper()
+	ctx := context.Background()
+	keys, err := env.rdb.Keys(ctx, "rl:login:*").Result()
+	require.NoError(t, err)
+	if len(keys) > 0 {
+		require.NoError(t, env.rdb.Del(ctx, keys...).Err())
+	}
 }
 
 func webHdrs(cookie, csrf string) map[string]string {

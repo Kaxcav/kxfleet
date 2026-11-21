@@ -1577,6 +1577,8 @@ export interface components {
         UserWithMemberships: {
             user: components["schemas"]["User"];
             memberships: components["schemas"]["Membership"][];
+            /** @description Permissão explícita para ver dados protegidos na empresa ativa (gestor ou consulta) */
+            can_reveal_confidential?: boolean;
         };
         UserPage: {
             items: components["schemas"]["UserWithMemberships"][];
@@ -1601,6 +1603,8 @@ export interface components {
         };
         SetMembershipsRequest: {
             memberships: components["schemas"]["MembershipInput"][];
+            /** @description Concede ou retira a permissão de ver dados protegidos na empresa ativa (gestor ou consulta) */
+            can_reveal_confidential?: boolean;
         };
         DriverProfileInput: {
             /** @description Encriptado em AES-256-GCM antes de gravar (key_version da chave atual; default k1) */
@@ -1620,6 +1624,8 @@ export interface components {
             memberships?: components["schemas"]["Membership"][];
             /** @description Permissões derivadas de memberships (Parte 6.2) */
             permissions: string[];
+            /** @description Verdadeiro quando a pessoa pode revelar dados e arquivos protegidos na empresa ativa */
+            can_reveal_confidential?: boolean;
             /** Format: int64 */
             data_version: number;
         };

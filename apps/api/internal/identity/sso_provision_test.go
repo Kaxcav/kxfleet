@@ -86,3 +86,16 @@ func TestEmailDomainAllowed(t *testing.T) {
 		require.False(t, emailDomainAllowed("user@", allowed))
 	})
 }
+
+func TestNormalizeAndExtractEntraGroups(t *testing.T) {
+	require.Equal(t, []string{}, normalizeSSOGroups(nil))
+	require.Equal(t, []string{}, normalizeSSOGroups([]string{"  ", ""}))
+	require.Equal(t, []string{"grp-lgpd", "grp-frota"},
+		normalizeSSOGroups([]string{"  GRP-LGPD ", "grp-lgpd", "GRP-FROTA", ""}))
+
+	require.Equal(t, []string{}, extractEntraGroups(nil))
+	require.Equal(t, []string{}, extractEntraGroups([]byte(`{}`)))
+	require.Equal(t, []string{}, extractEntraGroups([]byte(`invalido`)))
+	require.Equal(t, []string{"grp-lgpd", "auditoria"},
+		extractEntraGroups([]byte(`{"entra_oid":"123","entra_groups":[" GRP-LGPD ","Auditoria","grp-lgpd"]}`)))
+}

@@ -3161,6 +3161,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Membership"
+        can_reveal_confidential:
+          type: boolean
+          description: Permissão explícita para ver dados protegidos na empresa ativa (gestor ou consulta)
     UserPage:
       type: object
       required: [items]
@@ -3212,6 +3215,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/MembershipInput"
+        can_reveal_confidential:
+          type: boolean
+          description: Concede ou retira a permissão de ver dados protegidos na empresa ativa (gestor ou consulta)
     DriverProfileInput:
       type: object
       properties:
@@ -3253,6 +3259,9 @@ components:
           items:
             type: string
           description: Permissões derivadas de memberships (Parte 6.2)
+        can_reveal_confidential:
+          type: boolean
+          description: Verdadeiro quando a pessoa pode revelar dados e arquivos protegidos na empresa ativa
         data_version:
           type: integer
           format: int64

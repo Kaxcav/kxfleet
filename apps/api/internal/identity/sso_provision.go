@@ -2,13 +2,16 @@ package identity
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	kxdb "kxfleet/api/internal/platform/db"
 	"kxfleet/api/internal/platform/oidc"
 )
 
@@ -75,6 +78,41 @@ func emailDomainAllowed(email string, domains []string) bool {
 	return false
 }
 
+// normalizeSSOGroups normaliza os grupos vindos do Entra ID (trim, minúsculas,
+// sem vazios e sem repetição) para comparação com departments.entra_group_name.
+func normalizeSSOGroups(groups []string) []string {
+	if len(groups) == 0 {
+		return []string{}
+	}
+	seen := make(map[string]struct{}, len(groups))
+	out := make([]string, 0, len(groups))
+	for _, g := range groups {
+		norm := strings.ToLower(strings.TrimSpace(g))
+		if norm == "" {
+			continue
+		}
+		if _, ok := seen[norm]; !ok {
+			seen[norm] = struct{}{}
+			out = append(out, norm)
+		}
+	}
+	return out
+}
+
+// extractEntraGroups lê a lista de grupos SSO gravada em users.auth->'entra_groups'.
+func extractEntraGroups(authJSON []byte) []string {
+	if len(authJSON) == 0 {
+		return []string{}
+	}
+	var payload struct {
+		EntraGroups []string `json:"entra_groups"`
+	}
+	if err := json.Unmarshal(authJSON, &payload); err != nil {
+		return []string{}
+	}
+	return normalizeSSOGroups(payload.EntraGroups)
+}
+
 // resolveOrProvision resolve usuário existente ou provisiona JIT via Entra ID com mapeamento grupo->papel.
 func (s *Service) resolveOrProvision(ctx context.Context, cfg *SSOConfig, claims *oidc.Claims) (uuid.UUID, error) {
 	roles := mapGroupsToRoles(claims.Groups, cfg.GroupRoleMap)
@@ -102,5 +140,14 @@ func (s *Service) resolveOrProvision(ctx context.Context, cfg *SSOConfig, claims
 		return uuid.Nil, ErrProvisionConflict
 	}
 
-	return uuid.UUID(uid.Bytes), nil
+	userID := uuid.UUID(uid.Bytes)
+	normGroups := normalizeSSOGroups(claims.Groups)
+	_ = s.pools.WithRequestTx(ctx, kxdb.Scope{TenantID: cfg.TenantID, UserID: userID}, func(tx pgx.Tx) error {
+		_, uerr := tx.Exec(ctx,
+			`update users set auth = jsonb_set(coalesce(auth, '{}'::jsonb), '{entra_groups}', to_jsonb($2::text[]), true), updated_at = now() where id = $1`,
+			userID, normGroups)
+		return uerr
+	})
+
+	return userID, nil
 }

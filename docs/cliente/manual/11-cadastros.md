@@ -85,7 +85,7 @@ Para cadastrar ou editar uma filial na visão **Filiais**:
 Para montar a hierarquia de **Empresas**, **Departamentos** e **Setores** na mesma tela:
 
 1. Clique em **Empresas (0)** no topo de **Filiais e setores**. No quadro **Nova empresa**, preencha **Nome da empresa** e **CNPJ** (com dígitos verificadores validados pelo sistema; clique em **Mais opções** se quiser informar **Nome fantasia (opcional)** e em **Menos opções** para recolher) e clique em **Adicionar empresa**.
-2. Clique em **Departamentos (0)**. No quadro **Novo departamento**, selecione a **Empresa**, preencha **Nome do departamento**, **Código do departamento**, **Grupo da Microsoft (opcional)** e **Gestor responsável**, marque ou desmarque **Permitir que este departamento veja dados protegidos (o acesso fica registrado)** e clique em **Criar departamento**. Os cartões criados indicam **Vê dados protegidos** ou **Só dados comuns**.
+2. Clique em **Departamentos (0)**. No quadro **Novo departamento**, selecione a **Empresa**, preencha **Nome do departamento**, **Código do departamento**, **Grupo da Microsoft (opcional)** e **Gestor responsável**, marque ou desmarque **Permitir ver dados protegidos a quem entrar pelo login único da Microsoft com o grupo deste departamento (o acesso fica registrado)** e clique em **Criar departamento**. Os cartões criados indicam **Vê dados protegidos** ou **Só dados comuns**. Essa marca do departamento vale para quem entrar pelo login único da Microsoft com o grupo informado no campo **Grupo da Microsoft**, quando o login único estiver ligado na empresa; para liberar uma pessoa específica sem login único, dê a permissão em **Configurações → Usuários**.
 3. Clique em **Setores (0)**. No quadro **Novo setor**, escolha o **Departamento**, preencha **Nome do setor** e **Código do setor**, selecione a **Filial** e a **Prioridade do setor** (**Alta**, com prazo de 15 minutos, ou **Média** e **Baixa**, com prazo de 30 minutos), marque se desejar **Exigir assinatura do motorista e do supervisor** e clique em **Criar setor**.
 4. Clique em **Resumo** para consultar a tabela **Resumo da estrutura**, que cruza **Empresa**, **CNPJ**, **Departamento**, **Setor**, **Filial**, **Grupo da Microsoft**, **Gestor responsável**, **Prioridade do setor** e **Pode ver dados protegidos**, permitindo filtrar e exportar em **Exportar PDF**, **Exportar planilha (.xlsx)** ou **Exportar CSV**.
 
@@ -121,11 +121,12 @@ Para gerar um link novo para um convite pendente (por exemplo, se o anterior se 
 
 > **Atenção.** O link do convite vale como senha provisória por 7 dias: envie apenas para a própria pessoa convidada.
 
-Para alterar o perfil ou as filiais de um usuário já cadastrado:
+Para alterar o perfil, as filiais ou a permissão de ver dados protegidos de um usuário já cadastrado:
 
 1. Na linha do usuário em **Configurações → Usuários**, clique em **Acessos**.
 2. Na janela **Perfil e onde vale**, ajuste o **Perfil** e a abrangência em **Onde vale** (**Toda a empresa** ou **Filial específica**), ou clique em **Adicionar acesso** para incluir outra filial.
-3. Clique em **Salvar acessos**. Como a alteração substitui todos os acessos anteriores daquela pessoa na empresa, ela pode precisar entrar novamente no sistema.
+3. Se a pessoa tiver perfil **Gestor** ou **Somente leitura** (consulta), marque ou desmarque a caixa **Ver dados protegidos** para permitir ou retirar a revelação de respostas e arquivos sigilosos nos checklists desta empresa (o perfil **Administrador** sempre tem essa permissão). A permissão vale apenas na empresa ativa — se a pessoa atuar em mais de uma empresa, cada empresa controla a sua própria permissão — e quem a recebeu aparece na lista de usuários com o selo **Vê dados protegidos**.
+4. Clique em **Salvar acessos**. Dar ou tirar a permissão **Ver dados protegidos** fica registrado em **Configurações → Histórico de ações**. Como a alteração substitui todos os acessos anteriores daquela pessoa na empresa, ela pode precisar entrar novamente no sistema.
 
 Para escolher quais formulários cada pessoa pode responder (**Formulários do app**):
 

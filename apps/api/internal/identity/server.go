@@ -38,8 +38,8 @@ type MuxDeps struct {
 	Access *access.API
 	// FormLinks: formulário por link (terceiro responde sem usuário). nil = sem as rotas.
 	FormLinks *checklist.FormLinkAPI
-	Stream       http.Handler // SSE /v1/stream (fora do strict: resposta é fluxo)
-	Readyz        http.Handler // GET /readyz (operacional, sem auth)
+	Stream    http.Handler // SSE /v1/stream (fora do strict: resposta é fluxo)
+	Readyz    http.Handler // GET /readyz (operacional, sem auth)
 }
 
 // combinedHandlers compõe identity + catalog + checklist + metrics +

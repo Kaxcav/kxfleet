@@ -544,16 +544,20 @@ export function UnidadesPage() {
                     className="mt-1"
                   />
                 </div>
-                <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs">
+                <label className="flex cursor-pointer items-start gap-2 pt-1 text-xs">
                   <input
                     type="checkbox"
+                    className="mt-0.5"
                     checked={deptForm.lgpdClearance}
                     onChange={(e) =>
                       setDeptForm((p) => ({ ...p, lgpdClearance: e.target.checked }))
                     }
                   />
-                  <span>Permitir que este departamento veja dados protegidos (o acesso fica registrado)</span>
+                  <span>Permitir ver dados protegidos a quem entrar pelo login único da Microsoft com o grupo deste departamento (o acesso fica registrado)</span>
                 </label>
+                <p className="text-xs text-muted-foreground">
+                  Esta marca passa a valer quando o login único da Microsoft estiver ligado e o grupo deste departamento estiver preenchido. Para dar a permissão a uma pessoa específica, use Configurações → Usuários.
+                </p>
                 <Button type="submit" className="w-full">
                   <Plus className="mr-1.5 size-4" aria-hidden="true" />
                   Criar departamento
@@ -583,6 +587,13 @@ export function UnidadesPage() {
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground">Gestor: {d.managerName}</p>
+                    {d.canRevealConfidential ? (
+                      <p className="text-xs text-muted-foreground">
+                        {d.entraGroupName
+                          ? `Vale para quem entrar pelo login único da Microsoft no grupo ${d.entraGroupName} quando o login único estiver ligado.`
+                          : "Passa a valer quando o login único da Microsoft estiver ligado e o grupo deste departamento for informado."}
+                      </p>
+                    ) : null}
                     {d.entraGroupName ? (
                       <div className="flex items-center gap-1.5 rounded bg-muted px-2.5 py-1 text-xs">
                         <ShieldCheck className="size-3.5 text-status-ok" aria-hidden="true" />

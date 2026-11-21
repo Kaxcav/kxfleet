@@ -9,12 +9,14 @@ package catalog
 // Mudança de membership invalida as sessões do usuário (Parte 6.2).
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -29,6 +31,39 @@ import (
 	kxdb "kxfleet/api/internal/platform/db"
 	"kxfleet/api/internal/platform/httpx"
 )
+
+type userWithMembershipsJSON struct {
+	User                  genapi.User         `json:"user"`
+	Memberships           []genapi.Membership `json:"memberships"`
+	CanRevealConfidential bool                `json:"can_reveal_confidential"`
+}
+
+func (response userWithMembershipsJSON) VisitSetMembershipsResponse(w http.ResponseWriter) error {
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type userPage200Response struct {
+	Items      []userWithMembershipsJSON `json:"items"`
+	NextCursor *string                   `json:"next_cursor,omitempty"`
+}
+
+func (response userPage200Response) VisitListUsersResponse(w http.ResponseWriter) error {
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 // ListUsers — GET /users (admin/manager/viewer) com filtro q e keyset.
 func (h *API) ListUsers(ctx context.Context, request genapi.ListUsersRequestObject) (genapi.ListUsersResponseObject, error) {
@@ -49,7 +84,7 @@ func (h *API) ListUsers(ctx context.Context, request genapi.ListUsersRequestObje
 			StatusCode: 400, Body: problemOf(err)}, nil
 	}
 	limit := pageLimit(request.Params.Limit)
-	page := genapi.UserPage{Items: []genapi.UserWithMemberships{}}
+	page := userPage200Response{Items: []userWithMembershipsJSON{}}
 	err = h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		params := dbgen.ListUsersByTenantParams{TenantID: &p.ActiveTenantID, Cursor: cursor, Lim: int32(limit)}
 		if request.Params.Q != nil && *request.Params.Q != "" {
@@ -64,6 +99,7 @@ func (h *API) ListUsers(ctx context.Context, request genapi.ListUsersRequestObje
 			ids[i] = u.ID
 		}
 		byUser := map[uuid.UUID][]genapi.Membership{}
+		canRevealByUser := map[uuid.UUID]bool{}
 		if len(ids) > 0 {
 			ms, err := q.ListMembershipsByUserIDs(ctx, ids)
 			if err != nil {
@@ -71,6 +107,28 @@ func (h *API) ListUsers(ctx context.Context, request genapi.ListUsersRequestObje
 			}
 			for _, m := range ms {
 				byUser[m.UserID] = append(byUser[m.UserID], mapMembership(m))
+			}
+			rows, err := tx.Query(ctx, `
+				select user_id
+				  from user_confidential_access
+				 where tenant_id = $1
+				   and user_id = any($2)
+				   and can_reveal_confidential = true`,
+				p.ActiveTenantID, ids)
+			if err != nil {
+				return fmt.Errorf("users: permissão dados protegidos: %w", err)
+			}
+			for rows.Next() {
+				var uid uuid.UUID
+				if err := rows.Scan(&uid); err != nil {
+					rows.Close()
+					return fmt.Errorf("users: ler permissão dados protegidos: %w", err)
+				}
+				canRevealByUser[uid] = true
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return fmt.Errorf("users: iterar permissão dados protegidos: %w", err)
 			}
 		}
 		// convites em aberto vêm no topo da primeira página: o convidado ainda não tem vínculo com a
@@ -86,7 +144,11 @@ func (h *API) ListUsers(ctx context.Context, request genapi.ListUsersRequestObje
 			}
 			for _, item := range pending {
 				if !listed[item.User.Id] {
-					page.Items = append(page.Items, item)
+					page.Items = append(page.Items, userWithMembershipsJSON{
+						User:                  item.User,
+						Memberships:           item.Memberships,
+						CanRevealConfidential: false,
+					})
 				}
 			}
 		}
@@ -95,7 +157,11 @@ func (h *API) ListUsers(ctx context.Context, request genapi.ListUsersRequestObje
 			if ms == nil {
 				ms = []genapi.Membership{}
 			}
-			page.Items = append(page.Items, genapi.UserWithMemberships{User: mapUser(u), Memberships: ms})
+			page.Items = append(page.Items, userWithMembershipsJSON{
+				User:                  mapUser(u),
+				Memberships:           ms,
+				CanRevealConfidential: canRevealByUser[u.ID],
+			})
 		}
 		if len(users) == limit {
 			next := users[len(users)-1].ID.String()
@@ -106,7 +172,7 @@ func (h *API) ListUsers(ctx context.Context, request genapi.ListUsersRequestObje
 	if err != nil {
 		return nil, fmt.Errorf("handler list users: %w", err)
 	}
-	return genapi.ListUsers200JSONResponse(page), nil
+	return page, nil
 }
 
 // pendingInvites lista os convites em aberto da empresa da requisição, com os acessos previstos no
@@ -553,7 +619,8 @@ func ensureParams(userID, tenantID uuid.UUID, m genapi.MembershipInput) dbgen.En
 func ptr[T any](v T) *T { return &v }
 
 // SetMemberships — PUT /users/{id}/memberships (admin): substitui as
-// memberships do tenant ativo e invalida as sessões do usuário (Parte 6.2).
+// memberships do tenant ativo, grava a permissão "Ver dados protegidos"
+// (migração 0112) e invalida as sessões do usuário (Parte 6.2).
 func (h *API) SetMemberships(ctx context.Context, request genapi.SetMembershipsRequestObject) (genapi.SetMembershipsResponseObject, error) {
 	p, ok := httpx.PrincipalFrom(ctx)
 	if !ok {
@@ -572,8 +639,24 @@ func (h *API) SetMemberships(ctx context.Context, request genapi.SetMembershipsR
 				problemOf(fieldErr("body", "corpo ausente")))}, nil
 	}
 	in := request.Body
-	out := genapi.UserWithMemberships{Memberships: []genapi.Membership{}}
-	err := h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+	hasManagerOrViewer := false
+	hasTenantAdmin := false
+	for _, m := range in.Memberships {
+		if m.Role == genapi.MembershipRoleManager || m.Role == genapi.MembershipRoleViewer {
+			hasManagerOrViewer = true
+		}
+		if m.Role == genapi.MembershipRoleTenantAdmin {
+			hasTenantAdmin = true
+		}
+	}
+	if in.CanRevealConfidential != nil && *in.CanRevealConfidential && !hasManagerOrViewer && !hasTenantAdmin {
+		return genapi.SetMemberships400ApplicationProblemPlusJSONResponse{
+			BadRequestApplicationProblemPlusJSONResponse: genapi.BadRequestApplicationProblemPlusJSONResponse(
+				problemOf(fieldErr("can_reveal_confidential", "A permissão para ver dados protegidos vale apenas para os perfis Gestor e Somente leitura.")))}, nil
+	}
+
+	out := userWithMembershipsJSON{Memberships: []genapi.Membership{}}
+	err := h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		u, err := q.GetUser(ctx, request.Id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
@@ -582,6 +665,22 @@ func (h *API) SetMemberships(ctx context.Context, request genapi.SetMembershipsR
 		}
 		if err := validateMembershipInputs(ctx, q, p.ActiveTenantID, in.Memberships); err != nil {
 			return err
+		}
+		var prevReveal bool
+		err = tx.QueryRow(ctx, `
+			select can_reveal_confidential
+			  from user_confidential_access
+			 where tenant_id = $1 and user_id = $2`,
+			p.ActiveTenantID, request.Id).Scan(&prevReveal)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("memberships: ler permissão dados protegidos: %w", err)
+		}
+		canReveal := prevReveal
+		if in.CanRevealConfidential != nil {
+			canReveal = *in.CanRevealConfidential
+		}
+		if !hasManagerOrViewer {
+			canReveal = false
 		}
 		if err := q.DeleteMembershipsByUserAndTenant(ctx, dbgen.DeleteMembershipsByUserAndTenantParams{
 			UserID:   request.Id,
@@ -600,11 +699,29 @@ func (h *API) SetMemberships(ctx context.Context, request genapi.SetMembershipsR
 				return fmt.Errorf("memberships: criar: %w", err)
 			}
 		}
+		if _, err := tx.Exec(ctx, `
+			insert into user_confidential_access (tenant_id, user_id, can_reveal_confidential, updated_by, updated_at)
+			values ($1, $2, $3, $4, now())
+			on conflict (tenant_id, user_id) do update
+			   set can_reveal_confidential = excluded.can_reveal_confidential,
+			       updated_by = excluded.updated_by,
+			       updated_at = now()`,
+			p.ActiveTenantID, request.Id, canReveal, p.UserID); err != nil {
+			return fmt.Errorf("memberships: gravar permissão dados protegidos: %w", err)
+		}
+		auditDiff := map[string]any{
+			"count":                   len(in.Memberships),
+			"can_reveal_confidential": canReveal,
+		}
+		if prevReveal != canReveal {
+			auditDiff["previous_can_reveal_confidential"] = prevReveal
+		}
 		if err := insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "catalog.user_memberships", "user", request.Id,
-			map[string]any{"count": len(in.Memberships)}, remoteIP(ctx)); err != nil {
+			auditDiff, remoteIP(ctx)); err != nil {
 			return err
 		}
 		out.User = mapUser(u)
+		out.CanRevealConfidential = canReveal
 		ms, err := q.ListMembershipsByUserIDs(ctx, []uuid.UUID{request.Id})
 		if err != nil {
 			return fmt.Errorf("memberships: reler: %w", err)
@@ -633,7 +750,7 @@ func (h *API) SetMemberships(ctx context.Context, request genapi.SetMembershipsR
 			return nil, fmt.Errorf("handler set memberships: invalidar sessões: %w", err)
 		}
 	}
-	return genapi.SetMemberships200JSONResponse(out), nil
+	return out, nil
 }
 
 // SetDriverProfile — PUT /users/{id}/driver-profile (admin): CNH e documento
@@ -732,7 +849,7 @@ func (h *API) SuspendUserInTenant(ctx context.Context, request genapi.SuspendUse
 			ForbiddenApplicationProblemPlusJSONResponse: genapi.ForbiddenApplicationProblemPlusJSONResponse(
 				problemOf(ErrForbidden))}, nil
 	}
-	err := h.svc.inTx(ctx, p, func(_ pgx.Tx, q *dbgen.Queries) error {
+	err := h.svc.inTx(ctx, p, func(tx pgx.Tx, q *dbgen.Queries) error {
 		if _, err := q.GetUser(ctx, request.Id); errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		} else if err != nil {
@@ -743,6 +860,11 @@ func (h *API) SuspendUserInTenant(ctx context.Context, request genapi.SuspendUse
 			TenantID: &p.ActiveTenantID,
 		}); err != nil {
 			return fmt.Errorf("suspend: remover memberships: %w", err)
+		}
+		if _, err := tx.Exec(ctx,
+			`delete from user_confidential_access where tenant_id = $1 and user_id = $2`,
+			p.ActiveTenantID, request.Id); err != nil {
+			return fmt.Errorf("suspend: remover permissão dados protegidos: %w", err)
 		}
 		return insertAudit(ctx, q, p.ActiveTenantID, p.UserID, "catalog.user_suspend", "user", request.Id, nil, remoteIP(ctx))
 	})

@@ -31,6 +31,10 @@ type Principal struct {
 	// SessionCreatedAt: quando a sessão por cookie foi iniciada (zero em bearer);
 	// usado na confirmação de identidade de contas só com SSO.
 	SessionCreatedAt time.Time
+	// RevealConfidential: permissão "Ver dados protegidos" ativa para a pessoa
+	// na empresa corrente (concedida por pessoa na empresa ou pelo grupo do
+	// departamento no login único da Microsoft).
+	RevealConfidential bool
 }
 
 type principalCtxKey struct{}
@@ -74,11 +78,11 @@ func (p Principal) HasRole(roles ...genapi.MembershipRole) bool {
 }
 
 // CanRevealConfidential informa se o principal pode revelar dados sigilosos
-// (break-glass do cofre LGPD, req. 7). Mapeado hoje para papéis administrativos
-// (tenant_admin; partner_admin conta via HasRole); a amarração fina a uma claim
-// IAM O365 (lgpd:reveal_confidential) entra com o SSO/SCIM.
+// (break-glass do cofre LGPD, req. 7): administrador da empresa/parceiro ou
+// pessoa com a permissão "Ver dados protegidos" na empresa ativa (concedida
+// individualmente em user_confidential_access ou via grupo do departamento no SSO).
 func (p Principal) CanRevealConfidential() bool {
-	return p.HasRole(genapi.MembershipRoleTenantAdmin)
+	return p.HasRole(genapi.MembershipRoleTenantAdmin) || p.RevealConfidential
 }
 
 // IsPartnerAdmin informa se o usuário tem membership partner_admin.

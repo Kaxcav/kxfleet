@@ -209,6 +209,7 @@ export function mergeAndOrderUsers(
       continue;
     }
     merged.push({
+      ...item,
       user: item.user,
       memberships: item.memberships.length > 0 ? item.memberships : recent.memberships,
     });
@@ -272,6 +273,32 @@ export function hasUnrestrictedTemplateAccess(
   return memberships.some(
     (m) => m.role === "partner_admin" || m.role === "tenant_admin" || m.role === "manager",
   );
+}
+
+/** Informa se a pessoa possui perfil de administrador (da empresa ou do parceiro). */
+export function isAdminRole(
+  memberships: readonly Pick<Schema["Membership"], "role">[],
+): boolean {
+  return memberships.some((m) => m.role === "partner_admin" || m.role === "tenant_admin");
+}
+
+/**
+ * A permissão individual "Ver dados protegidos" pode ser concedida ou retirada pelo administrador
+ * apenas para pessoas com perfil Gestor ou Somente leitura (consulta) que não sejam administradoras.
+ */
+export function canGrantRevealConfidential(
+  memberships: readonly Pick<Schema["Membership"], "role">[],
+): boolean {
+  if (isAdminRole(memberships)) return false;
+  return memberships.some((m) => m.role === "manager" || m.role === "viewer");
+}
+
+/** Valor efetivo de can_reveal_confidential enviado ao salvar acessos da pessoa na empresa. */
+export function effectiveCanRevealConfidential(
+  memberships: readonly Pick<Schema["Membership"], "role">[],
+  granted: boolean,
+): boolean {
+  return canGrantRevealConfidential(memberships) && Boolean(granted);
 }
 
 /** Texto exibido e exportado na coluna "Formulários do app". */

@@ -96,6 +96,7 @@ type Membership = {
 type UserWithMemberships = {
   user: User;
   memberships: Array<Membership>;
+  can_reveal_confidential?: boolean | undefined;
 };
 type UserPage = {
   items: Array<UserWithMemberships>;
@@ -115,6 +116,7 @@ type InviteUserResult = {
 };
 type SetMembershipsRequest = {
   memberships: Array<MembershipInput>;
+  can_reveal_confidential?: boolean | undefined;
 };
 type Bootstrap = {
   user: User;
@@ -124,6 +126,7 @@ type Bootstrap = {
   units: Array<Unit>;
   memberships?: Array<Membership> | undefined;
   permissions: Array<string>;
+  can_reveal_confidential?: boolean | undefined;
   data_version: number;
 };
 type TenantSummary = {
@@ -1134,6 +1137,7 @@ const Bootstrap: z.ZodType<Bootstrap> = z
     units: z.array(Unit),
     memberships: z.array(Membership).optional(),
     permissions: z.array(z.string()),
+    can_reveal_confidential: z.boolean().optional(),
     data_version: z.number().int(),
   })
   .passthrough();
@@ -1372,7 +1376,11 @@ const VehicleTimelinePage: z.ZodType<VehicleTimelinePage> = z
   .object({ items: z.array(TimelineEvent), next_cursor: z.string().nullish() })
   .passthrough();
 const UserWithMemberships: z.ZodType<UserWithMemberships> = z
-  .object({ user: User, memberships: z.array(Membership) })
+  .object({
+    user: User,
+    memberships: z.array(Membership),
+    can_reveal_confidential: z.boolean().optional(),
+  })
   .passthrough();
 const UserPage: z.ZodType<UserPage> = z
   .object({
@@ -1397,7 +1405,10 @@ const InviteUserResult: z.ZodType<InviteUserResult> = z
   })
   .passthrough();
 const SetMembershipsRequest: z.ZodType<SetMembershipsRequest> = z
-  .object({ memberships: z.array(MembershipInput) })
+  .object({
+    memberships: z.array(MembershipInput),
+    can_reveal_confidential: z.boolean().optional(),
+  })
   .passthrough();
 const DriverProfileInput = z
   .object({

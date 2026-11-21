@@ -71,8 +71,9 @@ do parceiro (`HasRole` em `apps/api/internal/platform/httpx/principal.go`).
   rota, está em [rotas fora do contrato](referencia/rotas-fora-do-contrato.md).
 - **Operações do contrato**: cada serviço confere o perfil dentro do próprio método; não há uma
   tabela central. Exemplos: só o administrador lê a trilha de auditoria (`ListAuditLog` em
-  `apps/api/internal/identity/handlers.go`) e só ele revela um dado sigiloso
-  (`CanRevealConfidential` em `apps/api/internal/platform/httpx/principal.go`).
+  `apps/api/internal/identity/handlers.go`) e só o administrador ou quem recebeu a permissão
+  **Ver dados protegidos** na empresa ativa revela um dado sigiloso (`CanRevealConfidential` em
+  `apps/api/internal/platform/httpx/principal.go`).
 - **Central de controle**: além do perfil, a função precisa estar ligada para a empresa. Ver
   [03 — Arquitetura do servidor](03-arquitetura-do-servidor.md).
 
@@ -137,10 +138,33 @@ atualizando `key_version` e registrando `security.field_key_rotate` em `audit_lo
 ### Resposta sigilosa e revelação com justificativa
 
 Uma questão pode ser marcada como sigilosa. A resposta em texto ou número é cifrada e a tela mostra
-o item como protegido. Para ver o valor, o administrador escreve uma justificativa de pelo menos 10
+o item como protegido. Para ver o valor, quem tem permissão (`CanRevealConfidential` em
+`apps/api/internal/platform/httpx/principal.go`) escreve uma justificativa de pelo menos 10
 caracteres; o servidor decifra, registra na trilha de auditoria quem viu, quando e por quê, e só
 então devolve o valor (`apps/api/internal/checklist/vault.go` e `apps/api/internal/checklist/reveal.go`).
 No PDF e nas planilhas o valor sigiloso sai substituído por um aviso (`apps/api/internal/checklist/dlp.go`).
+
+Podem revelar dados e arquivos sigilosos (`POST /checklists/{id}/items/{itemCode}/reveal`) e ler o
+histórico de revelações do checklist (`GET /checklists/{id}/reveals`):
+
+- o administrador da empresa (`tenant_admin`) ou do parceiro (`partner_admin`, via `HasRole`);
+- a pessoa (`manager` ou `viewer`) que recebeu do administrador a permissão **Ver dados protegidos**
+  na empresa ativa, gravada na tabela `user_confidential_access` (migração
+  `apps/api/db/migrations/0112_permissao_ver_dados_protegidos.sql`, isolada por `tenant_id` com RLS
+  forçado). A concessão e a retirada são feitas em `PUT /v1/users/{id}/memberships` (`SetMemberships`
+  em `apps/api/internal/catalog/users.go`) e ficam na trilha de auditoria (`catalog.user_memberships`,
+  com `can_reveal_confidential` e `previous_can_reveal_confidential`). A permissão de uma empresa não
+  vale em outra;
+- a pessoa que entrou pelo login único da Microsoft (`EntraCallback` e `resolveOrProvision` em
+  `apps/api/internal/identity/sso_provision.go`, que grava `entra_groups` em `users.auth`) trazendo
+  um grupo que coincida com `departments.entra_group_name` de um departamento da empresa ativa
+  marcado com `departments.can_reveal_confidential = true` (`hasConfidentialAccess` em
+  `apps/api/internal/identity/authn.go`).
+
+A operação `GET /v1/bootstrap` (`apps/api/internal/identity/bootstrap.go` e `handlers.go`) devolve
+`can_reveal_confidential` e inclui `lgpd:reveal_confidential` em `permissions` quando a pessoa pode
+revelar na empresa ativa. No site (`apps/web/src/features/checklists/checklist-detail.tsx`), os botões
+**Mostrar dado** e **Mostrar arquivos** só aparecem para quem tem essa permissão.
 
 Os arquivos (foto, vídeo, anexo e assinatura) de uma questão sigilosa seguem a mesma regra. A questão
 é sigilosa pela linha de resposta (`checklist_items.confidential`) ou pelo formulário
@@ -220,7 +244,6 @@ Conferido no código em 21/11/2026. São lacunas reais, não suposições.
 
 | Lacuna | Como se sabe |
 |---|---|
-| Revelar dado sigiloso é só do administrador. A permissão separada que a especificação previa não existe | `CanRevealConfidential` em `apps/api/internal/platform/httpx/principal.go` |
 | Não há apagamento nem anonimização de uma pessoa a pedido | não existe rota nem rotina para isso |
 
 O que falta do lado da operação — monitoramento, teste de restauração, senhas de demonstração

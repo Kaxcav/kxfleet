@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { Schema } from "../../shared/api";
 import {
   buildResendMemberships,
+  canGrantRevealConfidential,
   decideInviteOutcome,
+  effectiveCanRevealConfidential,
   hasUnrestrictedTemplateAccess,
+  isAdminRole,
   isUserInvitePending,
   pendingInviteActionBlock,
   PENDING_INVITE_ACTION_REASON,
@@ -255,5 +258,25 @@ describe("validateInviteForm e validateMembershipsList", () => {
         memberships: [{ role: "inspector", scope_type: "tenant", scope_id: "t1" }],
       }),
     ).toBeNull();
+  });
+});
+
+describe("permissão Ver dados protegidos por pessoa", () => {
+  it("habilita a escolha individual apenas para Gestor e Somente leitura sem perfil Administrador", () => {
+    expect(isAdminRole([{ role: "tenant_admin" }])).toBe(true);
+    expect(isAdminRole([{ role: "partner_admin" }])).toBe(true);
+    expect(isAdminRole([{ role: "manager" }])).toBe(false);
+
+    expect(canGrantRevealConfidential([{ role: "manager" }])).toBe(true);
+    expect(canGrantRevealConfidential([{ role: "viewer" }])).toBe(true);
+    expect(canGrantRevealConfidential([{ role: "inspector" }, { role: "manager" }])).toBe(true);
+    expect(canGrantRevealConfidential([{ role: "tenant_admin" }, { role: "manager" }])).toBe(false);
+    expect(canGrantRevealConfidential([{ role: "inspector" }])).toBe(false);
+    expect(canGrantRevealConfidential([{ role: "driver" }])).toBe(false);
+
+    expect(effectiveCanRevealConfidential([{ role: "manager" }], true)).toBe(true);
+    expect(effectiveCanRevealConfidential([{ role: "viewer" }], false)).toBe(false);
+    expect(effectiveCanRevealConfidential([{ role: "inspector" }], true)).toBe(false);
+    expect(effectiveCanRevealConfidential([{ role: "tenant_admin" }], true)).toBe(false);
   });
 });
