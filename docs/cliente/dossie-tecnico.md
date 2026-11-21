@@ -44,7 +44,7 @@ A tabela usa os nomes que aparecem no menu.
 | Dados da operação | Lista de checklists realizados, com gráfico, filtros, fotos, assinatura, local, PDF e exportação em planilha |
 | Não conformidades | Problemas apontados nos checklists, com gravidade e situação; criação de O.S. a partir deles |
 | Serviços | Ordens de serviço por etapa, com apontamentos, responsáveis, O.S. pai e filha, SOS e histórico |
-| Gestão diária | Quadro Kanban das O.S., com tarefas, comentários, etiquetas, data de entrega, metas e vagas por etapa |
+| Gestão diária | Quadros Kanban das O.S. (vários por empresa, um por processo, e o da preventiva), com tarefas, comentários, etiquetas, data de entrega, metas e vagas por etapa |
 | Oficina externa | Envio da O.S. a uma oficina por link; diagnóstico e orçamento pela oficina; aprovação item a item; execução, notas fiscais e assinatura |
 | Financeiro | Conciliação das O.S. concluídas por oficina e faturas |
 | Preventiva | Planos de manutenção preventiva e régua com quatro situações: em dia, prevista, perto de vencer e vencida |
@@ -160,24 +160,24 @@ fotos, que podem mostrar pessoas; e o local onde cada vistoria começou e termin
   contatos ficam como foram digitados, visíveis para quem tem acesso ao cadastro de condutores.
 - **Resposta sigilosa.** Uma questão do formulário pode ser marcada como sigilosa. A resposta e as
   fotos, vídeos, anexos e assinaturas dela ficam protegidos na tela, no PDF e nas planilhas. Para
-  vê-los, o administrador precisa escrever uma justificativa, e o acesso fica registrado: quem viu,
-  quando e por quê. Os arquivos revelados abrem por 5 minutos.
+  vê-los, o administrador, ou quem ele autorizar com a permissão **Ver dados protegidos**, escreve uma
+  justificativa, e o acesso fica registrado: quem viu, quando e por quê. Os arquivos revelados abrem
+  por 5 minutos.
+- **Pedido do titular.** Cada pessoa baixa os dados da própria conta pelo menu da conta. O
+  administrador anonimiza, a pedido, um condutor, um usuário ou quem respondeu um checklist por
+  link: o nome vira "Pessoa anonimizada" com um código, e contatos, documentos e arquivos da CNH são
+  apagados. Os checklists, as O.S. e as não conformidades continuam. Uma conta que também tem acesso
+  a outra empresa não é anonimizada por uma só empresa.
+- **Trilha de auditoria protegida.** Ninguém altera nem apaga a trilha pelo sistema; ela só recebe
+  registros novos, inclusive as exportações em planilha, PDF e CSV.
 - **Prazo de guarda.** Cada empresa define por quanto tempo guarda as evidências, de 30 a 3.650
   dias (o padrão é 730). Vencido o prazo, o sistema apaga sozinho as fotos e assinaturas dos
   checklists antigos e remove o local registrado. Os números e indicadores permanecem.
 
 ### O que o sistema ainda não faz
 
-- Não há função para apagar ou anonimizar os dados de uma pessoa a pedido dela. Hoje isso teria de
-  ser feito pela equipe técnica, diretamente no banco.
-- O servidor sabe entregar a um usuário os dados da própria conta, mas ainda não há botão para isso
-  no site nem no aplicativo.
-- A proteção de resposta sigilosa cobre texto e número. A foto e a assinatura de uma questão
-  sigilosa não são protegidas.
-- A exportação em planilha e a geração de PDF não ficam registradas na trilha de auditoria; só a
-  exportação em formato CSV fica.
-- A trilha de auditoria não tem trava contra alteração por quem tenha acesso direto de escrita ao
-  banco de dados.
+- Fotos e assinaturas dos checklists não são apagadas quando uma pessoa é anonimizada; elas seguem o
+  prazo de guarda da empresa.
 
 ## Integrações
 
@@ -234,14 +234,15 @@ Estas funções têm código e, na maioria, testes automáticos, mas não foram 
 | Validação do aplicativo de celular em aparelhos | Ainda não feita |
 | Recriar os formulários da empresa | Os formulários usados no sistema anterior não foram trazidos; são recriados no editor, onde é possível colar uma lista de questões de uma vez |
 | Endereço próprio (domínio) | O endereço atual é provisório |
-| Monitoramento e ensaio de restauração de backup | Os backups diários existem; a restauração nunca foi ensaiada e não há alerta de queda |
+| Monitoramento e ensaio de restauração de backup | Os backups diários existem; a restauração nunca foi ensaiada e não há alerta de queda. Os roteiros para fazer as duas coisas estão prontos |
 | Configurar a entrada com a conta Microsoft, se for usada | Nunca foi ligada a um diretório de verdade |
 
 ### O que o sistema não tem
 
-Para que não fique dúvida sobre o escopo: não há vários quadros Kanban por tipo de processo; não há
-quadro próprio da preventiva no Kanban; não há anexo nas movimentações de estoque; e não há
-comparação de preços entre distribuidores.
+Para que não fique dúvida sobre o escopo: no quadro Kanban, cada cartão é uma O.S. ou uma não
+conformidade, e não há cartão de veículo em processo sem O.S.; também não há mover vários cartões de
+uma vez nem anexar arquivo direto no cartão (os anexos ficam na O.S.). A empresa pode ter vários
+quadros, um por tipo de processo, e um quadro próprio da preventiva.
 
 ## Palavras usadas neste documento
 

@@ -1,6 +1,6 @@
 # 10 — Pendências e riscos
 
-O que falta, o que não foi verificado e o que está sabidamente errado, no estado de 18/11/2026.
+O que falta, o que não foi verificado e o que está sabidamente errado, no estado de 21/11/2026.
 Esta página existe para que ninguém descubra essas coisas na frente de um cliente. Cada item diz
 como se sabe dele: **observado** (visto acontecer), **lido** (está no código) ou **não exercitado**
 (existe, mas ninguém rodou).
@@ -18,7 +18,7 @@ Nada disto impede uma demonstração; tudo isto impede uma operação.
 | O aplicativo de celular foi redesenhado em 20/11/2026 (base visual com a cor da empresa, entrada e Início, fluxo do checklist, sincronização e banco mais leves) e foi aberto em aparelho com o Expo Go, onde apareceram e foram corrigidos os defeitos do login, do PIN e da foto. Ainda **não foi testado em aparelho de verdade**: a câmera com a prévia da foto ("Usar foto" e "Tirar outra"), o quadro de assinatura, o envio depois de ficar sem internet e as notificações | não exercitado (código e testes automáticos lidos) | gerar o APK (`.github/workflows/build-apk.yml`), instalar num celular e percorrer uma vistoria inteira, com e sem sinal; detalhes em [06 — Aplicativo de celular](06-aplicativo-de-celular.md) |
 | Os formulários que o cliente usava na plataforma anterior não foram migrados. O programa `apps/api/cmd/import-rabbot` existe, mas nunca recebeu um formulário real | lido em `docs/referencia/FONTES-E-LIMITES.md` | recriar no editor (colar lista de questões) ou obter os arquivos originais e testar o conversor |
 | A verificação automática do GitHub (`.github/workflows/ci.yml`) só roda em `main` e em pedidos de integração, e nunca rodou neste ramo. Em 21/11/2026 os passos dela foram reproduzidos no computador (cores, lint, tipos, testes, compilação, `govulncheck`, auditoria das dependências do site e código gerado) e passaram depois das correções da rodada (trava de cores, dependências Go vulneráveis, `sqlc` defasado) | observado | abrir o pedido de integração para `main` e conferir o resultado no GitHub |
-| A suíte completa do servidor foi rodada em 21/11/2026 (`go test ./... -count=1 -p 2`): 17 de 18 pacotes passaram. No pacote `ops`, três testes falharam com o computador carregado por outras verificações ao mesmo tempo; os três passam sozinhos, e o pacote `ops` inteiro passou rodando sem nada em paralelo (751 s). Ainda falta a verificação automática do GitHub, que só roda em `main` (linha anterior) | observado | `go test ./... -count=1 -p 2 -timeout 90m` em `apps/api`, sem outra tarefa pesada em paralelo |
+| A suíte completa do servidor foi rodada de novo em 21/11/2026, depois de todas as frentes (`go test ./... -count=1 -p 2`): todos os pacotes passaram, exceto `TestWorkshopFlowAcceptance`, que falha de vez em quando e passa sozinho (ver "Defeitos conhecidos"), e um teste de classificação de rotas que acusou as rotas novas do pedido do titular, já corrigido | observado | `go test ./... -count=1 -p 2 -timeout 90m` em `apps/api`, sem outra tarefa pesada em paralelo |
 | Restauração de backup nunca foi ensaiada. O roteiro e o script estão prontos (cobram enquanto a instância temporária existe, de 15 a 30 minutos) | não exercitado | `deploy/gcp/ensaio-restauracao.sh`, passo a passo em [ensaio-restauracao](../runbooks/ensaio-restauracao.md) |
 | Não há monitoramento nem alerta de queda (`SENTRY_DSN` vazio). O script do alerta do Google Cloud está pronto e precisa de um e-mail para avisar | lido em `deploy/gcp/service.tpl.yaml` | `deploy/gcp/alerta-queda.sh`, passo a passo em [alerta-queda](../runbooks/alerta-queda.md) |
 | Login único com a Microsoft (Entra ID) tem código e testes, mas nunca foi ligado a um diretório de verdade | não exercitado | o administrador de TI do cliente segue [login-microsoft](../runbooks/login-microsoft.md) |
@@ -59,9 +59,12 @@ ponta a ponta. Podem estar perfeitos; não se sabe.
   apontamento reprovado até a O.S. automática, o link da oficina e a compra de peças até a conclusão
   do pedido. O detalhe está em `docs/demo/correcoes-relatorio-teste-2026-11-18.md`. O restante foi
   percorrido apenas na máquina local.
-- Os testes de navegador do site (`apps/web/e2e`) nunca foram executados nesta fase. Os roteiros do
+- Os testes de navegador do site (`apps/web/e2e`, Playwright com a API simulada) passam inteiros: 72 de 72 em 21/11/2026. Os roteiros do
   aplicativo (`apps/mobile/maestro` e `.github/maestro`, rodados no celular simulado por
   `.github/workflows/smoke-apk.yml`) existem, mas o repositório não registra uma execução completa deles.
+- Percorridos no site local em 21/11/2026: criar e excluir quadro na Gestão diária, anonimizar um condutor, baixar os próprios dados,
+  a caixa **Ver dados protegidos** em Acessos, a revelação de foto e vídeo sigilosos e o cadastro de condutor com arquivos da CNH. Não
+  percorrido: anexar arquivo numa movimentação de estoque (a demonstração local não tem movimentação; os testes do servidor cobrem).
 
 A lista do que foi percorrido, com o passo a passo, está em `docs/demo/roteiro.md`.
 

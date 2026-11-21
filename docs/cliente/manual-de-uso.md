@@ -632,7 +632,7 @@ Durante a abertura do link, o preenchimento das questões ou o envio final, a te
 
 Este capítulo explica como consultar as vistorias recebidas no HyperFleet, analisar fotos, local, assinatura e respostas de cada checklist, exportar relatórios e tratar as não conformidades geradas quando algum item do ativo é reprovado.
 
-Os perfis **condutor** e **vistoriador** apenas enviam checklists e não acessam estas telas no navegador. Os perfis **consulta**, **gestor** e **administrador** podem consultar todas as telas deste capítulo, mas ações de tratamento — como abrir ordem de serviço (O.S.), resolver ou descartar não conformidades — são exclusivas de **gestor** e **administrador**, e a revelação de dados sigilosos é exclusiva de **administrador**.
+Os perfis **condutor** e **vistoriador** apenas enviam checklists e não acessam estas telas no navegador. Os perfis **consulta**, **gestor** e **administrador** podem consultar todas as telas deste capítulo, mas ações de tratamento — como abrir ordem de serviço (O.S.), resolver ou descartar não conformidades — são exclusivas de **gestor** e **administrador**, e a revelação de dados sigilosos é permitida ao **administrador** e às pessoas com perfil **gestor** ou **consulta** que tenham recebido a permissão **Ver dados protegidos** na empresa.
 
 ---
 
@@ -727,7 +727,7 @@ O painel lateral organiza a vistoria nos seguintes blocos:
 
 #### Revelar um item protegido (sigiloso)
 
-Questões marcadas como sigilosas no formulário (como documentos pessoais ou informações sensíveis) aparecem ocultas no bloco **Respostas**, acompanhadas de um cadeado e do botão **Mostrar dado**. As fotos, os vídeos, os anexos e as assinaturas dessas questões também ficam ocultos. No lugar deles aparece o aviso "N arquivo(s) sigiloso(s)".
+Questões marcadas como sigilosas no formulário (como documentos pessoais ou informações sensíveis) aparecem ocultas no bloco **Respostas**, acompanhadas de um cadeado. As fotos, os vídeos, os anexos e as assinaturas dessas questões também ficam ocultos, mostrando no lugar o aviso "N arquivo(s) sigiloso(s)". Os botões **Mostrar dado** e **Mostrar arquivos** aparecem somente para quem pode revelar dados protegidos na empresa.
 
 1. Abra o detalhe do checklist e localize a resposta protegida no bloco **Respostas**.
 2. Clique em **Mostrar dado**. Se a questão tiver só arquivos, o botão se chama **Mostrar arquivos**. Questão sigilosa que só recebe foto, vídeo, anexo ou assinatura aparece no bloco **Vídeos, arquivos e assinaturas**, com o nome da questão.
@@ -735,7 +735,7 @@ Questões marcadas como sigilosas no formulário (como documentos pessoais ou in
 4. Clique em **Mostrar dado** (ou **Mostrar arquivos**). O conteúdo aparece na tela. O valor e os arquivos da mesma questão aparecem juntos, com um único motivo.
 5. Imagens e assinaturas aparecem em miniatura; clique para ampliar. Vídeos e anexos aparecem como link. Os arquivos ficam visíveis por 5 minutos. Depois disso, clique de novo para ver e informe um novo motivo.
 
-> **Atenção.** Somente usuários com perfil **administrador** conseguem revelar um dado protegido. Cada revelação grava automaticamente o nome do administrador, a data e o motivo informado em **Configurações → Histórico de ações**. Para arquivos, o registro guarda também quantos foram mostrados. No PDF gerado por **Ver checklist** e nas planilhas exportadas, os itens protegidos e os arquivos deles saem sempre ocultos.
+> **Atenção.** Conseguem revelar um dado protegido os usuários com perfil **administrador** e as pessoas com perfil **gestor** ou **consulta** que tenham recebido a permissão **Ver dados protegidos** na empresa (em **Configurações → Usuários**, ou pelo grupo do departamento ao entrar com login único da Microsoft). Para quem não tem essa permissão, os botões **Mostrar dado** e **Mostrar arquivos** não aparecem. Cada revelação grava automaticamente o nome de quem consultou, a data e o motivo informado em **Configurações → Histórico de ações**. Para arquivos, o registro guarda também quantos foram mostrados. No PDF gerado por **Ver checklist** e nas planilhas exportadas, os itens protegidos e os arquivos deles saem sempre ocultos.
 
 ---
 
@@ -815,63 +815,63 @@ A tela reúne três áreas principais:
 
 ## Ordens de serviço: Serviços e Gestão diária
 
-Este capítulo explica como abrir, classificar, acompanhar e concluir ordens de serviço no HyperFleet. Você verá como operar o quadro por etapa na tela**Serviços**, como detalhar apontamentos e direcionar reparos para oficinas, e como conduzir a rotina da operação pelo quadro**Kanban** na tela**Gestão diária**.
+Este capítulo explica como abrir, classificar, acompanhar e concluir ordens de serviço no HyperFleet. Você verá como operar o quadro por etapa na tela **Serviços**, como detalhar apontamentos e direcionar reparos para oficinas, e como conduzir a rotina da operação pelo quadro **Kanban** na tela **Gestão diária**.
 
 ### Conceitos principais e perfis de acesso
 
-As telas**Serviços** e**Gestão diária** operam sobre os mesmos registros de manutenção da frota. Antes de utilizá-las, conheça os termos que aparecem nos cartões e nos formulários:
+As telas **Serviços** e **Gestão diária** operam sobre os mesmos registros de manutenção da frota. Antes de utilizá-las, conheça os termos que aparecem nos cartões e nos formulários:
 
 | Conceito | O que significa na operação |
 |---|---|
 |**Ordem de Serviço (O.S.)** | Registro que acompanha o reparo ou a revisão de um ativo do início à conclusão, identificado por um código único (como `OS-2026-0108`). |
 |**Apontamento** | Cada problema ou item de serviço listado dentro de uma O.S. (por exemplo, vazamento de óleo ou borrachão danificado), com categoria, situação e resolução próprias. |
-|**O.S. pai** e**O.S. filha** | Quando um serviço extra é identificado durante um reparo já aberto, você pode criar uma**O.S. filha** vinculada à**O.S. pai** original para controlar esse item separadamente. |
-|**Corretiva** e**Preventiva** | No campo**Tipo**, a O.S.**Corretiva** trata falhas ou desgastes encontrados na operação; a**Preventiva** registra revisões programadas do veículo. |
+|**O.S. pai** e **O.S. filha** | Quando um serviço extra é identificado durante um reparo já aberto, você pode criar uma **O.S. filha** vinculada à **O.S. pai** original para controlar esse item separadamente. |
+|**Corretiva** e **Preventiva** | No campo **Tipo**, a O.S.**Corretiva** trata falhas ou desgastes encontrados na operação; a **Preventiva** registra revisões programadas do veículo. |
 |**SOS** | Marcação de urgência máxima (**Marcar como SOS**) usada quando o ativo está parado na estrada com o motorista aguardando atendimento. |
 
 Uma O.S. pode nascer por quatro caminhos:
 
-- Automaticamente a partir de um checklist com apontamentos reprovados (identificada pelo selo**APP**; neste ambiente o aplicativo de celular não foi validado em aparelho, e os checklists são preenchidos por link).
-- Pelo botão**Criar O.S.** em uma não conformidade aberta (nas telas**Não conformidades**,**Início** ou**Gestão diária**).
-- Pelo botão**Nova O.S.** (ou**Criar O.S. filha**) na tela**Serviços**.
-- Pelo botão**Adicionar card** no quadro**Kanban** da tela**Gestão diária**.
+- Automaticamente a partir de um checklist com apontamentos reprovados (identificada pelo selo **APP**; neste ambiente o aplicativo de celular não foi validado em aparelho, e os checklists são preenchidos por link).
+- Pelo botão **Criar O.S.** em uma não conformidade aberta (nas telas **Não conformidades**,**Início** ou **Gestão diária**).
+- Pelo botão **Nova O.S.** (ou **Criar O.S. filha**) na tela **Serviços**.
+- Pelo botão **Adicionar card** no quadro **Kanban** da tela **Gestão diária**.
 
 O que cada pessoa pode fazer depende do perfil associado à sua conta na empresa:
 
--**Condutor** e**vistoriador**: preenchem checklists, mas não entram nas telas**Serviços** e**Gestão diária**.
--**Consulta**: visualiza os quadros, a visão**Lista**, os filtros e a janela**Detalhar O.S**, sem criar nem alterar dados.
--**Gestor** e**administrador**: criam, editam, avançam e cancelam O.S., gerenciam apontamentos, tarefas, comentários, etiquetas, datas de entrega, oficinas e liberação de ativos.
--**Administrador**: além de todas as ações de operação, é o único perfil que pode criar, renomear, mover, definir metas e vagas ou excluir etapas (colunas) do quadro**Kanban**.
+- **Condutor** e **vistoriador**: preenchem checklists, mas não entram nas telas **Serviços** e **Gestão diária**.
+- **Consulta**: visualiza os quadros, a visão **Lista**, os filtros e a janela **Detalhar O.S**, sem criar nem alterar dados.
+- **Gestor** e **administrador**: criam, editam, avançam e cancelam O.S., gerenciam apontamentos, tarefas, comentários, etiquetas, datas de entrega, oficinas e liberação de ativos.
+- **Administrador**: além de todas as ações de operação, é o único perfil que pode criar, renomear, ordenar ou excluir quadros de processo e criar, renomear, mover, definir metas e vagas ou excluir etapas (colunas) do quadro **Kanban**.
 
 ### Tela Serviços
 
-No menu lateral, clique em**Serviços**. Esta tela mostra os indicadores gerais de manutenção, o quadro de ordens por etapa, os filtros de busca e as oficinas credenciadas da empresa.
+No menu lateral, clique em **Serviços**. Esta tela mostra os indicadores gerais de manutenção, o quadro de ordens por etapa, os filtros de busca e as oficinas credenciadas da empresa.
 
 ![Tela Serviços com indicadores, filtros, quadro por etapa e oficinas credenciadas](imagens/servicos.png)
 
 No topo da tela, quatro cartões numéricos resumem a fila de manutenção:
 
--**O.S. corretivas em andamento**: quantidade de ordens corretivas abertas que ainda não foram concluídas nem canceladas.
--**Preventivas em andamento**: quantidade de ordens preventivas em aberto.
--**Idade média das corretivas abertas**: tempo médio decorrido desde a abertura de cada O.S. corretiva que continua aberta até o momento atual (não é o tempo de reparo das ordens já concluídas).
--**Ativos indisponíveis**: total de ativos bloqueados ou em manutenção no recorte atual.
+- **O.S. corretivas em andamento**: quantidade de ordens corretivas abertas que ainda não foram concluídas nem canceladas.
+- **Preventivas em andamento**: quantidade de ordens preventivas em aberto.
+- **Idade média das corretivas abertas**: tempo médio decorrido desde a abertura de cada O.S. corretiva que continua aberta até o momento atual (não é o tempo de reparo das ordens já concluídas).
+- **Ativos indisponíveis**: total de ativos bloqueados ou em manutenção no recorte atual.
 
-Abaixo dos indicadores, o bloco**Quadro de Ordens de Serviço (O.S.)** organiza os cartões em cinco colunas de etapa:**Aberta**,**Em Progresso**,**Aguardando peças**,**Aguardando aprovação** e**Concluída**. Ordens canceladas ficam exibidas na última coluna (**Concluída**) com o selo**Cancelada**.
+Abaixo dos indicadores, o bloco **Quadro de Ordens de Serviço (O.S.)** organiza os cartões em cinco colunas de etapa:**Aberta**,**Em Progresso**,**Aguardando peças**,**Aguardando aprovação** e **Concluída**. Ordens canceladas ficam exibidas na última coluna (**Concluída**) com o selo **Cancelada**.
 
-Cada cartão mostra o código da O.S., o tipo (**Corretiva** ou**Preventiva**), os selos de origem e estado (**APP**,**SOS**,**Cancelada**,**O.S. filha** ou**O.S. pai**), o título do serviço, as categorias, o nome da oficina, a placa do ativo (com link para a ficha do veículo), a filial, a quilometragem, o tempo decorrido desde a abertura e os dados de**Criticidade**,**Responsável**,**Executor**,**Apontamentos** (abertos sobre o total) e custos**Previsto** e**Realizado**.
+Cada cartão mostra o código da O.S., o tipo (**Corretiva** ou **Preventiva**), os selos de origem e estado (**APP**,**SOS**,**Cancelada**,**O.S. filha** ou **O.S. pai**), o título do serviço, as categorias, o nome da oficina, a placa do ativo (com link para a ficha do veículo), a filial, a quilometragem, o tempo decorrido desde a abertura e os dados de **Criticidade**,**Responsável**,**Executor**,**Apontamentos** (abertos sobre o total) e custos **Previsto** e **Realizado**.
 
-Para buscar e filtrar ordens de serviço na tela**Serviços**:
+Para buscar e filtrar ordens de serviço na tela **Serviços**:
 
-1. Clique no campo**Buscar por código ou placa** e digite o número da O.S. ou a placa do veículo.
-2. Abra o seletor**Ordenar por** e escolha entre**Data de criação (mais recentes)**,**Data de criação (mais antigas)**,**Número da O.S.** ou**Criticidade**.
-3. Para filtrar por prioridade, abra**Filtrar por criticidade** (botão**Criticidade**) e escolha**Baixa**,**Média**,**Alta** ou**Urgente**.
-4. Para filtrar pela natureza ou origem da ordem, use**Filtrar por tipo** (botão**Tipo**:**Corretiva** ou**Preventiva**) e**Filtrar por origem** (botão**Origem**:**Interna** ou**APP**).
-5. Para filtrar por pessoas ou unidade, use**Filtrar por responsável** (botão**Responsável**),**Filtrar por executor** (botão**Executor**) e**Filtrar por filial** (botão**Filial**).
-6. Marque a caixa**Mostrar apenas atrasados** para exibir apenas as O.S. abertas cujo tempo ultrapassou o prazo em horas.
-7. Marque a caixa**Mostrar apenas SOS** para exibir somente os chamados urgentes de ativos parados na estrada.
-8. Clique em**Limpar filtros** para remover todas as seleções e voltar à listagem completa.
+1. Clique no campo **Buscar por código ou placa** e digite o número da O.S. ou a placa do veículo.
+2. Abra o seletor **Ordenar por** e escolha entre **Data de criação (mais recentes)**,**Data de criação (mais antigas)**,**Número da O.S.** ou **Criticidade**.
+3. Para filtrar por prioridade, abra **Filtrar por criticidade** (botão **Criticidade**) e escolha **Baixa**,**Média**,**Alta** ou **Urgente**.
+4. Para filtrar pela natureza ou origem da ordem, use **Filtrar por tipo** (botão **Tipo**:**Corretiva** ou **Preventiva**) e **Filtrar por origem** (botão **Origem**:**Interna** ou **APP**).
+5. Para filtrar por pessoas ou unidade, use **Filtrar por responsável** (botão **Responsável**),**Filtrar por executor** (botão **Executor**) e **Filtrar por filial** (botão **Filial**).
+6. Marque a caixa **Mostrar apenas atrasados** para exibir apenas as O.S. abertas cujo tempo ultrapassou o prazo em horas.
+7. Marque a caixa **Mostrar apenas SOS** para exibir somente os chamados urgentes de ativos parados na estrada.
+8. Clique em **Limpar filtros** para remover todas as seleções e voltar à listagem completa.
 
->**Dica.** Quando você aplica qualquer filtro na tela**Serviços**, os três primeiros indicadores do topo passam a refletir apenas as O.S. que atendem aos filtros selecionados.
+> **Dica.** Quando você aplica qualquer filtro na tela **Serviços**, os três primeiros indicadores do topo passam a refletir apenas as O.S. que atendem aos filtros selecionados.
 
 Na parte inferior da tela **Serviços**, o bloco **Oficinas credenciadas** apresenta os parceiros cadastrados com selo **Aprovada** ou **Não aprovada**, CNPJ, cidade/UF, avaliação média em estrelas, especialidades e barra de **Boxes ocupados**. Para **gestor** e **administrador**, cada cartão traz os botões **Aprovar** (quando a oficina está como **Não aprovada**), **Editar** (para atualizar os dados e confirmar em **Salvar alterações**) e **Excluir** (confirma em **Excluir oficina**; a exclusão é recusada se a oficina já tiver O.S., orçamento ou link vinculado). Para cadastrar uma oficina:
 
@@ -883,15 +883,15 @@ Na parte inferior da tela **Serviços**, o bloco **Oficinas credenciadas** apres
 
 ### Criar uma Ordem de Serviço (Nova O.S.)
 
-No menu lateral, acesse**Serviços**. Perfis**gestor** e**administrador** podem abrir uma nova ordem de serviço principal ou uma ordem filha vinculada a um reparo que já está em andamento.
+No menu lateral, acesse **Serviços**. Perfis **gestor** e **administrador** podem abrir uma nova ordem de serviço principal ou uma ordem filha vinculada a um reparo que já está em andamento.
 
 ![Formulário Nova Ordem de Serviço (O.S.)](imagens/servicos--novo.png)
 
 Para abrir uma O.S. manualmente:
 
-1. No canto superior direito da tela**Serviços**, clique em**Nova O.S.** (ou clique em**Criar O.S. filha** dentro de um cartão aberto para iniciar a janela**Nova O.S. filha** já ligada à ordem pai).
-2. No campo**Serviço**, digite a descrição do trabalho a executar.
-3. No campo**Tipo**, selecione**Corretiva** ou**Preventiva**.
+1. No canto superior direito da tela **Serviços**, clique em **Nova O.S.** (ou clique em **Criar O.S. filha** dentro de um cartão aberto para iniciar a janela **Nova O.S. filha** já ligada à ordem pai).
+2. No campo **Serviço**, digite a descrição do trabalho a executar.
+3. No campo **Tipo**, selecione **Corretiva** ou **Preventiva**.
 4. No campo **Ativo**, pesquise e escolha o veículo pela placa ou pelo número de frota em toda a frota da empresa.
 5. No campo **Oficina (opcional)**, escolha uma oficina credenciada ou mantenha **Sem oficina (O.S. interna)** quando o reparo for feito internamente pela empresa.
 6. No campo **O.S. pai**, mantenha **Sem O.S. pai** ou selecione uma O.S. aberta para vincular a nova ordem como filha.
@@ -901,23 +901,23 @@ Para abrir uma O.S. manualmente:
 10. Confira o **Odômetro (km)** preenchido automaticamente pelo cadastro do ativo e, se necessário, informe o **Prazo (horas)** (mínimo de 1 hora; em branco, vale o padrão do sistema de 8 horas) e o **Custo estimado (R$)** — valores negativos ou prazo menor que 1 hora são recusados com aviso no próprio campo.
 11. Marque **Marcar como SOS** se o motorista estiver parado na estrada aguardando socorro, e preencha o campo **Observações** se houver orientações gerais (elas ficam salvas e aparecem na seção **OBSERVAÇÕES** de **Detalhar O.S**).
 12. Na seção **Apontamentos**, clique em **Novo apontamento** para incluir um problema específico na ordem.
-13. Para cada apontamento adicionado, preencha **Nome do Apontamento ***, escolha a **Categoria *** em **Selecione a categoria**, digite a **Descrição** e marque **Apontamento crítico** quando a falha comprometer a segurança.
-14. Clique em**Criar O.S.** para gravar a ordem na etapa**Aberta**.
+13. Para cada apontamento adicionado, preencha **Nome do Apontamento ***, escolha a **Categoria *** em **Selecione a categoria** (que lista as categorias ativas cadastradas em **Configurações → Ordem de Serviço**, ou as categorias de não conformidade da empresa quando ainda não há categorias de O.S. configuradas; se o servidor recusar uma categoria inválida, o aviso aparece junto do campo), digite a **Descrição** e marque **Apontamento crítico** quando a falha comprometer a segurança.
+14. Clique em **Criar O.S.** para gravar a ordem na etapa **Aberta**.
 
->**Dica.** Você pode criar a O.S. sem apontamentos e adicioná-los depois, dentro da janela**Detalhar O.S**.
+> **Dica.** Você pode criar a O.S. sem apontamentos e adicioná-los depois, dentro da janela **Detalhar O.S**.
 
-Quando você cria uma O.S.**Corretiva** sem**O.S. pai** para um veículo que já tem outra O.S. corretiva aberta, o sistema exibe a janela**O.S em aberto para este veículo** com uma tabela resumo (**O.S #**,**Tipo**,**Categorias**,**Aberta em**,**Tempo decorrido** e**Apontamentos**):
+Quando você cria uma O.S.**Corretiva** sem **O.S. pai** para um veículo que já tem outra O.S. corretiva aberta, o sistema exibe a janela **O.S em aberto para este veículo** com uma tabela resumo (**O.S #**,**Tipo**,**Categorias**,**Aberta em**,**Tempo decorrido** e **Apontamentos**):
 
-1. Clique em**Vincular a O.S existente** (habilitado quando há pelo menos um apontamento preenchido) para somar os apontamentos diretamente à O.S. que já está aberta, evitando abrir uma segunda ordem para o mesmo veículo.
-2. Ou clique em**Criar nova O.S** para abrir uma ordem separada (ou em**Voltar** para retornar ao formulário).
+1. Clique em **Vincular a O.S existente** (habilitado quando há pelo menos um apontamento preenchido) para somar os apontamentos diretamente à O.S. que já está aberta, evitando abrir uma segunda ordem para o mesmo veículo.
+2. Ou clique em **Criar nova O.S** para abrir uma ordem separada (ou em **Voltar** para retornar ao formulário).
 
 ### Detalhar O.S: classificação, apontamentos e histórico
 
-A janela**Detalhar O.S** pode ser aberta tanto em**Serviços** quanto em**Gestão diária**. Ela mostra o cabeçalho completo da ordem, a classificação, os apontamentos agrupados por situação e o histórico cronológico de cada etapa.
+A janela **Detalhar O.S** pode ser aberta tanto em **Serviços** quanto em **Gestão diária**. Ela mostra o cabeçalho completo da ordem, a classificação, os apontamentos agrupados por situação e o histórico cronológico de cada etapa.
 
 ![Janela de detalhe da O.S. aberta na tela Serviços](imagens/servicos--detalhe.png)
 
-Na seção**APONTAMENTOS**, os itens da O.S. são divididos em cinco grupos fixos:
+Na seção **APONTAMENTOS**, os itens da O.S. são divididos em cinco grupos fixos:
 
 | Situação no seletor | Grupo exibido na tela | Significado operacional |
 |---|---|---|
@@ -929,108 +929,120 @@ Na seção**APONTAMENTOS**, os itens da O.S. são divididos em cinco grupos fixo
 
 Para atualizar a classificação e os apontamentos de uma O.S.:
 
-1. No cartão da O.S. (em**Serviços** ou no**Kanban** da**Gestão diária**), clique em**Detalhar O.S** (na visão**Lista** do quadro, clique sobre a linha da O.S.).
+1. No cartão da O.S. (em **Serviços** ou no **Kanban** da **Gestão diária**), clique em **Detalhar O.S** (na visão **Lista** do quadro, clique sobre a linha da O.S.).
 2. Confira no bloco superior os campos **CÓDIGO**, **ATIVO**, **TIPO**, **CRITICIDADE**, **COMPLEXIDADE**, **STATUS**, **ABERTA EM**, **RESPONSÁVEIS** e **CATEGORIAS** — além de **ODÔMETRO**, **PRAZO** e **CUSTO ESTIMADO** quando preenchidos acima de zero — e, quando a O.S. nasceu de uma não conformidade, consulte a seção **NÃO CONFORMIDADE DE ORIGEM**, que mostra o **Relato do motorista:** escrito na questão reprovada (ou **O motorista não descreveu o problema.**), o texto **Como foi resolvida:** quando a não conformidade já foi resolvida e o link **Abrir checklist da não conformidade**. Na O.S. criada pelo botão **Criar O.S.** da não conformidade, o relato do motorista também vai para a descrição do apontamento.
-3. Se a O.S. foi gerada por checklist ou por não conformidade para um veículo que já possuía outra O.S. corretiva aberta, escolha no aviso do topo entre**Vincular a O.S existente** (transfere os apontamentos para a ordem anterior e cancela a nova) ou**Criar nova O.S**.
-4. Na seção**CLASSIFICAÇÃO E RESPONSÁVEIS**, altere**Criticidade**,**Complexidade**,**Responsável**,**Executor** ou marque**Marcar como SOS**; cada escolha é salva imediatamente.
-5. Na seção**APONTAMENTOS**, abra o seletor**Mudar situação** do apontamento que deseja atualizar e escolha entre**Não resolvido**,**Em progresso**,**Aguardando validação**,**Resolvido** ou**Conforme**.
-6. No campo**Resolução** do apontamento, descreva o serviço executado e clique em**Salvar resolução**.
-7. Para retirar um apontamento da contagem da O.S. sem apagá-lo do histórico, clique em**Arquivar apontamento**, movendo-o para o grupo**Arquivado** (para voltar a editá-lo, clique primeiro em**Desarquivar**).
-8. Para adicionar um novo problema, preencha no quadro **Novo apontamento** os campos obrigatórios **Nome do Apontamento *** e **Categoria ***, além da **Descrição**, marque **Apontamento crítico** se aplicável e clique em **Adicionar** (se a O.S. estiver **Aberta**) ou em **+ Apontamento complementar** (se a O.S. já estiver em etapa seguinte, marcando o item com o selo **Complementar**) — o botão permanece desativado até que nome e categoria estejam preenchidos, exibindo o motivo ao lado.
-9. Role até a seção**TEMPO EM CADA ETAPA E HISTÓRICO** para consultar todas as movimentações, trocas de etapa, alterações de apontamentos e responsáveis com data, hora e autor.
+3. Se a O.S. foi gerada por checklist ou por não conformidade para um veículo que já possuía outra O.S. corretiva aberta, escolha no aviso do topo entre **Vincular a O.S existente** (transfere os apontamentos para a ordem anterior e cancela a nova) ou **Criar nova O.S**. Quando a regra da categoria da O.S. abre disputa por aceite entre um grupo de executores, o quadro **LEILÃO DA O.S.** aparece logo abaixo indicando quem pode aceitar e exibe o botão **Aceitar** para os candidatos da lista (a primeira pessoa que clicar em **Aceitar** passa a ser o executor da O.S.).
+4. Na seção **CLASSIFICAÇÃO E RESPONSÁVEIS**, altere **Criticidade**,**Complexidade**,**Responsável**,**Executor** ou marque **Marcar como SOS**; cada escolha é salva imediatamente.
+5. Na seção **APONTAMENTOS**, abra o seletor **Mudar situação** do apontamento que deseja atualizar e escolha entre **Não resolvido**,**Em progresso**,**Aguardando validação**,**Resolvido** ou **Conforme**.
+6. No campo **Resolução** do apontamento, descreva o serviço executado e clique em **Salvar resolução**.
+7. Para retirar um apontamento da contagem da O.S. sem apagá-lo do histórico, clique em **Arquivar apontamento**, movendo-o para o grupo **Arquivado** (para voltar a editá-lo, clique primeiro em **Desarquivar**).
+8. Para adicionar um novo problema, preencha no quadro **Novo apontamento** os campos obrigatórios **Nome do Apontamento *** e **Categoria *** (com a lista ativa de **Configurações → Ordem de Serviço**; se uma categoria inválida for recusada, o erro aparece abaixo do seletor), além da **Descrição**, marque **Apontamento crítico** se aplicável e clique em **Adicionar** (se a O.S. estiver **Aberta**) ou em **+ Apontamento complementar** (se a O.S. já estiver em etapa seguinte, marcando o item com o selo **Complementar**) — o botão permanece desativado até que nome e categoria estejam preenchidos, exibindo o motivo ao lado.
+9. Role até a seção **TEMPO EM CADA ETAPA E HISTÓRICO** para consultar todas as movimentações, trocas de etapa, alterações de apontamentos, atribuições automáticas da regra da categoria (**Responsável definido**, **Executor definido**, **Leilão aberto** e **Leilão aceito**) e responsáveis com data, hora e autor.
 
->**Atenção.** Se o administrador personalizou nomes e cores de criticidade e complexidade em**Configurações → Ordem de Serviço**, os nomes personalizados aparecem dentro da janela**Detalhar O.S**, enquanto a lista de**Serviços**, a janela**Nova O.S.** e os filtros do**Kanban** mantêm os rótulos padrão (**Baixa**,**Média**,**Alta**,**Urgente** e**Baixo Esforço**,**Médio Esforço**,**Alto Esforço**).
+> **Atenção.** Se o administrador personalizou nomes e cores de criticidade e complexidade em **Configurações → Ordem de Serviço**, os nomes personalizados aparecem dentro da janela **Detalhar O.S**, enquanto a lista de **Serviços**, a janela **Nova O.S.** e os filtros do **Kanban** mantêm os rótulos padrão (**Baixa**,**Média**,**Alta**,**Urgente** e **Baixo Esforço**,**Médio Esforço**,**Alto Esforço**).
 
 ### Direcionar oficina, registrar observações, imprimir e cancelar a O.S.
 
-Ainda dentro da janela**Detalhar O.S** (em**Serviços** ou em**Gestão diária**), você gerencia o atendimento por oficina externa, as observações gerais, a folha de impressão para preenchimento manual e o cancelamento da ordem.
+Ainda dentro da janela **Detalhar O.S** (em **Serviços** ou em **Gestão diária**), você gerencia o atendimento por oficina externa, as observações gerais, a folha de impressão para preenchimento manual e o cancelamento da ordem.
 
 Para executar essas ações:
 
-1. No bloco**DIRECIONAMENTO DA OFICINA** (ou clicando em**Link da oficina** no cartão de**Serviços**), escolha a**Oficina**, confira**Emails de contato** e**WhatsApp**, e gere o link de acesso da oficina.
-2. Quando o link já estiver ativo, use os botões**Reenviar link** ou**Cancelar link** e acompanhe a tabela com as colunas**OFICINA**,**STATUS**,**ENVIADO EM** e**RESPONDIDO EM**.
+1. No bloco **DIRECIONAMENTO DA OFICINA** (ou clicando em **Link da oficina** no cartão de **Serviços**), escolha a **Oficina**, confira **Emails de contato** e **WhatsApp**, e gere o link de acesso da oficina.
+2. Quando o link já estiver ativo, use os botões **Reenviar link** ou **Cancelar link** e acompanhe a tabela com as colunas **OFICINA**,**STATUS**,**ENVIADO EM** e **RESPONDIDO EM**.
 3. No bloco **CONVERSA DA O.S.** (também aberto diretamente pelo botão **Conversa (0)** do cartão em **Serviços**), digite no campo **Nova mensagem** e clique em **Enviar mensagem interna** para recados restritos à equipe. Para enviar uma mensagem à oficina externa, marque **Mostrar para a oficina** e clique em **Enviar para a oficina** — opção liberada quando a O.S. possui link ativo da oficina (se ainda não houver link, a janela pelo cartão oferece o botão **Gerar link da oficina no detalhe da O.S.**).
 4. Na seção **OBSERVAÇÕES**, confira as anotações gravadas desde a abertura ou edite o campo **Observações da O.S.** e clique em **Salvar observações**.
 5. No rodapé da janela, clique em **Imprimir O.S. para preenchimento** para abrir em nova aba a folha de prancheta em preto e branco com cabeçalho (**Cliente**, **Categoria**, **Modelo**, **Placa**, **Recebido em**), apontamentos ativos numerados com linhas em branco para **Peça a trocar (se necessário)** e **Serviço a realizar**, caixas de marcação (**Realizado**, **Não realizado**, **Conforme**, **Não conforme**, **Item complementar**) e campos de **Assinatura do mecânico** e **Data**.
 6. Para cancelar uma O.S. ainda não encerrada, clique em **Cancelar O.S.** no rodapé, preencha o campo obrigatório **Motivo do cancelamento *** e confirme em **Cancelar O.S.**.
-7. Clique em**Fechar** para sair da janela de detalhe.
+7. Clique em **Fechar** para sair da janela de detalhe.
 
->**Atenção.** O envio de e-mail não está ativo neste ambiente; ao gerar o link para a oficina externa, desmarque**Enviar o link por e-mail** e copie o link diretamente da tela. O cancelamento de uma O.S. é definitivo e impede novas mudanças de etapa ou de apontamentos.
+> **Atenção.** O envio de e-mail não está ativo neste ambiente; ao gerar o link para a oficina externa, desmarque **Enviar o link por e-mail** e copie o link diretamente da tela. O cancelamento de uma O.S. é definitivo e impede novas mudanças de etapa ou de apontamentos.
 
 ### Avançar de etapa pelos botões do cartão
 
-No menu lateral, acesse**Serviços**. Cada cartão de O.S. interna em andamento exibe na base um botão de avanço rápido para a próxima etapa operacional:
+No menu lateral, acesse **Serviços**. Cada cartão de O.S. interna em andamento exibe na base um botão de avanço rápido para a próxima etapa operacional:
 
-1. Quando o cartão estiver na coluna**Aberta**, clique em**Avançar para Em Progresso**.
-2. Quando estiver na coluna**Em Progresso**, clique em**Avançar para Aguardando peças**.
-3. Quando estiver nas colunas**Aguardando peças** ou**Aguardando aprovação**, clique em**Avançar para Concluída**.
+1. Quando o cartão estiver na coluna **Aberta**, clique em **Avançar para Em Progresso**.
+2. Quando estiver na coluna **Em Progresso**, clique em **Avançar para Aguardando peças**.
+3. Quando estiver nas colunas **Aguardando peças** ou **Aguardando aprovação**, clique em **Avançar para Concluída**.
 4. Quando a O.S. chegar à coluna **Concluída** e estiver vinculada a uma não conformidade em andamento, clique em **Resolver e liberar ativo**, preencha o campo obrigatório **Como foi resolvida? *** e confirme em **Resolver e liberar** para resolver a não conformidade e liberar o veículo bloqueado ou em manutenção.
 
->**Atenção.** Uma O.S. que está com a oficina externa não muda de etapa pelos botões do cartão; quem a move é o andamento da oficina (envio do diagnóstico, regulação do orçamento e finalização dos serviços). Por isso, o botão de avanço manual não aparece enquanto a O.S. estiver no fluxo da oficina.
+> **Atenção.** Uma O.S. que está com a oficina externa não muda de etapa pelos botões do cartão; quem a move é o andamento da oficina (envio do diagnóstico, regulação do orçamento e finalização dos serviços). Por isso, o botão de avanço manual não aparece enquanto a O.S. estiver no fluxo da oficina.
 
 ### Tela Gestão diária e quadro Kanban
 
-No menu lateral, clique em**Gestão diária**. A tela exibe no topo os quatro indicadores do dia (**Cadência do turno**,**Não conformidades abertas hoje**,**O.S. em andamento** e**Reprovação no dia**) e, logo abaixo, o quadro**Kanban** de manutenção.
+No menu lateral, clique em **Gestão diária**. A tela exibe no topo os quatro indicadores do dia (**Cadência do turno**,**Não conformidades abertas hoje**,**O.S. em andamento** e **Reprovação no dia**) e, logo abaixo, o bloco **Kanban** com o seletor de quadros da empresa.
 
 ![Tela Gestão diária com indicadores do turno, quadro Kanban e painéis do pátio](imagens/gestao-diaria.png)
 
-No quadro**Kanban**, as colunas representam as etapas configuradas pela empresa e reúnem dois tipos de cartão:
+A empresa pode ter vários quadros **Kanban**, um para cada tipo de processo, cada um com as próprias etapas, metas e limites de vagas:
 
--**Cartões de O.S.**: mostram tipo (**Corretiva** ou**Preventiva**), marcas (**APP**,**SOS**,**Cancelada**,**Atrasado**), título,**Placa**,**OS #**,**Filial**,**Oficina**,**Responsável**,**Executor**,**Criticidade**,**Apontamentos**,**Prazo limite**, etiquetas,**Data de entrega**, selos**Entrega** e**Etapa**,**Tempo na etapa**,**Tempo no processo** e os botões**Detalhar O.S**,**Tarefas (0/0)** e**Comentários (0)**.
--Cartões de não conformidade sem O.S.: ficam na primeira etapa com a indicação**Não conformidade aguardando abertura de O.S.**.
+- **Manutenção**: é o quadro padrão onde ficam as ordens de serviço corretivas e as não conformidades que ainda aguardam abertura de O.S.
+- **Preventiva**: quadro próprio identificado pelo selo **Preventiva**, criado automaticamente na primeira vez que a empresa utiliza planos de preventiva. Todas as O.S. abertas por plano de preventiva (manualmente ou pelo calculador) caem neste quadro.
+- **Quadros por processo**: o perfil **administrador** pode criar quadros adicionais para outros processos da operação (como carregamento, desova ou vistorias específicas).
+
+Para trocar de quadro ou gerenciar os quadros da empresa no topo do bloco **Kanban**:
+
+1. No seletor **Quadro**, escolha o quadro que deseja visualizar (cada opção mostra o nome do quadro e o total de cartões).
+2. Com perfil **administrador**, clique em **Novo quadro**, digite o **Nome do quadro** e confirme em **Criar quadro** (o quadro nasce com cinco etapas iniciais para você ajustar conforme o processo).
+3. Para alterar o quadro atual, clique em **Gerenciar quadro** e escolha **Renomear quadro**,**Mover quadro para esquerda**,**Mover quadro para direita** ou **Excluir quadro** (só é permitido excluir um quadro que esteja sem cartões e que não seja o último quadro da empresa).
+
+Em cada quadro **Kanban**, as colunas representam as etapas daquele processo e reúnem os cartões:
+
+- **Cartões de O.S.**: mostram tipo (**Corretiva** ou **Preventiva**), marcas (**APP**,**SOS**,**Cancelada**,**Atrasado**), título,**Placa**,**OS #**,**Filial**,**Oficina**,**Responsável**,**Executor**,**Criticidade**,**Apontamentos**,**Prazo limite**, etiquetas,**Data de entrega**, selos **Entrega** e **Etapa**,**Tempo na etapa**,**Tempo no processo** e os botões **Detalhar O.S**,**Tarefas (0/0)** e **Comentários (0)**.
+-Cartões de não conformidade sem O.S.: ficam na primeira etapa do quadro **Manutenção** com a indicação **Não conformidade aguardando abertura de O.S.**.
 
 ![Detalhe da O.S. aberto pela tela Gestão diária](imagens/gestao-diaria--detalhe.png)
 
->**Atenção.** O quadro**Kanban** exibe até 200 O.S. (ativas ou concluídas/canceladas nas últimas 48 horas) e até 100 não conformidades abertas sem O.S. vinculada.
+> **Atenção.** O quadro **Kanban** exibe até 200 O.S. (ativas ou concluídas/canceladas nas últimas 48 horas) e até 100 não conformidades abertas sem O.S. vinculada.
 
-Para adicionar um cartão ao quadro ou mover um cartão de O.S. entre etapas:
+Para adicionar um cartão ao quadro atual ou mover um cartão de O.S. entre etapas e entre quadros:
 
-1. No topo do bloco**Kanban**, clique em**Adicionar card**.
-2. Na janela**Adicionar card**, digite pelo menos 2 caracteres no campo**Modelo ou ID do ativo (placa, chassi)** para pesquisar veículos que ainda não tenham O.S. aberta.
-3. Clique sobre o ativo desejado na lista e confirme em**Adicionar card** para abrir uma O.S. corretiva na primeira etapa.
+1. No topo do bloco **Kanban**, clique em **Adicionar card**.
+2. Na janela **Adicionar card**, digite pelo menos 2 caracteres no campo **Modelo ou ID do ativo (placa, chassi)** para pesquisar veículos que ainda não tenham O.S. aberta.
+3. Clique sobre o ativo desejado na lista e confirme em **Adicionar card** para abrir uma O.S. na primeira etapa do quadro selecionado.
 4. Para mover um cartão de O.S. para outra coluna, clique no botão de três pontos no canto superior direito do cartão.
-5. Abaixo do título**Mover card**, clique no nome da etapa de destino.
+5. Abaixo do título **Mover card**, clique no nome da etapa de destino (ou, abaixo de **Mover para outro quadro**, escolha outro quadro da empresa).
 6. Se a etapa escolhida for de conclusão, confirme a operação na janela exibida para finalizar a O.S.
 
->**Atenção.** Para trocar um cartão de etapa no**Kanban**, use sempre o menu do cartão em**Mover card**; o arraste com o mouse não foi validado neste ambiente. Cartões de não conformidade sem O.S. não podem ser movidos até que a O.S. seja criada.
+> **Atenção.** Para trocar um cartão de etapa no **Kanban**, use sempre o menu do cartão em **Mover card**; o arraste com o mouse não foi validado neste ambiente. Cartões de não conformidade sem O.S. não podem ser movidos até que a O.S. seja criada.
 
 ### Tarefas, comentários, etiquetas e data de entrega no Kanban
 
-No quadro**Kanban** da tela**Gestão diária**, cada cartão de O.S. permite dividir o trabalho em tarefas, trocar comentários com menções, aplicar etiquetas coloridas e controlar a data de entrega:
+No quadro **Kanban** da tela **Gestão diária**, cada cartão de O.S. permite dividir o trabalho em tarefas, trocar comentários com menções, aplicar etiquetas coloridas e controlar a data de entrega:
 
-1. Para gerenciar subtarefas, clique no botão**Tarefas (0/0)** (ou**Tarefas (0/3)**) na base do cartão.
-2. Na janela**Tarefas**, acompanhe a barra**Progresso**, marque a caixa de cada item concluído ou use o botão**Esconder concluidas** (ou**Mostrar concluidas**) para filtrar a lista.
-3. Para incluir uma nova subtarefa, preencha**Nome da tarefa**, informe o**Prazo (opcional)** e clique em**Adicionar tarefa** (tarefas com prazo vencido exibem o selo**Atrasada**).
-4. Para registrar comentários na O.S., clique no botão**Comentários (0)** na base do cartão, digite no campo**Novo comentário** (use `@` seguido do nome para mencionar alguém da equipe e enviar um aviso) e clique em**Comentar**.
-5. Para criar ou editar as etiquetas da empresa, clique em**Configurar etiquetas** no topo do quadro**Kanban**, informe o**Nome da etiqueta**, escolha a**Cor da etiqueta** e clique em**Criar etiqueta** (ou**Salvar etiqueta**).
-6. Para aplicar etiquetas a um cartão, abra o menu de três pontos do cartão, clique em**Etiquetas**, marque as etiquetas desejadas na janela**Etiquetas do cartão** e clique em**Salvar etiquetas**.
-7. Para definir o prazo de entrega do veículo, abra o menu de três pontos do cartão, clique em**Data de entrega**, preencha o campo**Data de entrega** e clique em**Salvar** (ou em**Limpar** para remover a data). O cartão passa a exibir o selo**Entrega** como**No prazo**,**Perto do limite** (quando restam 20% ou menos do tempo disponível),**Atraso** ou**Concluída**.
+1. Para gerenciar subtarefas, clique no botão **Tarefas (0/0)** (ou **Tarefas (0/3)**) na base do cartão.
+2. Na janela **Tarefas**, acompanhe a barra **Progresso**, marque a caixa de cada item concluído ou use o botão **Esconder concluidas** (ou **Mostrar concluidas**) para filtrar a lista.
+3. Para incluir uma nova subtarefa, preencha **Nome da tarefa**, informe o **Prazo (opcional)** e clique em **Adicionar tarefa** (tarefas com prazo vencido exibem o selo **Atrasada**).
+4. Para registrar comentários na O.S., clique no botão **Comentários (0)** na base do cartão, digite no campo **Novo comentário** (use `@` seguido do nome para mencionar alguém da equipe e enviar um aviso) e clique em **Comentar**.
+5. Para criar ou editar as etiquetas da empresa, clique em **Configurar etiquetas** no topo do quadro **Kanban**, informe o **Nome da etiqueta**, escolha a **Cor da etiqueta** e clique em **Criar etiqueta** (ou **Salvar etiqueta**).
+6. Para aplicar etiquetas a um cartão, abra o menu de três pontos do cartão, clique em **Etiquetas**, marque as etiquetas desejadas na janela **Etiquetas do cartão** e clique em **Salvar etiquetas**.
+7. Para definir o prazo de entrega do veículo, abra o menu de três pontos do cartão, clique em **Data de entrega**, preencha o campo **Data de entrega** e clique em **Salvar** (ou em **Limpar** para remover a data). O cartão passa a exibir o selo **Entrega** como **No prazo**,**Perto do limite** (quando restam 20% ou menos do tempo disponível),**Atraso** ou **Concluída**.
 
 ### Metas, vagas, visão Lista, filtros e atualização do Kanban
 
-No topo de cada coluna do**Kanban** na tela**Gestão diária**, o cabeçalho informa a quantidade de cartões (ou `<quantidade> de <limite>` quando há limite de vagas, exibindo**Etapa cheia** ao ultrapassar o limite), os tempos**Meta** e**Atual** e o contador**Cards fora do prazo**. Quando a etapa tem meta configurada, os cartões exibem o selo**Etapa** (**No prazo**,**Perto do limite** ao passar de 80% da meta, ou**Atraso** ao ultrapassar 100%).
+No topo de cada coluna do **Kanban** na tela **Gestão diária**, o cabeçalho informa a quantidade de cartões (ou `<quantidade> de <limite>` quando há limite de vagas, exibindo **Etapa cheia** ao ultrapassar o limite), os tempos **Meta** e **Atual** e o contador **Cards fora do prazo**. Quando a etapa tem meta configurada, os cartões exibem o selo **Etapa** (**No prazo**,**Perto do limite** ao passar de 80% da meta, ou **Atraso** ao ultrapassar 100%).
 
 Para configurar as etapas, usar a visão em lista, filtrar o quadro e ajustar o intervalo de atualização:
 
-1. No cabeçalho de uma coluna, clique no botão de três pontos e escolha**Adicionar etapa à esquerda**,**Adicionar etapa à direita**,**Mover etapa para direita**,**Mover etapa para esquerda** ou**Excluir etapa** (só é permitido excluir etapa sem cartões e que não seja a última de abertura nem a última de conclusão).
-2. No mesmo menu da coluna, clique em**Renomear e cor** para alterar**Nome da etapa** e**Cor da etapa**, e clique em**Salvar**.
-3. Clique em**Meta, vagas e situação** no menu da coluna para definir**SLA - Tempo médio na coluna** (em**Dias**,**Horas** ou**Minutos**),**Limite de vagas** e**Situação da etapa** (**Aberta**,**Em andamento**,**Aguardando peças**,**Aguardando aprovação** ou**Concluída**), e clique em**Salvar**.
+1. No cabeçalho de uma coluna, clique no botão de três pontos e escolha **Adicionar etapa à esquerda**,**Adicionar etapa à direita**,**Mover etapa para direita**,**Mover etapa para esquerda** ou **Excluir etapa** (só é permitido excluir etapa sem cartões e que não seja a última de abertura nem a última de conclusão).
+2. No mesmo menu da coluna, clique em **Renomear e cor** para alterar **Nome da etapa** e **Cor da etapa**, e clique em **Salvar**.
+3. Clique em **Meta, vagas e situação** no menu da coluna para definir **SLA - Tempo médio na coluna** (em **Dias**,**Horas** ou **Minutos**),**Limite de vagas** e **Situação da etapa** (**Aberta**,**Em andamento**,**Aguardando peças**,**Aguardando aprovação** ou **Concluída**), e clique em **Salvar**.
 4. Para alternar entre as duas visões do bloco **Kanban** (que oferece apenas **Quadro** e **Lista**), clique em **Lista** ou em **Quadro** no topo do bloco.
-5. Na visão**Lista**, clique em**Configurar colunas** para marcar ou desmarcar as colunas**ID**,**Descrição**,**Etapas**,**Etiqueta**,**Data de entrega**,**Membros**,**Tarefas**,**Tempo na etapa**,**Tempo no processo**,**Comentários** e**Última movimentação**, e clique em qualquer linha de O.S. para abrir**Detalhar O.S**.
-6. Na barra de filtros do quadro, selecione**Etapa** (**Todas etapas**),**Ordenar por** (**Ordem padrão**,**Por data de entrega**,**Mais recente na etapa**,**Mais antigo na etapa**),**Prazo** (**Todos os prazos**,**Atrasadas**,**Sem data de entrega**,**Tarefas atrasadas**),**SLA** (**Todos os SLA**,**SLA no prazo**,**SLA no limite do prazo**,**SLA fora do prazo**),**Etiqueta** (**Todas as etiquetas**,**Sem etiquetas**),**Responsável** (**Todos**),**Executor** (**Todos**),**Filial** (**Todas**),**Criticidade** (**Todas**,**Baixa**,**Média**,**Alta**,**Urgente**) ou**Tipo** (**Todas**,**Corretiva**,**Preventiva**), e use**Limpar filtros** para restaurar a visão completa.
-7. No canto superior direito do quadro, clique em**Alterar intervalo** para escolher a atualização automática entre**5 min**,**10 min**,**20 min**,**30 min** ou**Desativar** (o intervalo e as colunas visíveis da**Lista** ficam salvos no seu navegador).
+5. Na visão **Lista**, clique em **Configurar colunas** para marcar ou desmarcar as colunas **ID**,**Descrição**,**Etapas**,**Etiqueta**,**Data de entrega**,**Membros**,**Tarefas**,**Tempo na etapa**,**Tempo no processo**,**Comentários** e **Última movimentação**, e clique em qualquer linha de O.S. para abrir **Detalhar O.S**.
+6. Na barra de filtros do quadro, selecione **Etapa** (**Todas etapas**),**Ordenar por** (**Ordem padrão**,**Por data de entrega**,**Mais recente na etapa**,**Mais antigo na etapa**),**Prazo** (**Todos os prazos**,**Atrasadas**,**Sem data de entrega**,**Tarefas atrasadas**),**SLA** (**Todos os SLA**,**SLA no prazo**,**SLA no limite do prazo**,**SLA fora do prazo**),**Etiqueta** (**Todas as etiquetas**,**Sem etiquetas**),**Responsável** (**Todos**),**Executor** (**Todos**),**Filial** (**Todas**),**Criticidade** (**Todas**,**Baixa**,**Média**,**Alta**,**Urgente**) ou **Tipo** (**Todas**,**Corretiva**,**Preventiva**), e use **Limpar filtros** para restaurar a visão completa.
+7. No canto superior direito do quadro, clique em **Alterar intervalo** para escolher a atualização automática entre **5 min**,**10 min**,**20 min**,**30 min** ou **Desativar** (o intervalo e as colunas visíveis da **Lista** ficam salvos no seu navegador).
 
->**Atenção.** O menu de três pontos no cabeçalho de cada coluna aparece na tela para**gestor** e**administrador**, mas apenas o perfil**administrador** consegue salvar alterações nas etapas.
+> **Atenção.** O menu de três pontos no cabeçalho de cada coluna aparece apenas para o perfil **administrador**, que é quem pode criar, renomear, mover, configurar metas e vagas ou excluir etapas.
 
 ### Painéis inferiores da Gestão diária
 
-Na parte de baixo da tela**Gestão diária**, logo após o quadro**Kanban**, cinco painéis complementam o controle do turno:
+Na parte de baixo da tela **Gestão diária**, logo após o quadro **Kanban**, cinco painéis complementam o controle do turno:
 
--**Ativos com mais não conformidades**: tabela por veículo com as colunas**Ativo**,**Filial**,**Categoria**,**Não conformidades do ativo**,**Atraso médio**,**Tempo médio de reparo** e**Problemas repetidos**.
--**Resumo do turno por filial**: tabela com as colunas**Filial**,**Checklists recentes**,**Não conformidades abertas**,**O.S. em andamento** e**Alertas**.
--**Metas do turno**: barra de progresso de**Checklists realizados** no dia e indicadores de**Restantes no turno**,**Ativos sem checklist no prazo** e**Não conformidades críticas abertas**.
+- **Ativos com mais não conformidades**: tabela por veículo com as colunas **Ativo**,**Filial**,**Categoria**,**Não conformidades do ativo**,**Atraso médio**,**Tempo médio de reparo** e **Problemas repetidos**.
+- **Resumo do turno por filial**: tabela com as colunas **Filial**,**Checklists recentes**,**Não conformidades abertas**,**O.S. em andamento** e **Alertas**.
+- **Metas do turno**: barra de progresso de **Checklists realizados** no dia e indicadores de **Restantes no turno**,**Ativos sem checklist no prazo** e **Não conformidades críticas abertas**.
 - **Não conformidades e O.S.**: alterna entre as ocorrências pendentes e as resolvidas hoje ("Pendentes" e "Resolvidas hoje"), exibindo em cada item o texto de **Como foi resolvida** quando concluído e os botões **Ver detalhe** (que abre a ficha com a nota registrada, **Ver respostas do checklist** e **Abrir O.S. vinculada**), **Criar O.S.** e **Resolver não conformidade** (que solicita o campo obrigatório **Como foi resolvida? *** antes de confirmar em **Resolver**).
--**Bloqueados no pátio** e**Alertas que afetam o turno**: mostra os veículos retidos com o botão**Liberar ativo** ou, quando não há veículos bloqueados, o estado**Pátio sem bloqueios** com o botão**Ver ativos**; abaixo, lista os alertas disparados com o botão**Tratar alerta** (ou**Abrir alertas**).
+- **Bloqueados no pátio** e **Alertas que afetam o turno**: mostra os veículos retidos com o botão **Liberar ativo** ou, quando não há veículos bloqueados, o estado **Pátio sem bloqueios** com o botão **Ver ativos**; abaixo, lista os alertas disparados com o botão **Tratar alerta** (ou **Abrir alertas**).
 
 ---
 
@@ -1038,7 +1050,7 @@ Na parte de baixo da tela**Gestão diária**, logo após o quadro**Kanban**, cin
 
 Este capítulo explica como enviar uma Ordem de Serviço (O.S.) para uma oficina credenciada, aprovar o orçamento item a item, acompanhar a execução do reparo e fazer a conciliação financeira das notas fiscais no HyperFleet. A oficina terceirizada não precisa de usuário nem senha: ela recebe um link exclusivo daquela O.S., envia o diagnóstico e o orçamento pelo celular ou computador, aguarda a regulação da sua equipe, registra a execução dos itens aprovados, anexa as notas fiscais e assina a entrega.
 
-Os perfis condutor e vistoriador não acessam as telas deste capítulo. O perfil consulta pode abrir as telas para visualizar oficinas, orçamentos, mensagens e faturas, mas não faz alterações. Os perfis gestor e administrador conduzem toda a operação diária (cadastrar oficina, gerar link, regular orçamento, conversar com a oficina, avaliar o atendimento e conciliar faturas), e somente o perfil administrador altera as regras em**Configurações**.
+Os perfis condutor e vistoriador não acessam as telas deste capítulo. O perfil consulta pode abrir as telas para visualizar oficinas, orçamentos, mensagens e faturas, mas não faz alterações. Os perfis gestor e administrador conduzem toda a operação diária (cadastrar oficina, gerar link, regular orçamento, conversar com a oficina, avaliar o atendimento e conciliar faturas), e somente o perfil administrador altera as regras em **Configurações**.
 
 ### Como funciona o atendimento por oficina externa
 
@@ -1049,9 +1061,9 @@ O fluxo completo entre a sua empresa e a oficina credenciada segue quatro fases 
 |**Diagnóstico em andamento** |**Aberta** | A oficina abre o link, avalia cada apontamento e envia o orçamento de peças e serviços. |
 |**Ag. Regulação** |**Aguardando aprovação** | O gestor analisa o orçamento na O.S., aceita ou recusa cada item (ou pede nova cotação) e confirma. |
 |**Em execução** |**Em Progresso** | A oficina marca os itens aprovados como executados, anexa as notas fiscais e colhe a assinatura. |
-|**Finalizada** |**Concluída** | A O.S. recebe a marca**Ag. conciliação** e entra na fila da tela**Financeiro** para gerar fatura. |
+|**Finalizada** |**Concluída** | A O.S. recebe a marca **Ag. conciliação** e entra na fila da tela **Financeiro** para gerar fatura. |
 
->**Dica.** Enquanto uma O.S. está no fluxo de oficina externa, a mudança entre as etapas**Aberta**,**Aguardando aprovação**,**Em Progresso** e**Concluída** acontece automaticamente conforme a oficina e o gestor avançam nas fases acima.
+> **Dica.** Enquanto uma O.S. está no fluxo de oficina externa, a mudança entre as etapas **Aberta**,**Aguardando aprovação**,**Em Progresso** e **Concluída** acontece automaticamente conforme a oficina e o gestor avançam nas fases acima.
 
 ### Cadastrar oficina credenciada na tela Serviços
 
@@ -1061,125 +1073,125 @@ O cadastro das oficinas que atendem a frota fica no menu **Serviços**. Nessa te
 
 Para cadastrar uma nova oficina credenciada (perfis gestor e administrador):
 
-1. No menu lateral, clique em**Serviços**.
-2. No canto superior direito, clique no botão**Nova oficina**.
-3. No diálogo**Nova oficina**, preencha o campo obrigatório**Nome (obrigatório)**.
+1. No menu lateral, clique em **Serviços**.
+2. No canto superior direito, clique no botão **Nova oficina**.
+3. No diálogo **Nova oficina**, preencha o campo obrigatório **Nome (obrigatório)**.
 4. Informe os dados cadastrais nos campos **CNPJ** e **Telefone** (validados pelo sistema), **Cidade** e no seletor **UF** (**Não informado** ou a sigla do estado).
-5. No campo**Serviços que atende (separe por vírgula)**, digite as especialidades da oficina separadas por vírgula (por exemplo, freios, suspensão, elétrica).
-6. Preencha o número de**WhatsApp** da oficina.
-7. Em**Emails de contato**, digite o endereço de e-mail da oficina. Para incluir mais endereços (até cinco por oficina), clique em**Adicionar email**.
-8. No campo**Boxes**, informe a quantidade de vagas simultâneas de atendimento daquela oficina (mínimo de 1; com 0 ou número negativo aparece **Informe ao menos 1 box de atendimento.** e o cadastro não é salvo).
-9. Clique em**Salvar oficina**.
+5. No campo **Serviços que atende (separe por vírgula)**, digite as especialidades da oficina separadas por vírgula (por exemplo, freios, suspensão, elétrica).
+6. Preencha o número de **WhatsApp** da oficina.
+7. Em **Emails de contato**, digite o endereço de e-mail da oficina. Para incluir mais endereços (até cinco por oficina), clique em **Adicionar email**.
+8. No campo **Boxes**, informe a quantidade de vagas simultâneas de atendimento daquela oficina (mínimo de 1; com 0 ou número negativo aparece **Informe ao menos 1 box de atendimento.** e o cadastro não é salvo).
+9. Clique em **Salvar oficina**.
 
 ### Configurar níveis de aprovação em Manutenção Externa
 
-A tela**Configurações → Manutenção Externa** (na seção**MANUTENÇÃO** de**Configurações**) permite registrar até seis níveis de alçada e os contatos aprovadores dos orçamentos de oficinas externas. Somente o perfil administrador pode criar, editar ou remover níveis; os perfis gestor e consulta podem abrir a tela apenas para leitura.
+A tela **Configurações → Manutenção Externa** (na seção **MANUTENÇÃO** de **Configurações**) permite registrar até seis níveis de alçada e os contatos aprovadores dos orçamentos de oficinas externas. Somente o perfil administrador pode criar, editar ou remover níveis; os perfis gestor e consulta podem abrir a tela apenas para leitura.
 
 ![Tela Manutenção Externa em Configurações](imagens/config-manutencao-externa.png)
 
 Para configurar os níveis e contatos de aprovação (perfil administrador):
 
-1. No menu lateral, clique em**Configurações** e, em**MANUTENÇÃO**, selecione**Manutenção Externa**.
-2. Na seção**Definir Níveis de Aprovação**, clique em**Adicionar Nível** para criar um cartão de nível (**Nível 1**,**Nível 2**, até o limite de seis níveis).
-3. Dentro do nível, clique em**Adicionar Contato** para incluir uma linha de aprovador.
-4. Preencha os campos**Nome**,**E-mail** e**WhatsApp** do aprovador e marque a caixa**Notificar** (sob a coluna**Habilitar notificação**) se desejar indicar esse contato para avisos.
-5. Nos níveis anteriores ao último, preencha o campo**Aprovação direta até R$** para registrar o teto de aprovação direta daquele nível (o último nível cobre qualquer valor acima dos anteriores).
-6. Se precisar excluir um nível inteiro, clique em**Remover nível** no cabeçalho do cartão e confirme em**Remover**.
-7. Ao terminar os ajustes, clique em**Salvar níveis**.
+1. No menu lateral, clique em **Configurações** e, em **MANUTENÇÃO**, selecione **Manutenção Externa**.
+2. Na seção **Definir Níveis de Aprovação**, clique em **Adicionar Nível** para criar um cartão de nível (**Nível 1**,**Nível 2**, até o limite de seis níveis).
+3. Dentro do nível, clique em **Adicionar Contato** para incluir uma linha de aprovador.
+4. Preencha os campos **Nome**,**E-mail** e **WhatsApp** do aprovador e marque a caixa **Notificar** (sob a coluna **Habilitar notificação**) se desejar indicar esse contato para avisos.
+5. Nos níveis anteriores ao último, preencha o campo **Aprovação direta até R$** para registrar o teto de aprovação direta daquele nível (o último nível cobre qualquer valor acima dos anteriores).
+6. Se precisar excluir um nível inteiro, clique em **Remover nível** no cabeçalho do cartão e confirme em **Remover**.
+7. Ao terminar os ajustes, clique em **Salvar níveis**.
 
->**Atenção.** Os níveis e contatos cadastrados em**Manutenção Externa** ficam gravados para referência e organização da empresa, mas nesta versão a confirmação da regulação no detalhe da O.S. não bloqueia a aprovação por faixa de valor nem dispara mensagens automáticas aos contatos listados.
+> **Atenção.** Os níveis e contatos cadastrados em **Manutenção Externa** ficam gravados para referência e organização da empresa, mas nesta versão a confirmação da regulação no detalhe da O.S. não bloqueia a aprovação por faixa de valor nem dispara mensagens automáticas aos contatos listados.
 
 ### Direcionar a O.S. e enviar o link para a oficina
 
-Toda ordem de serviço pode ser direcionada a uma oficina externa pelo diálogo de detalhe da O.S., acessível tanto em**Serviços** quanto em**Gestão diária** ao clicar em**Detalhar O.S** (ou no botão**Link da oficina** do cartão).
+Toda ordem de serviço pode ser direcionada a uma oficina externa pelo diálogo de detalhe da O.S., acessível tanto em **Serviços** quanto em **Gestão diária** ao clicar em **Detalhar O.S** (ou no botão **Link da oficina** do cartão).
 
 ![Detalhe da O.S. com o direcionamento da oficina](imagens/servicos--detalhe.png)
 
-Dentro do detalhe da O.S., o bloco**DIRECIONAMENTO DA OFICINA** mostra a situação do link atual, a data de validade (30 dias por padrão) junto com os quatro últimos caracteres do código do link e uma tabela de histórico com as colunas**OFICINA**,**STATUS**,**ENVIADO EM** e**RESPONDIDO EM**.
+Dentro do detalhe da O.S., o bloco **DIRECIONAMENTO DA OFICINA** mostra a situação do link atual, a data de validade (30 dias por padrão) junto com os quatro últimos caracteres do código do link e uma tabela de histórico com as colunas **OFICINA**,**STATUS**,**ENVIADO EM** e **RESPONDIDO EM**.
 
 Para gerar o primeiro link de uma O.S. para a oficina (perfis gestor e administrador):
 
-1. Na tela**Serviços** ou**Gestão diária**, localize a O.S. desejada e clique em**Detalhar O.S**.
-2. Role até o bloco**DIRECIONAMENTO DA OFICINA** e escolha a credenciada no campo**Oficina**.
-3. Confira os campos**Emails de contato** (use**Adicionar email** se precisar incluir outro endereço) e**WhatsApp** carregados do cadastro da oficina.
-4. Se você alterou ou acrescentou algum e-mail ou telefone e quer guardar essa atualização no cadastro da credenciada, clique em**Salvar contatos na oficina**.
-5. Desmarque a caixa**Enviar o link por e-mail** caso não queira enfileirar o envio por correio eletrônico.
-6. Clique em**Gerar link**.
-7. No quadro**Copie o link agora** que aparece na tela, clique no botão**Copiar** e envie o endereço copiado para a oficina.
+1. Na tela **Serviços** ou **Gestão diária**, localize a O.S. desejada e clique em **Detalhar O.S**.
+2. Role até o bloco **DIRECIONAMENTO DA OFICINA** e escolha a credenciada no campo **Oficina**.
+3. Confira os campos **Emails de contato** (use **Adicionar email** se precisar incluir outro endereço) e **WhatsApp** carregados do cadastro da oficina.
+4. Se você alterou ou acrescentou algum e-mail ou telefone e quer guardar essa atualização no cadastro da credenciada, clique em **Salvar contatos na oficina**.
+5. Desmarque a caixa **Enviar o link por e-mail** caso não queira enfileirar o envio por correio eletrônico.
+6. Clique em **Gerar link**.
+7. No quadro **Copie o link agora** que aparece na tela, clique no botão **Copiar** e envie o endereço copiado para a oficina.
 
->**Atenção.** O envio automático de e-mail não está ativo neste ambiente. Ao emitir o link, desmarque a caixa**Enviar o link por e-mail** (ou mantenha um e-mail preenchido apenas para registro) e sempre copie o endereço no aviso**Copie o link agora**, pois por segurança o endereço completo só é exibido no momento da emissão.
+> **Atenção.** O envio automático de e-mail não está ativo neste ambiente. Ao emitir o link, desmarque a caixa **Enviar o link por e-mail** (ou mantenha um e-mail preenchido apenas para registro) e sempre copie o endereço no aviso **Copie o link agora**, pois por segurança o endereço completo só é exibido no momento da emissão.
 
 Para emitir um novo link ou cancelar o acesso da oficina (perfis gestor e administrador):
 
-1. Abra o detalhe da O.S. em**Detalhar O.S** e vá até**DIRECIONAMENTO DA OFICINA**.
-2. Se a oficina perdeu o endereço ou você precisa trocar o link ativo, clique em**Reenviar link** e confirme no diálogo**Reenviar o link da oficina?** clicando em**Reenviar link**. O link antigo deixa de valer na hora, o que a oficina já preencheu é preservado e o novo endereço aparece em**Copie o link agora**.
-3. Se quiser interromper imediatamente o acesso da oficina àquela O.S., clique em**Cancelar link** e confirme no diálogo**Cancelar o link da oficina?** clicando em**Cancelar link**. A linha**Situação do link atual:** passa para**Cancelado**.
+1. Abra o detalhe da O.S. em **Detalhar O.S** e vá até **DIRECIONAMENTO DA OFICINA**.
+2. Se a oficina perdeu o endereço ou você precisa trocar o link ativo, clique em **Reenviar link** e confirme no diálogo **Reenviar o link da oficina?** clicando em **Reenviar link**. O link antigo deixa de valer na hora, o que a oficina já preencheu é preservado e o novo endereço aparece em **Copie o link agora**.
+3. Se quiser interromper imediatamente o acesso da oficina àquela O.S., clique em **Cancelar link** e confirme no diálogo **Cancelar o link da oficina?** clicando em **Cancelar link**. A linha **Situação do link atual:** passa para **Cancelado**.
 
 ### O que a oficina faz no link: diagnóstico e orçamento
 
-Quando a oficina abre o link enviado por você no celular ou no computador, ela vê apenas os dados daquela O.S. (**Empresa:**,**CNPJ:**,**Placa:** e**Modelo:**), a situação**Diagnóstico em andamento** e os botões**Imprimir** e**Conversas**. O rascunho do que ela digita é salvo automaticamente no navegador e no sistema.
+Quando a oficina abre o link enviado por você no celular ou no computador, ela vê apenas os dados daquela O.S. (**Empresa:**,**CNPJ:**,**Placa:** e **Modelo:**), a situação **Diagnóstico em andamento** e os botões **Imprimir** e **Conversas**. O rascunho do que ela digita é salvo automaticamente no navegador e no sistema.
 
 Estes são os passos que a oficina realiza no link para enviar o diagnóstico e o orçamento (para você orientar o responsável da oficina quando necessário):
 
-1. Na tela inicial**Esta é a sua Ordem de Serviço**, a oficina confere a lista de apontamentos e clica em**Começar orçamento**.
-2. Se houver vários problemas que não exigem reparo, ela pode clicar em**Marcar vários como conforme**, selecionar os problemas na lista e clicar em**Marcar como conforme**.
-3. Em cada cartão de problema, a oficina pode anexar fotos da vistoria no bloco**Registre fotos de evidência** clicando em**Adicionar foto** (até 10 fotos por problema).
-4. Em**Resultado deste problema**, ela escolhe obrigatoriamente uma das três opções:**Conforme** (não há defeito),**Não conforme** (precisa de peça ou serviço) ou**Não realizo** (a oficina não executa esse tipo de trabalho).
-5. Em cada problema marcado como**Não conforme**, ela clica em**+ Peça** para adicionar peças e em**+ Serviço** para adicionar mão de obra (até 30 peças e 30 serviços por problema).
-6. Para cada peça adicionada, ela preenche**Peça**,**Marca** (opcional),**Qtd** e**Valor unit.**, ou marca a caixa**Sem custo**. Para cada serviço, preenche**Serviço** e**Valor unit.**, ou marca**Sem custo**. Se precisar excluir um item, clica em**Remover**.
-7. Se a oficina encontrar durante a triagem um defeito que não estava listado na O.S., ela vai ao cartão**Encontrou outro problema?**, clica em**Acrescentar outro problema**, preenche**Qual é o problema?** e**Detalhes (opcional)** e clica em**Acrescentar problema**.
-8. Caso ela tenha um orçamento emitido em folha ou programa próprio, pode anexar o arquivo (PDF, imagem JPG/PNG ou XML de até 15 MB) no cartão**Já tem orçamento feito em outro sistema?** clicando em**Anexar orçamento**.
-9. No cartão**Condições do orçamento**, ela informa**Desconto (%)** (de 0 a 100%) e**Prazo de pagamento em dias** (até 365 dias).
-10. Por fim, no cartão**Pronto? Envie o diagnóstico**, ela confere o**Total do orçamento:**, clica em**Salvar e enviar diagnóstico** e confirma na janela**Enviar o diagnóstico?** clicando em**Confirmar e enviar**.
+1. Na tela inicial **Esta é a sua Ordem de Serviço**, a oficina confere a lista de apontamentos e clica em **Começar orçamento**.
+2. Se houver vários problemas que não exigem reparo, ela pode clicar em **Marcar vários como conforme**, selecionar os problemas na lista e clicar em **Marcar como conforme**.
+3. Em cada cartão de problema, a oficina pode anexar fotos da vistoria no bloco **Registre fotos de evidência** clicando em **Adicionar foto** (até 10 fotos por problema).
+4. Em **Resultado deste problema**, ela escolhe obrigatoriamente uma das três opções:**Conforme** (não há defeito),**Não conforme** (precisa de peça ou serviço) ou **Não realizo** (a oficina não executa esse tipo de trabalho).
+5. Em cada problema marcado como **Não conforme**, ela clica em **+ Peça** para adicionar peças e em **+ Serviço** para adicionar mão de obra (até 30 peças e 30 serviços por problema).
+6. Para cada peça adicionada, ela preenche **Peça**,**Marca** (opcional),**Qtd** e **Valor unit.**, ou marca a caixa **Sem custo**. Para cada serviço, preenche **Serviço** e **Valor unit.**, ou marca **Sem custo**. Se precisar excluir um item, clica em **Remover**.
+7. Se a oficina encontrar durante a triagem um defeito que não estava listado na O.S., ela vai ao cartão **Encontrou outro problema?**, clica em **Acrescentar outro problema**, preenche **Qual é o problema?** e **Detalhes (opcional)** e clica em **Acrescentar problema**.
+8. Caso ela tenha um orçamento emitido em folha ou programa próprio, pode anexar o arquivo (PDF, imagem JPG/PNG ou XML de até 15 MB) no cartão **Já tem orçamento feito em outro sistema?** clicando em **Anexar orçamento**.
+9. No cartão **Condições do orçamento**, ela informa **Desconto (%)** (de 0 a 100%) e **Prazo de pagamento em dias** (até 365 dias).
+10. Por fim, no cartão **Pronto? Envie o diagnóstico**, ela confere o **Total do orçamento:**, clica em **Salvar e enviar diagnóstico** e confirma na janela **Enviar o diagnóstico?** clicando em **Confirmar e enviar**.
 
-Assim que a oficina confirma o envio, a página dela passa a exibir**Aguardando regulação do cliente** com o resumo**O que você enviou**, e a O.S. muda automaticamente para a etapa**Aguardando aprovação** no HyperFleet.
+Assim que a oficina confirma o envio, a página dela passa a exibir **Aguardando regulação do cliente** com o resumo **O que você enviou**, e a O.S. muda automaticamente para a etapa **Aguardando aprovação** no HyperFleet.
 
 ### Regular o orçamento da oficina e pedir nova cotação
 
-Quando a oficina envia o diagnóstico, a marca da seção**O.S. EXTERNA** no detalhe da O.S. muda para**Ag. Regulação** e o bloco**REGULAÇÃO DO ORÇAMENTO** fica disponível para os perfis gestor e administrador decidirem item a item.
+Quando a oficina envia o diagnóstico, a marca da seção **O.S. EXTERNA** no detalhe da O.S. muda para **Ag. Regulação** e o bloco **REGULAÇÃO DO ORÇAMENTO** fica disponível para os perfis gestor e administrador decidirem item a item.
 
-O bloco**REGULAÇÃO DO ORÇAMENTO** mostra o número da versão enviada, o percentual de desconto, o prazo de pagamento, o botão**Baixar** caso a oficina tenha anexado um arquivo de orçamento externo e a lista de apontamentos. Em cada apontamento aparecem a etiqueta de resultado (**Verificação: Conforme**,**Verificação: Não conforme** ou**Verificação: Não realizo**), as fotos de**Evidências** e a tabela de itens com as colunas**Tipo**,**Descrição**,**Marca**,**Qtd**,**Valor unit.**,**Total** e**Decisão**. Abaixo da lista, um quadro resume quatro valores:**Proposto pela oficina**,**Total dos itens selecionados**,**Recusado** e**Sem decisão**.
+O bloco **REGULAÇÃO DO ORÇAMENTO** mostra o número da versão enviada, o percentual de desconto, o prazo de pagamento, o botão **Baixar** caso a oficina tenha anexado um arquivo de orçamento externo e a lista de apontamentos. Em cada apontamento aparecem a etiqueta de resultado (**Verificação: Conforme**,**Verificação: Não conforme** ou **Verificação: Não realizo**), as fotos de **Evidências** e a tabela de itens com as colunas **Tipo**,**Descrição**,**Marca**,**Qtd**,**Valor unit.**,**Total** e **Decisão**. Abaixo da lista, um quadro resume quatro valores:**Proposto pela oficina**,**Total dos itens selecionados**,**Recusado** e **Sem decisão**.
 
 Para aprovar ou recusar itens e confirmar a regulação (perfis gestor e administrador):
 
-1. Abra o detalhe da O.S. em**Serviços** ou**Gestão diária** clicando em**Detalhar O.S** e role até**REGULAÇÃO DO ORÇAMENTO**.
-2. Em cada linha da tabela de peças e serviços, clique em**Aceitar** para aprovar o item ou em**Recusar item** para reprová-lo. Se quiser alterar uma decisão já marcada antes de fechar a regulação, clique em**Desfazer** na linha do item.
-3. Para aprovar de uma só vez todos os itens que ainda estão como**Sem decisão** (sem alterar os que você já recusou), clique no botão**Aceitar todos**.
-4. Quando o aviso indicar**Todos os itens têm decisão.**, clique em**Confirmar regulação**.
-5. No diálogo**Confirmar a regulação?**, confira o valor total aprovado e clique em**Confirmar regulação**.
+1. Abra o detalhe da O.S. em **Serviços** ou **Gestão diária** clicando em **Detalhar O.S** e role até **REGULAÇÃO DO ORÇAMENTO**.
+2. Em cada linha da tabela de peças e serviços, clique em **Aceitar** para aprovar o item ou em **Recusar item** para reprová-lo. Se quiser alterar uma decisão já marcada antes de fechar a regulação, clique em **Desfazer** na linha do item.
+3. Para aprovar de uma só vez todos os itens que ainda estão como **Sem decisão** (sem alterar os que você já recusou), clique no botão **Aceitar todos**.
+4. Quando o aviso indicar **Todos os itens têm decisão.**, clique em **Confirmar regulação**.
+5. No diálogo **Confirmar a regulação?**, confira o valor total aprovado e clique em **Confirmar regulação**.
 
->**Atenção.** A confirmação da regulação não pode ser desfeita. Os itens marcados como**Recusado** não aparecem para execução da oficina, e a O.S. avança imediatamente para**Em Progresso** (fase**Em execução**).
+> **Atenção.** A confirmação da regulação não pode ser desfeita. Os itens marcados como **Recusado** não aparecem para execução da oficina, e a O.S. avança imediatamente para **Em Progresso** (fase **Em execução**).
 
 Se os preços ou itens enviados pela oficina precisarem de revisão antes de aprovar, você pode devolver o orçamento para recotação (exceto quando se tratar de orçamento complementar):
 
-1. No bloco**REGULAÇÃO DO ORÇAMENTO**, clique no botão**Nova cotação**.
-2. Na janela**Nova cotação**, escolha em**O que recotar** entre**Recotar orçamento inteiro (peças e serviços)** ou**Recotar itens específicos**.
-3. Se escolheu**Recotar itens específicos**, marque em**Itens a recotar** as caixas das peças ou serviços que a oficina deve ajustar.
-4. No campo obrigatório**Mensagem para a oficina**, explique o ajuste necessário.
-5. Clique em**Pedir nova cotação**.
+1. No bloco **REGULAÇÃO DO ORÇAMENTO**, clique no botão **Nova cotação**.
+2. Na janela **Nova cotação**, escolha em **O que recotar** entre **Recotar orçamento inteiro (peças e serviços)** ou **Recotar itens específicos**.
+3. Se escolheu **Recotar itens específicos**, marque em **Itens a recotar** as caixas das peças ou serviços que a oficina deve ajustar.
+4. No campo obrigatório **Mensagem para a oficina**, explique o ajuste necessário.
+5. Clique em **Pedir nova cotação**.
 
->**Dica.** Quando você escolhe**Recotar itens específicos**, a oficina vê um aviso destacando exatamente quais itens foram pedidos para ajuste, e todos os outros itens que você já tinha aceitado e que não sofrerem alteração de descrição, marca, quantidade ou preço permanecem aprovados automaticamente na nova versão. Se a O.S. tiver mais de uma versão de orçamento, você pode abrir a seção**Versões anteriores do orçamento** para comparar os valores antigos.
+> **Dica.** Quando você escolhe **Recotar itens específicos**, a oficina vê um aviso destacando exatamente quais itens foram pedidos para ajuste, e todos os outros itens que você já tinha aceitado e que não sofrerem alteração de descrição, marca, quantidade ou preço permanecem aprovados automaticamente na nova versão. Se a O.S. tiver mais de uma versão de orçamento, você pode abrir a seção **Versões anteriores do orçamento** para comparar os valores antigos.
 
 ### Código de segurança de orçamentos (segundo fator)
 
-Além da regulação dentro da O.S., o HyperFleet possui links externos de aprovação de orçamento consolidado. Se a empresa desejar exigir uma confirmação extra por aplicativo autenticador de celular (como Google Authenticator ou Authy) nessas aprovações por link, o administrador pode ativar o segundo fator em**Configurações → Código de segurança de orçamentos** (na seção**PESSOAS E ACESSO**).
+Além da regulação dentro da O.S., o HyperFleet possui links externos de aprovação de orçamento consolidado. Se a empresa desejar exigir uma confirmação extra por aplicativo autenticador de celular (como Google Authenticator ou Authy) nessas aprovações por link, o administrador pode ativar o segundo fator em **Configurações → Código de segurança de orçamentos** (na seção **PESSOAS E ACESSO**).
 
 ![Tela Código de segurança de orçamentos em Configurações](imagens/config-segundo-fator.png)
 
 Para ligar o código de segurança na empresa (perfil administrador):
 
-1. No menu lateral, clique em**Configurações** e, em**PESSOAS E ACESSO**, selecione**Código de segurança de orçamentos**.
-2. No cartão**Ligar o código de segurança**, clique no botão**Ligar código de segurança**.
-3. No cartão**Cadastre no aplicativo**, abra o aplicativo autenticador no celular e leia o código QR exibido na tela (ou clique em**Não consegue ler o QR? Digite a chave** e use o botão**Copiar chave** para colar a chave manualmente no aplicativo).
-4. Digite os seis algarismos gerados pelo celular no campo**Código de 6 números do aplicativo** e clique em**Ligar**.
-5. Quando alguém abrir um link externo de aprovação de orçamento que exija segundo fator, precisará digitar o código atual do celular no campo**Código de 6 dígitos** para liberar os botões**Aprovar orçamento** e**Reprovar orçamento**.
-6. Caso precise desativar essa exigência no futuro, volte a**Configurações → Código de segurança de orçamentos**, clique em**Desligar código de segurança** e confirme em**Desligar código**.
+1. No menu lateral, clique em **Configurações** e, em **PESSOAS E ACESSO**, selecione **Código de segurança de orçamentos**.
+2. No cartão **Ligar o código de segurança**, clique no botão **Ligar código de segurança**.
+3. No cartão **Cadastre no aplicativo**, abra o aplicativo autenticador no celular e leia o código QR exibido na tela (ou clique em **Não consegue ler o QR? Digite a chave** e use o botão **Copiar chave** para colar a chave manualmente no aplicativo).
+4. Digite os seis algarismos gerados pelo celular no campo **Código de 6 números do aplicativo** e clique em **Ligar**.
+5. Quando alguém abrir um link externo de aprovação de orçamento que exija segundo fator, precisará digitar o código atual do celular no campo **Código de 6 dígitos** para liberar os botões **Aprovar orçamento** e **Reprovar orçamento**.
+6. Caso precise desativar essa exigência no futuro, volte a **Configurações → Código de segurança de orçamentos**, clique em **Desligar código de segurança** e confirme em **Desligar código**.
 
->**Atenção.** Conclua a leitura do código QR antes de sair da tela, pois ele é exibido uma única vez. Cada código de 6 dígitos do aplicativo vale por 30 segundos e não pode ser reutilizado; após cinco tentativas erradas ou repetidas em 15 minutos, novas tentativas pelo link ficam temporariamente bloqueadas.
+> **Atenção.** Conclua a leitura do código QR antes de sair da tela, pois ele é exibido uma única vez. Cada código de 6 dígitos do aplicativo vale por 30 segundos e não pode ser reutilizado; após cinco tentativas erradas ou repetidas em 15 minutos, novas tentativas pelo link ficam temporariamente bloqueadas.
 
 ### Execução, notas fiscais e assinatura pela oficina
 
-Depois que o gestor confirma a regulação, a oficina reabre o mesmo link e encontra a tela**Marque cada item conforme executar**, listando apenas as peças e os serviços aprovados.
+Depois que o gestor confirma a regulação, a oficina reabre o mesmo link e encontra a tela **Marque cada item conforme executar**, listando apenas as peças e os serviços aprovados.
 
 O que a oficina faz no link durante a execução e a entrega do serviço:
 
@@ -1196,11 +1208,11 @@ O que a oficina faz no link durante a execução e a entrega do serviço:
 
 Do lado da empresa, você acompanha tudo em tempo real no bloco **EXECUÇÃO E FINALIZAÇÃO** do detalhe da O.S.: cada item aprovado mostra a marca **Executado** ou **Não executado** (com o motivo informado pela oficina, quando houver), a data e o botão **Baixar foto** (quando houver foto da execução). Quando a oficina finaliza, o bloco passa a exibir também a data de encerramento, a marca **Ag. conciliação**, o nome do responsável pela assinatura, os botões **Baixar** para **NF de Peças**, **NF de Serviços** e **Boleto**, e a imagem da **Assinatura do responsável**.
 
-Assim que a O.S. chega à fase**Finalizada**, o bloco**COMO FOI O SERVIÇO?** aparece no detalhe da O.S. para você avaliar o atendimento (perfis gestor e administrador):
+Assim que a O.S. chega à fase **Finalizada**, o bloco **COMO FOI O SERVIÇO?** aparece no detalhe da O.S. para você avaliar o atendimento (perfis gestor e administrador):
 
-1. Em**COMO FOI O SERVIÇO?**, escolha de 1 a 5 estrelas em**Avaliar com**.
-2. Se desejar, registre uma observação no campo**Comentário (opcional)**.
-3. Clique em**Enviar avaliação**. Para alterar a nota posteriormente, clique em**Avaliar de novo**.
+1. Em **COMO FOI O SERVIÇO?**, escolha de 1 a 5 estrelas em **Avaliar com**.
+2. Se desejar, registre uma observação no campo **Comentário (opcional)**.
+3. Clique em **Enviar avaliação**. Para alterar a nota posteriormente, clique em **Avaliar de novo**.
 
 ### Conversa com a oficina e mensagem interna
 
@@ -1215,21 +1227,21 @@ Para registrar uma mensagem interna ou enviar uma mensagem para a oficina (perfi
 3. Se a anotação for apenas para a equipe da empresa, mantenha a caixa **Mostrar para a oficina** desmarcada e clique em **Enviar mensagem interna**. A mensagem fica identificada com a etiqueta **Interna** e nunca é exibida no link da oficina.
 4. Se quiser que a oficina leia o texto, marque a caixa **Mostrar para a oficina** (disponível quando a O.S. já possui link ativo da oficina; se ainda não houver link ao abrir pelo cartão, clique em **Gerar link da oficina no detalhe da O.S.**) — o aviso muda para **A oficina vai ler esta mensagem pelo link.** — e clique em **Enviar para a oficina**. A mensagem recebe a etiqueta **A oficina vê**.
 
-No link público, a oficina clica no botão**Conversas** no topo da página para abrir o painel**Conversa com a empresa**, digita no campo**Sua mensagem** e clica em**Enviar mensagem**. Para preservar a privacidade da sua equipe, todas as mensagens enviadas por usuários internos com a opção**Mostrar para a oficina** aparecem para a oficina identificadas apenas como**Empresa**, sem mostrar o nome do colaborador que escreveu.
+No link público, a oficina clica no botão **Conversas** no topo da página para abrir o painel **Conversa com a empresa**, digita no campo **Sua mensagem** e clica em **Enviar mensagem**. Para preservar a privacidade da sua equipe, todas as mensagens enviadas por usuários internos com a opção **Mostrar para a oficina** aparecem para a oficina identificadas apenas como **Empresa**, sem mostrar o nome do colaborador que escreveu.
 
 ### Conciliação, faturas e notas fiscais no Financeiro
 
-Quando a oficina finaliza os serviços pelo link, a O.S. é concluída e entra automaticamente na tela**Financeiro** para conciliação e geração de fatura. A tela é dividida em quatro abas:**Não conciliados**,**Conciliados**,**Faturas** e**Nota fiscal lançada à mão**.
+Quando a oficina finaliza os serviços pelo link, a O.S. é concluída e entra automaticamente na tela **Financeiro** para conciliação e geração de fatura. A tela é dividida em quatro abas:**Não conciliados**,**Conciliados**,**Faturas** e **Nota fiscal lançada à mão**.
 
 ![Tela Financeiro na aba Não conciliados](imagens/financeiro.png)
 
-Na aba**Não conciliados**, as O.S. finalizadas pelas oficinas externas aparecem agrupadas por oficina credenciada. Acima da lista fica o campo**Buscar por O.S. ou placa**. Dentro do cartão de cada oficina, você vê três indicadores (**Serviços**,**Peças** e**Total**), o botão**Conciliar** e a tabela com as colunas**Selecionar**,**O.S.**,**ID/Placa**,**Datas da O.S.**,**Valor**,**Finalizada em**,**Status NF** e**Valor oficina**.
+Na aba **Não conciliados**, as O.S. finalizadas pelas oficinas externas aparecem agrupadas por oficina credenciada. Acima da lista fica o campo **Buscar por O.S. ou placa**. Dentro do cartão de cada oficina, você vê três indicadores (**Serviços**,**Peças** e **Total**), o botão **Conciliar** e a tabela com as colunas **Selecionar**,**O.S.**,**ID/Placa**,**Datas da O.S.**,**Valor**,**Finalizada em**,**Status NF** e **Valor oficina**.
 
->**Atenção.** A coluna**Valor** mostra a soma líquida de todos os itens aprovados na regulação, enquanto a coluna**Valor oficina** soma apenas os itens que a oficina efetivamente marcou como executados antes de finalizar. A fatura gerada na conciliação usa o**Valor oficina**.
+> **Atenção.** A coluna **Valor** mostra a soma líquida de todos os itens aprovados na regulação, enquanto a coluna **Valor oficina** soma apenas os itens que a oficina efetivamente marcou como executados antes de finalizar. A fatura gerada na conciliação usa o **Valor oficina**.
 
 Para conciliar ordens de serviço de uma oficina e gerar uma fatura (perfis gestor e administrador):
 
-1. No menu lateral, clique em**Financeiro** e permaneça na aba**Não conciliados**.
+1. No menu lateral, clique em **Financeiro** e permaneça na aba **Não conciliados**.
 2. No cartão da oficina desejada, marque a caixa da coluna **Selecionar** nas O.S. que entrarão no mesmo lote (até 50 O.S. da mesma oficina por lote; enquanto nenhuma O.S. estiver marcada, o botão **Conciliar** permanece desativado com o aviso `Marque ao menos uma O.S. para conciliar.`).
 3. Clique no botão **Conciliar** no topo do cartão da oficina.
 4. No diálogo **Conciliar**, se quiser acrescentar outra O.S. pendente daquela mesma oficina ao lote, escolha-a no campo **Adicionar OS**. Para tirar uma O.S. da lista do lote, clique no botão de remover no fim da linha.
@@ -1290,7 +1302,7 @@ Para ajustar os limites da régua da sua empresa na aba **Frota** (exclusivo par
 4. Clique em **Salvar régua** para recalcular imediatamente a situação da frota.
 5. Se quiser voltar aos números originais do sistema (5.000 km / 1.500 km e 45 dias / 15 dias), clique em **Restaurar padrão** e confirme na janela **Restaurar a régua padrão?** clicando em **Restaurar padrão**.
 
-> **Atenção.** Os botões **Salvar régua** e **Restaurar padrão** aparecem habilitados na tela para o perfil gestor, mas somente o perfil administrador tem permissão para gravar alterações na régua.
+> **Atenção.** Os campos da régua e os botões **Salvar régua** e **Restaurar padrão** ficam habilitados apenas para o perfil administrador; os demais perfis visualizam os limites com o aviso `Só o administrador da empresa pode mudar a régua. Você pode ver os limites.`.
 
 ### Planos de preventiva
 
@@ -1436,7 +1448,7 @@ Para cadastrar um novo item de estoque em uma filial:
 2. Na janela **Novo item de estoque**, selecione a peça do catálogo em **Peça (obrigatório)** e a filial em **Unidade (obrigatório)**.
 3. Preencha o endereço físico nos campos **Rua (corredor)**, **Prateleira** e **Posição**, e informe o **Cód. cliente** se a empresa usar código interno próprio.
 4. Escolha o **Tipo** (**Nova**, **Recondicionada**, **Obsoleta** ou **Sucata**) e a **Aplicação** (**Frota**, **Operacional** ou **Ambos**).
-5. Informe as quantidades de alerta em **Estoque Mín.** e **Ponto de reposição**, além da quantidade física atual em **Saldo inicial** (números inteiros iguais ou maiores que zero; valores negativos são recusados com aviso abaixo do campo).
+5. Informe as quantidades de alerta em **Estoque Mín.** e **Ponto de reposição**, além da quantidade física atual em **Saldo inicial** (números inteiros iguais ou maiores que zero; valores negativos são recusados com aviso abaixo do campo). Quando o **Saldo inicial** for maior que zero, você pode incluir até 4 documentos (imagem ou PDF de até 10 MB) em **Anexos da movimentação (opcional)** clicando em **Escolher arquivos**.
 6. Clique em **Salvar item de estoque**.
 
 > **Dica.** A peça precisa existir primeiro no catálogo da tela **Peças**. Se você informar um **Saldo inicial** maior que zero, essa quantidade já entra no histórico como **Ajuste de inventário**.
@@ -1467,7 +1479,8 @@ Para lançar uma entrada avulsa por contagem de inventário:
 2. Escolha a filial em **Unidade** e o item em **Peça**.
 3. Digite a quantidade encontrada a mais no campo **Quantidade** (mínimo de 1 unidade).
 4. Descreva a justificativa no campo **Motivo (obrigatório)** (mínimo de 3 caracteres).
-5. Clique em **Registrar entrada**.
+5. Se quiser juntar a nota fiscal ou o comprovante da contagem, clique em **Escolher arquivos** em **Anexos da movimentação (opcional)** (até 4 arquivos em imagem JPG, PNG, WebP ou PDF, com até 10 MB cada).
+6. Clique em **Registrar entrada**.
 
 > **Atenção.** A **Entrada manual** apenas soma unidades ao saldo da filial; o sistema não aceita números negativos para dar baixa por perda ou avaria. Se a peça escolhida ainda não estiver vinculada àquela unidade, o cadastro é criado automaticamente com saldo zero antes de somar a entrada.
 
@@ -1500,7 +1513,7 @@ Para abrir uma solicitação de peças para uma O.S. e conduzir a entrega até o
 1. Na aba **Movimentações**, clique em **Abrir Solicitação** e escolha a opção **Peças para uma O.S.** (as outras opções abrem **Reposição** ou **Movimentação**).
 2. Na janela **Solicitar peças para uma O.S.**, selecione a ordem em **O.S.** e confira a filial em **Unidade que separa as peças**.
 3. No bloco **Peças**, escolha cada item em **Escolha a peça**, informe a quantidade, use **Adicionar peça** se precisar de mais linhas, preencha **Observação (opcional)** e clique em **Abrir solicitação**.
-4. Clique no cartão gerado na coluna **SOLICITAÇÕES** e clique em **Fazer triagem**: os itens com saldo disponível livre ficam reservados com a situação **Em separação**, enquanto itens sem quantidade livre suficiente recebem **Sem saldo** (não há reserva parcial de um mesmo item; quando entrar estoque, clique em **Fazer triagem** novamente).
+4. Clique no cartão gerado na coluna **SOLICITAÇÕES** (que exibe o código da O.S., a placa e as até duas informações do ativo escolhidas em **Configurações → Almoxarifado**, repetidas também no topo da janela da solicitação em `Ativo:`) e clique em **Fazer triagem**: os itens com saldo disponível livre ficam reservados com a situação **Em separação**, enquanto itens sem quantidade livre suficiente recebem **Sem saldo** (não há reserva parcial de um mesmo item; quando entrar estoque, clique em **Fazer triagem** novamente).
 5. Marque a caixa de seleção dos itens **Em separação**, clique em **Marcar como separado** e confirme na janela de confirmação clicando em **Marcar como separado** para passá-los à situação **Despachado**.
 6. Quando entregar o material à oficina, marque os itens na situação **Despachado** (a entrega pode ser parcial por item), clique em **Confirmar Entrega** e confirme para dar saída no saldo físico da filial e avançar o cartão para **AG. CONCILIAÇÃO**.
 7. Ao final do serviço, abra o cartão em **AG. CONCILIAÇÃO**, informe na tabela **Peças Entregues** a **Qtd. devolvida** de cada item que sobrou (deixe zero no que foi totalmente aplicado), clique em **Confirmar Estorno** e confirme para devolver as sobras ao saldo e encerrar a solicitação.
@@ -1514,7 +1527,7 @@ Para transferir peças de uma filial para outra:
 5. Na filial de origem, marque os itens reservados, clique em **Confirmar Envio** e confirme para dar saída no estoque de origem e colocar a remessa em trânsito (**Despachado**).
 6. Quando o material chegar à filial de destino, abra o cartão em **AG. CONCILIAÇÃO**, marque os itens recebidos, clique em **Confirmar Receb. Mov.** e confirme para somar as peças ao saldo do destino (**Recebido**).
 
-> **Dica.** Enquanto nenhuma peça tiver sido entregue à oficina, recebida no destino ou enviada em uma transferência, você pode desistir do pedido abrindo o cartão e clicando em **Cancelar solicitação** para liberar as reservas. Para auditar todas as entradas, reservas, baixas e devoluções (até os últimos 300 registros), abra a aba **Histórico de movimentações**, que mostra a tabela com as colunas **Quando**, **Movimentação**, **Peça**, **Unidade**, **No saldo**, **Saldo depois**, **Solicitação / O.S.** e **Quem fez**.
+> **Dica.** Enquanto nenhuma peça tiver sido entregue à oficina, recebida no destino ou enviada em uma transferência, você pode desistir do pedido abrindo o cartão e clicando em **Cancelar solicitação** para liberar as reservas. Em qualquer etapa da solicitação (**Fazer triagem**, **Marcar como separado**, **Confirmar Entrega**, **Confirmar Envio**, **Confirmar Receb. Mov.** ou **Confirmar Estorno**), quem opera o estoque pode anexar até 4 arquivos (imagem ou PDF de até 10 MB, como nota fiscal ou comprovante) em **Anexos da movimentação (opcional)** (**Escolher arquivos**). Para auditar todas as entradas, reservas, baixas, devoluções e seus documentos (até os últimos 300 registros), abra a aba **Histórico de movimentações**, que mostra a tabela com as colunas **Quando**, **Movimentação**, **Peça**, **Unidade**, **No saldo**, **Saldo depois**, **Solicitação / O.S.**, **Quem fez** e **Anexos** (onde qualquer perfil com acesso, inclusive **consulta**, pode clicar em **Abrir** para visualizar o documento, e os perfis **gestor** e **administrador** também podem clicar em **Anexar** ou **Remover**).
 
 ### Aquisição de Peças — Cotações e Pedidos de Compra
 
@@ -1536,7 +1549,7 @@ Para conduzir a cotação, colher preços dos fornecedores e registrar condiçõ
 
 1. No detalhe da cotação aberta na fase **Regulação**, clique em **Assumir cotação** ou escolha um comprador em **Definir responsável** (se precisar incluir mais itens antes de avançar, clique em **Adicionar peça** no cartão **Peças da cotação**, preencha **Nome da peça**, **Código (opcional)**, **Qtd** e **Preço de referência (opcional)** e clique em **Incluir peça**).
 2. Clique em **Enviar para cotação** para avançar à fase **Cotação**.
-3. No cartão **Convites de cotação**, digite o nome da empresa convidada em **Nome do distribuidor** e clique em **Gerar convite** para criar um link exclusivo com validade de 30 dias. Se você fechar e reabrir a cotação depois e precisar reenviar o convite, clique em **Gerar novo link** no convite do distribuidor (o link anterior deixa de abrir, mas as propostas já enviadas por ele continuam na comparação).
+3. No cartão **Convites de cotação**, digite o nome da empresa convidada em **Nome do distribuidor** e clique em **Gerar convite** para criar um link exclusivo com validade de 30 dias (a linha mostra `Vale até <data> (30 dias)` e os 4 últimos caracteres do código; quando o prazo expira, o convite exibe o selo **Vencido**). Se você fechar e reabrir a cotação depois e precisar reenviar o convite, clique em **Gerar novo link** no convite do distribuidor e confirme (o link anterior deixa de abrir, mas as propostas já enviadas por ele continuam na comparação).
 4. Para lançar você mesmo um preço recebido por telefone ou mensagem, clique em **Digitar cotação de fornecedor**, escolha a **Peça**, preencha **Fornecedor**, **Preço unitário (R$)**, **Prazo de entrega (dias)**, **Marca oferecida** e **Disponibilidade** (**Em estoque** ou **Sob encomenda**) e clique em **Salvar cotação**. À medida que os fornecedores respondem, o cartão **Propostas recebidas** já mostra na própria fase **Cotação** a tabela de consulta (**Fornecedor**, **Peça**, **Preço unitário**, **Prazo** e **Marca**).
 5. No cartão **Condições por fornecedor**, informe para cada participante **Frete (R$)**, **Desconto (R$)** e **Prazo de pagamento** (escolhendo uma opção cadastrada ou digitando **Prazo de pagamento (dias)**) e clique em **Salvar condições**.
 6. Quando houver ao menos uma proposta com preço maior que zero (esteja **Em estoque** ou **Sob encomenda**), clique em **Enviar para aprovação** para avançar à fase **Aprovação Técnica**.
@@ -1599,7 +1612,7 @@ Na seção **MANUTENÇÃO** de **Configurações**, acesse **Configurações →
 1. No cartão **Identificação do ativo no Almoxarifado**, marque até 2 informações entre **Placa**, **Frota**, **Marca**, **Modelo**, **Ano**, **Tipo** e **Odômetro (km)** (use **Limpar seleção** se quiser desmarcar tudo).
 2. Clique em **Salvar**.
 
-> **Atenção.** Embora essa escolha fique gravada nas solicitações de peças para O.S., os cartões da aba **Movimentações** em **Almoxarifado** exibem hoje apenas o código da O.S. e a placa do ativo.
+> **Dica.** As até duas informações marcadas aqui passam a aparecer junto do número da O.S. no cartão da aba **Movimentações** em **Almoxarifado** e no detalhe do pedido de peças para O.S. (quando nenhuma informação está marcada ou o pedido é de transferência entre unidades, essa linha extra não aparece).
 
 ### Configuração de Aquisição de Peças
 
@@ -1628,133 +1641,133 @@ Na seção **MANUTENÇÃO** de **Configurações**, acesse **Configurações →
 
 ## Orquestrador (robôs) e Integrações
 
-Este capítulo mostra como automatizar tarefas repetitivas da operação dentro do HyperFleet com os robôs do**Orquestrador** e como avisar automaticamente outros sistemas da sua empresa sobre acontecimentos da frota pela tela de**Integrações**.
+Este capítulo mostra como automatizar tarefas repetitivas da operação dentro do HyperFleet com os robôs do **Orquestrador** e como avisar automaticamente outros sistemas da sua empresa sobre acontecimentos da frota pela tela de **Integrações**.
 
 ### O que é um robô e quem pode usar
 
-No menu lateral, clique em**Orquestrador** para abrir a tela de automações internas da frota. Na parte superior fica o cartão**Robôs**, com as abas**Robôs** e**Histórico de atividades**; na parte inferior fica a área de planejamento visual de checklists por setor.
+No menu lateral, clique em **Orquestrador** para abrir a tela de automações internas da frota. Na parte superior fica o cartão **Robôs**, com as abas **Robôs** e **Histórico de atividades**; na parte inferior fica a área de planejamento visual de checklists por setor.
 
 ![Tela do Orquestrador com a lista de robôs](imagens/orquestrador.png)
 
 Um robô trabalha sozinho dentro do HyperFleet seguindo três partes:
 
--**Gatilho**: o acontecimento ou horário que faz o robô acordar.
--**Condições**: as regras que o robô confere antes de agir (são opcionais, até dez por robô, e todas precisam ser verdadeiras ao mesmo tempo).
--**Ações**: o que o robô executa no sistema (de uma a dez tarefas em sequência, podendo separar o caminho**Sim** quando as condições valem e o caminho**Não** quando alguma condição não vale).
+- **Gatilho**: o acontecimento ou horário que faz o robô acordar.
+- **Condições**: as regras que o robô confere antes de agir (são opcionais, até dez por robô, e todas precisam ser verdadeiras ao mesmo tempo).
+- **Ações**: o que o robô executa no sistema (de uma a dez tarefas em sequência, podendo separar o caminho **Sim** quando as condições valem e o caminho **Não** quando alguma condição não vale).
 
 Veja dois exemplos práticos do dia a dia:
 
-- Abertura automática de O.S. na vistoria: quando um checklist de pré-viagem é finalizado, se a resposta da questão sobre freios for**Não OK**, o robô abre um card de O.S. corretiva na etapa**Aberta** com a placa do ativo no título.
-- Cobrança diária de O.S. atrasadas: todos os dias úteis às 08:00, se houver 1 ou mais O.S. fora do prazo, o robô envia uma**Notificação interna** para os gestores com a quantidade de ordens atrasadas.
+- Abertura automática de O.S. na vistoria: quando um checklist de pré-viagem é finalizado, se a resposta da questão sobre freios for **Não OK**, o robô abre um card de O.S. corretiva na etapa **Aberta** com a placa do ativo no título.
+- Cobrança diária de O.S. atrasadas: todos os dias úteis às 08:00, se houver 1 ou mais O.S. fora do prazo, o robô envia uma **Notificação interna** para os gestores com a quantidade de ordens atrasadas.
 
-Sobre os perfis de acesso no**Orquestrador**:
+Sobre os perfis de acesso no **Orquestrador**:
 
-- Os perfis**condutor** e**vistoriador** não têm acesso a esta tela.
-- O perfil**consulta** pode ver a lista de robôs e consultar a aba**Histórico de atividades**, sem alterar nada.
-- Os perfis**gestor** e**administrador** podem criar, editar, renomear, duplicar, ligar, desligar e executar robôs manualmente.
-- Somente o perfil**administrador** pode excluir um robô.
+- Os perfis **condutor** e **vistoriador** não têm acesso a esta tela.
+- O perfil **consulta** pode ver a lista de robôs e consultar a aba **Histórico de atividades**, sem alterar nada.
+- Os perfis **gestor** e **administrador** podem criar, editar, renomear, duplicar, ligar, desligar e executar robôs manualmente.
+- Somente o perfil **administrador** pode excluir um robô.
 
->**Atenção.** Se o módulo**Orquestrador** estiver desligado na**Central de controle**, ele não aparece no menu lateral e nenhum robô roda. Se apenas a função de execução de robôs estiver desligada na**Central de controle**, você continua vendo a lista e o histórico, mas as execuções ficam marcadas como**Filtrada** sem realizar ações.
+> **Atenção.** Se o módulo **Orquestrador** estiver desligado na **Central de controle**, ele não aparece no menu lateral e nenhum robô roda. Se apenas a função de execução de robôs estiver desligada na **Central de controle**, você continua vendo a lista e o histórico, mas as execuções ficam marcadas como **Filtrada** sem realizar ações.
 
 ### Criar um robô passo a passo (modelo Comparador de checklist)
 
-Você encontra esta função em**Orquestrador**, na aba**Robôs**. O assistente guia a montagem em quatro etapas:**1. Nome e gatilho**,**2. Condições**,**3. Ações** e**4. Resumo**.
+Você encontra esta função em **Orquestrador**, na aba **Robôs**. O assistente guia a montagem em quatro etapas:**1. Nome e gatilho**,**2. Condições**,**3. Ações** e **4. Resumo**.
 
-1. No canto superior direito do cartão**Robôs** (ou no centro da lista vazia), clique em**Novo Robô**.
-2. Na tela**Começar de um modelo**, escolha entre**Usar este modelo** no cartão**Comparador de checklist** ou**Começar em branco** no cartão**Em branco**. Para este roteiro, clique em**Usar este modelo**.
+1. No canto superior direito do cartão **Robôs** (ou no centro da lista vazia), clique em **Novo Robô**.
+2. Na tela **Começar de um modelo**, escolha entre **Usar este modelo** no cartão **Comparador de checklist** ou **Começar em branco** no cartão **Em branco**. Para este roteiro, clique em **Usar este modelo**.
 
 ![Escolha de modelo ao criar um novo robô](imagens/orquestrador--novo.png)
 
-3. Na etapa**1. Nome e gatilho**, preencha o campo**Nome do robô** e, se quiser, o campo**Descrição (opcional)**.
+3. Na etapa **1. Nome e gatilho**, preencha o campo **Nome do robô** e, se quiser, o campo **Descrição (opcional)**.
 4. No bloco **Gatilho: quando o robô começa**, o campo **Gatilho** já vem como **Checklist finalizado**. Em **Formulários (nenhum marcado = qualquer formulário)**, marque o formulário desejado ou deixe todos desmarcados para valer em qualquer checklist (rascunhos nunca publicados não são exibidos, arquivados trazem "(arquivado)" e nomes repetidos mostram data ou versão para diferenciá-los), e clique em **Próximo**.
 5. Na etapa **2. Condições**, dentro de **Condição 1**, o campo **Tipo da condição** já traz **Resposta de checklist**. Escolha o **Formulário** e depois selecione a **Questão**.
-6. Ainda na**Condição 1**, mantenha o campo**Comparação** em**Igual a**, selecione**Não OK** (ou**OK**) no campo**Valor** e clique em**Próximo**.
-7. Na etapa**3. Ações**, dentro de**Ação 1**, o campo**Tipo da ação** já traz**Adicionar card**. Escolha a**Etapa do card** (como**Aberta**) e, se desejar, a**Categoria (opcional)**.
-8. Preencha o campo**Título do card**. Clique nos botões da barra**Inserir:** logo abaixo do campo para incluir marcadores entre chaves que o robô troca pelos dados reais na hora em que rodar: `{placa}` (Placa do ativo), `{os}` (Número da O.S.), `{formulario}` (Nome do formulário), `{filial}` (Filial), `{data}` (Data e hora do evento), `{robo}` (Nome do robô), `{etapa}` (Etapa da O.S.), `{item}` (Questão ou item), `{plano}` (Plano de preventiva) e `{os_fora_prazo}` (Quantidade de O.S. fora do prazo).
-9. Se quiser, preencha**Observação do agendamento (opcional)**, escolha a**Criticidade (opcional)**, marque**Marcar como crítico** e clique em**Próximo**.
-10. Na etapa**4. Resumo**, leia a frase completa que explica quando o robô vai agir ("Quando..., se..., então...") e clique em**Salvar robô**.
+6. Ainda na **Condição 1**, mantenha o campo **Comparação** em **Igual a**, selecione **Não OK** (ou **OK**) no campo **Valor** e clique em **Próximo**.
+7. Na etapa **3. Ações**, dentro de **Ação 1**, o campo **Tipo da ação** já traz **Adicionar card**. Escolha a **Etapa do card** (como **Aberta**) e, se desejar, a **Categoria (opcional)**.
+8. Preencha o campo **Título do card**. Clique nos botões da barra **Inserir:** logo abaixo do campo para incluir marcadores entre chaves que o robô troca pelos dados reais na hora em que rodar: `{placa}` (Placa do ativo), `{os}` (Número da O.S.), `{formulario}` (Nome do formulário), `{filial}` (Filial), `{data}` (Data e hora do evento), `{robo}` (Nome do robô), `{etapa}` (Etapa da O.S.), `{item}` (Questão ou item), `{plano}` (Plano de preventiva) e `{os_fora_prazo}` (Quantidade de O.S. fora do prazo).
+9. Se quiser, preencha **Observação do agendamento (opcional)**, escolha a **Criticidade (opcional)**, marque **Marcar como crítico** e clique em **Próximo**.
+10. Na etapa **4. Resumo**, leia a frase completa que explica quando o robô vai agir ("Quando..., se..., então...") e clique em **Salvar robô**.
 
->**Dica.** Você pode combinar até 10 condições clicando em**Adicionar condição** e até 10 ações clicando em**Adicionar ação**. Quando houver condições, cada ação exibe o campo**Caminho** para você escolher se ela roda no caminho**Sim** (todas as condições valeram) ou no caminho**Não** (alguma condição não valeu).
+> **Dica.** Você pode combinar até 10 condições clicando em **Adicionar condição** e até 10 ações clicando em **Adicionar ação**. Quando houver condições, cada ação exibe o campo **Caminho** para você escolher se ela roda no caminho **Sim** (todas as condições valeram) ou no caminho **Não** (alguma condição não valeu).
 
 ### Ligar, acompanhar o histórico, editar e excluir um robô
 
-Todo robô novo ou duplicado nasce com a situação**Desligada** para que você revise tudo antes de colocá-lo para rodar na operação.
+Todo robô novo ou duplicado nasce com a situação **Desligada** para que você revise tudo antes de colocá-lo para rodar na operação.
 
-1. Na aba**Robôs** de**Orquestrador**, use os filtros**Situação** (**Todas**,**Ligada** ou**Desligada**) e**Gatilho** para localizar o robô.
-2. No cartão do robô, clique em**Ligar** para ativá-lo. Quando precisar pausar a automação sem perdê-la, clique em**Desligar**.
-3. Para disparar na hora um robô cujo gatilho seja**Repetição**, clique em**Executar agora** no cartão dele e confirme em**Executar agora**. Ao terminar, clique em**Ver no histórico** ou em**Fechar**.
-4. Para consultar o que um robô já fez, clique no botão**Histórico de atividades** dentro do cartão dele (ou abra a aba**Histórico de atividades** no topo e filtre por**Robô** e**Situação**).
-5. Na tabela do histórico — que mostra as colunas**ID**,**Título**,**Gatilho**,**Etapas**,**Situações**,**Data de execução** e**Resposta** — clique em**Ver atividade** na linha desejada para abrir a janela com o horário de**Início**,**Final** e o resultado passo a passo (**Ok**,**Falhou** ou**Não executado**).
-6. Para mudar apenas o nome, clique em**Renomear** no cartão do robô, altere o campo**Nome do robô** e clique em**Salvar**.
-7. Para criar uma cópia pronta para ajustes, clique em**Duplicar**. Para alterar gatilho, condições ou ações, clique em**Editar**, percorra as quatro etapas e clique em**Salvar robô**.
-8. Para apagar um robô em definitivo (somente perfil**administrador**), clique em**Excluir** no cartão e confirme em**Excluir**.
+1. Na aba **Robôs** de **Orquestrador**, use os filtros **Situação** (**Todas**,**Ligada** ou **Desligada**) e **Gatilho** para localizar o robô.
+2. No cartão do robô, clique em **Ligar** para ativá-lo. Quando precisar pausar a automação sem perdê-la, clique em **Desligar**.
+3. Para disparar na hora um robô cujo gatilho seja **Repetição**, clique em **Executar agora** no cartão dele e confirme em **Executar agora**. Ao terminar, clique em **Ver no histórico** ou em **Fechar**.
+4. Para consultar o que um robô já fez, clique no botão **Histórico de atividades** dentro do cartão dele (ou abra a aba **Histórico de atividades** no topo e filtre por **Robô** e **Situação**).
+5. Na tabela do histórico — que mostra as colunas **ID**,**Título**,**Gatilho**,**Etapas**,**Situações**,**Data de execução** e **Resposta** — clique em **Ver atividade** na linha desejada para abrir a janela com o horário de **Início**,**Final** e o resultado passo a passo (**Ok**,**Falhou** ou **Não executado**).
+6. Para mudar apenas o nome, clique em **Renomear** no cartão do robô, altere o campo **Nome do robô** e clique em **Salvar**.
+7. Para criar uma cópia pronta para ajustes, clique em **Duplicar**. Para alterar gatilho, condições ou ações, clique em **Editar**, percorra as quatro etapas e clique em **Salvar robô**.
+8. Para apagar um robô em definitivo (somente perfil **administrador**), clique em **Excluir** no cartão e confirme em **Excluir**.
 
->**Atenção.** Excluir um robô apaga junto todo o histórico de atividades dele e não pode ser desfeito. Embora o botão**Excluir** apareça na tela para o perfil**gestor**, o sistema recusa a exclusão se quem clicou não for**administrador**.
+> **Atenção.** Excluir um robô apaga junto todo o histórico de atividades dele e não pode ser desfeito. Embora o botão **Excluir** apareça na tela para o perfil **gestor**, o sistema recusa a exclusão se quem clicou não for **administrador**.
 
 ### Gatilhos, condições e ações disponíveis
 
 Cada robô tem um único gatilho:
 
--**Checklist finalizado**: aciona o robô assim que uma vistoria é entregue, em qualquer formulário ou nos formulários marcados.
--**Ordem de serviço**: aciona quando o campo**O que acontece com a O.S.** for**Criada**,**Mudou de etapa** (podendo filtrar em**Mudou para a etapa (opcional)**),**Cancelada** ou**Concluída**.
--**Repetição**: aciona no**Horário** programado e nos**Dias da semana (nenhum marcado = todos os dias)** escolhidos.
--**Plano de preventiva**: aciona quando um ativo entra na**Situação do plano** marcada (**Próxima** ou**Vencida**) nos planos selecionados.
--**Movimentação de estoque**: aciona quando uma peça do almoxarifado chega ao**Nível do estoque** selecionado (**Estoque mínimo** ou**Ponto de reposição**).
--**Não conformidade aberta**: aciona quando uma não conformidade é registrada, conforme a**Gravidade** escolhida (**Somente crítica** ou**Qualquer gravidade**).
+- **Checklist finalizado**: aciona o robô assim que uma vistoria é entregue, em qualquer formulário ou nos formulários marcados.
+- **Ordem de serviço**: aciona quando o campo **O que acontece com a O.S.** for **Criada**,**Mudou de etapa** (podendo filtrar em **Mudou para a etapa (opcional)**),**Cancelada** ou **Concluída**.
+- **Repetição**: aciona no **Horário** programado e nos **Dias da semana (nenhum marcado = todos os dias)** escolhidos.
+- **Plano de preventiva**: aciona quando um ativo entra na **Situação do plano** marcada (**Próxima** ou **Vencida**) nos planos selecionados.
+- **Movimentação de estoque**: aciona quando uma peça do almoxarifado chega ao **Nível do estoque** selecionado (**Estoque mínimo** ou **Ponto de reposição**).
+- **Não conformidade aberta**: aciona quando uma não conformidade é registrada, conforme a **Gravidade** escolhida (**Somente crítica** ou **Qualquer gravidade**).
 
->**Atenção.** No gatilho**Plano de preventiva**, ao marcar a opção**Próxima** e salvar, o robô passa a vigiar ativos com preventiva perto de vencer. Se você reabrir esse robô em**Editar**, a caixa**Próxima** aparecerá desmarcada na tela: marque-a novamente antes de clicar em**Salvar robô**.
+> **Atenção.** No gatilho **Plano de preventiva**, ao marcar a opção **Próxima** e salvar, o robô passa a vigiar ativos com preventiva perto de vencer. Se você reabrir esse robô em **Editar**, a caixa **Próxima** aparecerá desmarcada na tela: marque-a novamente antes de clicar em **Salvar robô**.
 
 As condições disponíveis para filtrar se o robô deve agir são:
 
--**Resposta de checklist**: compara a resposta de uma**Questão** de um**Formulário** com o**Valor** esperado (exclusiva do gatilho**Checklist finalizado**).
--**Campo personalizado do ativo**: compara o valor de um**Campo personalizado** do cadastro do veículo usando a**Comparação** e o**Valor** informados.
--**Categoria, criticidade ou tipo da O.S.**: confere no campo**O que conferir** (**Categoria**,**Criticidade** ou**Tipo**) se a O.S. pertence a um dos valores marcados em**Vale se for um destes**.
--**Filial**: restringe a execução aos acontecimentos ocorridos nas unidades marcadas em**Filiais**.
--**O.S. fora do prazo**: confere se o total de ordens atrasadas atingiu a**Quantidade mínima de O.S. fora do prazo** (exclusiva do gatilho**Repetição**).
+- **Resposta de checklist**: compara a resposta de uma **Questão** de um **Formulário** com o **Valor** esperado (exclusiva do gatilho **Checklist finalizado**).
+- **Campo personalizado do ativo**: compara o valor de um **Campo personalizado** do cadastro do veículo usando a **Comparação** e o **Valor** informados.
+- **Categoria, criticidade ou tipo da O.S.**: confere no campo **O que conferir** (**Categoria**,**Criticidade** ou **Tipo**) se a O.S. pertence a um dos valores marcados em **Vale se for um destes**.
+- **Filial**: restringe a execução aos acontecimentos ocorridos nas unidades marcadas em **Filiais**.
+- **O.S. fora do prazo**: confere se o total de ordens atrasadas atingiu a **Quantidade mínima de O.S. fora do prazo** (exclusiva do gatilho **Repetição**).
 
 As ações que o robô pode executar em ordem são:
 
--**Adicionar card**: abre uma nova O.S. corretiva na**Etapa do card** indicada, com**Título do card**,**Categoria (opcional)**,**Observação do agendamento (opcional)**,**Criticidade (opcional)** e a opção**Marcar como crítico**.
--**Mover card**: transfere a O.S. do acontecimento (ou a recém-criada por**Adicionar card** no mesmo robô) para a etapa indicada em**Mover para a etapa**.
--**Marcar membro**: define o**Responsável** e/ou o**Executor** da O.S. entre os usuários ativos da empresa.
--**Mudar criticidade**: altera a**Criticidade** da O.S. para**Baixa**,**Média**,**Alta** ou**Urgente**.
--**Atualizar campo**: preenche o**Campo a atualizar** do ativo com uma das opções de**De onde vem o valor** (**Valor fixo**,**Placa do veículo**,**Data e hora do checklist** ou**Resposta do checklist**).
--**E-mail**: gera um aviso por e-mail com**Assunto** e**Mensagem** para os**Usuários** e**Papéis (todos que têm o papel)** marcados.
--**Push no app**: gera um alerta de celular com**Título** e**Mensagem** para os**Usuários** e**Papéis (todos que têm o papel)** escolhidos.
+- **Adicionar card**: abre uma nova O.S. corretiva na **Etapa do card** indicada, com **Título do card**,**Categoria (opcional)**,**Observação do agendamento (opcional)**,**Criticidade (opcional)** e a opção **Marcar como crítico**.
+- **Mover card**: transfere a O.S. do acontecimento (ou a recém-criada por **Adicionar card** no mesmo robô) para a etapa indicada em **Mover para a etapa**.
+- **Marcar membro**: define o **Responsável** e/ou o **Executor** da O.S. entre os usuários ativos da empresa.
+- **Mudar criticidade**: altera a **Criticidade** da O.S. para **Baixa**,**Média**,**Alta** ou **Urgente**.
+- **Atualizar campo**: preenche o **Campo a atualizar** do ativo com uma das opções de **De onde vem o valor** (**Valor fixo**,**Placa do veículo**,**Data e hora do checklist** ou **Resposta do checklist**).
+- **E-mail**: gera um aviso por e-mail com **Assunto** e **Mensagem** para os **Usuários** e **Papéis (todos que têm o papel)** marcados.
+- **Push no app**: gera um alerta de celular com **Título** e **Mensagem** para os **Usuários** e **Papéis (todos que têm o papel)** escolhidos.
 - **Notificação interna**: envia um aviso direto para o sino de **Notificações** no topo do HyperFleet com **Título** e **Mensagem** para os **Usuários** e **Papéis (todos que têm o papel)** selecionados (quem recebe vê a mensagem na seção **Mensagens dos robôs** do sino, somada ao contador, até clicar em **Marcar como lida**).
--**Gerar pedido de reposição**: cria automaticamente o pedido de reposição para as peças da filial que chegaram ao ponto de reposição.
+- **Gerar pedido de reposição**: cria automaticamente o pedido de reposição para as peças da filial que chegaram ao ponto de reposição.
 
->**Atenção.** O envio de e-mail não funciona neste ambiente (a ação**E-mail** apenas registra o aviso internamente) e o aplicativo de celular não foi validado em aparelho. Para avisos imediatos na operação, prefira a ação**Notificação interna**.
+> **Atenção.** O envio de e-mail não funciona neste ambiente (a ação **E-mail** apenas registra o aviso internamente) e o aplicativo de celular não foi validado em aparelho. Para avisos imediatos na operação, prefira a ação **Notificação interna**.
 
 ### Planejamento de ordem dos checklists por setor
 
-Na metade inferior da tela**Orquestrador** fica a seção**Planejamento de ordem dos checklists por setor (rascunho só neste navegador)**, composta pelo quadro**Ordem dos checklists por setor**, pelo simulador**Simular o caminho** e pela tabela**Etapas do fluxo**.
+Na metade inferior da tela **Orquestrador** fica a seção **Planejamento de ordem dos checklists por setor (rascunho só neste navegador)**, composta pelo quadro **Ordem dos checklists por setor**, pelo simulador **Simular o caminho** e pela tabela **Etapas do fluxo**.
 
->**Atenção.** Este quadro é separado dos robôs: ele serve apenas como um desenho de planejamento salvo no navegador do computador em que você está trabalhando. Ele não é compartilhado com outros computadores e não executa nenhuma ação automática sobre os checklists reais.
+> **Atenção.** Este quadro é separado dos robôs: ele serve apenas como um desenho de planejamento salvo no navegador do computador em que você está trabalhando. Ele não é compartilhado com outros computadores e não executa nenhuma ação automática sobre os checklists reais.
 
-1. No cartão**Ordem dos checklists por setor**, clique em**Nova etapa** (ou em**Adicionar a primeira etapa** se o quadro estiver vazio).
-2. Na janela**Adicionar etapa ao fluxo**, preencha**Nome da etapa**,**Formulário do checklist (opcional)**,**Empresa**,**Departamento**,**Setor** e**Prazo da etapa (minutos)** (número inteiro de pelo menos 1; com valor menor a janela mostra **O prazo da etapa deve ser de pelo menos 1 minuto.** e não adiciona a etapa), marque**Exige validação de dado protegido** se necessário e clique em**Adicionar etapa**.
-3. Depois de criar ao menos duas etapas, clique em**Ligar etapas**.
-4. Escolha a**Etapa de origem**, selecione a condição em**Quando o resultado for** (**Aprovado**,**Aprovado com restrições**,**Reprovado ou não conformidade crítica** ou**Tem dado protegido**), escolha a**Etapa de destino**, preencha**Texto na seta (opcional)** e clique em**Ligar etapas**.
-5. No cartão**Simular o caminho**, escolha a**Etapa inicial** e o**Resultado do checklist**, e clique em**Simular o caminho** para ver o percurso destacado (clique em**Limpar** para encerrar a simulação).
-6. Na tabela**Etapas do fluxo** — com as colunas**Ordem**,**Etapa**,**Formulário**,**Empresa**,**Departamento**,**Setor**,**Prazo (min)** e**Exige dado protegido** — use os botões**Exportar PDF**,**Exportar planilha (.xlsx)** ou**Exportar CSV** se quiser salvar a lista em arquivo.
+1. No cartão **Ordem dos checklists por setor**, clique em **Nova etapa** (ou em **Adicionar a primeira etapa** se o quadro estiver vazio).
+2. Na janela **Adicionar etapa ao fluxo**, preencha **Nome da etapa**,**Formulário do checklist (opcional)**,**Empresa**,**Departamento**,**Setor** e **Prazo da etapa (minutos)** (número inteiro de pelo menos 1; com valor menor a janela mostra **O prazo da etapa deve ser de pelo menos 1 minuto.** e não adiciona a etapa), marque **Exige validação de dado protegido** se necessário e clique em **Adicionar etapa**.
+3. Depois de criar ao menos duas etapas, clique em **Ligar etapas**.
+4. Escolha a **Etapa de origem**, selecione a condição em **Quando o resultado for** (**Aprovado**,**Aprovado com restrições**,**Reprovado ou não conformidade crítica** ou **Tem dado protegido**), escolha a **Etapa de destino**, preencha **Texto na seta (opcional)** e clique em **Ligar etapas**.
+5. No cartão **Simular o caminho**, escolha a **Etapa inicial** e o **Resultado do checklist**, e clique em **Simular o caminho** para ver o percurso destacado (clique em **Limpar** para encerrar a simulação).
+6. Na tabela **Etapas do fluxo** — com as colunas **Ordem**,**Etapa**,**Formulário**,**Empresa**,**Departamento**,**Setor**,**Prazo (min)** e **Exige dado protegido** — use os botões **Exportar PDF**,**Exportar planilha (.xlsx)** ou **Exportar CSV** se quiser salvar a lista em arquivo.
 
 ### Integrações com outros sistemas da empresa
 
-Para abrir esta tela, acesse**Configurações → Integrações**. O cartão**Integrações** em**Configurações** e todas as ações de cadastro, edição, troca de segredo, teste, reenvio e exclusão são exclusivos do perfil**administrador**. Cada empresa pode manter até 10 integrações cadastradas.
+Para abrir esta tela, acesse **Configurações → Integrações**. O cartão **Integrações** em **Configurações** e todas as ações de cadastro, edição, troca de segredo, teste, reenvio e exclusão são exclusivos do perfil **administrador**. Cada empresa pode manter até 10 integrações cadastradas.
 
 ![Tela de Integrações em Configurações](imagens/config-integracoes.png)
 
-A tela permite que o HyperFleet envie avisos automáticos para o endereço de outro sistema da sua empresa sempre que acontecer um dos oito eventos disponíveis:**Abertura de O.S**,**Fechamento de O.S**,**Checklist recebido**,**Não conformidade aberta**,**Não conformidade resolvida**,**Não conformidade descartada**,**Veículo bloqueado** e**Veículo liberado**.
+A tela permite que o HyperFleet envie avisos automáticos para o endereço de outro sistema da sua empresa sempre que acontecer um dos oito eventos disponíveis:**Abertura de O.S**,**Fechamento de O.S**,**Checklist recebido**,**Não conformidade aberta**,**Não conformidade resolvida**,**Não conformidade descartada**,**Veículo bloqueado** e **Veículo liberado**.
 
-1. Na tela**Integrações**, clique em**Nova integração** (ou em**Criar primeira integração** se ainda não houver nenhuma).
-2. Na janela**Nova integração**, preencha o campo**Nome** e informe no campo**URL** o endereço seguro (iniciado por `https://`) que a sua equipe de tecnologia preparou para receber os avisos.
-3. No bloco**Eventos**, marque todos os acontecimentos que devem ser enviados para esse endereço.
-4. Se o sistema de destino exigir uma senha fixa de acesso no cabeçalho, clique em**Adicionar cabeçalho** dentro de**Cabeçalhos extras (opcional)** e preencha**Nome do header** e**Valor fixo** (até 10 cabeçalhos).
-5. Deixe a chave**Ligada: recebe os eventos escolhidos** ativada e clique em**Salvar**.
-6. A janela**Segredo da integração** abre imediatamente com o alerta**Guarde agora: ele só aparece esta vez**. Clique em**Copiar**, entregue o código copiado para a equipe de TI da sua empresa e só então clique em**Já guardei o segredo**.
+1. Na tela **Integrações**, clique em **Nova integração** (ou em **Criar primeira integração** se ainda não houver nenhuma).
+2. Na janela **Nova integração**, preencha o campo **Nome** e informe no campo **URL** o endereço seguro (iniciado por `https://`) que a sua equipe de tecnologia preparou para receber os avisos.
+3. No bloco **Eventos**, marque todos os acontecimentos que devem ser enviados para esse endereço.
+4. Se o sistema de destino exigir uma senha fixa de acesso no cabeçalho, clique em **Adicionar cabeçalho** dentro de **Cabeçalhos extras (opcional)** e preencha **Nome do header** e **Valor fixo** (até 10 cabeçalhos).
+5. Deixe a chave **Ligada: recebe os eventos escolhidos** ativada e clique em **Salvar**.
+6. A janela **Segredo da integração** abre imediatamente com o alerta **Guarde agora: ele só aparece esta vez**. Clique em **Copiar**, entregue o código copiado para a equipe de TI da sua empresa e só então clique em **Já guardei o segredo**.
 
->**Atenção.** O segredo e os valores dos cabeçalhos extras nunca mais são exibidos depois de fechar a janela. Se você perder o segredo, clique no ícone de chave na linha da integração e confirme em**Trocar segredo**: um novo código será gerado na hora e o antigo deixará de valer imediatamente.
+> **Atenção.** O segredo e os valores dos cabeçalhos extras nunca mais são exibidos depois de fechar a janela. Se você perder o segredo, clique no ícone de chave na linha da integração e confirme em **Trocar segredo**: um novo código será gerado na hora e o antigo deixará de valer imediatamente.
 
 Para testar a comunicação e acompanhar as entregas:
 
@@ -1763,13 +1776,13 @@ Para testar a comunicação e acompanhar as entregas:
 3. Use o seletor **Todas as situações** (podendo filtrar por **Enviado**, **Na fila de envio**, **Aguardando nova tentativa** ou **Falhou**) e o botão **Atualizar** para acompanhar a tabela com as colunas **Data**, **Evento**, **Situação**, **Código de resposta** e **Tentativas**. Enquanto um aviso está aguardando disparo, **Situação** informa `"Na fila — próxima tentativa às <hora>"` (ou `"Aguardando nova tentativa — próxima às <hora>"` nas repetições automáticas) e **Código de resposta** indica **Ainda não enviado** ou marca o retorno anterior como `"(tentativa anterior)"`.
 4. Clique em **Ver detalhes** em qualquer linha para abrir a janela **Detalhes da entrega**, que mostra o **Identificador da entrega**, **Reenvios à mão** (quando houver), a **Resposta do seu sistema (só um trecho)**, o **Conteúdo enviado** e a lista de **Tentativas**.
 5. Se uma entrega estiver como **Falhou** (ou mesmo **Enviado**) e você quiser mandá-la novamente, clique em **Reenviar** na linha dela e confirme em **Reenviar** — a coluna **Tentativas** exibe sempre a contagem real realizada sobre o limite atual, e esse teto aumenta a cada reenvio manual (por exemplo, de `6 de 6` para `7 de 12`).
-6. Para remover uma integração de vez, feche o histórico, clique no ícone de lixeira na linha da integração, digite `EXCLUIR` na janela**Excluir integração** e clique em**Excluir**.
+6. Para remover uma integração de vez, feche o histórico, clique no ícone de lixeira na linha da integração, digite `EXCLUIR` na janela **Excluir integração** e clique em **Excluir**.
 
 Quando o sistema de destino não responde em até 10 segundos ou devolve erro temporário, o HyperFleet faz até 6 tentativas automáticas com intervalos crescentes (30 segundos, 2 minutos, 10 minutos, 1 hora e 6 horas). O limite é de 60 envios por minuto por empresa e o histórico de entregas é mantido por 30 dias.
 
 ### Conferência da assinatura (para a equipe de TI)
 
-No final da tela**Integrações**, o quadro**Como funciona** traz as seções expansíveis**Eventos que podem ser avisados** (com os campos enviados em cada evento) e**Como conferir que o aviso veio do HyperFleet** (com um exemplo pronto em Node.js).
+No final da tela **Integrações**, o quadro **Como funciona** traz as seções expansíveis **Eventos que podem ser avisados** (com os campos enviados em cada evento) e **Como conferir que o aviso veio do HyperFleet** (com um exemplo pronto em Node.js).
 
 Para validar a autenticidade e evitar processar o mesmo aviso duas vezes no sistema receptor:
 
@@ -1777,7 +1790,7 @@ Para validar a autenticidade e evitar processar o mesmo aviso duas vezes no sist
 2. Recuse a entrega se a diferença entre `X-Hyperfleet-Timestamp` e o relógio do seu servidor for superior a 5 minutos.
 3. Junte o valor de `X-Hyperfleet-Timestamp`, um ponto (`.`) e o corpo bruto recebido (`horario + "." + corpo`), e calcule o HMAC-SHA256 desse texto usando o segredo da integração em formato hexadecimal minúsculo.
 4. Compare o resultado precedido de `sha256=` com o cabeçalho `X-Hyperfleet-Signature` usando comparação em tempo constante; se divergir, descarte o aviso.
-5. Registre o identificador único do cabeçalho `X-Hyperfleet-Delivery` (que se mantém igual nas repetições automáticas e nos cliques em**Reenviar**) para ignorar entregas já processadas.
+5. Registre o identificador único do cabeçalho `X-Hyperfleet-Delivery` (que se mantém igual nas repetições automáticas e nos cliques em **Reenviar**) para ignorar entregas já processadas.
 
 ---
 
@@ -2027,7 +2040,7 @@ Para cadastrar ou editar uma filial na visão **Filiais**:
 Para montar a hierarquia de **Empresas**, **Departamentos** e **Setores** na mesma tela:
 
 1. Clique em **Empresas (0)** no topo de **Filiais e setores**. No quadro **Nova empresa**, preencha **Nome da empresa** e **CNPJ** (com dígitos verificadores validados pelo sistema; clique em **Mais opções** se quiser informar **Nome fantasia (opcional)** e em **Menos opções** para recolher) e clique em **Adicionar empresa**.
-2. Clique em **Departamentos (0)**. No quadro **Novo departamento**, selecione a **Empresa**, preencha **Nome do departamento**, **Código do departamento**, **Grupo da Microsoft (opcional)** e **Gestor responsável**, marque ou desmarque **Permitir que este departamento veja dados protegidos (o acesso fica registrado)** e clique em **Criar departamento**. Os cartões criados indicam **Vê dados protegidos** ou **Só dados comuns**.
+2. Clique em **Departamentos (0)**. No quadro **Novo departamento**, selecione a **Empresa**, preencha **Nome do departamento**, **Código do departamento**, **Grupo da Microsoft (opcional)** e **Gestor responsável**, marque ou desmarque **Permitir ver dados protegidos a quem entrar pelo login único da Microsoft com o grupo deste departamento (o acesso fica registrado)** e clique em **Criar departamento**. Os cartões criados indicam **Vê dados protegidos** ou **Só dados comuns**. Essa marca do departamento vale para quem entrar pelo login único da Microsoft com o grupo informado no campo **Grupo da Microsoft**, quando o login único estiver ligado na empresa; para liberar uma pessoa específica sem login único, dê a permissão em **Configurações → Usuários**.
 3. Clique em **Setores (0)**. No quadro **Novo setor**, escolha o **Departamento**, preencha **Nome do setor** e **Código do setor**, selecione a **Filial** e a **Prioridade do setor** (**Alta**, com prazo de 15 minutos, ou **Média** e **Baixa**, com prazo de 30 minutos), marque se desejar **Exigir assinatura do motorista e do supervisor** e clique em **Criar setor**.
 4. Clique em **Resumo** para consultar a tabela **Resumo da estrutura**, que cruza **Empresa**, **CNPJ**, **Departamento**, **Setor**, **Filial**, **Grupo da Microsoft**, **Gestor responsável**, **Prioridade do setor** e **Pode ver dados protegidos**, permitindo filtrar e exportar em **Exportar PDF**, **Exportar planilha (.xlsx)** ou **Exportar CSV**.
 
@@ -2063,11 +2076,12 @@ Para gerar um link novo para um convite pendente (por exemplo, se o anterior se 
 
 > **Atenção.** O link do convite vale como senha provisória por 7 dias: envie apenas para a própria pessoa convidada.
 
-Para alterar o perfil ou as filiais de um usuário já cadastrado:
+Para alterar o perfil, as filiais ou a permissão de ver dados protegidos de um usuário já cadastrado:
 
 1. Na linha do usuário em **Configurações → Usuários**, clique em **Acessos**.
 2. Na janela **Perfil e onde vale**, ajuste o **Perfil** e a abrangência em **Onde vale** (**Toda a empresa** ou **Filial específica**), ou clique em **Adicionar acesso** para incluir outra filial.
-3. Clique em **Salvar acessos**. Como a alteração substitui todos os acessos anteriores daquela pessoa na empresa, ela pode precisar entrar novamente no sistema.
+3. Se a pessoa tiver perfil **Gestor** ou **Somente leitura** (consulta), marque ou desmarque a caixa **Ver dados protegidos** para permitir ou retirar a revelação de respostas e arquivos sigilosos nos checklists desta empresa (o perfil **Administrador** sempre tem essa permissão). A permissão vale apenas na empresa ativa — se a pessoa atuar em mais de uma empresa, cada empresa controla a sua própria permissão — e quem a recebeu aparece na lista de usuários com o selo **Vê dados protegidos**.
+4. Clique em **Salvar acessos**. Dar ou tirar a permissão **Ver dados protegidos** fica registrado em **Configurações → Histórico de ações**. Como a alteração substitui todos os acessos anteriores daquela pessoa na empresa, ela pode precisar entrar novamente no sistema.
 
 Para escolher quais formulários cada pessoa pode responder (**Formulários do app**):
 
@@ -2134,7 +2148,7 @@ Para importar ativos ou condutores em massa por planilha na aba **Uploads** (per
 Nas duas abas restantes dessa mesma tela:
 
 1. Em **Templates** (**Configurações → Templates**), você cadastra modelos de mensagem no quadro **Novo template** preenchendo **Nome**, **Canal** (**E-mail**, **SMS** ou **Notificação no celular**), **Quando enviar** (**Envio manual** ou um acontecimento do sistema), **Assunto**, **Campos variáveis (separe por vírgula)** e **Texto da mensagem**, clicando em **Criar template**. Ao selecionar um modelo salvo, você testa variáveis em **Editor e variáveis** e confere a **Prévia da mensagem** (o botão **Enviar e-mail de teste** abre a janela de disparo, mas lembre-se de que o envio de e-mail não está ativo neste ambiente).
-2. Em **Links externos**, o quadro **Links para quem é de fora da empresa** explica onde cada link público sem senha é gerado dentro do sistema: **Checklist no pátio** e **Histórico do ativo** (a partir do QR impresso em **Ativos**), **Link da oficina** (em **Serviços**), **Cotação de preço** e **Aprovação de orçamento** (em **Aquisição de Peças**).
+2. Em **Links externos**, o quadro **Links para quem é de fora da empresa** explica onde cada link público sem senha é gerado dentro do sistema: **Checklist no pátio** e **Histórico do ativo** (a partir do QR impresso em **Ativos**; na linha do tempo pública do ativo, cada ordem aparece apenas com o código da O.S. e a situação da etapa, e cada não conformidade aparece como **Não conformidade: Registrada** com a situação atual em português — **Aberta**, **Em andamento**, **Resolvida** ou **Descartada** —, sem expor título, relato ou gravidade), **Link da oficina** (em **Serviços**), **Cotação de preço** e **Aprovação de orçamento** (em **Aquisição de Peças**).
 
 ---
 
@@ -2279,6 +2293,45 @@ Para alterar o prazo de guarda:
 3. Se o novo prazo for menor que o anterior, o sistema abrirá uma janela de confirmação: clique em **Reduzir e apagar** para confirmar.
 
 > **Atenção.** Passado o prazo configurado, a limpeza diária apaga automaticamente as fotos e assinaturas dos checklists antigos e remove o local registrado. As respostas dos checklists e os números dos indicadores continuam no sistema, mas a exclusão das fotos, assinaturas e locais não tem volta.
+
+### Pedidos de titulares de dados
+
+O HyperFleet atende aos dois pedidos mais comuns de titulares de dados pessoais: entregar à pessoa uma cópia dos dados da própria conta e anonimizar uma pessoa a pedido.
+
+#### Baixar os próprios dados
+
+Qualquer usuário logado pode baixar uma cópia dos dados da sua conta a qualquer momento:
+
+1. No rodapé do menu lateral, clique no seu nome para abrir o menu da conta.
+2. Clique em **Baixar meus dados** (você também pode clicar em **Editar perfil** e, no quadro **Meus dados**, clicar em **Baixar meus dados**).
+3. O navegador baixa na hora o arquivo `meus-dados-hyperfleet-AAAA-MM-DD.json`.
+
+Esse arquivo JSON traz os dados da sua conta (nome, e-mail, situação e datas de criação e último acesso), as empresas e os perfis vinculados, os aparelhos registrados e a quantidade de checklists realizados por você na empresa ativa. Cada download fica registrado no **Histórico de ações** como **Dados da própria conta exportados**.
+
+#### Anonimizar uma pessoa a pedido
+
+Apenas o perfil de administrador pode anonimizar uma pessoa. A ação existe para os três tipos de cadastro em que o sistema guarda dados de uma pessoa:
+
+- **Condutor**: abra **Condutores & Comunicação** (aba **Condutores**), clique no botão `⋮` no fim da linha do condutor e escolha **Anonimizar**.
+- **Usuário**: abra **Configurações → Usuários**, localize a pessoa na tabela ou nos cartões e clique em **Anonimizar**.
+- **Quem respondeu por link**: abra o detalhe de um checklist respondido por link (em **Checklists realizados**) e, no bloco **Responsável**, clique em **Anonimizar quem respondeu**.
+
+Para confirmar a anonimização em qualquer um dos três caminhos:
+
+1. Leia na janela o que será apagado e o que continuará no sistema.
+2. No campo que pede "Digite (nome da pessoa) para confirmar:", digite o nome completo da pessoa exatamente como aparece na janela (sem diferenciar maiúsculas e minúsculas).
+3. Clique em **Anonimizar** (ou em **Anonimizar quem respondeu**, no detalhe do checklist).
+
+#### O que desaparece e o que fica no sistema depois da anonimização
+
+- **Nome substituído**: o nome da pessoa passa a ser `"Pessoa anonimizada "` seguido de um código curto de 8 caracteres (por exemplo, `Pessoa anonimizada EF123456`).
+- **Dados pessoais apagados**:
+  - no **condutor**, saem e-mail, telefone, WhatsApp, endereço, complemento, CPF, RG, número, categoria e validade da CNH, além de todos os arquivos da CNH enviados ao armazenamento, e o cadastro fica **Inativo**;
+  - no **usuário**, saem e-mail, senha, dados e documento de motorista, vínculos com empresas e filiais, acessos a formulários, tokens e aparelhos, todas as sessões abertas são encerradas na hora e a conta fica **Suspenso**;
+  - em **quem respondeu por link**, o nome é trocado por `"Pessoa anonimizada <código>"` e o e-mail e o telefone são apagados em todos os checklists por link respondidos por aquela pessoa na empresa, assim como o e-mail de destinatário guardado nos links de preenchimento.
+- **Histórico da operação preservado**: os checklists realizados, as respostas de cada questão, as Ordens de Serviço e as não conformidades continuam no sistema apontando para `"Pessoa anonimizada <código>"`, sem alterar os números dos indicadores.
+- **Fotos e assinaturas seguem o prazo de guarda**: as fotos e assinaturas de checklists **não** são apagadas na hora pela anonimização. Elas continuam sujeitas ao prazo configurado pela empresa em **Configurações → Guarda de fotos e dados** e são removidas automaticamente quando esse prazo vence.
+- **Registro de auditoria sem dados pessoais**: o **Histórico de ações** grava o evento **Pessoa anonimizada a pedido (LGPD)** informando apenas o tipo de registro (**Condutor**, **Usuário** ou **Quem respondeu por link**), o código do registro e quem executou a ação — nenhum dado pessoal apagado entra na trilha de auditoria.
 
 ### Histórico de ações
 
