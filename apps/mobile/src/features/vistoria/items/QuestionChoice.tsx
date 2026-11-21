@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 
-import { Button, Field } from "../../../ui/components";
+import { Button, Field, Icon } from "../../../ui/components";
 import { tokens, useColors } from "../../../ui/theme";
 import { deriveAnswer } from "../answers";
 import { autoAdvances, choiceAnswer, filterOptions, toggleSingle, twoButtonLayout } from "../choiceUi";
@@ -57,6 +57,7 @@ export function QuestionChoice(props: ItemProps) {
             padding: tokens.spacing[3],
           }}
         >
+          <Icon name={selected ? "checkmark-circle" : "ellipse-outline"} size={22} color={warning ? colors.destructiveForeground : colors.secondaryForeground} />
           <Text maxFontSizeMultiplier={1.4} style={{ fontSize: tokens.typography.size18, fontWeight: tokens.typography.semibold, textAlign: "center", color: warning ? colors.destructiveForeground : colors.secondaryForeground }}>
             {option.label}
           </Text>

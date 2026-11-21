@@ -11,7 +11,7 @@ import { useAppStore } from "../../../../src/store/app";
 import { captureLocalFile } from "../../../../src/lib/mediaFiles";
 import type { TemplateItem } from "../../../../src/types";
 import { permissionCopy } from "../../../../src/features/permissoes/mensagens";
-import { Button, Header, Message, PermissionNotice, Screen } from "../../../../src/ui/components";
+import { ActionBar, Button, Header, Message, PermissionNotice, Screen } from "../../../../src/ui/components";
 import { TEXTOS } from "../../../../src/ui/textos";
 import { tokens, useColors } from "../../../../src/ui/theme";
 
@@ -90,7 +90,19 @@ export default function VideoScreen() {
   }
 
   return (
-    <Screen scroll={false}>
+    <Screen
+      scroll={false}
+      footer={(
+        <ActionBar
+          secondary={error ? <Message text={error} error /> : undefined}
+        >
+          {recording
+            ? <Button label="Parar gravação" testID="stop-video" variant="danger" large icon="stop-circle" onPress={stop} />
+            : <Button label="Iniciar gravação" testID="record-video" large icon="videocam" onPress={() => void start()} loading={saving} disabled={!granted} />}
+          <Button label={TEXTOS.cancelar} variant="ghost" icon="close" onPress={() => router.back()} disabled={recording} />
+        </ActionBar>
+      )}
+    >
       <Header title={def?.label ?? "Gravar vídeo"} subtitle="O vídeo é enviado sozinho quando houver internet." />
       <Text style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>{`Até ${MAX_VIDEO_SECONDS} segundos`}</Text>
       {granted ? (
@@ -101,16 +113,12 @@ export default function VideoScreen() {
           <Button
             label="Permitir câmera e microfone"
             testID="video-permission"
+            icon="videocam-outline"
             onPress={() => void Promise.all([requestCamera(), requestMic()])}
           />
         </>
       )}
       {recording ? <Text accessibilityLiveRegion="polite" style={{ color: colors.foreground, textAlign: "center" }}>Gravando… {seconds}s de {MAX_VIDEO_SECONDS}s</Text> : null}
-      {error ? <Message text={error} error /> : null}
-      {recording
-        ? <Button label="Parar gravação" testID="stop-video" variant="danger" onPress={stop} />
-        : <Button label="Iniciar gravação" testID="record-video" onPress={() => void start()} loading={saving} disabled={!granted} />}
-      <Button label={TEXTOS.cancelar} variant="secondary" onPress={() => router.back()} disabled={recording} />
     </Screen>
   );
 }

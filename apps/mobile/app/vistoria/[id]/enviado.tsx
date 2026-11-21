@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { Text } from "react-native";
+import { Text, View } from "react-native";
 import { v7 as uuidv7 } from "uuid";
 
 import { getDraft, saveDraft } from "../../../src/db/database";
@@ -11,7 +11,8 @@ import { fillRoute } from "../../../src/features/vistoria/entry";
 import { useAppStore } from "../../../src/store/app";
 import { runOutbox } from "../../../src/sync/outbox";
 import type { InspectionDraft } from "../../../src/types";
-import { Badge, Button, Card, Message, OfflineBanner, Screen } from "../../../src/ui/components";
+import { ActionBar, Button, Card, Icon, Message, OfflineBanner, Screen, StatusChip } from "../../../src/ui/components";
+import { TEXTOS } from "../../../src/ui/textos";
 import { tokens, useColors } from "../../../src/ui/theme";
 
 export default function SentScreen() {
@@ -70,26 +71,47 @@ export default function SentScreen() {
     }
   };
 
+  const tone = synced ? colors.statusOk : rejected ? colors.destructive : colors.mutedForeground;
+  const iconName = synced ? "checkmark-circle" : rejected ? "close-circle" : "time-outline";
+  // Próximo passo: recusado corrige; os demais começam outro checklist.
+  const footer = (
+    <ActionBar
+      {...(draft && rejected
+        ? {
+          label: needsCorrection(draft) ? "Corrigir e enviar de novo" : "Abrir a correção",
+          icon: "create-outline" as const,
+          testID: "correct-and-resend",
+          onPress: () => void correct(),
+          loading: correcting,
+        }
+        : {
+          label: TEXTOS.novoChecklist,
+          icon: "add-circle-outline" as const,
+          testID: "new-checklist",
+          onPress: () => router.replace("/vistoria/veiculo"),
+        })}
+      secondary={(
+        <>
+          {!synced && !rejected ? <Button label="Tentar enviar agora" testID="retry-send" variant="secondary" icon="refresh" onPress={() => void refresh()} disabled={!online} /> : null}
+          {historyVisible(access) ? <Button label="Ver meus checklists" testID="sent-history" variant="secondary" icon="list-outline" onPress={() => router.replace("/(tabs)/historico")} /> : null}
+          <Button label="Voltar ao início" testID="back-home" variant="ghost" icon="home-outline" onPress={() => router.replace("/(tabs)/inicio")} />
+        </>
+      )}
+    />
+  );
+
   return (
-    <Screen style={{ justifyContent: "center" }}>
+    <Screen style={{ justifyContent: "center" }} footer={footer}>
       {!online && !synced && !rejected ? <OfflineBanner /> : null}
       <Card>
-        <Badge label={badge} intent={synced ? "ok" : rejected ? "fail" : "warn"} />
-        <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: tokens.typography.size24, fontWeight: tokens.typography.semibold }}>{title}</Text>
-        {onePerScreen && synced ? null : <Text style={{ color: rejected ? colors.destructive : colors.mutedForeground, fontSize: tokens.typography.size16, lineHeight: 24 }}>{message}</Text>}
+        <View style={{ alignItems: "center", gap: tokens.spacing[2] }}>
+          <Icon name={iconName} size={56} color={tone} />
+          <StatusChip status={synced ? "ok" : rejected ? "fail" : "pending"} label={badge} />
+        </View>
+        <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: tokens.typography.size24, fontWeight: tokens.typography.semibold, textAlign: "center" }}>{title}</Text>
+        {onePerScreen && synced ? null : <Text style={{ color: rejected ? colors.destructive : colors.mutedForeground, fontSize: tokens.typography.size16, lineHeight: 24, textAlign: "center" }}>{message}</Text>}
         {explanation?.supportCode ? <Message text={`Código para o suporte: ${explanation.supportCode}`} /> : null}
         {error ? <Message text={error} error /> : null}
-        {draft && rejected ? (
-          <Button
-            label={needsCorrection(draft) ? "Corrigir e enviar de novo" : "Abrir a correção"}
-            testID="correct-and-resend"
-            onPress={() => void correct()}
-            loading={correcting}
-          />
-        ) : null}
-        {historyVisible(access) ? <Button label="Ver meus checklists" testID="sent-history" variant={rejected ? "secondary" : "primary"} onPress={() => router.replace("/(tabs)/historico")} /> : null}
-        <Button label="Voltar ao início" variant="secondary" onPress={() => router.replace("/(tabs)/inicio")} />
-        {!synced && !rejected ? <Button label="Tentar enviar agora" variant="secondary" onPress={() => void refresh()} disabled={!online} /> : null}
       </Card>
     </Screen>
   );

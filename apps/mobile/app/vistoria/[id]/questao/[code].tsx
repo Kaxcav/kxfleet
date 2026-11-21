@@ -21,7 +21,8 @@ import { questionError } from "../../../../src/features/vistoria/questionValidat
 import { useAppStore } from "../../../../src/store/app";
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft } from "../../../../src/types";
 import { DescartarChecklist } from "../../../../src/features/rascunho/DescartarChecklist";
-import { Button, Card, Message, OfflineBanner, SavedNote, Screen } from "../../../../src/ui/components";
+import { questionPosition } from "../../../../src/features/vistoria/progresso";
+import { ActionBar, Button, Card, Icon, Message, OfflineBanner, ProgressBar, SavedNote, Screen } from "../../../../src/ui/components";
 import { TEXTOS } from "../../../../src/ui/textos";
 import { tokens, useColors } from "../../../../src/ui/theme";
 
@@ -40,6 +41,8 @@ export default function QuestionScreen() {
   const access = useAppStore((state) => state.access);
   const [draft, setDraft] = useState<InspectionDraft>();
   const [warning, setWarning] = useState("");
+  // Motivo da última tentativa de avançar: a questão fica marcada até a pessoa mexer na resposta.
+  const [marked, setMarked] = useState("");
   const [savedAt, setSavedAt] = useState<Date>();
   const draftRef = useRef<InspectionDraft | undefined>(undefined);
   const warningTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -128,6 +131,7 @@ export default function QuestionScreen() {
     };
     draftRef.current = updated;
     setDraft(updated);
+    setMarked("");
     void saveDraft(updated).then(() => setSavedAt(new Date()));
     return updated;
   };
@@ -136,6 +140,7 @@ export default function QuestionScreen() {
     next.updatedAt = new Date().toISOString();
     draftRef.current = next;
     setDraft(next);
+    setMarked("");
     void saveDraft(next).then(() => setSavedAt(new Date()));
   };
 
@@ -146,9 +151,11 @@ export default function QuestionScreen() {
     const message = questionError(item, base.answers[answerKey(section.code, item.code)], base.photos, new Date(), isLegacySchema(base.schema), access);
     if (message) {
       showWarning(message);
+      setMarked(message);
       return;
     }
     setWarning("");
+    setMarked("");
     const answers = draftPathAnswers(base.answers);
     // Aberta pela pré-visualização: volta a ela se o caminho ainda passa por ela.
     const step = from ? stepAfterPreviewEdit(base.schema, answers, item.code, from) : nextStep(base.schema, answers, item.code);
@@ -174,22 +181,28 @@ export default function QuestionScreen() {
   const { item, section } = entry;
   const percent = progressPercent(draft.schema, { kind: "item", code: item.code });
   const previous = previousOf(draft);
+  const position = questionPosition(draft, item.code);
+  const progressLabel = position && item.type !== "preview" ? `${position.sectionLabel} · ${position.label}` : `${percent}% do checklist`;
+  const footer = (
+    <ActionBar
+      label={TEXTOS.confirmar}
+      iconRight="arrow-forward"
+      testID="confirm-question"
+      onPress={() => void confirm()}
+      secondary={previous ? <Button label={TEXTOS.anterior} testID="previous-question" variant="ghost" icon="arrow-back" onPress={() => void go(previous, draft)} /> : undefined}
+    />
+  );
   const rows = item.type === "preview" ? previewRows(draft.schema, pathAnswers, draft.answers, draft.photos, item.code) : [];
 
   return (
-    <Screen>
+    <Screen footer={footer}>
       {warning ? (
-        <View accessibilityRole="alert" testID="question-warning" style={{ backgroundColor: colors.statusWarn, borderRadius: tokens.light.radius, padding: tokens.spacing[3] }}>
-          <Text style={{ color: colors.statusWarnForeground, fontWeight: tokens.typography.semibold }}>{warning}</Text>
+        <View testID="question-warning">
+          <Message text={warning} warn />
         </View>
       ) : null}
       {!online ? <OfflineBanner /> : null}
-      <View style={{ flexDirection: "row", alignItems: "center", gap: tokens.spacing[3] }}>
-        <View accessibilityLabel={`Progresso: ${percent}%`} style={{ flex: 1, height: 8, backgroundColor: colors.muted, borderRadius: tokens.light.radius }}>
-          <View style={{ height: 8, width: `${percent}%`, backgroundColor: colors.primary, borderRadius: tokens.light.radius }} />
-        </View>
-        <Text testID="question-progress" style={{ color: colors.mutedForeground, fontWeight: tokens.typography.semibold }}>{`${percent}%`}</Text>
-      </View>
+      <ProgressBar percent={percent} label={progressLabel} showPercent progressTextTestID="question-progress" />
       <SavedNote savedAt={savedAt} />
 
       {item.type === "preview" ? (
@@ -203,10 +216,13 @@ export default function QuestionScreen() {
               accessibilityLabel={`${row.number} ${row.title}`}
               testID={`preview-${row.code}`}
               onPress={() => router.replace({ pathname: "/vistoria/[id]/questao/[code]", params: { id: draft.id, code: row.code, from: item.code } })}
-              style={{ gap: tokens.spacing[1], borderTopWidth: 1, borderTopColor: colors.border, paddingTop: tokens.spacing[2] }}
+              style={{ gap: tokens.spacing[1], borderTopWidth: 1, borderTopColor: colors.border, paddingTop: tokens.spacing[2], minHeight: 48, justifyContent: "center" }}
             >
               <Text style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>{`${row.number} ${row.title}${row.required ? " *" : ""}`}</Text>
-              <Text style={{ color: row.summary.answered ? colors.mutedForeground : colors.destructive }}>{row.summary.answered ? row.summary.text : UNANSWERED_TEXT}</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: tokens.spacing[1] }}>
+                <Icon name={row.summary.answered ? "checkmark-circle" : "alert-circle-outline"} size={16} color={row.summary.answered ? colors.mutedForeground : colors.destructive} />
+                <Text style={{ flex: 1, color: row.summary.answered ? colors.mutedForeground : colors.destructive }}>{row.summary.answered ? row.summary.text : UNANSWERED_TEXT}</Text>
+              </View>
               <View style={{ flexDirection: "row", gap: tokens.spacing[1] }}>
                 {draft.photos.filter((photo) => photo.itemCode === row.code && isImageType(photo.contentType)).slice(0, 4).map((photo) => (
                   <Image key={photo.id} source={{ uri: photo.uri }} accessibilityLabel={`Miniatura de ${row.title}`} style={{ width: 40, height: 40, borderRadius: 4, backgroundColor: colors.muted }} />
@@ -228,6 +244,7 @@ export default function QuestionScreen() {
           onAddFile={addFile}
           onRemoveFile={(fileId) => persist(removeMedia(draft, fileId))}
           question
+          error={marked || undefined}
           onAutoAdvance={() => {
             clearTimeout(advanceTimer.current);
             advanceTimer.current = setTimeout(() => void confirm(), AUTO_ADVANCE_DELAY_MS);
@@ -235,10 +252,6 @@ export default function QuestionScreen() {
         />
       )}
 
-      <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
-        {previous ? <Button label={TEXTOS.anterior} testID="previous-question" variant="secondary" style={{ flex: 1 }} onPress={() => void go(previous, draft)} /> : null}
-        <Button label={TEXTOS.confirmar} testID="confirm-question" style={{ flex: 2 }} onPress={() => void confirm()} />
-      </View>
       <DescartarChecklist
         draftId={draft.id}
         plate={draft.vehicles[0]?.plate}

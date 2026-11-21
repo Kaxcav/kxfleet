@@ -14,14 +14,15 @@ import { requiresFinalSignature } from "../../../src/features/vistoria/itemTypes
 import { draftPathAnswers } from "../../../src/features/vistoria/path";
 import { checklistsToGenerate } from "../../../src/features/vistoria/splitByPlates";
 import { firstQuestionError } from "../../../src/features/vistoria/questionValidation";
-import { inspectionProgress, inspectionSummary, validateInspection } from "../../../src/features/vistoria/validation";
+import { validateInspection } from "../../../src/features/vistoria/validation";
 import { useAppStore } from "../../../src/store/app";
 import { withPayloadHash } from "../../../src/sync/hash";
 import { type InspectionDraft, type OutboxEntry } from "../../../src/types";
 import { draftToPayload } from "../../../src/features/vistoria/payload";
 import { permissionCopy, type PermissionCopy } from "../../../src/features/permissoes/mensagens";
-import { Button, Card, Header, Message, OfflineBanner, PermissionNotice, Screen } from "../../../src/ui/components";
-import { contarFotos, formatDateTime, plural, TEXTOS } from "../../../src/ui/textos";
+import { finishSummary, sendOutcome } from "../../../src/features/vistoria/progresso";
+import { ActionBar, Button, Card, Header, ListItem, Message, OfflineBanner, PermissionNotice, ProgressBar, Screen, Section } from "../../../src/ui/components";
+import { formatDateTime, TEXTOS } from "../../../src/ui/textos";
 import { tokens, useColors } from "../../../src/ui/theme";
 
 // Textos da tela final sintética (plataforma anterior), usados quando settings.presentation = one_per_screen.
@@ -42,6 +43,7 @@ export default function FinishScreen() {
   const [draft, setDraft] = useState<InspectionDraft>();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [signatureEmpty, setSignatureEmpty] = useState(false);
   const [permissionNote, setPermissionNote] = useState<PermissionCopy>();
 
   useFocusEffect(useCallback(() => {
@@ -159,86 +161,104 @@ export default function FinishScreen() {
   };
 
   if (!draft) return <Screen><Header title="Finalizar checklist" /><Message text={TEXTOS.carregando} /></Screen>;
-  const progress = inspectionProgress(draft);
-  const summary = inspectionSummary(draft);
+  const summary = finishSummary(draft);
+  const outcome = sendOutcome(online);
+  const canSubmit = !needsSignature || Boolean(draft.signature);
+
+  const clearSignature = () => {
+    signatureRef.current?.clearSignature();
+    setSignatureEmpty(false);
+    const next = { ...draft, signature: undefined, updatedAt: new Date().toISOString() };
+    setDraft(next);
+    void saveDraft(next);
+  };
 
   // Assinatura do motorista: só quando o formulário a exige (require_final_signature ausente ou true).
-  const signatureCard = needsSignature ? (
-    <Card>
-      <Text accessibilityRole="header" style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>Assinatura do condutor</Text>
-      <Message text={TEXTOS.assinarComODedo} />
-      <View style={{ height: 220, borderColor: colors.input, borderWidth: 1, borderRadius: tokens.light.radius, overflow: "hidden" }}>
+  const signatureSection = needsSignature ? (
+    <Section title="Assinatura do condutor" subtitle={TEXTOS.assinarComODedo}>
+      <View style={{ height: 260, borderColor: draft.signature ? colors.statusOk : colors.input, borderWidth: draft.signature ? 2 : 1, borderRadius: tokens.light.radius, overflow: "hidden" }}>
         <SignatureCanvas
           ref={signatureRef}
           onOK={(value) => void signed(value)}
+          onEmpty={() => setSignatureEmpty(true)}
+          onBegin={() => setSignatureEmpty(false)}
           onError={(reason) => setError(reason.message)}
           descriptionText=""
-          clearText="Limpar"
-          confirmText="Confirmar"
-          webStyle={`.m-signature-pad {box-shadow: none; border: none;} .m-signature-pad--body {border: none;} .m-signature-pad--footer .button.clear {display: none;} body,html {background-color: ${colors.card}; color: ${colors.foreground};}`}
+          webStyle={`.m-signature-pad {box-shadow: none; border: none;} .m-signature-pad--body {border: none;} .m-signature-pad--footer {display: none;} body,html {background-color: ${colors.card}; color: ${colors.foreground};}`}
           backgroundColor={colors.card}
           penColor={colors.foreground}
           dataURL="image/png"
           style={{ flex: 1 }}
         />
       </View>
+      {signatureEmpty ? <Message text="Assine na área acima e toque em Confirmar assinatura." error /> : null}
       {draft.signature ? <Message text={TEXTOS.assinaturaRegistrada} /> : null}
-      <Button
-        label={TEXTOS.limparAssinatura}
-        variant="secondary"
-        onPress={() => {
-          signatureRef.current?.clearSignature();
-          if (draft) {
-            const next = { ...draft, signature: undefined, updatedAt: new Date().toISOString() };
-            setDraft(next);
-            void saveDraft(next);
-          }
-        }}
-      />
-    </Card>
+      <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
+        <Button label={TEXTOS.limparAssinatura} testID="clear-final-signature" variant="secondary" icon="refresh" style={{ flex: 1 }} onPress={clearSignature} />
+        <Button label={draft.signature ? "Assinar de novo" : "Confirmar assinatura"} testID="confirm-final-signature" variant={draft.signature ? "secondary" : "primary"} icon="checkmark" style={{ flex: 1 }} onPress={() => { setSignatureEmpty(false); signatureRef.current?.readSignature(); }} />
+      </View>
+    </Section>
   ) : null;
-  const canSubmit = !needsSignature || Boolean(draft.signature);
+
+  const footer = (
+    <ActionBar
+      label={onePerScreen ? TEXTOS.finalizar : outcome.actionLabel}
+      icon={online ? "send" : "save-outline"}
+      testID="submit-inspection"
+      onPress={() => void send()}
+      loading={sending}
+      disabled={!canSubmit}
+      secondary={(
+        <>
+          {sending ? <Message text={onePerScreen ? SENDING_TEXT : "Guardando o checklist…"} /> : null}
+          {permissionNote ? <PermissionNotice text={permissionNote.denied} showSettings={permissionNote.showSettings} /> : null}
+          {error ? <Message text={error} error /> : null}
+          {!sending && !error && !canSubmit ? <Message text="Assine acima para poder enviar." /> : null}
+          {!sending && !error && canSubmit ? <Message text={outcome.note} /> : null}
+          <Button label={TEXTOS.voltar} testID={onePerScreen ? "final-back" : "final-back-button"} variant="ghost" icon="arrow-back" onPress={goBack} disabled={sending} />
+        </>
+      )}
+    />
+  );
 
   if (onePerScreen) {
     return (
-      <Screen>
+      <Screen footer={footer}>
         {!online ? <OfflineBanner /> : null}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: tokens.spacing[3] }}>
-          <View accessibilityLabel="Progresso: 100%" style={{ flex: 1, height: 8, backgroundColor: colors.primary, borderRadius: tokens.light.radius }} />
-          <Text testID="question-progress" style={{ color: colors.mutedForeground, fontWeight: tokens.typography.semibold }}>100%</Text>
-        </View>
+        <ProgressBar percent={100} label="Última etapa" showPercent progressTextTestID="question-progress" />
         <Card>
           <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: tokens.typography.size24, fontWeight: tokens.typography.semibold }}>{FINAL_TITLE}</Text>
           <Text style={{ color: colors.mutedForeground, fontSize: tokens.typography.size16, lineHeight: 24 }}>{FINAL_TEXT}</Text>
         </Card>
-        {signatureCard}
-        {sending ? <Message text={SENDING_TEXT} /> : null}
-        {permissionNote ? <PermissionNotice text={permissionNote.denied} showSettings={permissionNote.showSettings} /> : null}
-        {error ? <Message text={error} error /> : null}
-        <Message text={TEXTOS.guardadoSemInternet} />
-        <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
-          <Button label={TEXTOS.voltar} testID="final-back" variant="secondary" style={{ flex: 1 }} onPress={goBack} disabled={sending} />
-          <Button label="Finalizar" testID="submit-inspection" style={{ flex: 2 }} onPress={() => void send()} loading={sending} disabled={!canSubmit} />
-        </View>
+        {signatureSection}
       </Screen>
     );
   }
 
   return (
-    <Screen>
-      <Header title="Finalizar checklist" subtitle={`${draft.vehicles.map((vehicle) => vehicle.plate).join(" + ")} · ${progress.answered}/${progress.total} itens`} />
+    <Screen footer={footer}>
+      <Header title="Finalizar checklist" subtitle={draft.vehicles.map((vehicle) => vehicle.plate).join(" + ")} />
       {!online ? <OfflineBanner /> : null}
-      <Card>
-        <Text style={{ color: colors.foreground, fontWeight: tokens.typography.semibold }}>Resumo</Text>
-        <Text style={{ color: colors.mutedForeground }}>{contarFotos(summary.photos)} · {plural(summary.nonConformities, "não conformidade", "não conformidades")}</Text>
-        <Text style={{ color: colors.mutedForeground }}>Início: {formatDateTime(draft.startedAt)}</Text>
-      </Card>
-      {signatureCard}
-      {permissionNote ? <PermissionNotice text={permissionNote.denied} showSettings={permissionNote.showSettings} /> : null}
-      {error ? <Message text={error} error /> : null}
-      <Button label={online ? "Enviar checklist" : "Guardar e enviar depois"} testID="submit-inspection" onPress={() => void send()} loading={sending} disabled={!canSubmit} />
-      {!online ? <Message text={TEXTOS.guardadoSemInternet} /> : null}
-      <Button label={TEXTOS.voltar} variant="secondary" onPress={() => router.back()} />
+      <Section title="Resumo" subtitle={`Início: ${formatDateTime(draft.startedAt)}`}>
+        <ListItem
+          testID="summary-answered"
+          icon="checkmark-done-outline"
+          title={summary.lines[0] ?? ""}
+          subtitle={summary.missing > 0 ? `Ainda falta responder ${summary.missing === 1 ? "1 item" : `${summary.missing} itens`}. Volte e complete antes de enviar.` : "Tudo respondido."}
+          status={summary.missing > 0 ? "warn" : "ok"}
+          statusLabel={summary.missing > 0 ? "Falta" : "Completo"}
+        />
+        <ListItem
+          testID="summary-nok"
+          icon="close-circle-outline"
+          title={summary.lines[1] ?? ""}
+          subtitle={summary.nonConformities > 0 ? "Itens com problema, com a observação e a foto pedidas." : "Nenhum problema encontrado."}
+          status={summary.nonConformities > 0 ? "warn" : "ok"}
+          statusLabel={summary.nonConformities > 0 ? "Atenção" : "Sem problema"}
+        />
+        <ListItem testID="summary-photos" icon="camera-outline" title={summary.lines[2] ?? ""} subtitle="As fotos sobem sozinhas quando houver internet." />
+      </Section>
+      {signatureSection}
     </Screen>
   );
 }

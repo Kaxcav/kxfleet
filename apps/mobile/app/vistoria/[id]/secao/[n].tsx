@@ -1,6 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { View } from "react-native";
 
 import { getDraft, saveDraft } from "../../../../src/db/database";
 import { headerError } from "../../../../src/features/vistoria/header";
@@ -8,25 +7,24 @@ import { ItemView } from "../../../../src/features/vistoria/items/ItemView";
 import type { MediaRoute } from "../../../../src/features/vistoria/items/types";
 import { appendMedia, removeMedia } from "../../../../src/features/vistoria/mediaDraft";
 import { nextReachableSection } from "../../../../src/features/vistoria/path";
-import { draftReachable, validateSectionItem } from "../../../../src/features/vistoria/validation";
+import { draftReachable } from "../../../../src/features/vistoria/validation";
+import { pendenciasTexto, sectionPendencies, sectionPosition } from "../../../../src/features/vistoria/progresso";
 import { usesOnePerScreen } from "../../../../src/features/access/appAccess";
-import { isLegacySchema } from "../../../../src/features/vistoria/itemTypes";
 import { fillRoute } from "../../../../src/features/vistoria/entry";
 import { answerKey, type CapturedPhoto, type DraftAnswer, type InspectionDraft } from "../../../../src/types";
 import { DescartarChecklist } from "../../../../src/features/rascunho/DescartarChecklist";
-import { Button, Header, Message, OfflineBanner, SavedNote, Screen } from "../../../../src/ui/components";
+import { ActionBar, Button, Header, Message, OfflineBanner, ProgressBar, SavedNote, Screen } from "../../../../src/ui/components";
 import { TEXTOS } from "../../../../src/ui/textos";
-import { tokens, useColors } from "../../../../src/ui/theme";
 import { useAppStore } from "../../../../src/store/app";
 
 export default function SectionScreen() {
   const { id, n } = useLocalSearchParams<{ id: string; n: string }>();
   const router = useRouter();
-  const colors = useColors();
   const online = useAppStore((state) => state.online);
   const access = useAppStore((state) => state.access);
   const [draft, setDraft] = useState<InspectionDraft>();
-  const [error, setError] = useState("");
+  // A pessoa tentou avançar: as pendências da seção ficam marcadas e somem conforme ela responde.
+  const [attempted, setAttempted] = useState(false);
   const [savedAt, setSavedAt] = useState<Date>();
   const sectionNumber = Math.max(0, Number(n) || 0);
   const section = draft?.schema.sections[sectionNumber];
@@ -77,18 +75,19 @@ export default function SectionScreen() {
     router.push({ pathname: `/vistoria/[id]/${route}/[item]` as "/vistoria/[id]/foto/[item]", params: { id: draft.id, item } });
   };
 
+  const pending = useMemo(
+    () => (draft && section && attempted ? sectionPendencies(draft, section, reachable, new Date(), access) : {}),
+    [draft, section, reachable, attempted, access],
+  );
+  const pendingCount = Object.keys(pending).length;
+
   const next = () => {
     if (!draft || !section) return;
-    const now = new Date();
-    for (const item of section.items) {
-      if (!reachable.has(item.code)) continue;
-      const message = validateSectionItem(item, draft.answers[answerKey(section.code, item.code)], draft.photos.filter((photo) => photo.itemCode === item.code), now, isLegacySchema(draft.schema), true, access);
-      if (message) {
-        setError(message);
-        return;
-      }
+    if (Object.keys(sectionPendencies(draft, section, reachable, new Date(), access)).length > 0) {
+      setAttempted(true);
+      return;
     }
-    setError("");
+    setAttempted(false);
     const target = nextReachableSection(draft.schema, reachable, sectionNumber);
     const destination = target >= 0
       ? { pathname: "/vistoria/[id]/secao/[n]" as const, params: { id: draft.id, n: String(target) } }
@@ -100,13 +99,26 @@ export default function SectionScreen() {
     return <Screen><Header title="Abrindo…" /><Message text={TEXTOS.carregando} /></Screen>;
   }
 
-  const progress = Math.round(((sectionNumber + 1) / draft.schema.sections.length) * 100);
+  const position = sectionPosition(sectionNumber, draft.schema.sections.length);
+  const last = nextReachableSection(draft.schema, reachable, sectionNumber) < 0;
+  const footer = (
+    <ActionBar
+      label={last ? "Finalizar" : "Próxima seção"}
+      iconRight={last ? "checkmark" : "arrow-forward"}
+      testID="next-section"
+      onPress={next}
+      secondary={(
+        <>
+          {pendingCount > 0 ? <Message text={pendenciasTexto(pendingCount)} error /> : null}
+          <Button label={TEXTOS.voltar} variant="ghost" icon="arrow-back" onPress={() => router.back()} />
+        </>
+      )}
+    />
+  );
   return (
-    <Screen>
-      <Header title={section.label} subtitle={`Parte ${sectionNumber + 1} de ${draft.schema.sections.length}`} />
-      <View accessibilityLabel={`Progresso: ${progress}%`} style={{ height: 8, backgroundColor: colors.muted, borderRadius: tokens.light.radius }}>
-        <View style={{ height: 8, width: `${progress}%`, backgroundColor: colors.primary, borderRadius: tokens.light.radius }} />
-      </View>
+    <Screen footer={footer}>
+      <Header title={section.label} />
+      <ProgressBar current={position.current} total={position.total} testID="section-progress" />
       <SavedNote savedAt={savedAt} />
       {!online ? <OfflineBanner /> : null}
       {section.items.filter((item) => reachable.has(item.code)).map((item) => (
@@ -116,6 +128,7 @@ export default function SectionScreen() {
           sectionCode={section.code}
           answer={draft.answers[answerKey(section.code, item.code)]}
           photos={draft.photos.filter((photo) => photo.itemCode === item.code)}
+          error={pending[item.code]}
           onChange={(value) => void change(value)}
           onAddPhoto={() => openMedia(item.code, "foto")}
           onOpenMedia={(route) => openMedia(item.code, route)}
@@ -123,12 +136,7 @@ export default function SectionScreen() {
           onRemoveFile={(fileId) => void persist(removeMedia(draft, fileId))}
         />
       ))}
-      {section.items.every((item) => !reachable.has(item.code)) ? <Message text="Nada a responder nesta parte. Toque em Próxima." /> : null}
-      {error ? <Message text={error} error /> : null}
-      <View style={{ flexDirection: "row", gap: tokens.spacing[2] }}>
-        <Button label={TEXTOS.voltar} variant="secondary" style={{ flex: 1 }} onPress={() => router.back()} />
-        <Button label={nextReachableSection(draft.schema, reachable, sectionNumber) < 0 ? "Finalizar" : "Próxima"} testID="next-section" style={{ flex: 2 }} onPress={next} />
-      </View>
+      {section.items.every((item) => !reachable.has(item.code)) ? <Message text="Nada a responder nesta seção. Toque em Próxima seção." /> : null}
       <DescartarChecklist
         draftId={draft.id}
         plate={draft.vehicles[0]?.plate}

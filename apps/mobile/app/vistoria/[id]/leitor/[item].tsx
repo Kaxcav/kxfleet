@@ -8,7 +8,7 @@ import { flattenItems } from "../../../../src/features/vistoria/path";
 import { useAppStore } from "../../../../src/store/app";
 import { answerKey } from "../../../../src/types";
 import { permissionCopy } from "../../../../src/features/permissoes/mensagens";
-import { Button, Header, Message, PermissionNotice, Screen } from "../../../../src/ui/components";
+import { ActionBar, Button, Header, Message, PermissionNotice, Screen } from "../../../../src/ui/components";
 import { TEXTOS } from "../../../../src/ui/textos";
 import { tokens } from "../../../../src/ui/theme";
 
@@ -53,7 +53,14 @@ export default function CodeReaderScreen() {
   }
 
   return (
-    <Screen scroll={false}>
+    <Screen
+      scroll={false}
+      footer={(
+        <ActionBar secondary={error ? <Message text={error} error /> : <Message text="Para digitar o código, volte e escreva no campo do item." />}>
+          <Button label="Digitar o código" variant="secondary" large icon="create-outline" onPress={() => router.back()} />
+        </ActionBar>
+      )}
+    >
       <Header title="Ler etiqueta" subtitle="Aponte para o código de barras ou QR. Você também pode digitar o código no item." />
       {permission?.granted ? (
         <CameraView
@@ -66,12 +73,9 @@ export default function CodeReaderScreen() {
       ) : (
         <>
           <PermissionNotice text={permission && !permission.canAskAgain ? codeCopy.denied : codeCopy.why} showSettings={codeCopy.showSettings} />
-          <Button label="Permitir câmera" testID="code-camera-permission" onPress={() => void requestPermission()} />
+          <Button label="Permitir câmera" testID="code-camera-permission" icon="camera-outline" onPress={() => void requestPermission()} />
         </>
       )}
-      {error ? <Message text={error} error /> : null}
-      <Message text="Para digitar o código, volte e escreva no campo do item." />
-      <Button label="Digitar o código" variant="secondary" onPress={() => router.back()} />
     </Screen>
   );
 }
