@@ -173,6 +173,135 @@ function downloadXlsxFile(bytes: Uint8Array, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
+export const GRID_HEADER_SELECT_LABEL = "Selecionar todos da página visível";
+
+export interface GridSelectionState {
+  enabled: boolean;
+  selectedSet: Set<string>;
+  selectedCount: number;
+  pageSelectedCount: number;
+  allPageSelected: boolean;
+  somePageSelected: boolean;
+  headerChecked: boolean | "indeterminate";
+  extraColumnsCount: 0 | 1;
+}
+
+export function toSelectedIdSet(selectedIds?: ReadonlySet<string> | readonly string[]): Set<string> {
+  if (!selectedIds) return new Set<string>();
+  return new Set<string>(selectedIds);
+}
+
+/**
+ * Calcula o estado da seleção da tabela comum.
+ * Quando `selectable` não está ligado (padrão), a seleção fica inteiramente desligada e não adiciona coluna.
+ */
+export function resolveGridSelectionState(params: {
+  selectable?: boolean;
+  pageRowIds: readonly string[];
+  selectedIds?: ReadonlySet<string> | readonly string[];
+}): GridSelectionState {
+  if (!params.selectable) {
+    return {
+      enabled: false,
+      selectedSet: new Set<string>(),
+      selectedCount: 0,
+      pageSelectedCount: 0,
+      allPageSelected: false,
+      somePageSelected: false,
+      headerChecked: false,
+      extraColumnsCount: 0,
+    };
+  }
+  const selectedSet = toSelectedIdSet(params.selectedIds);
+  let pageSelectedCount = 0;
+  for (const id of params.pageRowIds) {
+    if (selectedSet.has(id)) pageSelectedCount += 1;
+  }
+  const allPageSelected = params.pageRowIds.length > 0 && pageSelectedCount === params.pageRowIds.length;
+  const somePageSelected = pageSelectedCount > 0 && !allPageSelected;
+  const headerChecked: boolean | "indeterminate" = allPageSelected
+    ? true
+    : somePageSelected
+      ? "indeterminate"
+      : false;
+
+  return {
+    enabled: true,
+    selectedSet,
+    selectedCount: selectedSet.size,
+    pageSelectedCount,
+    allPageSelected,
+    somePageSelected,
+    headerChecked,
+    extraColumnsCount: 1,
+  };
+}
+
+/** Alterna a seleção de uma linha quando `selectable` está ligado. */
+export function toggleGridRowSelection(params: {
+  selectable?: boolean;
+  selectedIds?: ReadonlySet<string> | readonly string[];
+  rowId: string;
+}): Set<string> {
+  if (!params.selectable) return new Set<string>();
+  const next = toSelectedIdSet(params.selectedIds);
+  if (!params.rowId) return next;
+  if (next.has(params.rowId)) {
+    next.delete(params.rowId);
+  } else {
+    next.add(params.rowId);
+  }
+  return next;
+}
+
+/**
+ * Alterna a seleção das linhas da página visível:
+ * - se todas as linhas visíveis já estão marcadas, desmarca apenas as linhas da página visível;
+ * - caso contrário, marca todas as linhas da página visível preservando seleções de outras páginas.
+ */
+export function toggleGridPageSelection(params: {
+  selectable?: boolean;
+  selectedIds?: ReadonlySet<string> | readonly string[];
+  pageRowIds: readonly string[];
+}): Set<string> {
+  if (!params.selectable) return new Set<string>();
+  const next = toSelectedIdSet(params.selectedIds);
+  if (params.pageRowIds.length === 0) return next;
+  const allSelected = params.pageRowIds.every((id) => next.has(id));
+  if (allSelected) {
+    for (const id of params.pageRowIds) {
+      next.delete(id);
+    }
+  } else {
+    for (const id of params.pageRowIds) {
+      if (id) next.add(id);
+    }
+  }
+  return next;
+}
+
+/** Rótulo acessível da caixa de seleção de cada linha. */
+export function resolveRowSelectionLabel<Row>(params: {
+  row: Row;
+  rowIndex: number;
+  rowId: string;
+  columns: readonly EnterpriseExcelGridColumn<Row>[];
+  getRowSelectionLabel?: (row: Row, index: number) => string;
+}): string {
+  if (params.getRowSelectionLabel) {
+    const custom = params.getRowSelectionLabel(params.row, params.rowIndex).trim();
+    if (custom) return custom;
+  }
+  const primaryCol = params.columns.find((col) => !col.confidential);
+  if (primaryCol) {
+    const text = resolveColumnDisplayText(primaryCol, params.row).trim();
+    if (text && text !== MISSING_VALUE) {
+      return `Selecionar ${text}`;
+    }
+  }
+  return `Selecionar linha ${params.rowId}`;
+}
+
 export interface EnterpriseExcelGridProps<Row> {
   title: string;
   subtitle?: string;
@@ -190,6 +319,16 @@ export interface EnterpriseExcelGridProps<Row> {
   loadingMore?: boolean;
   /** Pede mais registros ao servidor ao avançar na última página carregada. */
   onLoadMore?: () => unknown;
+  /** Liga a coluna de seleção por linha e no cabeçalho (desligada por padrão). */
+  selectable?: boolean;
+  /** Conjunto ou lista de chaves selecionadas. */
+  selectedIds?: ReadonlySet<string> | readonly string[];
+  /** Recebe o novo conjunto de chaves selecionadas ao marcar/desmarcar linha ou página visível. */
+  onSelectedIdsChange?: (selectedIds: Set<string>) => void;
+  /** Chave de seleção da linha (padrão: `getRowId`). */
+  getRowKey?: (row: Row, index: number) => string;
+  /** Rótulo acessível personalizado para a caixa de seleção da linha. */
+  getRowSelectionLabel?: (row: Row, index: number) => string;
 }
 
 interface SortRule {
@@ -211,6 +350,11 @@ export function EnterpriseExcelGrid<Row>({
   hasMore = false,
   loadingMore = false,
   onLoadMore,
+  selectable = false,
+  selectedIds,
+  onSelectedIdsChange,
+  getRowKey,
+  getRowSelectionLabel,
 }: EnterpriseExcelGridProps<Row>) {
   const { state, setDensity } = useEnterpriseStore();
   const [globalSearch, setGlobalSearch] = useState("");
@@ -521,14 +665,54 @@ export function EnterpriseExcelGrid<Row>({
     loadingMore,
   });
 
+  const resolveKey = getRowKey ?? getRowId;
+  const pageRowIds = useMemo(
+    () => pageRows.map((row, index) => resolveKey(row, (currentPage - 1) * pageSize + index)),
+    [pageRows, resolveKey, currentPage, pageSize],
+  );
+  const selection = useMemo(
+    () => resolveGridSelectionState({ selectable, pageRowIds, selectedIds }),
+    [selectable, pageRowIds, selectedIds],
+  );
+  const totalVisibleColSpan = visibleColumns.length + selection.extraColumnsCount;
+
   const renderDataRow = (row: Row, rowIndex: number) => {
     const rowId = getRowId(row, rowIndex);
+    const selectionKey = resolveKey(row, rowIndex);
+    const isRowSelected = selection.enabled && selection.selectedSet.has(selectionKey);
     return (
       <TableRow
         key={rowId}
+        data-state={isRowSelected ? "selected" : undefined}
         className={onRowClick ? "cursor-pointer hover:bg-muted/60" : "hover:bg-muted/40"}
         onClick={() => onRowClick?.(row)}
       >
+        {selection.enabled && (
+          <TableCell
+            className={`w-10 ${densityPadding}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Checkbox
+              checked={isRowSelected}
+              aria-label={resolveRowSelectionLabel({
+                row,
+                rowIndex,
+                rowId: selectionKey,
+                columns: visibleColumns,
+                getRowSelectionLabel,
+              })}
+              onCheckedChange={() => {
+                onSelectedIdsChange?.(
+                  toggleGridRowSelection({
+                    selectable,
+                    selectedIds: selection.selectedSet,
+                    rowId: selectionKey,
+                  }),
+                );
+              }}
+            />
+          </TableCell>
+        )}
         {visibleColumns.map((col) => {
           const rawValue = col.getValue(row);
           const stringValue =
@@ -923,6 +1107,24 @@ export function EnterpriseExcelGrid<Row>({
           <Table>
             <TableHeader>
               <TableRow className="bg-muted border-b border-border hover:bg-muted">
+                {selection.enabled && (
+                  <TableHead className="w-10 px-3 whitespace-nowrap">
+                    <Checkbox
+                      checked={selection.headerChecked}
+                      disabled={pageRowIds.length === 0}
+                      aria-label={GRID_HEADER_SELECT_LABEL}
+                      onCheckedChange={() => {
+                        onSelectedIdsChange?.(
+                          toggleGridPageSelection({
+                            selectable,
+                            selectedIds: selection.selectedSet,
+                            pageRowIds,
+                          }),
+                        );
+                      }}
+                    />
+                  </TableHead>
+                )}
                 {visibleColumns.map((col) => {
                   const sortable = isColumnSortable(col);
                   const filterable = isColumnFilterable(col);
@@ -995,7 +1197,7 @@ export function EnterpriseExcelGrid<Row>({
               {pageRows.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={visibleColumns.length}
+                    colSpan={totalVisibleColSpan}
                     className="py-8 text-center text-sm text-muted-foreground"
                   >
                     {emptyMessage}
@@ -1005,14 +1207,19 @@ export function EnterpriseExcelGrid<Row>({
                 groupedRows.map(([groupLabel, groupItems]) => (
                   <Fragment key={`group-${groupLabel}`}>
                     <TableRow className="bg-muted/50 font-semibold border-y border-border">
-                      <TableCell colSpan={visibleColumns.length} className="py-1.5 text-xs">
+                      <TableCell colSpan={totalVisibleColSpan} className="py-1.5 text-xs">
                         <div className="flex items-center justify-between">
                           <span>{groupLabel}</span>
                           <span className="text-muted-foreground font-normal">{plural(groupItems.length, "item", "itens")}</span>
                         </div>
                       </TableCell>
                     </TableRow>
-                    {groupItems.map((row, index) => renderDataRow(row, index))}
+                    {groupItems.map((row, index) => {
+                      const pageIdx = pageRows.indexOf(row);
+                      const globalIndex =
+                        pageIdx >= 0 ? (currentPage - 1) * pageSize + pageIdx : index;
+                      return renderDataRow(row, globalIndex);
+                    })}
                   </Fragment>
                 ))
               ) : (

@@ -1,15 +1,23 @@
 import { useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Pencil, Plus, Printer, Search, Truck, Table2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle, Button, Card, EmptyState, Input, Label, Skeleton, StatusBadge, VehicleChip } from "ui";
 import { api } from "../../lib/api";
+import { bootstrapQueryOptions } from "../../lib/auth";
 import { unwrap, useBusinessContext, type Schema } from "../shared/api";
 import { FilterSelect } from "../shared/filters";
 import { labelOf, MISSING_VALUE, VEHICLE_KIND_LABELS, VEHICLE_STATUS_LABELS } from "../shared/labels";
 import { ErrorState, PageHeader } from "../shared/states";
 import { VIEW_MODE_LABELS } from "../shared/table-format";
 import { TOUR } from "../treinamento/tour-ids";
+import { AdicionarNoProcessoDialog } from "./adicionar-no-processo-dialog";
+import {
+  ADD_TO_PROCESS_BUTTON_LABEL,
+  canAddAssetsToProcess,
+  CLEAR_SELECTION_BUTTON_LABEL,
+  formatSelectedAssetsCount,
+} from "./adicionar-no-processo-logic";
 import { VehicleFormDialog } from "./vehicle-form-dialog";
 import { VehicleQrDialog } from "./vehicle-qr-dialog";
 import { EnterpriseExcelGrid, type EnterpriseExcelGridColumn } from "../shared/enterprise-excel-grid";
@@ -21,6 +29,10 @@ export function VeiculosPage() {
   const navigate = useNavigate();
   const [term, setTerm] = useState(search.q ?? "");
   const { tenantId } = useBusinessContext();
+  const bootstrap = useQuery(bootstrapQueryOptions(search.tenant));
+  const canManage = canAddAssetsToProcess(bootstrap.data);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [addToProcessOpen, setAddToProcessOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editing, setEditing] = useState<Schema["Vehicle"]>();
   const [qrVehicle, setQrVehicle] = useState<Schema["Vehicle"]>();
@@ -42,6 +54,8 @@ export function VeiculosPage() {
     { key: "status", label: "Situação", getValue: v => v.status, renderCell: (v: Schema["Vehicle"]) => <StatusBadge status={v.status} /> }
   ];
 
+  const hasSelection = canManage && selectedIds.size > 0;
+
   return <div>
     <PageHeader title="Ativos" description="Todos os ativos da frota: situação, placa e dados." actions={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo ativo</Button>} />
     {search.attention === "overdue" ? <Alert className="mb-4"><AlertTitle>Ativos sem checklist</AlertTitle><AlertDescription>Mostrando os ativos em uso que passaram do prazo de checklist da filial.</AlertDescription></Alert> : null}
@@ -56,6 +70,34 @@ export function VeiculosPage() {
       </div>
     </div>
     {query.isPending ? <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} className="h-44" />)}</div> : query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : vehicles.length === 0 ? <EmptyState icon={Truck} title="Nenhum ativo encontrado" description="Ajuste a busca ou os filtros para encontrar outro ativo, ou cadastre um novo." action={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo ativo</Button>} /> : <>
+      {hasSelection ? (
+        <div
+          role="region"
+          aria-label="Ações em lote"
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/40 bg-card px-4 py-2.5 shadow-sm"
+        >
+          <strong className="text-sm" role="status" aria-live="polite">
+            {formatSelectedAssetsCount(selectedIds.size)}
+          </strong>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setSelectedIds(new Set())}
+            >
+              {CLEAR_SELECTION_BUTTON_LABEL}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setAddToProcessOpen(true)}
+            >
+              {ADD_TO_PROCESS_BUTTON_LABEL}
+            </Button>
+          </div>
+        </div>
+      ) : null}
       <div data-tour={TOUR.ativosLista}>
       {viewMode === "grid" ? (
         <EnterpriseExcelGrid
@@ -64,6 +106,11 @@ export function VeiculosPage() {
           rows={vehicles}
           columns={columns}
           getRowId={v => v.id}
+          getRowKey={v => v.id}
+          selectable={canManage}
+          selectedIds={selectedIds}
+          onSelectedIdsChange={setSelectedIds}
+          getRowSelectionLabel={v => `Selecionar ativo ${v.plate}`}
           onRowClick={v => void navigate({ to: "/veiculos/$id", params: { id: v.id } })}
           hasMore={query.hasNextPage}
           loadingMore={query.isFetchingNextPage}
@@ -75,6 +122,14 @@ export function VeiculosPage() {
       </div>
       {viewMode === "cards" && query.hasNextPage ? <div className="mt-4 text-center"><Button variant="outline" disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{query.isFetchingNextPage ? "Carregando…" : "Carregar mais ativos"}</Button></div> : null}
     </>}
+    {canManage ? (
+      <AdicionarNoProcessoDialog
+        open={addToProcessOpen}
+        onOpenChange={setAddToProcessOpen}
+        selectedIds={selectedIds}
+        onClearSelection={() => setSelectedIds(new Set())}
+      />
+    ) : null}
     <VehicleFormDialog open={createOpen} onOpenChange={setCreateOpen} />
     <VehicleFormDialog open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(undefined); }} vehicle={editing} />
     {qrVehicle ? <VehicleQrDialog vehicle={qrVehicle} open onOpenChange={(open) => { if (!open) setQrVehicle(undefined); }} /> : null}
