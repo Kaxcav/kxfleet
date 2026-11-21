@@ -2,7 +2,7 @@
 
 > Página gerada por `scripts/docs/gerar_referencia.py` a partir do código. Não edite à mão: corrija o código e rode o script de novo.
 
-Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/api/internal/ops` (e, para o formulário por link, em `apps/api/internal/checklist`). São **232 rotas com sessão** e **23 rotas públicas por token**. Os clientes do site ficam em `apps/web/src/lib/ops-api.ts` e `apps/web/src/lib/ops/`.
+Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/api/internal/ops` (e, para o formulário por link, em `apps/api/internal/checklist`). São **249 rotas com sessão** e **23 rotas públicas por token**. Os clientes do site ficam em `apps/web/src/lib/ops-api.ts` e `apps/web/src/lib/ops/`.
 
 - **Depende de**: função da Central de controle que precisa estar ligada (regras em `apps/api/internal/access/routes.go`).
 - **Quem pode**: perfil mínimo no cadastro da empresa (regra em `apps/api/internal/ops/roleguard.go`). Condutor e vistoriador não acessam nenhuma rota `/ops`.
@@ -116,12 +116,20 @@ Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/
 |---|---|---|---|
 | GET | `/v1/ops/distributors` | Portal do distribuidor (`mod.portal_distribuidor`) | consulta (viewer), gestor ou administrador |
 | POST | `/v1/ops/distributors` | Portal do distribuidor (`mod.portal_distribuidor`) | gestor ou administrador |
+| DELETE | `/v1/ops/distributors/{id}` | Portal do distribuidor (`mod.portal_distribuidor`) | gestor ou administrador |
+| PUT | `/v1/ops/distributors/{id}` | Portal do distribuidor (`mod.portal_distribuidor`) | gestor ou administrador |
 
 ### drivers
 
 | Método | Caminho | Depende de | Quem pode |
 |---|---|---|---|
 | POST | `/v1/ops/drivers` | Condutores & Comunicação (`mod.cadastros_avancados`) | gestor ou administrador |
+| DELETE | `/v1/ops/drivers/{id}` | Condutores & Comunicação (`mod.cadastros_avancados`) | gestor ou administrador |
+| PUT | `/v1/ops/drivers/{id}` | Condutores & Comunicação (`mod.cadastros_avancados`) | gestor ou administrador |
+| GET | `/v1/ops/drivers/{id}/cnh-files` | Condutores & Comunicação (`mod.cadastros_avancados`) | consulta (viewer), gestor ou administrador |
+| POST | `/v1/ops/drivers/{id}/cnh-files/confirm` | Condutores & Comunicação (`mod.cadastros_avancados`) | gestor ou administrador |
+| POST | `/v1/ops/drivers/{id}/cnh-files/presign` | Condutores & Comunicação (`mod.cadastros_avancados`) | gestor ou administrador |
+| DELETE | `/v1/ops/drivers/{id}/cnh-files/{fileId}` | Condutores & Comunicação (`mod.cadastros_avancados`) | gestor ou administrador |
 
 ### financial
 
@@ -130,6 +138,7 @@ Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/
 | GET | `/v1/ops/financial/bills` | Financeiro (`mod.financeiro`) | consulta (viewer), gestor ou administrador |
 | GET | `/v1/ops/financial/bills/{id}` | Financeiro (`mod.financeiro`) | consulta (viewer), gestor ou administrador |
 | POST | `/v1/ops/financial/bills/{id}/cancel` | Financeiro (`mod.financeiro`) | gestor ou administrador |
+| GET | `/v1/ops/financial/bills/{id}/files/{fileId}/download` | Financeiro (`mod.financeiro`) | consulta (viewer), gestor ou administrador |
 | POST | `/v1/ops/financial/bills/{id}/pay` | Financeiro (`mod.financeiro`) | gestor ou administrador |
 | POST | `/v1/ops/financial/conciliation` | Financeiro (`mod.financeiro`) | gestor ou administrador |
 | GET | `/v1/ops/financial/conciliation/conciliated` | Financeiro (`mod.financeiro`) | consulta (viewer), gestor ou administrador |
@@ -138,6 +147,10 @@ Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/
 | GET | `/v1/ops/financial/invoices` | Financeiro (`mod.financeiro`) | consulta (viewer), gestor ou administrador |
 | POST | `/v1/ops/financial/invoices` | Financeiro (`mod.financeiro`) | gestor ou administrador |
 | POST | `/v1/ops/financial/invoices/{id}/reconcile` | Financeiro (`mod.financeiro`) | gestor ou administrador |
+| POST | `/v1/ops/financial/invoices/{id}/review` | Financeiro (`mod.financeiro`) | gestor ou administrador |
+| GET | `/v1/ops/financial/manual-invoices` | Financeiro (`mod.financeiro`) | consulta (viewer), gestor ou administrador |
+| POST | `/v1/ops/financial/manual-invoices` | Financeiro (`mod.financeiro`) | gestor ou administrador |
+| GET | `/v1/ops/financial/service-orders` | Financeiro (`mod.financeiro`) | consulta (viewer), gestor ou administrador |
 
 ### form-links
 
@@ -247,6 +260,7 @@ Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/
 | POST | `/v1/ops/preventive/plans/{id}/duplicate` | Preventiva (`mod.preventiva`) | gestor ou administrador |
 | GET | `/v1/ops/preventive/records` | Preventiva (`mod.preventiva`) | consulta (viewer), gestor ou administrador |
 | POST | `/v1/ops/preventive/records` | Preventiva (`mod.preventiva`) | gestor ou administrador |
+| PUT | `/v1/ops/preventive/records` | Preventiva (`mod.preventiva`) | gestor ou administrador |
 | GET | `/v1/ops/preventive/ruler-settings` | Preventiva (`mod.preventiva`) | consulta (viewer), gestor ou administrador |
 | PUT | `/v1/ops/preventive/ruler-settings` | Preventiva (`mod.preventiva`) | administrador |
 | POST | `/v1/ops/preventive/ruler-settings/reset` | Preventiva (`mod.preventiva`) | administrador |
@@ -279,8 +293,11 @@ Estas rotas **não estão no contrato OpenAPI**: são escritas à mão em `apps/
 | Método | Caminho | Depende de | Quem pode |
 |---|---|---|---|
 | POST | `/v1/ops/service-centers` | Serviços e OS (`mod.servicos`) | gestor ou administrador |
+| DELETE | `/v1/ops/service-centers/{id}` | Serviços e OS (`mod.servicos`) | gestor ou administrador |
 | GET | `/v1/ops/service-centers/{id}` | Serviços e OS (`mod.servicos`) | consulta (viewer), gestor ou administrador |
 | PATCH | `/v1/ops/service-centers/{id}` | Serviços e OS (`mod.servicos`) | gestor ou administrador |
+| PUT | `/v1/ops/service-centers/{id}` | Serviços e OS (`mod.servicos`) | gestor ou administrador |
+| POST | `/v1/ops/service-centers/{id}/approve` | Serviços e OS (`mod.servicos`) | gestor ou administrador |
 
 ### service-order-appointments
 

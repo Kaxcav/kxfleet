@@ -2,7 +2,7 @@
 
 > Página gerada por `scripts/docs/gerar_referencia.py` a partir do código. Não edite à mão: corrija o código e rode o script de novo.
 
-O contrato público da API fica em `packages/contracts/openapi.yaml`. São **89 operações**, agrupadas abaixo pela etiqueta do contrato. O servidor e os clientes (site e aplicativo) são gerados desse arquivo; ver [07 — Contrato da API](../07-contrato-da-api.md).
+O contrato público da API fica em `packages/contracts/openapi.yaml`. São **91 operações**, agrupadas abaixo pela etiqueta do contrato. O servidor e os clientes (site e aplicativo) são gerados desse arquivo; ver [07 — Contrato da API](../07-contrato-da-api.md).
 
 A coluna **Depende de** mostra a função da Central de controle que precisa estar ligada para a operação responder; “sempre disponível” é o núcleo, que não se desliga.
 
@@ -44,6 +44,7 @@ A coluna **Depende de** mostra a função da Central de controle que precisa est
 | GET | `/v1/templates` | `ListTemplates` | Lista templates de checklist do tenant | — (sempre disponível) |
 | POST | `/v1/templates` | `CreateTemplate` | Cria template | — (sempre disponível) |
 | GET | `/v1/templates/{id}` | `GetTemplate` | Lê um template de checklist do tenant | — (sempre disponível) |
+| PATCH | `/v1/templates/{id}` | `RenameTemplate` | Troca o nome do formulário (versões e checklists continuam ligados a ele) | — (sempre disponível) |
 | POST | `/v1/templates/{id}/archive` | `ArchiveTemplate` | Arquiva o template (nunca apaga versões) | — (sempre disponível) |
 | GET | `/v1/templates/{id}/versions` | `ListTemplateVersions` | Lista todas as versões do template (rascunho, publicada e substituídas), da mais nova para a mais antiga | — (sempre disponível) |
 | POST | `/v1/templates/{id}/versions` | `CreateTemplateVersion` | Cria a única versão draft (copiando a published, se houver) | — (sempre disponível) |
@@ -69,6 +70,7 @@ A coluna **Depende de** mostra a função da Central de controle que precisa est
 | GET | `/v1/vehicles/{id}` | `GetVehicle` | Detalhe do veículo | — (sempre disponível) |
 | PATCH | `/v1/vehicles/{id}` | `UpdateVehicle` | Atualiza veículo | — (sempre disponível) |
 | POST | `/v1/vehicles/{id}/block` | `BlockVehicle` | Bloqueia veículo (manager/admin; emite vehicle.blocked) | — (sempre disponível) |
+| POST | `/v1/vehicles/{id}/qr/rotate` | `RotateVehicleQR` | Troca o código QR do ativo (manager/admin); o código antigo deixa de abrir o ativo | — (sempre disponível) |
 | POST | `/v1/vehicles/{id}/unblock` | `UnblockVehicle` | Desbloqueia veículo (emite vehicle.unblocked) | — (sempre disponível) |
 
 ## checklist
@@ -78,7 +80,7 @@ A coluna **Depende de** mostra a função da Central de controle que precisa est
 | GET | `/v1/checklists` | `ListChecklists` | Lista checklists aceitos (keyset) | — (sempre disponível) |
 | GET | `/v1/checklists/series` | `GetChecklistSeries` | Quantidade de checklists realizados por dia, semana ou mês (mesmos filtros da listagem) | — (sempre disponível) |
 | GET | `/v1/checklists/{id}` | `GetChecklist` | Detalhe do checklist com itens, fotos assinadas e NCs | — (sempre disponível) |
-| POST | `/v1/checklists/{id}/items/{itemCode}/reveal` | `RevealConfidentialItem` | Revela (break-glass) o valor sigiloso de um item; exige permissão e justificativa | — (sempre disponível) |
+| POST | `/v1/checklists/{id}/items/{itemCode}/reveal` | `RevealConfidentialItem` | Revela (break-glass) o valor e os arquivos sigilosos de uma questão; exige permissão e justificativa | — (sempre disponível) |
 | GET | `/v1/checklists/{id}/pdf` | `GetChecklistPDF` | PDF de evidência do checklist (marca, hash, fotos, assinatura) | Laudo em PDF (`saida.laudo_pdf`) |
 | GET | `/v1/checklists/{id}/reveals` | `ListChecklistReveals` | Histórico de break-glass (revelações de dados sigilosos) do checklist | — (sempre disponível) |
 | GET | `/v1/nonconformities` | `ListNonconformities` | Lista NCs com filtros | — (sempre disponível) |

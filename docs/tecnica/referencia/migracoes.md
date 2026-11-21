@@ -2,7 +2,7 @@
 
 > Página gerada por `scripts/docs/gerar_referencia.py` a partir do código. Não edite à mão: corrija o código e rode o script de novo.
 
-São **77 migrações** em `apps/api/db/migrations`, aplicadas em ordem pelo goose (`task db:migrate`, ou `go run ./cmd/migrate up` dentro de `apps/api`). A coluna do meio é o primeiro comentário do arquivo.
+São **81 migrações** em `apps/api/db/migrations`, aplicadas em ordem pelo goose (`task db:migrate`, ou `go run ./cmd/migrate up` dentro de `apps/api`). A coluna do meio é o primeiro comentário do arquivo.
 
 | Arquivo | Do que trata | Tabelas que cria |
 |---|---|---|
@@ -83,3 +83,7 @@ São **77 migrações** em `apps/api/db/migrations`, aplicadas em ordem pelo goo
 | `0103_finance_bill_events.sql` | 0103_finance_bill_events.sql — Histórico de cada fatura: criada, paga, cancelada (quem e quando). | `finance_bill_events` |
 | `0105_history_stage.sql` | 0105_history_stage.sql — Histórico da O.S. guarda a etapa do quadro (a da empresa) em que a O.S. | — |
 | `0106_portal_token_hashes.sql` | 0106_portal_token_hashes.sql — links de aprovação de orçamento (budgets) e convites de cotação | — |
+| `0107_preventive_plan_vehicle_kinds.sql` | 0107_preventive_plan_vehicle_kinds.sql — o plano preventivo passa a usar os mesmos tipos de ativo do | — |
+| `0108_pending_invites.sql` | 0108_pending_invites.sql — convites pendentes na lista de usuários (teste de 19/11/2026). | — |
+| `0109_drivers_cpf_hash.sql` | 0109_drivers_cpf_hash.sql — CPF do condutor conferido e sem repetição (adendo do teste de 19/11/2026). | — |
+| `0110_drivers_contato_cnh.sql` | 0110_drivers_contato_cnh.sql — condutor com os campos da plataforma anterior: e-mail, WhatsApp, RG, | `driver_cnh_files` |

@@ -2,7 +2,7 @@
 
 > Página gerada por `scripts/docs/gerar_referencia.py` a partir do código. Não edite à mão: corrija o código e rode o script de novo.
 
-Lidas do banco local depois de todas as migrações: **123 tabelas** (as partições mensais de tabelas particionadas não são listadas uma a uma). **84** têm isolamento por empresa **forçado** (`FORCE ROW LEVEL SECURITY`): nem o dono da tabela lê linhas de outra empresa. “Ligado” é o isolamento sem o forçar (o dono enxerga tudo). Ver [04 — Banco de dados](../04-banco-de-dados.md).
+Lidas do banco local depois de todas as migrações: **124 tabelas** (as partições mensais de tabelas particionadas não são listadas uma a uma). **85** têm isolamento por empresa **forçado** (`FORCE ROW LEVEL SECURITY`): nem o dono da tabela lê linhas de outra empresa. “Ligado” é o isolamento sem o forçar (o dono enxerga tudo). Ver [04 — Banco de dados](../04-banco-de-dados.md).
 
 | Tabela | Colunas | Isolamento por empresa | Regras (policies) | Particionada | Criada em |
 |---|---|---|---|---|---|
@@ -42,8 +42,9 @@ Lidas do banco local depois de todas as migrações: **123 tabelas** (as partiç
 | `departments` | 10 | forçado | 1 | — | `0029_org_structure.sql` |
 | `devices` | 9 | ligado | 1 | — | `0002_identity.sql` |
 | `distributors` | 17 | forçado | 1 | — | `0021_ops_distributors.sql` |
+| `driver_cnh_files` | 11 | forçado | 1 | — | `0110_drivers_contato_cnh.sql` |
 | `driver_profiles` | 9 | ligado | 1 | — | `0002_identity.sql` |
-| `drivers` | 13 | forçado | 1 | — | `0026_ops_cadastros.sql` |
+| `drivers` | 19 | forçado | 1 | — | `0026_ops_cadastros.sql` |
 | `event_cursors` | 3 | — | — | — | `0005_events_metrics.sql` |
 | `events` | 10 | ligado | 1 | sim | `0005_events_metrics.sql` |
 | `finance_bill_events` | 8 | forçado | 1 | — | `0103_finance_bill_events.sql` |

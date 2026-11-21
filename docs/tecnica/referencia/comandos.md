@@ -25,7 +25,7 @@ Rodam de dentro de `apps/api`. A descrição é o primeiro parágrafo do coment�
 | `task dev` | Sobe dependências locais e roda api + web em dev |
 | `task check` | Lint + typecheck + testes + build (Go e TS) |
 | `task gen` | Gera código a partir de packages/contracts/openapi.yaml |
-| `task db:up` | Sobe postgres, redis e minio locais |
+| `task db:up` | Sobe postgres, redis e o armazenamento de arquivos (RustFS) locais |
 | `task db:down` | Derruba dependências locais |
 | `task db:migrate` | Aplica migrations goose (DATABASE_URL_MIGRATE) |
 | `task seed` | Semeia o banco local com a demo (Etapa 7). Env: mesmo do api (DATABASE_URL, DATABASE_URL_WORKER, S3_*). Deixe a API rodando para os consumidores acompanharem. |
