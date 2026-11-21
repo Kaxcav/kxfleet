@@ -17,11 +17,11 @@ export const STATUS_LABELS: Record<PreventiveStatus, string> = {
   sem_historico: "Sem histórico de preventiva",
 };
 export const STATUS_COLORS: Record<PreventiveStatus, string> = {
-  em_dia: "#22c55e",
-  prevista: "#fbbf24",
-  perto_de_vencer: "#f97316",
-  vencida: "#ef4444",
-  sem_historico: "#94a3b8",
+  em_dia: "var(--status-ok)",
+  prevista: "var(--status-warn)",
+  perto_de_vencer: "var(--status-attention)",
+  vencida: "var(--status-fail)",
+  sem_historico: "var(--muted-foreground)",
 };
 /** Ordem da régua (do melhor ao pior), depois o que fica fora dela. */
 export const STATUS_ORDER: PreventiveStatus[] = ["em_dia", "prevista", "perto_de_vencer", "vencida", "sem_historico"];
@@ -294,7 +294,7 @@ export function planVehicleKindOptions(currentKind: string): { value: VehicleKin
 }
 
 export const UNIT_LABELS: Record<IntervalUnit, string> = { km: "KM", days: "Dias", months: "Meses" };
-export const INTERVAL_COLORS = ["#3b82f6", "#22c55e", "#8b5cf6", "#f59e0b"] as const;
+export const INTERVAL_COLORS = ["#3b82f6", "#22c55e", "#8b5cf6", "#f59e0b"] as const; // color-literal-ok: cor que a pessoa escolhe para o intervalo e fica gravada no plano
 export const ALL_MODELS_LABEL = "Todos os modelos";
 
 export function formatInterval(interval: { unit: IntervalUnit; value: number }): string {

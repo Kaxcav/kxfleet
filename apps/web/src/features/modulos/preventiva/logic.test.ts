@@ -25,9 +25,9 @@ describe("situação", () => {
   it("usa os nomes e cores da régua", () => {
     expect(statusLabel("perto_de_vencer")).toBe("Perto de vencer");
     expect(statusLabel("sem_historico")).toBe("Sem histórico de preventiva");
-    expect(statusColor("prevista")).toBe("#fbbf24");
-    expect(statusColor("perto_de_vencer")).toBe("#f97316");
-    expect(statusColor("vencida")).toBe("#ef4444");
+    expect(statusColor("prevista")).toBe("var(--status-warn)");
+    expect(statusColor("perto_de_vencer")).toBe("var(--status-attention)");
+    expect(statusColor("vencida")).toBe("var(--status-fail)");
   });
   it("filtra a tabela pela situação e pela busca", () => {
     const rows = [row({ status: "vencida" }), row({ status: "em_dia", vehicle_plate: "XYZ9Z99" })];

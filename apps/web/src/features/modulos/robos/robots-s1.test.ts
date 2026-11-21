@@ -8,8 +8,8 @@ import {
 const catalog: RobotCatalog = {
   forms: [], steps: [{ value: "in_progress", label: "Em andamento" }], users: [], roles: [], custom_fields: [], units: [],
   os_categories: ["Freios"], os_kinds: [], criticalities: [], preventive_plans: [], operators: [], placeholders: [],
-  stages: [{ id: "st1", name: "Pintura", step: "in_progress", color: "#fff" }],
-  labels: [{ id: "lb1", name: "Urgente", color: "#f00" }],
+  stages: [{ id: "st1", name: "Pintura", step: "in_progress", color: "#fff" }], // color-literal-ok: cor de dado de teste
+  labels: [{ id: "lb1", name: "Urgente", color: "#f00" }], // color-literal-ok: cor de dado de teste
   preventive_statuses: [{ value: "prevista", label: "Prevista" }, { value: "perto_de_vencer", label: "Perto de vencer" }, { value: "vencida", label: "Vencida" }],
   limits: { max_actions: 10, max_conditions: 10, runs_per_minute: 60 },
 };

@@ -108,7 +108,7 @@ function CategoryEditForm({ category, onClose }: { category: SetupCategory; onCl
 function CategoriesCard({ categories, canEdit, users }: { categories: SetupCategory[]; canEdit: boolean; users: { id: string; name: string }[] }) {
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
-  const [color, setColor] = useState("#ffffff");
+  const [color, setColor] = useState("#ffffff"); // color-literal-ok: cor inicial e exemplo de formato da categoria
   const [ruleOf, setRuleOf] = useState<SetupCategory | null>(null);
   const [editing, setEditing] = useState<SetupCategory | null>(null);
   const [removing, setRemoving] = useState<SetupCategory | null>(null);
@@ -259,7 +259,7 @@ export function OsSetupPage() {
       return;
     }
     if (allLevels.some((level) => !isHexColor(normalizeHex(level.color)))) {
-      setProblem("Cor inválida. Use o código hexadecimal, por exemplo #dc3545.");
+      setProblem("Cor inválida. Use o código hexadecimal, por exemplo #dc3545."); // color-literal-ok: cor inicial e exemplo de formato da categoria
       return;
     }
     setProblem(null);

@@ -18,7 +18,7 @@ describe("contraste da cor principal (mesma regra do servidor)", () => {
 
   it("recusa código fora do formato", () => {
     expect(brandColorProblem("azul")).toBe("format");
-    expect(brandColorProblem("#336699")).toBe("format");
+    expect(brandColorProblem("#336699")).toBe("format"); // color-literal-ok: cor de dado de teste
   });
 
   it("explica o motivo em português e diz de qual tema é a cor", () => {

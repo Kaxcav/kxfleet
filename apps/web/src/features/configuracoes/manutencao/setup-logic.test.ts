@@ -12,22 +12,22 @@ const level = (n: number, limit: number | null = null): ApprovalLevel => ({
 
 describe("cores", () => {
   it("só aceita #RRGGBB", () => {
-    expect(isHexColor("#dc3545")).toBe(true);
-    expect(isHexColor("#DC3545 ")).toBe(true);
+    expect(isHexColor("#dc3545")).toBe(true); // color-literal-ok: cor de dado de teste
+    expect(isHexColor("#DC3545 ")).toBe(true); // color-literal-ok: cor de dado de teste
     expect(isHexColor("dc3545")).toBe(false);
-    expect(isHexColor("#fff")).toBe(false);
+    expect(isHexColor("#fff")).toBe(false); // color-literal-ok: cor de dado de teste
     expect(isHexColor("red")).toBe(false);
   });
   it("normaliza com o # e em minúsculas", () => {
-    expect(normalizeHex("DC3545")).toBe("#dc3545");
-    expect(normalizeHex("#ABCDEF")).toBe("#abcdef");
+    expect(normalizeHex("DC3545")).toBe("#dc3545"); // color-literal-ok: cor de dado de teste
+    expect(normalizeHex("#ABCDEF")).toBe("#abcdef"); // color-literal-ok: cor de dado de teste
     expect(normalizeHex("azul")).toBe("azul");
   });
 });
 
 describe("regra da categoria", () => {
   const category: SetupCategory = {
-    id: "1", name: "Motor", color: "#dc3545", active: true, position: 0, in_use: 0,
+    id: "1", name: "Motor", color: "#dc3545", active: true, position: 0, in_use: 0, // color-literal-ok: cor de dado de teste
     rule: {
       part_list_type: "cavalo", executor_mode: "group", first_accept: true, detail_owner_type: "executor", responsible: null,
       executors: [{ id: "u1", name: "Bruno" }, { id: "u2", name: "Carla" }],

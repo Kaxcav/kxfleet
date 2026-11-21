@@ -5,13 +5,13 @@ import type {
 } from "../../../lib/ops/setup-api";
 
 export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
-export const FALLBACK_COLOR = "#e3e3e3";
+export const FALLBACK_COLOR = "#e3e3e3"; // color-literal-ok: cor padrão de categoria gravada no cadastro
 
 export function isHexColor(value: string): boolean {
   return HEX_COLOR.test(value.trim());
 }
 
-/** Aceita "dc3545" ou "#DC3545" e devolve "#dc3545"; texto que não é cor volta como veio (para o aviso de erro). */
+/** Aceita "dc3545" ou "#DC3545" e devolve "#dc3545"; texto que não é cor volta como veio (para o aviso de erro). color-literal-ok */
 export function normalizeHex(value: string): string {
   const text = value.trim();
   const withHash = text.startsWith("#") ? text : `#${text}`;

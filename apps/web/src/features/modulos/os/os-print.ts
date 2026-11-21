@@ -47,7 +47,7 @@ export function escapeHtml(text: string): string {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
 }
 
-const BOX = "&#9744;";
+const BOX = "&#9744;"; // color-literal-ok: entidade HTML de caixa de seleção, não é cor
 
 function field(label: string, value: string): string {
   return `<div class="field"><span class="label">${escapeHtml(label)}</span><span class="value">${escapeHtml(value)}</span></div>`;
@@ -68,7 +68,7 @@ function itemBlock(item: PrintItem | undefined, index: number): string {
 /** Documento HTML completo da folha (preto no branco, pronto para o navegador imprimir). */
 export function renderPrintHtml(sheet: PrintSheet): string {
   const blocks = sheet.items.length > 0 ? sheet.items.map((item, index) => itemBlock(item, index)) : [itemBlock(undefined, 0)];
-  const kindText = `${sheet.kind === "preventive" ? "&#9746;" : BOX} Manutenção preventiva &nbsp; ${sheet.kind === "corrective" ? "&#9746;" : BOX} Manutenção corretiva`;
+  const kindText = `${sheet.kind === "preventive" ? "&#9746;" : BOX} Manutenção preventiva &nbsp; ${sheet.kind === "corrective" ? "&#9746;" : BOX} Manutenção corretiva`; // color-literal-ok: entidade HTML de caixa de seleção, não é cor
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${escapeHtml(sheet.title)}</title>
 <style>
 body{font-family:Arial,Helvetica,sans-serif;color:black;background:white;margin:24px;font-size:14px}

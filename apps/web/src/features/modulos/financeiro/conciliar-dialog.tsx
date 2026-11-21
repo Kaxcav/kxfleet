@@ -136,7 +136,7 @@ export function ConciliarDialog({ workshop, initialIds, onClose }: { workshop: P
       {covered ? <p className="mt-2 text-xs text-muted-foreground">A oficina já anexou esta nota em cada O.S. do lote. Você pode anexar outra, se quiser.</p> : null}
       {!need.required ? <p className="mt-2 text-xs text-muted-foreground">O lote não tem {kind === "parts" ? "peças" : "serviços"} com valor: a nota não é obrigatória.</p> : null}
       <ul className="mt-2 space-y-1">{files[kind].map((file) => <li key={file.key} className="flex items-center gap-2 text-sm">
-        {file.state === "sending" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : file.state === "done" ? <CheckCircle2 className="size-4 text-emerald-600" aria-hidden="true" /> : <X className="size-4 text-destructive" aria-hidden="true" />}
+        {file.state === "sending" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : file.state === "done" ? <CheckCircle2 className="size-4 text-status-ok" aria-hidden="true" /> : <X className="size-4 text-destructive" aria-hidden="true" />}
         <FileText className="size-4 text-muted-foreground" aria-hidden="true" /><span className="truncate">{file.name}</span>
         {file.state === "error" ? <span className="text-xs text-destructive">{file.problem}</span> : null}
         <Button type="button" size="icon" variant="ghost" className="ml-auto size-6" aria-label={`Remover ${file.name}`} onClick={() => setFiles((prev) => ({ ...prev, [kind]: prev[kind].filter((f) => f.key !== file.key) }))}><X aria-hidden="true" /></Button>
@@ -154,7 +154,7 @@ export function ConciliarDialog({ workshop, initialIds, onClose }: { workshop: P
           aria-describedby={fieldError ? `${inputId}-amount-err` : undefined}
         />
         {fieldError ? <p id={`${inputId}-amount-err`} role="alert" className="mt-1 text-xs text-destructive">{fieldError}</p> : null}
-        {!fieldError && divergence ? <p role="status" className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">{divergence.message} (aprovado: {formatCurrency(divergence.approved)}).</p> : null}
+        {!fieldError && divergence ? <p role="status" className="mt-1 text-xs font-medium text-status-warn-foreground dark:text-status-warn">{divergence.message} (aprovado: {formatCurrency(divergence.approved)}).</p> : null}
       </div>
     </div>;
   };
@@ -205,9 +205,9 @@ export function ConciliarDialog({ workshop, initialIds, onClose }: { workshop: P
         </div>
 
         {divergences.length > 0 && !amountInvalid ? (
-          <div role="alert" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+          <div role="alert" className="rounded-lg border border-status-warn/50 bg-status-warn/10 p-3 text-sm">
             <p className="flex items-center gap-2 font-medium">
-              <AlertTriangle className="size-4 shrink-0 text-amber-600" aria-hidden="true" />
+              <AlertTriangle className="size-4 shrink-0 text-status-warn" aria-hidden="true" />
               Valor da nota diferente do aprovado — revise antes de confirmar:
             </p>
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">

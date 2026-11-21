@@ -40,6 +40,8 @@
   --status-ok-foreground: oklch(0.99 0 0);
   --status-warn: oklch(0.75 0.155 75);
   --status-warn-foreground: oklch(0.18 0.02 65);
+  --status-attention: oklch(0.7 0.19 48);
+  --status-attention-foreground: oklch(0.18 0.02 50);
   --status-fail: oklch(0.55 0.215 27);
   --status-fail-foreground: oklch(0.99 0 0);
   --status-critical: oklch(0.49 0.205 27);
@@ -74,6 +76,7 @@
   --sidebar-border: oklch(1 0 0 / 9%);
   --status-ok: oklch(0.68 0.17 152);
   --status-warn: oklch(0.79 0.155 75);
+  --status-attention: oklch(0.75 0.17 50);
   --status-fail: oklch(0.63 0.21 27);
   --status-critical: oklch(0.56 0.205 27);
 }
@@ -104,6 +107,7 @@
   --color-sidebar-border: var(--sidebar-border); --color-sidebar-ring: var(--sidebar-ring);
   --color-status-ok: var(--status-ok); --color-status-ok-foreground: var(--status-ok-foreground);
   --color-status-warn: var(--status-warn); --color-status-warn-foreground: var(--status-warn-foreground);
+  --color-status-attention: var(--status-attention); --color-status-attention-foreground: var(--status-attention-foreground);
   --color-status-fail: var(--status-fail); --color-status-fail-foreground: var(--status-fail-foreground);
   --color-status-critical: var(--status-critical); --color-status-critical-foreground: var(--status-critical-foreground);
   --color-status-live: var(--status-live);

@@ -196,15 +196,15 @@ describe("avaliação e nota", () => {
 });
 
 describe("listas configuradas pela empresa", () => {
-  const category = (overrides: Partial<SetupCategory>): SetupCategory => ({ id: "c1", name: "Motor", color: "#112233", active: true, position: 1, in_use: 0, rule: null, ...overrides });
+  const category = (overrides: Partial<SetupCategory>): SetupCategory => ({ id: "c1", name: "Motor", color: "#112233", active: true, position: 1, in_use: 0, rule: null, ...overrides }); // color-literal-ok: cor de dado de teste
   it("usa só categorias ativas; vazio = sem configuração", () => {
-    expect(configuredCategoryOptions([category({}), category({ id: "c2", name: "Baú", active: false })])).toEqual([{ id: "c1", label: "Motor", color: "#112233" }]);
+    expect(configuredCategoryOptions([category({}), category({ id: "c2", name: "Baú", active: false })])).toEqual([{ id: "c1", label: "Motor", color: "#112233" }]); // color-literal-ok: cor de dado de teste
     expect(configuredCategoryOptions([])).toEqual([]);
     expect(configuredCategoryOptions(undefined)).toEqual([]);
   });
   it("nome e cor de prioridade vêm da empresa; sem configuração cai no padrão", () => {
-    const levels = [{ key: "high", name: "Crítica", color: "#ff0000" }, { key: "low", name: " ", color: "vermelho" }];
-    expect(levelDisplay(levels, "high", "Alta")).toEqual({ label: "Crítica", color: "#ff0000" });
+    const levels = [{ key: "high", name: "Crítica", color: "#ff0000" }, { key: "low", name: " ", color: "vermelho" }]; // color-literal-ok: cor de dado de teste
+    expect(levelDisplay(levels, "high", "Alta")).toEqual({ label: "Crítica", color: "#ff0000" }); // color-literal-ok: cor de dado de teste
     expect(levelDisplay(levels, "low", "Baixa")).toEqual({ label: "Baixa", color: undefined });
     expect(levelDisplay(levels, "urgent", "Urgente")).toEqual({ label: "Urgente" });
     expect(levelDisplay(undefined, "high", "Alta")).toEqual({ label: "Alta" });
