@@ -4,7 +4,7 @@ import { OpsHttpError } from "../../../lib/ops-api";
 import { VEHICLE_KIND_LABELS as ASSET_KIND_LABELS } from "../../shared/labels";
 import {
   buildCalculatorBody, buildPlanBody, buildRecordBody, buildRulerBody, emptyCalculatorForm, emptyPlanForm, errorText,
-  filterPlans, filterRows, formatInterval, formatRemaining, freeUnits, groupByModel, hasLastRecord, liveRecordErrors,
+  filterPlans, filterRows, formatInterval, formatRemaining, freeUnits, unitOptions, groupByModel, hasLastRecord, liveRecordErrors,
   logOriginLabel, logRuleText, movePlan, PLAN_NEEDS_ITEM_MESSAGE, planVehicleKindLabel, planVehicleKindOptions, recordToForm,
   resolveRowOrderActions, rulesText, rulerToForm, runLabel, runOriginLabel, statusColor, statusLabel, validateCalculatorForm,
   validatePlanForm, validateRecord, validateRuler,
@@ -117,6 +117,9 @@ describe("planos", () => {
   it("não repete unidade", () => {
     expect(freeUnits([{ unit: "km", value: "1" }])).toEqual(["days", "months"]);
     expect(freeUnits([{ unit: "km", value: "1" }, { unit: "days", value: "2" }], 1)).toEqual(["days", "months"]);
+    // o campo Unidade não repete a unidade atual (antes aparecia "KM" duas vezes)
+    expect(unitOptions([{ unit: "km", value: "1" }], 0)).toEqual(["km", "days", "months"]);
+    expect(unitOptions([{ unit: "km", value: "1" }, { unit: "months", value: "6" }], 1)).toEqual(["months", "days"]);
   });
   it("valida o formulário", () => {
     const form = emptyPlanForm();

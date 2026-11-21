@@ -378,6 +378,13 @@ export function freeUnits(intervals: readonly IntervalForm[], except?: number): 
   return (["km", "days", "months"] as IntervalUnit[]).filter((unit) => !used.has(unit));
 }
 
+/** Opções do campo Unidade de um intervalo: a unidade atual primeiro e depois as que nenhum outro intervalo usa, sem repetir. */
+export function unitOptions(intervals: readonly IntervalForm[], index: number): IntervalUnit[] {
+  const current = intervals[index]?.unit;
+  const free = freeUnits(intervals, index).filter((unit) => unit !== current);
+  return current ? [current, ...free] : free;
+}
+
 export const PLAN_NEEDS_ITEM_MESSAGE = "Adicione pelo menos um apontamento com nome em alguma categoria";
 
 function positiveNumber(text: string): number | null {

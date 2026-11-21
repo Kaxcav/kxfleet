@@ -6,7 +6,7 @@ import { preventiveApi, type CatalogPart, type IntervalUnit, type Plan, type Veh
 import { notify } from "../../shared/notify";
 import {
   buildPlanBody, emptyCategory, emptyItem, emptyPlanForm, errorText, freeUnits, INTERVAL_COLORS, normalize, planToForm,
-  planVehicleKindOptions, UNIT_LABELS, validatePlanForm, type CategoryForm, type ItemForm, type PlanForm,
+  planVehicleKindOptions, UNIT_LABELS, unitOptions, validatePlanForm, type CategoryForm, type ItemForm, type PlanForm,
 } from "./logic";
 import { Field, FormErrors, PLANS_KEY, selectClass, textareaClass } from "./shared";
 
@@ -153,7 +153,7 @@ function PlanFormBody({ plan, onClose }: { plan: Plan | null; onClose(): void })
             <Field label="Unidade" htmlFor={`${id}-u${index}`}>
               <select id={`${id}-u${index}`} className={`${selectClass} w-32`} value={interval.unit}
                 onChange={(event) => patch({ intervals: form.intervals.map((other, position) => (position === index ? { ...other, unit: event.target.value as IntervalUnit } : other)) })}>
-                {[interval.unit, ...freeUnits(form.intervals, index)].map((unit) => <option key={unit} value={unit}>{UNIT_LABELS[unit]}</option>)}
+                {unitOptions(form.intervals, index).map((unit) => <option key={unit} value={unit}>{UNIT_LABELS[unit]}</option>)}
               </select>
             </Field>
             <Button type="button" size="sm" variant="ghost" onClick={() => patch({ intervals: form.intervals.filter((_, position) => position !== index) })}>

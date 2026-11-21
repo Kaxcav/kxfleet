@@ -86,7 +86,7 @@ export function FleetTab({ canOperate }: { canOperate: boolean }) {
       setOrderError("");
       notify.success(result.linked
         ? `Apontamentos do plano vinculados à O.S. ${result.order.code} (${result.appointments_created}).`
-        : `O.S. ${result.order.code} criada com ${result.appointments_created} apontamentos.`);
+        : `O.S. ${result.order.code} criada com ${result.appointments_created} ${result.appointments_created === 1 ? "apontamento" : "apontamentos"}.`);
       void queryClient.invalidateQueries({ queryKey: [OVERVIEW_KEY] });
     },
     onError: (error) => {
