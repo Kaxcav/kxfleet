@@ -293,6 +293,16 @@ type AutomationRobot struct {
 	UpdatedBy      *uuid.UUID         `json:"updated_by"`
 }
 
+type Board struct {
+	ID        uuid.UUID          `json:"id"`
+	TenantID  uuid.UUID          `json:"tenant_id"`
+	Name      string             `json:"name"`
+	Kind      string             `json:"kind"`
+	Position  int32              `json:"position"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt pgtype.Timestamptz `json:"updated_at"`
+}
+
 type BoardLabel struct {
 	ID        uuid.UUID          `json:"id"`
 	TenantID  uuid.UUID          `json:"tenant_id"`
@@ -313,6 +323,7 @@ type BoardStage struct {
 	WipLimit   pgtype.Int4        `json:"wip_limit"`
 	CreatedAt  pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt  pgtype.Timestamptz `json:"updated_at"`
+	BoardID    uuid.UUID          `json:"board_id"`
 }
 
 type Budget struct {
@@ -1510,6 +1521,20 @@ type StockMovement struct {
 	Reason         string             `json:"reason"`
 }
 
+type StockMovementFile struct {
+	ID           uuid.UUID          `json:"id"`
+	TenantID     uuid.UUID          `json:"tenant_id"`
+	MovementID   uuid.UUID          `json:"movement_id"`
+	ObjectKey    string             `json:"object_key"`
+	Sha256       []byte             `json:"sha256"`
+	Bytes        int32              `json:"bytes"`
+	ContentType  string             `json:"content_type"`
+	OriginalName string             `json:"original_name"`
+	UploadedBy   *uuid.UUID         `json:"uploaded_by"`
+	ConfirmedAt  pgtype.Timestamptz `json:"confirmed_at"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+}
+
 type StockRequest struct {
 	ID             uuid.UUID          `json:"id"`
 	TenantID       uuid.UUID          `json:"tenant_id"`
@@ -1639,6 +1664,14 @@ type User struct {
 	UpdatedAt   pgtype.Timestamptz `json:"updated_at"`
 }
 
+type UserConfidentialAccess struct {
+	TenantID              uuid.UUID          `json:"tenant_id"`
+	UserID                uuid.UUID          `json:"user_id"`
+	CanRevealConfidential bool               `json:"can_reveal_confidential"`
+	UpdatedBy             *uuid.UUID         `json:"updated_by"`
+	UpdatedAt             pgtype.Timestamptz `json:"updated_at"`
+}
+
 type UserTemplateAccess struct {
 	TenantID    uuid.UUID          `json:"tenant_id"`
 	UserID      uuid.UUID          `json:"user_id"`
@@ -1746,6 +1779,7 @@ type WebhookIntegration struct {
 	CreatedBy       *uuid.UUID         `json:"created_by"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	KeyVersion      string             `json:"key_version"`
 }
 
 type WorkOrder struct {
