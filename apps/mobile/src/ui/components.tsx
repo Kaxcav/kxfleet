@@ -419,13 +419,13 @@ export function ActionBar({
 }
 
 export interface ProgressBarProps {
-  /** Passo atual (1..total), ex.: 2 para "Seção 2 de 5". */
+  /** Passo atual (1..total), ex.: 2 para "Parte 2 de 5". */
   current?: number;
-  /** Total de passos, ex.: 5 para "Seção 2 de 5". */
+  /** Total de passos, ex.: 5 para "Parte 2 de 5". */
   total?: number;
   /** Percentual direto (0 a 100), usado quando `current`/`total` não são informados. */
   percent?: number;
-  /** Texto explícito acima da barra (substitui "Seção X de Y"). */
+  /** Texto explícito acima da barra (substitui "Parte X de Y"). */
   label?: string;
   /** Prefixo usado com `current` e `total` (padrão: "Seção"). */
   unitLabel?: string;
@@ -435,7 +435,7 @@ export interface ProgressBarProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Barra de progresso com identificação clara da posição ("Seção 2 de 5"). */
+/** Barra de progresso com identificação clara da posição ("Parte 2 de 5"). */
 export function ProgressBar({
   current,
   total,

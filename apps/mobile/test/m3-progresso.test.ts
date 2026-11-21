@@ -46,15 +46,15 @@ const ans = (itemCode: string, answer: "ok" | "nok" | "na", valueText: string | 
 });
 
 describe("sectionPosition", () => {
-  it("conta a seção atual como andada e identifica 'Seção X de Y'", () => {
-    expect(sectionPosition(0, 5)).toMatchObject({ label: "Seção 1 de 5", percent: 20 });
-    expect(sectionPosition(1, 5)).toMatchObject({ label: "Seção 2 de 5", percent: 40 });
-    expect(sectionPosition(4, 5)).toMatchObject({ label: "Seção 5 de 5", percent: 100 });
+  it("conta a seção atual como andada e identifica 'Parte X de Y'", () => {
+    expect(sectionPosition(0, 5)).toMatchObject({ label: "Parte 1 de 5", percent: 20 });
+    expect(sectionPosition(1, 5)).toMatchObject({ label: "Parte 2 de 5", percent: 40 });
+    expect(sectionPosition(4, 5)).toMatchObject({ label: "Parte 5 de 5", percent: 100 });
   });
   it("limita valores fora da faixa", () => {
-    expect(sectionPosition(9, 3).label).toBe("Seção 3 de 3");
-    expect(sectionPosition(-2, 3).label).toBe("Seção 1 de 3");
-    expect(sectionPosition(0, 0).label).toBe("Seção 1 de 1");
+    expect(sectionPosition(9, 3).label).toBe("Parte 3 de 3");
+    expect(sectionPosition(-2, 3).label).toBe("Parte 1 de 3");
+    expect(sectionPosition(0, 0).label).toBe("Parte 1 de 1");
   });
 });
 
@@ -104,8 +104,8 @@ describe("vehicleKindError", () => {
 describe("questionPosition", () => {
   it("numera a questão dentro da sua seção", () => {
     const draft = draftWith({});
-    expect(questionPosition(draft, "b")).toMatchObject({ number: 2, total: 3, label: "Questão 2 de 3", sectionLabel: "Seção 1 de 2" });
-    expect(questionPosition(draft, "d")).toMatchObject({ number: 1, total: 1, sectionLabel: "Seção 2 de 2" });
+    expect(questionPosition(draft, "b")).toMatchObject({ number: 2, total: 3, label: "Questão 2 de 3", sectionLabel: "Parte 1 de 2" });
+    expect(questionPosition(draft, "d")).toMatchObject({ number: 1, total: 1, sectionLabel: "Parte 2 de 2" });
     expect(questionPosition(draft, "nao-existe")).toBeUndefined();
   });
 });

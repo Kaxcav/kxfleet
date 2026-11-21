@@ -49,6 +49,8 @@ env:
     id: ${NOK_PHOTO_ID}
 - tapOn:
     id: capture-photo
+- tapOn:
+    id: use-photo
 - runScript: scripts/answer-ok.js
 - swipe:
     start: "45%,70%"

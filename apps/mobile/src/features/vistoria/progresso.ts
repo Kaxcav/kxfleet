@@ -8,11 +8,11 @@ import { inspectionProgress, inspectionSummary, validateSectionItem } from "./va
 // Lógica pura da apresentação do checklist (progresso, pendências da seção, resumo do envio).
 // Não muda nenhuma regra de validação: só reaproveita as que já existem.
 
-/** Posição na tela de seção: "Seção 2 de 5" e o percentual da barra (a seção atual conta como andada). */
+/** Posição na tela de seção: "Parte 2 de 5" (vocabulário da plataforma anterior) e o percentual da barra (a seção atual conta como andada). */
 export function sectionPosition(index: number, total: number): { label: string; current: number; total: number; percent: number } {
   const safeTotal = Math.max(1, Math.floor(total));
   const current = Math.min(safeTotal, Math.max(1, Math.floor(index) + 1));
-  return { label: `Seção ${current} de ${safeTotal}`, current, total: safeTotal, percent: Math.round((current / safeTotal) * 100) };
+  return { label: `Parte ${current} de ${safeTotal}`, current, total: safeTotal, percent: Math.round((current / safeTotal) * 100) };
 }
 
 /**

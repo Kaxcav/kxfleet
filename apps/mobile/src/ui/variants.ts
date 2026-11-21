@@ -176,7 +176,7 @@ export interface ProgressComputation {
   label: string;
 }
 
-/** Calcula o percentual [0..100] e o rótulo ("Seção X de Y") da barra de progresso. */
+/** Calcula o percentual [0..100] e o rótulo ("Parte X de Y", vocabulário da plataforma anterior) da barra de progresso. */
 export function computeProgress(input: {
   current?: number;
   total?: number;
@@ -184,7 +184,7 @@ export function computeProgress(input: {
   label?: string;
   unitLabel?: string;
 }): ProgressComputation {
-  const unit = input.unitLabel?.trim() || "Seção";
+  const unit = input.unitLabel?.trim() || "Parte";
   const hasSteps = typeof input.total === "number" && Number.isFinite(input.total) && input.total > 0;
   const safeTotal = hasSteps ? Math.max(1, Math.floor(input.total ?? 1)) : 0;
   const rawCurrent = typeof input.current === "number" && Number.isFinite(input.current) ? Math.floor(input.current) : 1;

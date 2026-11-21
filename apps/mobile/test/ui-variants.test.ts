@@ -65,9 +65,9 @@ describe("variantes visuais dos componentes", () => {
     expect(draftStatusTone("in_progress")).toBe("neutral");
   });
 
-  it("ProgressBar formata 'Seção X de Y' e limita o percentual entre 0 e 100", () => {
+  it("ProgressBar formata 'Parte X de Y' e limita o percentual entre 0 e 100", () => {
     expect(computeProgress({ current: 2, total: 5 })).toEqual({
-      label: "Seção 2 de 5",
+      label: "Parte 2 de 5",
       percent: 40,
     });
     expect(computeProgress({ current: 3, total: 8, unitLabel: "Questão" })).toEqual({
@@ -75,7 +75,7 @@ describe("variantes visuais dos componentes", () => {
       percent: 38,
     });
     expect(computeProgress({ current: 10, total: 4 })).toEqual({
-      label: "Seção 4 de 4",
+      label: "Parte 4 de 4",
       percent: 100,
     });
     expect(computeProgress({ percent: -15, label: "Iniciando" })).toEqual({
