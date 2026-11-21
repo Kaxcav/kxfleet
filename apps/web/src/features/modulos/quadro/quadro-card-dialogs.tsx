@@ -211,6 +211,7 @@ export function BatchMoveDialog({
   selectedCardIds,
   actions,
   onSelectionChange,
+  defaultBoardId,
 }: {
   open: boolean;
   onOpenChange(open: boolean): void;
@@ -218,13 +219,16 @@ export function BatchMoveDialog({
   selectedCardIds: string[];
   actions: QuadroActions;
   onSelectionChange(nextIds: string[]): void;
+  /** Quadro aberto na tela: vem marcado em Processo (o comum é mover dentro do mesmo processo). */
+  defaultBoardId?: string;
 }) {
-  const [processBoardId, setProcessBoardId] = useState("");
+  const [chosenBoardId, setProcessBoardId] = useState("");
   const [stageId, setStageId] = useState("");
   const [validationError, setValidationError] = useState<string | null>(null);
   const [failedResult, setFailedResult] = useState<{ moved: number; failed: BatchCardFailure[] } | null>(null);
 
   const processBoards = movableProcessBoards(boards);
+  const processBoardId = chosenBoardId || (processBoards.some((item) => item.id === defaultBoardId) ? defaultBoardId ?? "" : "");
   const stages = stagesForProcessBoard(processBoards, processBoardId);
 
   const close = (next: boolean) => {

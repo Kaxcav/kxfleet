@@ -139,12 +139,12 @@ export function QuadroKanban() {
     actions.removeCardsBatch.mutate(targetIds, {
       onSuccess: (result) => {
         if (result.failed.length === 0) {
-          notify.success(REMOVE_PROCESS_SUCCESS_MESSAGE);
+          notify.success(result.removed === 1 ? REMOVE_PROCESS_SUCCESS_MESSAGE : "Ativos removidos com sucesso.");
           setSelectedCardIds([]);
           return;
         }
         const reasons = result.failed.map((failure) => `${failure.title}: ${failure.reason}`).join(" · ");
-        if (result.removed > 0) notify.warning(`${result.removed} removidos. ${reasons}`);
+        if (result.removed > 0) notify.warning(`${result.removed} ${result.removed === 1 ? "removido" : "removidos"}. ${reasons}`);
         else notify.errorText(reasons);
         setSelectedCardIds(result.failed.map((failure) => failure.card_id));
       },
@@ -210,7 +210,7 @@ export function QuadroKanban() {
             {board?.kind === "preventive" ? <Badge variant="secondary">Preventiva</Badge> : null}
           </CardTitle>
           <CardDescription className="mt-1.5">
-            {board?.description ?? "Cada cartão é uma O.S. ou uma não conformidade que ainda espera O.S. As colunas são as etapas do quadro escolhido."}
+            {board?.description ?? "Cada cartão é um ativo no processo, uma O.S. ou uma não conformidade que ainda espera O.S. As colunas são as etapas do quadro escolhido."}
           </CardDescription>
         </div>
         {canOperate && board ? <div className="flex flex-wrap gap-2">
@@ -345,6 +345,7 @@ export function QuadroKanban() {
       selectedCardIds={selectedCards.map((card) => card.id)}
       actions={actions}
       onSelectionChange={setSelectedCardIds}
+      defaultBoardId={board?.id}
     /> : null}
     {canOperate ? <LabelsDialog open={labelsOpen} onOpenChange={setLabelsOpen} labels={labels} actions={actions} /> : null}
     {canAddCard && board ? <AddCardDialog open={addOpen} onOpenChange={setAddOpen} boardId={board.id} firstStageName={stages[0]?.title ?? ""} actions={actions} tenantId={tenantId} /> : null}
