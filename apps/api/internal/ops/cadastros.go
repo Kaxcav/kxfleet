@@ -18,7 +18,8 @@ import (
 const driverSelect = `
   select d.id::text, d.name, d.cpf_masked, d.cnh_number, d.cnh_category,
          coalesce(to_char(d.cnh_expires_at, 'YYYY-MM-DD'), ''), coalesce(u.name, ''),
-         d.phone, d.status, d.score
+         d.phone, d.status, d.score,
+         d.email, d.whatsapp, d.rg_masked, d.address, d.address_complement
   from drivers d
   left join units u on u.id = d.unit_id`
 
@@ -35,6 +36,11 @@ func scanDriver(row pgx.Row) (DriverRecord, error) {
 		&it.Phone,
 		&it.Status,
 		&it.Score,
+		&it.Email,
+		&it.Whatsapp,
+		&it.RGMasked,
+		&it.Address,
+		&it.AddressComplement,
 	); err != nil {
 		return DriverRecord{}, err
 	}

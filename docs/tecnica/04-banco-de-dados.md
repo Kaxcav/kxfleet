@@ -159,6 +159,15 @@ grant select, insert, update, delete on example_items to kxfleet_api, kxfleet_wo
 drop table if exists example_items;
 ```
 
+### Exemplo real: a ficha do condutor (migração 0110)
+
+A migração `apps/api/db/migrations/0110_drivers_contato_cnh.sql` acrescenta à tabela `drivers` as colunas `email`, `whatsapp`, `rg_masked`, `address` e `address_complement` (todas `text not null default ''`, então as linhas antigas continuam válidas) e cria a tabela `driver_cnh_files` com os arquivos da CNH (frente e verso).
+
+- **E-mail obrigatório só no servidor**: o banco aceita `''` para não quebrar condutores antigos; `apps/api/internal/ops/drivers_cpf.go` (`ValidateDriverEmail`) exige o e-mail ao criar e ao editar e a importação por planilha (`apps/api/internal/ops/import.go`) recusa a linha sem ele.
+- **RG como o CPF**: o número completo nunca é gravado. `NormalizeDriverRG` guarda só a máscara em `rg_masked` (últimos 2 caracteres à mostra); `drivers.rg_masked` em branco na edição mantém o valor atual.
+- **`driver_cnh_files`**: guarda a chave do objeto (`object_key`, no formato `t/<empresa>/drv/<condutor>/<sha256>.<extensão>`), o `sha256`, o tamanho, o tipo e o nome original; `unique (driver_id, sha256)` impede o mesmo arquivo duas vezes no condutor e `on delete cascade` leva os arquivos junto com o condutor (o servidor também apaga os objetos do armazenamento). A linha nasce pendente (`confirmed_at` nulo) quando a URL assinada de envio é emitida e só vira arquivo do condutor depois que a rota `confirm` confere o objeto no armazenamento; pendentes com mais de 1 hora são descartados no próximo envio. Tem as políticas `tenant_isolation` e `FORCE ROW LEVEL SECURITY` como as demais, e o `GRANT` explícito aos papéis `kxfleet_api` e `kxfleet_worker`.
+- **Rotas** (`apps/api/internal/ops/handlers.go`, código em `apps/api/internal/ops/drivers_cnh_files.go`): `GET /ops/drivers/{id}/cnh-files`, `POST .../presign`, `POST .../confirm` e `DELETE .../{fileId}`. O papel mínimo segue `apps/api/internal/ops/roleguard.go`: leitura (consulta, gestor, administrador) para listar e escrita (gestor, administrador) para enviar e remover. Imagem (JPEG, PNG, WebP) ou PDF, até 10 MB, no máximo 4 arquivos por condutor; a leitura usa sempre URL assinada de curta duração, nunca endereço público.
+
 ## Consultas geradas com sqlc e consultas escritas direto com pgx
 
 O servidor Go combina dois estilos de acesso ao banco sobre o driver `pgx/v5`:

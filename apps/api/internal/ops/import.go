@@ -103,8 +103,8 @@ func (a *API) importTemplate(w http.ResponseWriter, r *http.Request) {
 	var headers, example []string
 	switch entity {
 	case "drivers":
-		headers = []string{"nome", "cpf", "cnh_numero", "cnh_categoria", "cnh_validade", "unidade", "telefone", "status"}
-		example = []string{"João da Silva", "000.000.000-00", "01234567890", "E", "2027-05-20", "MATRIZ", "+5511999990000", "ativo"}
+		headers = []string{"nome", "email", "celular", "whatsapp", "cpf", "rg", "endereco", "complemento", "cnh_numero", "cnh_categoria", "cnh_validade", "unidade", "status"}
+		example = []string{"João da Silva", "joao@empresa.com.br", "(11) 99999-9999", "(11) 99999-9999", "000.000.000-00", "00.000.000-0", "Rua das Flores, 100, Centro, São Paulo, SP", "Bloco 1, Apto. 1", "01234567890", "E", "2027-05-20", "MATRIZ", "ativo"}
 	case "vehicles":
 		headers = []string{"placa", "tipo", "marca", "modelo", "ano", "frota", "unidade", "odometro_km", "status"}
 		example = []string{"ABC1D23", "caminhão", "Volvo", "FH 460", "2021", "FROTA-001", "MATRIZ", "150000", "ativo"}
@@ -289,6 +289,15 @@ func (s *Service) prepareDriverImportRow(ctx context.Context, tx pgx.Tx, scope k
 		return "", nil, "nome é obrigatório", nil
 	}
 
+	email, emailErr := ValidateDriverEmail(cell(idx, row, "email", "e_mail"))
+	if emailErr != nil {
+		return "", nil, emailErr.Error(), nil
+	}
+	rgMasked, rgErr := NormalizeDriverRG(cell(idx, row, "rg"))
+	if rgErr != nil {
+		return "", nil, rgErr.Error(), nil
+	}
+
 	cpfDigits, cpfMasked, cpfErr := NormalizeDriverCPF(cell(idx, row, "cpf", "cpf_masked"))
 	if cpfErr != nil {
 		return "", nil, cpfErr.Error(), nil
@@ -327,8 +336,13 @@ func (s *Service) prepareDriverImportRow(ctx context.Context, tx pgx.Tx, scope k
 		return "", nil, errMsg, nil
 	}
 
-	phone := cell(idx, row, "telefone", "phone", "celular")
-	query := `insert into drivers (tenant_id, name, cpf_masked, cpf_hash, cnh_number, cnh_category, cnh_expires_at, unit_id, phone, status, score) values ($1::uuid,$2,$3,$4,$5,$6,nullif($7,'')::date,$8,$9,$10,100)`
+	phone := cell(idx, row, "celular", "telefone", "phone")
+	whatsapp := cell(idx, row, "whatsapp")
+	address := cell(idx, row, "endereco", "address")
+	complement := cell(idx, row, "complemento", "address_complement")
+	query := `insert into drivers (tenant_id, name, cpf_masked, cpf_hash, cnh_number, cnh_category, cnh_expires_at, unit_id, phone, status, score,
+	  email, whatsapp, rg_masked, address, address_complement)
+	  values ($1::uuid,$2,$3,$4,$5,$6,nullif($7,'')::date,$8,$9,$10,100,$11,$12,$13,$14,$15)`
 	args := []any{
 		scope.TenantID.String(),
 		name,
@@ -340,6 +354,11 @@ func (s *Service) prepareDriverImportRow(ctx context.Context, tx pgx.Tx, scope k
 		unitID,
 		phone,
 		status,
+		email,
+		whatsapp,
+		rgMasked,
+		address,
+		complement,
 	}
 	return query, args, "", nil
 }

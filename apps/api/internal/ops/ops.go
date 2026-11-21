@@ -470,6 +470,12 @@ type DriverRecord struct {
 	Status           string `json:"status"`
 	Score            int    `json:"score"`
 	InspectionsCount int    `json:"inspections_count"`
+	// Ficha do condutor (migração 0110). O RG só volta mascarado.
+	Email             string `json:"email"`
+	Whatsapp          string `json:"whatsapp"`
+	RGMasked          string `json:"rg_masked"`
+	Address           string `json:"address"`
+	AddressComplement string `json:"address_complement"`
 }
 
 type CustomFieldDef struct {

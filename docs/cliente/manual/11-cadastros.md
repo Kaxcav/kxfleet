@@ -150,18 +150,25 @@ Os cadastros complementares da operação ficam reunidos em uma mesma tela com c
 Para cadastrar um condutor na aba **Condutores** (perfis gestor e administrador):
 
 1. Acesse **Configurações → Condutores** e clique em **Novo condutor**.
-2. Na janela **Novo condutor**, preencha **Nome completo**, **CPF** (11 dígitos; após salvar, só aparecem alguns dígitos na tabela) e **CNH** (11 dígitos). O sistema confere os dígitos do CPF: CPF inválido (inclusive com todos os números iguais, como 111.111.111-11) mostra **CPF inválido. Confira os 11 dígitos.**, e um CPF já cadastrado na empresa mostra **Já existe um condutor com este CPF.**
-3. Selecione a **Categoria da CNH** (de **A** a **AE**) e informe a **Validade da CNH**.
-4. Escolha a **Filial** (ou **Sem filial**), informe o **Telefone** se desejar e clique em **Cadastrar condutor**. O motorista passa a aparecer na tabela com **Validade da CNH**, **Checklists realizados** e **Situação**. Na coluna **Validade da CNH**, a CNH já vencida ganha o selo **Vencida** e a que vence em até 30 dias ganha o selo **Vence em** (número de) **dias**.
+2. Na janela **Novo condutor**, preencha os campos nesta ordem:
+   - **Nome** (obrigatório).
+   - **E-mail** (obrigatório, como em "nome@email.com"). Sem e-mail, ou com um e-mail em formato errado, o sistema mostra, junto do campo: **Informe o e-mail do condutor, como nome@empresa.com.br.**
+   - **Celular** e **WhatsApp** (como em "(11) 99999-9999").
+   - **CPF** (como em "000.000.000-00"; 11 dígitos). O sistema confere os dígitos: CPF inválido (inclusive com todos os números iguais, como 111.111.111-11) mostra **CPF inválido. Confira os 11 dígitos.**, e um CPF já cadastrado na empresa mostra **Já existe um condutor com este CPF.**
+   - **RG** (como em "00.000.000-0"). Como o CPF, o RG é guardado protegido: depois de salvo, só aparecem os 2 últimos caracteres.
+   - **Endereço** ("Rua, número, bairro, cidade, estado") e **Complemento** (como em "Bloco 1, Apto. 1").
+3. Em **Arquivo da CNH**, clique em **Escolher arquivos** e envie a frente e o verso da CNH. Cada arquivo pode ser uma imagem (JPG, PNG ou WebP) ou um PDF, de até 10 MB, e cada condutor aceita até 4 arquivos. Os arquivos são enviados quando você clica em **Cadastrar condutor**. Eles só podem ser vistos por quem já pode ver os condutores, e nunca ficam abertos na internet: cada **Abrir** usa um endereço que vale só por pouco tempo.
+4. Informe a **Validade da CNH**, o **Número da CNH** (11 dígitos) e a **Categoria da CNH** (de **A** a **AE**).
+5. Escolha a **Filial** (ou **Sem filial**) e clique em **Cadastrar condutor**. O motorista passa a aparecer na tabela com **E-mail**, **Validade da CNH**, **Checklists realizados** e **Situação**. Na coluna **Validade da CNH**, a CNH já vencida ganha o selo **Vencida** e a que vence em até 30 dias ganha o selo **Vence em** (número de) **dias**.
 
 Para corrigir ou excluir um condutor (perfis gestor e administrador):
 
 1. Na linha do condutor, clique no botão **⋮** e escolha **Editar**.
-2. Na janela **Editar condutor**, altere os dados e a **Situação** (**Ativo** ou **Inativo**). O campo **CPF** vem em branco: deixe em branco para manter o CPF atual ou digite o novo CPF completo. Clique em **Salvar alterações**.
+2. Na janela **Editar condutor**, altere os dados e a **Situação** (**Ativo** ou **Inativo**). Os campos **CPF** e **RG** vêm em branco: deixe em branco para manter o atual ou digite o número completo para trocar. Condutores cadastrados antes do e-mail ser pedido continuam na lista, mas, ao editar, o **E-mail** passa a ser obrigatório. Em **Arquivo da CNH**, os arquivos já enviados aparecem em uma lista: clique em **Abrir** para ver o arquivo ou em **Remover** para apagá-lo; um arquivo novo é enviado assim que você o escolhe. Clique em **Salvar alterações**.
 3. Para excluir, clique em **⋮** e escolha **Excluir**, confirmando na janela **Excluir condutor?**.
 4. Para excluir vários de uma vez, marque os condutores na tabela e clique em **Excluir condutor** (ou em **Limpar seleção** para desmarcar). O aviso informa quantos foram excluídos e, se algum não puder ser excluído, o motivo.
 
-> **Atenção.** Na importação de condutores por planilha (aba **Uploads**), as linhas com CPF inválido ou repetido não são importadas e aparecem no resultado com o motivo.
+> **Atenção.** Na importação de condutores por planilha (aba **Uploads**), as linhas com e-mail em branco ou em formato errado, RG inválido, CPF inválido ou repetido não são importadas e aparecem no resultado com o número da linha e o motivo. Os arquivos da CNH não vão pela planilha: envie-os depois, em **Editar**.
 
 Para criar campos personalizados na aba **Campos customizados** (exclusivo do perfil administrador):
 
@@ -177,7 +184,7 @@ Para importar ativos ou condutores em massa por planilha na aba **Uploads** (per
 
 1. Acesse **Configurações → Uploads** para abrir o painel de importação em massa de ativos e condutores.
 2. No seletor **O que importar**, escolha **Ativos** ou **Condutores**.
-3. Clique em **Baixar modelo** para salvar a planilha de referência no seu computador.
+3. Clique em **Baixar modelo** para salvar a planilha de referência no seu computador. Para condutores, as colunas são: **nome**, **email** (obrigatória), **celular**, **whatsapp**, **cpf**, **rg**, **endereco**, **complemento**, **cnh_numero**, **cnh_categoria**, **cnh_validade**, **unidade** e **status**.
 4. Preencha os dados na planilha mantendo os cabeçalhos originais e salve o arquivo em formato CSV ou Excel (.xlsx), com até 5 MB e no máximo 5.000 linhas (a filial é reconhecida pelo código ou pelo nome).
 5. No campo **Arquivo**, selecione a planilha preenchida no seu computador e clique em **Importar**.
 6. Confira o resultado exibido na tela e no quadro **Histórico das importações** (colunas **Arquivo**, **Tipo**, **Andamento**, **Total de linhas**, **Erros**, **Situação** — **Concluído**, **Falhou** ou **Processando** — e **Importado em**). As linhas válidas são cadastradas mesmo que outras apresentem problema; se houver linhas na tabela de **Linha** e **Erro**, corrija apenas essas linhas na planilha e importe novamente.

@@ -139,11 +139,11 @@ func TestCadastrosAcceptance(t *testing.T) {
 	// Importação real de motoristas: mascara CPF, normaliza data DD/MM/YYYY e
 	// reporta nome ausente, data inválida e unidade inexistente por linha.
 	driverJob, driverErrs, err := env.svc.ImportRegistry(ctx, scopeA, "drivers", "motoristas.csv", [][]string{
-		{"nome", "cpf", "cnh_validade", "unidade", "status"},
-		{"Pedro Rocha", cpfForAcceptance("314159265"), "20/03/2028", "UND-CAD", "ativo"},
-		{"", "", "", "", "x"},
-		{"Lucia", "", "32/13/2000", "", "ativo"},
-		{"Rita", "", "", "Inexistente", "ativo"},
+		{"nome", "email", "cpf", "cnh_validade", "unidade", "status"},
+		{"Pedro Rocha", "pedro@empresa.com.br", cpfForAcceptance("314159265"), "20/03/2028", "UND-CAD", "ativo"},
+		{"", "", "", "", "", "x"},
+		{"Lucia", "lucia@empresa.com.br", "", "32/13/2000", "", "ativo"},
+		{"Rita", "rita@empresa.com.br", "", "", "Inexistente", "ativo"},
 	})
 	require.NoError(t, err)
 	require.Equal(t, "completed", driverJob.Status)

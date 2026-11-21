@@ -206,6 +206,7 @@ export function CondutoresSection({
                       />
                     </TableHead>
                     <TableHead>Nome</TableHead>
+                    <TableHead>E-mail</TableHead>
                     <TableHead>CPF</TableHead>
                     <TableHead>CNH</TableHead>
                     <TableHead>Categoria</TableHead>
@@ -231,6 +232,7 @@ export function CondutoresSection({
                         <strong>{driver.name}</strong>
                         <span className="block text-xs text-muted-foreground">{driver.unit_name}</span>
                       </TableCell>
+                      <TableCell className="text-sm">{driver.email || "--"}</TableCell>
                       <TableCell className="font-mono text-xs">{driver.cpf_masked || "--"}</TableCell>
                       <TableCell className="font-mono text-xs">{driver.cnh_number || "--"}</TableCell>
                       <TableCell>

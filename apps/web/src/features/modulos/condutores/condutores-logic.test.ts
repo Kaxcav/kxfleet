@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildCnhPresignRequest,
   classifyCnhExpiry,
+  cnhFileProblem,
+  EMAIL_MESSAGE,
+  fieldForServerMessage,
+  isValidEmail,
+  RG_MESSAGE,
+  validateDriverFormFields,
+  validateRg,
   CPF_INVALID_MESSAGE,
   formatCpfInput,
   isValidCpf,
@@ -120,6 +128,11 @@ describe("formulário e exclusão em lote de condutores", () => {
     const valid = cpfForTest("987654321");
     const createForm = {
       name: "  João Motorista  ",
+      email: " joao@empresa.com.br ",
+      whatsapp: "(51) 98888-7777",
+      rg: "12.345.678-9",
+      address: "Rua das Flores, 100, Centro, Porto Alegre, RS",
+      address_complement: "Bloco 1, Apto. 1",
       cpf: valid,
       cnh_number: "01234567890",
       cnh_category: "AE",
@@ -153,6 +166,93 @@ describe("formulário e exclusão em lote de condutores", () => {
     ).toEqual({
       tone: "warning",
       message: "1 condutor excluído. Falha ao excluir 1 condutor: Bruno (Sem permissão).",
+    });
+  });
+});
+
+describe("e-mail, RG e campos novos do condutor", () => {
+  const base = {
+    name: "João Motorista",
+    email: "joao@empresa.com.br",
+    whatsapp: "",
+    rg: "",
+    address: "",
+    address_complement: "",
+    cpf: cpfForTest("529982247"),
+    cnh_number: "01234567890",
+    cnh_category: "AE",
+    cnh_expires_at: "2028-10-01",
+    phone: "",
+    status: "active" as const,
+  };
+
+  it("confere o formato do e-mail", () => {
+    for (const ok of ["nome@email.com", " ana.souza+frota@empresa.com.br "]) {
+      expect(isValidEmail(ok)).toBe(true);
+    }
+    for (const bad of ["", "   ", "semarroba", "a@b", "a@.com", "a b@empresa.com", "Ana <ana@empresa.com>", "@empresa.com", "a@empresa."]) {
+      expect(isValidEmail(bad)).toBe(false);
+    }
+  });
+
+  it("pede o e-mail nos dois modos, junto do campo e com a mensagem do servidor", () => {
+    for (const mode of ["create", "edit"] as const) {
+      expect(validateDriverFormFields({ ...base, email: "" }, mode).email).toBe(EMAIL_MESSAGE);
+      expect(validateDriverFormFields({ ...base, email: "joao@" }, mode).email).toBe(EMAIL_MESSAGE);
+      expect(validateDriverFormFields(base, mode)).toEqual({});
+    }
+    expect(validateDriverForm({ ...base, email: "" }, "edit")).toBe(
+      "Informe o e-mail do condutor, como nome@empresa.com.br.",
+    );
+  });
+
+  it("aceita RG em branco e recusa RG curto, longo ou com símbolo estranho", () => {
+    expect(validateRg("")).toBeUndefined();
+    expect(validateRg("12.345.678-9")).toBeUndefined();
+    expect(validateRg("MG-12.345.678")).toBeUndefined();
+    for (const bad of ["1234", "***.456.78", "12.345.678-9!", "123456789012345"]) {
+      expect(validateRg(bad)).toBe(RG_MESSAGE);
+    }
+  });
+
+  it("leva o erro do servidor ao campo certo", () => {
+    expect(fieldForServerMessage("Informe o e-mail do condutor, como nome@empresa.com.br.")).toBe("email");
+    expect(fieldForServerMessage("RG inválido. Digite o número completo, como 00.000.000-0.")).toBe("rg");
+    expect(fieldForServerMessage("CPF inválido. Confira os 11 dígitos.")).toBe("cpf");
+    expect(fieldForServerMessage("Filial não encontrada.")).toBeUndefined();
+  });
+
+  it("monta o pedido com os campos novos, sem RG vazio e com e-mail limpo", () => {
+    const payload = toDriverWritePayload(
+      { ...base, email: " joao@empresa.com.br ", rg: " 12.345.678-9 ", whatsapp: " (51) 98888-7777 " },
+      NO_UNIT_VALUE,
+      "create",
+    );
+    expect(payload.email).toBe("joao@empresa.com.br");
+    expect(payload.rg).toBe("12.345.678-9");
+    expect(payload.whatsapp).toBe("(51) 98888-7777");
+    expect(toDriverWritePayload(base, NO_UNIT_VALUE, "edit").rg).toBeUndefined();
+  });
+
+  it("confere os arquivos da CNH (tipo, tamanho e quantidade) e monta o pedido de envio", () => {
+    expect(cnhFileProblem({ type: "image/jpeg", size: 1000 }, 0)).toBeUndefined();
+    expect(cnhFileProblem({ type: "application/pdf", size: 10 * 1024 * 1024 }, 3)).toBeUndefined();
+    expect(cnhFileProblem({ type: "text/plain", size: 10 }, 0)).toBe("Envie uma imagem (JPG, PNG ou WebP) ou um PDF.");
+    expect(cnhFileProblem({ type: "image/png", size: 10 * 1024 * 1024 + 1 }, 0)).toBe("O arquivo passa de 10 MB. Envie um menor.");
+    expect(cnhFileProblem({ type: "image/png", size: 0 }, 0)).toBe("O arquivo está vazio.");
+    expect(cnhFileProblem({ type: "image/png", size: 10 }, 4)).toContain("até 4 arquivos");
+
+    const longName = `${"a".repeat(130)}.pdf`;
+    expect(
+      buildCnhPresignRequest([
+        { file: { type: "image/jpeg", size: 500, name: "frente.jpg" }, sha256: "ab".repeat(32) },
+        { file: { type: "application/pdf", size: 900, name: longName }, sha256: "cd".repeat(32) },
+      ]),
+    ).toEqual({
+      files: [
+        { content_type: "image/jpeg", bytes: 500, sha256: "ab".repeat(32), name: "frente.jpg" },
+        { content_type: "application/pdf", bytes: 900, sha256: "cd".repeat(32), name: longName.slice(0, 120) },
+      ],
     });
   });
 });
