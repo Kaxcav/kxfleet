@@ -8,6 +8,7 @@ import { notify } from "../../shared/notify";
 import { ErrorState } from "../../shared/states";
 import { plural } from "../../shared/labels";
 import { formatCurrency, formatPercent } from "../module-utils";
+import { MovementFilesField, uploadStockMovementFiles } from "./movement-files-field";
 import {
   APPLICATION_LABELS, parseQuantity, parseWholeNonNegative, PART_KIND_LABELS,
   validateEditStockItemNumbers, validateNewStockItemNumbers, validateStockWholeField,
@@ -42,6 +43,7 @@ export function NewItemDialog({ lookups, defaultUnitId, onClose }: { lookups: St
   const [kind, setKind] = useState<StockPartKind>("new");
   const [application, setApplication] = useState<StockApplication>("both");
   const [minimum, setMinimum] = useState("0"); const [reorder, setReorder] = useState("0"); const [initial, setInitial] = useState("0");
+  const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
   const [submitError, setSubmitError] = useState<string | undefined>();
 
   const minimumError = validateStockWholeField(minimum, "O estoque mínimo");
@@ -49,16 +51,33 @@ export function NewItemDialog({ lookups, defaultUnitId, onClose }: { lookups: St
   const initialError = validateStockWholeField(initial, "O saldo inicial");
   const numberErrors = validateNewStockItemNumbers({ minimum, reorder, initial });
   const disabledReason = !partId ? "Selecione uma peça" : !unitId ? "Selecione a unidade" : numberErrors[0];
+  const initialQty = parseWholeNonNegative(initial);
 
   const create = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (numberErrors[0]) throw new UserError(numberErrors[0]);
-      return stockApi.createItem({
+      const item = await stockApi.createItem({
         part_id: partId, unit_id: unitId, aisle, shelf, bin, client_code: clientCode, kind, application,
-        minimum: parseWholeNonNegative(minimum), reorder_point: parseWholeNonNegative(reorder), initial_balance: parseWholeNonNegative(initial),
+        minimum: parseWholeNonNegative(minimum), reorder_point: parseWholeNonNegative(reorder), initial_balance: initialQty,
       });
+      let filesFailed = false;
+      if (queuedFiles.length > 0 && item.movement_id) {
+        try {
+          await uploadStockMovementFiles(item.movement_id, queuedFiles);
+        } catch {
+          filesFailed = true;
+        }
+      }
+      return { item, filesFailed };
     },
-    onSuccess: (item) => { notify.success(`${item.name} cadastrado no estoque de ${item.unit_name}.`); void keys.refreshAll(); onClose(); },
+    onSuccess: ({ item, filesFailed }) => {
+      notify.success(`${item.name} cadastrado no estoque de ${item.unit_name}.`);
+      if (filesFailed) {
+        notify.error(new Error("anexos"), "O item foi cadastrado, mas os anexos da movimentação não foram enviados. Anexe no Histórico de movimentações.");
+      }
+      void keys.refreshAll();
+      onClose();
+    },
     onError: (error) => {
       setSubmitError(friendlyError(error, { fallback: "Não foi possível cadastrar o item.", keepDetail: true }));
       notify.error(error, "Não foi possível cadastrar o item.");
@@ -88,6 +107,7 @@ export function NewItemDialog({ lookups, defaultUnitId, onClose }: { lookups: St
         <Input id="ni-initial" type="number" inputMode="numeric" min={0} step={1} aria-invalid={initialError !== undefined} value={initial} onChange={(e) => { setInitial(e.target.value); setSubmitError(undefined); }} />
         {initialError ? <p role="alert" className="mt-1.5 text-sm text-destructive">{initialError}</p> : null}
       </Field>
+      {initialQty > 0 ? <div className="sm:col-span-2"><MovementFilesField id="ni-files" queued={queuedFiles} onQueuedChange={setQueuedFiles} disabled={create.isPending} /></div> : null}
     </div>
     {numberErrors.length === 0 && submitError ? <p role="alert" className="text-sm text-destructive">{submitError}</p> : null}
   </Shell>;
@@ -190,16 +210,35 @@ export function CategoryDialog({ items, onClose, onDone }: { items: StockItemDet
   </Shell>;
 }
 
-/** Entrada manual: ajuste de inventário, com motivo obrigatório. */
+/** Entrada manual: ajuste de inventário, com motivo obrigatório e anexos opcionais. */
 export function EntryDialog({ lookups, defaultUnitId, onClose }: { lookups: StockLookups; defaultUnitId?: string; onClose(): void }) {
   const keys = useStockKeys();
   const [unitId, setUnitId] = useState(defaultUnitId ?? "");
   const [partId, setPartId] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [reason, setReason] = useState("");
+  const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
   const save = useMutation({
-    mutationFn: () => stockApi.manualEntry({ unit_id: unitId, part_id: partId, quantity: parseQuantity(quantity), reason: reason.trim() }),
-    onSuccess: () => { notify.success("Entrada registrada no estoque."); void keys.refreshAll(); onClose(); },
+    mutationFn: async () => {
+      const entry = await stockApi.manualEntry({ unit_id: unitId, part_id: partId, quantity: parseQuantity(quantity), reason: reason.trim() });
+      let filesFailed = false;
+      if (queuedFiles.length > 0 && entry.movement_id) {
+        try {
+          await uploadStockMovementFiles(entry.movement_id, queuedFiles);
+        } catch {
+          filesFailed = true;
+        }
+      }
+      return { filesFailed };
+    },
+    onSuccess: ({ filesFailed }) => {
+      notify.success("Entrada registrada no estoque.");
+      if (filesFailed) {
+        notify.error(new Error("anexos"), "A entrada foi registrada, mas os anexos não foram enviados. Anexe no Histórico de movimentações.");
+      }
+      void keys.refreshAll();
+      onClose();
+    },
     onError: (error) => notify.error(error, "Não foi possível registrar a entrada."),
   });
   const valid = unitId && partId && parseQuantity(quantity) > 0 && reason.trim().length >= 3;
@@ -210,6 +249,7 @@ export function EntryDialog({ lookups, defaultUnitId, onClose }: { lookups: Stoc
       <Field id="en-part" label="Peça" wide><Select value={partId} onValueChange={setPartId}><SelectTrigger id="en-part" className="w-full"><SelectValue placeholder="Selecione a peça" /></SelectTrigger><SelectContent>{lookups.parts.map((p) => <SelectItem key={p.id} value={p.id}>{p.name} ({p.sku})</SelectItem>)}</SelectContent></Select></Field>
       <Field id="en-qty" label="Quantidade"><Input id="en-qty" type="number" min={1} value={quantity} onChange={(e) => setQuantity(e.target.value)} /></Field>
       <Field id="en-reason" label="Motivo (obrigatório)" wide><Input id="en-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ex.: contagem de janeiro encontrou 3 a mais" maxLength={300} /></Field>
+      <div className="sm:col-span-2"><MovementFilesField id="en-files" queued={queuedFiles} onQueuedChange={setQueuedFiles} disabled={save.isPending} /></div>
     </div>
     <p className="text-xs text-muted-foreground">Se a peça ainda não existe nesta unidade, ela é cadastrada com saldo zero e depois recebe a entrada.</p>
   </Shell>;

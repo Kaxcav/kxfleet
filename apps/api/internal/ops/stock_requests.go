@@ -96,7 +96,8 @@ type StockRequest struct {
 	// AssetInfo: as até duas informações do ativo que a empresa escolheu na configuração do
 	// Almoxarifado ("Identificação do ativo"), com o valor do ativo da O.S. Vazio quando a empresa não
 	// escolheu nenhuma ou a solicitação não é de O.S. (transferência).
-	AssetInfo []StockAssetValue `json:"asset_info"`
+	AssetInfo       []StockAssetValue `json:"asset_info"`
+	LastMovementIDs []string          `json:"last_movement_ids,omitempty"`
 }
 
 // StockRequestInput abre uma solicitação.
@@ -614,21 +615,26 @@ func (r lockedRequest) move(it lockedItem, m stockMove) stockMove {
 
 // runStockRequestOp executa uma operação sobre a solicitação numa transação: trava,
 // aplica, recalcula a coluna e devolve a solicitação atualizada.
-func (s *Service) runStockRequestOp(ctx context.Context, scope kxdb.Scope, id string, op func(tx pgx.Tx, r lockedRequest) error) (StockRequest, error) {
+func (s *Service) runStockRequestOp(ctx context.Context, scope kxdb.Scope, id string, op func(tx pgx.Tx, r lockedRequest) ([]string, error)) (StockRequest, error) {
 	var out StockRequest
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
 		r, err := lockStockRequest(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		if err := op(tx, r); err != nil {
+		movIDs, err := op(tx, r)
+		if err != nil {
 			return err
 		}
 		if err := refreshRequestStage(ctx, tx, r); err != nil {
 			return err
 		}
 		out, err = getStockRequestTx(ctx, tx, id)
-		return err
+		if err != nil {
+			return err
+		}
+		out.LastMovementIDs = movIDs
+		return nil
 	})
 	if err != nil {
 		return StockRequest{}, err
@@ -640,13 +646,13 @@ func (s *Service) runStockRequestOp(ctx context.Context, scope kxdb.Scope, id st
 // "Em separação"; sem saldo livre vira "Sem saldo" (pode ser triado de novo depois).
 // itemIDs vazio = todos os itens em triagem ou sem saldo.
 func (s *Service) TriageStockRequest(ctx context.Context, scope kxdb.Scope, id string, itemIDs []string) (StockRequest, error) {
-	return s.runStockRequestOp(ctx, scope, id, func(tx pgx.Tx, r lockedRequest) error {
+	return s.runStockRequestOp(ctx, scope, id, func(tx pgx.Tx, r lockedRequest) ([]string, error) {
 		items, err := lockItems(ctx, tx, id, itemIDs, itemPending, itemUnavailable)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if len(items) == 0 {
-			return friendly("Não há peças esperando triagem nesta solicitação.")
+			return nil, friendly("Não há peças esperando triagem nesta solicitação.")
 		}
 		// resolve a linha de estoque de cada peça na unidade que atende e trava em ordem fixa
 		for i := range items {
@@ -654,96 +660,105 @@ func (s *Service) TriageStockRequest(ctx context.Context, scope kxdb.Scope, id s
 			err := tx.QueryRow(ctx, `select id::text from stock_items where part_id = $1::uuid and unit_id = $2::uuid`,
 				items[i].PartID, r.UnitID).Scan(&sid)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return err
+				return nil, err
 			}
 			items[i].StockItemID = sid
 		}
 		sort.SliceStable(items, func(a, b int) bool { return items[a].StockItemID < items[b].StockItemID })
+		var movIDs []string
 		for _, it := range items {
 			if it.StockItemID == "" {
 				if err := setItem(ctx, tx, it.ID, itemUnavailable, 0, 0, 0, 0); err != nil {
-					return err
+					return nil, err
 				}
 				continue
 			}
 			// trava a linha de estoque e lê o saldo livre depois da trava
 			var balance, reserved int
 			if err := tx.QueryRow(ctx, `select balance, reserved from stock_items where id = $1::uuid for update`, it.StockItemID).Scan(&balance, &reserved); err != nil {
-				return err
+				return nil, err
 			}
 			if _, err := tx.Exec(ctx, `update stock_request_items set stock_item_id = $2::uuid where id = $1::uuid`, it.ID, it.StockItemID); err != nil {
-				return err
+				return nil, err
 			}
 			if balance-reserved < it.Quantity {
 				if err := setItem(ctx, tx, it.ID, itemUnavailable, 0, 0, 0, 0); err != nil {
-					return err
+					return nil, err
 				}
 				continue
 			}
-			if _, err := applyStockMove(ctx, tx, scope, r.move(it, stockMove{
+			movID, err := applyStockMove(ctx, tx, scope, r.move(it, stockMove{
 				Kind: "reserve", Stage: "reserved", Quantity: it.Quantity, ReservedDelta: it.Quantity,
-			})); err != nil {
-				return err
+			}))
+			if err != nil {
+				return nil, err
 			}
+			movIDs = append(movIDs, movID)
 			if err := setItem(ctx, tx, it.ID, itemSeparating, it.Quantity, 0, 0, 0); err != nil {
-				return err
+				return nil, err
 			}
 		}
-		return nil
+		return movIDs, nil
 	})
 }
 
 // SeparateStockRequest marca como separadas ("Despachado") as peças em separação. Só para
 // solicitação de O.S.; a transferência vai direto para Confirmar Envio.
 func (s *Service) SeparateStockRequest(ctx context.Context, scope kxdb.Scope, id string, itemIDs []string) (StockRequest, error) {
-	return s.runStockRequestOp(ctx, scope, id, func(tx pgx.Tx, r lockedRequest) error {
+	return s.runStockRequestOp(ctx, scope, id, func(tx pgx.Tx, r lockedRequest) ([]string, error) {
 		if r.Kind != stockReqServiceOrder {
-			return friendly("Na transferência não há esta etapa: use Confirmar Envio.")
+			return nil, friendly("Na transferência não há esta etapa: use Confirmar Envio.")
 		}
 		if len(itemIDs) == 0 {
-			return friendly("Marque as peças separadas.")
+			return nil, friendly("Marque as peças separadas.")
 		}
 		items, err := lockItems(ctx, tx, id, itemIDs, itemSeparating)
 		if err != nil {
-			return err
+			return nil, err
 		}
+		movIDs := make([]string, 0, len(items))
 		for _, it := range items {
-			if _, err := applyStockMove(ctx, tx, scope, r.move(it, stockMove{Kind: "reserve", Stage: "separated", Quantity: it.QtyReserved})); err != nil {
-				return err
+			movID, err := applyStockMove(ctx, tx, scope, r.move(it, stockMove{Kind: "reserve", Stage: "separated", Quantity: it.QtyReserved}))
+			if err != nil {
+				return nil, err
 			}
+			movIDs = append(movIDs, movID)
 			if err := setItem(ctx, tx, it.ID, itemDispatched, it.QtyReserved, 0, 0, 0); err != nil {
-				return err
+				return nil, err
 			}
 		}
-		return nil
+		return movIDs, nil
 	})
 }
 
 // DeliverStockRequest é o Confirmar Entrega (n): as peças marcadas saem do saldo (e do
 // reservado) e passam a "Entregue". Entrega parcial: as outras peças ficam como estão.
 func (s *Service) DeliverStockRequest(ctx context.Context, scope kxdb.Scope, id string, itemIDs []string) (StockRequest, error) {
-	return s.runStockRequestOp(ctx, scope, id, func(tx pgx.Tx, r lockedRequest) error {
+	return s.runStockRequestOp(ctx, scope, id, func(tx pgx.Tx, r lockedRequest) ([]string, error) {
 		if r.Kind != stockReqServiceOrder {
-			return friendly("Na transferência use Confirmar Envio e Confirmar Receb. Mov.")
+			return nil, friendly("Na transferência use Confirmar Envio e Confirmar Receb. Mov.")
 		}
 		if len(itemIDs) == 0 {
-			return friendly("Marque as peças que serão entregues.")
+			return nil, friendly("Marque as peças que serão entregues.")
 		}
 		items, err := lockItems(ctx, tx, id, itemIDs, itemDispatched)
 		if err != nil {
-			return err
+			return nil, err
 		}
+		movIDs := make([]string, 0, len(items))
 		for _, it := range items {
-			if _, err := applyStockMove(ctx, tx, scope, r.move(it, stockMove{
+			movID, err := applyStockMove(ctx, tx, scope, r.move(it, stockMove{
 				Kind: "out", Stage: "delivered", Quantity: it.QtyReserved, Delta: -it.QtyReserved, ReservedDelta: -it.QtyReserved,
-			})); err != nil {
-				return err
+			}))
+			if err != nil {
+				return nil, err
 			}
+			movIDs = append(movIDs, movID)
 			if err := setItem(ctx, tx, it.ID, itemDelivered, 0, it.QtyReserved, 0, 0); err != nil {
-				return err
+				return nil, err
 			}
 		}
-		return nil
+		return movIDs, nil
 	})
 }
 
@@ -756,33 +771,34 @@ type StockReconcileLine struct {
 // ReconcileStockRequest é a conciliação (Confirmar Estorno): o que voltou retorna ao saldo;
 // o que foi usado é baixa definitiva (já saiu do saldo na entrega).
 func (s *Service) ReconcileStockRequest(ctx context.Context, scope kxdb.Scope, id string, lines []StockReconcileLine) (StockRequest, error) {
-	return s.runStockRequestOp(ctx, scope, id, func(tx pgx.Tx, r lockedRequest) error {
+	return s.runStockRequestOp(ctx, scope, id, func(tx pgx.Tx, r lockedRequest) ([]string, error) {
 		if r.Kind != stockReqServiceOrder {
-			return friendly("A conciliação é das solicitações de peças para O.S.")
+			return nil, friendly("A conciliação é das solicitações de peças para O.S.")
 		}
 		if len(lines) == 0 {
-			return friendly("Não há peças para conciliar.")
+			return nil, friendly("Não há peças para conciliar.")
 		}
 		var ids []string
 		ret := map[string]int{}
 		for _, l := range lines {
 			if _, dup := ret[l.ItemID]; dup {
-				return friendly("A mesma peça aparece duas vezes na conciliação.")
+				return nil, friendly("A mesma peça aparece duas vezes na conciliação.")
 			}
 			if l.ReturnedQty < 0 {
-				return friendly("A quantidade devolvida não pode ser negativa.")
+				return nil, friendly("A quantidade devolvida não pode ser negativa.")
 			}
 			ret[l.ItemID] = l.ReturnedQty
 			ids = append(ids, l.ItemID)
 		}
 		items, err := lockItems(ctx, tx, id, ids, itemDelivered)
 		if err != nil {
-			return err
+			return nil, err
 		}
+		var movIDs []string
 		for _, it := range items {
 			back := ret[it.ID]
 			if back > it.QtyDeliv {
-				return friendly("A quantidade devolvida é maior que a entregue.")
+				return nil, friendly("A quantidade devolvida é maior que a entregue.")
 			}
 			status := itemUsed
 			switch {
@@ -792,79 +808,93 @@ func (s *Service) ReconcileStockRequest(ctx context.Context, scope kxdb.Scope, i
 				status = itemPartUsed
 			}
 			if back > 0 {
-				if _, err := applyStockMove(ctx, tx, scope, r.move(it, stockMove{
+				movID, err := applyStockMove(ctx, tx, scope, r.move(it, stockMove{
 					Kind: "return", Stage: "returned", Quantity: back, Delta: back,
-				})); err != nil {
-					return err
+				}))
+				if err != nil {
+					return nil, err
 				}
+				movIDs = append(movIDs, movID)
 			}
 			if err := setItem(ctx, tx, it.ID, status, 0, it.QtyDeliv, back, 0); err != nil {
-				return err
+				return nil, err
 			}
 		}
-		return nil
+		if len(movIDs) == 0 {
+			var lastID string
+			if err := tx.QueryRow(ctx, `select id::text from stock_movements where request_id = $1::uuid order by occurred_at desc, id desc limit 1`, r.ID).Scan(&lastID); err == nil && lastID != "" {
+				movIDs = append(movIDs, lastID)
+			}
+		}
+		return movIDs, nil
 	})
 }
 
 // SendStockTransfer é o Confirmar Envio (origem): a peça sai do saldo da origem e fica em trânsito.
 func (s *Service) SendStockTransfer(ctx context.Context, scope kxdb.Scope, id string, itemIDs []string) (StockRequest, error) {
-	return s.runStockRequestOp(ctx, scope, id, func(tx pgx.Tx, r lockedRequest) error {
+	return s.runStockRequestOp(ctx, scope, id, func(tx pgx.Tx, r lockedRequest) ([]string, error) {
 		if r.Kind != stockReqTransfer {
-			return friendly("O envio é das transferências entre unidades.")
+			return nil, friendly("O envio é das transferências entre unidades.")
 		}
 		if len(itemIDs) == 0 {
-			return friendly("Marque as peças que estão sendo enviadas.")
+			return nil, friendly("Marque as peças que estão sendo enviadas.")
 		}
 		items, err := lockItems(ctx, tx, id, itemIDs, itemSeparating)
 		if err != nil {
-			return err
+			return nil, err
 		}
+		movIDs := make([]string, 0, len(items))
 		for _, it := range items {
-			if _, err := applyStockMove(ctx, tx, scope, r.move(it, stockMove{
+			movID, err := applyStockMove(ctx, tx, scope, r.move(it, stockMove{
 				Kind: "transfer", Stage: "dispatched", Quantity: it.QtyReserved, Delta: -it.QtyReserved, ReservedDelta: -it.QtyReserved,
 				Origin: "Transferência para outra unidade",
-			})); err != nil {
-				return err
+			}))
+			if err != nil {
+				return nil, err
 			}
+			movIDs = append(movIDs, movID)
 			if err := setItem(ctx, tx, it.ID, itemDispatched, 0, it.QtyReserved, 0, 0); err != nil {
-				return err
+				return nil, err
 			}
 		}
-		return nil
+		return movIDs, nil
 	})
 }
 
 // ReceiveStockTransfer é o Confirmar Receb. Mov. (destino): a peça em trânsito entra no saldo do destino.
 func (s *Service) ReceiveStockTransfer(ctx context.Context, scope kxdb.Scope, id string, itemIDs []string) (StockRequest, error) {
-	return s.runStockRequestOp(ctx, scope, id, func(tx pgx.Tx, r lockedRequest) error {
+	return s.runStockRequestOp(ctx, scope, id, func(tx pgx.Tx, r lockedRequest) ([]string, error) {
 		if r.Kind != stockReqTransfer {
-			return friendly("O recebimento é das transferências entre unidades.")
+			return nil, friendly("O recebimento é das transferências entre unidades.")
 		}
 		if len(itemIDs) == 0 {
-			return friendly("Marque as peças que chegaram.")
+			return nil, friendly("Marque as peças que chegaram.")
 		}
 		items, err := lockItems(ctx, tx, id, itemIDs, itemDispatched)
 		if err != nil {
-			return err
+			return nil, err
 		}
+		movIDs := make([]string, 0, len(items))
 		for _, it := range items {
 			destID, err := ensureStockItem(ctx, tx, scope, it.PartID, r.DestUnitID)
 			if err != nil {
-				return err
+				return nil, err
 			}
 			mv := r.move(it, stockMove{
 				Kind: "transfer", Stage: "received", Quantity: it.QtyDeliv, Delta: it.QtyDeliv,
 				Origin: "Transferência de outra unidade",
 			})
 			mv.ItemID = destID
-			if _, err := applyStockMove(ctx, tx, scope, mv); err != nil {
-				return err
+			movID, err := applyStockMove(ctx, tx, scope, mv)
+			if err != nil {
+				return nil, err
 			}
+			movIDs = append(movIDs, movID)
 			if err := setItem(ctx, tx, it.ID, itemReceived, 0, it.QtyDeliv, 0, it.QtyDeliv); err != nil {
-				return err
+				return nil, err
 			}
 		}
-		return nil
+		return movIDs, nil
 	})
 }
 

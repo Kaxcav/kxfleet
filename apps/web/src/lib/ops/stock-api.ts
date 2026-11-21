@@ -44,6 +44,8 @@ export interface StockRequest {
   vehicle_plate?: string;
   /** Até duas informações do ativo da O.S.; o servidor manda lista vazia quando não há (transferência, por exemplo). */
   asset_info?: StockAssetValue[];
+  /** Identificadores das movimentações geradas pela última operação sobre a solicitação. */
+  last_movement_ids?: string[];
   notes: string;
   created_by_name: string;
   created_at: string;
@@ -86,6 +88,7 @@ export interface StockItemDetail {
   available: number;
   total_value: number;
   deletable: boolean;
+  movement_id?: string;
 }
 
 export interface NewStockItemInput {
@@ -114,6 +117,29 @@ export interface StockItemPatch {
   category?: string;
 }
 
+export interface StockMovementFile {
+  id: string;
+  content_type: string;
+  bytes: number;
+  original_name: string;
+  created_at: string;
+  download_url?: string;
+}
+
+export interface StockMovementPresignFile {
+  content_type: string;
+  bytes: number;
+  sha256: string;
+  name: string;
+}
+
+export interface StockMovementUploadTarget {
+  upload_id: string;
+  sha256: string;
+  upload_url: string;
+  headers: Record<string, string>;
+}
+
 export interface StockMovementEntry {
   id: string;
   stock_item_id: string;
@@ -133,6 +159,7 @@ export interface StockMovementEntry {
   reason?: string;
   actor_name: string;
   occurred_at: string;
+  files?: StockMovementFile[];
 }
 
 export interface StockLookups {
@@ -206,7 +233,24 @@ export const stockApi = {
   bulkCategory: (itemIds: string[], category: string) =>
     requestOpsStrict<{ updated: number }>("/ops/stock/items/bulk-category", json("POST", { item_ids: itemIds, category })),
   manualEntry: (input: { unit_id: string; part_id: string; quantity: number; reason: string }) =>
-    requestOpsStrict<unknown>("/ops/stock/entries", json("POST", input)),
+    requestOpsStrict<{ id: string; movement_id?: string }>("/ops/stock/entries", json("POST", input)),
+  listMovementFiles: (movementId: string) =>
+    requestOpsStrict<{ files: StockMovementFile[] }>(`/ops/stock/movements/${encodeURIComponent(movementId)}/files`),
+  presignMovementFiles: (movementId: string, body: { files: StockMovementPresignFile[] }) =>
+    requestOpsStrict<{ files: StockMovementUploadTarget[] }>(
+      `/ops/stock/movements/${encodeURIComponent(movementId)}/files/presign`,
+      json("POST", body),
+    ),
+  confirmMovementFiles: (movementId: string, uploadIds: string[]) =>
+    requestOpsStrict<{ files: StockMovementFile[] }>(
+      `/ops/stock/movements/${encodeURIComponent(movementId)}/files/confirm`,
+      json("POST", { upload_ids: uploadIds }),
+    ),
+  removeMovementFile: (movementId: string, fileId: string) =>
+    requestOpsStrict<{ ok: boolean }>(
+      `/ops/stock/movements/${encodeURIComponent(movementId)}/files/${encodeURIComponent(fileId)}`,
+      json("DELETE"),
+    ),
   classify: (apply: boolean) => requestOpsStrict<AbcResult>("/ops/stock/classify", json("POST", { apply })),
   replenishmentSuggestions: (unitId: string) =>
     requestOpsStrict<{ rule: string; items: ReplenishmentRow[] }>(`/ops/stock/replenishment/suggestions?unit_id=${encodeURIComponent(unitId)}`),

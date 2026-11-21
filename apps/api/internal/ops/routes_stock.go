@@ -44,6 +44,10 @@ func (a *API) registerStockRoutes(r chi.Router) {
 	r.Post("/stock/requests/{id}/reconcile", a.stockReconcile)
 	r.Post("/stock/requests/{id}/cancel", a.stockCancelRequest)
 	r.Get("/stock/movements", a.stockMovements)
+	r.Get("/stock/movements/{id}/files", a.listStockMovementFiles)
+	r.Post("/stock/movements/{id}/files/presign", a.presignStockMovementFiles)
+	r.Post("/stock/movements/{id}/files/confirm", a.confirmStockMovementFiles)
+	r.Delete("/stock/movements/{id}/files/{fileId}", a.deleteStockMovementFile)
 	r.Get("/stock/lookups", a.stockLookups)
 
 	// Inventário

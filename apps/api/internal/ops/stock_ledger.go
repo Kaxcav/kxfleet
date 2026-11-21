@@ -39,8 +39,8 @@ func errStockShort() error {
 	return friendly("Saldo insuficiente: a peça não tem quantidade livre para essa movimentação.")
 }
 
-// applyStockMove ajusta o saldo/reservado e grava a movimentação. Devolve o saldo depois.
-func applyStockMove(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, m stockMove) (int, error) {
+// applyStockMove ajusta o saldo/reservado e grava a movimentação. Devolve o id da movimentação criada.
+func applyStockMove(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, m stockMove) (string, error) {
 	var balanceAfter int
 	err := tx.QueryRow(ctx, `
 		update stock_items
@@ -55,15 +55,15 @@ func applyStockMove(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, m stockMov
 	if errors.Is(err, pgx.ErrNoRows) {
 		var exists bool
 		if e := tx.QueryRow(ctx, `select exists(select 1 from stock_items where id = $1::uuid)`, m.ItemID).Scan(&exists); e != nil {
-			return 0, e
+			return "", e
 		}
 		if !exists {
-			return 0, ErrNotFound
+			return "", ErrNotFound
 		}
-		return 0, errStockShort()
+		return "", errStockShort()
 	}
 	if err != nil {
-		return 0, mapWriteError(err)
+		return "", mapWriteError(err)
 	}
 
 	var actor *string
@@ -71,7 +71,8 @@ func applyStockMove(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, m stockMov
 		a := scope.UserID.String()
 		actor = &a
 	}
-	_, err = tx.Exec(ctx, `
+	var movementID string
+	err = tx.QueryRow(ctx, `
 		insert into stock_movements
 		  (tenant_id, stock_item_id, kind, stage, quantity, delta, reserved_delta, balance_after,
 		   vehicle_id, work_order_code, service_order_id, request_id, request_item_id,
@@ -79,14 +80,15 @@ func applyStockMove(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, m stockMov
 		values ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8,
 		        nullif($9,'')::uuid, nullif($10,''), nullif($11,'')::uuid, nullif($12,'')::uuid, nullif($13,'')::uuid,
 		        $14, $15, $16::uuid,
-		        coalesce((select name from users where id = $16::uuid), ''))`,
+		        coalesce((select name from users where id = $16::uuid), ''))
+		returning id::text`,
 		scope.TenantID.String(), m.ItemID, m.Kind, m.Stage, m.Quantity, m.Delta, m.ReservedDelta, balanceAfter,
 		m.VehicleID, m.WorkOrderCode, m.ServiceOrderID, m.RequestID, m.RequestItemID,
-		m.Origin, m.Reason, actor)
+		m.Origin, m.Reason, actor).Scan(&movementID)
 	if err != nil {
-		return 0, mapWriteError(err)
+		return "", mapWriteError(err)
 	}
-	return balanceAfter, nil
+	return movementID, nil
 }
 
 // StockEntryInput é a entrada de peças no estoque de uma unidade.
@@ -118,50 +120,53 @@ func (s *Service) EnterStock(ctx context.Context, scope kxdb.Scope, in StockEntr
 
 // EnterStockTx é EnterStock dentro de uma transação já aberta (com o escopo da empresa).
 func EnterStockTx(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, in StockEntryInput) (StockInventoryItem, error) {
-	return enterStock(ctx, tx, scope, in, "in")
+	item, _, err := enterStock(ctx, tx, scope, in, "in")
+	return item, err
 }
 
-func enterStock(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, in StockEntryInput, kind string) (StockInventoryItem, error) {
+func enterStock(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, in StockEntryInput, kind string) (StockInventoryItem, string, error) {
 	in.Origin = strings.TrimSpace(in.Origin)
 	in.Reason = strings.TrimSpace(in.Reason)
 	if !isUUID(in.UnitID) {
-		return StockInventoryItem{}, friendly("Escolha a unidade que recebe as peças.")
+		return StockInventoryItem{}, "", friendly("Escolha a unidade que recebe as peças.")
 	}
 	if !isUUID(in.PartID) {
-		return StockInventoryItem{}, friendly("Escolha a peça.")
+		return StockInventoryItem{}, "", friendly("Escolha a peça.")
 	}
 	if in.Quantity <= 0 {
-		return StockInventoryItem{}, friendly("A quantidade precisa ser maior que zero.")
+		return StockInventoryItem{}, "", friendly("A quantidade precisa ser maior que zero.")
 	}
 	if in.Origin == "" {
-		return StockInventoryItem{}, friendly("Informe a origem das peças.")
+		return StockInventoryItem{}, "", friendly("Informe a origem das peças.")
 	}
 	var unitOK, partOK bool
 	if err := tx.QueryRow(ctx, `select exists(select 1 from units where id = $1::uuid), exists(select 1 from parts_catalog where id = $2::uuid)`,
 		in.UnitID, in.PartID).Scan(&unitOK, &partOK); err != nil {
-		return StockInventoryItem{}, err
+		return StockInventoryItem{}, "", err
 	}
 	if !unitOK {
-		return StockInventoryItem{}, ErrNotFound
+		return StockInventoryItem{}, "", ErrNotFound
 	}
 	if !partOK {
-		return StockInventoryItem{}, friendly("Essa peça não está no catálogo.")
+		return StockInventoryItem{}, "", friendly("Essa peça não está no catálogo.")
 	}
 	itemID, err := ensureStockItem(ctx, tx, scope, in.PartID, in.UnitID)
 	if err != nil {
-		return StockInventoryItem{}, err
+		return StockInventoryItem{}, "", err
 	}
 	stage := "received"
 	if kind == "adjust" {
 		stage = "entry"
 	}
-	if _, err := applyStockMove(ctx, tx, scope, stockMove{
+	movID, err := applyStockMove(ctx, tx, scope, stockMove{
 		ItemID: itemID, Kind: kind, Stage: stage, Quantity: in.Quantity, Delta: in.Quantity,
 		Origin: in.Origin, Reason: in.Reason,
-	}); err != nil {
-		return StockInventoryItem{}, err
+	})
+	if err != nil {
+		return StockInventoryItem{}, "", err
 	}
-	return scanStockItem(tx.QueryRow(ctx, stockItemsSelect+` where si.id = $1::uuid`, itemID))
+	item, err := scanStockItem(tx.QueryRow(ctx, stockItemsSelect+` where si.id = $1::uuid`, itemID))
+	return item, movID, err
 }
 
 // ensureStockItem devolve a linha de estoque da peça na unidade, criando com saldo zero.
@@ -180,20 +185,35 @@ func ensureStockItem(ctx context.Context, tx pgx.Tx, scope kxdb.Scope, partID, u
 	return id, nil
 }
 
+// StockManualEntryResult devolve o item atualizado e o id da movimentação criada.
+type StockManualEntryResult struct {
+	StockInventoryItem
+	MovementID string `json:"movement_id,omitempty"`
+}
+
 // ManualStockEntry é a entrada manual (ajuste de inventário): o motivo é obrigatório.
 func (s *Service) ManualStockEntry(ctx context.Context, scope kxdb.Scope, in StockEntryInput) (StockInventoryItem, error) {
+	res, err := s.ManualStockEntryWithMovement(ctx, scope, in)
+	if err != nil {
+		return StockInventoryItem{}, err
+	}
+	return res.StockInventoryItem, nil
+}
+
+// ManualStockEntryWithMovement registra a entrada manual e devolve também o id da movimentação criada.
+func (s *Service) ManualStockEntryWithMovement(ctx context.Context, scope kxdb.Scope, in StockEntryInput) (StockManualEntryResult, error) {
 	if len(strings.TrimSpace(in.Reason)) < 3 {
-		return StockInventoryItem{}, friendly("Explique o motivo do ajuste de inventário.")
+		return StockManualEntryResult{}, friendly("Explique o motivo do ajuste de inventário.")
 	}
 	in.Origin = "Ajuste de inventário"
-	var out StockInventoryItem
+	var out StockManualEntryResult
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
 		var err error
-		out, err = enterStock(ctx, tx, scope, in, "adjust")
+		out.StockInventoryItem, out.MovementID, err = enterStock(ctx, tx, scope, in, "adjust")
 		return err
 	})
 	if err != nil {
-		return StockInventoryItem{}, err
+		return StockManualEntryResult{}, err
 	}
 	return out, nil
 }

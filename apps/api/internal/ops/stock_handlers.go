@@ -310,7 +310,7 @@ func (a *API) stockManualEntry(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	out, err := a.svc.ManualStockEntry(r.Context(), scope, in)
+	out, err := a.svc.ManualStockEntryWithMovement(r.Context(), scope, in)
 	if err != nil {
 		writeServiceError(w, err)
 		return

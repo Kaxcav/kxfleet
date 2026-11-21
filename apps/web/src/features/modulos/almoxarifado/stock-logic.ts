@@ -1,5 +1,5 @@
 import type {
-  StockApplication, StockItemDetail, StockItemStatus, StockMovementEntry, StockPartKind, StockRequest, StockRequestItem, StockRequestStage,
+  StockApplication, StockItemDetail, StockItemStatus, StockMovementEntry, StockMovementPresignFile, StockPartKind, StockRequest, StockRequestItem, StockRequestStage,
 } from "../../../lib/ops/stock-api";
 
 /** Colunas do quadro de movimentações, com os nomes literais. */
@@ -245,4 +245,55 @@ export function movementLabel(movement: Pick<StockMovementEntry, "kind" | "stage
 }
 export function formatDelta(delta: number): string {
   return delta > 0 ? `+${delta}` : String(delta);
+}
+
+// ---- Anexos das movimentações ---------------------------------------------------------
+
+/** Anexos de movimentação de estoque: imagem ou PDF, até 10 MB, no máximo 4 por movimentação. */
+export const STOCK_FILE_MAX_COUNT = 4;
+export const STOCK_FILE_MAX_BYTES = 10 * 1024 * 1024;
+export const STOCK_FILE_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
+export const STOCK_FILE_ACCEPT = STOCK_FILE_TYPES.join(",");
+
+export interface StockFileLike {
+  type: string;
+  size: number;
+}
+
+/** Confere um arquivo antes do envio; `existing` é quantos anexos a movimentação já tem ou já foram escolhidos. */
+export function stockMovementFileProblem(file: StockFileLike, existing: number): string | undefined {
+  if (existing >= STOCK_FILE_MAX_COUNT) {
+    return `Cada movimentação aceita até ${STOCK_FILE_MAX_COUNT} arquivos. Remova um para enviar outro.`;
+  }
+  if (!(STOCK_FILE_TYPES as readonly string[]).includes(file.type)) {
+    return "Envie uma imagem (JPG, PNG ou WebP) ou um PDF.";
+  }
+  if (file.size <= 0) return "O arquivo está vazio.";
+  if (file.size > STOCK_FILE_MAX_BYTES) return "O arquivo passa de 10 MB. Envie um menor.";
+  return undefined;
+}
+
+export function formatStockFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/** Monta o pedido de URL assinada para anexos da movimentação (nome limitado a 120 caracteres). */
+export function buildStockMovementPresignRequest(
+  items: ReadonlyArray<{ file: StockFileLike & { name: string }; sha256: string }>,
+): { files: StockMovementPresignFile[] } {
+  return {
+    files: items.map(({ file, sha256 }) => ({
+      content_type: file.type,
+      bytes: file.size,
+      sha256,
+      name: file.name.slice(0, 120),
+    })),
+  };
+}
+
+/** SHA-256 em hexadecimal (Web Crypto). */
+export async function sha256Hex(data: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

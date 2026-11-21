@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { notify } from "../../shared/notify";
 import { ErrorState, formatDateTime } from "../../shared/states";
 import { plural } from "../../shared/labels";
+import { MovementFilesCell, MovementFilesField, uploadFilesToMovements } from "./movement-files-field";
 import { assetInfoText, availableSteps, badgeTone, clampQuantity, itemsWithStatus, itemStatusTone, movementLabel, formatDelta, reconcileDefaults, reconcileSummary, REQUEST_KIND_LABELS } from "./stock-logic";
 import { useStockKeys } from "./stock-queries";
 
@@ -23,30 +24,52 @@ export function RequestDialog({ request, canOperate, onClose }: Props) {
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<string[]>([]);
   const [returned, setReturned] = useState<Record<string, number>>(() => reconcileDefaults(request));
+  const [queuedFiles, setQueuedFiles] = useState<File[]>([]);
   const [confirm, setConfirm] = useState<Step | "reconcile" | "cancel" | null>(null);
   const steps = availableSteps(request);
 
   const history = useQuery({ queryKey: [...keys.history, "request", request.id], queryFn: () => stockApi.movements({ requestId: request.id, limit: 100 }) });
 
-  const apply = (next: StockRequest) => {
+  const runWithFiles = async (action: () => Promise<StockRequest>): Promise<{ next: StockRequest; filesFailed: boolean }> => {
+    const next = await action();
+    let filesFailed = false;
+    if (queuedFiles.length > 0 && (next.last_movement_ids?.length ?? 0) > 0) {
+      try {
+        await uploadFilesToMovements(next.last_movement_ids ?? [], queuedFiles);
+      } catch {
+        filesFailed = true;
+      }
+    }
+    return { next, filesFailed };
+  };
+
+  const apply = (next: StockRequest, filesFailed = false) => {
     // atualiza o quadro na hora; a recarga confirma depois
     queryClient.setQueryData<{ requests: StockRequest[] }>(keys.kanban, (cur) => cur ? { requests: cur.requests.map((x) => x.id === next.id ? next : x) } : cur);
     setSelected([]);
     setReturned(reconcileDefaults(next));
+    setQueuedFiles([]);
     setConfirm(null);
+    if (filesFailed) {
+      notify.error(new Error("anexos"), "A movimentação foi registrada, mas os anexos não foram enviados. Anexe abaixo em O que já foi registrado.");
+    }
     void keys.refreshAll();
   };
   const fail = (fallback: string) => (error: unknown) => { setConfirm(null); notify.error(error, fallback); void keys.refreshAll(); };
 
-  const triage = useMutation({ mutationFn: () => stockApi.triage(request.id), onSuccess: (r) => { apply(r); notify.success("Triagem feita: as peças com saldo ficaram reservadas."); }, onError: fail("Não foi possível fazer a triagem.") });
+  const triage = useMutation({
+    mutationFn: () => runWithFiles(() => stockApi.triage(request.id)),
+    onSuccess: ({ next, filesFailed }) => { apply(next, filesFailed); notify.success("Triagem feita: as peças com saldo ficaram reservadas."); },
+    onError: fail("Não foi possível fazer a triagem."),
+  });
   const stepMutation = useMutation({
-    mutationFn: ({ step, ids }: { step: Step; ids: string[] }) => stockApi[step](request.id, ids),
-    onSuccess: (r, { step }) => { apply(r); notify.success(STEP_DONE[step]); },
+    mutationFn: ({ step, ids }: { step: Step; ids: string[] }) => runWithFiles(() => stockApi[step](request.id, ids)),
+    onSuccess: ({ next, filesFailed }, { step }) => { apply(next, filesFailed); notify.success(STEP_DONE[step]); },
     onError: fail("Não foi possível concluir o passo."),
   });
   const reconcile = useMutation({
-    mutationFn: () => stockApi.reconcile(request.id, itemsWithStatus(request, "delivered").map((item) => ({ item_id: item.id, returned_qty: clampQuantity(returned[item.id] ?? 0, item.qty_delivered) }))),
-    onSuccess: (r) => { apply(r); notify.success("Conciliação confirmada: o que voltou retornou ao saldo."); },
+    mutationFn: () => runWithFiles(() => stockApi.reconcile(request.id, itemsWithStatus(request, "delivered").map((item) => ({ item_id: item.id, returned_qty: clampQuantity(returned[item.id] ?? 0, item.qty_delivered) })))),
+    onSuccess: ({ next, filesFailed }) => { apply(next, filesFailed); notify.success("Conciliação confirmada: o que voltou retornou ao saldo."); },
     onError: fail("Não foi possível confirmar o estorno."),
   });
   const cancel = useMutation({
@@ -109,11 +132,13 @@ export function RequestDialog({ request, canOperate, onClose }: Props) {
         <p className="mt-3 text-sm"><strong>Peças Utilizadas:</strong> {plural(summary.used, "peça", "peças")} (baixa definitiva) · <strong>Voltam ao saldo:</strong> {plural(summary.back, "peça", "peças")}</p>
       </section> : null}
 
+      {canOperate && !closed ? <MovementFilesField id={`req-files-${request.id}`} queued={queuedFiles} onQueuedChange={setQueuedFiles} disabled={busy} /> : null}
+
       <section aria-label="Movimentações desta solicitação">
         <h3 className="mb-2 text-sm font-medium">O que já foi registrado</h3>
         {history.isPending ? <p className="text-sm text-muted-foreground">Carregando...</p> : history.error ? <ErrorState error={history.error} onRetry={() => void history.refetch()} /> : history.data.movements.length === 0
           ? <p className="text-sm text-muted-foreground">Nenhuma movimentação ainda. A triagem é a primeira.</p>
-          : <ul className="space-y-1 text-sm">{history.data.movements.map((m) => <li key={m.id}><time dateTime={m.occurred_at} className="text-muted-foreground">{formatDateTime(m.occurred_at)}</time> · {movementLabel(m)} · {m.part_name} · <span className="font-mono">{formatDelta(m.delta)}</span> no saldo · {m.actor_name || "sistema"}</li>)}</ul>}
+          : <ul className="space-y-2 text-sm">{history.data.movements.map((m) => <li key={m.id} className="rounded-md border p-2"><div><time dateTime={m.occurred_at} className="text-muted-foreground">{formatDateTime(m.occurred_at)}</time> · {movementLabel(m)} · {m.part_name} · <span className="font-mono">{formatDelta(m.delta)}</span> no saldo · {m.actor_name || "sistema"}</div><div className="mt-1"><MovementFilesCell movement={m} canOperate={canOperate} /></div></li>)}</ul>}
       </section>
 
       <DialogFooter className="gap-2 sm:justify-between">

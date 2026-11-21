@@ -33,6 +33,7 @@ type StockItemDetail struct {
 	Available   int     `json:"available"`
 	TotalValue  float64 `json:"total_value"`
 	Deletable   bool    `json:"deletable"`
+	MovementID  string  `json:"movement_id,omitempty"`
 }
 
 const stockDetailSelect = `
@@ -161,15 +162,18 @@ func (s *Service) CreateStockItemDetailed(ctx context.Context, scope kxdb.Scope,
 			}
 			return mapWriteError(err)
 		}
+		var movID string
 		if in.InitialBalance > 0 {
-			if _, err := applyStockMove(ctx, tx, scope, stockMove{
+			movID, err = applyStockMove(ctx, tx, scope, stockMove{
 				ItemID: id, Kind: "adjust", Stage: "entry", Quantity: in.InitialBalance, Delta: in.InitialBalance,
 				Origin: "Ajuste de inventário", Reason: "Saldo inicial no cadastro do item",
-			}); err != nil {
+			})
+			if err != nil {
 				return err
 			}
 		}
 		out, err = scanStockDetail(tx.QueryRow(ctx, stockDetailSelect+` where si.id = $1::uuid`, id))
+		out.MovementID = movID
 		return err
 	})
 	if err != nil {
@@ -653,24 +657,25 @@ func (s *Service) StockLookups(ctx context.Context, scope kxdb.Scope) (StockLook
 
 // StockMovementEntry é uma linha do histórico de movimentações.
 type StockMovementEntry struct {
-	ID            string `json:"id"`
-	StockItemID   string `json:"stock_item_id"`
-	PartName      string `json:"part_name"`
-	SKU           string `json:"sku"`
-	UnitName      string `json:"unit_name"`
-	Kind          string `json:"kind"`
-	Stage         string `json:"stage"`
-	Quantity      int    `json:"quantity"`
-	Delta         int    `json:"delta"`
-	ReservedDelta int    `json:"reserved_delta"`
-	BalanceAfter  *int   `json:"balance_after"`
-	RequestCode   string `json:"request_code,omitempty"`
-	WorkOrderCode string `json:"work_order_code,omitempty"`
-	VehiclePlate  string `json:"vehicle_plate,omitempty"`
-	Origin        string `json:"origin,omitempty"`
-	Reason        string `json:"reason,omitempty"`
-	ActorName     string `json:"actor_name"`
-	OccurredAt    string `json:"occurred_at"`
+	ID            string              `json:"id"`
+	StockItemID   string              `json:"stock_item_id"`
+	PartName      string              `json:"part_name"`
+	SKU           string              `json:"sku"`
+	UnitName      string              `json:"unit_name"`
+	Kind          string              `json:"kind"`
+	Stage         string              `json:"stage"`
+	Quantity      int                 `json:"quantity"`
+	Delta         int                 `json:"delta"`
+	ReservedDelta int                 `json:"reserved_delta"`
+	BalanceAfter  *int                `json:"balance_after"`
+	RequestCode   string              `json:"request_code,omitempty"`
+	WorkOrderCode string              `json:"work_order_code,omitempty"`
+	VehiclePlate  string              `json:"vehicle_plate,omitempty"`
+	Origin        string              `json:"origin,omitempty"`
+	Reason        string              `json:"reason,omitempty"`
+	ActorName     string              `json:"actor_name"`
+	OccurredAt    string              `json:"occurred_at"`
+	Files         []StockMovementFile `json:"files"`
 }
 
 // ListStockMovements devolve o histórico, do mais novo ao mais antigo.
@@ -699,19 +704,24 @@ func (s *Service) ListStockMovements(ctx context.Context, scope kxdb.Scope, stoc
 		if err != nil {
 			return err
 		}
-		defer rows.Close()
 		for rows.Next() {
 			var m StockMovementEntry
 			var at time.Time
 			if err := rows.Scan(&m.ID, &m.StockItemID, &m.PartName, &m.SKU, &m.UnitName, &m.Kind, &m.Stage, &m.Quantity,
 				&m.Delta, &m.ReservedDelta, &m.BalanceAfter, &m.RequestCode, &m.WorkOrderCode, &m.VehiclePlate,
 				&m.Origin, &m.Reason, &m.ActorName, &at); err != nil {
+				rows.Close()
 				return err
 			}
 			m.OccurredAt = at.UTC().Format(time.RFC3339)
+			m.Files = []StockMovementFile{}
 			out = append(out, m)
 		}
-		return rows.Err()
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		return s.loadStockMovementFiles(ctx, tx, out)
 	})
 	if err != nil {
 		return nil, err

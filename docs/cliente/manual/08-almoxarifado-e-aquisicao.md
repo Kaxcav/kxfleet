@@ -22,7 +22,7 @@ Para cadastrar um novo item de estoque em uma filial:
 2. Na janela **Novo item de estoque**, selecione a peça do catálogo em **Peça (obrigatório)** e a filial em **Unidade (obrigatório)**.
 3. Preencha o endereço físico nos campos **Rua (corredor)**, **Prateleira** e **Posição**, e informe o **Cód. cliente** se a empresa usar código interno próprio.
 4. Escolha o **Tipo** (**Nova**, **Recondicionada**, **Obsoleta** ou **Sucata**) e a **Aplicação** (**Frota**, **Operacional** ou **Ambos**).
-5. Informe as quantidades de alerta em **Estoque Mín.** e **Ponto de reposição**, além da quantidade física atual em **Saldo inicial** (números inteiros iguais ou maiores que zero; valores negativos são recusados com aviso abaixo do campo).
+5. Informe as quantidades de alerta em **Estoque Mín.** e **Ponto de reposição**, além da quantidade física atual em **Saldo inicial** (números inteiros iguais ou maiores que zero; valores negativos são recusados com aviso abaixo do campo). Quando o **Saldo inicial** for maior que zero, você pode incluir até 4 documentos (imagem ou PDF de até 10 MB) em **Anexos da movimentação (opcional)** clicando em **Escolher arquivos**.
 6. Clique em **Salvar item de estoque**.
 
 > **Dica.** A peça precisa existir primeiro no catálogo da tela **Peças**. Se você informar um **Saldo inicial** maior que zero, essa quantidade já entra no histórico como **Ajuste de inventário**.
@@ -53,7 +53,8 @@ Para lançar uma entrada avulsa por contagem de inventário:
 2. Escolha a filial em **Unidade** e o item em **Peça**.
 3. Digite a quantidade encontrada a mais no campo **Quantidade** (mínimo de 1 unidade).
 4. Descreva a justificativa no campo **Motivo (obrigatório)** (mínimo de 3 caracteres).
-5. Clique em **Registrar entrada**.
+5. Se quiser juntar a nota fiscal ou o comprovante da contagem, clique em **Escolher arquivos** em **Anexos da movimentação (opcional)** (até 4 arquivos em imagem JPG, PNG, WebP ou PDF, com até 10 MB cada).
+6. Clique em **Registrar entrada**.
 
 > **Atenção.** A **Entrada manual** apenas soma unidades ao saldo da filial; o sistema não aceita números negativos para dar baixa por perda ou avaria. Se a peça escolhida ainda não estiver vinculada àquela unidade, o cadastro é criado automaticamente com saldo zero antes de somar a entrada.
 
@@ -100,7 +101,7 @@ Para transferir peças de uma filial para outra:
 5. Na filial de origem, marque os itens reservados, clique em **Confirmar Envio** e confirme para dar saída no estoque de origem e colocar a remessa em trânsito (**Despachado**).
 6. Quando o material chegar à filial de destino, abra o cartão em **AG. CONCILIAÇÃO**, marque os itens recebidos, clique em **Confirmar Receb. Mov.** e confirme para somar as peças ao saldo do destino (**Recebido**).
 
-> **Dica.** Enquanto nenhuma peça tiver sido entregue à oficina, recebida no destino ou enviada em uma transferência, você pode desistir do pedido abrindo o cartão e clicando em **Cancelar solicitação** para liberar as reservas. Para auditar todas as entradas, reservas, baixas e devoluções (até os últimos 300 registros), abra a aba **Histórico de movimentações**, que mostra a tabela com as colunas **Quando**, **Movimentação**, **Peça**, **Unidade**, **No saldo**, **Saldo depois**, **Solicitação / O.S.** e **Quem fez**.
+> **Dica.** Enquanto nenhuma peça tiver sido entregue à oficina, recebida no destino ou enviada em uma transferência, você pode desistir do pedido abrindo o cartão e clicando em **Cancelar solicitação** para liberar as reservas. Em qualquer etapa da solicitação (**Fazer triagem**, **Marcar como separado**, **Confirmar Entrega**, **Confirmar Envio**, **Confirmar Receb. Mov.** ou **Confirmar Estorno**), quem opera o estoque pode anexar até 4 arquivos (imagem ou PDF de até 10 MB, como nota fiscal ou comprovante) em **Anexos da movimentação (opcional)** (**Escolher arquivos**). Para auditar todas as entradas, reservas, baixas, devoluções e seus documentos (até os últimos 300 registros), abra a aba **Histórico de movimentações**, que mostra a tabela com as colunas **Quando**, **Movimentação**, **Peça**, **Unidade**, **No saldo**, **Saldo depois**, **Solicitação / O.S.**, **Quem fez** e **Anexos** (onde qualquer perfil com acesso, inclusive **consulta**, pode clicar em **Abrir** para visualizar o documento, e os perfis **gestor** e **administrador** também podem clicar em **Anexar** ou **Remover**).
 
 ### Aquisição de Peças — Cotações e Pedidos de Compra
 

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { StockItemDetail, StockRequest, StockRequestItem } from "../../../lib/ops/stock-api";
 import {
-  assetInfoText, availableSteps, BULK_NO_SELECTION_REASON, canBulkActOnInventory, clampQuantity, filterInventory, groupKanban,
-  inventorySummary, itemStatusTone, KANBAN_COLUMNS, movementLabel, parseQuantity, parseWholeNonNegative,
-  reconcileDefaults, reconcileSummary, replenishmentPayload, selectedInventoryItems, stockLevel, streetOptions,
-  validateEditStockItemNumbers, validateNewStockItemNumbers, validateStockWholeField,
+  assetInfoText, availableSteps, buildStockMovementPresignRequest, BULK_NO_SELECTION_REASON, canBulkActOnInventory,
+  clampQuantity, filterInventory, formatStockFileSize, groupKanban, inventorySummary, itemStatusTone, KANBAN_COLUMNS,
+  movementLabel, parseQuantity, parseWholeNonNegative, reconcileDefaults, reconcileSummary, replenishmentPayload,
+  selectedInventoryItems, stockLevel, stockMovementFileProblem, streetOptions, validateEditStockItemNumbers,
+  validateNewStockItemNumbers, validateStockWholeField,
 } from "./stock-logic";
 
 const item = (over: Partial<StockItemDetail>): StockItemDetail => ({
@@ -140,5 +141,36 @@ describe("histórico", () => {
   it("nomeia a movimentação em português", () => {
     expect(movementLabel({ kind: "out", stage: "delivered" })).toBe("Entrega");
     expect(movementLabel({ kind: "adjust", stage: "entry" })).toBe("Ajuste de inventário");
+  });
+});
+
+describe("anexos das movimentações", () => {
+  it("confere tipo, tamanho e limite de 4 arquivos por movimentação", () => {
+    expect(stockMovementFileProblem({ type: "image/jpeg", size: 1000 }, 0)).toBeUndefined();
+    expect(stockMovementFileProblem({ type: "image/png", size: 2048 }, 2)).toBeUndefined();
+    expect(stockMovementFileProblem({ type: "image/webp", size: 4096 }, 3)).toBeUndefined();
+    expect(stockMovementFileProblem({ type: "application/pdf", size: 10 * 1024 * 1024 }, 3)).toBeUndefined();
+    expect(stockMovementFileProblem({ type: "text/plain", size: 100 }, 0)).toBe("Envie uma imagem (JPG, PNG ou WebP) ou um PDF.");
+    expect(stockMovementFileProblem({ type: "application/pdf", size: 0 }, 0)).toBe("O arquivo está vazio.");
+    expect(stockMovementFileProblem({ type: "application/pdf", size: 10 * 1024 * 1024 + 1 }, 0)).toBe("O arquivo passa de 10 MB. Envie um menor.");
+    expect(stockMovementFileProblem({ type: "image/png", size: 500 }, 4)).toContain("até 4 arquivos");
+  });
+
+  it("formata o tamanho do anexo e monta o pedido de URL assinada", () => {
+    expect(formatStockFileSize(512)).toBe("1 KB");
+    expect(formatStockFileSize(2 * 1024 * 1024)).toBe("2,0 MB");
+
+    const longName = `${"nf".repeat(70)}.pdf`;
+    expect(
+      buildStockMovementPresignRequest([
+        { file: { type: "application/pdf", size: 1200, name: "nota-fiscal.pdf" }, sha256: "ab".repeat(32) },
+        { file: { type: "image/jpeg", size: 800, name: longName }, sha256: "cd".repeat(32) },
+      ]),
+    ).toEqual({
+      files: [
+        { content_type: "application/pdf", bytes: 1200, sha256: "ab".repeat(32), name: "nota-fiscal.pdf" },
+        { content_type: "image/jpeg", bytes: 800, sha256: "cd".repeat(32), name: longName.slice(0, 120) },
+      ],
+    });
   });
 });
