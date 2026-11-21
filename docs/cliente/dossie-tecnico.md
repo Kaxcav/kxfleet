@@ -144,17 +144,24 @@ O que o sistema faz hoje, conferido no código:
 
 ### Que dados de pessoas o sistema guarda
 
-Nome, e-mail e senha (de forma ilegível) dos usuários; número da CNH e documento dos condutores;
-nome, e-mail e telefone de quem responde um checklist por link; assinaturas; fotos, que podem
-mostrar pessoas; e o local onde cada vistoria começou e terminou.
+Nome, e-mail e senha (de forma ilegível) dos usuários; no cadastro de condutores, nome, e-mail,
+celular, WhatsApp, endereço, CPF e RG (só mascarados), número, categoria e validade da CNH e os
+arquivos da CNH; nome, e-mail e telefone de quem responde um checklist por link; assinaturas;
+fotos, que podem mostrar pessoas; e o local onde cada vistoria começou e terminou.
 
 ### O que o sistema faz para protegê-los
 
-- **Campos cifrados.** O número da CNH, o documento do condutor e as respostas marcadas como
-  sigilosas são guardados cifrados. Quem tiver acesso só ao banco de dados não os lê.
-- **Resposta sigilosa.** Uma questão do formulário pode ser marcada como sigilosa. A resposta fica
-  protegida na tela, no PDF e nas planilhas. Para vê-la, o administrador precisa escrever uma
-  justificativa, e o acesso fica registrado: quem viu, quando e por quê.
+- **Campos cifrados.** As respostas marcadas como sigilosas e, nos dados de motorista ligados a
+  um usuário, o número da CNH e o documento são guardados cifrados. Quem tiver acesso só ao banco
+  de dados não os lê.
+- **Cadastro de condutores.** O CPF e o RG ficam guardados só mascarados; do CPF o sistema guarda
+  também uma marca protegida, que serve apenas para recusar CPF repetido. Os arquivos da CNH ficam
+  em armazenamento privado e só abrem por um link temporário. O número da CNH, o endereço e os
+  contatos ficam como foram digitados, visíveis para quem tem acesso ao cadastro de condutores.
+- **Resposta sigilosa.** Uma questão do formulário pode ser marcada como sigilosa. A resposta e as
+  fotos, vídeos, anexos e assinaturas dela ficam protegidos na tela, no PDF e nas planilhas. Para
+  vê-los, o administrador precisa escrever uma justificativa, e o acesso fica registrado: quem viu,
+  quando e por quê. Os arquivos revelados abrem por 5 minutos.
 - **Prazo de guarda.** Cada empresa define por quanto tempo guarda as evidências, de 30 a 3.650
   dias (o padrão é 730). Vencido o prazo, o sistema apaga sozinho as fotos e assinaturas dos
   checklists antigos e remove o local registrado. Os números e indicadores permanecem.
