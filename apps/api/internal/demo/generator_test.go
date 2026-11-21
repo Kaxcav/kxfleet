@@ -47,7 +47,9 @@ var observedWeights = map[string]float64{
 }
 
 func TestGeneratorDistributions(t *testing.T) {
-	now := time.Now()
+	// Data de referência fixa: com time.Now() a amostra mudava a cada dia e a conferência da
+	// segunda-feira oscilava entre +10% e +16% (o gerador aplica +20%; o resto é sorteio).
+	now := time.Date(2026, time.November, 4, 12, 0, 0, 0, time.UTC)
 	const vehicles = 240
 	const days = 30 // dias 30..61 atrás: fora da janela elevada de 21 dias
 

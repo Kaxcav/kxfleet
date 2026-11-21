@@ -65,6 +65,7 @@ const (
 	// Taxas da Parte 9 (ETAPA 7).
 	nokProbPerItem   = 0.017  // 1,7% por item (posições comuns)
 	nokProbRareItem  = 0.0025 // posições raras (cabo de aço, pneus) — mantêm a proporção observada com ~1,7% médio
+	nokProbHalfItem  = 0.009  // proteção EVA: duas posições somariam ~6% das NCs; o observado é 3,7%
 	mondayNokFactor  = 1.2    // sazonalidade semanal: segunda +20% na taxa de NOK
 	elevatedFactor   = 2.0    // 2 unidades dobram a taxa nas últimas 3 semanas
 	elevatedWindowD  = 21
@@ -442,6 +443,8 @@ func nokProbability(it tplItem, completedAt time.Time, tenant string, unitIndex 
 		p = 0
 	case "pneus_dianteiros":
 		p = nokProbRareItem
+	case "protecao_eva_escada", "protecao_eva_cabine":
+		p = nokProbHalfItem
 	}
 	if completedAt.Weekday() == time.Monday {
 		p *= mondayNokFactor
