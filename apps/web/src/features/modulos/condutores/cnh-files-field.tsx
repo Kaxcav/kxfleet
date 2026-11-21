@@ -92,6 +92,8 @@ export function CnhFilesField({
           ref={inputRef}
           id="driver-form-cnh-files"
           className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
           type="file"
           multiple
           accept={CNH_FILE_ACCEPT}

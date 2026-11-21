@@ -85,6 +85,8 @@ export function MovementFilesField({
           ref={inputRef}
           id={id}
           className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
           type="file"
           multiple
           accept={STOCK_FILE_ACCEPT}
@@ -231,6 +233,8 @@ export function MovementFilesCell({
             ref={inputRef}
             id={`mov-files-${movement.id}`}
             className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
             type="file"
             multiple
             accept={STOCK_FILE_ACCEPT}
