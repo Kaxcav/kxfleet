@@ -2,6 +2,7 @@ package ops
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -177,6 +178,30 @@ func (s *Service) ListBoard(ctx context.Context, scope kxdb.Scope, f BoardFilter
 			return err
 		}
 
+		// Cartões de ativo no processo (sem O.S. aberta)
+		assetRows, err := tx.Query(ctx, assetCardSelect+` order by a.entered_stage_at desc, a.id desc`)
+		if err != nil {
+			return err
+		}
+		for assetRows.Next() {
+			row, err := scanAssetCardRow(assetRows)
+			if err != nil {
+				assetRows.Close()
+				return err
+			}
+			bi := mainIdx
+			if idx, ok := boardByStage[row.StageID]; ok {
+				bi = idx
+			} else if idx, ok := boardByID(boards, row.BoardID); ok {
+				bi = idx
+			}
+			allByBoard[bi] = append(allByBoard[bi], buildAssetBoardCard(row, boards[bi].Columns, now))
+		}
+		assetRows.Close()
+		if err := assetRows.Err(); err != nil {
+			return err
+		}
+
 		for i := range boards {
 			columnStats(boards[i].Columns, allByBoard[i])
 			boards[i].Cards = f.apply(allByBoard[i])
@@ -303,6 +328,37 @@ func loadOneCard(ctx context.Context, tx pgx.Tx, stages []BoardColumn, osID stri
 	return buildBoardCard(it, stages, extras[it.ID], labels[it.ID], tasks[it.ID], chat[it.ID], now), nil
 }
 
+const assetCardSelect = `
+	select a.id::text, a.board_id::text, a.stage_id::text, a.vehicle_id::text,
+	       coalesce(v.plate, ''), trim(coalesce(v.brand, '') || ' ' || coalesce(v.model, '')),
+	       coalesce(v.unit_id::text, ''), coalesce(u.name, ''),
+	       a.entered_stage_at, a.created_at
+	  from board_asset_cards a
+	  join vehicles v on v.id = a.vehicle_id
+	  left join units u on u.id = v.unit_id`
+
+func scanAssetCardRow(row pgx.Row) (assetCardRow, error) {
+	var r assetCardRow
+	err := row.Scan(
+		&r.ID, &r.BoardID, &r.StageID, &r.VehicleID,
+		&r.VehiclePlate, &r.Description, &r.UnitID, &r.UnitName,
+		&r.EnteredStageAt, &r.CreatedAt,
+	)
+	return r, err
+}
+
+// loadOneAssetCard monta o cartão de ativo dentro da transação.
+func loadOneAssetCard(ctx context.Context, tx pgx.Tx, stages []BoardColumn, assetCardID string) (BoardCard, error) {
+	row, err := scanAssetCardRow(tx.QueryRow(ctx, assetCardSelect+` where a.id = $1::uuid`, assetCardID))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return BoardCard{}, ErrNotFound
+		}
+		return BoardCard{}, mapWriteError(err)
+	}
+	return buildAssetBoardCard(row, stages, time.Now()), nil
+}
+
 // loadKanbanChat carrega o chat das O.S. da empresa (ou de uma só, se onlyOrderID != ""), agrupado
 // por O.S., como comentários de cartão, com os nomes das pessoas citadas (gravadas em
 // service_order_chat_mentions).
@@ -379,11 +435,16 @@ func loadOffenders(ctx context.Context, tx pgx.Tx) ([]OffenderMetric, error) {
 	return offenders, rows.Err()
 }
 
-// MoveBoardCard move o cartão para uma etapa (do mesmo quadro ou de outro quadro da empresa). Se a
-// etapa é de outra situação, a O.S. muda de situação junto (e o histórico registra); se é da mesma
-// situação, só troca de etapa. Tudo numa transação, com a O.S. e a etapa travadas. Cartão de não
-// conformidade (sem O.S.) e O.S. cancelada não se movem.
+// MoveBoardCard move o cartão para uma etapa (do mesmo quadro ou de outro quadro da empresa). Se for
+// cartão de ativo ("asset:<id>"), troca de etapa (e de quadro, se a etapa for de outro quadro) e
+// atualiza entered_stage_at quando a etapa muda. Se for O.S. ("os:<id>") e a etapa for de outra
+// situação, a O.S. muda de situação junto (e o histórico registra); se for da mesma situação, só
+// troca de etapa. Tudo numa transação, com o cartão e a etapa travados. Cartão de não conformidade
+// (sem O.S.) e O.S. cancelada não se movem.
 func (s *Service) MoveBoardCard(ctx context.Context, scope kxdb.Scope, cardID, stageID string) (BoardCard, error) {
+	if assetID, ok := strings.CutPrefix(cardID, "asset:"); ok {
+		return s.moveAssetBoardCard(ctx, scope, assetID, stageID)
+	}
 	osID, ok := strings.CutPrefix(cardID, "os:")
 	if !ok {
 		if strings.HasPrefix(cardID, "nc:") {
@@ -410,6 +471,67 @@ func (s *Service) MoveBoardCard(ctx context.Context, scope kxdb.Scope, cardID, s
 			return err
 		}
 		out, err = loadOneCard(ctx, tx, stages, osID)
+		return err
+	})
+	return out, err
+}
+
+func (s *Service) moveAssetBoardCard(ctx context.Context, scope kxdb.Scope, assetID, stageID string) (BoardCard, error) {
+	id, err := parseID(assetID)
+	if err != nil {
+		return BoardCard{}, err
+	}
+	var out BoardCard
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		boards, err := ensureBoards(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
+		var curBoardID, curStageID, vehicleID string
+		if err := tx.QueryRow(ctx, `
+			select board_id::text, stage_id::text, vehicle_id::text
+			  from board_asset_cards
+			 where id = $1::uuid
+			   for update`, id).Scan(&curBoardID, &curStageID, &vehicleID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return mapWriteError(err)
+		}
+		bi, i, ok := stageInBoards(boards, stageID)
+		if !ok {
+			return friendly("Etapa inválida.")
+		}
+		targetBoard := boards[bi]
+		if targetBoard.Kind == "preventive" {
+			return friendly("No quadro da preventiva os cartões vêm dos planos de preventiva.")
+		}
+		targetStage := targetBoard.Columns[i]
+		var locked int
+		if err := tx.QueryRow(ctx, `select 1 from board_stages where id = $1::uuid for key share`, targetStage.ID).Scan(&locked); err != nil {
+			return friendly("Etapa inválida.")
+		}
+		if targetBoard.ID != curBoardID {
+			inBoard, err := vehicleInBoardTx(ctx, tx, vehicleID, targetBoard.ID)
+			if err != nil {
+				return err
+			}
+			if inBoard {
+				return friendly("Este ativo já está neste processo.")
+			}
+		}
+		if _, err := tx.Exec(ctx, `
+			update board_asset_cards
+			   set board_id = $2::uuid,
+			       stage_id = $3::uuid,
+			       entered_stage_at = case when stage_id <> $3::uuid then now() else entered_stage_at end
+			 where id = $1::uuid`, id, targetBoard.ID, targetStage.ID); err != nil {
+			if strings.Contains(err.Error(), "board_asset_cards_board_id_vehicle_id_key") {
+				return friendly("Este ativo já está neste processo.")
+			}
+			return mapWriteError(err)
+		}
+		out, err = loadOneAssetCard(ctx, tx, targetBoard.Columns, id)
 		return err
 	})
 	return out, err

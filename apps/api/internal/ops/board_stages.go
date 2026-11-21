@@ -407,25 +407,36 @@ func defaultStageFor(stages []BoardColumn, step string) (string, bool) {
 }
 
 // stageCardCount conta os cartões que o quadro mostra na etapa (cancelada não tem etapa;
-// concluída some do quadro depois de 48 h e não segura a exclusão).
+// concluída some do quadro depois de 48 h e não segura a exclusão). Conta também os cartões de ativo.
 func stageCardCount(ctx context.Context, tx pgx.Tx, stageID string) (int, error) {
 	var n int
 	err := tx.QueryRow(ctx, `
-		select count(*)::int from service_orders o
-		 where o.stage_id = $1::uuid and o.step <> 'cancelled'
-		   and (o.step <> 'completed' or o.completed_at > now() - interval '48 hours')`, stageID).Scan(&n)
+		select (
+			select count(*)::int from service_orders o
+			 where o.stage_id = $1::uuid and o.step <> 'cancelled'
+			   and (o.step <> 'completed' or o.completed_at > now() - interval '48 hours')
+		) + (
+			select count(*)::int from board_asset_cards a
+			 where a.stage_id = $1::uuid
+		)`, stageID).Scan(&n)
 	return n, err
 }
 
-// boardCardCount conta os cartões ativos/visíveis em qualquer etapa do quadro.
+// boardCardCount conta os cartões ativos/visíveis em qualquer etapa do quadro (O.S. e cartões de ativo).
 func boardCardCount(ctx context.Context, tx pgx.Tx, boardID string) (int, error) {
 	var n int
 	err := tx.QueryRow(ctx, `
-		select count(*)::int
-		  from service_orders o
-		  join board_stages s on s.id = o.stage_id
-		 where s.board_id = $1::uuid and o.step <> 'cancelled'
-		   and (o.step <> 'completed' or o.completed_at > now() - interval '48 hours')`, boardID).Scan(&n)
+		select (
+			select count(*)::int
+			  from service_orders o
+			  join board_stages s on s.id = o.stage_id
+			 where s.board_id = $1::uuid and o.step <> 'cancelled'
+			   and (o.step <> 'completed' or o.completed_at > now() - interval '48 hours')
+		) + (
+			select count(*)::int
+			  from board_asset_cards a
+			 where a.board_id = $1::uuid
+		)`, boardID).Scan(&n)
 	return n, err
 }
 

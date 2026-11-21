@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"sort"
 	"strings"
 	"time"
@@ -24,6 +25,9 @@ func cardOrderID(cardID string) (string, error) {
 	if !ok {
 		if strings.HasPrefix(cardID, "nc:") {
 			return "", friendly("Abra uma O.S. para esta não conformidade antes de usar este recurso.")
+		}
+		if strings.HasPrefix(cardID, "asset:") {
+			return "", friendly("Detalhe a O.S. deste ativo antes de usar este recurso.")
 		}
 		return "", ErrNotFound
 	}
@@ -452,12 +456,17 @@ type BoardAsset struct {
 }
 
 // SearchBoardAssets procura ativos por placa, modelo, número de frota ou chassi (o chassi só existe
-// no cadastro quando foi guardado nos dados extras do ativo). Só devolve ativos que ainda não têm
-// O.S. em aberto, ou seja, que ainda não estão no fluxo.
-func (s *Service) SearchBoardAssets(ctx context.Context, scope kxdb.Scope, q string) ([]BoardAsset, error) {
+// no cadastro quando foi guardado nos dados extras do ativo). Com boardID informado, exclui só os
+// ativos que já estão naquele quadro (cartão de ativo ou O.S. em aberto numa etapa dele); sem
+// boardID, mantém o comportamento geral (ativos sem O.S. em aberto).
+func (s *Service) SearchBoardAssets(ctx context.Context, scope kxdb.Scope, q string, boardID ...string) ([]BoardAsset, error) {
 	q = strings.TrimSpace(q)
 	if len([]rune(q)) < 2 {
 		return nil, friendly("Digite ao menos 2 caracteres.")
+	}
+	targetBoard := ""
+	if len(boardID) > 0 {
+		targetBoard = strings.TrimSpace(boardID[0])
 	}
 	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(q)
 	like := "%" + esc + "%"
@@ -470,17 +479,43 @@ func (s *Service) SearchBoardAssets(ctx context.Context, scope kxdb.Scope, q str
 	normLike := "%" + norm.String() + "%"
 	out := []BoardAsset{}
 	err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `
-			select v.id::text, v.plate, trim(coalesce(v.brand, '') || ' ' || coalesce(v.model, '')), coalesce(u.name, '')
-			  from vehicles v left join units u on u.id = v.unit_id
-			 where v.status <> 'inactive'
-			   and (v.plate ilike $1 or coalesce(v.model, '') ilike $1 or coalesce(v.brand, '') ilike $1
-			        or coalesce(v.fleet_number, '') ilike $1
-			        or coalesce(v.metadata->>'chassis', '') ilike $1 or coalesce(v.metadata->>'chassi', '') ilike $1
-			        or coalesce(v.metadata->>'vin', '') ilike $1
-			        or ($2 <> '%%' and regexp_replace(upper(v.plate), '[^A-Z0-9]', '', 'g') like $2))
-			   and not exists (select 1 from service_orders o where o.vehicle_id = v.id and o.step not in ('completed', 'cancelled'))
-			 order by v.plate limit 20`, like, normLike)
+		var rows pgx.Rows
+		var err error
+		if targetBoard != "" {
+			boards, bErr := ensureBoards(ctx, tx, scope)
+			if bErr != nil {
+				return bErr
+			}
+			bi, ok := boardByID(boards, targetBoard)
+			if !ok {
+				return ErrNotFound
+			}
+			rows, err = tx.Query(ctx, `
+				select v.id::text, v.plate, trim(coalesce(v.brand, '') || ' ' || coalesce(v.model, '')), coalesce(u.name, '')
+				  from vehicles v left join units u on u.id = v.unit_id
+				 where v.status <> 'inactive'
+				   and (v.plate ilike $1 or coalesce(v.model, '') ilike $1 or coalesce(v.brand, '') ilike $1
+				        or coalesce(v.fleet_number, '') ilike $1
+				        or coalesce(v.metadata->>'chassis', '') ilike $1 or coalesce(v.metadata->>'chassi', '') ilike $1
+				        or coalesce(v.metadata->>'vin', '') ilike $1
+				        or ($2 <> '%%' and regexp_replace(upper(v.plate), '[^A-Z0-9]', '', 'g') like $2))
+				   and not exists (select 1 from board_asset_cards a where a.vehicle_id = v.id and a.board_id = $3::uuid)
+				   and not exists (select 1 from service_orders o join board_stages s on s.id = o.stage_id
+				                    where o.vehicle_id = v.id and o.step not in ('completed', 'cancelled') and s.board_id = $3::uuid)
+				 order by v.plate limit 20`, like, normLike, boards[bi].ID)
+		} else {
+			rows, err = tx.Query(ctx, `
+				select v.id::text, v.plate, trim(coalesce(v.brand, '') || ' ' || coalesce(v.model, '')), coalesce(u.name, '')
+				  from vehicles v left join units u on u.id = v.unit_id
+				 where v.status <> 'inactive'
+				   and (v.plate ilike $1 or coalesce(v.model, '') ilike $1 or coalesce(v.brand, '') ilike $1
+				        or coalesce(v.fleet_number, '') ilike $1
+				        or coalesce(v.metadata->>'chassis', '') ilike $1 or coalesce(v.metadata->>'chassi', '') ilike $1
+				        or coalesce(v.metadata->>'vin', '') ilike $1
+				        or ($2 <> '%%' and regexp_replace(upper(v.plate), '[^A-Z0-9]', '', 'g') like $2))
+				   and not exists (select 1 from service_orders o where o.vehicle_id = v.id and o.step not in ('completed', 'cancelled'))
+				 order by v.plate limit 20`, like, normLike)
+		}
 		if err != nil {
 			return err
 		}
@@ -497,21 +532,39 @@ func (s *Service) SearchBoardAssets(ctx context.Context, scope kxdb.Scope, q str
 	return out, err
 }
 
-// AddBoardCard abre uma O.S. para o ativo, que entra na primeira etapa de abertura do quadro informado
-// (ou do quadro principal da empresa, quando boardID é omitido).
-func (s *Service) AddBoardCard(ctx context.Context, scope kxdb.Scope, vehicleID string, boardID ...string) (BoardCard, error) {
+func vehicleInBoardTx(ctx context.Context, tx pgx.Tx, vehicleID, boardID string) (bool, error) {
+	var inBoard bool
+	err := tx.QueryRow(ctx, `
+		select exists (
+			select 1 from board_asset_cards a
+			 where a.vehicle_id = $1::uuid and a.board_id = $2::uuid
+		) or exists (
+			select 1 from service_orders o
+			  join board_stages s on s.id = o.stage_id
+			 where o.vehicle_id = $1::uuid
+			   and o.step not in ('completed', 'cancelled')
+			   and s.board_id = $2::uuid
+		)`, vehicleID, boardID).Scan(&inBoard)
+	return inBoard, err
+}
+
+// AddBoardCard cria um cartão de ativo no processo (sem abrir O.S. na hora). Sem stageID, o ativo
+// entra na primeira etapa do quadro (menor posição). Aceita boardID e stageID opcionais.
+func (s *Service) AddBoardCard(ctx context.Context, scope kxdb.Scope, vehicleID string, boardAndStage ...string) (BoardCard, error) {
 	vid, err := parseID(vehicleID)
 	if err != nil {
 		return BoardCard{}, friendly("Escolha o ativo.")
 	}
 	targetBoard := ""
-	if len(boardID) > 0 {
-		targetBoard = boardID[0]
+	if len(boardAndStage) > 0 {
+		targetBoard = boardAndStage[0]
 	}
-	var plate, unitID, openStageID string
-	var inFlow bool
-	var targetCols []BoardColumn
-	if err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+	targetStage := ""
+	if len(boardAndStage) > 1 {
+		targetStage = strings.TrimSpace(boardAndStage[1])
+	}
+	var out BoardCard
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
 		boards, err := ensureBoards(ctx, tx, scope)
 		if err != nil {
 			return err
@@ -520,39 +573,399 @@ func (s *Service) AddBoardCard(ctx context.Context, scope kxdb.Scope, vehicleID 
 		if !ok {
 			return ErrNotFound
 		}
-		targetCols = boards[bi].Columns
-		openStageID, _ = defaultStageFor(targetCols, "open")
-		if err := tx.QueryRow(ctx, `select plate, coalesce(unit_id::text, '') from vehicles where id = $1::uuid`, vid).Scan(&plate, &unitID); err != nil {
+		board := boards[bi]
+		if board.Kind == "preventive" {
+			return friendly("No quadro da preventiva os cartões vêm dos planos de preventiva.")
+		}
+		if len(board.Columns) == 0 {
+			return friendly("Etapa inválida.")
+		}
+		chosenStage := board.Columns[0]
+		if targetStage != "" {
+			si, found := stageByID(board.Columns, targetStage)
+			if !found {
+				return friendly("Etapa inválida.")
+			}
+			chosenStage = board.Columns[si]
+		}
+		var locked int
+		if err := tx.QueryRow(ctx, `select 1 from board_stages where id = $1::uuid for key share`, chosenStage.ID).Scan(&locked); err != nil {
+			return friendly("Etapa inválida.")
+		}
+		var status string
+		if err := tx.QueryRow(ctx, `select status from vehicles where id = $1::uuid for key share`, vid).Scan(&status); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return friendly("Ativo não encontrado.")
 			}
 			return err
 		}
-		return tx.QueryRow(ctx, `select exists (select 1 from service_orders where vehicle_id = $1::uuid and step not in ('completed', 'cancelled'))`, vid).Scan(&inFlow)
-	}); err != nil {
-		return BoardCard{}, err
-	}
-	if inFlow {
-		return BoardCard{}, friendly("Este ativo já está no fluxo.")
-	}
-	order, err := s.CreateServiceOrder(ctx, scope, ServiceOrderItem{
-		VehicleID: vid, UnitID: unitID, Kind: "corrective", Title: "Manutenção do ativo " + plate,
+		if status == "inactive" {
+			return friendly("Ativo inativo não entra no processo.")
+		}
+		inBoard, err := vehicleInBoardTx(ctx, tx, vid, board.ID)
+		if err != nil {
+			return err
+		}
+		if inBoard {
+			return friendly("Este ativo já está neste processo.")
+		}
+		var cardID string
+		if err := tx.QueryRow(ctx, `
+			insert into board_asset_cards (tenant_id, board_id, stage_id, vehicle_id, created_by)
+			values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid)
+			returning id::text`,
+			scope.TenantID.String(), board.ID, chosenStage.ID, vid, nilIfBlankUser(ctx, tx, scope),
+		).Scan(&cardID); err != nil {
+			if strings.Contains(err.Error(), "board_asset_cards_board_id_vehicle_id_key") {
+				return friendly("Este ativo já está neste processo.")
+			}
+			return mapWriteError(err)
+		}
+		out, err = loadOneAssetCard(ctx, tx, board.Columns, cardID)
+		return err
 	})
+	return out, err
+}
+
+// DeleteBoardCard remove do processo um cartão de ativo sem O.S. ("asset:<id>").
+func (s *Service) DeleteBoardCard(ctx context.Context, scope kxdb.Scope, cardID string) error {
+	if strings.HasPrefix(cardID, "os:") || strings.HasPrefix(cardID, "nc:") {
+		return friendly("Só cartões de ativo sem O.S. saem do processo. A O.S. sai do quadro quando é concluída ou cancelada.")
+	}
+	assetID, ok := strings.CutPrefix(cardID, "asset:")
+	if !ok {
+		return ErrNotFound
+	}
+	id, err := parseID(assetID)
+	if err != nil {
+		return err
+	}
+	return s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `delete from board_asset_cards where id = $1::uuid`, id)
+		if err != nil {
+			return mapWriteError(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
+}
+
+// DetailBoardCardOS transforma um cartão de ativo ("asset:<id>") em uma O.S. corretiva real na
+// mesma etapa em que o cartão está (registrando a mudança de situação no histórico se a etapa não
+// for de abertura) e apaga o cartão de ativo, tudo na mesma transação.
+func (s *Service) DetailBoardCardOS(ctx context.Context, scope kxdb.Scope, cardID string) (BoardCard, error) {
+	assetID, ok := strings.CutPrefix(cardID, "asset:")
+	if !ok {
+		if strings.HasPrefix(cardID, "os:") || strings.HasPrefix(cardID, "nc:") {
+			return BoardCard{}, friendly("Este cartão já tem O.S. ou é uma não conformidade.")
+		}
+		return BoardCard{}, ErrNotFound
+	}
+	id, err := parseID(assetID)
 	if err != nil {
 		return BoardCard{}, err
 	}
 	var out BoardCard
 	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
-		if openStageID != "" {
-			if _, err := tx.Exec(ctx, `update service_orders set stage_id = $2::uuid where id = $1::uuid`, order.ID, openStageID); err != nil {
-				return err
+		boards, err := ensureBoards(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
+		var boardID, stageID, vehicleID, plate, unitID string
+		if err := tx.QueryRow(ctx, `
+			select a.board_id::text, a.stage_id::text, a.vehicle_id::text,
+			       v.plate, coalesce(v.unit_id::text, '')
+			  from board_asset_cards a
+			  join vehicles v on v.id = a.vehicle_id
+			 where a.id = $1::uuid
+			   for update of a`, id).Scan(&boardID, &stageID, &vehicleID, &plate, &unitID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
 			}
-			if _, err := tx.Exec(ctx, `update service_order_history set stage_id = $2::uuid where service_order_id = $1::uuid`, order.ID, openStageID); err != nil {
+			return mapWriteError(err)
+		}
+		bi, si, ok := stageInBoards(boards, stageID)
+		if !ok {
+			return friendly("Etapa inválida.")
+		}
+		targetCols := boards[bi].Columns
+		stage := targetCols[si]
+		if stage.Step == "completed" {
+			return friendly("Mova o cartão para uma etapa em aberto antes de detalhar a O.S.")
+		}
+		var openCode string
+		err = tx.QueryRow(ctx, `
+			select code from service_orders
+			 where vehicle_id = $1::uuid and step not in ('completed', 'cancelled')
+			 order by created_at, id limit 1`, vehicleID).Scan(&openCode)
+		if err == nil {
+			return friendly("Este ativo já tem a O.S. " + openCode + " em aberto.")
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
+			return mapWriteError(err)
+		}
+		var locked int
+		if err := tx.QueryRow(ctx, `select 1 from board_stages where id = $1::uuid for key share`, stage.ID).Scan(&locked); err != nil {
+			return friendly("Etapa inválida.")
+		}
+		openStageID := stage.ID
+		if stage.Step != "open" {
+			openStageID, _ = defaultStageFor(targetCols, "open")
+		}
+		slaHours, err := validateServiceOrderNumbers(0, 0, 0)
+		if err != nil {
+			return err
+		}
+		category := SoftCategoryTx(ctx, tx, "Geral")
+		var osID string
+		if err := tx.QueryRow(ctx, `
+			insert into service_orders
+			  (tenant_id, vehicle_id, unit_id, kind, category, title, sla_hours, origin, created_by, stage_id)
+			values ($1::uuid, $2::uuid, nullif($3,'')::uuid, 'corrective', $4, $5, $6, 'internal',
+			        (select x.id from users x where x.id = $7::uuid), nullif($8,'')::uuid)
+			returning id::text`,
+			scope.TenantID.String(), vehicleID, unitID, category, "Manutenção do ativo "+plate,
+			slaHours, scope.UserID.String(), openStageID,
+		).Scan(&osID); err != nil {
+			return mapWriteError(err)
+		}
+		if err := insertHistory(ctx, tx, scope, osID, "", "created", "", "open", "Aberta no site"); err != nil {
+			return err
+		}
+		if openStageID != "" {
+			if _, err := tx.Exec(ctx, `update service_order_history set stage_id = $2::uuid where service_order_id = $1::uuid`, osID, openStageID); err != nil {
 				return err
 			}
 		}
-		out, err = loadOneCard(ctx, tx, targetCols, order.ID)
+		ApplyCategoryRuleSafeTx(ctx, tx, scope, osID)
+		if err := emitWorkOrderEvent(ctx, tx, scope, "work_order.created", osID, vehicleID, map[string]any{"origin": "internal"}); err != nil {
+			return err
+		}
+		if stage.Step != "open" {
+			if _, err := s.advanceServiceOrderTx(ctx, tx, scope, osID, stage.Step, stage.ID); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ctx, `delete from board_asset_cards where id = $1::uuid`, id); err != nil {
+			return mapWriteError(err)
+		}
+		out, err = loadOneCard(ctx, tx, targetCols, osID)
 		return err
 	})
 	return out, err
+}
+
+// ---------------------------------------------------------------------------------
+// Ações em lote (Adicionar no processo, Mover e Remover do processo)
+
+const maxBoardBatchItems = 500
+
+type BoardAssetBatchSkipped struct {
+	VehicleID string `json:"vehicle_id"`
+	Plate     string `json:"plate"`
+	Reason    string `json:"reason"`
+}
+
+type BoardAssetBatchResult struct {
+	Added   int                      `json:"added"`
+	Skipped []BoardAssetBatchSkipped `json:"skipped"`
+}
+
+type BoardCardBatchFailed struct {
+	CardID string `json:"card_id"`
+	Title  string `json:"title"`
+	Reason string `json:"reason"`
+}
+
+type BoardCardMoveBatchResult struct {
+	Moved  int                    `json:"moved"`
+	Failed []BoardCardBatchFailed `json:"failed"`
+}
+
+type BoardCardRemoveBatchResult struct {
+	Removed int                    `json:"removed"`
+	Failed  []BoardCardBatchFailed `json:"failed"`
+}
+
+func batchReason(ctx context.Context, err error, notFoundMsg string) string {
+	var fe friendlyError
+	if errors.As(err, &fe) {
+		return fe.msg
+	}
+	if errors.Is(err, ErrNotFound) {
+		return notFoundMsg
+	}
+	if errors.Is(err, ErrValidation) {
+		return err.Error()
+	}
+	slog.ErrorContext(ctx, "ops: falha inesperada em lote do quadro", "err", err)
+	return "Não foi possível concluir. Tente de novo."
+}
+
+func (s *Service) lookupVehiclePlate(ctx context.Context, scope kxdb.Scope, rawID string) string {
+	vid, err := parseID(rawID)
+	if err != nil {
+		return ""
+	}
+	var plate string
+	_ = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `select plate from vehicles where id = $1::uuid`, vid).Scan(&plate)
+	})
+	return plate
+}
+
+func (s *Service) lookupCardTitle(ctx context.Context, scope kxdb.Scope, cardID string) string {
+	var title string
+	_ = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		switch {
+		case strings.HasPrefix(cardID, "asset:"):
+			id, err := parseID(strings.TrimPrefix(cardID, "asset:"))
+			if err != nil {
+				return nil
+			}
+			_ = tx.QueryRow(ctx, `
+				select coalesce(v.plate, '')
+				  from board_asset_cards a
+				  join vehicles v on v.id = a.vehicle_id
+				 where a.id = $1::uuid`, id).Scan(&title)
+		case strings.HasPrefix(cardID, "os:"):
+			id, err := parseID(strings.TrimPrefix(cardID, "os:"))
+			if err != nil {
+				return nil
+			}
+			_ = tx.QueryRow(ctx, `select coalesce(title, '') from service_orders where id = $1::uuid`, id).Scan(&title)
+		case strings.HasPrefix(cardID, "nc:"):
+			id, err := parseID(strings.TrimPrefix(cardID, "nc:"))
+			if err != nil {
+				return nil
+			}
+			var itemCode, itemLabel string
+			if err := tx.QueryRow(ctx, `
+				select coalesce(n.item_code, ''),
+				       coalesce(jsonb_path_query_first(tv.schema,
+				         '$.sections[*].items[*] ? (@.code == $code).label', jsonb_build_object('code', n.item_code)) #>> '{}', '')
+				  from nonconformities n
+				  left join checklists c on c.id = n.checklist_id
+				  left join checklist_template_versions tv on tv.id = c.template_version_id
+				 where n.id = $1::uuid`, id).Scan(&itemCode, &itemLabel); err == nil {
+				title = ncCardTitleFrom(itemLabel, itemCode)
+			}
+		}
+		return nil
+	})
+	return title
+}
+
+// AddBoardAssetsBatch adiciona até 500 ativos na etapa escolhida, cada um na sua transação.
+func (s *Service) AddBoardAssetsBatch(ctx context.Context, scope kxdb.Scope, vehicleIDs []string, stageID string) (BoardAssetBatchResult, error) {
+	out := BoardAssetBatchResult{Skipped: []BoardAssetBatchSkipped{}}
+	if len(vehicleIDs) > maxBoardBatchItems {
+		return out, friendly("Selecione no máximo 500.")
+	}
+	stageID = strings.TrimSpace(stageID)
+	if stageID == "" {
+		return out, friendly("Etapa inválida.")
+	}
+	var boardID string
+	if err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		boards, err := ensureBoards(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
+		bi, _, ok := stageInBoards(boards, stageID)
+		if !ok {
+			return ErrNotFound
+		}
+		if boards[bi].Kind == "preventive" {
+			return friendly("No quadro da preventiva os cartões vêm dos planos de preventiva.")
+		}
+		boardID = boards[bi].ID
+		return nil
+	}); err != nil {
+		return out, err
+	}
+	for _, rawVID := range vehicleIDs {
+		if _, err := s.AddBoardCard(ctx, scope, rawVID, boardID, stageID); err != nil {
+			out.Skipped = append(out.Skipped, BoardAssetBatchSkipped{
+				VehicleID: rawVID,
+				Plate:     s.lookupVehiclePlate(ctx, scope, rawVID),
+				Reason:    batchReason(ctx, err, "Ativo não encontrado."),
+			})
+			continue
+		}
+		out.Added++
+	}
+	return out, nil
+}
+
+// MoveBoardCardsBatch move até 500 cartões para a etapa escolhida, cada um na sua transação.
+func (s *Service) MoveBoardCardsBatch(ctx context.Context, scope kxdb.Scope, cardIDs []string, columnID string) (BoardCardMoveBatchResult, error) {
+	out := BoardCardMoveBatchResult{Failed: []BoardCardBatchFailed{}}
+	if len(cardIDs) > maxBoardBatchItems {
+		return out, friendly("Selecione no máximo 500.")
+	}
+	columnID = strings.TrimSpace(columnID)
+	if columnID == "" {
+		return out, friendly("Etapa inválida.")
+	}
+	if err := s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+		boards, err := ensureBoards(ctx, tx, scope)
+		if err != nil {
+			return err
+		}
+		if _, _, ok := stageInBoards(boards, columnID); !ok {
+			return ErrNotFound
+		}
+		return nil
+	}); err != nil {
+		return out, err
+	}
+	notFoundCount := 0
+	for _, cid := range cardIDs {
+		if _, err := s.MoveBoardCard(ctx, scope, cid, columnID); err != nil {
+			if errors.Is(err, ErrNotFound) {
+				notFoundCount++
+			}
+			out.Failed = append(out.Failed, BoardCardBatchFailed{
+				CardID: cid,
+				Title:  s.lookupCardTitle(ctx, scope, cid),
+				Reason: batchReason(ctx, err, "Cartão não encontrado."),
+			})
+			continue
+		}
+		out.Moved++
+	}
+	if len(cardIDs) > 0 && notFoundCount == len(cardIDs) {
+		return BoardCardMoveBatchResult{}, ErrNotFound
+	}
+	return out, nil
+}
+
+// RemoveBoardCardsBatch remove do processo até 500 cartões de ativo, cada um na sua transação.
+func (s *Service) RemoveBoardCardsBatch(ctx context.Context, scope kxdb.Scope, cardIDs []string) (BoardCardRemoveBatchResult, error) {
+	out := BoardCardRemoveBatchResult{Failed: []BoardCardBatchFailed{}}
+	if len(cardIDs) > maxBoardBatchItems {
+		return out, friendly("Selecione no máximo 500.")
+	}
+	notFoundCount := 0
+	for _, cid := range cardIDs {
+		if err := s.DeleteBoardCard(ctx, scope, cid); err != nil {
+			if errors.Is(err, ErrNotFound) {
+				notFoundCount++
+			}
+			out.Failed = append(out.Failed, BoardCardBatchFailed{
+				CardID: cid,
+				Title:  s.lookupCardTitle(ctx, scope, cid),
+				Reason: batchReason(ctx, err, "Cartão não encontrado."),
+			})
+			continue
+		}
+		out.Removed++
+	}
+	if len(cardIDs) > 0 && notFoundCount == len(cardIDs) {
+		return BoardCardRemoveBatchResult{}, ErrNotFound
+	}
+	return out, nil
 }

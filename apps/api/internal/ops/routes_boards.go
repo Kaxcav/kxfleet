@@ -33,8 +33,13 @@ func (a *API) registerBoardRoutes(r chi.Router) {
 	r.Delete("/boards/labels/{id}", a.deleteLabel)
 
 	r.Post("/boards/assets/search", a.searchBoardAssets)
+	r.Post("/boards/assets/add", a.addBoardAssetsBatch)
+	r.Post("/boards/cards/move-batch", a.moveBoardCardsBatch)
+	r.Post("/boards/cards/remove-batch", a.removeBoardCardsBatch)
 	r.Post("/boards/{boardId}/cards", a.addBoardCard)
 	r.Patch("/boards/{boardId}/cards/{cardId}", a.patchBoardCard)
+	r.Delete("/boards/{boardId}/cards/{cardId}", a.deleteBoardCard)
+	r.Post("/boards/{boardId}/cards/{cardId}/detail-os", a.detailBoardCardOS)
 	r.Post("/boards/{boardId}/cards/{cardId}/tasks", a.addCardTask)
 	r.Post("/boards/{boardId}/cards/{cardId}/tasks/{taskId}/toggle", a.toggleCardTask)
 	r.Delete("/boards/{boardId}/cards/{cardId}/tasks/{taskId}", a.deleteCardTask)
@@ -284,12 +289,13 @@ func (a *API) searchBoardAssets(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Q string `json:"q"`
+		Q       string `json:"q"`
+		BoardID string `json:"board_id"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	items, err := a.svc.SearchBoardAssets(r.Context(), p.Scope, in.Q)
+	items, err := a.svc.SearchBoardAssets(r.Context(), p.Scope, in.Q, in.BoardID)
 	if err != nil {
 		writeServiceError(w, err)
 		return
@@ -304,16 +310,101 @@ func (a *API) addBoardCard(w http.ResponseWriter, r *http.Request) {
 	}
 	var in struct {
 		VehicleID string `json:"vehicle_id"`
+		StageID   string `json:"stage_id"`
 	}
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	c, err := a.svc.AddBoardCard(r.Context(), p.Scope, in.VehicleID, chi.URLParam(r, "boardId"))
+	c, err := a.svc.AddBoardCard(r.Context(), p.Scope, in.VehicleID, chi.URLParam(r, "boardId"), in.StageID)
 	if err != nil {
 		writeServiceError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusCreated, c)
+}
+
+func (a *API) deleteBoardCard(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	if err := a.svc.DeleteBoardCard(r.Context(), p.Scope, chi.URLParam(r, "cardId")); err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (a *API) detailBoardCardOS(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	c, err := a.svc.DetailBoardCardOS(r.Context(), p.Scope, chi.URLParam(r, "cardId"))
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, c)
+}
+
+func (a *API) addBoardAssetsBatch(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		VehicleIDs []string `json:"vehicle_ids"`
+		StageID    string   `json:"stage_id"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.AddBoardAssetsBatch(r.Context(), p.Scope, in.VehicleIDs, in.StageID)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) moveBoardCardsBatch(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		CardIDs  []string `json:"card_ids"`
+		ColumnID string   `json:"column_id"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.MoveBoardCardsBatch(r.Context(), p.Scope, in.CardIDs, in.ColumnID)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *API) removeBoardCardsBatch(w http.ResponseWriter, r *http.Request) {
+	p, ok := opsPrincipal(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		CardIDs []string `json:"card_ids"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	out, err := a.svc.RemoveBoardCardsBatch(r.Context(), p.Scope, in.CardIDs)
+	if err != nil {
+		writeServiceError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (a *API) patchBoardCard(w http.ResponseWriter, r *http.Request) {

@@ -85,7 +85,7 @@ func isBoardAdminPath(path string) bool {
 		return true
 	}
 	rest, ok := strings.CutPrefix(path, "/boards/")
-	if !ok || rest == "" || rest == "labels" || strings.HasPrefix(rest, "labels/") || rest == "assets/search" {
+	if !ok || rest == "" || rest == "labels" || strings.HasPrefix(rest, "labels/") || strings.HasPrefix(rest, "assets/") || strings.HasPrefix(rest, "cards/") {
 		return false
 	}
 	if !strings.Contains(rest, "/") {

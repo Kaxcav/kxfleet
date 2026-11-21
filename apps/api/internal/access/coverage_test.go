@@ -184,4 +184,14 @@ func TestEveryOpsRouteIsClassified(t *testing.T) {
 		return nil
 	}))
 	require.Greater(t, n, 60)
+
+	for _, rt := range []struct{ method, path string }{
+		{http.MethodDelete, "/ops/boards/{boardId}/cards/{cardId}"},
+		{http.MethodPost, "/ops/boards/{boardId}/cards/{cardId}/detail-os"},
+		{http.MethodPost, "/ops/boards/assets/add"},
+		{http.MethodPost, "/ops/boards/cards/move-batch"},
+		{http.MethodPost, "/ops/boards/cards/remove-batch"},
+	} {
+		require.Equal(t, []string{access.KeyGestaoDiaria}, access.RuleForPath(rt.method, rt.path).All, "%s %s", rt.method, rt.path)
+	}
 }

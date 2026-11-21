@@ -341,6 +341,63 @@ func buildNCBoardCard(base KanbanCard, stages []BoardColumn, now time.Time) Boar
 	}
 }
 
+type assetCardRow struct {
+	ID             string
+	BoardID        string
+	StageID        string
+	VehicleID      string
+	VehiclePlate   string
+	Description    string
+	UnitID         string
+	UnitName       string
+	EnteredStageAt time.Time
+	CreatedAt      time.Time
+}
+
+// buildAssetBoardCard monta o cartão de um ativo no processo (sem O.S. aberta).
+func buildAssetBoardCard(row assetCardRow, stages []BoardColumn, now time.Time) BoardCard {
+	stageID := row.StageID
+	var step string
+	var limit *int
+	if i, ok := stageByID(stages, stageID); ok {
+		step = stages[i].Step
+		limit = stages[i].SLAMinutes
+	} else if len(stages) > 0 {
+		stageID = stages[0].ID
+		step = stages[0].Step
+		limit = stages[0].SLAMinutes
+	}
+	enteredStr := row.EnteredStageAt.UTC().Format(time.RFC3339)
+	createdStr := row.CreatedAt.UTC().Format(time.RFC3339)
+	return BoardCard{
+		KanbanCard: KanbanCard{
+			ID:             "asset:" + row.ID,
+			BoardID:        row.BoardID,
+			ColumnID:       stageID,
+			VehicleID:      row.VehicleID,
+			VehiclePlate:   row.VehiclePlate,
+			UnitID:         row.UnitID,
+			UnitName:       row.UnitName,
+			Title:          row.VehiclePlate,
+			Description:    row.Description,
+			Tags:           []string{},
+			Kind:           "asset",
+			Comments:       []KanbanComment{},
+			EnteredStageAt: enteredStr,
+			CreatedAt:      createdStr,
+		},
+		DueState:           "none",
+		SLAState:           slaState(step, row.EnteredStageAt, now, limit),
+		SLALimitMinutes:    limit,
+		TimeInStageMinutes: minutesBetween(row.EnteredStageAt, now),
+		TimeInProcessMin:   minutesBetween(row.CreatedAt, now),
+		LastMovedAt:        enteredStr,
+		Labels:             []BoardLabel{},
+		Tasks:              []BoardTask{},
+		enteredAt:          row.EnteredStageAt,
+	}
+}
+
 // ---------------------------------------------------------------------------------
 // Filtros e ordenação
 
@@ -386,7 +443,7 @@ func ParseBoardFilter(q url.Values) (BoardFilter, error) {
 	if f.Criticality != "" && !contains(criticalityValues, f.Criticality) {
 		return f, friendly("Criticidade inválida.")
 	}
-	if f.Kind != "" && f.Kind != "corrective" && f.Kind != "preventive" {
+	if f.Kind != "" && f.Kind != "corrective" && f.Kind != "preventive" && f.Kind != "asset" {
 		return f, friendly("Tipo inválido.")
 	}
 	return f, nil
