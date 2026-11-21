@@ -127,31 +127,31 @@ Testes: `ops/ligacoes_links_test.go`: hash e texto, validade, reemitir invalida 
 ## O que as telas precisam mudar por causa destas ligações
 
 Robôs (`apps/web/src/features/modulos/robos`, `robots-api.ts`):
-1. Declarar as três ações novas (`add_task`, `set_label`, `set_delivery`) com os campos acima; tipos do catálogo: `labels`, `stages`, `preventive_statuses`.
-2. Gatilho "Ordem de serviço mudou de etapa": oferecer a **etapa do quadro** (`config.stage_id`, lista `catalog.stages`) no lugar da situação; manter lendo `config.step` nos robôs antigos.
-3. Gatilho "Plano de preventiva": trocar `PREVENTIVE_STATUSES` (`proxima`/`vencida`) por `prevista`, `perto_de_vencer`, `vencida` (usar `catalog.preventive_statuses`). O servidor ainda aceita `proxima`.
-4. Excluir robô só aparece para o administrador (gestor recebe 403).
-5. `os_categories` do catálogo agora vem da configuração: usar como lista da ação `Adicionar card`.
+1. [x] Declarar as três ações novas (`add_task`, `set_label`, `set_delivery`) com os campos acima; tipos do catálogo: `labels`, `stages`, `preventive_statuses` (`apps/web/src/lib/ops/robots-api.ts`, `apps/web/src/features/modulos/robos/`).
+2. [x] Gatilho "Ordem de serviço mudou de etapa": oferecer a **etapa do quadro** (`config.stage_id`, lista `catalog.stages`) no lugar da situação; manter lendo `config.step` nos robôs antigos (`apps/web/src/features/modulos/robos/`).
+3. [x] Gatilho "Plano de preventiva": trocar `PREVENTIVE_STATUSES` (`proxima`/`vencida`) por `prevista`, `perto_de_vencer`, `vencida` (usar `catalog.preventive_statuses`). O servidor ainda aceita `proxima` (`apps/web/src/features/modulos/robos/`).
+4. [x] Excluir robô só aparece para o administrador (gestor recebe 403) (`apps/web/src/features/modulos/robos/`).
+5. [x] `os_categories` do catálogo agora vem da configuração: usar como lista da ação `Adicionar card` (`apps/web/src/features/modulos/robos/`).
 
 Quadro e preventiva:
-6. Criar/editar/mover/excluir **etapa** do quadro (menu da coluna) só para o administrador; gestor não vê essas ações (mover cartões, tarefas, etiquetas e comentários continuam).
-7. Editar/restaurar a **régua da preventiva** só para o administrador.
+6. [x] Criar/editar/mover/excluir **etapa** do quadro (menu da coluna) só para o administrador; gestor não vê essas ações (mover cartões, tarefas, etiquetas e comentários continuam) (`apps/web/src/features/modulos/quadro/quadro-logic.ts:300`, `quadro-coluna.tsx:48`).
+7. [x] Editar/restaurar a **régua da preventiva** só para o administrador (`apps/web/src/features/modulos/preventiva/ruler-panel.tsx:42-44,81-93`).
 
 O.S. e oficina:
-8. Formulário de apontamento e criação de O.S.: trocar o texto livre da categoria pela lista da configuração (`GET /ops/setup/service-orders/categories?active=1`); tratar o erro "Categoria inválida...".
-9. Detalhe da O.S.: rótulos dos tipos de histórico `responsible_assigned`, `executor_assigned`, `auction_opened`, `auction_accepted` (vindos da configuração) e o botão "Aceitar" do leilão quando `can_accept`.
+8. [x] Formulário de apontamento e criação de O.S.: trocar o texto livre da categoria pela lista da configuração (`GET /ops/setup/service-orders/categories?active=1`); tratar o erro "Categoria inválida..." (`apps/web/src/lib/ops/setup-api.ts:87`, `apps/web/src/features/modulos/os/os-data.ts:54`, `os-logic.ts:593`, `os-detail.tsx:320,335,353`, `os-form-dialog.tsx:59,119,311,326`).
+9. [x] Detalhe da O.S.: rótulos dos tipos de histórico `responsible_assigned`, `executor_assigned`, `auction_opened`, `auction_accepted` (vindos da configuração) e o botão "Aceitar" do leilão quando `can_accept` (`apps/web/src/features/modulos/os/os-workshop-logic.ts:293-296,307`, `os-logic.ts:598-604`, `os-detail.tsx:133,176-199`).
 
 Almoxarifado:
-10. Mostrar `asset_info` (até duas informações do ativo) junto do número da O.S. no cartão e no pedido de peça; lista vazia = não mostrar nada.
+10. [x] Mostrar `asset_info` (até duas informações do ativo) junto do número da O.S. no cartão e no pedido de peça; lista vazia = não mostrar nada (`apps/web/src/lib/ops/stock-api.ts:31,46`, `apps/web/src/features/modulos/almoxarifado/stock-logic.ts:56-62`, `kanban-tab.tsx:45`, `request-dialog.tsx:83`).
 
 Aquisição (a frente deve fazer; eu não editei `aquisicoes.go` nem a tela):
-11. **Orçamento**: `external_token` na listagem vem vazio; mostrar o link completo só na resposta de criar o orçamento (guardar na tela só enquanto aberta). Para ver a situação use `GET /ops/budgets/{id}/link`; para um link novo, `POST /ops/budgets/{id}/reissue-link` (confirmar antes: o link anterior deixa de abrir). Caminho do site: `/orcamento-aprovacao/<token>`.
-12. **Convite de cotação**: `token` na listagem vem vazio, mesma lógica: mostrar só na resposta de criar; `GET/POST /ops/acquisition-invites/{id}/link|reissue-link`; caminho do site `/cotacao-externa/<token>`. O convite agora vence em 30 dias: mostrar `expires_at` e o estado "vencido".
-13. Parar de usar `external_supplier_token` da aquisição.
+11. [x] **Orçamento**: `external_token` na listagem vem vazio; mostrar o link completo só na resposta de criar o orçamento (guardar na tela só enquanto aberta). Para ver a situação use `GET /ops/budgets/{id}/link`; para um link novo, `POST /ops/budgets/{id}/reissue-link` (confirmar antes: o link anterior deixa de abrir). Caminho do site: `/orcamento-aprovacao/<token>` (`apps/web/src/lib/ops/acquisition-api.ts:266-268`, `apps/web/src/features/modulos/aquisicao/acquisition-logic.ts:79-154`, `workshop-budgets.tsx:52-66,80-101,122-160,264`).
+12. [x] **Convite de cotação**: `token` na listagem vem vazio, mesma lógica: mostrar só na resposta de criar; `GET/POST /ops/acquisition-invites/{id}/link|reissue-link`; caminho do site `/cotacao-externa/<token>`. O convite agora vence em 30 dias: mostrar `expires_at` e o estado "vencido" (`apps/web/src/lib/ops/acquisition-api.ts:261-263`, `apps/web/src/features/modulos/aquisicao/acquisition-logic.ts:156-199`, `prep-section.tsx:55-126`).
+13. [x] Parar de usar `external_supplier_token` da aquisição (`apps/web/src/lib/ops/acquisition-api.ts`, `apps/web/src/features/modulos/aquisicao/`).
 
 Ativo e páginas públicas:
-14. Ficha do ativo: ação "Trocar QR" (com confirmação: "o adesivo impresso deixa de funcionar") chamando `POST /ops/vehicles/{id}/qr/rotate` e mostrando o código novo para reimpressão.
-15. Linha do tempo pública (`features/public/portal-utils.ts`, `ext-portal-page.tsx`): não precisa mudar para continuar funcionando (o texto de reserva "O.S. aberta para este ativo." e "Não conformidade registrada neste ativo." já cobre `detail` vazio). Efeitos visíveis: some o título da O.S., a não conformidade aparece como "Não conformidade: Registrada" e some o selo de gravidade (o `outcome` agora é o status da não conformidade, que `SEVERITY_LABELS` não mapeia).
+14. [x] Ficha do ativo: ação "Trocar QR" (com confirmação: "o adesivo impresso deixa de funcionar") e mostrando o código novo para reimpressão (`apps/web/src/features/veiculos/vehicle-qr-rotate.ts:30-143`, `vehicle-qr-dialog.tsx:51-169`, `veiculo-detail-page.tsx:55-65,75,110-128`).
+15. [x] Linha do tempo pública (`features/public/portal-utils.ts`, `ext-portal-page.tsx`): a não conformidade aparece como "Não conformidade: Registrada" e `outcome` mapeia a situação da não conformidade em português (`NC_STATUS_LABELS` em `apps/web/src/features/public/portal-utils.ts`, testado em `portal-utils.test.ts`).
 
 ## Arquivos de outras áreas que toquei (mínimo)
 

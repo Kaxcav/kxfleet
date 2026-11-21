@@ -37,13 +37,26 @@ describe("histórico público do ativo", () => {
   it("traduz os eventos reais e ordena do mais recente para o mais antigo", () => {
     const items = normalizeTimeline({
       events: [
-        { at: "2026-05-01T10:00:00Z", kind: "service_order", label: "OS-12", detail: "Troca de pastilhas", outcome: "waiting_parts" },
-        { at: "2026-05-03T10:00:00Z", kind: "nonconformity", label: "freio_servico", detail: "", outcome: "critical" },
+        { at: "2026-05-01T10:00:00Z", kind: "service_order", label: "OS-12", detail: "", outcome: "waiting_parts" },
+        { at: "2026-05-03T10:00:00Z", kind: "nonconformity", label: "registrada", detail: "", outcome: "open" },
       ],
     });
     expect(items).toHaveLength(2);
-    expect(items[0]).toMatchObject({ title: "Não conformidade: Freio servico", outcome: "Crítica", description: "Não conformidade registrada neste ativo." });
-    expect(items[1]).toMatchObject({ title: "Ordem de Serviço (O.S.) OS-12", outcome: "Aguardando peças", description: "Troca de pastilhas" });
+    expect(items[0]).toMatchObject({ title: "Não conformidade: Registrada", outcome: "Aberta", description: "Não conformidade registrada neste ativo." });
+    expect(items[1]).toMatchObject({ title: "Ordem de Serviço (O.S.) OS-12", outcome: "Aguardando peças", description: "O.S. aberta para este ativo." });
+  });
+  it("traduz todas as situações da não conformidade em português e não exibe gravidade como situação", () => {
+    const items = normalizeTimeline({
+      events: [
+        { at: "2026-05-01T10:00:00Z", kind: "nonconformity", label: "registrada", detail: "", outcome: "open" },
+        { at: "2026-05-02T10:00:00Z", kind: "nonconformity", label: "registrada", detail: "", outcome: "in_progress" },
+        { at: "2026-05-03T10:00:00Z", kind: "nonconformity", label: "registrada", detail: "", outcome: "resolved" },
+        { at: "2026-05-04T10:00:00Z", kind: "nonconformity", label: "registrada", detail: "", outcome: "dismissed" },
+        { at: "2026-05-05T10:00:00Z", kind: "nonconformity", label: "registrada", detail: "", outcome: "critical" },
+      ],
+    });
+    expect(items.map((item) => item.outcome)).toEqual(["", "Descartada", "Resolvida", "Em andamento", "Aberta"]);
+    expect(items.every((item) => item.title === "Não conformidade: Registrada")).toBe(true);
   });
 });
 

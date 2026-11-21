@@ -5,7 +5,7 @@
 import type { ExternalPortalPayload } from "../../lib/ops-api";
 import { ApiError } from "../../lib/api";
 import { errorKind, friendlyError } from "../shared/errors";
-import { humanizeCode, SEVERITY_LABELS } from "../shared/labels";
+import { humanizeCode } from "../shared/labels";
 
 export type PortalScope = ExternalPortalPayload["scope"];
 
@@ -24,6 +24,15 @@ export const OS_STEP_LABELS: Record<string, string> = {
   waiting_parts: "Aguardando peças",
   waiting_approval: "Aguardando aprovação",
   completed: "Concluída",
+  cancelled: "Cancelada",
+};
+
+/** Situações da não conformidade na linha do tempo pública do ativo. */
+export const NC_STATUS_LABELS: Record<string, string> = {
+  open: "Aberta",
+  in_progress: "Em andamento",
+  resolved: "Resolvida",
+  dismissed: "Descartada",
 };
 
 export const BUDGET_STATUS_LABELS: Record<string, string> = {
@@ -64,7 +73,7 @@ export interface TimelineItem {
   title: string;
   description: string;
   occurred_at: string;
-  /** Situação ou gravidade em português (pode ficar vazio). */
+  /** Situação em português (pode ficar vazio). */
   outcome: string;
 }
 
@@ -98,7 +107,7 @@ export function normalizeTimeline(data: Record<string, unknown>): TimelineItem[]
       title: isOrder ? `Ordem de Serviço (O.S.) ${label}` : isNc ? `Não conformidade: ${humanizeCode(label)}` : label,
       description: str(value, "detail") || str(value, "description") || (isOrder ? "O.S. aberta para este ativo." : isNc ? "Não conformidade registrada neste ativo." : ""),
       occurred_at: at,
-      outcome: isOrder ? (OS_STEP_LABELS[outcomeCode] ?? "") : isNc ? (SEVERITY_LABELS[outcomeCode as keyof typeof SEVERITY_LABELS] ?? "") : "",
+      outcome: isOrder ? (OS_STEP_LABELS[outcomeCode] ?? "") : isNc ? (NC_STATUS_LABELS[outcomeCode] ?? "") : "",
     });
   });
   return items.sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));

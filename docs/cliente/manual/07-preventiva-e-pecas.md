@@ -30,7 +30,7 @@ Para ajustar os limites da régua da sua empresa na aba **Frota** (exclusivo par
 4. Clique em **Salvar régua** para recalcular imediatamente a situação da frota.
 5. Se quiser voltar aos números originais do sistema (5.000 km / 1.500 km e 45 dias / 15 dias), clique em **Restaurar padrão** e confirme na janela **Restaurar a régua padrão?** clicando em **Restaurar padrão**.
 
-> **Atenção.** Os botões **Salvar régua** e **Restaurar padrão** aparecem habilitados na tela para o perfil gestor, mas somente o perfil administrador tem permissão para gravar alterações na régua.
+> **Atenção.** Os campos da régua e os botões **Salvar régua** e **Restaurar padrão** ficam habilitados apenas para o perfil administrador; os demais perfis visualizam os limites com o aviso `Só o administrador da empresa pode mudar a régua. Você pode ver os limites.`.
 
 ### Planos de preventiva
 
