@@ -2,7 +2,10 @@ import { CryptoDigestAlgorithm, digest } from "expo-crypto";
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
+import { Image } from "react-native";
 import { v7 as uuidv7 } from "uuid";
+
+import { IMAGE_QUALITY_RETRY, planImageCompression } from "./binary";
 
 import { normalizeUri, type MediaFileOnDisk } from "../features/rascunho/descartar";
 import { acceptedContentTypes, attachmentFormatMessage, checkMediaFile, contentTypeFromFile, extensionFor, isImageType, MAX_IMAGE_BYTES } from "../features/vistoria/media";
@@ -49,6 +52,13 @@ export async function captureLocalFile(item: Pick<TemplateItem, "code" | "type" 
   };
 }
 
+/** Largura e altura da imagem (ausentes se o sistema não conseguir ler: aí não redimensiona, só recomprime). */
+function imageSize(uri: string): Promise<{ width?: number; height?: number }> {
+  return new Promise((resolve) => {
+    Image.getSize(uri, (width, height) => resolve({ width, height }), () => resolve({}));
+  });
+}
+
 /** Abre o seletor de arquivos (documentos da SPEC onda 3 E ou imagem). Devolve undefined se o usuário cancelar. */
 export async function pickAttachment(item: Pick<TemplateItem, "code" | "type" | "label">): Promise<CapturedPhoto | undefined> {
   const result = await DocumentPicker.getDocumentAsync({
@@ -61,11 +71,21 @@ export async function pickAttachment(item: Pick<TemplateItem, "code" | "type" | 
   if (!asset) return undefined;
   let contentType = contentTypeFromFile(asset.mimeType, asset.name);
   let uri = asset.uri;
-  // PNG não é aceito como anexo; imagens maiores que 2 MiB são recomprimidas antes de checar o limite.
-  if (contentType && isImageType(contentType) && (contentType === "image/png" || (asset.size ?? localFileSize(uri)) > MAX_IMAGE_BYTES)) {
-    const converted = await manipulateAsync(uri, [], { compress: 0.7, format: SaveFormat.JPEG });
-    uri = converted.uri;
-    contentType = "image/jpeg";
+  // PNG não é aceito como anexo. Imagem grande (lado maior > 1600 px ou > 700 KB) é redimensionada e recomprimida
+  // antes de checar o limite, para não mandar foto de vários MB; se ainda passar de 2 MiB, tenta com menos qualidade.
+  if (contentType && isImageType(contentType)) {
+    const bytes = asset.size ?? localFileSize(uri);
+    const size = await imageSize(uri);
+    const plan = planImageCompression({ ...size, bytes, isPng: contentType === "image/png" });
+    if (plan.recompress) {
+      const actions = plan.resize ? [{ resize: plan.resize }] : [];
+      let converted = await manipulateAsync(uri, actions, { compress: plan.compress, format: SaveFormat.JPEG });
+      if (localFileSize(converted.uri) > MAX_IMAGE_BYTES) {
+        converted = await manipulateAsync(uri, actions, { compress: IMAGE_QUALITY_RETRY, format: SaveFormat.JPEG });
+      }
+      uri = converted.uri;
+      contentType = "image/jpeg";
+    }
   }
   if (!contentType || !acceptedContentTypes(item).includes(contentType)) throw new Error(attachmentFormatMessage(asset.name));
   return captureLocalFile(item, { uri, contentType, fileName: asset.name });

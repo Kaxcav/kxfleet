@@ -145,7 +145,9 @@ CREATE TABLE IF NOT EXISTS photo_queue (
   PRIMARY KEY(owner_user_id, owner_tenant_id, id)
 );
 CREATE INDEX IF NOT EXISTS idx_photo_queue_scope_pending ON photo_queue(owner_user_id, owner_tenant_id, status, checklist_id);
-PRAGMA user_version = 2;
+CREATE INDEX IF NOT EXISTS idx_outbox_scope_batch ON outbox(owner_user_id, owner_tenant_id, client_batch_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_photo_queue_scope_checklist ON photo_queue(owner_user_id, owner_tenant_id, checklist_id);
+PRAGMA user_version = 3;
 `;
 
 let database: SqliteDatabase | undefined;
@@ -184,11 +186,21 @@ export function reconcileDatabase(): void {
   db.withTransactionSync(() => {
     db.runSync("UPDATE outbox SET status = 'queued', updated_at = ? WHERE status = 'syncing'", timestamp);
     db.runSync("UPDATE photo_queue SET status = CASE WHEN object_key IS NOT NULL THEN 'presigned' ELSE 'queued' END WHERE status = 'uploading'");
-    const rows = db.getAllSync<OutboxRow>("SELECT * FROM outbox");
+    // Só as colunas que a conciliação usa (sem o payload do envio) e só reescreve o rascunho que mudou:
+    // com centenas de checklists enviados, o início deixa de ler e regravar todos eles.
+    const rows = db.getAllSync<OutboxRow>(
+      "SELECT owner_user_id, owner_tenant_id, client_id, status, server_id, error_code, error_message FROM outbox",
+    );
     for (const row of rows) {
       const scope = { userId: row.owner_user_id, tenantId: row.owner_tenant_id, deviceId: "" };
       const draft = readDraft(db, row.client_id, scope);
       if (!draft) continue;
+      if (
+        draft.status === row.status
+        && draft.serverId === (row.server_id ?? undefined)
+        && draft.rejectionCode === (row.error_code ?? undefined)
+        && draft.rejectionMessage === (row.error_message ?? undefined)
+      ) continue;
       writeDraft(db, {
         ...draft,
         status: row.status,
@@ -473,11 +485,24 @@ function enqueueInTransaction(db: SqliteDatabase, draft: InspectionDraft, entry:
   writeDraft(db, queuedDraft, scope);
 }
 
+const queueListeners = new Set<() => void>();
+/** Avisa quando entra checklist novo na fila de envio (o agendador tenta enviar sem esperar). Devolve a função que cancela. */
+export function onQueueChange(listener: () => void): () => void {
+  queueListeners.add(listener);
+  return () => { queueListeners.delete(listener); };
+}
+function notifyQueueChange(): void {
+  for (const listener of queueListeners) {
+    try { listener(); } catch { /* um ouvinte com defeito não pode atrapalhar a gravação */ }
+  }
+}
+
 export async function enqueueInspection(draft: InspectionDraft, entry: OutboxEntry, scope: DataScope = requireScope()): Promise<void> {
   assertDraftScope(draft, scope);
   if (draft.id !== entry.clientId) throw new Error("Outbox e rascunho possuem identificadores diferentes.");
   const db = getDatabase();
   db.withTransactionSync(() => enqueueInTransaction(db, draft, entry, scope));
+  notifyQueueChange();
 }
 
 /**
@@ -493,6 +518,7 @@ export async function enqueueInspections(items: readonly { draft: InspectionDraf
   db.withTransactionSync(() => {
     for (const { draft, entry } of items) enqueueInTransaction(db, draft, entry, scope);
   });
+  notifyQueueChange();
 }
 
 export async function claimOutboxBatch(limit: number, now: number, scope: DataScope = requireScope()): Promise<OutboxEntry[]> {
@@ -605,19 +631,18 @@ export async function getOutboxEntry(clientId: string, scope: DataScope = requir
 
 export async function countPending(scope: DataScope = requireScope()): Promise<{ checklists: number; photos: number; attention: number }> {
   const db = getDatabase();
-  const checklists = db.getFirstSync<{ count: number }>(
-    `SELECT COUNT(*) AS count FROM outbox WHERE ${SCOPE_WHERE} AND status IN ('queued', 'syncing', 'failed')`,
+  // Uma leitura só na fila de envio (antes eram duas), contando pelo índice de status.
+  const outbox = db.getFirstSync<{ checklists: number | null; attention: number | null }>(
+    `SELECT SUM(CASE WHEN status IN ('queued', 'syncing', 'failed') THEN 1 ELSE 0 END) AS checklists,
+            SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) AS attention
+     FROM outbox WHERE ${SCOPE_WHERE} AND status IN ('queued', 'syncing', 'failed', 'rejected')`,
     ...scoped(scope),
-  )?.count ?? 0;
+  );
   const photos = db.getFirstSync<{ count: number }>(
     `SELECT COUNT(*) AS count FROM photo_queue WHERE ${SCOPE_WHERE} AND status != 'uploaded'`,
     ...scoped(scope),
   )?.count ?? 0;
-  const attention = db.getFirstSync<{ count: number }>(
-    `SELECT COUNT(*) AS count FROM outbox WHERE ${SCOPE_WHERE} AND status = 'rejected'`,
-    ...scoped(scope),
-  )?.count ?? 0;
-  return { checklists, photos, attention };
+  return { checklists: outbox?.checklists ?? 0, photos, attention: outbox?.attention ?? 0 };
 }
 
 interface PhotoRow {

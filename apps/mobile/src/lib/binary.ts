@@ -32,3 +32,32 @@ export async function sha256Bytes(bytes: Uint8Array): Promise<string> {
   const hashed = new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, buffer));
   return Array.from(hashed, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+
+/** Lado maior da foto enviada: 1600 px deixa texto e placa legíveis sem mandar arquivo de vários MB. */
+export const IMAGE_LONG_EDGE_PX = 1600;
+export const IMAGE_QUALITY = 0.8;
+/** Qualidade da segunda tentativa, só quando a primeira ainda passou do limite do servidor. */
+export const IMAGE_QUALITY_RETRY = 0.55;
+/** Imagem acima disto é recomprimida mesmo estando dentro do limite do servidor (2 MiB). */
+export const IMAGE_RECOMPRESS_ABOVE_BYTES = 700 * 1024;
+
+export interface ImageCompressionPlan {
+  recompress: boolean;
+  resize?: { width: number } | { height: number };
+  compress: number;
+}
+
+/** Decide se a imagem escolhida precisa ser redimensionada/recomprimida antes de entrar na fila de envio. */
+export function planImageCompression(input: { width?: number; height?: number; bytes: number; isPng: boolean }): ImageCompressionPlan {
+  const { width, height, bytes, isPng } = input;
+  const longest = Math.max(width ?? 0, height ?? 0);
+  const tooBig = longest > IMAGE_LONG_EDGE_PX;
+  const resize = tooBig && width !== undefined && height !== undefined
+    ? (width >= height ? { width: IMAGE_LONG_EDGE_PX } : { height: IMAGE_LONG_EDGE_PX })
+    : undefined;
+  return {
+    recompress: isPng || tooBig || bytes > IMAGE_RECOMPRESS_ABOVE_BYTES,
+    ...(resize ? { resize } : {}),
+    compress: IMAGE_QUALITY,
+  };
+}
