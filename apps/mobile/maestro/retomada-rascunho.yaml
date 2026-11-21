@@ -44,7 +44,7 @@ env:
           index: 0
 - tapOn:
     id: next-section
-- assertVisible: Parte 3
+- assertVisible: "Parte 3 de .*"
 - killApp
 - launchApp
 - inputText:
@@ -56,4 +56,4 @@ env:
     visible: Continuar
     timeout: 30000
 - tapOn: Continuar
-- assertVisible: Parte 3
+- assertVisible: "Parte 3 de .*"
