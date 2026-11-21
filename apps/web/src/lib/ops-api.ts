@@ -578,6 +578,12 @@ export interface DriverRecord {
   status: "active" | "blocked" | "inactive";
   score: number;
   inspections_count: number;
+  /** Ficha do condutor (o RG só volta mascarado). Condutor antigo pode vir sem e-mail. */
+  email?: string;
+  whatsapp?: string;
+  rg_masked?: string;
+  address?: string;
+  address_complement?: string;
 }
 
 export interface CustomFieldDef {

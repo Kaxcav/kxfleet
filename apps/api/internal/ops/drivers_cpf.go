@@ -6,7 +6,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"net/mail"
 	"strings"
+	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -19,6 +21,8 @@ const (
 	msgDuplicateDriverCPF  = "Já existe um condutor com este CPF."
 	msgDuplicateDriverName = "Já existe um condutor com este nome."
 	msgDriverInUse         = "Este condutor possui registros vinculados e não pode ser excluído."
+	msgDriverEmail         = "Informe o e-mail do condutor, como nome@empresa.com.br."
+	msgDriverRG            = "RG inválido. Digite o número completo, como 00.000.000-0."
 )
 
 var validCNHCategories = map[string]bool{
@@ -47,6 +51,71 @@ type DriverInput struct {
 	Phone        string `json:"phone"`
 	Status       string `json:"status"`
 	Score        int    `json:"score"`
+	// Ficha do condutor (migração 0110). O RG completo só entra por aqui e nunca volta nas respostas.
+	Email             string `json:"email"`
+	Whatsapp          string `json:"whatsapp"`
+	RG                string `json:"rg"`
+	Address           string `json:"address"`
+	AddressComplement string `json:"address_complement"`
+}
+
+// ValidateDriverEmail confere o e-mail do condutor (obrigatório) e devolve o endereço limpo.
+func ValidateDriverEmail(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" || len(s) > 254 {
+		return "", friendly(msgDriverEmail)
+	}
+	addr, err := mail.ParseAddress(s)
+	if err != nil || addr.Address != s {
+		return "", friendly(msgDriverEmail)
+	}
+	at := strings.LastIndex(s, "@")
+	domain := s[at+1:]
+	if at < 1 || !strings.Contains(domain, ".") || strings.HasPrefix(domain, ".") || strings.HasSuffix(domain, ".") {
+		return "", friendly(msgDriverEmail)
+	}
+	return s, nil
+}
+
+// NormalizeDriverRG confere o RG e devolve a máscara guardada no banco: só os 2 últimos
+// caracteres (letras ou números) ficam à mostra; o restante vira "*". Pontos, traços e espaços
+// são mantidos. O número inteiro nunca é gravado. Vazio devolve vazio.
+func NormalizeDriverRG(raw string) (string, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return "", nil
+	}
+	isAlnum := func(r rune) bool {
+		return (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+	}
+	total := 0
+	for _, r := range s {
+		switch {
+		case isAlnum(r):
+			total++
+		case r == '.' || r == '-' || r == ' ' || r == '/':
+		default:
+			return "", friendly(msgDriverRG)
+		}
+	}
+	if total < 5 || total > 14 {
+		return "", friendly(msgDriverRG)
+	}
+	var b strings.Builder
+	seen := 0
+	for _, r := range s {
+		if !isAlnum(r) {
+			b.WriteRune(r)
+			continue
+		}
+		seen++
+		if seen > total-2 {
+			b.WriteRune(unicode.ToUpper(r))
+		} else {
+			b.WriteByte('*')
+		}
+	}
+	return b.String(), nil
 }
 
 // NormalizeDriverCPF valida o CPF completo e devolve os 11 dígitos limpos (só para o hash)
@@ -103,17 +172,22 @@ func mapDriverWriteError(err error) error {
 	}
 }
 
-func cleanDriverInput(in DriverInput, requireCPF bool) (clean DriverInput, cpfDigits, cpfMasked string, hasCPF bool, err error) {
+func cleanDriverInput(in DriverInput, requireCPF bool) (clean DriverInput, cpfDigits, cpfMasked, rgMasked string, hasCPF bool, err error) {
 	clean.Name = strings.TrimSpace(in.Name)
 	if clean.Name == "" {
-		return DriverInput{}, "", "", false, friendly("Informe o nome do condutor.")
+		return DriverInput{}, "", "", "", false, friendly("Informe o nome do condutor.")
+	}
+
+	clean.Email, err = ValidateDriverEmail(in.Email)
+	if err != nil {
+		return DriverInput{}, "", "", "", false, err
 	}
 
 	cpfRaw := strings.TrimSpace(in.CPF)
 	if cpfRaw != "" || requireCPF {
 		cpfDigits, cpfMasked, err = NormalizeDriverCPF(cpfRaw)
 		if err != nil {
-			return DriverInput{}, "", "", false, err
+			return DriverInput{}, "", "", "", false, err
 		}
 		hasCPF = true
 	}
@@ -121,23 +195,37 @@ func cleanDriverInput(in DriverInput, requireCPF bool) (clean DriverInput, cpfDi
 	clean.CNHNumber = strings.TrimSpace(in.CNHNumber)
 	clean.CNHCategory = strings.ToUpper(strings.TrimSpace(in.CNHCategory))
 	if !validCNHCategories[clean.CNHCategory] {
-		return DriverInput{}, "", "", false, friendly("Categoria da CNH inválida.")
+		return DriverInput{}, "", "", "", false, friendly("Categoria da CNH inválida.")
 	}
 
 	cnhExpiresAt, ok := parseDate(in.CNHExpiresAt)
 	if !ok {
-		return DriverInput{}, "", "", false, friendly("Validade da CNH inválida.")
+		return DriverInput{}, "", "", "", false, friendly("Validade da CNH inválida.")
 	}
 	clean.CNHExpiresAt = cnhExpiresAt
 
 	clean.UnitID = strings.TrimSpace(in.UnitID)
 	if clean.UnitID != "" {
 		if _, parseErr := uuid.Parse(clean.UnitID); parseErr != nil {
-			return DriverInput{}, "", "", false, friendly("Filial inválida.")
+			return DriverInput{}, "", "", "", false, friendly("Filial inválida.")
 		}
 	}
 
-	clean.Phone = strings.TrimSpace(in.Phone)
+	if clean.Phone, err = cleanText(in.Phone, "o celular", 40, false); err != nil {
+		return DriverInput{}, "", "", "", false, err
+	}
+	if clean.Whatsapp, err = cleanText(in.Whatsapp, "o WhatsApp", 40, false); err != nil {
+		return DriverInput{}, "", "", "", false, err
+	}
+	if clean.Address, err = cleanText(in.Address, "o endereço", 300, false); err != nil {
+		return DriverInput{}, "", "", "", false, err
+	}
+	if clean.AddressComplement, err = cleanText(in.AddressComplement, "o complemento", 120, false); err != nil {
+		return DriverInput{}, "", "", "", false, err
+	}
+	if rgMasked, err = NormalizeDriverRG(in.RG); err != nil {
+		return DriverInput{}, "", "", "", false, err
+	}
 
 	switch strings.ToLower(strings.TrimSpace(in.Status)) {
 	case "", "active", "ativo":
@@ -147,14 +235,14 @@ func cleanDriverInput(in DriverInput, requireCPF bool) (clean DriverInput, cpfDi
 	case "blocked", "bloqueado":
 		clean.Status = "blocked"
 	default:
-		return DriverInput{}, "", "", false, friendly("Situação do condutor inválida.")
+		return DriverInput{}, "", "", "", false, friendly("Situação do condutor inválida.")
 	}
 
 	clean.Score = in.Score
 	if clean.Score <= 0 || clean.Score > 100 {
 		clean.Score = 100
 	}
-	return clean, cpfDigits, cpfMasked, hasCPF, nil
+	return clean, cpfDigits, cpfMasked, rgMasked, hasCPF, nil
 }
 
 func checkDriverUnitTx(ctx context.Context, tx pgx.Tx, unitID string) error {
@@ -174,7 +262,7 @@ func checkDriverUnitTx(ctx context.Context, tx pgx.Tx, unitID string) error {
 // CreateDriverWithCPF valida o CPF completo, recusa duplicidade na mesma empresa
 // e grava apenas cpf_masked e cpf_hash.
 func (s *Service) CreateDriverWithCPF(ctx context.Context, scope kxdb.Scope, in DriverInput) (DriverRecord, error) {
-	clean, cpfDigits, cpfMasked, _, err := cleanDriverInput(in, true)
+	clean, cpfDigits, cpfMasked, rgMasked, _, err := cleanDriverInput(in, true)
 	if err != nil {
 		return DriverRecord{}, err
 	}
@@ -188,11 +276,14 @@ func (s *Service) CreateDriverWithCPF(ctx context.Context, scope kxdb.Scope, in 
 		var id string
 		err := tx.QueryRow(ctx, `
 		  insert into drivers
-		    (tenant_id, name, cpf_masked, cpf_hash, cnh_number, cnh_category, cnh_expires_at, unit_id, phone, status, score)
-		  values ($1::uuid, $2, $3, $4, $5, $6, nullif($7,'')::date, nullif($8,'')::uuid, $9, $10, $11)
+		    (tenant_id, name, cpf_masked, cpf_hash, cnh_number, cnh_category, cnh_expires_at, unit_id, phone, status, score,
+		     email, whatsapp, rg_masked, address, address_complement)
+		  values ($1::uuid, $2, $3, $4, $5, $6, nullif($7,'')::date, nullif($8,'')::uuid, $9, $10, $11,
+		     $12, $13, $14, $15, $16)
 		  returning id::text`,
 			scope.TenantID.String(), clean.Name, cpfMasked, cpfHash, clean.CNHNumber, clean.CNHCategory,
 			clean.CNHExpiresAt, clean.UnitID, clean.Phone, clean.Status, clean.Score,
+			clean.Email, clean.Whatsapp, rgMasked, clean.Address, clean.AddressComplement,
 		).Scan(&id)
 		if err != nil {
 			return mapDriverWriteError(err)
@@ -214,7 +305,7 @@ func (s *Service) UpdateDriver(ctx context.Context, scope kxdb.Scope, id string,
 	if err != nil {
 		return DriverRecord{}, err
 	}
-	clean, cpfDigits, cpfMasked, hasCPF, err := cleanDriverInput(in, false)
+	clean, cpfDigits, cpfMasked, rgMasked, hasCPF, err := cleanDriverInput(in, false)
 	if err != nil {
 		return DriverRecord{}, err
 	}
@@ -235,40 +326,29 @@ func (s *Service) UpdateDriver(ctx context.Context, scope kxdb.Scope, id string,
 		if err := checkDriverUnitTx(ctx, tx, clean.UnitID); err != nil {
 			return err
 		}
-		var execErr error
-		if hasCPF {
-			_, execErr = tx.Exec(ctx, `
-			  update drivers
-			     set name = $2,
-			         cpf_masked = $3,
-			         cpf_hash = $4,
-			         cnh_number = $5,
-			         cnh_category = $6,
-			         cnh_expires_at = nullif($7,'')::date,
-			         unit_id = nullif($8,'')::uuid,
-			         phone = $9,
-			         status = $10,
-			         updated_at = now()
-			   where id = $1::uuid`,
-				did, clean.Name, cpfMasked, cpfHash, clean.CNHNumber, clean.CNHCategory,
-				clean.CNHExpiresAt, clean.UnitID, clean.Phone, clean.Status,
-			)
-		} else {
-			_, execErr = tx.Exec(ctx, `
-			  update drivers
-			     set name = $2,
-			         cnh_number = $3,
-			         cnh_category = $4,
-			         cnh_expires_at = nullif($5,'')::date,
-			         unit_id = nullif($6,'')::uuid,
-			         phone = $7,
-			         status = $8,
-			         updated_at = now()
-			   where id = $1::uuid`,
-				did, clean.Name, clean.CNHNumber, clean.CNHCategory,
-				clean.CNHExpiresAt, clean.UnitID, clean.Phone, clean.Status,
-			)
-		}
+		// CPF e RG em branco mantêm o valor guardado; preenchidos, trocam (RG sempre mascarado).
+		_, execErr := tx.Exec(ctx, `
+		  update drivers
+		     set name = $2,
+		         cpf_masked = case when $3 then $4 else cpf_masked end,
+		         cpf_hash = case when $3 then $5 else cpf_hash end,
+		         cnh_number = $6,
+		         cnh_category = $7,
+		         cnh_expires_at = nullif($8,'')::date,
+		         unit_id = nullif($9,'')::uuid,
+		         phone = $10,
+		         status = $11,
+		         email = $12,
+		         whatsapp = $13,
+		         rg_masked = case when $14 <> '' then $14 else rg_masked end,
+		         address = $15,
+		         address_complement = $16,
+		         updated_at = now()
+		   where id = $1::uuid`,
+			did, clean.Name, hasCPF, cpfMasked, cpfHash, clean.CNHNumber, clean.CNHCategory,
+			clean.CNHExpiresAt, clean.UnitID, clean.Phone, clean.Status,
+			clean.Email, clean.Whatsapp, rgMasked, clean.Address, clean.AddressComplement,
+		)
 		if execErr != nil {
 			return mapDriverWriteError(execErr)
 		}
@@ -288,13 +368,30 @@ func (s *Service) DeleteDriver(ctx context.Context, scope kxdb.Scope, id string)
 	if err != nil {
 		return err
 	}
-	return s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
+	var keys []string
+	err = s.pools.WithRequestTx(ctx, scope, func(tx pgx.Tx) error {
 		var existingID string
 		if err := tx.QueryRow(ctx, `select id::text from drivers where id = $1::uuid for update`, did).Scan(&existingID); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
 			return mapDriverWriteError(err)
+		}
+		rows, err := tx.Query(ctx, `select object_key from driver_cnh_files where driver_id = $1::uuid`, did)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var k string
+			if err := rows.Scan(&k); err != nil {
+				rows.Close()
+				return err
+			}
+			keys = append(keys, k)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
 		}
 		if _, err := tx.Exec(ctx, `delete from drivers where id = $1::uuid`, did); err != nil {
 			var pgErr *pgconn.PgError
@@ -305,4 +402,9 @@ func (s *Service) DeleteDriver(ctx context.Context, scope kxdb.Scope, id string)
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	s.deleteStoredObjects(ctx, keys)
+	return nil
 }

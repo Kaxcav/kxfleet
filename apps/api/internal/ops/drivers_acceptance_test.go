@@ -80,8 +80,9 @@ func TestDriversAcceptance(t *testing.T) {
 			badCPF = cpf1[:len(cpf1)-1] + "1"
 		}
 		_, err := env.svc.CreateDriverWithCPF(ctx, scopeA, ops.DriverInput{
-			Name: "Condutor Inválido",
-			CPF:  badCPF,
+			Email: "condutor@empresa.com.br",
+			Name:  "Condutor Inválido",
+			CPF:   badCPF,
 		})
 		require.ErrorIs(t, err, ops.ErrValidation, badCPF)
 		require.Equal(t, "CPF inválido. Confira os 11 dígitos.", err.Error(), badCPF)
@@ -89,6 +90,7 @@ func TestDriversAcceptance(t *testing.T) {
 
 	// 2. Cadastro válido: grava apenas cpf_masked e cpf_hash (HMAC-SHA256 da empresa) e nunca expõe o CPF completo.
 	d1, err := env.svc.CreateDriverWithCPF(ctx, scopeA, ops.DriverInput{
+		Email:        "condutor@empresa.com.br",
 		Name:         "Marcos Antunes",
 		CPF:          cpf1,
 		CNHNumber:    "01234567890",
@@ -117,14 +119,16 @@ func TestDriversAcceptance(t *testing.T) {
 
 	// 3. CPF repetido na mesma empresa (mesmo sem pontuação) é recusado com a mensagem em português.
 	_, err = env.svc.CreateDriverWithCPF(ctx, scopeA, ops.DriverInput{
-		Name: "Outro Condutor Mesmo CPF",
-		CPF:  cpf1Digits,
+		Email: "condutor@empresa.com.br",
+		Name:  "Outro Condutor Mesmo CPF",
+		CPF:   cpf1Digits,
 	})
 	require.ErrorIs(t, err, ops.ErrValidation)
 	require.Equal(t, "Já existe um condutor com este CPF.", err.Error())
 
 	// 4. Isolamento entre empresas: outra empresa pode cadastrar o mesmo CPF, e não lê/edita/exclui registros alheios.
 	dB, err := env.svc.CreateDriverWithCPF(ctx, scopeB, ops.DriverInput{
+		Email:  "condutor@empresa.com.br",
 		Name:   "Marcos Empresa B",
 		CPF:    cpf1,
 		UnitID: unitB1.String(),
@@ -137,12 +141,13 @@ func TestDriversAcceptance(t *testing.T) {
 	require.Len(t, listB, 1)
 	require.Equal(t, dB.ID, listB[0].ID)
 
-	_, err = env.svc.UpdateDriver(ctx, scopeB, d1.ID, ops.DriverInput{Name: "Tentativa Cruzada"})
+	_, err = env.svc.UpdateDriver(ctx, scopeB, d1.ID, ops.DriverInput{Name: "Tentativa Cruzada", Email: "condutor@empresa.com.br"})
 	require.ErrorIs(t, err, ops.ErrNotFound)
 	require.ErrorIs(t, env.svc.DeleteDriver(ctx, scopeB, d1.ID), ops.ErrNotFound)
 
 	// Filial de outra empresa é recusada sob RLS.
 	_, err = env.svc.CreateDriverWithCPF(ctx, scopeA, ops.DriverInput{
+		Email:  "condutor@empresa.com.br",
 		Name:   "Filial Alheia",
 		CPF:    cpf4,
 		UnitID: unitB1.String(),
@@ -152,11 +157,11 @@ func TestDriversAcceptance(t *testing.T) {
 
 	// 5. Importação de planilha: confere CPF inválido, CPF já existente no banco e CPF repetido na própria planilha.
 	job, rowErrs, err := env.svc.ImportRegistry(ctx, scopeA, "drivers", "condutores.csv", [][]string{
-		{"nome", "cpf", "cnh_numero", "cnh_categoria", "cnh_validade", "unidade", "telefone", "status"},
-		{"Helena Costa", cpf2, "99887766554", "E", "2029-04-20", "POA", "(51) 98888-1111", "ativo"},
-		{"CPF Igual", "111.111.111-11", "11223344556", "D", "2029-04-20", "POA", "", "ativo"},
-		{"Duplicado Banco", cpf1, "22334455667", "C", "2029-04-20", "POA", "", "ativo"},
-		{"Duplicado Planilha", cpf2, "33445566778", "B", "2029-04-20", "POA", "", "ativo"},
+		{"nome", "email", "cpf", "cnh_numero", "cnh_categoria", "cnh_validade", "unidade", "telefone", "status"},
+		{"Helena Costa", "helena@empresa.com.br", cpf2, "99887766554", "E", "2029-04-20", "POA", "(51) 98888-1111", "ativo"},
+		{"CPF Igual", "igual@empresa.com.br", "111.111.111-11", "11223344556", "D", "2029-04-20", "POA", "", "ativo"},
+		{"Duplicado Banco", "banco@empresa.com.br", cpf1, "22334455667", "C", "2029-04-20", "POA", "", "ativo"},
+		{"Duplicado Planilha", "planilha@empresa.com.br", cpf2, "33445566778", "B", "2029-04-20", "POA", "", "ativo"},
 	})
 	require.NoError(t, err)
 	require.Equal(t, "completed", job.Status)
@@ -169,6 +174,7 @@ func TestDriversAcceptance(t *testing.T) {
 
 	// 6. Editar: CPF em branco mantém o CPF atual; próprio CPF não acusa duplicidade; CPF de outro condutor falha.
 	updatedKeepCPF, err := env.svc.UpdateDriver(ctx, scopeA, d1.ID, ops.DriverInput{
+		Email:        "condutor@empresa.com.br",
 		Name:         "Marcos Antunes Junior",
 		CPF:          "",
 		CNHNumber:    "55544433322",
@@ -190,6 +196,7 @@ func TestDriversAcceptance(t *testing.T) {
 
 	// Reenviar o próprio CPF do condutor não acusa duplicidade.
 	sameCPF, err := env.svc.UpdateDriver(ctx, scopeA, d1.ID, ops.DriverInput{
+		Email:        "condutor@empresa.com.br",
 		Name:         "Marcos Antunes Junior",
 		CPF:          cpf1,
 		CNHNumber:    "55544433322",
@@ -204,22 +211,25 @@ func TestDriversAcceptance(t *testing.T) {
 
 	// Tentar trocar para o CPF de Helena Costa (cpf2) recusa como duplicado.
 	_, err = env.svc.UpdateDriver(ctx, scopeA, d1.ID, ops.DriverInput{
-		Name: "Marcos Antunes Junior",
-		CPF:  cpf2,
+		Email: "condutor@empresa.com.br",
+		Name:  "Marcos Antunes Junior",
+		CPF:   cpf2,
 	})
 	require.ErrorIs(t, err, ops.ErrValidation)
 	require.Equal(t, "Já existe um condutor com este CPF.", err.Error())
 
 	// Tentar trocar para CPF inválido na edição recusa com a mensagem padrão.
 	_, err = env.svc.UpdateDriver(ctx, scopeA, d1.ID, ops.DriverInput{
-		Name: "Marcos Antunes Junior",
-		CPF:  "222.222.222-22",
+		Email: "condutor@empresa.com.br",
+		Name:  "Marcos Antunes Junior",
+		CPF:   "222.222.222-22",
 	})
 	require.ErrorIs(t, err, ops.ErrValidation)
 	require.Equal(t, "CPF inválido. Confira os 11 dígitos.", err.Error())
 
 	// Trocar para um novo CPF válido atualiza cpf_masked e cpf_hash.
 	changedCPF, err := env.svc.UpdateDriver(ctx, scopeA, d1.ID, ops.DriverInput{
+		Email:        "condutor@empresa.com.br",
 		Name:         "Marcos Antunes Junior",
 		CPF:          cpf3,
 		CNHNumber:    "55544433322",
@@ -262,7 +272,7 @@ func TestDriversAcceptance(t *testing.T) {
 	}
 
 	// Perfil viewer não pode editar nem excluir condutor.
-	recViewerPut := callHTTP("viewer", http.MethodPut, "/drivers/"+d1.ID, map[string]any{"name": "Bloqueado"})
+	recViewerPut := callHTTP("viewer", http.MethodPut, "/drivers/"+d1.ID, map[string]any{"name": "Bloqueado", "email": "condutor@empresa.com.br"})
 	require.Equal(t, http.StatusForbidden, recViewerPut.Code)
 	recViewerDel := callHTTP("viewer", http.MethodDelete, "/drivers/"+d1.ID, nil)
 	require.Equal(t, http.StatusForbidden, recViewerDel.Code)
@@ -270,6 +280,7 @@ func TestDriversAcceptance(t *testing.T) {
 	// Perfil manager pode editar e excluir condutor.
 	recMgrPut := callHTTP("manager", http.MethodPut, "/drivers/"+d1.ID, map[string]any{
 		"name":           "Marcos Editado HTTP",
+		"email":          "marcos@empresa.com.br",
 		"cnh_number":     "55544433322",
 		"cnh_category":   "AE",
 		"cnh_expires_at": "2030-01-20",

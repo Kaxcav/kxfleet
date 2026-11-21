@@ -19,8 +19,22 @@ export const DRIVER_STATUS_LABELS: Record<DriverStatus, string> = {
   inactive: "Inativo",
 };
 
+export const EMAIL_MESSAGE = "Informe o e-mail do condutor, como nome@empresa.com.br.";
+export const RG_MESSAGE = "RG inválido. Digite o número completo, como 00.000.000-0.";
+
+/** Arquivos da CNH (frente e verso): imagem ou PDF, até 10 MB, no máximo 4 por condutor. */
+export const CNH_FILE_MAX_COUNT = 4;
+export const CNH_FILE_MAX_BYTES = 10 * 1024 * 1024;
+export const CNH_FILE_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
+export const CNH_FILE_ACCEPT = CNH_FILE_TYPES.join(",");
+
 export interface DriverFormValues {
   name: string;
+  email: string;
+  whatsapp: string;
+  rg: string;
+  address: string;
+  address_complement: string;
   cpf: string;
   cnh_number: string;
   cnh_category: string;
@@ -34,6 +48,26 @@ export type CnhExpiryState =
   | { status: "expired"; daysRemaining: number; badgeLabel: "Vencida" }
   | { status: "expiring_soon"; daysRemaining: number; badgeLabel: string }
   | { status: "valid"; daysRemaining: number; badgeLabel: null };
+
+/** Confere o formato do e-mail (um endereço só, com arroba e domínio com ponto). */
+export function isValidEmail(value: string): boolean {
+  const email = value.trim();
+  if (email.length === 0 || email.length > 254) return false;
+  return /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:".][^\s@<>(),;:"]*$/.test(email) && !email.endsWith(".");
+}
+
+export function validateEmail(value: string): string | undefined {
+  return isValidEmail(value) ? undefined : EMAIL_MESSAGE;
+}
+
+/** RG em branco vale (na edição mantém o atual); preenchido, precisa de 5 a 14 letras ou números. */
+export function validateRg(value: string): string | undefined {
+  const rg = value.trim();
+  if (!rg) return undefined;
+  if (!/^[0-9A-Za-z./ -]+$/.test(rg)) return RG_MESSAGE;
+  const count = rg.replace(/[^0-9A-Za-z]/g, "").length;
+  return count >= 5 && count <= 14 ? undefined : RG_MESSAGE;
+}
 
 export function cpfDigits(value: string): string {
   return value.replace(/\D/g, "");
@@ -144,6 +178,11 @@ export function initialDriverForm(driver?: DriverRecord | null): DriverFormValue
   if (!driver) {
     return {
       name: "",
+      email: "",
+      whatsapp: "",
+      rg: "",
+      address: "",
+      address_complement: "",
       cpf: "",
       cnh_number: "",
       cnh_category: "AE",
@@ -154,6 +193,11 @@ export function initialDriverForm(driver?: DriverRecord | null): DriverFormValue
   }
   return {
     name: driver.name,
+    email: driver.email ?? "",
+    whatsapp: driver.whatsapp ?? "",
+    rg: "",
+    address: driver.address ?? "",
+    address_complement: driver.address_complement ?? "",
     cpf: "",
     cnh_number: driver.cnh_number ?? "",
     cnh_category: driver.cnh_category || "AE",
@@ -173,30 +217,102 @@ export function resolveInitialUnitId(
   return match ? match.id : NO_UNIT_VALUE;
 }
 
+export type DriverFormField = "name" | "email" | "rg" | "cpf" | "cnh_number" | "cnh_expires_at";
+
+/** Ordem dos campos na tela: o primeiro erro vem do campo mais acima. */
+const FORM_FIELD_ORDER: DriverFormField[] = ["name", "email", "cpf", "rg", "cnh_expires_at", "cnh_number"];
+
+/** Um erro por campo, para aparecer junto dele. */
+export function validateDriverFormFields(
+  form: DriverFormValues,
+  mode: "create" | "edit",
+): Partial<Record<DriverFormField, string>> {
+  const errors: Partial<Record<DriverFormField, string>> = {};
+  if (!form.name.trim()) errors.name = "Informe o nome do condutor.";
+  const emailError = validateEmail(form.email);
+  if (emailError) errors.email = emailError;
+  const cpfError = validateCpf(form.cpf, { required: mode === "create" });
+  if (cpfError) errors.cpf = cpfError;
+  const rgError = validateRg(form.rg);
+  if (rgError) errors.rg = rgError;
+  if (mode === "create" && !form.cnh_expires_at.trim()) {
+    errors.cnh_expires_at = "Informe a validade da CNH.";
+  } else if (form.cnh_expires_at.trim() && parseIsoDayUtcMs(form.cnh_expires_at) === null) {
+    errors.cnh_expires_at = "Validade da CNH inválida.";
+  }
+  const cnhDigits = form.cnh_number.replace(/\D/g, "");
+  if ((mode === "create" || cnhDigits.length > 0) && cnhDigits.length !== 11) {
+    errors.cnh_number = "Informe os 11 dígitos da CNH.";
+  }
+  return errors;
+}
+
 export function validateDriverForm(
   form: DriverFormValues,
   mode: "create" | "edit",
 ): string | undefined {
-  if (!form.name.trim()) {
-    return "Informe o nome do condutor.";
-  }
-  const cpfError = validateCpf(form.cpf, { required: mode === "create" });
-  if (cpfError) {
-    return cpfError;
-  }
-  const cnhDigits = form.cnh_number.replace(/\D/g, "");
-  if (mode === "create" || cnhDigits.length > 0) {
-    if (cnhDigits.length !== 11) {
-      return "Informe os 11 dígitos da CNH.";
-    }
-  }
-  if (mode === "create" && !form.cnh_expires_at.trim()) {
-    return "Informe a validade da CNH.";
-  }
-  if (form.cnh_expires_at.trim() && parseIsoDayUtcMs(form.cnh_expires_at) === null) {
-    return "Validade da CNH inválida.";
-  }
+  const errors = validateDriverFormFields(form, mode);
+  const first = FORM_FIELD_ORDER.find((field) => errors[field]);
+  return first ? errors[first] : undefined;
+}
+
+/** Leva um erro devolvido pelo servidor ao campo certo (o que não se encaixa fica no topo do formulário). */
+export function fieldForServerMessage(message: string): DriverFormField | undefined {
+  if (/e-mail/i.test(message)) return "email";
+  if (/\bCPF\b/.test(message)) return "cpf";
+  if (/\bRG\b/.test(message)) return "rg";
+  if (/validade da CNH/i.test(message)) return "cnh_expires_at";
   return undefined;
+}
+
+export interface CnhFileLike {
+  type: string;
+  size: number;
+}
+
+/** Problema de um arquivo da CNH antes de enviar; `existing` é quantos o condutor já tem ou já foram escolhidos. */
+export function cnhFileProblem(file: CnhFileLike, existing: number): string | undefined {
+  if (existing >= CNH_FILE_MAX_COUNT) {
+    return `Cada condutor aceita até ${CNH_FILE_MAX_COUNT} arquivos da CNH. Remova um para enviar outro.`;
+  }
+  if (!(CNH_FILE_TYPES as readonly string[]).includes(file.type)) {
+    return "Envie uma imagem (JPG, PNG ou WebP) ou um PDF.";
+  }
+  if (file.size <= 0) return "O arquivo está vazio.";
+  if (file.size > CNH_FILE_MAX_BYTES) return "O arquivo passa de 10 MB. Envie um menor.";
+  return undefined;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+export interface CnhPresignFile {
+  content_type: string;
+  bytes: number;
+  sha256: string;
+  name: string;
+}
+
+/** Monta o pedido de URL assinada: tipo, tamanho, impressão digital e nome (até 120 caracteres). */
+export function buildCnhPresignRequest(
+  items: ReadonlyArray<{ file: CnhFileLike & { name: string }; sha256: string }>,
+): { files: CnhPresignFile[] } {
+  return {
+    files: items.map(({ file, sha256 }) => ({
+      content_type: file.type,
+      bytes: file.size,
+      sha256,
+      name: file.name.slice(0, 120),
+    })),
+  };
+}
+
+/** SHA-256 em hexadecimal (Web Crypto). */
+export async function sha256Hex(data: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export function toDriverWritePayload(
@@ -207,6 +323,10 @@ export function toDriverWritePayload(
   const cleanCpfDigits = cpfDigits(form.cpf);
   const payload: DriverWritePayload = {
     name: form.name.trim(),
+    email: form.email.trim(),
+    whatsapp: form.whatsapp.trim(),
+    address: form.address.trim(),
+    address_complement: form.address_complement.trim(),
     cnh_number: form.cnh_number.replace(/\D/g, ""),
     cnh_category: form.cnh_category.trim(),
     cnh_expires_at: form.cnh_expires_at.trim(),
@@ -216,6 +336,9 @@ export function toDriverWritePayload(
   };
   if (cleanCpfDigits.length > 0) {
     payload.cpf = cleanCpfDigits;
+  }
+  if (form.rg.trim()) {
+    payload.rg = form.rg.trim();
   }
   return payload;
 }
