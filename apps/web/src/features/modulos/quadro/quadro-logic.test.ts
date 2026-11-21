@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  ALL, boardDeleteDisabledReason, boardMoveDisabled, boardOptionLabel, boardQueryString, boardTotalCards, buildMentionIds, cardCode,
-  cardIsMovable, COLOR_PALETTE, DEFAULT_FILTERS, doneToggleLabel, dueBadge, deadlineRuleText, filterMembers, findMentionQuery, formatSpan,
-  hasActiveFilters, insertMention, isHexColor, isoToLocalInput, localInputToIso, minutesToSla, moveNeedsConfirmation, parseHiddenColumns,
-  parseRefreshPreference, parseWipLimit, quadroPermissions, refreshIntervalMs, refreshText, selectActiveBoard, serializeRefreshPreference,
-  slaBadge, slaPatch, slaToMinutes, sortBoards, stageCountLabel, stageMoveDisabled, stageSlaField, stageTimeLabel, taskProgress,
-  toggleListColumn, updatedAtText, visibleListColumns, visibleTasks, LIST_COLUMNS,
+  ADD_CARD_EMPTY_MESSAGE, ADD_CARD_SUCCESS_MESSAGE, addCardStageHelpText, ALL, ASSET_NEEDS_DETAIL_BADGE, ASSET_PANEL_HINT,
+  BATCH_MOVE_REQUIRED_MESSAGE, BATCH_MOVE_SUCCESS_MESSAGE, batchMoveFailureHeading, batchRemoveDisabledReason,
+  boardDeleteDisabledReason, boardMoveDisabled, boardOptionLabel, boardQueryString, boardTotalCards, buildMentionIds,
+  canAddCardToBoard, cardCode, cardIsAsset, cardIsMovable, COLOR_PALETTE, deadlineRuleText, DEFAULT_FILTERS,
+  DETAIL_OS_SUCCESS_MESSAGE, doneToggleLabel, dueBadge, filterMembers, filterSelectedCards, findMentionQuery, formatSpan,
+  hasActiveFilters, insertMention, isHexColor, isoToLocalInput, LIST_COLUMNS, localInputToIso, minutesToSla,
+  movableProcessBoards, moveNeedsConfirmation, parseHiddenColumns, parseRefreshPreference, parseWipLimit, quadroPermissions,
+  REFRESH_OPTIONS, refreshIntervalMs, refreshText, REMOVE_PROCESS_DISABLED_REASON, REMOVE_PROCESS_SUCCESS_MESSAGE,
+  REMOVE_PROCESS_TITLE, removeBatchConfirmText, removeFromProcessConfirmText, SELECT_ALL_ARIA_LABEL, selectActiveBoard,
+  selectionCountText, selectRowAriaLabel, serializeRefreshPreference, slaBadge, slaPatch, slaToMinutes, sortBoards,
+  stageCountLabel, stageMoveDisabled, stagesForProcessBoard, stageSlaField, stageTimeLabel, summarizeBatchMove, taskProgress,
+  toggleCardSelection, toggleListColumn, toggleSelectAllCards, updatedAtText, validateBatchMoveInput, visibleListColumns,
+  visibleTasks,
 } from "./quadro-logic";
 
 /** Item da lista de teste; falha se não existir (evita a asserção "!"). */
@@ -169,10 +176,17 @@ describe("filtros viram query string", () => {
 });
 
 describe("etapas e cartões", () => {
-  it("só O.S. não cancelada se move, e só quem opera", () => {
+  it("O.S. não cancelada e cartão de ativo se movem para quem opera", () => {
+    expect(cardIsAsset({ id: "asset:1" })).toBe(true);
+    expect(cardIsAsset({ id: "x", kind: "asset" })).toBe(true);
+    expect(cardIsAsset({ id: "os:1", kind: "corrective" })).toBe(false);
+    expect(cardIsAsset({ id: "nc:1" })).toBe(false);
+
     expect(cardIsMovable({ id: "os:1", cancelled: false }, true)).toBe(true);
     expect(cardIsMovable({ id: "os:1", cancelled: false }, false)).toBe(false);
     expect(cardIsMovable({ id: "os:1", cancelled: true }, true)).toBe(false);
+    expect(cardIsMovable({ id: "asset:1", cancelled: false }, true)).toBe(true);
+    expect(cardIsMovable({ id: "asset:1", cancelled: false }, false)).toBe(false);
     expect(cardIsMovable({ id: "nc:1", cancelled: false }, true)).toBe(false);
   });
   it("etapa concluída pede confirmação", () => {
@@ -303,9 +317,120 @@ describe("atualização automática", () => {
     expect(refreshText(null)).toBe("Carregamento automático desativado");
     expect(refreshIntervalMs(10)).toBe(600000);
     expect(refreshIntervalMs(null)).toBe(false);
+    expect(REFRESH_OPTIONS).toEqual([5, 10, 20, 30]);
   });
   it("hora da última atualização", () => {
     expect(updatedAtText(0)).toBeUndefined();
     expect(updatedAtText(new Date(2026, 0, 5, 9, 7).getTime())).toBe("09:07");
+  });
+});
+
+describe("cartão de ativo, adicionar card e remover do processo", () => {
+  it("esconde Adicionar card no quadro da preventiva e para quem só consulta", () => {
+    expect(canAddCardToBoard({ kind: "maintenance" }, true)).toBe(true);
+    expect(canAddCardToBoard({ kind: "preventive" }, true)).toBe(false);
+    expect(canAddCardToBoard({ kind: "maintenance" }, false)).toBe(false);
+    expect(canAddCardToBoard(undefined, true)).toBe(false);
+  });
+
+  it("monta textos literais do cartão de ativo, Adicionar card e Detalhar O.S", () => {
+    expect(ASSET_NEEDS_DETAIL_BADGE).toBe("Falta detalhar");
+    expect(ASSET_PANEL_HINT).toBe("Detalhe a O.S. para usar tarefas, etiquetas, comentários e data de entrega.");
+    expect(DETAIL_OS_SUCCESS_MESSAGE).toBe("O.S. aberta.");
+    expect(ADD_CARD_EMPTY_MESSAGE).toBe("Nenhum ativo encontrado. Verifique se já está no fluxo.");
+    expect(ADD_CARD_SUCCESS_MESSAGE).toBe("Ativo adicionado ao processo.");
+    expect(addCardStageHelpText("Triagem")).toBe("O ativo será incluído na etapa Triagem.");
+  });
+
+  it("monta textos de confirmação e sucesso do Remover do processo", () => {
+    expect(REMOVE_PROCESS_TITLE).toBe("Remover do processo");
+    expect(REMOVE_PROCESS_SUCCESS_MESSAGE).toBe("Ativo removido com sucesso.");
+    expect(removeFromProcessConfirmText("ABC1D23")).toBe(
+      "Atenção: você está prestes a remover o ativo ABC1D23 do processo. A ação não poderá ser desfeita.",
+    );
+    expect(removeBatchConfirmText(3)).toBe(
+      "Atenção: você está prestes a remover 3 ativos do processo. A ação não poderá ser desfeita.",
+    );
+  });
+});
+
+describe("seleção na lista e ações em lote", () => {
+  const cards = [
+    { id: "asset:1", kind: "asset" as const, title: "ABC1D23", vehicle_plate: "ABC1D23" },
+    { id: "asset:2", kind: "asset" as const, title: "XYZ9K88", vehicle_plate: "XYZ9K88" },
+    { id: "os:1", kind: "corrective" as const, title: "Manutenção do ativo DEF4G56", work_order_id: "OS-2026-0001", vehicle_plate: "DEF4G56" },
+  ];
+
+  it("rótulos acessíveis e contador da barra de seleção", () => {
+    expect(SELECT_ALL_ARIA_LABEL).toBe("Selecionar todos");
+    expect(selectRowAriaLabel(boardAt(cards, 0))).toBe("Selecionar ABC1D23");
+    expect(selectRowAriaLabel(boardAt(cards, 2))).toBe("Selecionar Manutenção do ativo DEF4G56");
+    expect(selectionCountText(1)).toBe("1 selecionado");
+    expect(selectionCountText(3)).toBe("3 selecionados");
+  });
+
+  it("marca e desmarca linha a linha e todos de uma vez", () => {
+    let selected: string[] = [];
+    selected = toggleCardSelection(selected, "asset:1");
+    expect(selected).toEqual(["asset:1"]);
+    selected = toggleCardSelection(selected, "asset:2");
+    expect(selected).toEqual(["asset:1", "asset:2"]);
+    selected = toggleCardSelection(selected, "asset:1");
+    expect(selected).toEqual(["asset:2"]);
+
+    const all = toggleSelectAllCards(cards, selected);
+    expect(all).toEqual(["asset:2", "asset:1", "os:1"]);
+    const none = toggleSelectAllCards(cards, all);
+    expect(none).toEqual([]);
+    expect(toggleSelectAllCards([], ["asset:1"])).toEqual([]);
+
+    expect(filterSelectedCards(cards, ["asset:2", "inexistente"]).map((c) => c.id)).toEqual(["asset:2"]);
+    expect(filterSelectedCards(cards, [])).toEqual([]);
+  });
+
+  it("desliga Remover do processo com explicação quando algum selecionado não é cartão de ativo", () => {
+    expect(batchRemoveDisabledReason([])).toBeUndefined();
+    expect(batchRemoveDisabledReason([boardAt(cards, 0), boardAt(cards, 1)])).toBeUndefined();
+    expect(batchRemoveDisabledReason([boardAt(cards, 0), boardAt(cards, 2)])).toBe(REMOVE_PROCESS_DISABLED_REASON);
+    expect(batchRemoveDisabledReason([{ id: "nc:1" }])).toBe("Só cartões de ativo sem O.S. saem do processo.");
+  });
+
+  it("filtra processos e etapas do diálogo Mover em lote e valida campos obrigatórios", () => {
+    const boards = [
+      { id: "b-prev", name: "Preventiva", kind: "preventive" as const, position: 2, columns: [{ id: "s-p1", title: "Aberta", position: 1 }] },
+      { id: "b-proc", name: "Carregamento", kind: "maintenance" as const, position: 3, columns: [{ id: "s-c2", title: "Conferência", position: 2 }, { id: "s-c1", title: "Fila", position: 1 }] },
+      { id: "b-main", name: "Manutenção", kind: "maintenance" as const, position: 1, columns: [{ id: "s-m1", title: "Aberta", position: 1 }] },
+    ];
+    expect(movableProcessBoards(boards).map((b) => b.id)).toEqual(["b-main", "b-proc"]);
+    expect(stagesForProcessBoard(boards, "b-proc").map((s) => s.id)).toEqual(["s-c1", "s-c2"]);
+    expect(stagesForProcessBoard(boards, "inexistente")).toEqual([]);
+
+    expect(validateBatchMoveInput("", "")).toBe(BATCH_MOVE_REQUIRED_MESSAGE);
+    expect(validateBatchMoveInput("b-main", "")).toBe("Você precisa preencher os campos obrigatórios");
+    expect(validateBatchMoveInput("", "s-m1")).toBe("Você precisa preencher os campos obrigatórios");
+    expect(validateBatchMoveInput("b-main", "s-m1")).toBeUndefined();
+  });
+
+  it("resume o retorno do mover em lote: sucesso total limpa seleção e falha parcial mantém os que falharam", () => {
+    const ok = summarizeBatchMove({ moved: 3, failed: [] });
+    expect(ok).toEqual({
+      allMoved: true,
+      summaryText: BATCH_MOVE_SUCCESS_MESSAGE,
+      failed: [],
+      remainingSelectedIds: [],
+    });
+    expect(ok.summaryText).toBe("Movimentação realizada com sucesso.");
+
+    const partial = summarizeBatchMove({
+      moved: 2,
+      failed: [{ card_id: "asset:9", title: "ABC1D23", reason: "Este ativo já está neste processo." }],
+    });
+    expect(partial.allMoved).toBe(false);
+    expect(partial.summaryText).toBe("2 movidos. 1 não pôde ser movido:");
+    expect(batchMoveFailureHeading(2, 1)).toBe("2 movidos. 1 não pôde ser movido:");
+    expect(batchMoveFailureHeading(1, 2)).toBe("1 movido. 2 não puderam ser movidos:");
+    expect(removeBatchConfirmText(1)).toContain("remover 1 ativo do processo");
+    expect(partial.failed).toEqual([{ card_id: "asset:9", title: "ABC1D23", reason: "Este ativo já está neste processo." }]);
+    expect(partial.remainingSelectedIds).toEqual(["asset:9"]);
   });
 });

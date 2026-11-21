@@ -19,7 +19,7 @@ Uma O.S. pode nascer por quatro caminhos:
 - Automaticamente a partir de um checklist com apontamentos reprovados (identificada pelo selo **APP**; neste ambiente o aplicativo de celular não foi validado em aparelho, e os checklists são preenchidos por link).
 - Pelo botão **Criar O.S.** em uma não conformidade aberta (nas telas **Não conformidades**,**Início** ou **Gestão diária**).
 - Pelo botão **Nova O.S.** (ou **Criar O.S. filha**) na tela **Serviços**.
-- Pelo botão **Adicionar card** no quadro **Kanban** da tela **Gestão diária**.
+- Pelo botão **Detalhar O.S** em um cartão de ativo incluído pelo botão **Adicionar card** no quadro **Kanban** da tela **Gestão diária**.
 
 O que cada pessoa pode fazer depende do perfil associado à sua conta na empresa:
 
@@ -173,23 +173,24 @@ Para trocar de quadro ou gerenciar os quadros da empresa no topo do bloco **Kanb
 
 Em cada quadro **Kanban**, as colunas representam as etapas daquele processo e reúnem os cartões:
 
+- **Cartões de ativo**: representam um ativo incluído no processo que ainda não tem O.S. aberta. Mostram o selo **Falta detalhar**, **Placa**, marca e modelo, **Filial**, **Tempo na etapa** e **Tempo no processo** (na visão **Lista**, o selo **Falta detalhar** acompanha a placa e a descrição traz a filial abaixo do modelo). Ao clicar sobre o cartão de ativo no quadro ou na linha da **Lista**, abre-se o painel do cartão com **Ativo**, **Filial**, **Etapa**, **Tempo na etapa**, **Tempo no processo** e o aviso **Detalhe a O.S. para usar tarefas, etiquetas, comentários e data de entrega.**
 - **Cartões de O.S.**: mostram tipo (**Corretiva** ou **Preventiva**), marcas (**APP**,**SOS**,**Cancelada**,**Atrasado**), título,**Placa**,**OS #**,**Filial**,**Oficina**,**Responsável**,**Executor**,**Criticidade**,**Apontamentos**,**Prazo limite**, etiquetas,**Data de entrega**, selos **Entrega** e **Etapa**,**Tempo na etapa**,**Tempo no processo** e os botões **Detalhar O.S**,**Tarefas (0/0)** e **Comentários (0)**.
--Cartões de não conformidade sem O.S.: ficam na primeira etapa do quadro **Manutenção** com a indicação **Não conformidade aguardando abertura de O.S.**.
+- Cartões de não conformidade sem O.S.: ficam na primeira etapa do quadro **Manutenção** com a indicação **Não conformidade aguardando abertura de O.S.**.
 
 ![Detalhe da O.S. aberto pela tela Gestão diária](imagens/gestao-diaria--detalhe.png)
 
-> **Atenção.** O quadro **Kanban** exibe até 200 O.S. (ativas ou concluídas/canceladas nas últimas 48 horas) e até 100 não conformidades abertas sem O.S. vinculada.
+> **Atenção.** O quadro **Kanban** exibe os cartões de ativo do processo, até 200 O.S. (ativas ou concluídas/canceladas nas últimas 48 horas) e até 100 não conformidades abertas sem O.S. vinculada. No quadro **Preventiva**, os cartões nascem dos planos de preventiva e o botão **Adicionar card** não aparece.
 
-Para adicionar um cartão ao quadro atual ou mover um cartão de O.S. entre etapas e entre quadros:
+Para incluir um ativo no processo, abrir a O.S. a partir do cartão de ativo, mover cartões ou remover um ativo do processo:
 
-1. No topo do bloco **Kanban**, clique em **Adicionar card**.
-2. Na janela **Adicionar card**, digite pelo menos 2 caracteres no campo **Modelo ou ID do ativo (placa, chassi)** para pesquisar veículos que ainda não tenham O.S. aberta.
-3. Clique sobre o ativo desejado na lista e confirme em **Adicionar card** para abrir uma O.S. na primeira etapa do quadro selecionado.
-4. Para mover um cartão de O.S. para outra coluna, clique no botão de três pontos no canto superior direito do cartão.
-5. Abaixo do título **Mover card**, clique no nome da etapa de destino (ou, abaixo de **Mover para outro quadro**, escolha outro quadro da empresa).
-6. Se a etapa escolhida for de conclusão, confirme a operação na janela exibida para finalizar a O.S.
+1. No topo do bloco **Kanban** (em qualquer quadro que não seja o da **Preventiva**), clique em **Adicionar card**.
+2. Na janela **Adicionar card**, digite pelo menos 2 caracteres no campo **Modelo ou ID do ativo (placa, chassi)** para pesquisar veículos que ainda não estejam naquele processo (se não houver resultado, a tela informa **Nenhum ativo encontrado. Verifique se já está no fluxo.**).
+3. Confira a indicação **O ativo será incluído na etapa** com o nome da primeira etapa, clique sobre o ativo desejado e confirme em **Adicionar card** para criar o cartão de ativo com o aviso **Ativo adicionado ao processo.**
+4. Para transformar um cartão de ativo em ordem de serviço na mesma etapa, abra o painel do cartão (ou o menu de três pontos do cartão) e clique em **Detalhar O.S**. O sistema exibe **O.S. aberta.** e o cartão passa a ser o cartão da O.S. Se houver impedimento (como etapa de conclusão ou outra O.S. já aberta para o veículo), o motivo enviado pelo servidor aparece logo junto do botão.
+5. Para mover um cartão de ativo ou de O.S. para outra coluna, arraste o cartão ou clique no botão de três pontos no canto superior direito do cartão e, abaixo de **Mover card**, escolha a etapa de destino (ou, abaixo de **Mover para outro quadro**, escolha outro quadro da empresa). Se a etapa escolhida for de conclusão, confirme a operação na janela exibida.
+6. Para retirar um cartão de ativo que ainda não tem O.S., abra o menu de três pontos do cartão (ou o painel do cartão) e clique em **Remover do processo**. Na janela **Remover do processo**, leia o aviso e clique em **Remover** (ou em **Cancelar** para voltar), recebendo a confirmação **Ativo removido com sucesso.**
 
-> **Atenção.** Para trocar um cartão de etapa no **Kanban**, use sempre o menu do cartão em **Mover card**; o arraste com o mouse não foi validado neste ambiente. Cartões de não conformidade sem O.S. não podem ser movidos até que a O.S. seja criada.
+> **Atenção.** Cartões de não conformidade sem O.S. não podem ser movidos até que a O.S. seja criada. Apenas cartões de ativo sem O.S. têm a opção **Remover do processo**; uma O.S. sai do quadro quando é concluída ou cancelada.
 
 ### Tarefas, comentários, etiquetas e data de entrega no Kanban
 
@@ -213,9 +214,13 @@ Para configurar as etapas, usar a visão em lista, filtrar o quadro e ajustar o 
 2. No mesmo menu da coluna, clique em **Renomear e cor** para alterar **Nome da etapa** e **Cor da etapa**, e clique em **Salvar**.
 3. Clique em **Meta, vagas e situação** no menu da coluna para definir **SLA - Tempo médio na coluna** (em **Dias**,**Horas** ou **Minutos**),**Limite de vagas** e **Situação da etapa** (**Aberta**,**Em andamento**,**Aguardando peças**,**Aguardando aprovação** ou **Concluída**), e clique em **Salvar**.
 4. Para alternar entre as duas visões do bloco **Kanban** (que oferece apenas **Quadro** e **Lista**), clique em **Lista** ou em **Quadro** no topo do bloco.
-5. Na visão **Lista**, clique em **Configurar colunas** para marcar ou desmarcar as colunas **ID**,**Descrição**,**Etapas**,**Etiqueta**,**Data de entrega**,**Membros**,**Tarefas**,**Tempo na etapa**,**Tempo no processo**,**Comentários** e **Última movimentação**, e clique em qualquer linha de O.S. para abrir **Detalhar O.S**.
-6. Na barra de filtros do quadro, selecione **Etapa** (**Todas etapas**),**Ordenar por** (**Ordem padrão**,**Por data de entrega**,**Mais recente na etapa**,**Mais antigo na etapa**),**Prazo** (**Todos os prazos**,**Atrasadas**,**Sem data de entrega**,**Tarefas atrasadas**),**SLA** (**Todos os SLA**,**SLA no prazo**,**SLA no limite do prazo**,**SLA fora do prazo**),**Etiqueta** (**Todas as etiquetas**,**Sem etiquetas**),**Responsável** (**Todos**),**Executor** (**Todos**),**Filial** (**Todas**),**Criticidade** (**Todas**,**Baixa**,**Média**,**Alta**,**Urgente**) ou **Tipo** (**Todas**,**Corretiva**,**Preventiva**), e use **Limpar filtros** para restaurar a visão completa.
-7. No canto superior direito do quadro, clique em **Alterar intervalo** para escolher a atualização automática entre **5 min**,**10 min**,**20 min**,**30 min** ou **Desativar** (o intervalo e as colunas visíveis da **Lista** ficam salvos no seu navegador).
+5. Na visão **Lista**, clique em **Configurar colunas** para marcar ou desmarcar as colunas **ID**,**Descrição**,**Etapas**,**Etiqueta**,**Data de entrega**,**Membros**,**Tarefas**,**Tempo na etapa**,**Tempo no processo**,**Comentários** e **Última movimentação**, e clique em qualquer linha de O.S. para abrir **Detalhar O.S** (ou em uma linha de cartão de ativo para abrir o painel do ativo).
+6. Com perfil **gestor** ou **administrador**, use as caixas de seleção da visão **Lista** (ou **Selecionar todos** no cabeçalho) para agir em vários cartões de uma vez pela barra fixa no rodapé:
+   - Clique em **Mover**, escolha o **Processo** (quadros da empresa, exceto o da **Preventiva**) e a **Etapa** na janela **Mover** e confirme em **Mover** (se faltar preencher um campo, a janela avisa **Você precisa preencher os campos obrigatórios**; quando todos os cartões são movidos, a tela mostra **Movimentação realizada com sucesso.** e limpa a seleção; se algum cartão não puder ser movido, a janela permanece aberta listando quantos foram movidos e o motivo de cada falha).
+   - Clique em **Remover do processo** e confirme em **Remover** na janela **Remover do processo** para retirar os ativos selecionados do fluxo (o botão fica desativado com a explicação **Só cartões de ativo sem O.S. saem do processo.** quando algum item marcado não é cartão de ativo).
+   - Clique em **Limpar seleção** para desmarcar todos os itens.
+7. Na barra de filtros do quadro, selecione **Etapa** (**Todas etapas**),**Ordenar por** (**Ordem padrão**,**Por data de entrega**,**Mais recente na etapa**,**Mais antigo na etapa**),**Prazo** (**Todos os prazos**,**Atrasadas**,**Sem data de entrega**,**Tarefas atrasadas**),**SLA** (**Todos os SLA**,**SLA no prazo**,**SLA no limite do prazo**,**SLA fora do prazo**),**Etiqueta** (**Todas as etiquetas**,**Sem etiquetas**),**Responsável** (**Todos**),**Executor** (**Todos**),**Filial** (**Todas**),**Criticidade** (**Todas**,**Baixa**,**Média**,**Alta**,**Urgente**) ou **Tipo** (**Todas**,**Corretiva**,**Preventiva**), e use **Limpar filtros** para restaurar a visão completa.
+8. No canto superior direito do quadro, clique em **Alterar intervalo** para escolher a atualização automática entre **5 min**,**10 min**,**20 min**,**30 min** ou **Desativar** (o intervalo e as colunas visíveis da **Lista** ficam salvos no seu navegador).
 
 > **Atenção.** O menu de três pontos no cabeçalho de cada coluna aparece apenas para o perfil **administrador**, que é quem pode criar, renomear, mover, configurar metas e vagas ou excluir etapas.
 

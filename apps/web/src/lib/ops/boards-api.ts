@@ -6,6 +6,7 @@ export type DurationUnit = "days" | "hours" | "minutes";
 export type DueState = "none" | "on_time" | "near" | "late" | "done";
 export type SlaState = "none" | "on_time" | "near" | "late";
 export type BoardKind = "maintenance" | "preventive";
+export type BoardCardKind = "corrective" | "preventive" | "asset";
 
 export interface BoardLabel { id: string; name: string; color: string }
 export interface BoardMember { id: string; name: string }
@@ -29,7 +30,8 @@ export interface BoardStage {
   overdue_count: number;
 }
 
-export interface BoardCard extends Omit<KanbanCard, "comments"> {
+export interface BoardCard extends Omit<KanbanCard, "comments" | "kind"> {
+  kind?: BoardCardKind;
   comments: BoardComment[];
   /** Data de entrega (RFC3339); ausente = sem data. */
   due_at?: string;
@@ -81,6 +83,11 @@ export interface StagePatch {
 }
 export interface CardPatch { delivery_at?: string | null; label_ids?: string[] }
 export interface AssetOption { id: string; plate: string; description: string; unit_name: string }
+export interface BatchCardFailure { card_id: string; title: string; reason: string }
+export interface MoveBatchResponse { moved: number; failed: BatchCardFailure[] }
+export interface RemoveBatchResponse { removed: number; failed: BatchCardFailure[] }
+export interface BatchAssetSkipped { vehicle_id: string; plate: string; reason: string }
+export interface AddAssetsBatchResponse { added: number; skipped: BatchAssetSkipped[] }
 export type { Criticality };
 
 const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -100,8 +107,20 @@ export const boardsApi = {
   deleteStage: (id: string) => requestOpsStrict<{ ok: true }>(`${base}/stages/${id}`, json("DELETE")),
 
   moveCard: (boardId: string, cardId: string, columnId: string) => requestOpsStrict<BoardCard>(`${base}/${boardId}/cards/${cardId}/move`, json("POST", { column_id: columnId })),
-  createCard: (boardId: string, vehicleId: string) => requestOpsStrict<BoardCard>(`${base}/${boardId}/cards`, json("POST", { vehicle_id: vehicleId })),
-  searchAssets: (q: string) => requestOpsStrict<{ items: AssetOption[] }>(`${base}/assets/search`, json("POST", { q })),
+  createCard: (boardId: string, vehicleId: string, stageId?: string) =>
+    requestOpsStrict<BoardCard>(`${base}/${boardId}/cards`, json("POST", stageId ? { vehicle_id: vehicleId, stage_id: stageId } : { vehicle_id: vehicleId })),
+  detailCardOs: (boardId: string, cardId: string) =>
+    requestOpsStrict<BoardCard>(`${base}/${boardId}/cards/${cardId}/detail-os`, json("POST")),
+  deleteCard: (boardId: string, cardId: string) =>
+    requestOpsStrict<{ ok: true }>(`${base}/${boardId}/cards/${cardId}`, json("DELETE")),
+  searchAssets: (q: string, boardId?: string) =>
+    requestOpsStrict<{ items: AssetOption[] }>(`${base}/assets/search`, json("POST", boardId ? { q, board_id: boardId } : { q })),
+  addAssetsBatch: (vehicleIds: string[], stageId: string) =>
+    requestOpsStrict<AddAssetsBatchResponse>(`${base}/assets/add`, json("POST", { vehicle_ids: vehicleIds, stage_id: stageId })),
+  moveCardsBatch: (cardIds: string[], columnId: string) =>
+    requestOpsStrict<MoveBatchResponse>(`${base}/cards/move-batch`, json("POST", { card_ids: cardIds, column_id: columnId })),
+  removeCardsBatch: (cardIds: string[]) =>
+    requestOpsStrict<RemoveBatchResponse>(`${base}/cards/remove-batch`, json("POST", { card_ids: cardIds })),
   patchCard: (boardId: string, cardId: string, patch: CardPatch) => requestOpsStrict<BoardCard>(`${base}/${boardId}/cards/${cardId}`, json("PATCH", patch)),
 
   addComment: (boardId: string, cardId: string, body: string, mentionIds: string[]) =>

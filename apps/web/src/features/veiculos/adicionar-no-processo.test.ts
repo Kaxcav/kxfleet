@@ -126,7 +126,7 @@ describe("permissão e barra de seleção na lista de ativos", () => {
   });
 
   it("formata a contagem '{n} selecionados' e mantém os rótulos exigidos", () => {
-    expect(formatSelectedAssetsCount(1)).toBe("1 selecionados");
+    expect(formatSelectedAssetsCount(1)).toBe("1 selecionado");
     expect(formatSelectedAssetsCount(3)).toBe("3 selecionados");
     expect(CLEAR_SELECTION_BUTTON_LABEL).toBe("Limpar seleção");
     expect(ADD_TO_PROCESS_BUTTON_LABEL).toBe("Adicionar no processo");

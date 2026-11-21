@@ -25,7 +25,7 @@ export const ADD_TO_PROCESS_REQUIRED_MESSAGE = "Você precisa preencher os campo
 /** Texto da barra de seleção na lista de ativos: "{n} selecionados". */
 export function formatSelectedAssetsCount(count: number): string {
   const safeCount = Math.max(0, Math.trunc(count));
-  return `${safeCount} selecionados`;
+  return `${safeCount} ${safeCount === 1 ? "selecionado" : "selecionados"}`;
 }
 
 /**

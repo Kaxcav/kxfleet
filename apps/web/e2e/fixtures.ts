@@ -234,6 +234,107 @@ export async function mockApi(page: Page): Promise<void> {
       return route.fulfill({ json: { drivers: [], service_centers: [], distributors: [], custom_fields: [], comm_templates: [], uploads: [], ml_models: [] } });
     }
     if (url.pathname.includes("/ops/boards")) {
+      const method = route.request().method();
+      if (url.pathname.endsWith("/ops/boards/assets/search") && method === "POST") {
+        return route.fulfill({
+          json: {
+            items: [{ id: vehicle.id, plate: vehicle.plate, description: `${vehicle.brand} ${vehicle.model}`, unit_name: "São Bernardo/SP" }],
+          },
+        });
+      }
+      if (url.pathname.endsWith("/ops/boards/cards/move-batch") && method === "POST") {
+        const body = route.request().postDataJSON() as { card_ids?: string[] };
+        return route.fulfill({ json: { moved: body.card_ids?.length ?? 0, failed: [] } });
+      }
+      if (url.pathname.endsWith("/ops/boards/cards/remove-batch") && method === "POST") {
+        const body = route.request().postDataJSON() as { card_ids?: string[] };
+        return route.fulfill({ json: { removed: body.card_ids?.length ?? 0, failed: [] } });
+      }
+      if (url.pathname.endsWith("/detail-os") && method === "POST") {
+        return route.fulfill({
+          json: {
+            id: "os:os-e2e",
+            kind: "corrective",
+            board_id: "gestao-diaria",
+            column_id: "col-open",
+            vehicle_id: vehicle.id,
+            vehicle_plate: vehicle.plate,
+            unit_id: vehicle.unit_id,
+            unit_name: "São Bernardo/SP",
+            title: `Manutenção do ativo ${vehicle.plate}`,
+            description: "",
+            criticality: null,
+            sla_breached: false,
+            tags: [],
+            assignee_name: "",
+            sos: false,
+            cancelled: false,
+            appointments_open: 0,
+            appointments_total: 0,
+            work_order_id: "OS-0001",
+            comments: [],
+            entered_stage_at: "2026-11-05T11:10:00Z",
+            created_at: "2026-11-05T11:10:00Z",
+            due_state: "none",
+            due_remaining_minutes: null,
+            sla_state: "on_time",
+            sla_limit_minutes: 120,
+            time_in_stage_minutes: 0,
+            time_in_process_minutes: 0,
+            last_moved_at: "2026-11-05T11:10:00Z",
+            labels: [],
+            tasks: [],
+            tasks_total: 0,
+            tasks_done: 0,
+            tasks_overdue: 0,
+            comments_count: 0,
+          },
+        });
+      }
+      if (url.pathname.endsWith("/cards") && method === "POST") {
+        return route.fulfill({
+          status: 201,
+          json: {
+            id: `asset:${vehicle.id}`,
+            kind: "asset",
+            board_id: "gestao-diaria",
+            column_id: "col-open",
+            vehicle_id: vehicle.id,
+            vehicle_plate: vehicle.plate,
+            unit_id: vehicle.unit_id,
+            unit_name: "São Bernardo/SP",
+            title: vehicle.plate,
+            description: `${vehicle.brand} ${vehicle.model}`,
+            criticality: null,
+            sla_breached: false,
+            tags: [],
+            assignee_name: "",
+            sos: false,
+            cancelled: false,
+            appointments_open: 0,
+            appointments_total: 0,
+            comments: [],
+            entered_stage_at: "2026-11-05T11:10:00Z",
+            created_at: "2026-11-05T11:10:00Z",
+            due_state: "none",
+            due_remaining_minutes: null,
+            sla_state: "on_time",
+            sla_limit_minutes: 120,
+            time_in_stage_minutes: 0,
+            time_in_process_minutes: 0,
+            last_moved_at: "2026-11-05T11:10:00Z",
+            labels: [],
+            tasks: [],
+            tasks_total: 0,
+            tasks_done: 0,
+            tasks_overdue: 0,
+            comments_count: 0,
+          },
+        });
+      }
+      if (method === "DELETE") {
+        return route.fulfill({ json: { ok: true } });
+      }
       return route.fulfill({
         json: {
           items: [
@@ -245,9 +346,9 @@ export async function mockApi(page: Page): Promise<void> {
               position: 1,
               is_default: true,
               columns: [
-                { id: "col-open", key: "open", title: "Aberta", kind: "triage", position: 1, sla_minutes: 120, wip_limit: null },
-                { id: "col-progress", key: "in_progress", title: "Em execução", kind: "work", position: 2, sla_minutes: 240, wip_limit: null },
-                { id: "col-done", key: "completed", title: "Concluída", kind: "done", position: 3, sla_minutes: null, wip_limit: null },
+                { id: "col-open", key: "open", step: "open", title: "Aberta", kind: "triage", position: 1, sla_minutes: 120, sla_value: 2, sla_unit: "hours", wip_limit: null, card_count: 0, avg_minutes_in_stage: null, overdue_count: 0 },
+                { id: "col-progress", key: "in_progress", step: "in_progress", title: "Em execução", kind: "work", position: 2, sla_minutes: 240, sla_value: 4, sla_unit: "hours", wip_limit: null, card_count: 0, avg_minutes_in_stage: null, overdue_count: 0 },
+                { id: "col-done", key: "completed", step: "completed", title: "Concluída", kind: "done", position: 3, sla_minutes: null, sla_value: null, sla_unit: "hours", wip_limit: null, card_count: 0, avg_minutes_in_stage: null, overdue_count: 0 },
               ],
               cards: [],
             },

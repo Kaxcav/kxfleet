@@ -1,17 +1,21 @@
-/** Janelas abertas pelo cartão: tarefas, comentários, etiquetas e data de entrega. */
+/** Janelas abertas pelo cartão ou pela lista: tarefas, comentários, etiquetas, data de entrega, painel do cartão de ativo e mover em lote. */
 import { useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import {
   Badge, Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Progress,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "ui";
-import type { BoardCard, BoardLabel, BoardMember, BoardTask } from "../../../lib/ops/boards-api";
+import type { BatchCardFailure, Board, BoardCard, BoardLabel, BoardMember, BoardStage, BoardTask } from "../../../lib/ops/boards-api";
 import { ConfirmDialog } from "../../shared/confirm-dialog";
 import { notify } from "../../shared/notify";
 import { formatDateTime } from "../../shared/states";
 import { MentionEditor } from "./mention-editor";
 import type { CardDialogKind } from "./quadro-card";
 import type { QuadroActions } from "./quadro-data";
-import { cardCode, doneToggleLabel, isoToLocalInput, localInputToIso, taskProgress, visibleTasks } from "./quadro-logic";
+import {
+  ASSET_NEEDS_DETAIL_BADGE, ASSET_PANEL_HINT, batchMoveFailureHeading, cardCode, doneToggleLabel, formatSpan, isoToLocalInput,
+  localInputToIso, movableProcessBoards, stagesForProcessBoard, summarizeBatchMove, taskProgress, validateBatchMoveInput, visibleTasks,
+} from "./quadro-logic";
 
 interface Props {
   card: BoardCard;
@@ -122,4 +126,211 @@ function DeliveryPanel({ card, actions, onClose }: { card: BoardCard; actions: Q
       <Button type="button" disabled={!localInputToIso(value) || actions.patchCard.isPending} onClick={() => save(localInputToIso(value), "Data de entrega salva.")}>Salvar</Button>
     </DialogFooter>
   </div>;
+}
+
+export function AssetCardDialog({
+  card,
+  stage,
+  canOperate,
+  detailPending,
+  detailError,
+  onDetailOs,
+  onRemove,
+  onClose,
+}: {
+  card: BoardCard;
+  stage: BoardStage | undefined;
+  canOperate: boolean;
+  detailPending: boolean;
+  detailError: string | null;
+  onDetailOs(card: BoardCard): void;
+  onRemove(card: BoardCard): void;
+  onClose(): void;
+}) {
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <div className="flex flex-wrap items-center gap-2">
+            <DialogTitle className="font-mono">{card.vehicle_plate}</DialogTitle>
+            <Badge variant="outline" className="border-status-warn/50 bg-status-warn/15 text-foreground">{ASSET_NEEDS_DETAIL_BADGE}</Badge>
+          </div>
+          <DialogDescription>{card.description || "Ativo no processo aguardando detalhamento da O.S."}</DialogDescription>
+        </DialogHeader>
+        <dl className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-3 text-sm">
+          <div>
+            <dt className="text-xs font-semibold text-muted-foreground">Ativo</dt>
+            <dd className="mt-1 font-mono font-semibold">{card.vehicle_plate}</dd>
+            {card.description ? <dd className="text-xs text-muted-foreground">{card.description}</dd> : null}
+          </div>
+          <div>
+            <dt className="text-xs font-semibold text-muted-foreground">Filial</dt>
+            <dd className="mt-1">{card.unit_name || "Não informada"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold text-muted-foreground">Etapa</dt>
+            <dd className="mt-1">{stage ? stage.title : "--"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold text-muted-foreground">Tempo na etapa</dt>
+            <dd className="mt-1 font-mono tabular-nums">{formatSpan(card.time_in_stage_minutes)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold text-muted-foreground">Tempo no processo</dt>
+            <dd className="mt-1 font-mono tabular-nums">{formatSpan(card.time_in_process_minutes)}</dd>
+          </div>
+        </dl>
+        <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+          {ASSET_PANEL_HINT}
+        </p>
+        {detailError ? <p role="alert" className="text-sm text-status-fail">{detailError}</p> : null}
+        <DialogFooter className="gap-2 sm:justify-between">
+          {canOperate ? (
+            <Button type="button" variant="outline" onClick={() => onRemove(card)}>
+              Remover do processo
+            </Button>
+          ) : <span />}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" onClick={onClose}>Fechar</Button>
+            {canOperate ? (
+              <Button type="button" disabled={detailPending} onClick={() => onDetailOs(card)}>
+                Detalhar O.S
+              </Button>
+            ) : null}
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function BatchMoveDialog({
+  open,
+  onOpenChange,
+  boards,
+  selectedCardIds,
+  actions,
+  onSelectionChange,
+}: {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  boards: Board[];
+  selectedCardIds: string[];
+  actions: QuadroActions;
+  onSelectionChange(nextIds: string[]): void;
+}) {
+  const [processBoardId, setProcessBoardId] = useState("");
+  const [stageId, setStageId] = useState("");
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [failedResult, setFailedResult] = useState<{ moved: number; failed: BatchCardFailure[] } | null>(null);
+
+  const processBoards = movableProcessBoards(boards);
+  const stages = stagesForProcessBoard(processBoards, processBoardId);
+
+  const close = (next: boolean) => {
+    if (!next) {
+      setProcessBoardId("");
+      setStageId("");
+      setValidationError(null);
+      setFailedResult(null);
+    }
+    onOpenChange(next);
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const problem = validateBatchMoveInput(processBoardId, stageId);
+    if (problem) {
+      setValidationError(problem);
+      return;
+    }
+    setValidationError(null);
+    setFailedResult(null);
+    actions.moveCardsBatch.mutate(
+      { cardIds: selectedCardIds, columnId: stageId },
+      {
+        onSuccess: (result) => {
+          const summary = summarizeBatchMove(result);
+          if (summary.allMoved) {
+            notify.success(summary.summaryText);
+            onSelectionChange([]);
+            close(false);
+            return;
+          }
+          setFailedResult({ moved: result.moved, failed: summary.failed });
+          onSelectionChange(summary.remainingSelectedIds);
+        },
+      },
+    );
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Mover</DialogTitle>
+          <DialogDescription>Escolha o processo e a etapa de destino para os cartões selecionados.</DialogDescription>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={submit}>
+          <div>
+            <Label htmlFor="batch-move-process">Processo</Label>
+            <Select
+              value={processBoardId}
+              onValueChange={(value) => {
+                setProcessBoardId(value);
+                setStageId("");
+                setValidationError(null);
+              }}
+            >
+              <SelectTrigger id="batch-move-process" className="mt-2 w-full" aria-label="Processo">
+                <SelectValue placeholder="Selecione o processo" />
+              </SelectTrigger>
+              <SelectContent>
+                {processBoards.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="batch-move-stage">Etapa</Label>
+            <Select
+              value={stageId}
+              onValueChange={(value) => {
+                setStageId(value);
+                setValidationError(null);
+              }}
+              disabled={!processBoardId}
+            >
+              <SelectTrigger id="batch-move-stage" className="mt-2 w-full" aria-label="Etapa">
+                <SelectValue placeholder="Selecione a etapa" />
+              </SelectTrigger>
+              <SelectContent>
+                {stages.map((stage) => (
+                  <SelectItem key={stage.id} value={stage.id}>{stage.title}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {validationError ? <p role="alert" className="text-sm text-status-fail">{validationError}</p> : null}
+          {failedResult ? (
+            <div role="alert" className="space-y-2 rounded-md border border-status-fail/40 bg-status-fail/10 p-3 text-sm">
+              <p className="font-medium text-status-fail">{batchMoveFailureHeading(failedResult.moved, failedResult.failed.length)}</p>
+              <ul className="list-disc space-y-1 pl-5 text-xs">
+                {failedResult.failed.map((item) => (
+                  <li key={item.card_id}>
+                    <strong>{item.title}</strong>: {item.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => close(false)}>Cancelar</Button>
+            <Button type="submit" disabled={actions.moveCardsBatch.isPending}>Mover</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
 }

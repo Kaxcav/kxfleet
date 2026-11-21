@@ -40,6 +40,25 @@ export function useQuadroActions(boardId: string) {
       onError: fail("Não foi possível adicionar o cartão."),
       onSettled: refresh,
     }),
+    detailCardOs: useMutation({
+      mutationFn: (cardId: string) => boardsApi.detailCardOs(boardId, cardId),
+      onSettled: refresh,
+    }),
+    deleteCard: useMutation({
+      mutationFn: (cardId: string) => boardsApi.deleteCard(boardId, cardId),
+      onError: fail("Não foi possível remover o ativo do processo."),
+      onSettled: refresh,
+    }),
+    moveCardsBatch: useMutation({
+      mutationFn: ({ cardIds, columnId }: { cardIds: string[]; columnId: string }) => boardsApi.moveCardsBatch(cardIds, columnId),
+      onError: fail("Não foi possível mover os cartões."),
+      onSettled: refresh,
+    }),
+    removeCardsBatch: useMutation({
+      mutationFn: (cardIds: string[]) => boardsApi.removeCardsBatch(cardIds),
+      onError: fail("Não foi possível remover os ativos do processo."),
+      onSettled: refresh,
+    }),
     patchCard: useMutation({
       mutationFn: ({ cardId, patch }: { cardId: string; patch: CardPatch }) => boardsApi.patchCard(boardId, cardId, patch),
       onError: fail("Não foi possível salvar o cartão."),

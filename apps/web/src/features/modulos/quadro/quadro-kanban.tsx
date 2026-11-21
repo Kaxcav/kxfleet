@@ -18,7 +18,7 @@ import { notify } from "../../shared/notify";
 import { useOsAccess, useOsDetailRoute } from "../os/os-data";
 import { osErrorMessage } from "../os/os-logic";
 import { AddCardDialog } from "./quadro-add-card";
-import { CardDialog } from "./quadro-card-dialogs";
+import { AssetCardDialog, BatchMoveDialog, CardDialog } from "./quadro-card-dialogs";
 import { QuadroCard, QuadroCardBody, type CardDialogKind } from "./quadro-card";
 import { QuadroColuna } from "./quadro-coluna";
 import { BOARDS_KEY, useQuadroActions, useStoredPreference } from "./quadro-data";
@@ -26,10 +26,11 @@ import { QuadroFiltros } from "./quadro-filtros";
 import { LabelsDialog } from "./quadro-labels-dialog";
 import { ListColumnsMenu, QuadroLista } from "./quadro-lista";
 import {
-  ALL, boardDeleteDisabledReason, boardMoveDisabled, boardOptionLabel, boardQueryString, cardCode, cardIsMovable,
-  DEFAULT_FILTERS, hasActiveFilters, moveNeedsConfirmation, parseHiddenColumns, parseRefreshPreference, quadroPermissions,
-  REFRESH_OPTIONS, refreshIntervalMs, refreshText, selectActiveBoard, serializeRefreshPreference, sortBoards, sortStages,
-  updatedAtText, type BoardFilters,
+  ALL, boardDeleteDisabledReason, boardMoveDisabled, boardOptionLabel, boardQueryString, canAddCardToBoard, cardCode,
+  cardIsMovable, DEFAULT_FILTERS, DETAIL_OS_SUCCESS_MESSAGE, filterSelectedCards, hasActiveFilters, moveNeedsConfirmation,
+  parseHiddenColumns, parseRefreshPreference, quadroPermissions, REFRESH_OPTIONS, refreshIntervalMs, refreshText,
+  REMOVE_PROCESS_SUCCESS_MESSAGE, REMOVE_PROCESS_TITLE, removeBatchConfirmText, removeFromProcessConfirmText,
+  selectActiveBoard, serializeRefreshPreference, sortBoards, sortStages, updatedAtText, type BoardFilters,
 } from "./quadro-logic";
 
 type ViewMode = "board" | "list";
@@ -57,6 +58,11 @@ export function QuadroKanban() {
   const hiddenColumns = parseHiddenColumns(hiddenRaw);
 
   const [dialog, setDialog] = useState<{ cardId: string; kind: CardDialogKind } | null>(null);
+  const [assetPanelCardId, setAssetPanelCardId] = useState<string | null>(null);
+  const [detailOsErrors, setDetailOsErrors] = useState<Record<string, string>>({});
+  const [removingAssets, setRemovingAssets] = useState<{ mode: "single"; card: BoardCard } | { mode: "batch"; cards: BoardCard[] } | null>(null);
+  const [selectedCardIds, setSelectedCardIds] = useState<string[]>([]);
+  const [batchMoveOpen, setBatchMoveOpen] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [boardDialog, setBoardDialog] = useState<BoardDialogMode | null>(null);
@@ -85,15 +91,65 @@ export function QuadroKanban() {
   const units = (bootstrap.data?.units ?? []).map((unit) => ({ id: unit.id, name: unit.name }));
   const filtered = hasActiveFilters(filters);
   const dialogCard = dialog ? cards.find((card) => card.id === dialog.cardId) : undefined;
+  const assetPanelCard = assetPanelCardId ? cards.find((card) => card.id === assetPanelCardId) : undefined;
+  const assetPanelStage = assetPanelCard ? stages.find((stage) => stage.id === assetPanelCard.column_id) : undefined;
+  const selectedCards = filterSelectedCards(cards, selectedCardIds);
+  const canAddCard = canAddCardToBoard(board, canOperate);
   const updated = updatedAtText(query.dataUpdatedAt);
   const deleteBoardReason = board ? boardDeleteDisabledReason(boards, board) : undefined;
 
   const switchBoard = (nextBoardId: string) => {
     saveSelectedBoardId(nextBoardId);
+    setSelectedCardIds([]);
     const nextBoard = boards.find((item) => item.id === nextBoardId);
     if (filters.stage !== ALL && nextBoard && !nextBoard.columns.some((col) => col.id === filters.stage)) {
       setFilters({ ...filters, stage: ALL });
     }
+  };
+
+  const handleDetailAssetOs = (card: BoardCard) => {
+    setDetailOsErrors((previous) => Object.fromEntries(Object.entries(previous).filter(([id]) => id !== card.id)));
+    actions.detailCardOs.mutate(card.id, {
+      onSuccess: () => {
+        notify.success(DETAIL_OS_SUCCESS_MESSAGE);
+        setAssetPanelCardId((current) => (current === card.id ? null : current));
+      },
+      onError: (error) => {
+        const message = osErrorMessage(error, "Não foi possível detalhar a O.S.");
+        setDetailOsErrors((previous) => ({ ...previous, [card.id]: message }));
+      },
+    });
+  };
+
+  const confirmRemoveAssets = () => {
+    if (!removingAssets) return;
+    if (removingAssets.mode === "single") {
+      const target = removingAssets.card;
+      actions.deleteCard.mutate(target.id, {
+        onSuccess: () => {
+          notify.success(REMOVE_PROCESS_SUCCESS_MESSAGE);
+          setAssetPanelCardId((current) => (current === target.id ? null : current));
+          setSelectedCardIds((previous) => previous.filter((id) => id !== target.id));
+        },
+        onSettled: () => setRemovingAssets(null),
+      });
+      return;
+    }
+    const targetIds = removingAssets.cards.map((card) => card.id);
+    actions.removeCardsBatch.mutate(targetIds, {
+      onSuccess: (result) => {
+        if (result.failed.length === 0) {
+          notify.success(REMOVE_PROCESS_SUCCESS_MESSAGE);
+          setSelectedCardIds([]);
+          return;
+        }
+        const reasons = result.failed.map((failure) => `${failure.title}: ${failure.reason}`).join(" · ");
+        if (result.removed > 0) notify.warning(`${result.removed} removidos. ${reasons}`);
+        else notify.errorText(reasons);
+        setSelectedCardIds(result.failed.map((failure) => failure.card_id));
+      },
+      onSettled: () => setRemovingAssets(null),
+    });
   };
 
   const openCreateBoard = () => {
@@ -158,7 +214,7 @@ export function QuadroKanban() {
           </CardDescription>
         </div>
         {canOperate && board ? <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setAddOpen(true)}><Plus aria-hidden="true" />Adicionar card</Button>
+          {canAddCard ? <Button onClick={() => setAddOpen(true)}><Plus aria-hidden="true" />Adicionar card</Button> : null}
           <Button variant="outline" onClick={() => setLabelsOpen(true)}><Tag aria-hidden="true" />Configurar etiquetas</Button>
         </div> : null}
       </div>
@@ -230,13 +286,40 @@ export function QuadroKanban() {
             {stages.map((stage) => {
               const inStage = cards.filter((card) => card.column_id === stage.id);
               return <QuadroColuna key={stage.id} stage={stage} stages={stages} canOperate={canOperate} canManageStages={canManageStages} actions={actions} shown={inStage.length} filtered={filtered}>
-                {inStage.map((card) => <QuadroCard key={card.id} card={card} stages={stages} otherBoards={otherBoards} canOperate={canOperate} busy={actions.moveCard.isPending} onDetail={detail.open} onMove={requestMove} onOpenDialog={(item, kind) => setDialog({ cardId: item.id, kind })} />)}
+                {inStage.map((card) => <QuadroCard
+                  key={card.id}
+                  card={card}
+                  stages={stages}
+                  otherBoards={otherBoards}
+                  canOperate={canOperate}
+                  busy={actions.moveCard.isPending}
+                  detailOsPending={actions.detailCardOs.isPending}
+                  detailOsError={detailOsErrors[card.id] ?? null}
+                  onDetail={detail.open}
+                  onOpenAsset={(item) => setAssetPanelCardId(item.id)}
+                  onDetailAssetOs={handleDetailAssetOs}
+                  onRemoveAsset={(item) => setRemovingAssets({ mode: "single", card: item })}
+                  onMove={requestMove}
+                  onOpenDialog={(item, kind) => setDialog({ cardId: item.id, kind })}
+                />)}
               </QuadroColuna>;
             })}
           </div>
           <DragOverlay>{dragging ? <div className="w-80 rounded-lg border bg-card p-3 shadow-lg"><QuadroCardBody card={dragging} stages={stages} canOperate={false} busy onDetail={detail.open} onMove={requestMove} onOpenDialog={() => undefined} /></div> : null}</DragOverlay>
         </DndContext> : null}
-        {view === "list" ? (cards.length === 0 ? null : <QuadroLista cards={cards} stages={stages} hidden={hiddenColumns} onOpen={detail.open} />) : null}
+        {view === "list" ? (cards.length === 0 ? null : <QuadroLista
+          cards={cards}
+          stages={stages}
+          hidden={hiddenColumns}
+          canOperate={canOperate}
+          selectedIds={selectedCardIds}
+          busy={actions.moveCardsBatch.isPending || actions.removeCardsBatch.isPending}
+          onSelectionChange={setSelectedCardIds}
+          onBatchMove={() => setBatchMoveOpen(true)}
+          onBatchRemove={(targetCards) => setRemovingAssets({ mode: "batch", cards: targetCards })}
+          onOpen={detail.open}
+          onOpenAsset={(item) => setAssetPanelCardId(item.id)}
+        />) : null}
         {cards.length === 0 ? <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
           <p>{filtered ? "Nenhum cartão com estes filtros" : "Nenhum cartão no quadro"}</p>
           {filtered ? <Button variant="outline" size="sm" className="mt-3" onClick={() => setFilters(DEFAULT_FILTERS)}>Limpar filtros</Button> : null}
@@ -245,10 +328,42 @@ export function QuadroKanban() {
     </CardContent>
 
     {dialog && dialogCard ? <CardDialog card={dialogCard} kind={dialog.kind} members={members} labels={labels} canOperate={canOperate} actions={actions} onClose={() => setDialog(null)} onConfigureLabels={() => setLabelsOpen(true)} /> : null}
+    {assetPanelCard ? <AssetCardDialog
+      card={assetPanelCard}
+      stage={assetPanelStage}
+      canOperate={canOperate}
+      detailPending={actions.detailCardOs.isPending}
+      detailError={detailOsErrors[assetPanelCard.id] ?? null}
+      onDetailOs={handleDetailAssetOs}
+      onRemove={(item) => setRemovingAssets({ mode: "single", card: item })}
+      onClose={() => setAssetPanelCardId(null)}
+    /> : null}
+    {canOperate ? <BatchMoveDialog
+      open={batchMoveOpen}
+      onOpenChange={setBatchMoveOpen}
+      boards={boards}
+      selectedCardIds={selectedCards.map((card) => card.id)}
+      actions={actions}
+      onSelectionChange={setSelectedCardIds}
+    /> : null}
     {canOperate ? <LabelsDialog open={labelsOpen} onOpenChange={setLabelsOpen} labels={labels} actions={actions} /> : null}
-    {canOperate && board ? <AddCardDialog open={addOpen} onOpenChange={setAddOpen} firstStageName={stages[0]?.title ?? ""} actions={actions} tenantId={tenantId} /> : null}
+    {canAddCard && board ? <AddCardDialog open={addOpen} onOpenChange={setAddOpen} boardId={board.id} firstStageName={stages[0]?.title ?? ""} actions={actions} tenantId={tenantId} /> : null}
     {boardDialog ? <BoardNameDialog mode={boardDialog} value={boardNameInput} pending={actions.createBoard.isPending || actions.patchBoard.isPending} onChange={setBoardNameInput} onClose={() => setBoardDialog(null)} onSubmit={submitBoardDialog} /> : null}
     {removingBoard && board ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setRemovingBoard(false); }} title={`Excluir o quadro ${board.name}?`} description="O quadro e as etapas dele serão excluídos. Só é possível excluir um quadro sem cartões e que não seja o último da empresa." confirmLabel="Excluir quadro" pending={actions.deleteBoard.isPending} onConfirm={() => actions.deleteBoard.mutate(board.id, { onSuccess: () => { notify.success("Quadro excluído."); saveSelectedBoardId(""); }, onSettled: () => setRemovingBoard(false) })} /> : null}
+    {removingAssets ? <ConfirmDialog
+      open
+      onOpenChange={(open) => { if (!open) setRemovingAssets(null); }}
+      title={REMOVE_PROCESS_TITLE}
+      description={
+        removingAssets.mode === "single"
+          ? removeFromProcessConfirmText(removingAssets.card.vehicle_plate)
+          : removeBatchConfirmText(removingAssets.cards.length)
+      }
+      cancelLabel="Cancelar"
+      confirmLabel="Remover"
+      pending={actions.deleteCard.isPending || actions.removeCardsBatch.isPending}
+      onConfirm={confirmRemoveAssets}
+    /> : null}
     {pendingMove ? <ConfirmDialog open onOpenChange={(open) => { if (!open) setPendingMove(null); }} title={`Mover ${pendingMove.card.vehicle_plate} para ${pendingMove.stage.title}?`} description="Esta etapa é de conclusão. Confirme que o ativo passou nos testes e está pronto." confirmLabel={`Mover para ${pendingMove.stage.title}`} tone="default" pending={actions.moveCard.isPending} onConfirm={() => { const { card, stage } = pendingMove; actions.moveCard.mutate({ cardId: card.id, columnId: stage.id }, { onSuccess: () => notify.success(`Cartão ${cardCode(card)} movido para ${stage.title}.`), onSettled: () => setPendingMove(null) }); }} /> : null}
   </Card>;
 }

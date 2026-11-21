@@ -1,6 +1,7 @@
 /** Regras puras do quadro Kanban: tempo, selos de prazo, tarefas, menções, filtros, colunas da lista e atualização. */
 import type {
-  Board, BoardCard, BoardMember, BoardStage, BoardTask, DeadlineRule, DueState, DurationUnit, SlaState, StageStep,
+  BatchCardFailure, Board, BoardCard, BoardMember, BoardStage, BoardTask, DeadlineRule, DueState, DurationUnit,
+  MoveBatchResponse, SlaState, StageStep,
 } from "../../../lib/ops/boards-api";
 
 // ---------- Metas: minutos <-> (valor, unidade) ----------
@@ -288,9 +289,14 @@ export function sortStages<T extends Pick<BoardStage, "position">>(stages: reado
   return [...stages].sort((a, b) => a.position - b.position);
 }
 
-/** Cartão de O.S. que o usuário pode mover: não cancelado, não é de não conformidade sem O.S., e o usuário opera. */
-export function cardIsMovable(card: Pick<BoardCard, "id" | "cancelled">, canOperate: boolean): boolean {
-  return canOperate && !card.cancelled && card.id.startsWith("os:");
+/** Cartão "asset:<id>" (ativo no processo, ainda sem O.S. detalhada). */
+export function cardIsAsset(card: Pick<BoardCard, "id"> & { kind?: string }): boolean {
+  return card.id.startsWith("asset:") || card.kind === "asset";
+}
+
+/** Cartão que o usuário pode mover: O.S. não cancelada ou cartão de ativo (não é não conformidade sem O.S.), e o usuário opera. */
+export function cardIsMovable(card: Pick<BoardCard, "id" | "cancelled"> & { kind?: string }, canOperate: boolean): boolean {
+  return canOperate && !card.cancelled && (card.id.startsWith("os:") || cardIsAsset(card));
 }
 
 /**
@@ -490,4 +496,126 @@ export function updatedAtText(timestamp: number): string | undefined {
   if (!timestamp) return undefined;
   const date = new Date(timestamp);
   return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+// ---------- Cartão de ativo, seleção na lista e ações em lote ----------
+
+export const ASSET_NEEDS_DETAIL_BADGE = "Falta detalhar";
+export const ASSET_PANEL_HINT = "Detalhe a O.S. para usar tarefas, etiquetas, comentários e data de entrega.";
+export const DETAIL_OS_SUCCESS_MESSAGE = "O.S. aberta.";
+export const ADD_CARD_SUCCESS_MESSAGE = "Ativo adicionado ao processo.";
+export const ADD_CARD_EMPTY_MESSAGE = "Nenhum ativo encontrado. Verifique se já está no fluxo.";
+export const REMOVE_PROCESS_TITLE = "Remover do processo";
+export const REMOVE_PROCESS_SUCCESS_MESSAGE = "Ativo removido com sucesso.";
+export const REMOVE_PROCESS_DISABLED_REASON = "Só cartões de ativo sem O.S. saem do processo.";
+export const SELECT_ALL_ARIA_LABEL = "Selecionar todos";
+export const BATCH_MOVE_REQUIRED_MESSAGE = "Você precisa preencher os campos obrigatórios";
+export const BATCH_MOVE_SUCCESS_MESSAGE = "Movimentação realizada com sucesso.";
+
+/** No quadro da preventiva os cartões vêm dos planos; o botão "Adicionar card" não aparece. */
+export function canAddCardToBoard(board: Pick<Board, "kind"> | undefined, canOperate: boolean): boolean {
+  return Boolean(canOperate && board && board.kind !== "preventive");
+}
+
+/** Texto de ajuda na janela "Adicionar card". */
+export function addCardStageHelpText(firstStageName: string): string {
+  return `O ativo será incluído na etapa ${firstStageName}.`;
+}
+
+/** Texto de confirmação ao remover um ativo do processo pelo menu do cartão. */
+export function removeFromProcessConfirmText(plate: string): string {
+  return `Atenção: você está prestes a remover o ativo ${plate} do processo. A ação não poderá ser desfeita.`;
+}
+
+/** Texto de confirmação ao remover ativos em lote pela barra da lista. */
+export function removeBatchConfirmText(count: number): string {
+  return `Atenção: você está prestes a remover ${count} ${count === 1 ? "ativo" : "ativos"} do processo. A ação não poderá ser desfeita.`;
+}
+
+/** Rótulo acessível da caixa de seleção de cada linha na visão Lista. */
+export function selectRowAriaLabel(card: Pick<BoardCard, "title" | "work_order_id" | "vehicle_plate">): string {
+  return `Selecionar ${card.title || cardCode(card)}`;
+}
+
+/** Contador da barra de seleção em lote na visão Lista. */
+export function selectionCountText(count: number): string {
+  return `${count} ${count === 1 ? "selecionado" : "selecionados"}`;
+}
+
+/** Marca ou desmarca um cartão na seleção da visão Lista. */
+export function toggleCardSelection(selectedIds: readonly string[], cardId: string): string[] {
+  return selectedIds.includes(cardId) ? selectedIds.filter((id) => id !== cardId) : [...selectedIds, cardId];
+}
+
+/** Marca todos os cartões visíveis da lista, ou desmarca se todos já estiverem marcados. */
+export function toggleSelectAllCards(cards: readonly Pick<BoardCard, "id">[], selectedIds: readonly string[]): string[] {
+  if (cards.length === 0) return [];
+  const visibleIds = cards.map((card) => card.id);
+  const allSelected = visibleIds.every((id) => selectedIds.includes(id));
+  if (allSelected) return selectedIds.filter((id) => !visibleIds.includes(id));
+  const merged = new Set([...selectedIds, ...visibleIds]);
+  return [...merged];
+}
+
+/** Filtra os cartões visíveis que estão selecionados na lista. */
+export function filterSelectedCards<T extends Pick<BoardCard, "id">>(cards: readonly T[], selectedIds: readonly string[]): T[] {
+  if (selectedIds.length === 0) return [];
+  const set = new Set(selectedIds);
+  return cards.filter((card) => set.has(card.id));
+}
+
+/** Motivo que desliga o botão "Remover do processo" na barra da lista (`undefined` quando todos os selecionados são cartões de ativo). */
+export function batchRemoveDisabledReason(selectedCards: readonly (Pick<BoardCard, "id"> & { kind?: string })[]): string | undefined {
+  if (selectedCards.length === 0) return undefined;
+  return selectedCards.some((card) => !cardIsAsset(card)) ? REMOVE_PROCESS_DISABLED_REASON : undefined;
+}
+
+/** Quadros disponíveis no seletor "Processo" do diálogo Mover (sem o quadro da preventiva). */
+export function movableProcessBoards<T extends Pick<Board, "id" | "position" | "kind">>(boards: readonly T[]): T[] {
+  return sortBoards(boards).filter((board) => board.kind !== "preventive");
+}
+
+/** Etapas ordenadas do quadro escolhido no seletor "Processo" do diálogo Mover. */
+export function stagesForProcessBoard<T extends Pick<BoardStage, "position">>(
+  boards: readonly (Pick<Board, "id"> & { columns: readonly T[] })[],
+  boardId: string,
+): T[] {
+  const found = boards.find((board) => board.id === boardId);
+  return found ? sortStages(found.columns) : [];
+}
+
+/** Valida os campos obrigatórios Processo e Etapa do diálogo Mover em lote. */
+export function validateBatchMoveInput(boardId: string, stageId: string): string | undefined {
+  if (!boardId.trim() || !stageId.trim()) return BATCH_MOVE_REQUIRED_MESSAGE;
+  return undefined;
+}
+
+/** Cabeçalho do resumo quando parte do lote não pôde ser movida. */
+export function batchMoveFailureHeading(moved: number, failedCount: number): string {
+  return `${moved} ${moved === 1 ? "movido" : "movidos"}. ${failedCount} ${failedCount === 1 ? "não pôde ser movido" : "não puderam ser movidos"}:`;
+}
+
+export interface BatchMoveSummary {
+  allMoved: boolean;
+  summaryText: string;
+  failed: BatchCardFailure[];
+  remainingSelectedIds: string[];
+}
+
+/** Resume o resultado de `move-batch` para fechar o diálogo ou exibir as falhas. */
+export function summarizeBatchMove(result: MoveBatchResponse): BatchMoveSummary {
+  if (result.failed.length === 0) {
+    return {
+      allMoved: true,
+      summaryText: BATCH_MOVE_SUCCESS_MESSAGE,
+      failed: [],
+      remainingSelectedIds: [],
+    };
+  }
+  return {
+    allMoved: false,
+    summaryText: batchMoveFailureHeading(result.moved, result.failed.length),
+    failed: result.failed,
+    remainingSelectedIds: result.failed.map((item) => item.card_id),
+  };
 }
