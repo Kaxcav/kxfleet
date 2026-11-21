@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -32,6 +33,18 @@ type fakeStorage struct {
 }
 
 func newFakeStorage() *fakeStorage { return &fakeStorage{objects: map[string]int64{}} }
+
+// requireNoAmount confere que um valor (ex.: custo interno "7777") não aparece como número no texto.
+// Procurar só o pedaço falhava ao acaso: ids uuidv7, códigos de link e frações de segundo das datas
+// também podem conter "7777". Aqui o número precisa estar solto (não colado a letra, dígito, ponto
+// antes, hífen ou sublinhado); "7777", "7777.00" e "R$ 7777" ainda são acusados.
+func requireNoAmount(t *testing.T, text, amount string, msgAndArgs ...any) {
+	t.Helper()
+	re := regexp.MustCompile(`(^|[^0-9A-Za-z_.\-])` + regexp.QuoteMeta(amount) + `([^0-9A-Za-z_\-]|$)`)
+	if re.MatchString(text) {
+		require.Failf(t, "valor que não pode aparecer", "%q aparece no texto %v:\n%s", amount, msgAndArgs, text)
+	}
+}
 
 func (f *fakeStorage) PresignPut(_ context.Context, key, contentType string, size int64) (*s3.PresignedPut, error) {
 	return &s3.PresignedPut{UploadURL: "https://storage.test/" + key,

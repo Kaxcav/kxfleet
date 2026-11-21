@@ -82,7 +82,7 @@ func TestPortalContentAcceptance(t *testing.T) {
 		raw, err := json.Marshal(p)
 		require.NoError(t, err)
 		require.NotContains(t, string(raw), "estimated")
-		require.NotContains(t, string(raw), "1500")
+		requireNoAmount(t, string(raw), "1500")
 		require.Equal(t, "Revisão de freios", p.Data["title"])
 	})
 

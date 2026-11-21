@@ -173,7 +173,7 @@ func TestWorkshopFlowAcceptance(t *testing.T) {
 		require.Len(t, mails, 2)
 		require.Contains(t, mails[0].HTML, tokenA)
 		require.Contains(t, mails[0].Subject, orderA.Code)
-		require.NotContains(t, mails[0].HTML, "7777", "o e-mail não leva o custo interno")
+		requireNoAmount(t, mails[0].HTML, "7777", "o e-mail não leva o custo interno")
 
 		// o banco guarda o hash, nunca o token
 		require.Equal(t, sha([]byte(tokenA)), f.scalar(`select encode(token_hash,'hex') from service_order_links where service_order_id = $1::uuid`, orderA.ID))
@@ -265,13 +265,14 @@ func TestWorkshopFlowAcceptance(t *testing.T) {
 		require.Equal(t, "Diagnóstico em andamento", st.str(t, "phase_label"))
 		require.Len(t, st.at(t, "appointments"), 2)
 		raw := string(st.Body)
-		for _, secret := range []string{"7777", "segredo-interno", "estimated", "actual_cost", "responsible", "executor", "history", "created_by", "nc_id", "checklist", "external_token", "internal"} {
+		requireNoAmount(t, raw, "7777", "a oficina não pode receber o custo interno")
+		for _, secret := range []string{"segredo-interno", "estimated", "actual_cost", "responsible", "executor", "history", "created_by", "nc_id", "checklist", "external_token", "internal"} {
 			require.NotContains(t, raw, secret, "a oficina não pode receber %q", secret)
 		}
 		// o cabeçalho leve também carimba e não vaza
 		h := f.public(http.MethodGet, tokenA, "", nil)
 		require.Equal(t, http.StatusOK, h.Code, string(h.Body))
-		require.NotContains(t, string(h.Body), "7777")
+		requireNoAmount(t, string(h.Body), "7777")
 		require.Equal(t, "diagnostic", h.str(t, "data", "phase"))
 		require.NotEmpty(t, h.str(t, "expires_at"))
 
@@ -563,7 +564,6 @@ func TestWorkshopFlowAcceptance(t *testing.T) {
 		require.EqualValues(t, 1, all.at(t, "marked"))
 		require.EqualValues(t, 1, all.at(t, "execution", "executed_items"))
 	})
-
 
 	complClient := uuid.NewString()
 	t.Run("apontamento complementar: volta à regulação só para o complementar e depois à execução", func(t *testing.T) {

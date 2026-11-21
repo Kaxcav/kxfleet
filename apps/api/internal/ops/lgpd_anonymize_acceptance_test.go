@@ -192,9 +192,13 @@ func TestLGPDAnonymizeAcceptance(t *testing.T) {
 		require.Equal(t, "lgpd.anonymize", action)
 		require.Equal(t, "driver", targetType)
 		require.Equal(t, adminA.String(), actorStr)
+		// O RG é guardado mascarado ("**.***.**6-7"); procurar o pedaço "66-7" falhava ao acaso,
+		// porque cerca de 1 em 250 ids uuidv7 contém "66-7" (o terceiro grupo sempre começa com 7).
+		rgAsStored, err := ops.NormalizeDriverRG("44.555.666-7")
+		require.NoError(t, err)
 		for _, forbidden := range []string{
 			"Fernando", "fernando.condutor", "99876-5432", "99123-4567",
-			cpf, "982.247", "44.555.666", "66-7", "Ipiranga", "Sala 402", "98765432100", "cnh-fernando",
+			cpf, "982.247", "44.555.666", rgAsStored, "Ipiranga", "Sala 402", "98765432100", "cnh-fernando",
 		} {
 			require.NotContains(t, diffRaw, forbidden, "a trilha não pode guardar dado pessoal apagado")
 		}
