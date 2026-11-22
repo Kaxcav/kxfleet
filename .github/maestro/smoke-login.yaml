@@ -14,6 +14,18 @@ env:
       id: login-email
     timeout: 60000
     optional: true
+# O Android simulado do GitHub às vezes mostra "System UI isn't responding" por cima do app
+# (lentidão do emulador, não do HyperFleet): toca em "Wait" e espera o campo de novo.
+- runFlow:
+    when:
+      visible: ".*isn't responding.*"
+    commands:
+      - tapOn: "Wait"
+      - extendedWaitUntil:
+          visible:
+            id: login-email
+          timeout: 30000
+          optional: true
 # Captura do que estiver na tela depois da espera (se o campo não apareceu, mostra o porquê).
 - takeScreenshot: 01b-depois-da-espera
 - assertVisible:

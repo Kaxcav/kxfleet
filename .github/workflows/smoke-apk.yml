@@ -76,6 +76,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: |
             adb install -r -g apk/app-release.apk
+            adb shell settings put global hide_error_dialogs 1
             adb logcat -c
             maestro test .github/maestro/smoke-login.yaml --debug-output maestro-debug --format junit --output maestro-report.xml || echo "MAESTRO_FALHOU=1" >> "$GITHUB_ENV"
             adb logcat -d > logcat.txt
