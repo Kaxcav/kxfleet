@@ -88,6 +88,7 @@ Avisos que podem aparecer nesta etapa:
 - "Selecione primeiro um cavalo, caminhão, van ou utilitário." e "Selecione uma carreta para o segundo veículo." Cada campo aceita só o tipo de veículo que ele pede.
 - "Este formulário só pode ser preenchido com conexão. Conecte-se à internet para iniciar." Alguns formulários só começam com internet.
 - "Nenhum formulário foi baixado para este aparelho. Toque em Atualizar dados, com internet." e "Não há formulário para este tipo de veículo. Fale com o gestor."
+- "Não conseguimos pegar a sua localização. Ative o GPS do celular e tente de novo." O checklist só começa com a localização. Se o GPS não responder na hora, o aplicativo usa a última localização do celular dos últimos 10 minutos; se não houver nenhuma, ligue o GPS e, em local fechado, vá para uma área aberta antes de tentar de novo.
 
 ### Partes e questões
 

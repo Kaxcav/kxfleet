@@ -911,13 +911,17 @@ texto da tela. Mudar um desses nomes nas telas quebra o roteiro.
 - `apps/mobile/maestro/scripts/airplane.sh`: script de shell que usa `adb shell` para ativar ou
   desativar `airplane_mode_on`, `svc wifi` e `svc data` num emulador ou aparelho Android.
 - `.github/maestro/smoke-login.yaml`: checagem curta do APK: entra, cria o PIN, chega ao Início,
-  busca a placa e abre o checklist do veículo, tirando capturas de tela em cada passo. Não envia
-  checklist.
-- `.github/workflows/smoke-apk.yml`: baixa o APK mais recente de `build-apk.yml`, sobe um Android 13
-  simulado (API 33, x86_64, perfil Pixel 6, com câmera simulada), instala o APK e roda
-  `smoke-login.yaml` contra o ambiente publicado, com as credenciais da conta de demonstração escritas
-  no próprio arquivo. Guarda capturas, relatório e o registro do Android (`logcat`) por 14 dias. Roda
-  em `workflow_dispatch` e em envio ao ramo `feat/central-de-controle` que mude
+  busca a placa de um cavalo (`TXF1Q38`, da filial do inspetor; carreta sozinha não abre checklist),
+  informa a posição do aparelho (`setLocation`), escolhe o formulário Pré-viagem quando o app pede e
+  exige o cabeçalho ou a primeira seção aberta, tirando capturas de tela em cada passo. Se o Android
+  simulado mostrar "System UI isn't responding", toca em "Wait". Não envia checklist (o rascunho fica
+  só no aparelho simulado).
+- `.github/workflows/smoke-apk.yml`: espera o APK do mesmo envio em `build-apk.yml` (ou usa o mais
+  recente do ramo), sobe um Android 13 simulado (API 33, x86_64, perfil Pixel 6, com câmera simulada),
+  esconde os avisos de travamento do sistema, instala o APK e roda `smoke-login.yaml` contra o
+  ambiente publicado, com as credenciais da conta de demonstração escritas no próprio arquivo. Guarda
+  as capturas numeradas (pasta `capturas`), o relatório e o registro do Android (`logcat`) por 14
+  dias. Roda em `workflow_dispatch` e em envio ao ramo `feat/central-de-controle` que mude
   `.github/workflows/smoke-apk.yml` ou `.github/maestro/**`.
 - `.github/workflows/build-apk.yml`: gera o APK usado acima (ver "APK de teste pelo GitHub").
 
@@ -930,10 +934,25 @@ e [10 — Pendências e riscos](10-pendencias-e-riscos.md)):
 - **Foi aberto em aparelho, mas a cobertura é parcial.** As correções de login, PIN, foto e cores
   (ver "Armadilhas do Expo 57 já resolvidas") vieram de testes em aparelho com o Expo Go. Ficaram sem
   teste em aparelho de verdade: a câmera com a prévia da foto ("Usar foto" e "Tirar outra"), o quadro
-  de assinatura, o envio depois de ficar sem internet e as notificações. Os roteiros do Maestro e a
-  checagem `smoke-apk` existem (ver "Roteiros no celular simulado: Maestro e GitHub"), mas o código
-  não mostra se já passaram completos. O que se sabe que roda é a verificação de tipos
+  de assinatura, o envio depois de ficar sem internet e as notificações. Roda a verificação de tipos
   (`tsc --noEmit`), o linter, a exportação de bundles (`expo export`) e a suíte do Vitest.
+- **A checagem `smoke-apk` passou inteira em 22/11/2026** contra o ambiente publicado: entrada, PIN,
+  Início, placa de cavalo, escolha do formulário e primeira seção do checklist aberta ("Parte 1 de 6").
+  Os roteiros maiores (`apps/mobile/maestro/vistoria-offline.yaml` e `retomada-rascunho.yaml`) ainda
+  não têm execução registrada. As capturas dessa checagem mostraram dois defeitos, corrigidos no mesmo
+  dia:
+  - as telas ficavam por baixo do relógio e da barra de gestos do Android (o app desenha de ponta a
+    ponta e o `SafeAreaView` do React Native só reserva espaço no iPhone); `Screen`, em
+    `apps/mobile/src/ui/components.tsx`, passou a usar o de `react-native-safe-area-context` (nas abas,
+    só o topo: `TAB_SCREEN_EDGES`), e a barra de status fica com ícones escuros no tema claro
+    (`apps/mobile/app/_layout.tsx`);
+  - sem resposta do GPS, iniciar o checklist mostrava o texto do Expo em inglês ("Current location is
+    unavailable...") e não abria. Agora o início e o fim do checklist usam a posição atual ou, se o GPS
+    não responder, a última conhecida dos últimos 10 minutos; sem nenhuma, a mensagem é "Não
+    conseguimos pegar a sua localização. Ative o GPS do celular e tente de novo."
+    (`apps/mobile/src/features/vistoria/posicao.ts`, testes em `apps/mobile/test/posicao.test.ts`).
+    O início do checklist continua exigindo uma posição, embora o contrato da API não exija
+    `geo_start`; liberar o início sem posição é decisão do produto.
 - **Identificadores e nome do pacote**: em `apps/mobile/app.json`, o nome exibido ao usuário já é
   **HyperFleet** (`"name": "HyperFleet"`), mas o identificador do pacote no Android e no iOS
   continua sendo `co.kxfleet.app`, e tanto o `slug` quanto o esquema de links profundos (`scheme`)
