@@ -77,6 +77,17 @@ env:
 - takeScreenshot: 04-ativo
 - tapOn:
     id: confirm-vehicle
+# Com mais de um formulário para o veículo, o app pede para escolher: usa o "Pré-viagem" da demonstração.
+- extendedWaitUntil:
+    visible: "Escolha o formulário"
+    timeout: 20000
+    optional: true
+- runFlow:
+    when:
+      visible: "Escolha o formulário"
+    commands:
+      - takeScreenshot: 04b-formulario
+      - tapOn: "Pré-viagem"
 # O checklist abre no cabeçalho ou na primeira seção (o rascunho fica só no aparelho).
 - extendedWaitUntil:
     visible:
