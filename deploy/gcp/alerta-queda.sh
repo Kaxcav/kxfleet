@@ -1,5 +1,5 @@
 #!/bin/sh
-# Cria (ou remove) a verificação de disponibilidade em /healthz e a política de alerta por e-mail
+# Cria (ou remove) a verificação de disponibilidade em /readyz e a política de alerta por e-mail
 # no Google Cloud Monitoring para o serviço publicado no Cloud Run.
 #
 # Uso (Git Bash, na raiz do repositório):
@@ -13,8 +13,8 @@ set -eu
 PROJECT="${PROJECT:-kxfleet}"
 REGION="${REGION:-southamerica-east1}"
 SERVICE="${SERVICE:-hyperfleet}"
-CHECK_PATH="${CHECK_PATH:-/healthz}"
-UPTIME_DISPLAY_NAME="${UPTIME_DISPLAY_NAME:-hyperfleet-healthz}"
+CHECK_PATH="${CHECK_PATH:-/readyz}"
+UPTIME_DISPLAY_NAME="${UPTIME_DISPLAY_NAME:-hyperfleet-readyz}"
 POLICY_DISPLAY_NAME="${POLICY_DISPLAY_NAME:-hyperfleet-queda}"
 
 G="gcloud --project=$PROJECT"
@@ -80,7 +80,8 @@ HTTP_CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "https://$PUBL
 printf '   Resposta atual de %s: HTTP %s\n' "$CHECK_PATH" "${HTTP_CODE:-sem resposta}"
 if [ "$HTTP_CODE" != "200" ]; then
   echo "Atenção: https://$PUBLIC_HOST$CHECK_PATH respondeu HTTP ${HTTP_CODE:-000} (esperado: 200)." >&2
-  echo "Se a imagem do contêiner web ainda não encaminha /healthz, republique a imagem web ou defina CHECK_PATH=/readyz." >&2
+  echo "/readyz responde 200 só quando banco, migrações, Redis e consumidor de eventos estão bem: confira o serviço antes de criar o alerta." >&2
+  echo "Não use /healthz no Cloud Run: o próprio Google responde 404 nesse caminho e o pedido não chega ao serviço." >&2
 fi
 
 printf '\nA verificação de disponibilidade executa chamadas periódicas ao Cloud Run (dentro da franquia gratuita do Cloud Monitoring, mas consome requisições do serviço).\n'

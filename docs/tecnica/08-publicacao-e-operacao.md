@@ -268,7 +268,7 @@ hospedagem anterior, cuja lógica vale traduzindo os comandos de plataforma para
 cinco roteiros prontos para o que depende de conta externa ou gera custo no Google Cloud:
 
 - [Ensaio de restauração do backup](../runbooks/ensaio-restauracao.md) (`deploy/gcp/ensaio-restauracao.sh`): cria instância temporária do Cloud SQL a partir do backup mais recente, confere contagens de `tenants`, `checklists` e `service_orders` e apaga a instância de teste.
-- [Alerta de queda e monitoramento](../runbooks/alerta-queda.md) (`deploy/gcp/alerta-queda.sh`): cria verificação de disponibilidade em `/healthz` e política de alerta por e-mail no Google Cloud Monitoring, e explica como ligar `SENTRY_DSN` e `VITE_SENTRY_DSN`.
+- [Alerta de queda e monitoramento](../runbooks/alerta-queda.md) (`deploy/gcp/alerta-queda.sh`): cria verificação de disponibilidade em `/readyz` e política de alerta por e-mail no Google Cloud Monitoring, e explica como ligar `SENTRY_DSN` e `VITE_SENTRY_DSN`.
 - [Login único com a Microsoft](../runbooks/login-microsoft.md): passo a passo para o administrador de TI registrar o aplicativo no Microsoft Entra ID, configurar endereço de retorno, segredo e grupos, e ativar em `/configuracoes/sso`.
 - [Avisos no celular](../runbooks/avisos-no-celular.md): configuração do projeto EAS, credenciais nativas de push, `EXPO_ACCESS_TOKEN` e teste do registro em `POST /v1/devices`.
 - [Envio de e-mail](../runbooks/envio-de-email.md): contratação do Resend, verificação do domínio, `RESEND_API_KEY`, desligamento de `DEMO_MODE` e teste de convite e redefinição de senha.

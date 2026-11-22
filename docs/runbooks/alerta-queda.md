@@ -1,10 +1,10 @@
 # Alerta de queda e monitoramento
 
-Este roteiro ativa a verificação externa de disponibilidade do Google Cloud Monitoring em `/healthz` do serviço publicado no Cloud Run, cria uma política de alerta por e-mail e explica como ligar o envio de erros para o Sentry (`SENTRY_DSN` e `VITE_SENTRY_DSN`).
+Este roteiro ativa a verificação externa de disponibilidade do Google Cloud Monitoring em `/readyz` do serviço publicado no Cloud Run, cria uma política de alerta por e-mail e explica como ligar o envio de erros para o Sentry (`SENTRY_DSN` e `VITE_SENTRY_DSN`).
 
 ## 1. Para que serve
 
-Avisar por e-mail em poucos minutos caso o serviço `hyperfleet` no Cloud Run pare de responder `200` na rota de saúde `/healthz`, e registrar falhas inesperadas do servidor e do site no Sentry quando a empresa criar uma conta lá.
+Avisar por e-mail em poucos minutos caso o serviço `hyperfleet` no Cloud Run pare de responder `200` na rota de saúde `/readyz`, e registrar falhas inesperadas do servidor e do site no Sentry quando a empresa criar uma conta lá.
 
 ## 2. Quem pode rodar
 
@@ -20,15 +20,15 @@ Operador de infraestrutura ou administrador do projeto no Google Cloud com:
 
 ## 4. Passo a passo
 
-### Parte A — Verificação de disponibilidade em `/healthz` e alerta por e-mail
+### Parte A — Verificação de disponibilidade em `/readyz` e alerta por e-mail
 
-1. Confirme se `/healthz` responde `200` no endereço público do serviço (`deploy/gcp/Caddyfile` encaminha `/healthz`, `/readyz` e `/v1/*` para o contêiner `api`):
+1. Confirme se `/readyz` responde `200` no endereço público do serviço (`deploy/gcp/Caddyfile` encaminha `/healthz`, `/readyz` e `/v1/*` para o contêiner `api`; `/readyz` confere banco, migrações, Redis e consumidor de eventos):
 
    ```sh
-   curl -i https://hyperfleet-759835246302.southamerica-east1.run.app/healthz
+   curl -i https://hyperfleet-759835246302.southamerica-east1.run.app/readyz
    ```
 
-   > **Atenção.** Se o ambiente ainda estiver com a imagem do contêiner `web` de 18/11/2026 (em que `/healthz` respondia `404` externamente e apenas `/readyz` chegava à API), republique as imagens com `PROJECT=gemini-enterprise-pre-venda sh deploy/gcp/publicar.sh imagens` e `servico`, ou passe `CHECK_PATH=/readyz` ao rodar o script abaixo.
+   > **Atenção.** Não use `/healthz` no endereço do Cloud Run. Em 21/11/2026, com a versão publicada em 20/11/2026 (que já encaminha `/healthz` no `Caddyfile`), `/healthz` respondeu `404` com a página de erro do próprio Google: o pedido não chega ao serviço. `/readyz` respondeu `200`. Republicar não muda isso.
 
 2. Rode o script `deploy/gcp/alerta-queda.sh` passando o endereço de e-mail que receberá os avisos como parâmetro (o e-mail nunca é salvo em arquivos do repositório):
 
@@ -36,7 +36,7 @@ Operador de infraestrutura ou administrador do projeto no Google Cloud com:
    PROJECT=gemini-enterprise-pre-venda sh deploy/gcp/alerta-queda.sh <seu-email@empresa.com.br>
    ```
 
-3. Confira o resumo impresso na tela, digite `s` e pressione Enter para confirmar. O script ativa `monitoring.googleapis.com`, cria o canal de e-mail, cria a verificação `hyperfleet-healthz` em `/healthz` a cada 1 minuto e cria a política de alerta `hyperfleet-queda` (dispara quando a verificação falha por 2 minutos).
+3. Confira o resumo impresso na tela, digite `s` e pressione Enter para confirmar. O script ativa `monitoring.googleapis.com`, cria o canal de e-mail, cria a verificação `hyperfleet-readyz` em `/readyz` a cada 1 minuto e cria a política de alerta `hyperfleet-queda` (dispara quando a verificação falha por 2 minutos).
 
 ### Parte B — Como ligar o Sentry (`SENTRY_DSN` e `VITE_SENTRY_DSN`) quando houver conta
 
@@ -76,12 +76,12 @@ Quando a conta no Sentry (`sentry.io`) for criada:
 1. Liste a verificação e a política criadas no Google Cloud Monitoring:
 
    ```sh
-   gcloud monitoring uptime list-configs --project=gemini-enterprise-pre-venda --filter="displayName=\"hyperfleet-healthz\""
+   gcloud monitoring uptime list-configs --project=gemini-enterprise-pre-venda --filter="displayName=\"hyperfleet-readyz\""
    gcloud alpha monitoring policies list --project=gemini-enterprise-pre-venda --filter="displayName=\"hyperfleet-queda\"" --format="table(name,displayName,enabled)"
    ```
 
 2. Confira na caixa de entrada do e-mail informado a mensagem de verificação ou confirmação do canal do Google Cloud Monitoring.
-3. No painel do Google Cloud (Monitoring → Uptime checks → `hyperfleet-healthz`), confirme que as regiões aparecem com estado verde (HTTP 200).
+3. No painel do Google Cloud (Monitoring → Uptime checks → `hyperfleet-readyz`), confirme que as regiões aparecem com estado verde (HTTP 200).
 
 ## 6. Como desfazer
 
