@@ -75,6 +75,10 @@ env:
       id: confirm-vehicle
     timeout: 60000
 - takeScreenshot: 04-ativo
+# O checklist pede a posição do aparelho; o Android simulado não tem GPS: o Maestro informa uma (Curitiba).
+- setLocation:
+    latitude: -25.4284
+    longitude: -49.2733
 - tapOn:
     id: confirm-vehicle
 # Com mais de um formulário para o veículo, o app pede para escolher: usa o "Pré-viagem" da demonstração.
