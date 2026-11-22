@@ -13,6 +13,11 @@ env:
     visible:
       id: login-email
     timeout: 60000
+    optional: true
+# Captura do que estiver na tela depois da espera (se o campo não apareceu, mostra o porquê).
+- takeScreenshot: 01b-depois-da-espera
+- assertVisible:
+    id: login-email
 - tapOn:
     id: login-email
 - inputText: ${EMAIL}
