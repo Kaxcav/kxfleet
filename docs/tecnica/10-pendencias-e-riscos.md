@@ -29,7 +29,7 @@ Nada disto impede uma demonstração; tudo isto impede uma operação.
 
 | Defeito | Como se sabe | Onde |
 |---|---|---|
-| Logo da empresa enviada por arquivo: o servidor passou a devolver um endereço assinado (o bucket da nuvem é privado) na tela Aparência, na barra lateral e no formulário por link, mas a exibição ainda não foi vista no ambiente publicado | lido; corrigido no código em 20/11/2026, não publicado | `apps/api/internal/platform/brandlogo/brandlogo.go`, `apps/api/internal/catalog/tenants.go` |
+| Logo da empresa enviada por arquivo: o servidor passou a devolver um endereço assinado (o bucket da nuvem é privado) na tela Aparência, na barra lateral e no formulário por link, mas a exibição ainda não foi vista no ambiente publicado (a empresa da demonstração não tem logo enviada por arquivo) | lido; corrigido no código em 20/11/2026, publicado em 22/11/2026 | `apps/api/internal/platform/brandlogo/brandlogo.go`, `apps/api/internal/catalog/tenants.go` |
 | Alguns testes do pacote `ops` falharam de vez em quando na execução completa e passaram sozinhos. Em 21/11/2026 a causa de `TestWorkshopFlowAcceptance` e `TestWorkshopLinkMigration` foi achada: o teste decodificava o hash do link como texto LATIN1, e o Postgres recusa quando o hash tem um byte zero (cerca de 12% dos hashes). A conferência passou a procurar o link em todas as colunas da linha sem decodificar; 26 execuções seguidas passaram. Na mesma data, `TestLGPDAnonymizeAcceptance` falhou uma vez na execução completa: o teste proibia o pedaço "66-7" na trilha de auditoria, e cerca de 1 em 250 ids uuidv7 contém esse pedaço (medido: 807 em 200.000). Passou a proibir o RG como ele é guardado (`**.***.**6-7`); 20 execuções seguidas passaram. Pelo mesmo motivo, as conferências de que o custo não vaza para a oficina (`7777`) e para o portal (`1500`) passaram a exigir o número solto (`requireNoAmount`), não colado a um id, a um código de link ou à fração de segundo de uma data. Ainda sem causa: `TestIntegrationLimitAndRetention`, `TestKanbanAcceptance` e `TestLigacaoCategoriaNaCriacaoDaOS`, vistos uma vez com o computador carregado; repetidos 10 vezes cada em 21/11/2026, sem carga, passaram todas | observado | `apps/api/internal/ops` |
 | Uma sessão de navegador automatizado foi deslogada no meio de uma caminhada pelas telas enquanto outro navegador usava a mesma conta. Não se repetiu: num teste dedicado, duas sessões da mesma conta conviveram. Causa não encontrada | observado uma vez | — |
 
@@ -37,7 +37,7 @@ Nada disto impede uma demonstração; tudo isto impede uma operação.
 
 Conferidas no código. O detalhe e os arquivos estão no fim de [09 — Segurança e dados pessoais](09-seguranca-e-lgpd.md).
 
-Nenhuma aberta depois de 21/11/2026: trilha só de inclusão, todas as exportações na trilha, sigilo de foto e assinatura, troca de chave completa, permissão "Ver dados protegidos" por pessoa, anonimização a pedido e política de conteúdo (CSP) no ambiente publicado. A CSP foi conferida no site local com o cabeçalho real, em 25 telas e no envio direto de arquivos.
+Nenhuma aberta depois de 21/11/2026: trilha só de inclusão, todas as exportações na trilha, sigilo de foto e assinatura, troca de chave completa, permissão "Ver dados protegidos" por pessoa, anonimização a pedido e política de conteúdo (CSP) no ambiente publicado. A CSP foi conferida no site local com o cabeçalho real, em 25 telas e no envio direto de arquivos; desde a publicação de 22/11/2026 ela vem no cabeçalho do ambiente publicado, onde o envio direto de um documento do ativo ao armazenamento privado passou com ela.
 
 ## O que existe e não foi percorrido no navegador
 
@@ -68,8 +68,12 @@ ponta a ponta. Podem estar perfeitos; não se sabe.
   uma chamada recusada, porque não está configurado), a vistoria por link com foto e assinatura, a
   tabela comum das seis telas que a usam (pesquisar, filtrar, agrupar, exportar), o checklist com
   apontamento reprovado até a O.S. automática, o link da oficina e a compra de peças até a conclusão
-  do pedido. O detalhe está em `docs/demo/correcoes-relatorio-teste-2026-11-18.md`. O restante foi
-  percorrido apenas na máquina local.
+  do pedido. O detalhe está em `docs/demo/correcoes-relatorio-teste-2026-11-18.md`. Depois da
+  publicação de 22/11/2026 (gravação `21a4b9a`, banco na migração `0117`): entrada do administrador,
+  as 19 telas do menu lateral abertas sem chamada recusada nem erro no console, documento do ativo
+  enviado ao armazenamento privado, aberto pelo endereço assinado e excluído com EXCLUIR, e cartão de
+  ativo adicionado ao quadro (selo "Falta detalhar") e removido do processo. O restante foi percorrido
+  apenas na máquina local, com a mesma versão.
 - Os testes de navegador do site (`apps/web/e2e`, Playwright com a API simulada) passam inteiros: 72 de 72 em 21/11/2026. Os roteiros do
   aplicativo (`apps/mobile/maestro` e `.github/maestro`, rodados no celular simulado por
   `.github/workflows/smoke-apk.yml`) existem, mas o repositório não registra uma execução completa deles.

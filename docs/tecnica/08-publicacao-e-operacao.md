@@ -13,7 +13,9 @@ Existe **um** ambiente publicado, e ele é de **demonstração**:
 | Endereço | `https://hyperfleet-759835246302.southamerica-east1.run.app` |
 | Projeto no Google Cloud | `gemini-enterprise-pre-venda` (número 759835246302) |
 | Região | `southamerica-east1` (São Paulo) |
-| Dados | cópia do banco de demonstração local, tirada em 18/11/2026 às 12:34 |
+| Versão no ar | gravação `21a4b9a` do ramo `feat/central-de-controle`, publicada pelo `deploy-gcp` em 22/11/2026 às 00:03 |
+| Banco | migrações até a `0117` (as de `0110` a `0117` entraram nessa publicação) |
+| Dados | cópia do banco de demonstração local, tirada em 18/11/2026 às 12:34, mais o que foi feito na demonstração desde então |
 | Modo | `DEMO_MODE` ligado |
 
 O projeto `gemini-enterprise-pre-venda` é um projeto compartilhado da empresa, que já hospedava

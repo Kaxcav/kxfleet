@@ -208,22 +208,28 @@ Os caminhos abaixo foram percorridos de ponta a ponta num navegador, com cliques
 - o ciclo completo da oficina: link, diagnóstico e orçamento, aprovação, execução, notas e assinatura;
 - conciliar o serviço e ver a fatura;
 - desligar e religar um módulo na Central de controle;
-- criar um robô.
+- criar um robô e vê-lo disparar quando uma O.S. é criada, com o aviso no sino;
+- compra de peças: pedido, aprovação em duas alçadas, cotação com o fornecedor pelo link e conclusão do pedido;
+- marcar fatura como paga e cancelar fatura;
+- arrastar um cartão no quadro com o mouse;
+- abrir uma O.S. preventiva a partir de um plano;
+- colocar um ativo no processo, detalhar a O.S. a partir dele e tirá-lo do processo, um a um e em lote;
+- guardar, abrir e excluir documentos do ativo (CRLV, apólice, laudos).
 
-Além disso, 39 das 40 telas do site abrem sem erro no ambiente publicado; a que acusa é a de entrada
-com a conta Microsoft, que não está configurada.
+Parte desses caminhos foi percorrida numa cópia de teste com a mesma versão do ambiente publicado.
+
+Além disso, no ambiente publicado, 39 das 40 telas do site abriram sem erro em 18/11/2026; a que
+acusa é a de entrada com a conta Microsoft, que não está configurada. Depois da atualização de
+22/11/2026, as 19 telas do menu principal abriram sem erro, e os documentos do ativo e o cartão de
+ativo no quadro foram conferidos lá.
 
 ### O que existe e ainda não foi verificado no uso
 
-Estas funções têm código e, na maioria, testes automáticos, mas não foram percorridas de ponta a ponta:
+Estas funções têm código e testes automáticos, mas não foram percorridas de ponta a ponta:
 
-- o **aplicativo de celular** não foi instalado nem testado num aparelho nesta fase;
-- compra de peças: pedido, aprovação, cotação com fornecedor e recebimento;
-- marcar fatura como paga e cancelar fatura;
-- arrastar um cartão no quadro com o mouse (mover pelo menu do cartão foi verificado);
-- um robô criado pela tela disparar numa situação real;
-- receber um aviso de integração num sistema de destino;
-- abrir uma O.S. preventiva a partir de um plano.
+- o **aplicativo de celular** foi aberto num celular só em modo de teste; uma vistoria completa num
+  aparelho, com câmera, assinatura e envio depois de ficar sem internet, ainda não foi feita;
+- receber um aviso de integração num sistema de destino.
 
 ### O que precisa ser feito antes do uso real
 
