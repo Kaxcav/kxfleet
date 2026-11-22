@@ -28,7 +28,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       MAESTRO_EMAIL: insp01@logsul.demo
       MAESTRO_PASSWORD: Logsul#Demo2026
-      MAESTRO_PLATE: RRD1Q47
+      # Cavalo da filial Curitiba/PR, a do inspetor (carreta sozinha não abre checklist).
+      MAESTRO_PLATE: TXF1Q38
     steps:
       - uses: actions/checkout@v4
 
@@ -78,7 +79,7 @@ jobs:
             adb logcat -c
             maestro test .github/maestro/smoke-login.yaml --debug-output maestro-debug --format junit --output maestro-report.xml || echo "MAESTRO_FALHOU=1" >> "$GITHUB_ENV"
             adb logcat -d > logcat.txt
-            mkdir -p capturas && find "$HOME/.maestro" "$GITHUB_WORKSPACE" -name "*.png" -mmin -60 -not -path "*/capturas/*" -exec cp {} capturas/ \; ; ls -la capturas
+            mkdir -p capturas && find "$HOME/.maestro" "$GITHUB_WORKSPACE" -name "0[0-9]*.png" -mmin -60 -not -path "*/capturas/*" -exec cp {} capturas/ \; ; ls -la capturas
 
       - name: Guardar capturas e log
         if: always()

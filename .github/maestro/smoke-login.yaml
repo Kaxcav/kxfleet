@@ -65,6 +65,12 @@ env:
 - takeScreenshot: 04-ativo
 - tapOn:
     id: confirm-vehicle
-- waitForAnimationToEnd:
-    timeout: 15000
+# O checklist abre no cabeçalho ou na primeira seção (o rascunho fica só no aparelho).
+- extendedWaitUntil:
+    visible:
+      id: "header-continue|section-progress"
+    timeout: 30000
+    optional: true
 - takeScreenshot: 05-checklist
+- assertVisible:
+    id: "header-continue|section-progress"
