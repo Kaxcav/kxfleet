@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Linking,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,6 +12,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import { SafeAreaView, type Edge } from "react-native-safe-area-context";
 
 import { OPEN_SETTINGS_LABEL } from "../features/permissoes/mensagens";
 import { BrandMark, type BrandMarkProps } from "./brand";
@@ -39,18 +39,30 @@ export {
   type StatusChipTone,
 };
 
+/** Todas as bordas protegidas: telas fora das abas (entrada, PIN, vistoria). */
+const ALL_EDGES: readonly Edge[] = ["top", "right", "bottom", "left"];
+/** Telas dentro das abas: a barra de abas já fica acima da barra de gestos do Android. */
+export const TAB_SCREEN_EDGES: readonly Edge[] = ["top", "right", "left"];
+
 export function Screen({
   children,
   scroll = true,
   footer,
   testID,
   style,
+  edges = ALL_EDGES,
 }: PropsWithChildren<{
   scroll?: boolean;
   /** Rodapé fixo da tela (ex.: `ActionBar`), mantido fora da área de rolagem. */
   footer?: ReactNode;
   testID?: string;
   style?: StyleProp<ViewStyle>;
+  /**
+   * Bordas que recebem a margem de segurança. O app desenha de ponta a ponta no Android: sem isto o
+   * relógio cobre o título e a barra de gestos cobre o rodapé. O `SafeAreaView` do React Native só
+   * funciona no iPhone; este, de `react-native-safe-area-context`, funciona nos dois.
+   */
+  edges?: readonly Edge[];
 }>) {
   const colors = useColors();
   const content = scroll ? (
@@ -64,7 +76,7 @@ export function Screen({
     </ScrollView>
   ) : <View style={[styles.flex, styles.content, style]}>{children}</View>;
   return (
-    <SafeAreaView testID={testID} style={[styles.flex, { backgroundColor: colors.background }]}>
+    <SafeAreaView testID={testID} edges={edges} style={[styles.flex, { backgroundColor: colors.background }]}>
       {content}
       {footer}
     </SafeAreaView>

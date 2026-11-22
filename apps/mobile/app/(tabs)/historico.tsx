@@ -8,7 +8,7 @@ import { historicoDeEnviados } from "../../src/features/conta/telas";
 import { describeRejection } from "../../src/features/envio/rejection";
 import { fillRoute } from "../../src/features/vistoria/entry";
 import type { InspectionDraft } from "../../src/types";
-import { draftStatusTone, EmptyState, Header, ListItem, Message, OfflineBanner, Screen } from "../../src/ui/components";
+import { draftStatusTone, EmptyState, Header, ListItem, Message, OfflineBanner, Screen, TAB_SCREEN_EDGES } from "../../src/ui/components";
 import { formatDateTime, SITUACAO_CHECKLIST, TEXTOS } from "../../src/ui/textos";
 import { tokens } from "../../src/ui/theme";
 import { useAppStore } from "../../src/store/app";
@@ -23,7 +23,7 @@ export default function HistoryScreen() {
   // Chave app.checklists_realizados desligada: a aba some; abrir a rota direto só informa (nada é apagado).
   if (!historyVisible(access)) {
     return (
-      <Screen>
+      <Screen edges={TAB_SCREEN_EDGES}>
         <Header title="Checklists realizados" />
         <Message text={TEXTOS.funcaoDesligada} />
       </Screen>
@@ -44,7 +44,7 @@ export default function HistoryScreen() {
   };
 
   return (
-    <Screen scroll={false}>
+    <Screen scroll={false} edges={TAB_SCREEN_EDGES}>
       <FlatList
         style={{ flex: 1 }}
         data={enviados}

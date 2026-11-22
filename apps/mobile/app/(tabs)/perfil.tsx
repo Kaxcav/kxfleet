@@ -11,7 +11,7 @@ import { permissionCopy } from "../../src/features/permissoes/mensagens";
 import { reopenIntro } from "../../src/features/primeiroUso/comoFunciona";
 import { metaStore } from "../../src/features/primeiroUso/store";
 import { useAppStore } from "../../src/store/app";
-import { BrandMark, Button, Card, Header, ListItem, Message, OfflineBanner, PermissionNotice, Screen, Section, StatusChip } from "../../src/ui/components";
+import { BrandMark, Button, Card, Header, ListItem, Message, OfflineBanner, PermissionNotice, Screen, Section, StatusChip, TAB_SCREEN_EDGES } from "../../src/ui/components";
 import { TEXTOS } from "../../src/ui/textos";
 import { tokens, useColors, useCompanyName } from "../../src/ui/theme";
 
@@ -79,7 +79,7 @@ export default function ProfileScreen() {
   const waiting = totalEsperando(queue);
 
   return (
-    <Screen>
+    <Screen edges={TAB_SCREEN_EDGES}>
       <Header title="Conta" subtitle="Seus dados e o que está esperando para enviar." />
       {!online ? <OfflineBanner /> : null}
       <Section title="Você">

@@ -2,6 +2,7 @@ import "../src/lib/crypto-polyfill";
 import NetInfo from "@react-native-community/netinfo";
 import * as Sentry from "@sentry/react-native";
 import { Stack, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 
@@ -15,13 +16,14 @@ import { createSyncScheduler } from "../src/sync/scheduler";
 import { synchronize } from "../src/sync";
 import { canSyncNow, pendingWork } from "../src/sync/syncPolicy";
 import { useAppStore } from "../src/store/app";
-import { useColors } from "../src/ui/theme";
+import { useColors, useThemeMode } from "../src/ui/theme";
 
 const sentryDsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
 if (sentryDsn) Sentry.init({ dsn: sentryDsn, enableAutoSessionTracking: true });
 
 export default function RootLayout() {
   const colors = useColors();
+  const themeMode = useThemeMode();
   const router = useRouter();
   const authStatus = useAppStore((state) => state.authStatus);
   const setAuth = useAppStore((state) => state.setAuth);
@@ -107,11 +109,15 @@ export default function RootLayout() {
   }, [setAuth, setOnline, setQueue, setSyncing]);
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-      <Stack.Screen name="index" />
-      <Stack.Screen name="(auth)" />
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="vistoria" />
-    </Stack>
+    <>
+      {/* Relógio e ícones do topo legíveis: escuros no tema claro, claros no escuro (antes saíam brancos no fundo claro). */}
+      <StatusBar style={themeMode === "light" ? "dark" : "light"} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="(auth)" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="vistoria" />
+      </Stack>
+    </>
   );
 }

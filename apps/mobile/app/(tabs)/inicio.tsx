@@ -14,7 +14,7 @@ import { fillRoute } from "../../src/features/vistoria/entry";
 import { synchronize } from "../../src/sync";
 import { useAppStore } from "../../src/store/app";
 import type { InspectionDraft } from "../../src/types";
-import { ActionBar, BrandMark, Button, Card, EmptyState, Header, ListItem, Message, OfflineBanner, Screen, Section, StatusChip } from "../../src/ui/components";
+import { ActionBar, BrandMark, Button, Card, EmptyState, Header, ListItem, Message, OfflineBanner, Screen, Section, StatusChip, TAB_SCREEN_EDGES } from "../../src/ui/components";
 import { contarChecklists, contarRespostas, DESCARTAR, TEXTOS } from "../../src/ui/textos";
 import { tokens, useColors, useCompanyName } from "../../src/ui/theme";
 
@@ -80,6 +80,7 @@ export default function HomeScreen() {
 
   return (
     <Screen
+      edges={TAB_SCREEN_EDGES}
       footer={(
         <ActionBar
           label={TEXTOS.novoChecklist}
