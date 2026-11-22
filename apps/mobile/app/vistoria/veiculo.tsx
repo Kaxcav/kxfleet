@@ -9,6 +9,8 @@ import { findVehicleByPlate, findVehicleByQr, listCurrentTemplates, saveDraft, s
 import { vehicleQrReaderVisible } from "../../src/features/access/appAccess";
 import { fillRoute } from "../../src/features/vistoria/entry";
 import { hasHeader } from "../../src/features/vistoria/header";
+import { posicaoAtualOuUltima } from "../../src/features/vistoria/posicao";
+import { fontesDePosicaoDoAparelho } from "../../src/features/vistoria/posicaoExpo";
 import { permissionCopy, type PermissionCopy } from "../../src/features/permissoes/mensagens";
 import { vehicleKindError } from "../../src/features/vistoria/progresso";
 import { canStartTemplate, planStart, type StartTemplate } from "../../src/features/vistoria/startRules";
@@ -143,7 +145,7 @@ export default function VehicleScreen() {
         return;
       }
       setPermissionNote(undefined);
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const position = await posicaoAtualOuUltima(fontesDePosicaoDoAparelho);
       const now = new Date().toISOString();
       const draft: InspectionDraft = {
         id: uuidv7(),

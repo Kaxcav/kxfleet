@@ -19,6 +19,8 @@ import { useAppStore } from "../../../src/store/app";
 import { withPayloadHash } from "../../../src/sync/hash";
 import { type InspectionDraft, type OutboxEntry } from "../../../src/types";
 import { draftToPayload } from "../../../src/features/vistoria/payload";
+import { LOCALIZACAO_INDISPONIVEL, posicaoAtualOuUltima } from "../../../src/features/vistoria/posicao";
+import { fontesDePosicaoDoAparelho } from "../../../src/features/vistoria/posicaoExpo";
 import { permissionCopy, type PermissionCopy } from "../../../src/features/permissoes/mensagens";
 import { finishSummary, sendOutcome } from "../../../src/features/vistoria/progresso";
 import { ActionBar, Button, Card, Header, ListItem, Message, OfflineBanner, PermissionNotice, ProgressBar, Screen, Section } from "../../../src/ui/components";
@@ -122,8 +124,8 @@ export default function FinishScreen() {
         setPermissionNote(permissionCopy("localizacao", { granted: false, canAskAgain: permission.canAskAgain }));
         return;
       }
-      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => {
-        throw new ShownError("Não conseguimos pegar a sua localização. Ative o GPS do celular e tente de novo.");
+      const position = await posicaoAtualOuUltima(fontesDePosicaoDoAparelho).catch(() => {
+        throw new ShownError(LOCALIZACAO_INDISPONIVEL);
       });
       const completedAt = new Date().toISOString();
       const completed: InspectionDraft = {

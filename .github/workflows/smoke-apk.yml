@@ -77,6 +77,8 @@ jobs:
           script: |
             adb install -r -g apk/app-release.apk
             adb shell settings put global hide_error_dialogs 1
+            adb shell cmd location set-location-enabled true || true
+            adb emu geo fix -49.2733 -25.4284 || true
             adb logcat -c
             maestro test .github/maestro/smoke-login.yaml --debug-output maestro-debug --format junit --output maestro-report.xml || echo "MAESTRO_FALHOU=1" >> "$GITHUB_ENV"
             adb logcat -d > logcat.txt
